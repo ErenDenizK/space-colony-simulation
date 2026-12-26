@@ -1,0 +1,94 @@
+.small-window,
+.small-window body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+.small-window #view,
+.small-window .still {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.small-window .still {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The town comes up out of the dark once the eye stands where it belongs. */
+.small-window #view {
+  opacity: 0;
+  transition: opacity 1.6s ease-out;
+}
+
+.small-window.stands #view {
+  opacity: 1;
+}
+
+.small-window .recall {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 14px 9px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(12 14 18 / 62%);
+  color: #f1eee8;
+  font:
+    500 13px/1.2 system-ui,
+    sans-serif;
+  opacity: 0;
+  transition: opacity 0.35s;
+  cursor: pointer;
+}
+
+.small-window .recall[hidden] {
+  display: none;
+}
+
+.small-window .recall svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.small-window:hover .recall,
+.small-window .recall:focus-visible {
+  opacity: 1;
+}
+
+.small-window .recall:hover {
+  background: rgb(12 14 18 / 82%);
+}
+
+.small-window .recall:focus-visible {
+  outline: 2px solid #f1eee8;
+  outline-offset: 3px;
+}
+
+/* While the days pass, nothing lies over them. */
+.small-window .recall:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.small-window .failure {
+  position: fixed;
+  inset: auto 16px 16px;
+  margin: 0;
+  color: #f1eee8;
+  font:
+    400 14px/1.4 system-ui,
+    sans-serif;
+}

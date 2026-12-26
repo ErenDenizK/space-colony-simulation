@@ -28,6 +28,12 @@ const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
         (made) =>
           new Near(made),
     ),
+  window: () =>
+    import('./window/face.ts').then(
+      ({ SmallWindow }) =>
+        (made) =>
+          new SmallWindow(made),
+    ),
   bare: () =>
     import('./bare/face.ts').then(
       ({ Bare }) =>

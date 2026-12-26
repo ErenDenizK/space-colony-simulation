@@ -19,6 +19,8 @@ export interface Covered {
 export interface Face {
   /** Whether somebody can do something to a colony here, and not only ask what if. */
   readonly canStepIn: boolean;
+  /** Most pictures in a second, for a face that stays open for hours. */
+  readonly picturesPerSecond?: number;
   /** How far one planet has left, or the next one has come, after a share of the time for it. */
   slideShare?(passed: number, isLeaving: boolean): number;
   /** Another planet has been chosen. `words` is what the page says to somebody new there. */

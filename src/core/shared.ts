@@ -28,7 +28,6 @@ import { createExperiment, ENDLESS_YEARS } from './experiment.ts';
 /** One real day is a month there. A step of ten days then takes eight hours, without a rest. */
 export const COLONY_DAYS_PER_DAY = 30;
 const DAY_MILLIS = 86_400_000;
-export const MILLIS_PER_COLONY_DAY = DAY_MILLIS / COLONY_DAYS_PER_DAY;
 /** The ship lands at 18:00 UTC. */
 const LANDING_MILLIS = 18 * 3_600_000;
 
@@ -41,6 +40,8 @@ export interface SharedPlan {
   cargoTonnes: number;
   /** Set for a colony that only tries things out. It gets a luck of its own. */
   rehearsal?: number;
+  /** Days of the colony in one real day. Without it, `COLONY_DAYS_PER_DAY`. */
+  daysPerDay?: number;
 }
 
 /** A rehearsal landed 200 real days before its rules were written, so that there is a past. */
@@ -53,6 +54,19 @@ export function rehearsalOf(
 ): SharedPlan {
   return { begins: REHEARSAL_BEGINS, world, crew, cargoTonnes, rehearsal: luck };
 }
+
+/**
+ * A first try at a colony of one's own: a week passes there in every real hour. It landed ten real
+ * days before this was written, so that it is a small town already.
+ */
+export const TRIAL: SharedPlan = {
+  begins: '2026-12-16',
+  world: 'maren',
+  crew: 80,
+  cargoTonnes: 900,
+  rehearsal: 0,
+  daysPerDay: 24 * 7,
+};
 
 /** Days from January 1, 1970 to a date in the Gregorian calendar. */
 function daysSince1970(year: number, month: number, day: number): number {
@@ -79,13 +93,17 @@ export function landingMillis(begins: string): number {
 }
 
 /** The day of the colony at a real moment, with its fraction. 0 until the ship has landed. */
-export function sharedDay(begins: string, nowMillis: number): number {
-  return Math.max(0, (nowMillis - landingMillis(begins)) / MILLIS_PER_COLONY_DAY);
+export function sharedDay(
+  begins: string,
+  nowMillis: number,
+  daysPerDay = COLONY_DAYS_PER_DAY,
+): number {
+  return Math.max(0, ((nowMillis - landingMillis(begins)) * daysPerDay) / DAY_MILLIS);
 }
 
 /** The real moment at which a day of the colony begins. */
-export function millisOfDay(begins: string, day: number): number {
-  return landingMillis(begins) + day * MILLIS_PER_COLONY_DAY;
+export function millisOfDay(begins: string, day: number, daysPerDay = COLONY_DAYS_PER_DAY): number {
+  return landingMillis(begins) + (day * DAY_MILLIS) / daysPerDay;
 }
 
 /** The last day up to which everything is decided. The next step has not happened yet. */

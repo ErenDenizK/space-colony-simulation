@@ -74,8 +74,8 @@ const EVENING_SECONDS = 4;
 const ECLIPSE_SECONDS = 8;
 /** Days that the window of someone who has died is still watched. */
 const AFTER_LIFE_DAYS = 60;
-/** Milliseconds between two moments of the shared colony. Its sun moves by a fifth of a degree. */
-const MOMENT_MILLISECONDS = 4000;
+/** Days between two moments of the shared colony, 4 s apart there. Its sun moves by a fifth of a degree. */
+const MOMENT_DAYS = 1 / 720;
 const SLIDE_MILLISECONDS = 900;
 /** Time in which the border between two futures comes in from the side. */
 const BORDER_MILLISECONDS = 1600;
@@ -198,6 +198,8 @@ export class Visit {
   day = 0;
   clock = 0.8;
   playing = false;
+  /** The last days of the colony, while they pass once more within some seconds. */
+  private recap: { from: number; to: number; seconds: number; passed: number } | null = null;
   /** How many times faster than the telling the years pass. */
   speed = 1;
   /** Whether the years begin by themselves as soon as the eye has come to where it is going. */
@@ -785,6 +787,7 @@ export class Visit {
   /** Stops the years, or keeps them from beginning by themselves. */
   stopYears(): void {
     this.playing = false;
+    this.recap = null;
     this.awaited = false;
     if (this.opening.end()) this.heading = 'rest';
   }
@@ -1363,7 +1366,8 @@ export class Visit {
    */
   private attend(now: number): void {
     const { shared, view } = this;
-    if (!shared || !this.worldReady || now - this.lastAttended < MOMENT_MILLISECONDS) return;
+    if (!shared || !this.worldReady || this.recap) return;
+    if (now - this.lastAttended < (MOMENT_DAYS * 86_400_000) / shared.daysPerDay) return;
     this.lastAttended = now;
     this.clock = shared.clock;
     const isLive = this.isToday;
@@ -1505,6 +1509,8 @@ export class Visit {
     // Asked for first, so that a fault in one picture cannot end all that come after it.
     requestAnimationFrame((next) => this.frame(next));
     const elapsed = now - this.last;
+    // Half a picture early is on time, or a screen with 60 of them would give 20 instead of 30.
+    if (elapsed < 1000 / (this.face.picturesPerSecond ?? Infinity) - 8) return;
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
     this.attend(now);
@@ -1539,8 +1545,35 @@ export class Visit {
     this.face.placeOver(now);
   }
 
+  /** Lets the last days of the colony pass once more, and comes back to now. */
+  recall(days: number, seconds: number): void {
+    if (!this.run) return;
+    const to = this.lastDay;
+    this.recap = { from: Math.max(0, to - days), to, seconds, passed: 0 };
+    this.playing = true;
+    this.moveTo(this.recap.from);
+  }
+
+  /** One day of light passes over all these days, because their own would only flicker. */
+  private passRecap(now: number, elapsed: number): boolean {
+    const { recap, shared } = this;
+    if (!recap) return false;
+    recap.passed += elapsed;
+    const share = Math.min(1, recap.passed / recap.seconds);
+    this.clock = ((shared?.clock ?? this.clock) + share) % 1;
+    if (share >= 1) {
+      this.recap = null;
+      this.moveTo(this.lastDay);
+    } else if (now - this.lastMoment > 90) {
+      this.lastMoment = now;
+      this.moveTo(recap.from + (recap.to - recap.from) * share);
+    } else this.view.setMoment(this.day, this.clock);
+    return true;
+  }
+
   private passYears(now: number, seconds: number): boolean {
     if (!this.playing || !this.run) return false;
+    if (this.recap) return this.passRecap(now, seconds);
     const { view, lastDay } = this;
     const isOut = view.position < 0;
     if (isOut) {

@@ -11,12 +11,14 @@ import { RULES_VERSION } from '../core/colony/engine.ts';
 import { STEP_DAYS, type ColonyState, type Experiment } from '../core/colony/types.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import {
+  COLONY_DAYS_PER_DAY,
   landingMillis,
   lastStepDay,
   millisOfDay,
   rehearsalOf,
   sharedDay,
   sharedExperiment,
+  TRIAL,
   type SharedIndex,
   type SharedPlan,
 } from '../core/shared.ts';
@@ -175,11 +177,16 @@ export class SharedColony {
 
   /** The day there at this moment, with its fraction. */
   get day(): number {
-    return sharedDay(this.plan.begins, this.now);
+    return sharedDay(this.plan.begins, this.now, this.plan.daysPerDay);
   }
 
   get hasLanded(): boolean {
     return this.now >= landingMillis(this.plan.begins);
+  }
+
+  /** Days that pass there in one real day. */
+  get daysPerDay(): number {
+    return this.plan.daysPerDay ?? COLONY_DAYS_PER_DAY;
   }
 
   /** The hour there at this moment, from 0 at midnight to 1. */
@@ -225,7 +232,7 @@ export class SharedColony {
     const { day } = state.clock;
     this.lastDay = endOf(state) === null ? day : Math.max(day, lastStepDay(this.day));
     const { begins } = this.plan;
-    const now = millisOfDay(begins, this.day);
+    const now = millisOfDay(begins, this.day, this.plan.daysPerDay);
     this.told = greet({ state, world: this.world, begins, now, before: last });
     this.speak();
     return news;
@@ -350,9 +357,10 @@ async function readIndex(): Promise<SharedIndex | null> {
 /**
  * The shared colony that the address asks for, or null. `?shared=rehearsal` opens one that only
  * tries things out, also with another luck (`luck=3`) and at another moment (`now=2026-12-24T18:00Z`).
+ * The small window (`?ui=window`) shows a colony of its own, which lives faster.
  */
 export function openShared(options: URLSearchParams, live: Means['live']): SharedColony | null {
-  const wish = options.get('shared');
+  const wish = options.get('shared') ?? (options.get('ui') === 'window' ? 'trial' : null);
   if (wish === null) return null;
   const { begins, ...place } = file as Planned;
   const means: Means = {
@@ -362,11 +370,11 @@ export function openShared(options: URLSearchParams, live: Means['live']): Share
     storage: storageOf(),
     commit: (import.meta.env['VITE_COMMIT'] as string | undefined) ?? '',
   };
-  if (wish === 'rehearsal') {
+  if (wish === 'rehearsal' || wish === 'trial') {
     const asked = Date.parse(options.get('now') ?? '');
     const ahead = Number.isFinite(asked) ? asked - Date.now() : 0;
     const luck = Math.max(0, Math.round(Number(options.get('luck')) || 0));
-    return new SharedColony(rehearsalOf(place, luck), {
+    return new SharedColony(wish === 'trial' ? TRIAL : rehearsalOf(place, luck), {
       ...means,
       now: () => Date.now() + ahead,
     });
