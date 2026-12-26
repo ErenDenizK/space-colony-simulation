@@ -20,6 +20,7 @@ import {
   MESH_FROM,
   MESH_GROWTH,
   MESH_LEAST,
+  MOSTLY_OLD,
   MOST_AROUND,
   RAYS,
   REACH,
@@ -200,7 +201,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     if (away > ${number(REACH * BULGE)} * radius) continue;
 
     large = largeness(radius);
-    float age = pow(float(h.y >> 16u) / 65536.0, mix(0.5, 1.0, large));
+    float age = pow(float(h.y >> 16u) / 65536.0, mix(${number(MOSTLY_OLD)}, 1.0, large));
     // People have filled the small ones around their town.
     float clear_ = length(center - town) * uRadius - 1.3 * radius;
     float filled = 1.05 * (1.0 - smoothstep(${number(TOWN_FILLS[0])}, ${number(TOWN_FILLS[1])}, clear_));
@@ -302,12 +303,13 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     float reached = new_ * smoothstep(${number(ROCK_FROM)}, ${number(ROCK_ALL)}, radius);
     // Loose ground slides where it lies steeper than about 20 degrees, on walls that are high enough. The
     // tongues are some 25 meters wide. On a small wall, they would look like the petals of a flower.
-    float wall = smoothstep(0.2, 0.45, here.y) * smoothstep(40.0, 120.0, radius);
+    float wall = smoothstep(0.2, 0.45, here.y) * smoothstep(40.0, 120.0, radius) * smoothstep(5.0, 1.2, foot);
     if (wall > 0.0 || reached > 0.0) {
-      float fine = clamp(radius / 100.0, 0.8, 8.0);
+      float fine = clamp(radius / 100.0, 0.8, 80.0);
       float coarser = log2(max(64.0 * fine * near / max(away, 0.1 * radius), 1.0));
       float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.3 * r), coarser).r - 0.5;
-      all.runs = mix(all.runs, streams, wall * smoothstep(-0.05, 0.04, bulge));
+      // They begin below the rim and few of them reach the floor.
+      all.runs = mix(all.runs, streams, wall * smoothstep(-0.05, 0.04, bulge) * smoothstep(0.3, 0.8, r + 0.8 * streams));
       // Only a deep one cuts through the dust into solid rock. In others it would be patches without
       // a reason. Seen from farther away, rock and stones are only dust in the eye.
       all.rocky = max(all.rocky, smoothstep(9.0, 3.0, foot) * new_ * smoothstep(120.0, 300.0, radius) * smoothstep(0.7, 0.86, r) * smoothstep(1.03, 0.97, r) * (0.8 + 1.2 * streams));
@@ -364,7 +366,7 @@ float raysAt(vec3 place) {
 void holeLight(Craters craters, float share, vec3 ground, float altitude, float sine, inout vec3 color, inout Light light) {
   light.star *= mix(1.0, craters.lit, share);
   light.sky += uStarLight * starlightAt(altitude, sine) * max(sine, 0.0) * ground * craters.glow * share;
-  color *= 1.0 + (0.18 * craters.fresh + 0.5 * craters.runs) * share;
+  color *= 1.0 + (0.18 * craters.fresh + 0.24 * craters.runs) * share;
 }
 
 /** Leans a normal by the slopes of the craters. */

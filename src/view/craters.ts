@@ -64,9 +64,14 @@ export const CROWDS = [
   { cells: 13, least: 0.3, most: 1.7 },
 ] as const;
 /** Between these radii, craters go from the ways of small ones to those of large ones, in meters. */
-export const SMALL_TO_LARGE = [300, 1200] as const;
+export const SMALL_TO_LARGE = [200, 700] as const;
 /** What is left of the height of the oldest craters: of small ones, and of large ones. */
-export const WORN_LEAST = [0.05, 0.2] as const;
+export const WORN_LEAST = [0.1, 0.2] as const;
+/**
+ * The age of a small crater is a lot from 0 to 1, raised to this. On the Moon, craters 20 to 50 m in
+ * radius are about 0.13 as deep as they are wide, worn ones less than 0.08, and new ones up to 0.2.
+ */
+export const MOSTLY_OLD = 0.7;
 
 /** How many young craters may have rays. */
 export const RAYS = 5;
@@ -119,10 +124,10 @@ export function largeness(radius: number): number {
 /**
  * Age of a crater, from 0 to 1, for a lot from 0 to 1. Slopes creep, and the time that this takes
  * grows with the square of the radius. So a large crater looks nearly as it did when it fell, and
- * most of the small ones are old: 1 in 16 of them has kept more than two thirds of its height.
+ * most of the small ones are old: 1 in 7 of them has kept more than two thirds of its height.
  */
 export function ageOf(lot: number, radius: number): number {
-  return Math.pow(lot, lerp(0.5, 1, largeness(radius)));
+  return Math.pow(lot, lerp(MOSTLY_OLD, 1, largeness(radius)));
 }
 
 /** What wear leaves of the height of a crater. Without a radius, it is a large one. */

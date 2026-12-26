@@ -181,10 +181,10 @@ describe('where craters are', () => {
     // Drops of rain would give 1, and a grid 0.
     expect(spread / mean).toBeGreaterThan(1.5);
     // Most of them have worn down, because small impacts never stop.
-    expect(old / seen).toBeGreaterThan(0.65);
+    expect(old / seen).toBeGreaterThan(0.55);
     // Large ones outlast that, so all ages are alike among them.
     expect(ageOf(0.3, 3000)).toBeCloseTo(0.3, 6);
-    expect(ageOf(0.3, 50)).toBeGreaterThan(0.5);
+    expect(ageOf(0.3, 50)).toBeGreaterThan(0.4);
   });
 
   it('lets a town lie on level ground, with holes beginning around it', () => {
@@ -290,11 +290,11 @@ describe('the ground and its shader', () => {
   });
 
   it('let only high walls slide, and never paint petals into a small crater', () => {
-    const [, from, to] = /float wall = .* smoothstep\(([\d.]+), ([\d.]+), radius\);/.exec(CRATERS)!;
+    const [, from, to] = /float wall = .* smoothstep\(([\d.]+), ([\d.]+), radius\)/.exec(CRATERS)!;
     expect(Number(from)).toBeGreaterThanOrEqual(40);
     expect(Number(to)).toBeGreaterThan(Number(from));
     // One tongue is as wide on every wall, so a large one has many of them.
-    expect(CRATERS).toContain('float fine = clamp(radius / 100.0, 0.8, 8.0);');
+    expect(CRATERS).toContain('float fine = clamp(radius / 100.0, 0.8, 80.0);');
   });
 
   it('draw the same numbers from a cell', () => {
