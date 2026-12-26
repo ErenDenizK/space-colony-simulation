@@ -97,7 +97,9 @@ export class Tally {
       return Math.min(EVEN / TONES + ((1 - EVEN) * part) / Math.max(counted, 1e-9), steepest);
     });
     const used = steps.reduce((sum, step) => sum + step, 0);
-    let tone = (1 - used) * MIDDLE;
+    // A scene of small differences lies in the middle. Wherever there is something much colder, such as
+    // space around a planet, that is black.
+    let tone = (1 - used) * MIDDLE * (1 - smoothstep(2, 5, (high - low) / LEAST_RANGE));
     const even = Float32Array.from({ length: TONES + 1 }, (_, i) => (tone += steps[i - 1] ?? 0));
     // Half of the picture is darker than the middle, so that it looks neither washed out nor drowned.
     const half = toneOf({ low, high, tones: even }, kelvinAt(0.5));

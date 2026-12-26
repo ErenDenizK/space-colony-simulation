@@ -1,7 +1,7 @@
 /** The eye for the stores: lays out the crates, and brings the answers of `stores.ts` to the shaders. */
 
 import {
-  BoxGeometry,
+  type BufferGeometry,
   CustomBlending,
   DataTexture,
   DataUtils,
@@ -37,11 +37,13 @@ import {
   CRATE_VERTEX,
   quietFragment,
   CRATE_IS,
+  ROPE,
   STORES_FRAGMENT,
   TRACE_FRAGMENT,
 } from './stores-shaders.ts';
-import { cratesFor, hollowRadius, iceLight, StoreRecord, STORES } from './stores.ts';
-import { CRATE, layYards, type Yards } from './yards.ts';
+import { cratesFor, hollowRadius, iceLight, StoreRecord, STORES, type Store } from './stores.ts';
+import { CRATE, layYards, type Spots, type Yards } from './yards.ts';
+import { loadOf, ropeOf, traceOf } from './loads.ts';
 
 /** What stands so far out that the ground around it is not looked into. */
 const FAR_OUT: ReadonlySet<ObjectKind> = new Set([
@@ -72,15 +74,22 @@ interface Laid {
   clear: Float32Array;
 }
 
+/** Everything of one kind. */
+interface Pile {
+  store: Store;
+  /** The crate that each copy is, or hangs with. */
+  crates: readonly number[];
+  /** What each of them shows, in its last number. */
+  shows: InstancedBufferAttribute;
+}
+
 /** What each town was last told. */
 interface Told {
   colony: ShownColony;
   laid: Laid;
   key: string;
-  /** The crates, and the traces of those that are gone. */
+  piles: Pile[];
   meshes: InstancedMesh[];
-  /** What each place shows. */
-  crates: InstancedBufferAttribute;
   plot: { dugOn: number; texture: DataTexture } | null;
   gives: Vector4;
 }
@@ -90,18 +99,18 @@ function givesOf(facts: PlanetFacts): Vector4 {
   const light = iceLight(facts.waterKilowattHoursPerKilogram);
   if (facts.site.kind === 'floating') return new Vector4();
   // Clear water has no lumps, and nobody sees a floor.
-  if (facts.landless) return new Vector4(0.13, 0, 16, 0.12);
-  if (facts.water === 'sea') return new Vector4();
-  if (facts.water === 'scarce') return new Vector4(0.34 * light, 6, 9, 1);
-  return new Vector4(0.29 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
+  if (facts.landless) return new Vector4(0.24, 0, 16, 0.12);
+  if (facts.water === 'sea') return new Vector4(0, 6, 9, 1);
+  if (facts.water === 'scarce') return new Vector4(0.44 * light, 6, 9, 1);
+  return new Vector4(0.38 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
 }
 
-function layOut(colony: ShownColony, place: Place): Laid {
+function layOut(colony: ShownColony, place: Place, kept?: Spots): Laid {
   const { state, plan } = colony;
   const { world, terrain, planet } = place;
   const record = new StoreRecord(state);
   const heightAt = (x: number, z: number): number => groundAt(world, terrain, x, z);
-  const yards = layYards(plan, record.most(), heightAt, planet.id);
+  const yards = layYards(plan, record.most(), heightAt, planet.id, kept);
   const centers = [
     ...plan.placements.filter(({ kind }) => !FAR_OUT.has(kind)),
     ...STORES.flatMap((store) => yards[store].filter((_, i) => i % 9 === 0)),
@@ -112,7 +121,12 @@ function layOut(colony: ShownColony, place: Place): Laid {
     CLEAR.none + Math.max(100, ...centers.map(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)))),
   );
   const clear = new Float32Array(PLOT * PLOT);
-  stamp(clear, half, centers, CLEAR.none, (away) =>
+  // Of all that stands within one texel, one is enough.
+  const texel = (2 * half) / PLOT;
+  const apart = new Map(
+    centers.map((one) => [`${Math.round(one.x / texel)},${Math.round(one.z / texel)}`, one]),
+  );
+  stamp(clear, half, [...apart.values()], CLEAR.none, (away) =>
     Math.min(1, Math.max(0, (CLEAR.none - away) / (CLEAR.none - CLEAR.full))),
   );
   return { record, yards, middle, half, clear };
@@ -185,6 +199,8 @@ export class StoresSight implements Sight {
   private readonly shared: Record<string, IUniform>;
   private readonly laid = new WeakMap<ShownColony, Laid>();
   private readonly towns = new Map<Town, Told>();
+  /** Where the yards of each colony lay when it was last laid out, by who landed there. */
+  private readonly spots = new Map<string, Spots>();
   private readonly things = quietFragment();
   private readonly crate: RawShaderMaterial;
   private readonly trace: RawShaderMaterial;
@@ -207,7 +223,11 @@ export class StoresSight implements Sight {
       glslVersion: GLSL3,
       vertexShader: CRATE_VERTEX,
       fragmentShader: TRACE_FRAGMENT,
-      uniforms: { ...uniforms, uShows: { value: CRATE_IS.gone } },
+      uniforms: {
+        ...uniforms,
+        uShows: { value: CRATE_IS.gone },
+        uHalf: { value: STORES.map((store) => new Vector3(...CRATE[store]).multiplyScalar(0.5)) },
+      },
       transparent: true,
       depthWrite: false,
       blending: CustomBlending,
@@ -223,31 +243,30 @@ export class StoresSight implements Sight {
       this.forget(town);
       let laid = this.laid.get(colony);
       if (!laid) {
-        laid = layOut(colony, place);
+        const settlers = colony.state.people.slice(0, 6).map(({ name }) => name);
+        const key = [place.planet.id, ...settlers].join();
+        laid = layOut(colony, place, this.spots.get(key));
         this.laid.set(colony, laid);
+        this.spots.set(key, laid.yards.spots);
       }
       told = { colony, laid, key: '', gives: givesOf(place.facts), plot: null, ...this.pile(laid) };
       this.towns.set(town, told);
     }
-    const { laid, crates } = told;
+    const { laid, piles } = told;
     const left = laid.record.at(day);
     const most = laid.record.most(day);
     const counts = STORES.map((store) => [cratesFor(left[store]), cratesFor(most[store])] as const);
     const key = counts.join();
     if (told.key !== key) {
       told.key = key;
-      let row = 0;
-      STORES.forEach((store, kind) => {
-        const [there, ever] = counts[kind]!;
-        laid.yards[store].forEach((_, i) => {
-          crates.setW(
-            row,
-            i < there ? CRATE_IS.there : i < ever ? CRATE_IS.gone : CRATE_IS.unknown,
-          );
-          row += 1;
+      for (const { store, crates, shows } of piles) {
+        const [there, ever] = counts[STORES.indexOf(store)]!;
+        crates.forEach((crate, i) => {
+          const { gone, unknown } = CRATE_IS;
+          shows.setW(i, crate < there ? CRATE_IS.there : crate < ever ? gone : unknown);
         });
-      });
-      crates.needsUpdate = true;
+        shows.needsUpdate = true;
+      }
     }
     const dugOn = Math.floor(day / DIGGING_DAYS);
     if (told.plot?.dugOn === dugOn) return;
@@ -258,32 +277,68 @@ export class StoresSight implements Sight {
     told.plot = { dugOn, texture: plotOf(laid, plan.placements, day, share, isDug) };
   }
 
-  /** One box for every crate that a town ever has. What each of them shows follows later. */
-  private pile({ yards }: Laid): Pick<Told, 'meshes' | 'crates'> {
-    const rows = STORES.flatMap((store, kind) =>
-      yards[store].map((at) => ({ ...at, kind, size: new Vector3(...CRATE[store]) })),
-    );
-    const room = Math.max(1, rows.length);
-    const crates = new InstancedBufferAttribute(new Float32Array(room * 4), 4).setUsage(
-      DynamicDrawUsage,
-    ) as InstancedBufferAttribute;
-    const geometry = new BoxGeometry(1, 1, 1);
-    geometry.setAttribute('crate', crates);
-    const meshes = [this.crate, this.trace].map((material) => {
-      const mesh = new InstancedMesh(geometry, material, room);
-      mesh.count = rows.length;
-      mesh.frustumCulled = false;
-      return mesh;
-    });
+  /** One copy for every crate that a town ever has. What each of them shows follows later. */
+  private pile({ yards }: Laid): Pick<Told, 'meshes' | 'piles'> {
     const up = new Vector3(0, 1, 0);
-    rows.forEach(({ x, y, z, heading, size, kind, depth, tone }, i) => {
-      const turn = new Quaternion().setFromAxisAngle(up, heading);
-      const matrix = new Matrix4().compose(new Vector3(x, y, z), turn, size);
-      for (const mesh of meshes) mesh.setMatrixAt(i, matrix);
-      crates.setXYZW(i, kind, depth, tone, CRATE_IS.unknown);
+    const [turn, one, matrix] = [new Quaternion(), new Vector3(1, 1, 1), new Matrix4()];
+    const meshes: InstancedMesh[] = [];
+    const piles: Pile[] = [];
+    const add = (
+      store: Store,
+      kind: number,
+      crates: readonly number[],
+      matrixOf: (i: number) => Matrix4,
+      about: (i: number) => readonly [depth: number, tone: number],
+      looks: readonly (readonly [BufferGeometry, RawShaderMaterial])[],
+    ): void => {
+      if (crates.length === 0) return;
+      const shows = new InstancedBufferAttribute(new Float32Array(crates.length * 4), 4);
+      shows.setUsage(DynamicDrawUsage);
+      crates.forEach((_, i) => shows.setXYZW(i, kind, ...about(i), CRATE_IS.unknown));
+      for (const [geometry, material] of looks) {
+        geometry.setAttribute('crate', shows);
+        const mesh = new InstancedMesh(geometry, material, crates.length);
+        mesh.frustumCulled = false;
+        crates.forEach((_, i) => mesh.setMatrixAt(i, matrixOf(i)));
+        meshes.push(mesh);
+      }
+      piles.push({ store, crates, shows });
+    };
+    STORES.forEach((store, kind) => {
+      const places = yards[store];
+      add(
+        store,
+        kind,
+        places.map((_, i) => i),
+        (i) => {
+          const { x, y, z, heading } = places[i]!;
+          return matrix.compose(new Vector3(x, y, z), turn.setFromAxisAngle(up, heading), one);
+        },
+        (i) => [places[i]!.depth, places[i]!.tone],
+        [
+          [loadOf(store), this.crate],
+          [traceOf(store), this.trace],
+        ],
+      );
+      const ropes = yards.ropes.filter((rope) => rope.store === store);
+      add(
+        store,
+        ROPE,
+        ropes.map(({ crate }) => crate),
+        (i) => {
+          const { x, y, z, length } = ropes[i]!;
+          return matrix.makeScale(1, length, 1).setPosition(x, y, z);
+        },
+        () => [1, 0.5],
+        // A net hangs there whether it is full or empty.
+        [
+          [ropeOf(), this.crate],
+          [ropeOf(), this.trace],
+        ],
+      );
     });
-    this.extra.add(...meshes);
-    return { meshes, crates };
+    if (meshes.length > 0) this.extra.add(...meshes);
+    return { meshes, piles };
   }
 
   forget(town: Town): void {

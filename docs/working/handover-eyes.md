@@ -10,9 +10,25 @@ Branch `claude/eyes`. The session owns `src/view/camera/`, `src/view/eyes/`, `to
 
 ## What follows a free eye
 
-| Follows | Not yet |
+| Follows | Where |
 |---|---|
-| People in rooms and outside, their own bodies, the lamp and the window that the sheet tells about, rotors, the sea, names and orbits far outside, the fixed stars while years pass | Fine ground, stones, shadows, exposure, clouds, and waves: being built on `work/cam-ground`, `work/cam-shadow`, and `work/cam-air` in worktrees of this session |
+| People in rooms and outside, their bodies, the lamp, rotors, the sea, names and orbits, the fixed stars while years pass | `view.ts`, `shown.ts` |
+| Fine shadow maps, lamps on the sea, the raft below the eye, the near plane | `shadow-areas.ts`, `town.ts` |
+| Light of the hour at that place, haze, low fog, waves, ice on the sea. Clouds, smog, and storms open | `free-air.ts`, `stage.ts` |
+| Fine ground around the town | `ground-map.ts`, by the lead |
+| **Not yet:** land far from the town. See below | |
+
+## Land far from the town
+
+The pages of the land are to solve this, so our own answer is not in. It was a second, finer patch of the same terrain around the place looked at, and it is kept as [a patch](far-ground.patch) against `3badd7b`: `focus-ground.ts`, `shaders/patch.ts`, and about 35 lines in `stage.ts`. In software it made a picture about three times as slow. What the pages have to cover, found while it was built:
+
+- Triangles of the ground are 4, 16, 41, and 123 m wide at 0.5, 2, 5, and 15 km from the town. The eye may not come as near there. Once the land is finer, `finest` in `cameraWorld` of `view.ts` can go down.
+- The patterns of the ground read x and z. On the far half of the globe they are drawn out into streaks (Maren seed 1, 90 degrees away, size 3000). Read them from the direction, or from a plane of that place.
+- Where two of the six level maps meet, strips several kilometers wide have no fine detail (Mars, 60 km out at 45 degrees).
+- What belongs to the town, such as ways and frost, also shows on the exact far side, because the map only asks for x and z.
+- A fine piece in a coarse mesh leaves gaps where a coarse triangle has one sunken corner beyond the edge. Up to 22% of the places near the edge were open, all near the horizon.
+- Stones and fallen blocks have to stand on the ground that is drawn. Otherwise they hang up to 270 m in the air at 5 km.
+- `heightBelow` in `stage.ts` says 0 outside of the 1200 m map.
 
 ## For the interface
 

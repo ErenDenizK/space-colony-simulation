@@ -58,7 +58,7 @@ It looks different in every respect. About 150 real images were measured for thi
 - **How heat spreads inside a wall.** The simulation has one number for each house. The filling is taken to conduct the same everywhere, up to a third more or less from place to place, and 0.15 m more than its depth counts for the skins. So frames and corners close to a room glow. The first version said that the heat of frames is not simulated and so not shown. It is still not simulated. It is shown now as an assumption, because a wall without it would be a flat sheet, and no wall is.
 - **The lock behind a front door and cupboards are not heated.** A room needs 3.5 m² of floor for that.
 - **A pane lets 1 W through each square meter for each kelvin**, and mirrors 13% straight on, all of it at its edge (from memory).
-- **Walls of earth** keep the day with a thermal inertia of 1000 J/m²K√s (from memory), in some places three times as well as in others, because earth never dries evenly. What is strapped to such a wall follows it.
+- **Walls of earth** keep the day with a thermal inertia of 1000 J/m²K√s (from memory), in some places twice as well as in others, because earth never dries evenly. What is strapped to such a wall follows it.
 - **The ground lies in patches** of finer and coarser grains. The simulation knows the usual grain and not where it differs.
 - **Clouds** hang a quarter of a scale height above the land. The picture draws them higher.
 - **What a suit loses where.** A pressure suit gives half of its heat to a plate on the back of its pack, and a mask leaves nearly all to the clothes. Real packs often boil water off instead.

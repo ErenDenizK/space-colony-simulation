@@ -421,7 +421,7 @@ void main() {
       bool heavy = finish == ${DECK_FINISH} || finish == ${FINISH.membrane} || (vTrait.x > 0.025 && vTrait.x < 0.035);
       if (finish == ${FINISH.lamp}) watts += 25.0 * vKind.z;
       // Neither is it equally dry, and dry earth lets go of the day sooner (assumed).
-      float holds = heavy ? uKinds.z * (0.35 + 1.3 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
+      float holds = heavy ? uKinds.z * (0.55 + 0.9 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
       // Bands around such a wall, and frames set into it, are nearly as warm. What stands in a niche
       // is not a part of it.
       float touches = max(smoothstep(0.7, 0.4, depth), smoothstep(0.7, 0.85, vTrait.z) * smoothstep(2.0, 1.8, depth));
@@ -571,8 +571,10 @@ void main() {
     + 0.3 * grain(vec2(at.x, 0.5), vec2(3.0, 811.0)) + 0.16 * grain(vec2(0.5, at.y), vec2(977.0, 5.0))
     + 1.6 * (texture(uNoise, vec3(vUv * vec2(0.9, 0.6), 0.37)).r - 0.5);
   float weak = clamp(pow(uGrain.y / max(kelvin, 1.0), 3.0), 0.5, 2.6);
-  float wrong = errs * uGrain.x * weak;
-  float tone = toneOf(kelvin + wrong);
+  float usual = uGrain.x * weak;
+  // Where few kelvin get many grays, a camera smooths its errors, so that they stay quiet.
+  float shown = toneOf(kelvin + usual) - toneOf(kelvin - usual);
+  float tone = toneOf(kelvin + errs * usual * min(1.0, 0.016 / max(shown, 1e-4)));
   // The camera draws edges a little sharper than its lens does.
   tone = clamp(tone + 0.28 * (toneOf(kelvin) - toneOf(around)), 0.0, 1.0);
 
