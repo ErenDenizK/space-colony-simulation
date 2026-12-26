@@ -124,8 +124,6 @@ export interface Moment {
   swell: Swell | null;
   /** Doors that stand open just now, from 0 to 1, by a number of their own. */
   doors: readonly (Spot & { key: number; open: number })[];
-  /** A ship in flight. */
-  ship: Spot | null;
   /** The bell in the middle of the town, where somebody is left to strike it. */
   bell: Spot | null;
   happened: readonly Happening[];

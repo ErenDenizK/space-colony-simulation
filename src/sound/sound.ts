@@ -6,7 +6,7 @@
  * // On a click or a key, because browsers demand it:
  * sound.set(true);
  * // After each picture:
- * sound.hear(view.heard());
+ * sound.hear(() => view.heard());
  * ```
  *
  * It is off until somebody turns it on, fades whatever it does, and rests while nobody sees the page.
@@ -72,18 +72,22 @@ export class Sound {
     this.look();
   }
 
-  /** Takes in what there is to hear. Call it as often as pictures are drawn; it rests in between. */
-  hear(moment: Moment | null): void {
+  /**
+   * Takes in what there is to hear. Call it as often as pictures are drawn. It asks for the moment
+   * only about ten times in a second, and never while it is off.
+   */
+  hear(now: () => Moment | null): void {
     const { context, player } = this;
-    if (!context || !player || !moment || !this.plays || context.state !== 'running') return;
-    const now = context.currentTime;
-    if (now - this.last < STEP_SECONDS) return;
-    this.last = now;
-    player.play(this.listening.hear(moment, now));
+    if (!context || !player || !this.plays || context.state !== 'running') return;
+    const seconds = context.currentTime;
+    if (seconds - this.last < STEP_SECONDS) return;
+    const moment = now();
+    if (!moment) return;
+    this.last = seconds;
+    player.play(this.listening.hear(moment, seconds));
   }
 
-  /** Whether a moment is worth writing down just now. */
-  get plays(): boolean {
+  private get plays(): boolean {
     return this.wanted && !document.hidden;
   }
 

@@ -109,8 +109,10 @@ const NEAR = 260;
 const PLAYED_PAUSE = 5;
 /** Strokes of the bell when people are called inside, and the seconds between them. */
 const BELL = { strokes: 6, seconds: 1.35 };
-/** Seconds for which a landing is heard while years pass. */
-const LANDING_SECONDS = 7;
+/** Seconds for which a landing is heard. */
+const LANDING_SECONDS = 9;
+/** Height at which one begins to hear it, in meters. */
+const SHIP_TOP_METERS = 900;
 /** Seconds in which machines run down, and in which they start. */
 const DOWN_SECONDS = 2.4;
 const UP_SECONDS = 3.5;
@@ -136,10 +138,11 @@ export class Listening {
   private readonly practice: Practice;
   private readonly heardWaves = new Map<string, number>();
   private readonly doors = new Map<number, number>();
-  private readonly heardEvents = new Set<number>();
+  private heardEvents: ReadonlySet<number> | null = null;
   private last: number | null = null;
   private lastEvent = -Infinity;
-  private landingUntil = -Infinity;
+  /** A ship that is heard coming down. */
+  private landing: { since: number; at: Spot } | null = null;
   /** Blows that are left of a series, and when the next one falls. */
   private blows = { left: 0, at: 0 };
 
@@ -381,7 +384,7 @@ export class Listening {
 
   /** Voices behind a wall, one's own suit, and a ship in flight. */
   private people(moment: Moment, levels: Record<Lasting, Heard>): void {
-    const { world, ear, playing, ship } = moment;
+    const { world, ear, playing } = moment;
     const { air } = world;
     const room = playing ? null : nearestRoom(ear, moment.rooms);
     if (room && room.meters < 40)
@@ -396,16 +399,25 @@ export class Listening {
     // Whoever hears nothing outside hears what keeps them alive.
     const suit = (1 - air.carries) * smoothstep(60, 4, ear.height);
     if (suit > 0) levels.suit = { decibels: SUIT_LEVEL + 20 * Math.log10(suit), hertz: 4_000 };
-    const landing = this.last! < this.landingUntil;
-    if (!ship && !landing) return;
-    const at = ship ?? { x: ear.x + 300, y: ear.y + 200, z: ear.z + 300 };
+    const { landing } = this;
+    if (!landing) return;
+    // Days pass within seconds while years play. So a ship comes down in the time of a breath or
+    // two, and its engines stop on the ground.
+    const past = (this.last! - landing.since) / LANDING_SECONDS;
+    if (past >= 1) {
+      this.landing = null;
+      return;
+    }
+    const at = { ...landing.at, y: landing.at.y + SHIP_TOP_METERS * (1 - past) ** 2 };
     const meters = Math.max(20, metersTo(ear, at));
-    const low = ship ? smoothstep(90, 10, at.y - ear.y + ear.height) : 0.3;
+    const near = smoothstep(60, 5, at.y - landing.at.y);
     levels.ship = {
-      decibels: together([
-        SHIP_LEVEL + 40 - weakerBy(air, 'power') - this.airWay(moment, meters, 90),
-        underfoot(SHIP_UNDERFOOT + 30, meters / 4, this.touch(moment) * low, false),
-      ]),
+      decibels:
+        together([
+          SHIP_LEVEL + 40 - weakerBy(air, 'power') - this.airWay(moment, meters, 90),
+          underfoot(SHIP_UNDERFOOT + 30, meters / 4, this.touch(moment) * near, false),
+        ]) +
+        20 * Math.log10(Math.max(1e-3, smoothstep(0, 0.25, past))),
       hertz: clamp(dullBy(air, meters, 12), 60, 2_400),
       pan: 0.7 * sideOf(ear, at),
     };
@@ -454,9 +466,13 @@ export class Listening {
   private happenings(moment: Moment, seconds: number, add: Add): void {
     const { world, ear, happened, playing, bell } = moment;
     const { air } = world;
+    const known = this.heardEvents;
+    // Whoever goes back in time hears it again when it happens again.
+    this.heardEvents = new Set(happened.map(({ id }) => id));
+    // What happened before anybody listened is over.
+    if (!known) return;
     for (const { id, kind, force, at } of happened) {
-      if (this.heardEvents.has(id)) continue;
-      this.heardEvents.add(id);
+      if (known.has(id)) continue;
       if (playing && seconds - this.lastEvent < PLAYED_PAUSE) continue;
       const touch = this.touch(moment);
       if (kind === 'quake' && world.footing === 'ground') {
@@ -480,8 +496,10 @@ export class Listening {
           },
           delayOf(air, meters),
         );
-      } else if (kind === 'landing' && playing) this.landingUntil = seconds + LANDING_SECONDS;
-      else if (kind === 'alarm' && bell) {
+      } else if (kind === 'landing') {
+        const { x, y, z } = ear;
+        this.landing = { since: seconds, at: at ?? { x: x + 200, y, z: z + 200 } };
+      } else if (kind === 'alarm' && bell) {
         const meters = metersTo(ear, bell);
         const decibels = BELL_LEVEL - weakerBy(air, 'wall') - this.airWay(moment, meters, 700);
         const strokes = playing ? 2 : BELL.strokes;
