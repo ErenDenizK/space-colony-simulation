@@ -128,7 +128,8 @@ interface Layout {
   // What the picture has worked out about this town, or was last told about it.
   /** Ways from the watch to houses that were looked for already. */
   bends: Map<number, Bend | null>;
-  slopes: Map<Placement, readonly [number, number]>;
+  /** How the ground rises below things, by name. Nothing moves, so this is kept for good. */
+  slopes: Map<string, readonly [number, number]>;
   settled: Settled;
   shownKey: string;
 }
@@ -253,7 +254,7 @@ function* layOut(
     sites: new Sites(placements),
     flotilla: plan.fleet ? new Flotilla(plan.fleet, world) : null,
     bends: new Map(),
-    slopes: new Map(),
+    slopes: before?.slopes ?? new Map(),
     // The ground keeps its shape until it gets another one.
     settled: {
       ...{ key: '', guessedAt: null, isGuessed: false, vague: [] },

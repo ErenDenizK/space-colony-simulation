@@ -856,7 +856,7 @@ export class ShownColony {
           years:
             p.kind === 'boulder' && p.from === undefined ? Infinity : (day - since) / DAYS_PER_YEAR,
           neglect: p.kind === 'boulder' ? 0 : neglect.at(this.ownerOf(p), day).neglect,
-          slope: p.structure === null ? [0, 0] : this.slopeAt(p),
+          slope: p.structure === null ? [0, 0] : this.slopeAt(row),
         };
       },
       footing,
@@ -874,9 +874,11 @@ export class ShownColony {
   }
 
   /** How steeply the open ground rises below a thing along x and z. */
-  private slopeAt(p: Placement): readonly [number, number] {
-    let slope = this.reading.layout.slopes.get(p);
+  private slopeAt(row: number): readonly [number, number] {
+    const { names, plan, layout } = this.reading;
+    let slope = layout.slopes.get(names[row]!);
     if (!slope) {
+      const p = plan.placements[row]!;
       const { world, terrain } = this.place;
       const { width, depth } = objectModel(p.kind, p.variant);
       const half = 0.25 * (width + depth) * p.scale;
@@ -885,7 +887,7 @@ export class ShownColony {
           groundAt(world, terrain, p.x - dx, p.z - dz)) /
         (2 * half);
       slope = [rise(half, 0), rise(0, half)];
-      this.reading.layout.slopes.set(p, slope);
+      layout.slopes.set(names[row]!, slope);
     }
     return slope;
   }
