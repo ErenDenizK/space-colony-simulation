@@ -209,23 +209,28 @@ const EYES: readonly Place[] = [
 
 /** The transitions, frame by frame. */
 const FILMS: readonly Place[] = [
-  {
-    name: 'film-eye',
-    query: YOUNG,
-    backdrop: 'mars-young',
+  ...(
+    [
+      ['film-eye', YOUNG, 'mars-young'],
+      ['film-eye-bright', town('venus', 4, 16), 'venus-over'],
+    ] as const
+  ).map(([name, query, backdrop]) => ({
+    name,
+    query,
+    backdrop,
     steps: ON_THE_HILL,
     film: {
-      // Turns the eye, lets it turn back, goes far away, and comes home by the keyboard.
+      // Turns the eye, goes far away while it still turns back, and comes home by the keyboard.
       acts: [
         { at: 1, step: TURN },
         { at: 16, step: { click: '.north' } },
-        { at: 46, step: { click: '[data-scale="system"]' } },
-        { at: 62, step: { press: 'h' } },
+        { at: 32, step: { click: '[data-scale="system"]' } },
+        { at: 46, step: { press: 'h' } },
       ],
-      frames: 76,
+      frames: 58,
       every: 34,
     },
-  },
+  })),
   {
     name: 'film-along',
     query: YOUNG,

@@ -34,7 +34,7 @@ const LAST_PART = 6;
 /** Seconds that a word takes at least, however fast the glass goes over it. */
 const LEAST = 0.09;
 /** From this width on, words are a sentence and not one word, in pixels. */
-const SENTENCE = 60;
+const SENTENCE = 76;
 /** Height up to which it stands on one line, which is never seen by half. */
 const LINE = 30;
 /** Way over which a sentence dissolves toward an edge that goes over it, in pixels. */
@@ -296,9 +296,11 @@ export const snap = Math.round;
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
-/** Drawings and fields count as a whole, like a word. */
+/** Drawings, fields, and small ornaments count as a whole, like a word. */
 const isDrawn = (node: Element): boolean =>
-  node instanceof SVGElement || node.matches('canvas, img, input');
+  node instanceof SVGElement ||
+  node.childElementCount === 0 ||
+  (node.matches('[aria-hidden=true]') && node.clientWidth < SENTENCE);
 
 const hasText = (node: Element): boolean =>
   [...node.childNodes].some((one) => one instanceof Text && one.data.trim() !== '');
