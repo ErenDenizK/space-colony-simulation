@@ -64,7 +64,7 @@ export const CROWDS = [
   { cells: 13, least: 0.3, most: 1.7 },
 ] as const;
 /** Between these radii, craters go from the ways of small ones to those of large ones, in meters. */
-export const SMALL_TO_LARGE = [200, 700] as const;
+export const SMALL_TO_LARGE = [150, 500] as const;
 /** What is left of the height of the oldest craters: of small ones, and of large ones. */
 export const WORN_LEAST = [0.1, 0.2] as const;
 /**
