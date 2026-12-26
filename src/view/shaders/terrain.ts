@@ -331,7 +331,8 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
   color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
   // Where most people go, all that was loose and light is gone, and what is left lies packed.
-  color *= 1.0 - 0.24 * smoothstep(0.35, 0.95, worn) * (1.0 - stone);
+  // It ends in single prints, like everything else that feet do.
+  color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * (1.0 - stone);
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
