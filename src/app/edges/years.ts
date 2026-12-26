@@ -46,8 +46,8 @@ const HEIGHT_OF_TWO = 104;
 /** Height of the line when it has unfolded, and room over the lights. */
 const LINE = BAR + 7;
 const OVER_THE_LIGHTS = 6;
-/** What the keys in the lower middle need, from the middle of the window to the left. */
-const TOOLS = 43 + 14;
+/** The least distance from the glass to the keys in the lower middle. */
+const APART = 14;
 /** Milliseconds that a hand rests on the years before they unfold, and is gone before they close. */
 const COMING = 70;
 const LEAVING = 180;
@@ -60,6 +60,8 @@ export class Years {
   readonly film: Film;
   private readonly visit: Visit;
   private readonly play: Play;
+  /** Where the keys in the lower middle begin. They are wider as long as they carry their words. */
+  private readonly tools: () => number;
   private readonly bar: HTMLElement;
   private readonly playKey: HTMLButtonElement;
   private readonly speeds: HTMLButtonElement[];
@@ -84,9 +86,10 @@ export class Years {
   /** Whether it should be open, and since when. */
   private wish = { isOpen: false, since: 0 };
 
-  constructor(room: Room, visit: Visit, play: Play) {
+  constructor(room: Room, visit: Visit, play: Play, tools: () => number) {
     this.visit = visit;
     this.play = play;
+    this.tools = tools;
     this.playKey = key({
       class: 'play',
       sign: icon('play', 16),
@@ -275,7 +278,7 @@ export class Years {
   /** A young colony has few years and few people to show, and gets a small glass. */
   private get width(): number {
     if (isNarrow()) return innerWidth - 2 * EDGE;
-    const most = Math.min(WIDEST, innerWidth / 2 - TOOLS - EDGE);
+    const most = Math.min(WIDEST, this.tools() - APART - EDGE);
     const width = lerp(NARROWEST, most, Math.min(1, this.strip.share / WIDE_FROM));
     return Math.min(Math.floor(most), Math.ceil(width / WIDER) * WIDER);
   }

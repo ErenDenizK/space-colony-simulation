@@ -123,7 +123,7 @@ export class Edges extends PlayFace {
     this.state = new State(this.room, this.readings, reach, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play, () => this.touch());
-    this.time = new Years(this.room, visit, play);
+    this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);
     this.pointing = new Pointing(visit, play, marks, this.beside);
     addEventListener('resize', () => this.settle());

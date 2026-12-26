@@ -113,6 +113,11 @@ export class Dock {
     };
   }
 
+  /** Where the three keys begin. They stand in the middle, whatever comes to stand beside them. */
+  get left(): number {
+    return Math.round(innerWidth / 2) - Math.round(this.keyBar.offsetWidth / 2);
+  }
+
   private get place(): Place {
     const { run } = this.visit;
     const middle = Math.round(innerWidth / 2);
@@ -120,8 +125,7 @@ export class Dock {
     // A narrow window has no room beside the line of years.
     if (isNarrow()) return { left: EDGE, top: run ? top - BAR - GAP : top, x: 0, y: 1 };
     if (!run) return { left: middle, top, x: 0.5, y: 1 };
-    // The keys stand in the middle, whatever comes to stand beside them.
-    return { left: middle - Math.round(this.keyBar.offsetWidth / 2), top, x: 0, y: 1 };
+    return { left: this.left, top, x: 0, y: 1 };
   }
 
   settle(): void {
