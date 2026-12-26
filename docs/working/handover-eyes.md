@@ -30,6 +30,9 @@ Branch `claude/eyes`. The session owns `src/view/camera/`, `src/view/eyes/`, `to
 ```ts
 view.setEye('heat'); // or null for the ordinary picture; `view.advance` lets it open
 view.setEye('heat', true); // at once
+view.setEye('heat:iron'); // the colors of real cameras; 'heat:loss' lays the watts over the grays
+view.setEye('stores'); // what is left of food, spare parts, and water (decision 0051)
+view.setEye('ground'); // what the ground is made of (decision 0052)
 view.setEye('heat:iron'); // the same in the colors of real cameras
 view.setEye('heat:loss'); // with the watts that leave each surface laid over it
 ```
@@ -48,10 +51,13 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 | `src/app/lab.ts` | `sight`, `opened`, and `free` |
 | `src/app/main.ts` | `bindGestures` and `view.camera.onChange` |
 
+## The balance of all worlds
+
+Done under rules 18: [what the sweep found](balance-18.md), with ten rules to change, the largest effect first. For "Many runs" in `docs/plan.md`: "Under rules 18, 63% of the colonies on the known worlds live for a hundred years, from 90% on TRAPPIST-1e to 27% on the starless planet, and 39% on 40 drawn worlds."
+
 ## Half done
 
-- `stores`, an eye for what is left (decision 0051): being built on `work/eye-stores`, in a worktree of this session.
-- `ground`, false color (decision 0052): being built on `work/eye-ground`, the same way.
+- `heat`, `stores`, and `ground` are in and work. The second round of judging and repairing runs on `work/eye-heat`, `work/eye-stores`, and `work/eye-ground`.
 - No eye has a key or an address on the page yet. That comes with the other two, as one line in `src/app/main.ts`.
 
 ## Next
