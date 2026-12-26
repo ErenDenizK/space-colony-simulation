@@ -445,7 +445,7 @@ const float HILLS = 60.0;
  * above the town's level where no map tells it.
  */
 void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, inout vec3 kept) {
-  float level = length(airEye - uCenter) + uCenter.y;
+  float level = uFree.w > 0.0 ? length(airEye - uCenter) + uCenter.y : uEye.y;
   if (uLow.x <= 0.0 || level > 900.0) return;
   float deep = max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0;
   // A free eye rests high above all of this, and its steps begin where the mist does.
@@ -478,7 +478,8 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     // Beyond the known land, the ground or the sea falls away with the curve of the planet.
     float risen = length(p - uCenter) + uCenter.y - foot;
     // The map lies below the town, and not on the other side of the globe.
-    float height = max(p.y > -300.0 ? p.y - layAt(p.xz, p.y - risen) : risen, 0.0);
+    float bowed = uFree.w > 0.0 ? p.y - risen : -0.5 * dot(p.xz, p.xz) / uRadius;
+    float height = max(p.y > -300.0 || uFree.w <= 0.0 ? p.y - layAt(p.xz, bowed) : risen, 0.0);
     if (height > deep) continue;
     // It drifts in sheets that the wind draws out.
     float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
