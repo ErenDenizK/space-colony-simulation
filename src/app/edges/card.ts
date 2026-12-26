@@ -14,7 +14,7 @@ import { key, say, show } from './parts.ts';
 import { ThingLine } from './thing-line.ts';
 
 /** This many names stand there at once. The rest comes when it is called. */
-const MOST_NAMES = 7;
+const MOST_NAMES = 9;
 
 export class CardPage {
   readonly node: HTMLElement;
@@ -81,7 +81,10 @@ export class CardPage {
     const text = done?.did ?? card.text;
     say(this.text, text);
     show(this.text, text !== '');
-    this.line.write(card.past, done && done.question.intervention.day);
+    const own = done && done.question.intervention.day;
+    this.line.write(card.past, own);
+    // A sky without a storm has no past to show.
+    show(this.line.node, thing?.kind !== 'sky' || own !== null || card.past.marks.length > 0);
     const isWith = isSame(play.eye.followed, thing);
     const written = JSON.stringify([
       card.near,
@@ -92,6 +95,7 @@ export class CardPage {
       visit.followed?.life.person,
       visit.running,
       isWith,
+      play.isSitting,
       this.isUnseen,
     ]);
     if (written === this.written) return;
@@ -203,7 +207,7 @@ export class CardPage {
     });
     follow.setAttribute('aria-pressed', String(isWith));
     return [
-      follow,
+      ...(play.isSitting ? [] : [follow]),
       key({
         words: 'Whole life',
         name: 'From the first day to the last, at their window',

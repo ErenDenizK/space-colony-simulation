@@ -48,6 +48,8 @@ export class Play {
   future = 0;
   /** What there is to say about it on the shown day. */
   card: Card | null = null;
+  /** Whether it is somebody on the bench, with whom the eye cannot go along. */
+  isSitting = false;
   /** What can be done to it. */
   commands: readonly Command[] = [];
   /** The things through which somebody has come to this one, the first one first. */
@@ -156,8 +158,10 @@ export class Play {
     if (visit.playing) this.holds = false;
     const state = this.future === 1 ? other?.state : run?.state;
     // While the days pass, nobody could read what somebody is out for at one hour of one of them.
-    const asked = thing?.kind === 'person' && !visit.playing ? this.askedOf(thing) : null;
-    this.card = thing && state ? cardOf(thing, state, visit.facts, day, asked) : null;
+    const asked = thing?.kind === 'person' ? this.askedOf(thing) : null;
+    this.isSitting = asked?.kind === 'sitters';
+    this.card =
+      thing && state ? cardOf(thing, state, visit.facts, day, visit.playing ? null : asked) : null;
     if (thing && !this.card) {
       this.thing = null;
       this.place = null;

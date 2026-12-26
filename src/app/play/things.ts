@@ -147,8 +147,9 @@ function aboutStructure(state: ColonyState, structure: Structure, day: number): 
     case 'ruined': {
       const name = structureName(structure);
       const text = answerTo(state, { kind: 'structure', structure: structure.id }, day)?.text ?? '';
-      // Its name stands over the sentence already.
-      return capital(text.replace(name, 'it'));
+      // Its name stands over the sentence already, and the line of its past ends in that year.
+      const said = capital(text.replace(name, 'it').replace(/ in year \d+(, [^.]*)?/, ''));
+      return said === 'It fell into ruin.' ? '' : said;
     }
     default:
       if (structure.kind === 'house') return '';
