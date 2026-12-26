@@ -212,8 +212,8 @@ void main() {
     float rest = max(1.0 - rock - frost, 0.0);
 
     // Ice in the ground shows where the dust is thin. Elsewhere the dust only takes on a breath of it.
-    float bareIce = smoothstep(0.14, 0.92, 0.38 + 0.8 * swept + 0.95 * broad.y + 0.8 * calm * fine.y);
-    float ice = makeup.x * mix(0.16, 0.85, bareIce);
+    float bareIce = smoothstep(0.14, 0.92, 0.43 + 0.8 * swept + 0.95 * broad.y + 0.8 * calm * fine.y);
+    float ice = makeup.x * mix(0.25, 0.85, bareIce);
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
     float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * mix(0.75, 1.0, calm) * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
@@ -255,7 +255,7 @@ void main() {
   float facing = max(dot(n, uStarDirection), 0.0);
   float sun = dayTime > 0.0 && facing > 0.0 ? facing * (dayTime > 0.3 ? craters.lit : 1.0) * starShadow(vPosition, n) : 0.0;
   // A photograph is exposed for the light that there is, so a low star is not a weak one.
-  sun *= 1.0 / mix(0.45, 1.0, smoothstep(0.05, 0.6, sine));
+  sun /= max(0.33, pow(max(sine, 0.0), 0.8));
   // Maps are photographed under a low star, because a high one leaves no relief. So where it stands
   // high, the land is shaded a little as if its light came lower from the same side.
   float shaped = max(dot(n, normalize(aside + up * 0.5)), 0.0) / 0.447;
