@@ -54,5 +54,5 @@ Compared with what seven runs really had, food, water, and parts are exact on ev
 
 - `Sight` can bring objects of its own (`extra`), which stand in the scene only while that eye is drawn.
 - The last pass of an eye runs once for each town in the picture, because each has its own ground.
-- While it is open, the scene is drawn a second time without its ground, together with one instanced box for each crate, and one more pass follows with 36 reads for the ice.
+- While it is open, the scene is drawn a second time without its ground, together with one instanced box for each crate, and one more pass follows with 45 reads for the ice and the light of the lamps.
 - How smoothly this runs on a real graphics card has not been measured.

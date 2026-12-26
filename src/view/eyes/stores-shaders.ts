@@ -232,6 +232,18 @@ float iceBelow(vec3 from, vec3 look) {
   return sum * deep / uGives.z;
 }
 
+/** Red light around a pixel. On a world with an orange sky, only what stands out from it is a lamp. */
+float around() {
+  vec2 size = vec2(textureSize(uImage, 0));
+  vec2 away = 0.085 * vec2(size.y / size.x, 1.0);
+  float sum = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float turn = 0.7854 * float(i) + 0.3;
+    sum += textureLod(uImage, vUv + away * (i % 2 == 0 ? 1.0 : 0.7) * vec2(cos(turn), sin(turn)), 0.0).r;
+  }
+  return sum / 8.0;
+}
+
 void main() {
   vec3 seen = texture(uImage, vUv).rgb;
   vec4 drawn = texture(uDrawn, vUv);
@@ -271,7 +283,7 @@ void main() {
   ground = ground * (1.0 - hides) + crates;
   // By night, the light that falls from the windows still lies on the ice and on the homes.
   float gold = clamp(1.7 * (seen.r - 1.3 * seen.b) / max(seen.r, 0.02), 0.0, 1.0);
-  vec3 warm = seen * gold * night * smoothstep(0.1, 0.3, seen.r);
+  vec3 warm = seen * gold * night * smoothstep(0.04, 0.2, seen.r - 1.1 * around());
   ground += warm * 0.75 * (1.0 - hides);
   vec3 color = mix(ground, ink * 1.2 + warm * mix(0.1, 0.8, isHome), isThing);
   color = mix(color, seen * mix(0.85, 1.0, night), keeps);
