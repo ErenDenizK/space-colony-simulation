@@ -41,7 +41,8 @@ Compared with what seven runs really had, food, water, and parts are exact on ev
 - **Nothing glows.** Gold light already means lamps and power. A store is matt, so an empty one does not look like a blackout.
 - **The spare parts lie in the middle**, because they often go first, years before the food. In a survey of 45 colonies that died out, one year before the end, the water is still there nearly always, while food or parts, or both, are gone in about two thirds of the colonies that died out. In about a fifth of them nothing was short, and this eye has no answer.
 - **Ice bends a flat look down** (index 1.31), so even from the heap one sees what lies below a place. The crates are drawn without that.
-- **At sea and in the air** the crates hang below the decks, all three kinds under each. The decks are as clear as the ground. Under a floating town in the clouds there is nothing else, and that is the message.
+- **Lamplight stays.** By night, what is more golden than its surroundings keeps some of its light on the ice and on the homes, or the town would lose the warmth that tells where people live.
+- **At sea and in the air** the crates hang below the decks, all three kinds under each, and two loads under those of the first day. The floors are as clear as the ground, and only the edges of the decks stay. Under a floating town in the clouds there is nothing else, and that is the message.
 
 ## What the simulation does not know, or the record does not say
 
@@ -49,6 +50,12 @@ Compared with what seven runs really had, food, water, and parts are exact on ev
 - **Scrap.** Where no rock is in reach, metal is what is left. The record holds only the least share so far, which never grows back, and not the scrap in store on a past day. So it is not shown.
 - **Building material, electronics, oxygen, and nitrogen** are not shown. Material is not on record, and air was never what a town lacked.
 - **How thick the ice is.** It fades out, and no border is drawn. On shore, where people drink the sea, the ground gives nothing and stays dark.
+
+## What is weak
+
+- From the watch of a town at sea, the crates below the decks cannot be seen. From above they can.
+- From the heap, a flat look hides some yards behind houses, and in orbit only a dark spot is left.
+- A crate is one or two pixels wide when the picture is more than about 500 meters high. Then the yards read as patches of color.
 
 ## Consequences
 
