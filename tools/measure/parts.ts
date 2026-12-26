@@ -110,14 +110,14 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
   'without the look of water': {
     pixels: [
       [
-        'vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light level, Shore shore) {',
+        'vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light level, Shore shore) {',
         'return uSeaColor * 0.1;',
       ],
     ],
   },
   'without what water mirrors': {
     pixels: [
-      ['vec3 skyToward(vec3 from, vec3 ray, float spread) {', 'return uNight;'],
+      ['vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {', 'return uNight;'],
       [
         'vec3 lampsOnWater(vec3 p, vec3 n, vec3 eye, float ahead, float variance) {',
         'return vec3(0.0);',

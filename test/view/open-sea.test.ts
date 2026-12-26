@@ -13,8 +13,8 @@ describe('the ground, sorted by what the sea does to it', () => {
       let water = 0;
       let until = 0;
       for (const { start, count, kinds } of mesh.patches) {
-        const [land, shore, open] = kinds!;
-        expect(land + shore + open).toBe(count);
+        const [land, shore, surf, deep] = kinds!;
+        expect(land + shore + surf + deep).toBe(count);
         expect(start).toBe(until);
         until = start + count;
         for (let at = start; at < start + land; at += 1)

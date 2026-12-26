@@ -107,7 +107,8 @@ import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
-import { OPEN_SEA_FRAGMENT } from './shaders/open-sea.ts';
+import { MirroredSky } from './mirrored-sky.ts';
+import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -503,6 +504,7 @@ export class Stage {
   private readonly shared: Record<string, IUniform>;
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
+  private readonly mirroredSky: MirroredSky;
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
   /** The map of the land around the settlement. */
@@ -616,6 +618,7 @@ export class Stage {
       uNight: value(new Vector3()),
       uNightSide: value(NIGHT_SIDE.clone()),
       uAirTables: value<Texture | null>(null),
+      uMirrored: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
@@ -744,6 +747,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.mirroredSky = new MirroredSky(this.shared);
     this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
 
     this.stars = this.createStars();
@@ -1094,9 +1098,9 @@ export class Stage {
     };
     const index = new BufferAttribute(mesh.indices, 1);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    const { terrain, dryLand, shore, openSea, terrainDepth } = this.materials;
+    const { terrain, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
     for (const patch of look.cloudWorld ? [] : mesh.patches) {
-      const [land, edge, water] = patch.kinds ?? [patch.count, 0, 0];
+      const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
       const ball = new Sphere(new Vector3(...patch.center), patch.radius);
       const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
         if (count === 0) return;
@@ -1114,7 +1118,8 @@ export class Stage {
       };
       draw(this.terrain, 'ground', world.sea ? dryLand : terrain, 0, land);
       draw(this.terrain, 'ground', shore, land, edge);
-      draw(this.terrain, 'open sea', openSea, land + edge, water);
+      draw(this.terrain, 'open sea', surf, land + edge, near);
+      draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
       // Level water throws no shadow that anybody could see.
       draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
     }
@@ -1199,12 +1204,19 @@ export class Stage {
         defines: { DRY: 1 },
       }),
       /** Water that never shows its bed. `open-sea.ts` says what belongs to it. */
-      openSea: new RawShaderMaterial({
+      surf: new RawShaderMaterial({
         glslVersion,
-        vertexShader: TERRAIN_VERTEX,
+        vertexShader: OPEN_SEA_VERTEX,
         fragmentShader: OPEN_SEA_FRAGMENT,
         uniforms: this.shared,
-        defines: { SEA: 1 },
+      }),
+      /** Water in which no wave feels the ground. */
+      openSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DEEP: 1 },
       }),
       /** Ground with a sea. Worlds without one do not pay for it. */
       shore: new RawShaderMaterial({
@@ -1899,6 +1911,7 @@ export class Stage {
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
         this.findShoreStones(town, camera.position);
         this.shadeDeck(town, eye);

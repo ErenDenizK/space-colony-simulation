@@ -48,8 +48,8 @@ export interface TerrainPatch {
   /** Middle and radius of a ball around the patch, in meters. */
   center: [number, number, number];
   radius: number;
-  /** How many of the indices belong to dry land, to the shore, and to open water, in this order. */
-  kinds?: readonly [land: number, shore: number, water: number];
+  /** How many of the indices belong to each kind, in the order of `open-sea.ts`. */
+  kinds?: readonly [land: number, shore: number, surf: number, deep: number];
 }
 
 /** Loose ground is stored from as far below 0 as above it, in meters. Below 0, rock stands out. */
