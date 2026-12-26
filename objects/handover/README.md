@@ -23,3 +23,8 @@ separate copies. All of it together has not been baked and looked at.
   `home-eaves` and `home-strata` are up to 0.6 m wider.
 - Making is not in the patch. Read `objects/src/kit/MAKING.md`: bake `makingTime` and `makingFrom`, and give
   the shader `work` from 0 to 1. `makingOf(built)` gives the temporary meshes.
+
+## Later: the town at sea
+
+`sea-page.patch` and `sea.md` belong to the skiff, the weed rack, the lantern mast, the bridge between rafts,
+the edge of a raft, the winch of the sea anchor, and the breakwater. They do not fit your newest page yet.

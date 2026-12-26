@@ -57,6 +57,16 @@ export interface ColonyObject {
   making?: MakingPlan;
 }
 
+/**
+ * Where a thing of a town at sea has its origin: on the still `water`, on a `deck`, or on the deck at
+ * the outer `edge` of a raft, with +z outward. `gap` is the still water between two rafts.
+ */
+export interface AtSea {
+  origin: 'water' | 'deck' | 'edge' | 'gap';
+  /** Whether it stands in the gate of the rail instead of between two posts. */
+  isInGate?: (values: ParameterValues) => boolean;
+}
+
 /** One adjustable number of an object. */
 export interface Parameter {
   label: string;
@@ -97,6 +107,8 @@ export interface ObjectDefinition {
    * deck, so that others can stand on it at y = 0.
    */
   floatsAtMeters?: number;
+  /** For things of a town at sea: what the stage puts around them in the settings `sea`. */
+  atSea?: AtSea;
   parameters?: Record<string, Parameter>;
   /** Named close cameras. `close` is required; add others for details worth judging. */
   shots: { close: CameraShot } & Record<string, CameraShot>;
