@@ -118,7 +118,10 @@ export class Eyes {
     if (top?.kind === kind) {
       if (!top || top.share >= 1) return false;
       top.share = Math.min(1, top.share + step);
-      if (top.share >= 1) open.splice(0, open.length - 1);
+      if (top.share >= 1) {
+        open.splice(0, open.length - 1);
+        this.tidy();
+      }
       return true;
     }
     // Whoever changes their mind goes back the way that they came.
