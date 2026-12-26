@@ -285,6 +285,15 @@ describe('the range of the camera', () => {
     }
   });
 
+  it('leaves space around a planet black', () => {
+    const tally = new Tally();
+    tally.add(0, 0.6);
+    tally.add(288, 0.4, 3);
+    const curve = tally.curve();
+    expect(toneOf(curve, 0)).toBeLessThan(0.03);
+    expect(toneOf(curve, 290)).toBeGreaterThan(0.4);
+  });
+
   it('follows the scene without a jump', () => {
     let before = toneOf(night(0).curve(), 195);
     for (let hot = 0.00025; hot < 0.02; hot += 0.00025) {

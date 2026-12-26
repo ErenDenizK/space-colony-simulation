@@ -593,7 +593,7 @@ const LINES = { across: 3, up: 11 };
 const MOST_BUILT = 0.5;
 
 /** Cameras give more grays to what has many details than to an even sky, so buildings count more. */
-const DETAILED = 2.2;
+const DETAILED = 1.5;
 
 /** Counts which temperatures lie before a camera, by what is known of the scene. */
 function count(tally: Tally, { things, air, ground }: Told, camera: PerspectiveCamera): void {
