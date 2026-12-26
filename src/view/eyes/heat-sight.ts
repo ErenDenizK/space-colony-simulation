@@ -26,11 +26,10 @@ import type { Place, ShownColony } from '../shown.ts';
 import { SignRecord } from '../signs.ts';
 import { starDirection, trueDirection } from '../sky.ts';
 import type { Town } from '../town.ts';
-import { RADIATOR_KELVIN } from '../warmth.ts';
 import { BODY_WATTS, groundWarmth, HeatRecord, outsideAt, skinOf } from './heat.ts';
 import type { Shape, TownWarmth, Warmth } from './heat.ts';
 import { letsOut, liningOf, type Lining } from './lining.ts';
-import { Tally, TONES } from './range.ts';
+import { fillsOf, Tally, TONES } from './range.ts';
 import { likeness, subjectOf, table, type Moment, type Sight } from './sight.ts';
 import {
   HEAT_FRAGMENT,
@@ -93,8 +92,23 @@ interface Thing {
   z: number;
   width: number;
   height: number;
-  /** Kelvin, and the share of the thing that is about so warm. */
-  parts: [number, number][];
+  parts: readonly Part[];
+}
+
+/** A share of a thing that is about so warm, and how far its temperatures spread, in kelvin. */
+interface Part {
+  kelvin: number;
+  share: number;
+  spread: number;
+}
+
+/** What the balance of a wall needs to know about the hour. See `balanced`. */
+interface Hour {
+  air: AirNow;
+  ground: number;
+  star: number;
+  holds: number;
+  meanKelvin: number;
 }
 
 interface Told {
@@ -461,7 +475,9 @@ export class HeatSight implements Sight {
     );
     const hosts = placements.flatMap(({ host }) => (host === undefined ? [] : [host]));
     const { half, size, values } = groundWarmth(warmth);
-    const known = new Map<string, [number, number][]>();
+    const star = TAKES_IN * starWatts;
+    const hour: Hour = { air, ground: openKelvin, star, holds, meanKelvin: mean };
+    const known = new Map<string, readonly Part[]>();
     const things = placements.flatMap((placement, i): Thing[] => {
       const { kind, variant, structure, x, y, z, scale } = placement;
       if (structure === null || i >= warmth.rows.length) return [];
@@ -472,15 +488,7 @@ export class HeatSight implements Sight {
       if (!parts) {
         const { lining } = this.designOf(model);
         const skin = skinOf(structures[structure]!.kind);
-        parts = partsOf(
-          one,
-          shapeOf(placement).glass,
-          lining,
-          skin,
-          air,
-          openKelvin,
-          TAKES_IN * starWatts,
-        );
+        parts = partsOf(one, { glass: shapeOf(placement).glass, lining, skin }, hour);
         known.set(name, parts);
       }
       const width = Math.max(model.width, model.depth) * scale;
@@ -542,42 +550,40 @@ export class HeatSight implements Sight {
 /** The temperatures of a building, as they fill its part of the picture. */
 function partsOf(
   { wall, paneLets, roomKelvin, radiatorKelvin }: Warmth,
-  glass: number,
-  lining: Lining | null,
-  skin: number,
-  air: AirNow,
-  ground: number,
-  star: number,
-): [number, number][] {
+  { glass, lining, skin }: { glass: number; lining: Lining | null; skin: number },
+  { air, ground, star, holds, meanKelvin }: Hour,
+): Part[] {
   if (radiatorKelvin > 0)
     return [
-      [radiatorKelvin * (radiatorKelvin / RADIATOR_KELVIN > 0.9 ? 0.96 : 1), 0.5],
-      [ground, 0.5],
+      { kelvin: 0.96 * radiatorKelvin, share: 0.5, spread: 0.05 * radiatorKelvin },
+      { kelvin: ground, share: 0.5, spread: 1 },
     ];
-  const parts: [number, number][] = [];
-  const spread = lining ? lining.spread : ([1, 1, 1] as const);
+  const parts: Part[] = [];
   const mean = Math.max(0, wall) * (lining ? skin / lining.area : 1);
-  spread.forEach((times, i) => {
-    // Walls in the shade and in the light, and a roof.
-    for (const [up, share, lit] of [
-      [0, 0.4, 0],
-      [0, 0.3, 0.5],
-      [0.8, 0.3, 0.7],
-    ] as const)
-      parts.push([
-        balanced({ up, open: 0.8, gets: mean * times + lit * star }, air, ground),
-        share * [0.25, 0.5, 0.25][i]!,
-      ]);
-  });
-  if (glass > 0)
-    parts.push([
-      balanced(
-        { up: 0, open: 1, gets: paneLets > 0 ? 0 : wall, holds: paneLets, heldKelvin: roomKelvin },
-        air,
-        ground,
-      ),
-      Math.min(0.4, glass / 40),
-    ]);
+  // Walls in the shade and in the light, and a roof.
+  for (const [up, share, lit] of [
+    [0, 0.4, 0],
+    [0, 0.3, 0.5],
+    [0.8, 0.3, 0.7],
+  ] as const) {
+    const heavy = lining?.isEarthen ? { holds, heldKelvin: meanKelvin } : {};
+    const kelvins = (lining?.spread ?? [1]).map((times) =>
+      balanced({ up, open: 0.8, gets: mean * times + lit * star, ...heavy }, air, ground),
+    );
+    // Between those that are known lie all others.
+    kelvins.forEach((kelvin, i) => {
+      const next = kelvins[i + 1] ?? kelvin;
+      const before = kelvins[i - 1] ?? kelvin;
+      const spread = Math.max(0.003 * kelvin, (next - before) / 3);
+      parts.push({ kelvin, share: share / kelvins.length, spread });
+    });
+  }
+  if (glass > 0) {
+    const gets = paneLets > 0 ? 0 : wall;
+    const pane = { up: 0, open: 1, gets, holds: paneLets, heldKelvin: roomKelvin };
+    const kelvin = balanced(pane, air, ground);
+    parts.push({ kelvin, share: Math.min(0.4, glass / 40), spread: 0.006 * kelvin });
+  }
   return parts;
 }
 
@@ -585,8 +591,6 @@ function partsOf(
 const LINES = { across: 3, up: 11 };
 /** Most of a picture that buildings are thought to fill, because they hide each other. */
 const MOST_BUILT = 0.5;
-/** Share of the box around a building that the building itself fills, seen from the front. */
-const FILLS_BOX = 0.55;
 
 /** Cameras give more grays to what has many details than to an even sky, so buildings count more. */
 const DETAILED = 2.2;
@@ -603,25 +607,22 @@ function count(tally: Tally, { things, air, ground }: Told, camera: PerspectiveC
 
   const at = new Vector4();
   let built = 0;
+  let largest = 0;
   const seen = things.map(({ x, y, z, width, height: tall, parts }) => {
-    at.set(x, y, z, 1)
-      .applyMatrix4(camera.matrixWorldInverse)
-      .applyMatrix4(camera.projectionMatrix);
-    if (at.w < 1) return { share: 0, parts };
-    const [wide, high] = [(width * p[0]!) / at.w, (tall * p[5]!) / at.w];
-    const inside = (place: number, size: number): number =>
-      1 - smoothstep(0.9, 1.1 + 0.5 * size, Math.abs(place / at.w));
-    const share =
-      Math.min(0.8, (FILLS_BOX * wide * high) / 4) * inside(at.x, wide) * inside(at.y, high);
+    at.set(x, y, z, 1).applyMatrix4(camera.matrixWorldInverse);
+    const meters = Math.hypot(at.x, at.y, at.z);
+    at.applyMatrix4(camera.projectionMatrix);
+    const share = fillsOf(at, meters, [width * p[0]!, tall * p[5]!]);
     built += share;
+    largest = Math.max(largest, share);
     return { share, parts };
   });
-  const fills = MOST_BUILT * (1 - Math.exp(-built / MOST_BUILT));
+  const fills = Math.max(MOST_BUILT * (1 - Math.exp(-built / MOST_BUILT)), 0.98 * largest);
   if (built > 0)
     for (const { share, parts } of seen)
       if (share > 1e-6)
-        for (const [kelvin, part] of parts)
-          tally.add(kelvin, (share / built) * fills * part * DETAILED, 0.004 * kelvin);
+        for (const part of parts)
+          tally.add(part.kelvin, (share / built) * fills * part.share * DETAILED, part.spread);
 
   const way = new Vector3();
   const up = new Vector3(

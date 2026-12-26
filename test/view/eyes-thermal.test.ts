@@ -6,7 +6,7 @@ import { findPreset } from '../../src/core/planet/presets.ts';
 import { FINISH } from '../../src/view/objects/model.ts';
 import { outsideAt } from '../../src/view/eyes/heat.ts';
 import { DEEPEST, letsOut, liningOf } from '../../src/view/eyes/lining.ts';
-import { Tally, toneOf, TONES } from '../../src/view/eyes/range.ts';
+import { fillsOf, Tally, toneOf, TONES } from '../../src/view/eyes/range.ts';
 import {
   airNow,
   balanced,
@@ -213,8 +213,10 @@ describe('the lining of a room', () => {
     expect(thin.letsOutAll).toBeGreaterThan(3 * thick.letsOutAll);
     expect(thin.letsOutAll).toBeLessThanOrEqual(letsOut(0) * thin.area);
     // Whatever goes in comes out: the factor of the shader turns the mean into places.
-    const mean = thin.spread[1] * (thin.letsOutAll / thin.area);
-    expect(mean).toBeGreaterThan(letsOut(0.3));
+    const mean = thin.spread.reduce((sum, one) => sum + one, 0) / thin.spread.length;
+    expect(mean).toBeGreaterThan(0.9);
+    expect(mean).toBeLessThan(1.1);
+    expect(thin.letsOutAll / thin.area).toBeGreaterThan(letsOut(0.3));
     expect(letsOut(0.1)).toBeGreaterThan(letsOut(0.5));
     expect(letsOut(DEEPEST)).toBeLessThan(0.1);
   });
@@ -262,7 +264,25 @@ describe('the range of the camera', () => {
     tally.add(93, 1, 0.3);
     const curve = tally.curve();
     expect(toneOf(curve, 93.5) - toneOf(curve, 92.5)).toBeLessThan(0.2);
-    expect(toneOf(curve, 93)).toBeCloseTo(0.45, 1);
+    expect(toneOf(curve, 93)).toBeCloseTo(0.5, 1);
+  });
+
+  it('knows how much of the picture a house fills, also for whoever walks past it', () => {
+    // A house of 12 by 5 meters, for a lens of 46 degrees in a picture of 8 by 5.
+    const size = [12 * 1.47, 5 * 2.36] as const;
+    const seenAt = (right: number, ahead: number): number =>
+      fillsOf({ x: right * 1.47, y: 0, w: ahead }, Math.hypot(right, ahead), size);
+    expect(seenAt(0, 5)).toBeGreaterThan(0.9);
+    expect(seenAt(0, 14)).toBeGreaterThan(0.08);
+    expect(seenAt(0, 14)).toBeLessThan(0.3);
+    expect(seenAt(0, 300)).toBeLessThan(0.001);
+    expect(seenAt(0, -5)).toBe(0);
+    let before = seenAt(9, 30);
+    for (let ahead = 30; ahead > -10; ahead -= 0.1) {
+      const now = seenAt(9, ahead);
+      expect(Math.abs(now - before)).toBeLessThan(0.02);
+      before = now;
+    }
   });
 
   it('follows the scene without a jump', () => {

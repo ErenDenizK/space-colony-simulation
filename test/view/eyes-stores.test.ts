@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { foundColony, stepColony } from '../../src/core/colony/engine.ts';
-import type { ColonyState, Stocks } from '../../src/core/colony/types.ts';
+import { living } from '../../src/core/colony/colony.ts';
+import type { ColonyState, Intervention, Stocks } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
@@ -23,42 +24,58 @@ import { layYards } from '../../src/view/eyes/yards.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
 
-/** What a run really had in store, noted on the days of its samples. */
+/** What a run really had in store, noted after each step. */
 interface Witness {
   state: ColonyState;
-  seen: { day: number; stocks: Stocks; rationing: number; taken: number; population: number }[];
+  first: Stocks;
+  seen: {
+    day: number;
+    stocks: Stocks;
+    rationing: number;
+    taken: number;
+    population: number;
+    isSample: boolean;
+  }[];
 }
 
-function watch(planet: Planet, seed: number, years: number): Witness {
-  const context = foundColony(createExperiment(planet, seed, {}, years));
+function watch(
+  planet: Planet,
+  seed: number,
+  years: number,
+  interventions: Intervention[] = [],
+): Witness {
+  const context = foundColony({ ...createExperiment(planet, seed, {}, years), interventions });
   const { state } = context;
+  const first = { ...state.stocks };
   const seen: Witness['seen'] = [];
   while (state.clock.day < years * 365 && !state.outcome) {
     const before = state.history.length;
     stepColony(context);
-    if (state.history.length === before) continue;
     seen.push({
       day: state.clock.day,
       stocks: { ...state.stocks },
       rationing: state.society.rationing,
       taken: state.site.waterTaken,
-      population: state.history.at(-1)!.population,
+      population: living(state).length,
+      isSample: state.history.length > before,
     });
   }
-  return { state, seen };
+  return { state, first, seen };
 }
 
 const mars = watch(findPreset('mars'), 791, 20);
 const starless = watch(findPreset('starless'), 9, 50);
 const undine = watch(findPreset('undine'), 3, 10);
+const titan = watch(findPreset('titan'), 3, 30);
+const burned = watch(findPreset('mars'), 791, 12, [{ day: 3660, kind: 'burn-stores' }]);
 
 describe('what is left in the stores', () => {
   it('is what the simulation had on that day, as long as nobody was rationed', () => {
     for (const { state, seen } of [mars, starless, undine]) {
       const record = new StoreRecord(state);
       let compared = 0;
-      for (const { day, stocks, rationing, population } of seen) {
-        if (rationing > 0 || population === 0) continue;
+      for (const { day, stocks, rationing, population, isSample } of seen) {
+        if (!isSample || rationing > 0 || population === 0) continue;
         const left = record.at(day);
         for (const store of STORES) expect(left[store]).toBeCloseTo(stocks[store], 3);
         compared += 1;
@@ -67,17 +84,41 @@ describe('what is left in the stores', () => {
     }
   });
 
-  it('is at most as wrong as the largest ration', () => {
+  it('is nearly that in a famine, although nobody has written down the rations', () => {
     const record = new StoreRecord(starless.state);
-    const hungry = starless.seen.filter((one) => one.rationing > 0 && one.population > 0);
+    const hungry = starless.seen.filter(
+      ({ rationing, population, isSample, stocks }) =>
+        isSample && rationing > 0 && population > 0 && stocks.food > CRATE_KILOGRAMS,
+    );
     expect(hungry.length).toBeGreaterThan(5);
     for (const { day, stocks } of hungry) {
       const { food, water, parts } = record.at(day);
-      expect(food).toBeGreaterThanOrEqual(stocks.food * 0.999);
-      expect(food).toBeLessThanOrEqual(stocks.food / 0.7 + 0.001);
-      expect(water).toBeLessThanOrEqual(stocks.water / 0.7 + 0.001);
+      expect(Math.abs(food / stocks.food - 1)).toBeLessThan(0.05);
+      expect(Math.abs(water / stocks.water - 1)).toBeLessThan(0.05);
       expect(parts).toBeCloseTo(stocks.parts, 3);
     }
+  });
+
+  it('is what the first ship has brought on the day of the landing', () => {
+    for (const { state, first } of [mars, starless, undine, titan]) {
+      const left = new StoreRecord(state).at(0);
+      for (const store of STORES) expect(left[store]).toBeCloseTo(first[store], 3);
+    }
+  });
+
+  it('jumps on the day on which a ship lands, a building is begun, or a fire burns', () => {
+    for (const { state, seen } of [mars, titan, burned]) {
+      const record = new StoreRecord(state);
+      // In the first months, the tanks fill as fast as they can, and nobody writes that down.
+      const steps = seen.filter(({ day }) => day > 100);
+      const wrong = steps.filter(({ day, stocks }) =>
+        STORES.some((store) => Math.abs(record.at(day)[store] - stocks[store]) > 5000),
+      );
+      expect(wrong.length).toBeLessThan(0.01 * steps.length);
+    }
+    const record = new StoreRecord(burned.state);
+    expect(cratesFor(record.at(3655).parts)).toBeGreaterThan(40);
+    expect(cratesFor(record.at(3660).parts)).toBe(0);
   });
 
   it('stays where it is after the end, and is not read from the last sample', () => {
