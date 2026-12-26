@@ -213,6 +213,11 @@ export class GroundMap {
     this.indoors = layer(9, { CONTACT: 1, INDOORS: 1 }, 'limits');
   }
 
+  /** All programs that draw the map. */
+  get programs(): RawShaderMaterial[] {
+    return this.scene.children.map((one) => (one as Mesh).material as RawShaderMaterial);
+  }
+
   /** Pieces of all ways on which people go, for whoever draws their prints. */
   get stretches(): readonly Stretch[] {
     return this.treaded;

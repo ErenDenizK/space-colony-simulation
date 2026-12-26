@@ -6,6 +6,9 @@
  * from the triangle of the planet's mesh that it lies in. Only the map of what has settled lifts it
  * further. Its corners stay on one grid that is fixed to the ground, so nothing swims when the eye
  * moves on.
+ *
+ * Laying it takes tens of milliseconds, so a page that shows a flight lays the next patch over
+ * several pictures, while the last one stays in its place.
  */
 
 import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type Material } from 'three';
@@ -19,10 +22,32 @@ const TILE = 8;
 /** Beyond this distance from the middle of the town, the mesh of the planet is all there is. */
 const FARTHEST = 900;
 
+/** For so long, one picture may work on the next patch, in milliseconds. */
+const LAYS_MS = 3;
+
+/** The place of a patch: its middle, and half its width, in meters. */
+export type NearPlace = readonly [x: number, z: number, half: number];
+
+const isSamePlace = (a: NearPlace | null, b: NearPlace | null): boolean =>
+  a === b || (a !== null && b !== null && a.every((value, i) => value === b[i]));
+
+/** A patch that is being laid, row by row. */
+interface Work {
+  place: NearPlace;
+  row: number;
+  lowest: number;
+  highest: number;
+  least: Uint8Array;
+  most: Uint8Array;
+}
+
 export class NearGround {
   readonly mesh: Mesh;
-  /** Middle of the patch, or null while there is none. */
-  private middle: [x: number, z: number, half: number] | null = null;
+  /** Where the patch lies that is seen, or null while there is none. */
+  private laid: NearPlace | null = null;
+  private work: Work | null = null;
+  /** Everything that the next patch has at its corners, until it is whole. */
+  private readonly next;
   private readonly side: number;
   private source: { mesh: TerrainMeshData; rings: Float64Array } | null = null;
   private readonly corners;
@@ -45,6 +70,7 @@ export class NearGround {
       sea: new BufferAttribute(new Float32Array(count), 1),
       hole: new BufferAttribute(new Float32Array(count), 1),
     };
+    this.next = Object.values(this.corners).map(({ array }) => array.slice());
     const geometry = new BufferGeometry();
     for (const [name, attribute] of Object.entries(this.corners))
       geometry.setAttribute(name, attribute);
@@ -97,7 +123,8 @@ export class NearGround {
     geometry.clearGroups();
     if (Array.isArray(material)) geometry.addGroup(0, Infinity, 1);
     this.source = { mesh, rings: ringsOf(mesh, FARTHEST * 1.2) };
-    this.middle = null;
+    this.laid = null;
+    this.work = null;
     this.mesh.visible = false;
   }
 
@@ -111,15 +138,43 @@ export class NearGround {
   }
 
   /**
-   * Lays the patch around a place. Does nothing if it is there. A wider patch has as many corners, so
-   * its steps are longer, and they stay about as long in the picture.
+   * Lays the patch around a place, and tells where the patch lies that is seen now, or null while
+   * there is none. A wider patch has as many corners, so its steps are longer, and they stay about
+   * as long in the picture. With `isPatient`, the patch is there at once. Without it, one call works
+   * for a few milliseconds, and `isLaying` says whether another one is needed.
    */
-  show(x: number, z: number, half: number): void {
-    this.mesh.visible = true;
-    if (this.middle?.[0] === x && this.middle[1] === z && this.middle[2] === half) return;
-    this.middle = [x, z, half];
-    const { side } = this;
-    const { position, normal, ground, cover, sea, hole } = this.corners;
+  show(x: number, z: number, half: number, isPatient = true): NearPlace | null {
+    const place: NearPlace = [x, z, half];
+    // What has begun is finished first, or a fast eye would never see the end of any patch.
+    if (isPatient && !isSamePlace(this.work?.place ?? null, place)) this.work = null;
+    const start = performance.now();
+    while (isPatient || performance.now() - start < LAYS_MS) {
+      if (!this.work && isSamePlace(this.laid, place)) break;
+      this.goOn(this.work ?? this.begin(place));
+    }
+    this.mesh.visible = this.laid !== null;
+    return this.laid;
+  }
+
+  /** Whether the next patch is not whole yet. */
+  get isLaying(): boolean {
+    return this.work !== null;
+  }
+
+  private begin(place: NearPlace): Work {
+    const kinds = Array.isArray(this.mesh.material) ? this.source!.mesh.kinds : undefined;
+    const count = kinds ? this.side * this.side : 0;
+    return (this.work = {
+      ...{ place, row: 0, lowest: Infinity, highest: -Infinity },
+      ...{ least: new Uint8Array(count), most: new Uint8Array(count) },
+    });
+  }
+
+  /** Lays one row of corners, and shows the patch after the last one. */
+  private goOn(work: Work): void {
+    const { side, next } = this;
+    const { place, row, least, most } = work;
+    const [x, z, half] = place;
     const { mesh, rings } = this.source!;
     const from = [
       mesh.positions,
@@ -129,51 +184,46 @@ export class NearGround {
       mesh.sea,
       mesh.holes,
     ] as const;
-    const to = [
-      position.array,
-      normal.array,
-      ground.array,
-      cover.array,
-      sea.array,
-      hole.array,
-    ] as const;
     const sizes = [3, 3, 4, 4, 1, 1] as const;
     // From 8 bits to 16.
     const scales = [1, 1, 257, 257, 1, 1] as const;
     const step = (2 * half) / (side - 1);
-    let lowest = Infinity;
-    let highest = -Infinity;
-    const kinds = Array.isArray(this.mesh.material) ? mesh.kinds : undefined;
-    const least = new Uint8Array(kinds ? side * side : 0);
-    const most = new Uint8Array(kinds ? side * side : 0);
-    for (let row = 0; row < side; row += 1)
-      for (let i = 0; i < side; i += 1) {
-        const px = x - half + i * step;
-        const pz = z - half + row * step;
-        const at = row * side + i;
-        const [a, b, c, u, v, w] = triangleAt(px, pz, mesh.segments, rings);
-        if (kinds) {
-          least[at] = Math.min(kinds[a]!, kinds[b]!, kinds[c]!);
-          most[at] = Math.max(kinds[a]!, kinds[b]!, kinds[c]!);
-        }
-        for (let k = 0; k < sizes.length; k += 1) {
-          const [source, goal, size, scale] = [from[k]!, to[k]!, sizes[k]!, scales[k]!];
-          for (let n = 0; n < size; n += 1)
-            goal[at * size + n] =
-              (source[a * size + n]! * u + source[b * size + n]! * v + source[c * size + n]! * w) *
-              scale;
-        }
-        position.array[at * 3] = px;
-        position.array[at * 3 + 2] = pz;
-        const y = position.array[at * 3 + 1]!;
-        if (y < lowest) lowest = y;
-        if (y > highest) highest = y;
+    const kinds = least.length > 0 ? mesh.kinds : undefined;
+    const position = next[0]!;
+    for (let i = 0; i < side; i += 1) {
+      const px = x - half + i * step;
+      const pz = z - half + row * step;
+      const at = row * side + i;
+      const [a, b, c, u, v, w] = triangleAt(px, pz, mesh.segments, rings);
+      if (kinds) {
+        least[at] = Math.min(kinds[a]!, kinds[b]!, kinds[c]!);
+        most[at] = Math.max(kinds[a]!, kinds[b]!, kinds[c]!);
       }
-    for (const attribute of Object.values(this.corners)) attribute.needsUpdate = true;
+      for (let k = 0; k < sizes.length; k += 1) {
+        const [source, goal, size, scale] = [from[k]!, next[k]!, sizes[k]!, scales[k]!];
+        for (let n = 0; n < size; n += 1)
+          goal[at * size + n] =
+            (source[a * size + n]! * u + source[b * size + n]! * v + source[c * size + n]! * w) *
+            scale;
+      }
+      position[at * 3] = px;
+      position[at * 3 + 2] = pz;
+      const y = position[at * 3 + 1]!;
+      work.lowest = Math.min(work.lowest, y);
+      work.highest = Math.max(work.highest, y);
+    }
+    work.row += 1;
+    if (work.row < side) return;
+    this.work = null;
+    this.laid = place;
+    Object.values(this.corners).forEach((attribute, k) => {
+      (attribute.array as Float32Array).set(next[k]! as Float32Array);
+      attribute.needsUpdate = true;
+    });
     if (kinds) this.sort(least, most);
     const ball = this.mesh.geometry.boundingSphere!;
-    ball.center.set(x, (lowest + highest) / 2, z);
-    ball.radius = half * 1.5 + (highest - lowest) / 2 + 8;
+    ball.center.set(x, (work.lowest + work.highest) / 2, z);
+    ball.radius = half * 1.5 + (work.highest - work.lowest) / 2 + 8;
   }
 
   /** Gives each tile to the smallest program that can draw all of it. */

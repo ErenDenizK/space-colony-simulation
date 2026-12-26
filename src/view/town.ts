@@ -384,6 +384,11 @@ export class Town {
     this.floor.forget();
   }
 
+  /** All programs that draw the maps of its ground. */
+  get programs(): RawShaderMaterial[] {
+    return [...this.settled.programs, ...this.floor.programs];
+  }
+
   /** Points the star. The shadow maps are redrawn only when it has moved. */
   setStar(direction: Vector3): void {
     this.star.copy(direction);

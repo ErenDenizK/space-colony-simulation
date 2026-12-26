@@ -37,6 +37,8 @@ interface LabRequest {
    * picture is whole and complete by itself.
    */
   scale?: number;
+  /** Makes programs ahead and leaves out what is not ready, as the page does. */
+  foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
   /** The moment that decides which window the pictures are about. */
@@ -184,6 +186,7 @@ export const lab = {
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land === 'pages', true);
+    if (request.foresees) view.stage.foresee();
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
@@ -195,6 +198,22 @@ export const lab = {
       outcome: context.state.outcome,
       structures: context.state.structures.length,
     };
+  },
+  /**
+   * Goes down from orbit to the window in so many steps, once the first picture can be drawn, and
+   * tells which programs nobody had foreseen. Needs `foresees`.
+   */
+  async land(steps: number, shot: LabShot = {}): Promise<{ made: number; unforeseen: string[] }> {
+    const { stage } = view!;
+    await stage.ready();
+    for (let i = 0; i <= steps; i += 1) {
+      this.shoot({ ...shot, s: i / steps });
+      await allArrived();
+      while (stage.programs.isBusy) await new Promise((done) => setTimeout(done, 20));
+      this.shoot({ ...shot, s: i / steps });
+    }
+    const { programs } = stage;
+    return { made: stage.renderer.info.programs?.length ?? 0, unforeseen: programs.unforeseen };
   },
   /** Loads all meshes that a picture needs. Call it before `shoot`. */
   async prepare(shot: LabShot): Promise<void> {

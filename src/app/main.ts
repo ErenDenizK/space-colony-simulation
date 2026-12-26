@@ -48,6 +48,8 @@ import { isNow, nextStep, wordsFor, type Watching } from './watching.ts';
 import { Answer, LUCKS, questionList } from './whatif.ts';
 
 const YEARS = 100;
+/** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
+const WAITS_AT = 0.5;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** The same way after a landing, while the years wait for the eye. */
@@ -94,6 +96,7 @@ view.stage.onRefusal = (reason) => {
   purpose.textContent = 'Your graphics card cannot draw a part of this picture.';
 };
 view.stage.keepLand(options.get('land') === 'pages');
+view.stage.foresee();
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Whether the sheet lies below the picture, as in style.css. */
 const upright = matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)');
@@ -1096,6 +1099,9 @@ async function loadWorld(chosen: boolean): Promise<void> {
   view.setWorld(wanted, world);
   if (arriving) clock = shared?.clock ?? arrivalClock(wanted.parameters, facts, ARRIVAL_SINE);
   view.setMoment(0, clock);
+  // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
+  await view.stage.ready();
+  if (wanted !== planet) return;
   worldReady = true;
   // Nobody has to wait for bad weather.
   void jobs.stormAir(world.look).then((storms) => {
@@ -1677,8 +1683,13 @@ function frame(now: number): void {
     // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
     const hurry = passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
     // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
+    // While the graphics card still learns to draw the ground, the eye waits high in the air.
+    const free =
+      way < 0 || view.position > WAITS_AT || view.stage.isComplete
+        ? 1
+        : clamp((WAITS_AT - view.position) / 0.12, 0, 1);
     const wanted =
-      heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) / wholeWay : hurry / wholeWay;
+      (free * (heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) : hurry)) / wholeWay;
     drift += (Math.sign(way) * wanted - drift) * Math.min(1, seconds * 3);
     const next = clamp(view.position + drift * seconds, -1, 1);
     const there = drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way);
@@ -1748,10 +1759,11 @@ function frame(now: number): void {
     view.covered.left = wide ? clamp(bounds.right / innerWidth, 0, 0.6) : 0;
     view.covered.bottom = wide ? 0 : clamp((innerHeight - bounds.top) / innerHeight, 0, 0.7);
     placeBorder();
+    // A picture that is not complete asks for the next one.
+    dirty = false;
     view.render(innerWidth / innerHeight);
     showChart();
     if (moving) keepPace(elapsed);
-    dirty = false;
   } else if (view.stage.isUnfinished) view.render(innerWidth / innerHeight, undefined, true);
   hasMoved = moving;
   requestAnimationFrame(frame);
