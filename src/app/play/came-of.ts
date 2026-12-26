@@ -42,7 +42,10 @@ const firstWords = ({ text }: ColonyEvent): string =>
     text
       .replace(/^A fire burns the stores, and (.*) of spare parts and electronics/, '$1 of parts')
       .replace(/^A ship lands/, 'It lands')
-      .replace(/^\d+ people board a ship and go home\. /, ''),
+      .replace(/^The program ends\. /, '')
+      .replace(/^\d+ people board a ship and go home\. /, '')
+      // Whoever has just read "You made it new" knows all of it.
+      .replace(/^.* is replaced in time\. It is as good as new\.$/, ''),
   );
 
 export function cameOf(state: ColonyState, { intervention }: Question, day: number): string {

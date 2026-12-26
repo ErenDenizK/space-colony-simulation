@@ -47,7 +47,7 @@ export class News {
       act: () => this.toggleStory(),
     });
     this.layers.node.append(make('div', { class: 'bar' }, this.storyKey));
-    this.pane = room.pane('piece');
+    this.pane = room.page('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'News');
     this.pane.fill(this.layers.node);

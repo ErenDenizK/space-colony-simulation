@@ -58,6 +58,11 @@ export function heldKey(look: KeyLook & { readonly name: string }): HTMLButtonEl
   return node;
 }
 
+/** Whether a hand holds a key inside of an element, so that nothing may be written anew there. */
+export function isHeldIn(node: HTMLElement): boolean {
+  return [...moving].some(([own, { isDown }]) => isDown && node.contains(own));
+}
+
 /** Lets time pass for every key that fills or empties itself. */
 export function advanceHeld(seconds: number): void {
   for (const [node, held] of moving) {

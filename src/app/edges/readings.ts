@@ -212,7 +212,7 @@ export class Readings {
     this.room = room;
     this.reach = reach;
     this.refresh = refresh;
-    this.pane = room.pane('window');
+    this.pane = room.page('window');
     const page = (field: Field): Page =>
       new Page(
         room,

@@ -1,13 +1,13 @@
 /**
- * What stands beside the three keys: the tool in the hand, another way of seeing, whom the eye goes
- * along with, two futures, or what has just been done. Each says what it is, and how to let go of
- * it. What stands in the card beside a thing already is not said here again.
+ * What stands beside the three keys: the tool in the hand, another way of seeing, two futures, or
+ * what has just been done. Each says what it is, and how to let go of it. What stands in the card
+ * beside a thing already is not said here again, and whom the eye goes along with stands beside the
+ * keys of the eye.
  */
 
 import type { Question } from '../../core/colony/questions.ts';
 import { make } from '../dom.ts';
 import type { Play } from '../play/play.ts';
-import { isSame, nameOf } from '../play/things.ts';
 import { DEED_TOOLS, SIGHTS } from '../play/tools.ts';
 import type { OfferName, Visit } from '../visit.ts';
 import { key } from './parts.ts';
@@ -42,8 +42,13 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
         make(
           'div',
           { class: 'futures' },
-          key({ words: 'Live on with this', name: label, act: act('live on') }),
-          key({ words: 'Leave it as it was', act: () => visit.letGo() }),
+          key({
+            class: 'main',
+            words: 'Live on with this',
+            name: label,
+            act: act('live on'),
+          }),
+          key({ class: 'quiet', words: 'Leave it as it was', act: () => visit.letGo() }),
         ),
     };
   }
@@ -58,16 +63,6 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
     return {
       name: sight.name,
       make: () => held(sight.name, '', 'Back to daylight', () => play.see(null)),
-    };
-  const companion = play.eye.followed;
-  const name =
-    companion && !isSame(companion, play.thing) && visit.run
-      ? nameOf(companion, visit.run.state, visit.day)?.title
-      : undefined;
-  if (name)
-    return {
-      name: `with ${name}`,
-      make: () => held(name, '', 'Stay behind', () => play.eye.goAlongWith(null)),
     };
   if (!justDone) return null;
   return {

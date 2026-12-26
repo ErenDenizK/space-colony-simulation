@@ -148,8 +148,13 @@ p.running {
 }
 
 .futures {
-  gap: 0;
+  gap: 2px;
   padding: 0 1px 0 3px;
+}
+
+/* Of two futures, one is asked for. The other way leads out, and it does not call. */
+.futures .quiet:not(:hover) {
+  color: var(--quiet);
 }
 
 .done {

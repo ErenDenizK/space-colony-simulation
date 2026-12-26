@@ -1,6 +1,6 @@
 /** What stands in the trays of the three keys: ways of seeing, ways of stepping in, and questions. */
 
-import { yearAsked } from '../../core/colony/questions.ts';
+import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { make } from '../dom.ts';
 import type { IconName } from '../frost/icons.ts';
 import type { Play } from '../play/play.ts';
@@ -121,9 +121,15 @@ function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTML
   return make('div', { class: 'sheet tray-list told-list' }, back, ...toolsOf(visit).map(row));
 }
 
+/** The beginning of the sentence that each question ends, or why there is none to ask. */
+function headOf({ questions, day }: Visit, without: Offer | undefined): string {
+  // The step of days that a question is about can begin in the year before the one that is shown.
+  if (questions.length > 0) return `What if, in year ${Math.floor(day / DAYS_PER_YEAR)},`;
+  return without ? 'What if' : 'Nobody is left to ask about.';
+}
+
 function questions(visit: Visit, { without, close }: TrayOptions): HTMLElement {
   const all = visit.questions;
-  const last = all.at(-1);
   const row = (words: string, act: () => void): HTMLElement =>
     key({
       class: 'line',
@@ -138,7 +144,7 @@ function questions(visit: Visit, { without, close }: TrayOptions): HTMLElement {
     { class: 'sheet tray-list questions' },
     make('p', {
       class: 'tray-head',
-      text: last ? `What if, in year ${yearAsked(last)},` : 'Nobody is left to ask about.',
+      text: headOf(visit, without),
     }),
     without && row('you had not stepped in?', without.act),
     ...all.map((question) => row(question.text, () => void visit.ask(question))),

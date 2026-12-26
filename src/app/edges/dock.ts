@@ -17,6 +17,7 @@ import type { Play } from '../play/play.ts';
 import type { Offer, OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
+import { isHeldIn } from './held-key.ts';
 import { inHand } from './in-hand.ts';
 import { remember, remembered } from './memory.ts';
 import { key, mark, say, show } from './parts.ts';
@@ -211,11 +212,14 @@ export class Dock {
     this.lit(keys.eyes, sight !== null, sight ?? 'eyes');
     this.lit(keys.hands, tool !== null, tool ? TOOL_SIGNS[tool] : 'hands');
     mark(keys.hands, 'aria-pressed', String(tool !== null));
-    keys.hands.disabled = !this.mayStepIn;
+    const { mayStepIn } = this;
+    keys.hands.disabled = !mayStepIn;
     const canAsk = this.offer('what if') !== undefined || visit.asking;
     keys.compare.disabled = !canAsk || visit.running;
     keys.compare.classList.toggle('lit', visit.other !== null);
     this.updateDrawer();
+    // The last day may have come while somebody still looked at what they could do.
+    if (this.open === 'hands' && !mayStepIn) this.closeTray();
     if (this.open) this.fillTray(this.open);
     this.stand(this.drawer.node);
     this.drawer.fit();
@@ -226,8 +230,10 @@ export class Dock {
   private get mayStepIn(): boolean {
     const { run, other, followed, shared, running, playing } = this.visit;
     if (!run || other || followed || shared || running) return false;
+    // The tray has the way back only once it stands no longer beside the keys.
+    if (this.offer('take back') && !this.justDone) return true;
     // To look for questions takes too long for every moment of passing years.
-    return playing || run.deeds.length > 0 || this.visit.questions.length > 0;
+    return playing ? !this.visit.isOver : this.visit.questions.length > 0;
   }
 
   /** A key in use takes the one color, and the sign of what is in use. */
@@ -306,7 +312,8 @@ export class Dock {
       visit.run?.deeds.length,
       isFresh,
     ].join('|');
-    if (holds === this.trayHolds && this.trayContent) return this.trayContent;
+    const { trayContent } = this;
+    if (trayContent && (holds === this.trayHolds || isHeldIn(trayContent))) return trayContent;
     this.trayHolds = holds;
     this.trayContent = trayOf(open, visit, play, {
       // As long as a deed is fresh, both stand beside the keys.
