@@ -512,7 +512,9 @@ export class Visit {
     const at = this.playing ? (told.at(-1) ?? 0) : day;
     const before = told.findLast((one) => one < at) ?? 0;
     const line = knownLine(run.state, person, at, before);
-    const now = other ? knownLine(other.state, person, at, before) : line;
+    // The same person, as the other future knows them: their children may be others there, or none.
+    const twin = other?.state.people[person.id];
+    const now = other && twin ? knownLine(other.state, twin, at, before) : line;
     return now === line ? line : this.bothFutures(line, now);
   }
 
@@ -1143,12 +1145,14 @@ export class Visit {
   private fail(words: string, error: unknown): void {
     console.error(error);
     this.face.fail(words);
+    this.face.openPage('planet');
     this.face.showActions();
   }
 
   async settle(): Promise<void> {
     if (checkPlanet(this.planet.parameters, this.facts).some(isImpossible)) return;
-    const { planet, colony, seed, options } = this;
+    // The world of this landing, whatever somebody changes while it is being lived.
+    const { planet, facts, colony, seed, options } = this;
     this.dropOther();
     this.running = true;
     this.stopYears();
@@ -1172,7 +1176,7 @@ export class Visit {
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const { state } = result;
-    const founding = foundingLine(state, planet.parameters, this.facts);
+    const founding = foundingLine(state, planet.parameters, facts);
     const telling = new Telling([state], chooseBeats(state, founding));
     this.landed += 1;
     this.show({ planet, colony, seed, ...result, telling, deeds: [], before: null });
@@ -1455,6 +1459,8 @@ export class Visit {
   }
 
   private frame(now: number): void {
+    // Asked for first, so that a fault in one picture cannot end all that come after it.
+    requestAnimationFrame((next) => this.frame(next));
     const elapsed = now - this.last;
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
@@ -1485,7 +1491,6 @@ export class Visit {
       this.dirty = false;
     }
     this.face.placeOver(now);
-    requestAnimationFrame((next) => this.frame(next));
   }
 
   private passYears(now: number, seconds: number): boolean {

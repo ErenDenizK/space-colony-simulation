@@ -20,7 +20,7 @@ import { wayIn, written } from './shared.ts';
 import { Story, inNumbers } from './story.ts';
 import { Timeline, type TimelineContent } from './timeline.ts';
 import { colonyToday } from './today.ts';
-import type { OfferName, Said, Visit } from './visit.ts';
+import type { Offer, OfferName, Said, Visit } from './visit.ts';
 import { wordsFor } from './watching.ts';
 import { questionList } from './whatif.ts';
 
@@ -124,6 +124,8 @@ export class Sheet implements Face {
     on: { click: () => this.visit.act() },
   });
   private readonly offerButtons = new Map<OfferName, HTMLButtonElement>();
+  /** What the buttons say just now. */
+  private offered: readonly Offer[] = [];
   private readonly foldButton = make('button', {
     class: 'fold',
     attributes: {
@@ -228,7 +230,8 @@ export class Sheet implements Face {
         make('button', {
           class: name === 'new planet' ? 'quiet onward' : 'quiet',
           attributes: { type: 'button' },
-          on: { click: () => visit.offers.find((offer) => offer.name === name)?.act() },
+          // The offer that was read is the one that is meant, even if the eye has moved on since.
+          on: { click: () => this.offered.find((offer) => offer.name === name)?.act() },
         }),
       );
     const footer = make(
@@ -376,6 +379,7 @@ export class Sheet implements Face {
     sheet.classList.toggle('over', isOver && !isDown);
     sheet.classList.toggle('changed', run === null && earlier !== null);
     const { offers } = visit;
+    this.offered = offers;
     for (const [name, button] of this.offerButtons) {
       const offer = offers.find((one) => one.name === name);
       button.hidden = !offer;
@@ -495,7 +499,6 @@ export class Sheet implements Face {
 
   fail(words: string): void {
     this.purpose.textContent = words;
-    this.openPage('planet');
   }
 
   covered(): Covered {
