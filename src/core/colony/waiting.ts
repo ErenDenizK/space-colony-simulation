@@ -10,7 +10,7 @@
 import { clamp } from '../math.ts';
 import { berthsFor } from './afloat.ts';
 import { living, materialFor, record, spokenDays, standing, structuresOf } from './colony.ts';
-import { HOUSE_CAPACITY, HOUSE_CROWDED, STRUCTURE_TYPES } from './content.ts';
+import { HOUSE_CAPACITY, STRUCTURE_TYPES } from './content.ts';
 import { filtersLast, shipBeds } from './home-ship.ts';
 import {
   DAYS_PER_YEAR,
@@ -96,9 +96,11 @@ function daysToBuild({ labor }: ColonyState, work: number): number {
 }
 
 function pressForHomes(state: ColonyState, ship: HomeShip): number {
-  // Where people sleep on the floor, nothing but air, water, and food comes before a house.
-  if (living(state).length > standing(state, 'house').length * HOUSE_CROWDED && !shipBeds(state))
-    return CANNOT_WAIT;
+  // The more people share a bed in turns, the less there is that may come before a house.
+  if (!shipBeds(state)) {
+    const beds = standing(state, 'house').length * HOUSE_CAPACITY;
+    return clamp(living(state).length / Math.max(1, beds), 1, CANNOT_WAIT);
+  }
   if (ship.aboard === 0) return 1;
   const work = daysToBuild(state, (ship.aboard / HOUSE_CAPACITY) * STRUCTURE_TYPES.house.labor);
   return clamp((SPARE_DAYS + work) / filtersLast(state), CAN_WAIT, CANNOT_WAIT);

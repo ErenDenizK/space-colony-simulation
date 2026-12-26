@@ -85,11 +85,13 @@ export interface Hand {
 export function freeHands(context: ColonyContext): Hand[] {
   const { state } = context;
   const { free, spare } = state.labor;
+  const inBed = new Set(state.ship?.sick.map(({ person }) => person));
   const effort = commonEffort(context);
   const all = emptyShares();
   const hands: Hand[] = [];
   for (const person of living(state)) {
     const days = workOf(state, person, effort);
+    if (inBed.has(person.id)) continue;
     if (days <= 0 || free[person.occupation!] <= 0 || person.arrivedDay >= state.clock.day)
       continue;
     all[person.occupation!] += days;

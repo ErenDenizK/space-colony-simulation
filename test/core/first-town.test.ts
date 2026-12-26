@@ -1,7 +1,7 @@
 /** What must never go wrong while people build their first town, whoever lands and with what. */
 
 import { describe, expect, it } from 'vitest';
-import { currentHome, living, structuresOf } from '../../src/core/colony/colony.ts';
+import { currentHome, living, structureName, structuresOf } from '../../src/core/colony/colony.ts';
 import { foundColony, stepColony } from '../../src/core/colony/engine.ts';
 import { ask } from '../../src/core/colony/questions.ts';
 import { panelsKept } from '../../src/core/colony/waiting.ts';
@@ -157,7 +157,7 @@ describe('a bed', () => {
 
   it('of a newborn is with its parents', () => {
     const context = land('trial', 2);
-    live(context, 1200, () => undefined);
+    live(context, 1500, () => undefined);
     const born = context.state.people.filter(({ bornHere }) => bornHere);
     expect(born.length).toBeGreaterThan(2);
     for (const { homes, parents, bornDay } of born) {
@@ -244,6 +244,20 @@ describe('a handful of people', () => {
   });
 });
 
+describe('a council whose people share beds', () => {
+  it('saves its panels for houses, and builds no school before them', () => {
+    for (const seed of [0, 1, 3]) {
+      const context = land('trial', seed);
+      live(context, 1100, () => undefined);
+      const { ship, structures } = context.state;
+      const closed = context.state.log[ship!.ended!]!.day;
+      const built = structures.filter(({ builtDay }) => builtDay > closed && builtDay < 900);
+      expect(built.filter(({ kind }) => kind === 'house').length).toBeGreaterThan(2);
+      expect(built.some(({ kind }) => kind === 'school')).toBe(false);
+    }
+  });
+});
+
 describe('a time without wall panels', () => {
   it('is kept with its days, and told only when it has another cause than the last one', () => {
     const context = land('trial', 0);
@@ -257,5 +271,125 @@ describe('a time without wall panels', () => {
     const told = log.filter(({ text }) => text.startsWith('Nobody can build now.'));
     const changes = ship!.halts.filter(({ why }, i) => why !== ship!.halts[i - 1]?.why);
     expect(told.length).toBe(changes.length);
+  });
+});
+
+describe('people whom one can tell apart', () => {
+  it('never share a full name while they live, and lead in turns', () => {
+    const context = land('trial', 5);
+    const check = (state: ColonyState): void => {
+      const names = living(state).map(({ name }) => name);
+      expect(new Set(names).size).toBe(names.length);
+    };
+    check(context.state);
+    const families = context.state.people.map(({ name }) => name.split(' ')[1]);
+    expect(new Set(families).size).toBeGreaterThan(50);
+    live(context, 1500, check);
+    const { structures } = context.state;
+    const leads = structures.flatMap(({ lead }) => (lead === null ? [] : [lead]));
+    expect(leads.length).toBeGreaterThan(30);
+    // Three people once led nearly everything.
+    expect(new Set(leads).size).toBeGreaterThan(9);
+  });
+
+  it('become couples with those they know, and the log says how', () => {
+    const context = land('trial', 5);
+    live(context, 700, () => undefined);
+    const { state } = context;
+    const couples = state.log.filter(({ text }) => text.endsWith('are a couple now.'));
+    expect(couples.length).toBeGreaterThan(10);
+    let known = 0;
+    for (const { id, day, people } of couples) {
+      const [one, other] = people.map((person) => state.people[person]!);
+      expect(one!.partners.some((bond) => bond.id === other!.id && bond.from === day)).toBe(true);
+      const site = /^They worked on (.+) together\.$/.exec(facts(state, id))?.[1];
+      if (!site) continue;
+      const { spells, crew } = [...state.structures, ...state.projects].find(
+        (place) => structureName(place) === site,
+      )!;
+      // Who came in a large crew is forgotten as soon as the building stands.
+      if (new Set(spells.map(({ person }) => person)).size < crew) continue;
+      known += 1;
+      for (const person of people)
+        expect(spells.some((spell) => spell.person === person && spell.from < day)).toBe(true);
+    }
+    expect(known).toBeGreaterThan(3);
+  });
+
+  it('are seriously ill for a while before they die of an illness, and most of them recover', () => {
+    let [ill, died, well] = [0, 0, 0];
+    for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
+      const context = land('trial', seed);
+      live(context, 12_000, () => undefined);
+      const { log } = context.state;
+      const causeOf = (index: number, kind: string): boolean =>
+        log[index]!.causes.some((cause) => 'event' in cause && log[cause.event]!.kind === kind);
+      for (const { id, day, kind, text, causes } of log) {
+        if (kind === 'illness') ill += 1;
+        if (kind === 'illness-ended') well += 1;
+        if (kind !== 'death' || !/after an illness/.test(text)) continue;
+        died += 1;
+        expect(causeOf(id, 'illness'), text).toBe(true);
+        const [began] = causes.flatMap((cause) => ('event' in cause ? [log[cause.event]!] : []));
+        expect(day - began!.day).toBeGreaterThanOrEqual(20);
+      }
+    }
+    expect(ill).toBeGreaterThan(20);
+    expect(died / (died + well)).toBeGreaterThan(0.2);
+    expect(died / (died + well)).toBeLessThan(0.6);
+  });
+
+  it('die in an accident at a place, and a name stands behind each repair', () => {
+    let accidents = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const context = land('trial', seed);
+      live(context, 4000, () => undefined);
+      const { log, people } = context.state;
+      for (const { id, kind, text, people: who } of log) {
+        if (kind === 'repaired' && / has repaired /.test(text))
+          expect(text.startsWith(people[who[0]!]!.name)).toBe(true);
+        if (kind !== 'death' || !/in an accident/.test(text)) continue;
+        accidents += 1;
+        expect(facts(context.state, id)).toMatch(/led the work on|had worked on|^\S+s /);
+      }
+      expect(log.some(({ text }) => / has repaired /.test(text))).toBe(true);
+    }
+    expect(accidents).toBeGreaterThan(2);
+  });
+});
+
+describe('whoever leads a site', () => {
+  it('stays there to the end, and so gets the first bed of the first house', () => {
+    for (const seed of [0, 1, 2, 3]) {
+      const context = land('trial', seed);
+      while (!context.state.log.some(({ kind }) => kind === 'moved')) stepColony(context);
+      const [moved] = context.state.log.filter(({ kind }) => kind === 'moved');
+      const house = context.state.structures[moved!.structures[0]!]!;
+      expect(house.number).toBe(1);
+      expect(moved!.people).toContain(house.lead);
+      const theirs = house.spells.filter(({ person }) => person === house.lead);
+      // One stretch from the first day to the last.
+      expect(theirs).toHaveLength(1);
+      expect(house.doneDay - theirs[0]!.until).toBeLessThan(1);
+    }
+  });
+});
+
+describe('the first day', () => {
+  it('begins with crates that everybody carries, and then each crew goes to its site', () => {
+    const context = land('trial', 0);
+    stepColony(context);
+    const { ship, projects, log } = context.state;
+    const carried = Math.max(...ship!.unloading.map(({ until }) => until));
+    expect(carried).toBeGreaterThan(0.5);
+    expect(carried).toBeLessThan(4);
+    expect(ship!.unloading.length).toBeGreaterThan(60);
+    const begun = projects.flatMap(({ begunDay }) => (begunDay === null ? [] : [begunDay]));
+    expect(begun.length).toBeGreaterThan(1);
+    for (const day of begun) expect(day).toBeCloseTo(carried, 1);
+    const when = (text: RegExp): number | undefined =>
+      log.find((one) => text.test(one.text))?.trueDay;
+    expect(when(/^The first crates/)).toBe(0);
+    expect(when(/^The first crew/)).toBeCloseTo(carried, 1);
   });
 });

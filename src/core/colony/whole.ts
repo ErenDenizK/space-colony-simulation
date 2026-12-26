@@ -72,6 +72,7 @@ const SHIP: HomeShip = {
   unloading: [SPELL],
   warned: null,
   halts: [{ from: 0, until: null, kind: 'house', needed: 0, why: 'slow' }],
+  sick: [{ person: 0, event: 0, until: 0 }],
   ended: null,
 };
 const PROJECT: Project = {

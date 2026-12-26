@@ -58,6 +58,7 @@ function tellOfCrates(state: ColonyState, ship: HomeShip): void {
         },
       ],
       people: crewOf(ship),
+      trueDay: from,
     });
   }
   if (ship.hold > 0) return;

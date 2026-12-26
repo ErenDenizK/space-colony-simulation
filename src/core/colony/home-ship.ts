@@ -51,6 +51,7 @@ export function landedShip(
     unloading: [],
     warned: null,
     halts: [],
+    sick: [],
     ended: null,
   };
 }

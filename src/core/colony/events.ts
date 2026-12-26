@@ -134,6 +134,8 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
     blow: nameDisease,
   },
   'outbreak-ended': PLAIN,
+  illness: PLAIN,
+  'illness-ended': PLAIN,
   birth: PLAIN,
   death: PLAIN,
   departure: PLAIN,

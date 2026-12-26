@@ -589,6 +589,15 @@ const IDLE_DAYS = 45;
 /** Building sites that one council can still oversee. */
 const MOST_PROJECTS = 60;
 
+/**
+ * Whether people share beds in a town that builds itself. A house takes more panels than most
+ * things, so it would never be built if everything smaller took them first.
+ */
+function isCrowded(state: ColonyState): boolean {
+  if (!state.ship || shipBeds(state) > 0) return false;
+  return living(state).length > standing(state, 'house').length * HOUSE_CAPACITY;
+}
+
 export const plannerSystem: ColonySystem = {
   id: 'planner',
   purpose: 'Decides what to build next, and says why.',
@@ -668,7 +677,7 @@ export const plannerSystem: ColonySystem = {
       if (count < 1) {
         if (metal < type.parts) isShort = true;
         // Save up for what matters most instead of spending on something smaller.
-        if (urgent) break;
+        if (urgent || (need.kind === 'house' && isCrowded(state))) break;
         continue;
       }
       move(state, 'building', {

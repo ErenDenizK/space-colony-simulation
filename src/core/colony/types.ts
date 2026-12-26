@@ -346,6 +346,8 @@ export type EventKind =
   | 'fire'
   | 'outbreak'
   | 'outbreak-ended'
+  | 'illness'
+  | 'illness-ended'
   | 'birth'
   | 'death'
   | 'departure'
@@ -375,6 +377,8 @@ export interface ColonyEvent {
   second?: StructureKind;
   /** Days for which there is still enough of what that would make. */
   secondLasts?: number;
+  /** When it happened, if that was before the end of the step. Only in a gradual founding. */
+  trueDay?: number;
 }
 
 export type ShortageKind =
@@ -584,11 +588,21 @@ export interface HomeShip {
   warned: number | null;
   /** The times in which nobody could build, because the wall panels were gone. The oldest first. */
   halts: Halt[];
+  /** Who is seriously ill now, there and in the houses. */
+  sick: Sick[];
   /**
    * The event that ended the nights aboard, or null while people sleep there. While there are
    * beds, somebody can come back, for example when a house breaks.
    */
   ended: number | null;
+}
+
+/** Somebody who is seriously ill. On the last day, it is known whether they live. */
+export interface Sick {
+  person: number;
+  /** The event that said so. */
+  event: number;
+  until: number;
 }
 
 /** A time without a building site, although the council wanted one. */

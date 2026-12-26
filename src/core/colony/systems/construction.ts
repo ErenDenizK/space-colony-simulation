@@ -29,7 +29,9 @@ function emptyHold({ ship }: ColonyState, hands: number): Shift | null {
   const days = Math.min(hands * share, RAMP_DAYS, needed);
   if (days <= 0) return null;
   unload(ship, days < needed ? (days / HAULING_PER_TONNE) * 1000 : ship.hold);
-  return { site: null, spells: ship.unloading, days, done: 0, most: days };
+  // On the first day everybody carries, because what the crews need lies behind the food.
+  const most = ship.unloading.length === 0 ? hands : days;
+  return { site: null, spells: ship.unloading, days, done: 0, most };
 }
 
 /** Work on one site in one step. What it is built of has to be there first. */
@@ -58,6 +60,7 @@ function tellOfFirstSite(state: ColonyState, shifts: readonly Shift[]): void {
     text: `The first crew begins to build. ${state.people[site.lead]!.name} leads it, at ${structureName(site)}.`,
     causes: [{ event: site.decision }],
     people: [site.lead, ...site.spells.map(({ person }) => person)],
+    trueDay: site.begunDay ?? state.clock.day,
   });
 }
 
@@ -116,7 +119,12 @@ export const constructionSystem: ColonySystem = {
           ...(state.ship ? [{ fact: whoBuilt(state, project) }] : []),
         ],
         // Where the town was finished before anybody came, the log stays as it always was.
-        ...(state.ship ? { people: [...new Set(project.spells.map(({ person }) => person))] } : {}),
+        ...(state.ship
+          ? {
+              people: [...new Set(project.spells.map(({ person }) => person))],
+              trueDay: structure.doneDay,
+            }
+          : {}),
         structures: [structure.id],
       });
     }

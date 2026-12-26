@@ -313,26 +313,38 @@ describe('names in a gradual founding', () => {
     expect(numbersOf(renamed)).toBe(numbersOf(usual));
   });
 
-  it('and their work count only while people wait for a house', () => {
+  it('and who worked where decides after the ship at most who finds whom', () => {
     const usual = trialWith(6);
     const forgets = trialWith(6);
     for (const context of [usual, forgets])
       while (context.state.ship!.ended === null) stepColony(context);
-    const life = ({ state }: ColonyContext): unknown => [
-      state.stocks,
-      state.labor,
-      state.society,
-      state.people,
-      state.structures.map(({ kind, builtDay, condition }) => [kind, builtDay, condition]),
-    ];
+    // The log says of a couple where they worked together, so its numbers may differ.
+    const life = ({ state }: ColonyContext): string =>
+      JSON.stringify(
+        [
+          state.stocks,
+          state.labor,
+          state.society,
+          state.people,
+          state.structures.map(({ kind, builtDay, condition }) => [kind, builtDay, condition]),
+        ],
+        (key, value: unknown) => (key === 'event' ? null : value),
+      );
+    const pairs = ({ state }: ColonyContext): (number | null)[] =>
+      state.people.map(({ partner }) => partner);
+    let same = 0;
     while (usual.state.clock.day < 3000) {
       const { structures, projects } = forgets.state;
       for (const site of [...structures, ...projects])
         Object.assign(site, { spells: [], lead: null, crew: 0 });
       stepColony(usual);
       stepColony(forgets);
+      // Once two other people are a couple, they have other children, and the lives part.
+      if (JSON.stringify(pairs(forgets)) !== JSON.stringify(pairs(usual))) break;
+      expect(life(forgets)).toBe(life(usual));
+      same += 1;
     }
-    expect(life(forgets)).toEqual(life(usual));
+    expect(same).toBeGreaterThan(20);
   });
 });
 

@@ -48,11 +48,25 @@ const isHere = (state: ColonyState, person: number): boolean => state.people[per
 /** Person-days that a worker can still give in this step. */
 const left = ({ days, spent }: Worker): number => days * (1 - spent);
 
-/** Whoever leads a site keeps it. A new one gets the best of its trade who leads nothing else. */
+/** How many buildings each person has led so far. */
+function sitesLed({ projects, structures }: ColonyState): Map<number, number> {
+  const led = new Map<number, number>();
+  for (const { lead } of [...structures, ...projects])
+    if (lead !== null) led.set(lead, (led.get(lead) ?? 0) + 1);
+  return led;
+}
+
+/**
+ * Whoever leads a site keeps it. A new one gets the best of its trade who leads nothing else. A
+ * town that builds itself takes turns, so that more than three people have built it.
+ */
 function nameLead(state: ColonyState, site: Site, workers: readonly Worker[]): void {
   if (site.lead !== null && isHere(state, site.lead)) return;
   const busy = new Set(state.projects.map(({ lead }) => lead));
-  const free = workers.filter(({ person }) => !busy.has(person.id));
+  const led = state.ship ? sitesLed(state) : new Map<number, number>();
+  const free = workers
+    .filter(({ person }) => !busy.has(person.id))
+    .sort((a, b) => (led.get(a.person.id) ?? 0) - (led.get(b.person.id) ?? 0));
   const known = new Set(site.spells.map(({ person }) => person));
   const trade = leadingTrade(site);
   const fits = ({ person }: Worker): boolean => person.occupation === trade;
@@ -120,6 +134,9 @@ export function sendCrews(context: ColonyContext, shifts: readonly Shift[]): num
     }
   });
 
+  // In a town that builds itself, whoever leads a site is the last to leave it.
+  const leads = new Set(state.ship ? shifts.map(({ site }) => site?.lead) : []);
+  const others = workers.filter(({ person }) => !leads.has(person.id));
   let pool = workers.filter((worker) => !placeOf.has(worker));
   const work = shifts.map((): Spell[] => []);
   /** The last stretch of each worker in this step, if its site is still open at the end of it. */
@@ -140,6 +157,7 @@ export function sendCrews(context: ColonyContext, shifts: readonly Shift[]): num
     // Whoever builds best goes to the sites, and the others carry.
     take(site ? pool : [...pool].reverse());
     // Only when nobody else is free does somebody leave the site where they belong.
+    take(site ? others : [...others].reverse());
     take(workers);
     // A crew that finishes early leaves together. Otherwise the last one gives only a part.
     const end = isLast ? timeFor([...crew], days) : 1;
