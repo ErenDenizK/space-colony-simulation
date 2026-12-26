@@ -35,5 +35,6 @@ function peopleIn({ state, other }: TimelineContent, day: number): string {
   const then = peopleInWords(other.state, day);
   if (then === words) return words;
   const [one, two] = [state, other.state].map((future) => populationOn(future, day));
-  return one && two ? `${one.toLocaleString('en-US')} or ${then}` : `${words}, or ${then}`;
+  if (!two) return `${words}, or nobody`;
+  return one ? `${one.toLocaleString('en-US')} or ${then}` : `${words}, or ${then}`;
 }

@@ -11,6 +11,11 @@
   display: flex;
 }
 
+/* On a narrow window, it unfolds over the keys beside it. */
+.piece:has(> .years.open) {
+  z-index: 4;
+}
+
 /* One row of words beside the keys. It says the day that is shown, or the one that is pointed at. */
 .years > .year,
 .years > .told {
@@ -34,8 +39,8 @@
 }
 
 .years > .told {
-  left: 154px;
-  width: calc(var(--open-width) - 154px - 14px);
+  left: 158px;
+  width: calc(var(--open-width) - 158px - 14px);
   display: flex;
   align-items: center;
   gap: 8px;

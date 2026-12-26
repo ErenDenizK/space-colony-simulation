@@ -3,7 +3,7 @@
 .film {
   position: fixed;
   inset: 0;
-  z-index: 4;
+  z-index: 5;
   overflow: hidden;
   pointer-events: none;
 }
@@ -12,8 +12,7 @@
 .film-shade {
   position: absolute;
   inset: auto 0 0;
-  height: 38%;
-  min-height: 250px;
+  height: 300px;
   background: linear-gradient(
     to top,
     rgb(5 7 12 / 0.86),
@@ -132,18 +131,27 @@
 
 @media (width < 760px) {
   .film-year {
+    bottom: 36px;
     left: 20px;
   }
 
+  /* Two lines fit under the lights. The first one stands beside the year. */
   .film-words {
+    top: calc(100% - 52px);
     right: 20px;
-    left: 78px;
+    left: 84px;
     white-space: normal;
   }
 
   .key.leave-film {
+    top: 14px;
     right: 10px;
     bottom: auto;
-    top: 14px;
+  }
+}
+
+@media (hover: none) {
+  .leave-film kbd {
+    display: none;
   }
 }

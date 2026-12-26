@@ -11,6 +11,8 @@ import type { Meant, Strip } from './strip.ts';
 const TREMBLE = 3;
 
 export interface Doing {
+  /** Whether the years have unfolded. A finger that comes before only unfolds them. */
+  readonly isOpen: () => boolean;
   /** Whether a point of the surface belongs to the years. */
   readonly isOver: (event: PointerEvent) => boolean;
   /** Runs whenever the hand means something else, or nothing. */
@@ -35,8 +37,12 @@ export class HandOnStrip {
     surface.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !doing.isOver(event)) return;
       event.preventDefault();
-      surface.setPointerCapture(event.pointerId);
       const { clientX: x, clientY: y } = event;
+      if (event.pointerType === 'touch' && !doing.isOpen()) {
+        this.look(x, y);
+        return;
+      }
+      surface.setPointerCapture(event.pointerId);
       const { light, day } = this.look(x, y);
       this.pulls = true;
       this.pressed = light && { light, day, x, y };
@@ -61,8 +67,9 @@ export class HandOnStrip {
       if (pressed) doing.pick(pressed.light, pressed.day);
     });
     surface.addEventListener('pointercancel', () => this.letGo());
-    surface.addEventListener('pointerleave', () => {
-      if (!this.pulls) this.leave();
+    // A finger that is lifted has not gone elsewhere. The next touch says where it is.
+    surface.addEventListener('pointerleave', ({ pointerType }) => {
+      if (!this.pulls && pointerType !== 'touch') this.leave();
     });
   }
 

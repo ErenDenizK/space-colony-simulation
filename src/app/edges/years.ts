@@ -28,8 +28,8 @@ import { BAR, EDGE, isNarrow, type Room } from './room.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
 /** Width of the row at rest, in pixels, and where the line lies in it. */
-const WIDTH = 284;
-const REST: Frame = { first: 154, last: 270, line: BAR / 2 };
+const WIDTH = 288;
+const REST: Frame = { first: 158, last: 274, line: BAR / 2 };
 /** The most that the lights take in width, and their height for one future and for two. */
 const WIDEST = 620;
 const HEIGHT = 64;
@@ -128,6 +128,7 @@ export class Years {
     this.pane.node.setAttribute('aria-label', 'Time');
     this.pane.fill(this.bar);
     this.hand = new HandOnStrip(this.bar, this.strip, {
+      isOpen: () => this.isOpen,
       isOver: ({ target }) => !(target instanceof Element && target.closest('.keys')),
       mean: (meant) => this.mean(meant),
       goTo: (day) => visit.jumpTo(day),
@@ -220,8 +221,8 @@ export class Years {
     const { content } = this;
     if (!content) return;
     this.seen = Math.max(this.seen, day);
-    this.strip.write(day, this.seen);
-    this.film.write(day, this.seen);
+    if (this.film.isOn) this.film.write(day, this.seen);
+    else this.strip.write(day, this.seen);
     const years = Math.floor(day / DAYS_PER_YEAR);
     if (!this.meant) say(this.year, String(years));
     if (this.slider.value === String(years)) return;

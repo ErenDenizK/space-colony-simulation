@@ -53,6 +53,13 @@ const town = (planet: string, seed: number, year: number): string =>
 const YOUNG = town('mars', 3, 25.95);
 const ON_THE_HILL = [{ stand: 'rest' }, EVENING] as const;
 
+/** With a hand on the years, so that the lights stand over them. */
+const UNFOLDED = [
+  ...ON_THE_HILL,
+  { over: '[aria-label="Year"]', at: 0.5 },
+  { wait: 1000 },
+] as const;
+
 /** Each place has a photograph of its own. */
 const PLACES: readonly Place[] = [
   { name: 'mars-new', query: 'planet=mars&seed=3', steps: [{ wait: 1000 }] },
@@ -145,8 +152,27 @@ const DOINGS: readonly Place[] = [
     name: 'point-at-year',
     query: YOUNG,
     backdrop: 'mars-young',
-    steps: [...ON_THE_HILL, { over: '[aria-label="Year"]', at: 0.224 }, { wait: 1000 }],
+    // Coming to the years unfolds them, and the second look means a day on the longer line.
+    steps: [...UNFOLDED, { over: '.years rect.lived', at: 0.75 }, { wait: 500 }],
   },
+  {
+    name: 'point-at-light',
+    query: town('mars', 3, 88),
+    backdrop: 'mars-large',
+    steps: [...UNFOLDED, { over: '.years canvas', at: 0.62 }, { wait: 500 }],
+  },
+  {
+    name: 'lights-of-two',
+    query: `${town('starless', 1, 54.7)}&if=10950_luck_7`,
+    backdrop: 'starless-dying',
+    steps: UNFOLDED,
+  },
+  ...(['mars-large', 'venus-over', 'starless-dying', 'trappist-day'] as const).map((place) => ({
+    name: `watch-${place}`,
+    query: PLACES.find(({ name }) => name === place)!.query,
+    backdrop: place,
+    steps: [...ON_THE_HILL, { press: 'c' }, { wait: 2500 }],
+  })),
   {
     name: 'two-futures',
     query: `${town('starless', 1, 54.7)}&if=10950_luck_7`,
@@ -194,13 +220,28 @@ const FILMS: readonly Place[] = [
     backdrop: 'mars-young',
     steps: ON_THE_HILL,
     film: {
-      // Points at a year of which nothing is told, then at one with a told moment, and leaves.
+      // Comes to the years, points at a told moment, and leaves.
       acts: [
         { at: 1, step: { over: '[aria-label="Year"]', at: 0.174 } },
-        { at: 13, step: { over: '[aria-label="Year"]', at: 0.2186 } },
+        { at: 19, step: { over: '.years .marks rect:nth-child(3)', at: 0.5 } },
         { at: 25, step: { hover: [600, 300] } },
       ],
-      frames: 36,
+      frames: 46,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-watching',
+    query: town('mars', 3, 88),
+    backdrop: 'mars-large',
+    steps: ON_THE_HILL,
+    film: {
+      // Becomes a film, and comes back out of it.
+      acts: [
+        { at: 1, step: { press: 'c' } },
+        { at: 40, step: { press: 'Escape' } },
+      ],
+      frames: 72,
       every: 34,
     },
   },

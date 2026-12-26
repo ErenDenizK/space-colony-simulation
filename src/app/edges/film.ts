@@ -12,7 +12,7 @@
  */
 
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
-import { clamp, lerp, smoothstep } from '../../core/math.ts';
+import { lerp, smoothstep } from '../../core/math.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Fade } from '../frost/fade.ts';
@@ -33,11 +33,10 @@ const COMING_BACK: Feel = { seconds: 0.8, damping: 1 };
 const SIDE = 40;
 const NARROW_SIDE = 20;
 const LINE = 46;
-/** Height of the lights, as a share of the window, and its bounds. Two futures need more. */
-const SHARE = 0.115;
-const LOWEST = 80;
-const HIGHEST = 144;
-const FOR_TWO = 1.5;
+const NARROW_LINE = 60;
+/** Height of the lights of one future, and of two. */
+const HEIGHT = 88;
+const HEIGHT_OF_TWO = 144;
 /** Milliseconds for which the way out can be seen after a hand has moved. */
 const REMINDER = 2200;
 /** Milliseconds at the window before the years begin. */
@@ -101,6 +100,7 @@ export class Film {
     this.node.hidden = true;
     document.body.append(this.node);
     this.hand = new HandOnStrip(surface, this.strip, {
+      isOpen: () => true,
       isOver: () => true,
       mean: (meant) => this.mean(meant),
       goTo: (day) => visit.jumpTo(day),
@@ -204,10 +204,7 @@ export class Film {
   /** The size of the lights in this window. */
   settle(): void {
     if (this.node.hidden) return;
-    const side = isNarrow() ? NARROW_SIDE : SIDE;
-    const height =
-      clamp(innerHeight * SHARE, LOWEST, HIGHEST) * (this.content?.other ? FOR_TWO : 1);
-    this.strip.lay(innerWidth - 2 * side, Math.round(height));
+    this.strip.lay(innerWidth - 2 * sideOf(), this.content?.other ? HEIGHT_OF_TWO : HEIGHT);
     this.draw();
   }
 
@@ -298,7 +295,6 @@ export class Film {
   private draw(): void {
     const { way, from, node, strip } = this;
     const { value } = way;
-    const side = isNarrow() ? NARROW_SIDE : SIDE;
     const root = document.documentElement;
     const isGone = way.rests && value === 0;
     // The glass is out of the way before the lights are up.
@@ -307,12 +303,15 @@ export class Film {
     root.classList.toggle('filmed', this.isOn && way.rests);
     node.hidden = isGone;
     this.shade.style.opacity = value.toFixed(3);
-    const wide = { first: side, last: innerWidth - side, line: LINE };
+    const line = isNarrow() ? NARROW_LINE : LINE;
+    const wide = { first: sideOf(), last: innerWidth - sideOf(), line };
     const bloom = lerp(from.bloom, 1, smoothstep(0.12, 1, value));
     strip.place(between(from.frame, wide, value), bloom);
     node.style.setProperty('--way', value.toFixed(4));
   }
 }
+
+const sideOf = (): number => (isNarrow() ? NARROW_SIDE : SIDE);
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 

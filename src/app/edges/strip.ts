@@ -245,7 +245,7 @@ export class Strip {
     const room = smoothstep(0, 30, last - NAME - known) * smoothstep(0.6, 1, this.bloom);
     this.names.forEach(({ style }, i) => {
       const height = line + LIFT + (this.size.height * (1.5 - i)) / 2;
-      style.transform = `translate(${last.toFixed(1)}px, ${(-height).toFixed(1)}px) translate(-100%, 50%)`;
+      style.transform = `translate(${last.toFixed(1)}px, ${(-height).toFixed(1)}px) translate(-100%, -50%)`;
       style.opacity = room.toFixed(3);
     });
   }
