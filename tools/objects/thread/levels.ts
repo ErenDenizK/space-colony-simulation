@@ -3,6 +3,7 @@
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import type { Matrix4 } from 'three';
 import { posed } from './joints.ts';
+import { FINISH, isOutdoors } from '../../../src/view/objects/model.ts';
 import { AT, STRIDE, type RawMesh } from './raw.ts';
 
 /** How much a change of direction, color, light, or surface counts, next to a change of place. */
@@ -88,22 +89,155 @@ export function joined(meshes: readonly RawMesh[]): RawMesh {
 }
 
 /**
+ * What all of a triangle is, and what the picture reads from one of its corners only: the finish,
+ * and the room or lamp where there is one.
+ */
+export function kindAt(corners: Float32Array, corner: number): number {
+  const finish = corners[corner * STRIDE + AT.finish]!;
+  return isOutdoors(finish) ? finish : finish + 16 * (1 + corners[corner * STRIDE + AT.slot]!);
+}
+
+/** Lamps, walls that light shines through, and glass. */
+const isLight = (finish: number): boolean =>
+  finish === FINISH.lamp || finish === FINISH.membrane || finish === FINISH.film;
+
+/** Square meters of each kind of lights in a mesh. */
+export function lightsIn({ corners, indices }: RawMesh): Map<number, number> {
+  const areas = new Map<number, number>();
+  for (let i = 0; i < indices.length; i += 3) {
+    if (!isLight(corners[indices[i]! * STRIDE + AT.finish]!)) continue;
+    const kind = kindAt(corners, indices[i]!);
+    const area = areaOf({ corners, indices: indices.subarray(i, i + 3) });
+    areas.set(kind, (areas.get(kind) ?? 0) + area);
+  }
+  return areas;
+}
+
+/** Below this error, hard edges stay as they are, in meters. */
+const HARD_EDGES = 0.01;
+/** Shares of its width that a light may lose. The first that leaves enough of its light is taken. */
+const LIGHT_SHARES = [0.25, 0.1, 0.04];
+
+/**
  * Leaves out all that would change the outline by less than `error` meters. A skin that bends keeps
  * its outline in `poses` too.
+ *
+ * A lamp or a pane is small, but it is what the eye finds first by night. So each of them is made
+ * plainer on its own, and only as far as its light allows. All lights of a kind go once they are
+ * smaller than a pixel together. `lights` has their size in the whole object, as `lightsIn` says.
  */
 export function simplified(
   mesh: RawMesh,
   error: number,
   poses: readonly (readonly Matrix4[])[] = [],
+  lights: ReadonlyMap<number, number> = lightsIn(mesh),
+): RawMesh {
+  if (error < HARD_EDGES) return reduced(mesh, error, poses);
+  const { rest, pieces } = apart(mesh);
+  if (pieces.length === 0) return reduced(mesh, error, poses);
+  const blocks = new Map<number, RawMesh[]>();
+  const kept: RawMesh[] = [];
+  for (const one of pieces) {
+    const kind = kindAt(one.corners, 0);
+    if ((lights.get(kind) ?? 0) < error ** 2) continue;
+    if (one.corners[AT.finish] === FINISH.membrane && widthOf(one) < error)
+      blocks.set(kind, [...(blocks.get(kind) ?? []), one]);
+    else kept.push(reducedLight(one, error, poses));
+  }
+  return joined([reduced(rest, error, poses), ...kept, ...[...blocks.values()].map((one) => merged(one, error))]);
+}
+
+/** A thin wall that glows on both sides may become one face, and lose some of its edges. */
+const LEAST_LEFT = 0.45;
+
+const widthOf = (mesh: RawMesh): number => sidesOf(mesh).sort((a, b) => b - a)[1]!;
+
+/** One lamp or pane by itself. The simplifier would fold the small ones flat until nothing is left. */
+function reducedLight(
+  light: RawMesh,
+  error: number,
+  poses: readonly (readonly Matrix4[])[],
+): RawMesh {
+  const width = widthOf(light);
+  for (const share of LIGHT_SHARES) {
+    const left = reduced(light, Math.min(error, width * share), poses, false);
+    if (areaOf(left) >= LEAST_LEFT * areaOf(light)) return left;
+  }
+  return light;
+}
+
+/** A wall out of many bright blocks, once nobody can tell one block from the next. */
+function merged(blocks: readonly RawMesh[], error: number): RawMesh {
+  const { corners, indices } = joined(blocks);
+  const places = placesOf(corners);
+  const scale = MeshoptSimplifier.getScale(places, 3);
+  const least = LEAST_LEFT * areaOf({ corners, indices });
+  for (const share of [1, 0.7, 0.5, 0.35, 0.25]) {
+    const [left] = MeshoptSimplifier.simplifySloppy(indices, places, 3, null, 0, (error * share) / scale);
+    if (areaOf({ corners, indices: left }) >= least) return compacted({ corners, indices: left });
+  }
+  return joined(blocks.map((one) => reducedLight(one, error, [])));
+}
+
+function placesOf(corners: Float32Array): Float32Array {
+  const places = new Float32Array((corners.length / STRIDE) * 3);
+  for (let i = 0; i * STRIDE < corners.length; i += 1)
+    places.set(corners.subarray(i * STRIDE, i * STRIDE + 3), i * 3);
+  return places;
+}
+
+/** Takes the lights out of a mesh, piece by piece. */
+function apart(mesh: RawMesh): { rest: RawMesh; pieces: RawMesh[] } {
+  const { corners, indices } = mesh;
+  const rest: number[] = [];
+  const lights: number[] = [];
+  for (let i = 0; i < indices.length; i += 3)
+    (isLight(corners[indices[i]! * STRIDE + AT.finish]!) ? lights : rest).push(indices[i]!, indices[i + 1]!, indices[i + 2]!);
+  // Pieces hang together at places, because corners differ along each edge.
+  const places = new Map<string, number>();
+  const leaders: number[] = [];
+  const leaderOf = (place: number): number => {
+    let at = place;
+    while (leaders[at] !== at) at = leaders[at] = leaders[leaders[at]!]!;
+    return at;
+  };
+  const placeOf = (corner: number): number => {
+    const at = corner * STRIDE;
+    const key = `${corners[at]} ${corners[at + 1]} ${corners[at + 2]} ${kindAt(corners, corner)}`;
+    let place = places.get(key);
+    if (place === undefined) {
+      place = leaders.push(leaders.length) - 1;
+      places.set(key, place);
+    }
+    return place;
+  };
+  const found = lights.map(placeOf);
+  for (let i = 0; i < found.length; i += 3)
+    for (const k of [1, 2]) leaders[leaderOf(found[i + k]!)] = leaderOf(found[i]!);
+  const lists = new Map<number, number[]>();
+  for (let i = 0; i < found.length; i += 3) {
+    const leader = leaderOf(found[i]!);
+    if (!lists.has(leader)) lists.set(leader, []);
+    lists.get(leader)!.push(lights[i]!, lights[i + 1]!, lights[i + 2]!);
+  }
+  const partOf = (list: number[]): RawMesh => compacted({ corners, indices: Uint32Array.from(list) });
+  return { rest: partOf(rest), pieces: [...lists.values()].map(partOf) };
+}
+
+/** `prunes` says whether small pieces may go. */
+function reduced(
+  mesh: RawMesh,
+  error: number,
+  poses: readonly (readonly Matrix4[])[],
+  prunes = true,
 ): RawMesh {
   const count = mesh.corners.length / STRIDE;
-  const places = new Float32Array(count * 3);
+  const places = placesOf(mesh.corners);
   const bent = poses.slice(0, MOST_POSES).map((matrices) => posed(mesh, matrices).corners);
   const width = LOOKS + bent.length * 3;
   const looks = new Float32Array(count * width);
   for (let i = 0; i < count; i += 1) {
     const at = i * STRIDE;
-    places.set(mesh.corners.subarray(at, at + 3), i * 3);
     looks.set(mesh.corners.subarray(at + AT.facing, at + AT.facing + 3), i * width);
     for (let c = 0; c < 3; c += 1)
       looks[i * width + 3 + c] = Math.sqrt(Math.max(0, mesh.corners[at + AT.color + c]!));
@@ -126,17 +260,54 @@ export function simplified(
       ...[facing, facing, facing, color, color, color, open, spill],
       ...new Array<number>(bent.length * 3).fill(poseWeight),
     ],
-    null,
+    error < HARD_EDGES ? null : bordersOf(mesh),
     0,
     error,
-    // From afar, hard edges may be rounded off, or thousands of small boxes would stay as they are.
-    error < 0.01 ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute', 'Prune', 'Permissive'],
+    [
+      'ErrorAbsolute',
+      ...(prunes ? (['Prune'] as const) : []),
+      // From afar, hard edges may be rounded off, or thousands of small boxes would stay as they are.
+      ...(error < HARD_EDGES ? [] : (['Permissive'] as const)),
+    ],
   );
   return compacted({ corners: mesh.corners, indices });
 }
 
+/** What the simplifier may join with nothing but its own kind. */
+const PROTECTED = 2;
+
+/** Marks all corners at places where triangles of several kinds meet. No kind may run into another. */
+function bordersOf(mesh: RawMesh): Uint8Array {
+  const { corners } = mesh;
+  const count = corners.length / STRIDE;
+  const kinds = new Map<string, number>();
+  const keys = Array.from({ length: count }, (_, i) => {
+    const key = corners.subarray(i * STRIDE, i * STRIDE + 3).join();
+    const kind = kindAt(corners, i);
+    kinds.set(key, (kinds.get(key) ?? kind) === kind ? kind : NaN);
+    return key;
+  });
+  return Uint8Array.from(keys, (key) => (Number.isNaN(kinds.get(key)) ? PROTECTED : 0));
+}
+
+/** Square meters of all triangles together. */
+export function areaOf({ corners, indices }: RawMesh): number {
+  let sum = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => indices[i + k]! * STRIDE) as [number, number, number];
+    const [x, y, z] = [0, 1, 2].map((k) => corners[b + k]! - corners[a + k]!) as [number, number, number];
+    const [u, v, w] = [0, 1, 2].map((k) => corners[c + k]! - corners[a + k]!) as [number, number, number];
+    sum += Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) / 2;
+  }
+  return sum;
+}
+
 /** Longest side of the box around a mesh, in meters. */
-export function sizeOf({ corners }: RawMesh): number {
+export function sizeOf(mesh: RawMesh): number {
+  return Math.max(...sidesOf(mesh));
+}
+
+function sidesOf({ corners }: RawMesh): number[] {
   const low = [Infinity, Infinity, Infinity];
   const high = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < corners.length; i += STRIDE)
@@ -144,7 +315,7 @@ export function sizeOf({ corners }: RawMesh): number {
       low[k] = Math.min(low[k]!, corners[i + k]!);
       high[k] = Math.max(high[k]!, corners[i + k]!);
     }
-  return Math.max(...low.map((value, k) => high[k]! - value));
+  return low.map((value, k) => high[k]! - value);
 }
 
 /** Tells which corners of `fine` are still there in `coarse`. */

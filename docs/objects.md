@@ -34,7 +34,10 @@ The settlement hands out the versions evenly, so that repetition does not show. 
 1. It builds the design on soil, ice, or a deck, and reads color, gloss, and finish from its materials.
 2. For each corner it finds how much of the sky the design itself leaves open, how much light the lamps over its doors throw there, and which room it belongs to.
 3. It joins everything to one mesh and makes six versions, with errors of 4 mm, 14 mm, 5 cm, 17 cm, 50 cm, and 1.5 m. The picture takes the plainest one whose error stays below three quarters of a pixel.
-4. It packs them. The coarse versions of an object share a file, and the two finest ones have a file each.
+4. It looks through every window of every version, as the picture would draw it by night. One lit window means that somebody is awake, but a plain wall closes small openings. Where a version shows another light than the finest one, a flat card takes the place of the glass and of the room behind it. The same lamps light it.
+5. It packs them. The coarse versions of an object share a file, and the two finest ones have a file each.
+
+Lamps, glass, and walls that light shines through are made plainer piece by piece, so they never merge with what is around them or go as small parts. The picture reads the finish and the room of a triangle from one of its corners, and each card may take another one. So no version may hold a triangle whose corners differ in these two. `tools/objects/thread/glow.test.ts` checks all of this for every version of every object.
 
 `tools/objects/thread/` runs in threads of its own and has its own TypeScript settings, because the designs do not follow the rules of `src/`.
 

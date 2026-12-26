@@ -8,8 +8,9 @@
 
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { DAYS_PER_YEAR, type ColonyState, type StructureKind } from '../core/colony/types.ts';
-import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import { FINISH, type ObjectMesh } from './objects/model.ts';
+import { BOULDER_VARIANTS } from './objects/rock-form.ts';
 import { Shape } from './objects/shape.ts';
 import type { StandIn } from './objects/stand-in.ts';
 
@@ -24,6 +25,13 @@ const RAMP = { foot: -96, top: -14, edge: 4 };
 const HALF_WIDTH = 38;
 const FRONT = 38;
 const BACK = -106;
+/**
+ * What has rolled and washed down since lies around it, hollow like the foot of every old slope. Its
+ * height at the end of the steep part and how far it runs out, as shares of the height above.
+ */
+const FOOT = { height: 0.15, reach: 0.55 };
+/** How much farther than the steep part the shape is drawn, in meters. */
+const FOOT_ROOM = 18;
 /** Middle of the shape along its ramp. The object has its origin there. */
 const MIDDLE = (FRONT + BACK) / 2;
 /** The edge as the object's own shader sees it, in meters along the ramp from the origin. */
@@ -42,8 +50,11 @@ const EDGE_BELOW = 0.12;
 /** The ground is this far below the top where the edge begins, in meters. */
 const EDGE_DROP = 0.35;
 
-/** Height of the shape at a place on it. Below zero, it lies under the ground. */
-function shapeAt(x: number, z: number): number {
+/**
+ * Height of the shape at a place on it, with its foot or without. Below zero, it lies under the
+ * ground.
+ */
+function shapeAt(x: number, z: number, foot = 1): number {
   const along = clamp(z, RAMP.foot, RAMP.edge);
   const crest = HEIGHT * smoothstep(RAMP.foot - 14, RAMP.top, along) ** 1.15;
   const beyond = z - along;
@@ -58,8 +69,13 @@ function shapeAt(x: number, z: number): number {
   const out = Math.hypot(x, beyond) - half - tongues * 0.75;
   const over = 0.5 * (out + Math.sqrt(out * out + 2.6));
   const heap = crest - REPOSE * over;
-  // The foot runs out onto the plain.
-  const plain = -0.35 - 0.02 * Math.max(0, out);
+  // The foot runs out onto the plain, here farther and there less far.
+  const beyondFoot = Math.max(0, over - crest / REPOSE);
+  const reach = 0.5 + FOOT.reach * crest * (1 + 0.3 * Math.sin(angle * 4.1 + 2) + 0.16 * tongues);
+  const plain =
+    foot * FOOT.height * crest * exp(-beyondFoot / Math.max(reach, 0.5)) -
+    0.35 -
+    0.02 * (foot > 0 ? beyondFoot : Math.max(0, out));
   return 0.5 * (heap + plain + Math.sqrt((heap - plain) ** 2 + 1.6));
 }
 
@@ -77,8 +93,8 @@ const DUG = 1;
 export function spoilHeap(): StandIn {
   const shape = new Shape().use({ color: [0.5, 0.5, 0.5], finish: FINISH.soil, gloss: DUG });
   // Where somebody stands, the ground is close to the eye.
-  const across = lines(-HALF_WIDTH, HALF_WIDTH, -11, 11);
-  const down = lines(BACK, FRONT, -18, 11);
+  const across = lines(-HALF_WIDTH - FOOT_ROOM, HALF_WIDTH + FOOT_ROOM, -11, 11);
+  const down = lines(BACK - FOOT_ROOM, FRONT + FOOT_ROOM, -18, 11);
   const columns = across.length - 1;
   const rows = down.length - 1;
   for (let row = 0; row <= rows; row += 1)
@@ -107,7 +123,7 @@ let shapeVolume = 0;
 function scaleOf(cubicMeters: number): number {
   if (shapeVolume === 0)
     for (let x = -HALF_WIDTH; x <= HALF_WIDTH; x += 2)
-      for (let z = BACK; z <= FRONT; z += 2) shapeVolume += Math.max(0, shapeAt(x, z)) * 4;
+      for (let z = BACK; z <= FRONT; z += 2) shapeVolume += Math.max(0, shapeAt(x, z, 0)) * 4;
   return Math.cbrt(cubicMeters / shapeVolume);
 }
 
@@ -356,12 +372,60 @@ const STONES = [
   [-4.5, -17, 0.8],
 ] as const;
 
-/** The stones on a heap of this size. */
+/**
+ * Blocks that rolled down to the foot when their load went over the edge. The largest ones roll
+ * farthest. Rows of an angle from the front in radians, how far beyond the steep part, and size,
+ * both in meters on a heap of the full size.
+ */
+const ROLLED = [
+  [-1.7, 1.5, 0.8],
+  [-1.42, 4.5, 1.3],
+  [-1.32, 3.1, 0.5],
+  [-0.96, 0.5, 0.7],
+  [-0.74, 6.2, 1.6],
+  [-0.69, 4.4, 0.6],
+  [-0.6, 3.6, 0.9],
+  [-0.31, 1.2, 0.5],
+  [-0.08, 2.9, 1.1],
+  [-0.03, 1.4, 0.6],
+  [0.22, 7.4, 1.5],
+  [0.27, 5.6, 0.7],
+  [0.55, 0.8, 0.8],
+  [0.92, 3.8, 1.2],
+  [0.98, 2.3, 0.5],
+  [1.36, 5.1, 1.4],
+  [1.62, 1.1, 0.7],
+] as const;
+
+/** The stones on a heap of this size and around it. */
 export function stonesOn(lookout: Lookout, scale: number, ground: Ground) {
-  return STONES.map(([right, back, size], variant) => {
-    const at = placeOnHeap(lookout, scale, right, back, ground);
-    return { ...at, y: at.y - size * 0.1, heading: variant * 2.4, scale: size, variant };
+  const stone = (
+    at: { x: number; y: number; z: number },
+    size: number,
+    i: number,
+    deep: number,
+  ) => ({
+    ...at,
+    ...{ y: at.y - size * deep, heading: i * 2.4, scale: size, variant: i % BOULDER_VARIANTS },
   });
+  const { x, z, heading } = lookout;
+  // The loads fan out from here.
+  const radius = 6.4 + HEIGHT / REPOSE;
+  return [
+    ...STONES.map(([right, back, size], i) =>
+      stone(placeOnHeap(lookout, scale, right, back, ground), size, i, 0.1),
+    ),
+    ...ROLLED.map(([angle, beyond, size], i) => {
+      const out = (radius + beyond) * scale;
+      const ahead = (RAMP.edge - 6) * scale;
+      const at = {
+        x: x + Math.sin(heading) * ahead + Math.sin(heading + angle) * out,
+        z: z + Math.cos(heading) * ahead + Math.cos(heading + angle) * out,
+      };
+      const y = heightWithHeap(lookout, scale, at.x, at.z, ground);
+      return stone({ ...at, y }, size * Math.min(scale, 1), i + STONES.length, 0.2);
+    }),
+  ];
 }
 
 /** How far behind the edge somebody stands on a heap of this size, in meters. */

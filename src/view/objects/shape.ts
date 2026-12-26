@@ -2,7 +2,7 @@
 
 import { Matrix4, Vector3 } from 'three';
 import type { Rgb } from '../look.ts';
-import { normalBytes, paintBytes, traitBytes } from './corners.ts';
+import { normalBytes, paintBytes, spillByte, traitBytes } from './corners.ts';
 import { FINISH, meshOf, type Finish, type ObjectMesh } from './model.ts';
 
 export type Point = readonly [number, number, number];
@@ -26,6 +26,9 @@ export interface Paint {
   soiled?: number;
 }
 
+/** Closer than this, a lamp gets no brighter, because it has a size. As in `tools/objects`. */
+const LAMP_METERS = 0.35;
+
 export class Shape {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
@@ -34,6 +37,7 @@ export class Shape {
   private readonly indices: number[] = [];
   private paint: Paint = { color: [0.5, 0.5, 0.5] };
   private matrix = new Matrix4();
+  private lamp: { at: Vector3; strength: number } | null = null;
 
   /** Sets the surface for everything that follows. */
   use(paint: Paint): this {
@@ -47,6 +51,23 @@ export class Shape {
     return this;
   }
 
+  /**
+   * Lets a lamp of this strength shine on every solid surface that follows. Nothing throws a shadow
+   * in its light. The model has to name the room of the lamp as `outside`.
+   */
+  litBy(at: Point, strength: number): this {
+    this.lamp = { at: new Vector3(...at), strength };
+    return this;
+  }
+
+  /** What the lamp throws on a place, packed as `corners.ts` wants it. */
+  private spillAt(position: Vector3, normal: Vector3): number {
+    if (!this.lamp) return 0;
+    const way = this.lamp.at.clone().sub(position);
+    const facing = Math.max(0, way.clone().normalize().dot(normal));
+    return spillByte((this.lamp.strength * facing) / (way.lengthSq() + LAMP_METERS ** 2));
+  }
+
   vertex(p: Point, n: Point): number {
     const position = new Vector3(...p).applyMatrix4(this.matrix);
     const normal = new Vector3(...n).transformDirection(this.matrix);
@@ -54,7 +75,8 @@ export class Shape {
     this.normals.push(normal.x, normal.y, normal.z);
     const { color, finish = FINISH.solid, gloss = 0.15, slot = 0, soiled = 0 } = this.paint;
     this.paints.push(color[0], color[1], color[2], finish);
-    this.traits.push(gloss, slot, soiled, 0);
+    const lit = finish === FINISH.solid ? this.spillAt(position, normal) : 0;
+    this.traits.push(gloss, slot || lit, soiled, 0);
     return this.positions.length / 3 - 1;
   }
 

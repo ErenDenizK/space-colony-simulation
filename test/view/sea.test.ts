@@ -4,6 +4,7 @@ import {
   CHOP_SIZE,
   buildChop,
   deviationOf,
+  icePush,
   openDepth,
   phaseAt,
   seaScale,
@@ -11,6 +12,7 @@ import {
   swellAt,
   type SeaCauses,
 } from '../../src/view/sea.ts';
+import { ICE_LOOK } from '../../src/view/shaders/ice.ts';
 import { SWELL, WATER } from '../../src/view/shaders/sea.ts';
 import type { Lay } from '../../src/view/shore.ts';
 import { Water } from '../../src/view/water.ts';
@@ -156,5 +158,26 @@ describe('the short waves', () => {
       expect(sum / (data.length / 4)).toBeCloseTo(1, 1);
     }
     expect(WATER).toContain('chop.w - dot(chop.xy, chop.xy)');
+  });
+});
+
+describe('a frozen sea', () => {
+  it('gets one push from the wind, for its heaps, its cracks, and its drifts', () => {
+    const step = { ratio: 0.01, least: 2 };
+    const uniformsAt = (wind: number, airless = 0) => {
+      const causes = { ...CAUSES, wind };
+      return new Water(causes, OPEN, 40_000, 1, step, step, airless).uniforms;
+    };
+    let before = -1;
+    for (const wind of [0, 2, 4, 6, 9]) {
+      const { uIce, uSheet } = uniformsAt(wind);
+      expect(uSheet[0]).toBeCloseTo(icePush({ ...CAUSES, wind }), 6);
+      expect(uIce[1]).toBeGreaterThan(before);
+      before = uIce[1]!;
+    }
+    // Without air, the sheet still grows and shrinks between noon and night, and lifts its rim.
+    expect(uniformsAt(0, 1).uIce[1]).toBeGreaterThan(uniformsAt(0).uIce[1]!);
+    // Without a push, a drift is not longer along the wind than across it.
+    expect(ICE_LOOK).toContain('mix(vec2(34.0, 7.0), vec2(90.0, 17.0), uSheet.x)');
   });
 });

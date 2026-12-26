@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import {
+  beforeStar,
   clearOf,
   descentPose,
   restOn,
@@ -39,6 +40,21 @@ const ROOFS: readonly Obstacle[] = Array.from({ length: 24 }, (_, i) => {
 /** Somewhere to stand in front of the town, on a heap of soil. */
 const STAND = { eye: new Vector3(210, 17, 205), target: new Vector3(0, 3, 0) };
 
+/** The same on a deck that floats, where one looks down at the clouds. */
+const ALOFT: Partial<DescentPath> = { floating: true, ground: () => -900 };
+const RAILING = { eye: new Vector3(150, 7, 130), target: new Vector3(20, -36, -40) };
+
+/** A star so high over the horizon, in radians, and what the way down makes of it. */
+function noonOver(up: number, aside: number) {
+  const star = starOver(up, aside);
+  const ring = beforeStar(star, RAILING, path({}).window)!;
+  return { ring, orbitHeading: aside + 1.75 };
+}
+
+function starOver(up: number, aside: number): Vector3 {
+  return new Vector3(Math.sin(aside) * Math.cos(up), Math.sin(up), Math.cos(aside) * Math.cos(up));
+}
+
 /** A giant at a height, given as a sine, behind the town. */
 function lifted(sine: number): Partial<DescentPath> {
   const level = -Math.sqrt(1 - sine * sine);
@@ -52,6 +68,14 @@ const PATHS: Record<string, DescentPath> = {
     ground: (x, z) => 60 * Math.sin(x / 310) * Math.cos(z / 270) + 9 * Math.sin(x / 41),
   }),
   'a floating settlement': path({ floating: true, ground: () => -900 }),
+  'a railing high above the clouds': path({ ...ALOFT, stand: RAILING }),
+  'a railing from which the way bends around other decks': path({
+    ...ALOFT,
+    stand: RAILING,
+    bend: { steep: 0.28, angle: -0.48 },
+  }),
+  'a ring of light on the clouds': path({ ...ALOFT, stand: RAILING, ...noonOver(0.9, 0.2) }),
+  'a star almost overhead': path({ ...ALOFT, stand: RAILING, ...noonOver(1.45, -0.6) }),
   'half a turn on the way down': path({ orbitHeading: 0.4 + Math.PI * 0.97 }),
   'a small planet': path({ radius: 26_000, airTop: 4_200 }),
   'a town in the way': clearOf(ROOFS, path({})),
@@ -217,5 +241,26 @@ describe('the first picture of a moon', () => {
 
   it('is like that of other worlds when the giant stands high', () => {
     expect(riseOver(new Vector3(0, 0.9, -0.43), 0.097)).toBeNull();
+  });
+});
+
+describe('the way down to a floating town', () => {
+  it('passes between the star and the town, where a ring of light surrounds its shadow', () => {
+    const star = starOver(0.9, 0.2);
+    const track = path({ ...ALOFT, stand: RAILING, ...noonOver(0.9, 0.2) });
+    let closest = Infinity;
+    for (let s = 0; s < 1; s += 0.005) {
+      const { position, target } = descentPose(track, s, 1.6);
+      const away = position.distanceTo(track.window);
+      if (away < 1200 || away > 4000) continue;
+      closest = Math.min(closest, target.clone().sub(position).angleTo(star.clone().negate()));
+    }
+    // The ring over droplets of acid is 13 degrees wide on each side.
+    expect(closest).toBeLessThan(0.05);
+  });
+
+  it('leaves a low star alone, and one that stands before the railing', () => {
+    expect(beforeStar(starOver(0.1, 0.2), RAILING, path({}).window)).toBeNull();
+    expect(beforeStar(starOver(0.9, 0.86 + Math.PI), RAILING, path({}).window)).toBeNull();
   });
 });
