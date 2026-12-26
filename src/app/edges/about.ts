@@ -174,13 +174,14 @@ export class Beside {
       Math.round(clamp(left, EDGE, Math.max(EDGE, innerWidth - INSET - width)));
     const down = (top: number): number =>
       Math.round(clamp(top, INSET, Math.max(INSET, innerHeight - INSET - height)));
-    // Beside a thing, the name of it stands at the height of its upper edge.
+    // Beside a thing, the name of it stands at the height of its upper edge. The glass always grows
+    // to the right and down, so the first word that anybody sees of it is the name.
     const beside = down(box.top - 5);
     switch (side) {
       case 'right':
         return { left: across(box.right + AWAY), top: beside, x: 0, y: 0 };
       case 'left':
-        return { left: across(box.left - AWAY - width) + width, top: beside, x: 1, y: 0 };
+        return { left: across(box.left - AWAY - width), top: beside, x: 0, y: 0 };
       case 'above':
         return {
           left: across(middle - width / 2),

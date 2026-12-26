@@ -41,7 +41,7 @@ The measure: somebody who knows nothing sees one still picture and thinks that t
 7. **Motion can be interrupted.** All of it runs on springs (`frost/spring.ts`), so a second click bends the first one. Opening takes about 0.4 seconds, closing 0.3, and an answer to a finger 0.2. No animation has to end before somebody may go on.
 8. **Nothing moves by itself** except what stands for time while time passes.
 9. **A held tool shows** in the key that is lit, in the pointer, and on everything that it can be used on. Escape, or a click on the same key, puts it back.
-10. **Everything works while the years stand still.** Looking at a thing stops them, and letting go lets them pass on.
+10. **Everything works while the years stand still.** Looking at a thing stops them, and letting go lets them pass on. After a deed they pass by themselves, so that it can be seen what comes of it.
 11. **It costs next to nothing.** The aim is 60 pictures a second on an ordinary laptop. Glass stays small in area, and nothing is computed while nothing changes. `?glass=off` draws the same pieces without looking through them, to measure the difference.
 
 ## When a piece is done
@@ -49,6 +49,16 @@ The measure: somebody who knows nothing sees one still picture and thinks that t
 A piece is done only when all three are true: somebody who knows nothing can say what it is; the land behind it is as beautiful with it as without it; and its opening, its rest, and its closing were looked at one by one, frame by frame. A few pieces, all of them finished, are better than many that are half done.
 
 Each piece has one line here that says why it is there, what would be lost without it, and with which other it could be joined. A piece with a weak answer goes.
+
+## The card beside a thing
+
+- **From above to below:** the name and the verdict, one sentence, the small past of the thing as a line, everybody who belongs to it, and what can be done. What is empty is left out, and nothing stands there twice.
+- **The line of the past** has a point where something came and a gap where something broke or somebody was lost. It is the same line for a machine, a person, and the sky.
+- **Every name leads on,** inside the same card, with one key back.
+- **What nobody can make good has to be held.** The key fills for 0.8 seconds. A light deed is a click. Nothing asks "Are you sure?".
+- **What was done stands at its thing** for three years, with "See it without" and "Take it back". Once the card is closed, both stand beside the tools.
+
+Holding a key to see the consequence in advance was considered and left out. Another future takes seconds to work out, and the comparison shows it better, on the whole picture and for as long as somebody likes.
 
 ## Keys
 
@@ -61,6 +71,9 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `play/play-face.ts` | Turns the calls of a visit into `update` (something to read or do has changed) and `place` (once for every picture). Holds ready parts: the story, the values of the world, the crew |
 | `play/play.ts` | The chosen thing, the tool in the hand, the way of seeing, and where all of them are on the screen |
 | `play/things.ts` | What there is to say about a thing |
+| `play/close-by.ts` | Who and what belongs to a person or a house |
+| `play/past-of.ts` | The small past of one thing |
+| `play/commands.ts` | What can be done to a thing. The one place where the commands of the core are plugged in |
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
 | `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. The readings of each field, their alarms, and their reasons are in `play/measuring/` |
 | `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
@@ -68,4 +81,4 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `frost/globe.ts` | `globe.show(planet, facts, clock, view.sideOf(planet))`. It may be called for every picture. [Decision 0049](decisions/0049-the-planet-as-its-own-sign.md) says how it is drawn and what it leaves out |
 | `studio/` | Takes pictures and films of the running page |
 
-Elements that open something carry `data-open` (`eyes`, `hands`, `compare`, `story`, `world`), and tools carry `data-tool`, so that the studio can use every face.
+Elements that open something carry `data-open` (`eyes`, `hands`, `compare`, `story`, `world`), tools carry `data-tool`, names that lead on carry `data-near`, and what can be done to a thing carries `data-command`, so that the studio can use every face.

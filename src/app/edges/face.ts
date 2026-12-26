@@ -19,6 +19,8 @@
  * What comes when it is called, and goes when it is done:
  *
  * - `about.ts`: the thing that was touched, beside the thing. It is the reason to touch anything.
+ *   One card leads from a house to its people, to their children, to a stone, and back. While its
+ *   thing is not in the picture, only an arrow is left of it at the edge.
  * - `trays.ts`: what each of the three tools can do. `in-hand.ts`: what is in use.
  * - `reading.ts` and `readings.ts`: the past of one reading and why it is so, and all of them.
  * - `world.ts`: the values of the world, other worlds, and other luck.

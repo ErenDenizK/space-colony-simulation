@@ -37,7 +37,13 @@ export class CardPage {
     this.play = play;
     this.isUnseen = isUnseen;
     this.line = new ThingLine((day) => visit.jumpTo(day));
-    this.back = key({ class: 'small', sign: 'back', name: 'Back', act: () => play.goBack() });
+    this.back = key({
+      class: 'small',
+      sign: 'back',
+      name: 'Back',
+      data: { open: 'before' },
+      act: () => play.goBack(),
+    });
     show(this.back, play.before !== null);
     const from = play.before && visit.run && nameOf(play.before, visit.run.state, visit.day);
     if (from) this.back.dataset['tip'] = `Back to ${from.title}`;
@@ -137,7 +143,7 @@ export class CardPage {
       'button',
       {
         class: `name${isGone ? ' gone' : ''}`,
-        attributes: { type: 'button', 'data-tip': hint },
+        attributes: { type: 'button', 'data-tip': hint, 'data-near': name },
         on: { click: () => this.play.goOn(thing) },
       },
       make('b', { text: name }),
@@ -167,6 +173,7 @@ export class CardPage {
       class: isDone ? 'doing' : '',
       words: command.words,
       name: command.effect,
+      data: { command: command.words },
       act: () => void this.play.do(command),
     });
     node.disabled = doing !== null;

@@ -23,6 +23,13 @@ interface Found {
   readonly future: number;
 }
 
+interface Words {
+  readonly words: string;
+  /** How it is. */
+  readonly more: string;
+  readonly isForTool: boolean;
+}
+
 export class Pointing {
   private readonly visit: Visit;
   private readonly play: Play;
@@ -35,6 +42,9 @@ export class Pointing {
   private seen: Found | null = null;
   private times = 0;
   private shown: Found | null = null;
+  /** What is said about it, and what that depends on. */
+  private words: Words | null = null;
+  private known: unknown[] = [];
 
   constructor(visit: Visit, play: Play, marks: Marks, tip: Tip) {
     this.visit = visit;
@@ -89,17 +99,28 @@ export class Pointing {
   }
 
   private draw(): void {
-    const { visit, play, marks, tip, shown, pointer } = this;
-    const state = shown?.future === 1 ? visit.other?.state : visit.run?.state;
-    const isChosen = shown !== null && isSame(shown.thing, play.thing);
-    const name = shown && state && !isChosen ? nameOf(shown.thing, state, visit.day) : null;
-    const box = name && pointer ? this.outline.near(shown!.thing, shown!.future, pointer) : null;
-    const tool = box && this.toolFor(shown!.thing);
-    marks.hint(shown?.thing ?? null, box, Boolean(tool));
-    tip.nameThing(
-      name && box ? { words: tool ? `${tool} ${name.title}` : name.title, more: name.state } : null,
-      box,
-    );
+    const { marks, tip, shown, pointer } = this;
+    const words = shown && this.wordsFor(shown);
+    const box = words && pointer ? this.outline.near(shown.thing, shown.future, pointer) : null;
+    marks.hint(shown?.thing ?? null, box, words?.isForTool);
+    tip.nameThing(words, box);
+  }
+
+  /** What is said about a thing. It is found out anew only when something has changed. */
+  private wordsFor({ thing, future }: Found): Words | null {
+    const { visit, play } = this;
+    const state = future === 1 ? visit.other?.state : visit.run?.state;
+    const known: unknown[] = [thing, state, visit.day, play.tool, play.thing];
+    if (known.every((one, i) => one === this.known[i])) return this.words;
+    this.known = known;
+    const name = state && !isSame(thing, play.thing) ? nameOf(thing, state, visit.day) : null;
+    const tool = name && this.toolFor(thing);
+    this.words = name && {
+      words: tool ? `${tool} ${name.title}` : name.title,
+      more: name.state,
+      isForTool: Boolean(tool),
+    };
+    return this.words;
   }
 
   /** What the tool in the hand would do to a thing, or null. */
