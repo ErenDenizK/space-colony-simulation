@@ -377,14 +377,15 @@ const float SPRAY_HEIGHT = 24.0;
 const float HILLS = 60.0;
 /**
  * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
- * cut their shade out of it, so low light arrives in shafts.
+ * cut their shade out of it, so low light arrives in shafts. \`foot\` is how high the ground lies
+ * above the town's level where no map tells it.
  */
-void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 kept) {
+void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, inout vec3 kept) {
   float level = length(airEye - uCenter) + uCenter.y;
   if (uLow.x <= 0.0 || level > 900.0) return;
   float deep = max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0;
   // A free eye rests high above all of this, and its steps begin where the mist does.
-  float begins = uFree.w > 0.0 ? max(sphere(airEye - uCenter, ray, uFree.z - uCenter.y + deep + HILLS).x, 0.0) : 0.0;
+  float begins = uFree.w > 0.0 ? max(sphere(airEye - uCenter, ray, foot - uCenter.y + deep + HILLS).x, 0.0) : 0.0;
   // Spray hangs thin and deep, so it takes a long way to see it.
   float far = min(t1, begins + (uLow.w > 0.0 ? 2600.0 : 620.0)) - begins;
   if (far <= 0.0) return;
@@ -411,12 +412,12 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
     before = after;
     vec3 p = airEye + ray * t;
     // Beyond the known land, the ground or the sea falls away with the curve of the planet.
-    float ground = p.y - (length(p - uCenter) + uCenter.y - uFree.z);
+    float risen = length(p - uCenter) + uCenter.y - foot;
     // The map lies below the town, and not on the other side of the globe.
-    float height = max(p.y - (p.y > -300.0 ? layAt(p.xz, ground) : ground), 0.0);
+    float height = max(p.y > -300.0 ? p.y - layAt(p.xz, p.y - risen) : risen, 0.0);
     if (height > deep) continue;
     // It drifts in sheets that the wind draws out.
-    float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, p.y * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
+    float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
     float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * share * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
@@ -706,7 +707,9 @@ void main() {
   light += shellLight(from, ray, t1, cosine) * kept;
 #ifndef CLOUD_DECK
   // Mist creeps over the ground. Below a town that floats, there is none.
-  throughLow(ray, t1, cosine, light, kept);
+  // Where no map tells how high the ground is, a free eye takes it from what it sees there.
+  float foot = open || uFree.w <= 0.0 ? uFree.z : length(from + ray * reach) + uCenter.y;
+  throughLow(ray, t1, foot, cosine, light, kept);
 #endif
   light += shaftOfWindow(ray, t1);
 
