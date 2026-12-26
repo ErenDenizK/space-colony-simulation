@@ -79,6 +79,8 @@ float yardAt(vec2 at) {
   return smoothstep(0.1, 1.6, sum);
 }
 
+/** Turns a way across a net of plates, whose axes follow the joints of the rock, back into one on the ground. */
+vec2 unbent(vec2 to) { return vec2(0.83, 0.56) * to.x + vec2(-0.56, 0.83) * to.y / 1.5; }
 /** How high a plate stands, in meters, where the cover is thin by some depth. It lies in sheets: where the upper one is gone, the one below shows, a step lower. */
 float plateTop(float thin, vec2 to, vec3 lot, float soft) {
   return min(thin, 0.3) * 0.6 + 0.22 * smoothstep(0.3 - soft, 0.3 + soft, thin + (lot.z - 0.5) * 0.22) + (lot.z - 0.62) * 0.26 + dot(to, lot.yz - 0.5) * 0.05;
@@ -92,6 +94,7 @@ struct Middle {
   float gravel; // share of coarse ground, from which the wind has taken the sand
   float tone; // how light a plate or a patch is, around 0
   float fresh; // bright ground that a young crater has brought up
+  float deep; // how deep loose ground lies over the rock, around 0
 };
 
 /** Blocks of rock, at most one in a cell. Returns their height and their share, or their shade below 0. */
@@ -139,6 +142,8 @@ vec4 pitsAt(vec2 at, float cell, float share, float filled, float ragged, float 
       vec2 one = home + vec2(x, y);
       vec3 lot = lotOf(one, salt);
       if (lot.z > share) continue;
+      // Toward the edge of a swarm they grow faint, or that edge would cut through them.
+      float there = smoothstep(0.0, 0.3, 1.0 - lot.z / share);
       vec3 more = lotOf(one, salt + 3);
       float radius = cell * 0.09 / sqrt(max(1.0 - 0.9 * more.x, 0.1));
       vec2 to = at - (one + 0.36 + 0.28 * lot.xy) * cell;
@@ -147,10 +152,10 @@ vec4 pitsAt(vec2 at, float cell, float share, float filled, float ragged, float 
       // Only the youngest are still bright, and what they threw lies in rays.
       float young = smoothstep(0.25, 0.0, more.y);
       float ray = 0.5 + 0.5 * sin(atan(to.y, to.x) * 7.0 + 9.0 * more.z + 3.0 * sin(atan(to.y, to.x) * 3.0 + 6.0 * lot.x));
-      sum.w = max(sum.w, young * resolves(radius, texel) * (q < 1.0 ? 1.0 : exp(-(q - 1.0) * mix(3.0, 0.9, ray * ray))));
+      sum.w = max(sum.w, there * young * resolves(radius, texel) * (q < 1.0 ? 1.0 : exp(-(q - 1.0) * mix(3.0, 0.9, ray * ray))));
       q += ragged;
       // Old ones have lost their rim, and sand has filled them to a flat floor.
-      float fresh = 1.0 - more.y * more.y * 0.9;
+      float fresh = there * (1.0 - more.y * more.y * 0.9);
       float full = filled * (0.35 + 0.65 * more.y);
       float bowl = -0.2 * (1.0 - q * q);
       float ring = 0.055 * exp(-(q - 1.0) * (q - 1.0) * (q < 1.0 ? 30.0 : 5.0));
@@ -158,15 +163,15 @@ vec4 pitsAt(vec2 at, float cell, float share, float filled, float ragged, float 
       float ground = q < 1.0 ? max(bowl, -0.2 * (1.0 - full) - 0.03 * (1.0 - q * q)) : 0.0;
       float keep = resolves(radius, texel);
       sum.x += keep * radius * fresh * (ground + ring);
-      sum.y = max(sum.y, full * smoothstep(1.05, 0.6, q));
+      sum.y = max(sum.y, there * full * smoothstep(1.05, 0.6, q));
       sum.z = max(sum.z, fresh * smoothstep(2.4, 1.1, q) * smoothstep(0.85, 1.0, q));
     }
   return sum;
 }
 
 Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
-  Middle m = Middle(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
   float depth = depthAt(at) + 1.4 * sag;
+  Middle m = Middle(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, depth);
   vec4 rough = texture(uNoise, vec3(at, dot(at, vec2(0.618, 0.414))) / 9.7);
   vec2 way = vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x)));
   // Fresh snow lies over everything and leaves only soft forms.
@@ -174,9 +179,8 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
 
   // Rock comes through where the cover is thin. The highest plates look out first, so an outcrop
   // ends in single plates with sand between them, and never in a line.
-  // Near a yard, people have broken them out and leveled the ground.
   float share = uMiddle.x;
-  float thin = depthOf(share) - depth - 1.3 * yard;
+  float thin = depthOf(share) - depth;
   if (share > 0.0 && thin > -0.35) {
     vec2 bend = textureLod(uNoise, vec3(at / 29.0, 0.77), 2.5).rg - 0.5;
     vec2 bent = at + bend * 5.0;
@@ -191,7 +195,10 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float worn = thin + (rough.b - 0.5) * 0.04;
     float sheet = smoothstep(0.3 - ledge, 0.3 + ledge, worn + (plate.lot.z - 0.5) * 0.22);
     float round_ = 0.05 + 1.3 * texel;
-    float top = mix(plateTop(worn, plate.beyond, plate.other, ledge), plateTop(worn, plate.to, plate.lot, ledge), smoothstep(-round_, round_, plate.edge));
+    // Near a yard, people have broken out whole plates and leveled the ground.
+    float mine = plateTop(worn, plate.to, plate.lot, ledge) - (yard > 0.0 ? 1.2 * yardAt(at - unbent(plate.to)) : 0.0);
+    float next = plateTop(worn, plate.beyond, plate.other, ledge) - (yard > 0.0 ? 1.2 * yardAt(at - unbent(plate.beyond)) : 0.0);
+    float top = mix(next, mine, smoothstep(-round_, round_, plate.edge));
     top += (broken * (piece.lot.z - 0.6) * 0.1 + (rough.g - 0.5) * 0.05) * smoothstep(0.0, 2.0 * round_, min(plate.edge, piece.edge));
     // Cracks are open here and closed there. Wind has worn their edges round and filled most with sand.
     float ragged = (rough.b - 0.5) * 0.14;
@@ -203,7 +210,9 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float soft = 0.03 + 0.2 * texel;
     float out_ = smoothstep(-soft, soft, top);
     float keep = resolves(uMiddleSize.z * 0.5, texel);
-    m.rock = mix(smoothstep(-0.12, 0.3, thin * 0.7 - 0.05), out_ * (1.0 - 0.85 * gap), keep);
+    // Low rock lies below a thin veil of sand, so an outcrop has no outline.
+    float veiled = mix(0.3, 1.0, smoothstep(0.0, 0.16, top + (rough.g - 0.5) * 0.12));
+    m.rock = mix(smoothstep(-0.12, 0.3, thin * 0.7 - 0.05) * (1.0 - yard), out_ * veiled * (1.0 - 0.85 * gap), keep);
     m.height += keep * out_ * max(top, 0.0) * mix(1.0 - gap * mix(0.12, 0.5, both.x * both.x), 0.08, powder);
     m.tone = keep * m.rock * ((plate.lot.y - 0.5) * 0.6 + broken * (piece.lot.y - 0.5) * 0.35 + 0.5 * sheet - 0.2);
   }
@@ -258,10 +267,14 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float filled = smoothstep(0.1, 0.35, uWindFeel.x);
     // Without air they stay round.
     float crumbled = mix(0.05, 0.16, filled);
-    // A large impact throws out many small stones, so craters come in swarms.
-    float swarm = uMiddle.w * mix(0.35, 1.0, smoothstep(0.35, 0.65, depth + 0.5));
+    // A large impact throws out many small stones, so craters come in swarms. A swarm is far wider
+    // than any of them, or its edge would cut a ledge into their floors.
+    float swarm = uMiddle.w * mix(0.35, 1.0, smoothstep(0.3, 0.7, textureLod(uNoise, vec3(at / 410.0, 0.21), 2.0).g));
     pit = pitsAt(at, 37.0, 0.75 * swarm, filled, (rough.r - 0.5) * crumbled, texel, 71) + pitsAt(at + 11.0, 14.0, 0.7 * swarm, filled, (rough.g - 0.5) * crumbled, texel, 83);
     if (filled < 1.0) pit += pitsAt(at + 23.0, 5.7, 0.8 * swarm * (1.0 - filled), filled, (rough.b - 0.5) * crumbled, texel, 89);
+    // Wide ones are so old that only a shallow bowl is left.
+    vec4 wide = pitsAt(at + 5.0, 96.0, 0.8 * swarm, filled, (rough.a - 0.5) * 0.04, texel, 101);
+    pit.x += 0.25 * wide.x;
     m.height *= 1.0 - pit.y;
     m.rock *= 1.0 - pit.y;
     m.tone *= 1.0 - pit.y;
@@ -269,13 +282,21 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
 
   // Blocks lie where rock is near, most of them at the edge of an outcrop.
   float near = smoothstep(-0.42, -0.02, thin) * smoothstep(0.42, 0.05, thin);
-  float strewn = clamp(max(0.8 * near * step(0.001, share), max(0.7 * coarse, 0.9 * pit.z)) * (1.0 - pit.y) * (1.0 - yard), 0.0, 1.0);
+  float strewn = max(0.8 * near * step(0.001, share), 0.7 * coarse) * (1.0 - pit.y) * (1.0 - yard);
   vec2 large = blocksAt(at, 6.3, strewn * 0.75, texel, 41);
-  vec2 small = blocksAt(at, 2.3, strewn * 0.85, texel, 53);
+  // The rim of a crater is narrower than the largest blocks, and would cut them into arcs.
+  vec2 small = blocksAt(at, 2.3, max(strewn * 0.85, 0.5 * pit.z * (1.0 - yard)), texel, 53);
   // Closer by, blocks are bodies.
   float drawn = smoothstep(0.05, 0.14, texel);
   m.height += max(large.x, small.x) * drawn;
   m.stone = (max(large.y, small.y) > 0.0 ? max(large.y, small.y) : min(large.y, small.y)) * drawn;
+  // Crumbs no wider than a hand lie all around an outcrop, and beside ways, where people have
+  // thrown them off the lane.
+  float aside = smoothstep(0.03, 0.2, yard) * smoothstep(0.95, 0.5, yard) * (1.0 - uFeel.w);
+  float crumbs = max(0.95 * near * step(0.001, share), max(0.35 * aside, 0.6 * pit.z)) * smoothstep(0.1, 0.5, rough.a + 0.3 * near) * (1.0 - pit.y);
+  vec2 crumb = blocksAt(at, 0.55, crumbs, texel, 61);
+  m.height += crumb.x;
+  if (abs(crumb.y) > abs(m.stone)) m.stone = crumb.y;
 
   // Sand that the wind has left lies in ridges across it, many in a row.
   if (uMiddle.y > 0.0) {
@@ -324,6 +345,8 @@ vec4 shadesAt(vec2 at, float texel, float sag, Settled shape, float buried) {
   float light = worn * ((rough.r - 0.5) * 0.5 + (rough.a - 0.5) * 0.25);
   light -= 0.22 * yard * smoothstep(0.35, 0.8, rough.g * 0.7 + 0.5 * yard) * open;
   light += 0.45 * m.fresh * open;
+  // Deep ground holds the rain for long and stays dark. Over rock it dries first.
+  light -= 0.3 * uFeel.z * smoothstep(-0.35, 0.4, m.deep + 0.25 * (rough.b - 0.5)) * (1.0 - rock);
   // Dust lies as a thin film on level rock, here more and there less.
   float thinly = texture(uNoise, vec3(at, dot(at, vec2(-0.52, 0.37))) / 3.9).a - 0.5;
   light += rock * (0.42 * m.tone + 0.25 * thinly);
@@ -355,7 +378,8 @@ void middleGround(vec4 here, vec3 rock, inout vec3 color, float snow, float film
   // Below snow or water, none of it shows. Its relief is in the map of the floor.
   float dry = (1.0 - snow) * (1.0 - film);
   color = mix(color, uRubble * 0.66, 0.42 * here.y * dry);
-  color = mix(color, mix(uPatch, color, 0.4) * 1.12, here.z * dry);
+  // Clean sand is pale, and dark where it rains.
+  color = mix(color, mix(mix(uPatch, color, 0.4) * 1.12, color * 0.8, smoothstep(0.1, 0.4, uFeel.z)), here.z * dry);
   // Dust of the land has stained the rock, so it differs from the ground more in light than in color.
   const vec3 LIGHT = vec3(0.21, 0.72, 0.07);
   vec3 tinted = mix(rock, color * dot(rock, LIGHT) / max(dot(color, LIGHT), 1e-4), 0.65);
