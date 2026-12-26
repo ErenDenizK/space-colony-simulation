@@ -114,6 +114,19 @@ float cloudRelief(vec3 onSphere) {
   return (here - textureLod(uCloudMap, uv, 3.0).r) + 0.7 * (here - textureLod(uCloudMap, uv, 5.0).r);
 }
 
+/** From this level on, the noise is flat. Every channel has a mean of one half. */
+const float NOISE_FLAT = 5.0;
+/** Noise at a level of detail. Where nothing is left of the pattern, nothing is read. */
+vec4 noiseLevel(vec3 at, float level) {
+  return level >= NOISE_FLAT ? vec4(0.5) : textureLod(uNoise, at, max(level, 0.0));
+}
+
+/** What the map of the weather says about a place, from 0 to 1. */
+float cloudWeather(vec3 onSphere, float grain) {
+  return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(grain / 400.0, 1.0))).r;
+}
+vec2 cloudBorder(vec3 onSphere, float grain, float weather);
+
 /**
  * Where clouds end to the side over a point on the ground, seen from the planet's center: 0 at the
  * border, 1 where the cover is whole. It goes on below 0 and above 1, so a line between two samples
@@ -122,7 +135,11 @@ float cloudRelief(vec3 onSphere) {
  */
 vec2 cloudBorder(vec3 onSphere, float grain) {
   if (uCloud.x <= 0.0) return vec2(-1.0, 0.0);
-  float n = textureLod(uCloudMap, cloudPlace(onSphere), log2(max(grain / 400.0, 1.0))).r;
+  return cloudBorder(onSphere, grain, cloudWeather(onSphere, grain));
+}
+/** The same for someone who has already asked the map. */
+vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
+  float n = weather;
   float edge = 1.0 - uCloud.x;
   // The map ends at a few hundred meters. Below that, borders curl in ever smaller steps, except
   // around the town, where the map has promised a gap.
@@ -133,15 +150,13 @@ vec2 cloudBorder(vec3 onSphere, float grain) {
   if (uFairClouds > 0.0 && free < 1.0) {
     // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
     vec3 adrift = q + uDrift * 1.3;
-    float puffs = textureLod(uNoise, adrift / 3100.0, max(fine - 5.6, 0.0)).r * 0.65
-      + textureLod(uNoise, adrift / 1150.0, max(fine - 4.2, 0.0)).g * 0.35;
+    float puffs = noiseLevel(adrift / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(adrift / 1150.0, fine - 4.2).g * 0.35;
     fair = min((puffs - 0.63 + 0.15 * uFairClouds) / 0.13, 0.72) - free * 2.0;
   }
   if (free > 0.0) {
-    vec4 swirl = textureLod(uNoise, q / 13700.0, max(fine - 7.7, 0.0));
+    vec4 swirl = noiseLevel(q / 13700.0, fine - 7.7);
     q += (swirl.rgb - 0.5) * 2600.0;
-    float curl = (textureLod(uNoise, q / 6100.0, max(fine - 6.6, 0.0)).r - 0.5) * 0.62
-      + (textureLod(uNoise, q / 2170.0, max(fine - 5.1, 0.0)).r - 0.5) * 0.38;
+    float curl = (noiseLevel(q / 6100.0, fine - 6.6).r - 0.5) * 0.62 + (noiseLevel(q / 2170.0, fine - 5.1).r - 0.5) * 0.38;
     n += free * curl * 0.27 * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
