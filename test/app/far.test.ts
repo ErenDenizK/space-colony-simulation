@@ -44,6 +44,15 @@ describe('the next ship', () => {
     expect(nextShip(cut([intervalDays], 2 * intervalDays), facts, news + 10).kind).toBe('flying');
   });
 
+  it('does not come any more once a visitor has said so', () => {
+    const colony = createExperiment(mars, 1, {}, 8);
+    const ended = runColony({ ...colony, interventions: [{ kind: 'end-ships', day: 1000 }] }).state;
+    expect(nextShip(ended, facts, 990).kind).toBe('waiting');
+    expect(nextShip(ended, facts, 1010)).toEqual({ kind: 'none' });
+    const kept = runColony({ ...colony, interventions: [{ kind: 'keep-ships', day: 1000 }] }).state;
+    expect(nextShip(kept, facts, 1010).kind).toBe('waiting');
+  });
+
   it('does not come where nobody sends one', () => {
     const alone = derivePlanet(findPreset('trappist-1e').parameters);
     expect(nextShip(state, alone, 100)).toEqual({ kind: 'none' });
