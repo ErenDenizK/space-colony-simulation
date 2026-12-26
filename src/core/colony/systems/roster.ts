@@ -3,8 +3,9 @@
  * construction system how many of them go to which site. This gives them names.
  *
  * Somebody leads each site, and whoever was there stays until it is finished. That is how people
- * work, and it is what makes "she built this house" true. No rule asks for a name, so the colony
- * lives the same life whoever stands on which site.
+ * work, and it is what makes "she built this house" true. Only one rule asks for a name, and only
+ * while people sleep in the ship: whoever worked longest on a house moves in first. In a town that
+ * stood finished, the colony lives the same life whoever stands on which site.
  */
 
 import { addGrowth, addSpell, roundDay } from '../sites.ts';

@@ -6,7 +6,8 @@ import { HOUSE_CAPACITY, STRUCTURE_TYPES } from '../../src/core/colony/content.t
 import { foundColony, runColonyUntil, stepColony } from '../../src/core/colony/engine.ts';
 import { ROBOT_PANELS, robotsFoundry } from '../../src/core/colony/founding.ts';
 import { peopleAboard, shipBeds, shipPower } from '../../src/core/colony/home-ship.ts';
-import { openSites } from '../../src/core/colony/sites.ts';
+import { changedPast } from '../../src/core/colony/past.ts';
+import { MOST_NAMES, openSites } from '../../src/core/colony/sites.ts';
 import {
   STEP_DAYS,
   type ColonyContext,
@@ -186,6 +187,22 @@ describe('the first years in a ship', () => {
         true,
       );
     }
+  });
+
+  it('never changes a day that is over', () => {
+    const context = trialWith(3);
+    const { state } = context;
+    const moments: ColonyState[] = [];
+    while (state.clock.day < 300) {
+      moments.push(structuredClone(state));
+      stepColony(context);
+    }
+    // Some of them end with a crew that is too large to be remembered.
+    const isLarge = ({ structures, clock }: ColonyState): boolean =>
+      structures.some(({ builtDay, crew }) => builtDay === clock.day && crew > MOST_NAMES);
+    expect(moments.filter(isLarge).length).toBeGreaterThan(3);
+    for (const moment of moments)
+      expect(changedPast(moment, state), `day ${moment.clock.day}`).toBeNull();
   });
 
   it('gives the first beds of a house to those who worked on it longest', () => {

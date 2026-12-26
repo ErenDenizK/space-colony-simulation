@@ -6,7 +6,8 @@
  * rules, must agree about every day that both have lived.
  */
 
-import type { ColonyState, TiesState, Site } from './types.ts';
+import { MOST_NAMES } from './sites.ts';
+import type { ColonyState, HomeShip, TiesState, Site } from './types.ts';
 
 /** Entries that were there on a day. Older rules may not have kept such a list at all. */
 function upTo<T>(list: readonly T[] | undefined, day: number, dayOf: (entry: T) => number): T[] {
@@ -35,6 +36,7 @@ function sitesOn(state: ColonyState, day: number): Site[] {
 export function pastUntil(state: ColonyState, day: number): Record<string, unknown> {
   const { people } = state;
   const ties = state.ties as TiesState | undefined;
+  const ship = state.ship as HomeShip | null | undefined;
   // A disease has its last day from the start, and nobody there knows it.
   const seen = Math.min(day, state.clock.day);
   const over = (end: number | null): number | null => (end !== null && end > seen ? null : end);
@@ -81,7 +83,11 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
         doneDay: site.doneDay,
         lead: site.lead,
         crew: site.crew,
-        spells: site.spells,
+        // A step later, a large crew is forgotten, and nobody promises more than what stays.
+        spells:
+          builtDay === seen && site.crew > MOST_NAMES
+            ? site.spells.filter(({ person }) => person === site.lead)
+            : site.spells,
         growth: site.growth,
         clearedDay: over(clearedDay),
         raft,
@@ -101,6 +107,12 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
         ({ day: on, labor }, i) => on <= seen && labor > (growth[i - 1]?.labor ?? 0),
       ),
     })),
+    aboard: kept(
+      ship?.days,
+      day,
+      (one) => one.day,
+      (one) => one,
+    ),
     rules: upTo(state.rules, day, (rule) => rule.since).map(({ kind, since, event, until }) => ({
       kind,
       since,
