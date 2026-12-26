@@ -405,10 +405,10 @@ class Builder {
     const { wall, along, line, high } = spot;
     const top = high + 1.5;
     const load = Math.max(0.5, high * random.between(0.4, 0.7));
-    // It is tied to its pole on the ground and goes up with it.
-    const pole = this.poled.get(nodeOn(this.frame, wall.side, line))!;
+    // It is tied to its pole on the ground and goes up with it, only a little farther.
+    const { begins } = this.poled.get(nodeOn(this.frame, wall.side, line))!;
     raising.shape.use(this.wood);
-    raising.part(pole, outOfPlane([0, -this.frame.buried, 0], [0, 1, 0]), (shape) => {
+    raising.part(begins, outOfPlane([0, -this.frame.buried, 0], [0, 1, 0]), (shape) => {
       shape.bar(wall.at(along, high - 1.2, 0.2), wall.at(along, top, 0.2), 0.05, round, 0.05);
       shape.bar(wall.at(along, top - 0.3, 0.1), wall.at(along, top + 0.02, 1.3), 0.042, round, 0.042);
       shape.bar(wall.at(along, top - 0.95, 0.2), wall.at(along, top - 0.12, 0.85), 0.03, round, 0.03);

@@ -33,6 +33,8 @@ const CLOTHS: readonly Rgb[] = [
   [0.4, 0.3, 0.17],
   [0.27, 0.285, 0.23],
 ];
+/** Red, green, and blue of raw linen together. */
+const PALE = 1;
 /** What people mend it with. */
 const RAGS: readonly Rgb[] = [...CLOTHS, [0.27, 0.16, 0.1], [0.24, 0.255, 0.24]];
 
@@ -102,10 +104,11 @@ class Weaver {
     this.cover();
   }
 
-  /** Share of the light inside that comes through. It is bright close to a lamp. */
-  private glow([x, y, z]: Point): number {
+  /** Share of the light inside that comes through. It is bright close to a lamp, and in pale cloth. */
+  private glow([x, y, z]: Point, [r, g, b]: Rgb): number {
     const near = this.lamps.map((at) => Math.hypot(at[0] - x, at[1] - y, at[2] - z));
-    return 0.06 + 0.42 * Math.exp(-Math.min(...near) / 2.1);
+    const light = 0.025 + 0.6 * Math.exp(-Math.min(...near) / 1.5);
+    return light * Math.min(1.2, (r + g + b) / PALE);
   }
 
   /** The color of one strip. For some of them, there was only other cloth. */
@@ -253,9 +256,10 @@ class Weaver {
           u[0] * v[1] - u[1] * v[0],
         ] as const;
         const long = (Math.hypot(...n) || 1) * sign;
+        const color = colorAt(point);
         shape.use({
-          color: colorAt(point),
-          gloss: this.glow(point),
+          color,
+          gloss: this.glow(point, color),
           finish: FINISH.membrane,
           slot: 0,
         });

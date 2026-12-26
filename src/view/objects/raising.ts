@@ -15,7 +15,7 @@ import { Shape, type Point } from './shape.ts';
 /** Not even a small part is there at once. It takes as long as one that has so far to go, in meters. */
 const LEAST = 1.2;
 /** Share of its time in which a part sets out, and in which it comes to rest. */
-export const EASE = 0.2;
+export const EASE = 0.15;
 /** The steps in which a corner keeps the time at which its part begins. */
 export const STEPS = 1000;
 
