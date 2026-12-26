@@ -67,7 +67,7 @@ const MAREN = { planet: 'maren', seed: 1, years: 100 };
 const MARS = { planet: 'mars', seed: 3, years: 60 };
 
 /** Frames that were already the measure for the choice of the look. */
-function chosen(name: string): LovedFrame {
+function chosen(name: string, which?: Partial<Near>): LovedFrame {
   const { setting, shot } = FRAMES.find((frame) => frame.name === name)!;
   const { planet, seed, crew, year } = setting;
   return {
@@ -80,7 +80,7 @@ function chosen(name: string): LovedFrame {
       years: 25,
       aim: { year, sine: 0.1 },
     },
-    shot,
+    shot: which && shot.near ? { ...shot, near: { ...shot.near, ...which } } : shot,
   };
 }
 
@@ -133,7 +133,8 @@ export const LOVED: readonly LovedFrame[] = [
     ...home('starless', 1, 12, { nth: 1, like: 'landed' }, { clock: 0.5 }),
     name: 'night-round-window',
   },
-  chosen('neral-window-night'),
+  // He saw a home that came folded in a ship. Another kind of home stands in its place today.
+  chosen('neral-window-night', { like: 'house-', nth: -1 }),
   chosen('trappist-1e-town-dusk'),
   { name: 'volcano-morning', load: MAREN, shot: { year: 30, clock: 0.27, rest: true } },
   { name: 'volcano-noon', load: MAREN, shot: { year: 30, clock: 0.5, rest: true } },
