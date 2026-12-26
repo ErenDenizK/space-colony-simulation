@@ -23,6 +23,7 @@ const made = (): NearStones =>
     heightAt: (x, z) => 0.1 * x - 0.05 * z,
     aboveSea: () => Infinity,
     footing: deriveFooting(parameters, derivePlanet(parameters)),
+    wind: 0.7,
     blocks,
     key: 'test',
   });

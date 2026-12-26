@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
+import * as gather from '../../src/view/shaders/gather.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
@@ -67,6 +68,17 @@ function unknownCalls(source: string): string[] {
   return [...unknown];
 }
 
+/** Functions that stand there twice for the same types of values. Merges leave them behind as well. */
+function repeated(source: string): string[] {
+  const seen = new Set<string>();
+  return [...source.matchAll(/^\s*\w+\s+(\w+)\s*\(([^)]*)\)\s*\{/gm)]
+    .map(([, name, values]) => {
+      const types = values!.split(',').map((value) => value.trim().split(/\s+/).slice(0, -1));
+      return `${name}(${types.map((words) => words.at(-1) ?? '').join(', ')})`;
+    })
+    .filter((one) => seen.has(one) || !seen.add(one));
+}
+
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
 
 /** Every way in which a program is built: each switch that it asks for, on and off. */
@@ -91,11 +103,12 @@ function variants(source: string): Defines[] {
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [bodies, floor, object, passes, settled, spray, terrain, unseen].flatMap((file) =>
-  Object.entries(file).filter(
-    (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && entry[1].includes('void main'),
-  ),
+const programs = [bodies, floor, gather, object, passes, settled, spray, terrain, unseen].flatMap(
+  (file) =>
+    Object.entries(file).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && entry[1].includes('void main'),
+    ),
 );
 
 describe('programs for the graphics card', () => {
@@ -121,6 +134,7 @@ describe('programs for the graphics card', () => {
       const what = `${name} ${JSON.stringify(defines)}`;
       expect(unclosed(text), `brackets of ${what}`).toBe('');
       expect(unknownCalls(text), `functions of ${what}`).toEqual([]);
+      expect(repeated(text), `functions of ${what}`).toEqual([]);
       const names = [...text.matchAll(/^\s*uniform\b.*?(\w+)(?:\[\w+\])?;/gm)].map(
         ([, one]) => one,
       );
@@ -163,6 +177,11 @@ describe('programs for the graphics card', () => {
   it('finds a function that a merge has taken away', () => {
     const source = 'float a(vec2 p) { return dot(p, p); }\nvoid main() { float b = a(c(1.0)); }';
     expect(unknownCalls(source)).toEqual(['c']);
+  });
+
+  it('finds a function that a merge has brought twice', () => {
+    const source = 'float a(vec2 p) {\n}\nfloat a(vec3 p) {\n}\nvec2 a(in vec2 q) {\n}\n';
+    expect(repeated(source)).toEqual(['a(vec2)']);
   });
 
   it('counts what a program would lack on a real graphics card', () => {

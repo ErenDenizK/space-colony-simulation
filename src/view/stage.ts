@@ -62,6 +62,7 @@ import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
+import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -93,6 +94,7 @@ import {
   SCREEN_VERTEX,
   UP_FRAGMENT,
 } from './shaders/passes.ts';
+import { GATHER_FRAGMENT, SHARPEN_FRAGMENT } from './shaders/gather.ts';
 import {
   DEPTH_FRAGMENT,
   TERRAIN_DEPTH_VERTEX,
@@ -545,6 +547,15 @@ export class Stage {
   private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
+  /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
+  private readonly gathering = new Gathering();
+  private gathers = false;
+  private readonly gatherMaterial: RawShaderMaterial;
+  private readonly sharpenMaterial: RawShaderMaterial;
+  /** Size of the canvas in device pixels, and how many of them make one pixel of the page. */
+  private readonly canvasSize = { width: 1, height: 1, ratio: 1 };
+  /** Width of a picture as a share of the width of the canvas. */
+  private scale = 1;
 
   private sceneTarget: WebGLRenderTarget | null = null;
   private airTarget: WebGLRenderTarget | null = null;
@@ -670,6 +681,7 @@ export class Stage {
       uSpray: value(new Float32Array(4)),
       uSurfStep: value(new Float32Array(2)),
       uIce: value(new Float32Array(4)),
+      uSheet: value(new Float32Array(2)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
@@ -810,6 +822,8 @@ export class Stage {
       uTexel: value(new Vector2()),
       uSmooth: value(1),
     });
+    this.gatherMaterial = this.pass(GATHER_FRAGMENT, this.gathering.uniforms);
+    this.sharpenMaterial = this.pass(SHARPEN_FRAGMENT, this.gathering.sharpening);
   }
 
   /**
@@ -1315,6 +1329,7 @@ export class Stage {
               least: LEAST_STEP,
             },
             this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+            look.grain.pits,
           )
         : null,
     };
@@ -1373,8 +1388,38 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    const w = Math.max(1, Math.floor(width * ratio));
-    const h = Math.max(1, Math.floor(height * ratio));
+    Object.assign(this.canvasSize, {
+      width: Math.max(1, Math.floor(width * ratio)),
+      height: Math.max(1, Math.floor(height * ratio)),
+      ratio,
+    });
+    this.makeRoom();
+  }
+
+  /**
+   * Draws pictures of this share of the canvas's width, and lets them add up to whole ones if it
+   * `gathers`. Without that, and at 1, every picture is complete by itself, as tools need it.
+   */
+  setScale(scale: number, gathers: boolean): void {
+    if (scale === this.scale && gathers === this.gathers) return;
+    this.scale = scale;
+    this.gathers = gathers;
+    if (!gathers) this.gathering.dispose();
+    this.makeRoom();
+  }
+
+  /** Whether more pictures of the same moment would still make it finer. See `render`. */
+  get isUnfinished(): boolean {
+    return this.gathers && this.gathering.isUnfinished;
+  }
+
+  /** Makes the images of all steps, as large as the pictures are now. */
+  private makeRoom(): void {
+    const { canvasSize, scale } = this;
+    if (this.gathers) this.gathering.resize(canvasSize.width, canvasSize.height);
+    const w = Math.max(1, Math.round(canvasSize.width * scale));
+    const h = Math.max(1, Math.round(canvasSize.height * scale));
+    if (this.sceneTarget?.width === w && this.sceneTarget.height === h) return;
     for (const target of [
       this.sceneTarget,
       this.airTarget,
@@ -1421,7 +1466,7 @@ export class Stage {
       this.downs.push(new WebGLRenderTarget(dw, dh, plain));
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
-    this.shared.uPixelRatio!.value = ratio;
+    this.shared.uPixelRatio!.value = (canvasSize.ratio * w) / canvasSize.width;
     // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
     for (const [name, targets] of Object.entries({
       scene: [this.sceneTarget],
@@ -1680,11 +1725,18 @@ export class Stage {
     const { texture, haze, water, clouds, depth } = this.airOver(town);
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
+    // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
+    // that they look like boards, so they rise with the place where the town stands.
+    const ground =
+      this.world!.look.floatHeight > 0
+        ? 0
+        : -this.shared.uCenter!.value.y - this.shared.uRadius!.value;
+    const lift = Math.max(0, ground - 0.25 * cloud.base);
     (this.shared.uCloud!.value as Vector4).set(
       clouds.coverage,
       clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
-      cloud.base,
-      cloud.top,
+      cloud.base + lift,
+      cloud.top + lift,
     );
     this.shared.uFairClouds!.value = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
@@ -1765,9 +1817,10 @@ export class Stage {
 
   /**
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
-   * one on the right, on the same ground and under the same sky.
+   * one on the right, on the same ground and under the same sky. `rests` says that nothing at all
+   * has changed since the last picture, so that this one only adds to it.
    */
-  render(pose: EyePose, split: Split | null = null): void {
+  render(pose: EyePose, split: Split | null = null, rests = false): void {
     if (!this.world || !this.sceneTarget) return;
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
@@ -1818,8 +1871,22 @@ export class Stage {
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
+    const { gathering, gathers } = this;
+    const sight = {
+      toClip: new Matrix4()
+        .extractRotation(camera.matrixWorld)
+        .invert()
+        .premultiply(camera.projectionMatrix),
+      // On a raft, what is near rises and falls with the eye.
+      eye: (this.town.flotilla ? pose : eye).position,
+    };
+    if (gathers) {
+      const { x, y } = gathering.shift(this.scale, rests);
+      camera.projectionMatrix.elements[8]! -= (2 * x) / width;
+      camera.projectionMatrix.elements[9]! -= (2 * y) / height;
+    }
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
     (shared.uEye!.value as Vector3).copy(camera.position);
     const rotation = new Matrix4().extractRotation(camera.matrixWorld);
@@ -1884,7 +1951,8 @@ export class Stage {
 
     each(this.sceneTarget, () => {
       if (near)
-        for (const { town } of parts) if (town.solids.visible) town.choose(camera, perRadian);
+        for (const { town } of parts)
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
@@ -1971,7 +2039,13 @@ export class Stage {
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
-    this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;
+    const seen = this.developed!.texture;
+    if (gathers) {
+      this.draw(this.gatherMaterial, gathering.prepare(seen, sight, this.scale));
+      this.draw(this.sharpenMaterial, null);
+      return;
+    }
+    this.finishMaterial.uniforms.uImage!.value = seen;
     (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
     this.draw(this.finishMaterial, null);
   }

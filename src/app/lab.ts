@@ -29,6 +29,11 @@ interface LabRequest {
   years?: number;
   crew?: number;
   quality?: Quality['name'];
+  /**
+   * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
+   * picture is whole and complete by itself.
+   */
+  scale?: number;
   /** The moment that decides which window the pictures are about. */
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
@@ -158,6 +163,7 @@ export const lab = {
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
+    view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
@@ -290,6 +296,21 @@ export const lab = {
     }
     view.advance(seconds);
     view.render(size.width / size.height, pose);
+  },
+  /** Draws the last picture again while nothing changes, until it does not get finer any more. */
+  rest(): void {
+    while (view?.stage.isUnfinished) this.restOnce();
+  },
+  /** Draws the last picture once more while nothing changes. */
+  restOnce(): void {
+    if (!view) throw new Error('Load a planet first.');
+    view.render(size.width / size.height, pose, true);
+  },
+  /** Moves a free eye by some meters before the next picture, without starting anew. */
+  moveEye(x: number, y: number, z: number): void {
+    const way = new Vector3(x, y, z);
+    pose?.position.add(way);
+    pose?.target.add(way);
   },
   /** Lets the next picture draw everything anew that is drawn once and kept. */
   forget(): void {

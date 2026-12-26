@@ -17,6 +17,16 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
 - **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
 
+## 2026-12-25: What stands on the ground
+
+- **White scraps were a sampling fault.** Puddles far away looked like torn paper, and the first idea was to draw fewer. The rule set a hard limit on noise that was finer than the steps of the map, so every outline became a stair. A port of the formula to a script showed it in a minute, and counted the water as well: 8 to 15% of the ground instead of 2 to 4%. Before changing a rule, look at it at the size of the grid that carries it.
+- **The pattern came again every 71 meters.** Nobody saw it on foot, and from the hill it looked like a carpet. A slice through the noise that runs at a slant never repeats.
+- **Stones hung in the sky.** On an airless moon, 267 of 4,937 far blocks floated up to 3 m above a ridge. Each was laid on the exact ground, but the picture draws triangles between points that lie far apart. Whatever lies on the ground has to lie on the ground that is drawn.
+- **Even is what looks false.** Strangers called the pebbles strewn, although each one was well made. The same went for ripples. Both now lie where something holds them, and most places have none.
+- **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
+- **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
+- **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.

@@ -4,10 +4,13 @@
  *   npm run measure                  whole pictures, and what each part of them takes
  *   npm run measure -- <commit>      this version, and an older one next to it
  *   npm run measure -- --passes      how long each step takes when the card finishes it alone
+ *   npm run measure -- --ground      how much faster a picture is without each part of the ground
+ *   npm run measure -- --objects     the same for the parts of everything that people have built
  *   npm run measure -- --reads       how often each step reads textures, the same on every machine
  *
  * `--only house` leaves the views with this in their names, and `--high` takes the best quality
- * instead of the one that the page starts with on a laptop.
+ * instead of the one that the page starts with on a laptop. `--scale 0.5` draws pictures of half the
+ * width that add up to whole ones, as the page does where a card needs it. Without it, all are whole.
  *
  * The views are in `tools/measure.json`, in the form that `tools/shoot.ts` reads. Every view is
  * drawn at the size of a laptop while the sea, the people, and the rotors move. The first run
@@ -36,15 +39,21 @@ const SIZE = { width: 1440, height: 900, sharpness: 2 };
 const here = resolve(import.meta.dirname, '..');
 const words = process.argv.slice(2);
 const only = words.includes('--only') ? words.splice(words.indexOf('--only'), 2)[1]! : '';
+const scale = words.includes('--scale') ? Number(words.splice(words.indexOf('--scale'), 2)[1]) : 0;
 const older = words.find((word) => !word.startsWith('--'));
 const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as Job[])
   .map(({ load, shots }) => ({
-    load: { ...load, quality: words.includes('--high') ? 'high' : 'medium' },
+    load: {
+      ...load,
+      quality: words.includes('--high') ? 'high' : 'medium',
+      ...(scale && { scale }),
+    },
     shots: shots.filter(({ name }) => name.includes(only)),
   }))
   .filter(({ shots }) => shots.length > 0);
 const wantsPasses = words.includes('--passes');
 const wantsReads = words.includes('--reads');
+const wantsParts = (['ground', 'objects'] as const).find((what) => words.includes(`--${what}`));
 
 const browser = await openBrowser();
 try {
@@ -122,6 +131,15 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
         }
         continue;
       }
+      if (wantsParts) {
+        console.log(`${name}: milliseconds of a picture, and what it gains without a part`);
+        const what = { what: wantsParts, shot, pictures: PICTURES };
+        const timed = await page.evaluate(partTimes, what);
+        const whole = timed[0]?.[1] ?? 0;
+        for (const [part, ms] of timed)
+          console.log(`  ${part.padEnd(34)}${inMilliseconds(ms)}${inMilliseconds(whole - ms)}`);
+        continue;
+      }
       if (wantsPasses) {
         console.log(`${name}: milliseconds of each step, finished alone`);
         for (const [pass, ms] of await page.evaluate(timePasses, { shot, pictures: PICTURES }))
@@ -158,6 +176,18 @@ function cardName(): string {
   const gl = document.querySelector('canvas')!.getContext('webgl2')!;
   const more = gl.getExtension('WEBGL_debug_renderer_info');
   return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
+/** Runs in the page, which has its own copy of the code. */
+async function partTimes(wanted: {
+  what: 'ground' | 'objects';
+  shot: Record<string, unknown>;
+  pictures: number;
+}): Promise<[string, number][]> {
+  const { timeParts } = (await import(
+    `${location.origin}/tools/measure/parts.ts`
+  )) as typeof import('./measure/parts.ts');
+  return timeParts(wanted.what, wanted.shot, wanted.pictures);
 }
 
 /**

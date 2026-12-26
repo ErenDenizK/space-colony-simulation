@@ -544,6 +544,7 @@ export class Town {
     this.stones = stones;
     this.stonesStale = true;
     this.settled.setStones(obstacles);
+    this.floor.setStones([...stones, ...this.placements.filter(({ kind }) => kind === 'boulder')]);
   }
 
   private arrangeStones(): void {

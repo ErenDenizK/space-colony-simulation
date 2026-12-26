@@ -546,12 +546,19 @@ vec3 shaded() {
     float worn = settledAt(vPosition.xz).packed;
     float mixed = clamp(uSoil.x + dot(uSoil.yz, vPosition.xz), 0.0, 1.0);
     float altitude = length(vPosition - uCenter) - uRadius;
-    if (vTrait.x > 0.5) {
-      // The object has its origin in the middle of the ramp, and its size changes. What stands
-      // on the heap brings some of its soil along.
-      vec3 edge = toneOf(vState.w) > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
-      color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, n);
-    } else {
+    bool isLoad = toneOf(vState.w) > 1.5; // what stands on the heap brings some of its soil along
+    float dug = vTrait.x > 0.5 ? 1.0 : 0.0;
+    // Wind and rain have long made the foot of the heap a part of the plain again.
+    if (dug > 0.5 && !isLoad)
+      dug = smoothstep(0.2, 2.2, vLocal.y * length(vPlace[0]) + 2.6 * (texture(uNoise, vPosition / 37.0).r - 0.5));
+    vec3 soil = vec3(0.0);
+    vec3 dugNormal = n;
+    if (dug > 0.0) {
+      // The object has its origin in the middle of the ramp, and its size changes.
+      vec3 edge = isLoad ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
+      soil = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, dugNormal);
+    }
+    if (dug < 1.0) {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
@@ -559,6 +566,19 @@ vec3 shaded() {
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
+#endif
+    }
+    if (dug > 0.0) {
+      color = mix(color, soil, dug);
+      n = normalize(mix(n, dugNormal, dug));
+      soilOpen = mix(soilOpen, 1.0, dug);
+#ifndef BAR
+      skin.film *= 1.0 - dug;
+      skin.snow *= 1.0 - dug;
+      skin.powder *= 1.0 - dug;
+      skin.crust *= 1.0 - dug;
+      skin.lit = mix(skin.lit, 1.0, dug);
+      skin.lamp = mix(skin.lamp, 1.0, dug);
 #endif
     }
   } else if (finish == 5) {
