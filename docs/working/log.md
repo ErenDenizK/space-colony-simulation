@@ -28,6 +28,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Code that never runs still costs time.** On a laptop, craters took 20 to 30 ms of each picture on planets that have next to none. What a world does not have must not be in its program.
 - **The first page was half right, and the edge between the halves named the fault.** It ran straight through the town along one axis, so no texture could be the cause. A script counted the triangles above a point on the map: two instead of one, and the second came from the far side of the planet. That took a minute, and a picture took ten.
 - **Software drawing makes a page look broken that is only slow.** 115 pages of 128 texels take two minutes. A count of pages in the output of the tool tells the two apart.
+- **A number that nobody sets is zero, and zero looks almost right.** Two values were removed with the ground that had used them, but the clouds of Venus still asked for them and lost their pattern. No program failed, and only a picture of the version before showed it. A test now compares what shaders ask for with what the view sets.
+- **A test that hangs may be making objects.** After a merge that changes the object tools, the first run in each worktree makes all objects anew, for more than ten minutes and without a word behind a filter. Look at the output without the filter first. Results from another worktree fit, because their names hold the hash of their sources.
 
 ## 2026-12-26: Half of all triangles were leaves
 
