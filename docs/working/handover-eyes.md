@@ -2,11 +2,20 @@
 
 Branch `claude/eyes`. The session owns `src/view/camera/`, `src/view/eyes/`, `tools/sweep.ts`, and the decisions 0050 to 0059.
 
+## For Eren, first
+
+1. **Hold the camera.** Open the page, settle, and drag, turn, and use the wheel. H brings the town back into the picture. A double click goes to a house, or along with a person.
+2. **The thermal camera beside real ones.** `node tools/shoot.ts output/look '[{"load":{"planet":"mars","seed":791,"years":31},"shots":[{"name":"heat","year":30,"clock":0.9,"sight":"heat","free":{"size":230,"heading":30}}]}]'`, and the same with `heat:iron`.
+3. **Two worlds that look alike.** Load `r2`, once as it is and once with `"changes":{"groundIceShare":0}`, at `"s":0`. Then the same with `"sight":"ground"`.
+4. **What to decide:** [ten rules](balance-18.md) that the balance of all worlds asks to change.
+
 ## Done
 
-- **Heat eye** ([decision 0050](../decisions/0050-warmth-that-leaves.md)), now a real thermal camera. `heat.ts` has the watts, `thermal.ts` the balance of a point and the day in the ground, `lining.ts` how deep the warm room lies in each wall, `range.ts` which temperature gets which gray, `heat-sight.ts` brings all of it to the card, and `shaders.ts` draws. `eyes.ts` opens and shuts, and `prune.ts` takes out of a borrowed shader what the eye never calls.
-
-- **Free camera** ([decision 0053](../decisions/0053-a-hand-on-the-ground.md), [how to use it](../camera.md)). Drag, wheel, and keys have been tried on the live page, without a graphics card.
+- **Free camera** ([decision 0053](../decisions/0053-a-hand-on-the-ground.md), [how to use it](../camera.md)). Tried by the lead on a MacBook with a mouse and keys, on Mars and Maren.
+- **Heat eye** ([decision 0050](../decisions/0050-warmth-that-leaves.md)), a thermal camera. `heat.ts` has the watts, `thermal.ts` the balance of a point and the day in the ground, `lining.ts` how deep the warm room lies in each wall, `range.ts` which temperature gets which gray, `heat-sight.ts` brings all of it to the card, and `shaders.ts` draws. `eyes.ts` opens and shuts, and `prune.ts` takes out of a borrowed shader what the eye never calls.
+- **What is left** ([decision 0051](../decisions/0051-what-is-left.md)): one crate for each tonne of food, spare parts, and water, below a ground that turns to clear ice.
+- **What the ground is made of** ([decision 0052](../decisions/0052-what-the-ground-is-made-of.md)): blue is ice in the ground, wine is bare rock, ivory is frozen air.
+- **The balance of all worlds** under rules 18. See below.
 
 ## What follows a free eye
 
@@ -46,7 +55,6 @@ The pages of the land are to solve this, so our own answer is not in. It was a s
 ```ts
 view.setEye('heat'); // or null for the ordinary picture; `view.advance` lets it open
 view.setEye('heat', true); // at once
-view.setEye('heat:iron'); // the colors of real cameras; 'heat:loss' lays the watts over the grays
 view.setEye('stores'); // what is left of food, spare parts, and water (decision 0051)
 view.setEye('ground'); // what the ground is made of (decision 0052)
 view.setEye('heat:iron'); // the same in the colors of real cameras
@@ -73,14 +81,24 @@ Done under rules 18: [what the sweep found](balance-18.md), with ten rules to ch
 
 ## Half done
 
-- `heat`, `stores`, and `ground` are in and work. The second round of judging and repairing runs on `work/eye-heat`, `work/eye-stores`, and `work/eye-ground`.
-- No eye has a key or an address on the page yet. That comes with the other two, as one line in `src/app/main.ts`.
+- **No eye has a button on the page.** Whoever builds one should add a line of words: the ground eye shows the world as it was found, blue is ice, red is bare rock, and gray is dust. A stranger who saw the picture alone was not sure that anything had been revealed.
+- **The stores are dark and small from above.** At more than about 500 m the crates are patches of color. At sea they cannot be seen from the watch, and below decks in the air hardly at all.
+- **Masts.** The camera knows houses and envelopes, but no masts. At Venus, 12 m, heading 0, one hides a third of the picture.
+- **Passing an envelope.** Straight above a deck in the air, the eye goes from above the envelope to below it in one picture.
+- **What the ring showed** (8 directions, 5 heights, Maren 3, Venus 5, Undine 3): the shade of clouds has hard edges from 4 km up, the seams of the decks of Undine glitter at 12 m, the surf of Maren is four even strokes at 450 m, and Venus from space is an even disc.
+- **Undine seed 3, year 15, clock 0.42** had 5 pixels that are no number, on `50324d5`. They were gone on `c93db80`, and nobody has looked for the reason.
+- **Never seen by us:** any of this on a real graphics card, and an eye that opens while the camera moves.
 
 ## Next
 
-1. The free camera: a ring of eight directions at five heights on three worlds, and what is ugly in it. 2. The heat eye as a real instrument, on `work/eye-heat`. 3. The two other eyes. 4. The balance of all worlds, once the rules are at version 18. 5. Draws by lot from number 9 on.
+1. A button and a line of words for each eye. 2. Masts in `walls()` of `shown.ts`. 3. Draws by lot from number 9 on, which have not begun. 4. The sweep once more after the rules have changed: `nice -n 19 node tools/sweep.ts --presets --random 40 --seeds 30 --years 100 --threads 2 --name <name>` takes about half an hour.
 
 ## Surprises
+
+- **A merge can break an eye without a word.** The eyes borrow the shaders of the ground. A program that does not compile leaves a black or a plain picture, and only the log of `tools/shoot.ts` tells. `test/view/shaders.test.ts` looks at them now. Draw one picture with each eye after every change to the ground.
+- **The ground at the town is not at the radius of the planet.** The first free camera took the next meter of the slope for the town.
+- **What a clock says about homes is not what a map says.** The way home took all homes that are ever built, and missed the town of that day.
+- **Two wishes for one file.** Rebuilding the ground from two sides cost an evening. Ask who owns a file before a builder starts, and ask for a yes in words.
 
 - **A thermal camera made for Earth would be blind on Titan.** Its walls lose the most and are the least warm. The loss is the story there, so `heat:loss` still tells it.
 - **The cold sky does most of the work.** Gradients in a wall, dark roofs, and bright eaves came at once when each point began to see how much of the sky is above it. No gradient was painted.
