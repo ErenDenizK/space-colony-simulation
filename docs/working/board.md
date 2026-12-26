@@ -2,7 +2,7 @@
 
 This page says where the work stands and what holds today where older pages say something else. Since 26 December, one session does nearly all of the work. A second one opens only when it is really needed, for example for 3D design, and then a row under "Sessions" says who owns which files.
 
-If the session breaks off, somebody else continues from this page and the branch.
+If the session breaks off, somebody else continues from this page and the branch. [What was agreed](agreed.md) keeps every wish and promise with its state, and [the plan](../plan.md#what-comes-next) says what comes now, next, and later.
 
 ## Where this is going
 
@@ -155,7 +155,7 @@ The older list, the most valuable first. Rows that moved up into the steps above
 | 17 | **What a visitor caused**: the log turns the eye to its building, a crater answers once, soot on a world with air | The past of a town that can be read in the town | small | 7 | 1 |
 | 18 | **Weather that settles**: rime on masts, shelter behind a hill | Ice that the wind has built | medium | The storm | 1 |
 | 19 | **Two towns under one star** | A neighbor on another planet, seen as a light in the sky | large | 10 | 2 |
-| 20 | **The game itself**: the visitor decides for the colony | See "For Eren" | large | 7, 10, Eren | 2 |
+| 20 | **The game itself**: the visitor decides for the colony | Later, see [the plan](../plan.md#later) | large | 7, 10, Eren | 2 |
 
 Known faults that are small enough to mend in passing:
 
@@ -197,7 +197,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 ## For Eren
 
-Only Eren decides these. Nobody changes them before that.
+Only Eren decides these. Nobody changes them before that. [Everything that waits for him](agreed.md#waits-for-eren) stands in the register, also what he has to see or try.
 
 - **The brief** says now what Eren and the lead agreed on in decision 0063. He has not read the new wording yet.
 - **`CONTRIBUTING.md`** says that branches start from `main`. Proposal: "from `main`, or from the branch that `docs/working/board.md` names".
