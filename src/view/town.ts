@@ -75,8 +75,8 @@ const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
 const BEACON_POOL = 0.0035;
 /** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
-const DECK_LAMP_POOL = 3.4;
-const DECK_LAMP_REACH = 13;
+const DECK_LAMP_POOL = 4.6;
+const DECK_LAMP_REACH = 16;
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */

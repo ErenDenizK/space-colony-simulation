@@ -652,9 +652,12 @@ vec3 shaded() {
     // A raft at rest is level, while the sea bends away with the planet.
     vec2 middle = cellAt(vPlace[3].xz).zw;
     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
+    float stands = vPosition.y - still;
     // The top of a deck has its own salt, in \`weathered\`.
-    if (!deck || n.y < 0.75) saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
-    if (deck && away < 700.0) surged(vPosition, n.y, vPosition.y - still, color, gloss);
+    if (!deck || (n.y < 0.75 && !isInside(vPosition, stands))) {
+      saltedAt(stands, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+      if (deck && away < 700.0) surged(vPosition, n.y, stands, color, gloss);
+    }
   }
   else if (uSpray.w > 0.0) {
     float stands = length(vPosition - uCenter) - uSpray.w;
@@ -961,7 +964,7 @@ void main() {
   if (vLight.a < -3.0) {
     float high = -3.0 - vLight.a;
     float way = dot(vAt, vAt) + high * high;
-    outColor = vec4(vLight.rgb * high * high / (way * way) * (1.0 - smoothstep(0.6, 1.0, length(vAt) / vReach)), 0.0);
+    outColor = vec4(vLight.rgb * high / pow(way, 1.5) * (1.0 - smoothstep(0.6, 1.0, length(vAt) / vReach)), 0.0);
     return;
   }
   if (vLight.a < -1.5) {

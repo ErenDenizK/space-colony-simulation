@@ -8,6 +8,7 @@
  */
 
 import { RAFT_HALF } from '../honeycomb.ts';
+import { DECK_HEIGHT } from '../objects/rafts.ts';
 
 export const DECK = /* glsl */ `
 /** How much people walk at a place, from 0 to 1. */
@@ -98,6 +99,11 @@ void weathered(vec3 p, float level, float away, float age, float patched, inout 
   if (level > 0.9) wet = max(wet, 0.6 * smoothstep(0.93, 1.0, 0.6 * blots + 0.4 * broad + 0.12 * (speck - 0.5)));
   color *= 1.0 - 0.32 * wet;
   gloss = max(gloss, 0.55 * wet);
+}
+/** Whether a place lies on the deck and not at its edge. No water stands in the grooves there. */
+bool isInside(vec3 p, float stands) {
+  vec2 way = p.xz - cellAt(p.xz).zw;
+  return stands > ${(DECK_HEIGHT - 0.12).toFixed(2)} && dot(way, sideOf(way).xy) < ${(RAFT_HALF - 0.5).toFixed(1)};
 }
 /**
  * Waves that climb the open sides of a raft. Each one comes up quickly, white and torn, and runs down

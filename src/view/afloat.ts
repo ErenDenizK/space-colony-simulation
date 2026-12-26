@@ -365,8 +365,8 @@ export function sunkAt(until: number, day: number): { depth: number; lean: numbe
   if (share <= 0) return { depth: 0, lean: 0 };
   // It fills on one side, leans, hangs there for a while, and then goes down all at once.
   return {
-    depth: SINKS_METERS * Math.min(1.4, 0.12 * smoothstep(0, 0.4, share) + 0.9 * share ** 4),
-    lean: SINKS_LEAN * smoothstep(0, 0.62, share),
+    depth: SINKS_METERS * Math.min(1.4, 0.07 * smoothstep(0, 0.4, share) + 0.95 * share ** 4),
+    lean: SINKS_LEAN * (0.4 * smoothstep(0, 0.35, share) + 0.6 * smoothstep(0.45, 0.8, share)),
   };
 }
 
