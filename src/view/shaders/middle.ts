@@ -253,7 +253,7 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
   if (uMiddle.w > 0.0) {
     float filled = smoothstep(0.1, 0.35, uWindFeel.x);
     // Without air they stay round.
-    float crumbled = mix(0.05, 0.3, filled);
+    float crumbled = mix(0.05, 0.16, filled);
     // A large impact throws out many small stones, so craters come in swarms.
     float swarm = uMiddle.w * mix(0.35, 1.0, smoothstep(0.35, 0.65, depth + 0.5));
     pit = pitsAt(at, 37.0, 0.75 * swarm, filled, (rough.r - 0.5) * crumbled, texel, 71) + pitsAt(at + 11.0, 14.0, 0.7 * swarm, filled, (rough.g - 0.5) * crumbled, texel, 83);
@@ -313,6 +313,8 @@ uniform vec3 uRubble; // mean color of all layers of rock, for what has fallen f
  * height, so that plates on the plain and a wall beside it are one rock.
  */
 void middleGround(vec2 at, float texel, vec4 here, vec3 rock, inout vec3 color, inout float snow, inout float film, inout float loose) {
+  // Below snow or water, none of it shows. Its relief is in the map of the floor.
+  if ((1.0 - snow) * (1.0 - film) < 0.01) return;
   float yard = yardAt(at);
   Middle m = middleOf(at, texel, 0.0, settledAt(at).coarse, yard);
   // No way is a ribbon of one tone. Feet stray from it and carry its dust along, and the ground
