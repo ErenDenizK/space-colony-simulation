@@ -55,7 +55,7 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
 `;
 
 /**
- * Works the table out: the same sum as in the pass that draws the air, in few steps. The first part
+ * Works the table out: the same sum as in the pass that draws the air, in few steps. Waves blur it. The first part
  * is the sky without clouds. The second one is what a thick cloud adds to it, with all that it hides
  * behind it taken away. The third one is the light that shines through a thin one.
  */
@@ -77,7 +77,7 @@ void main() {
   vec3 ray = vec3(vec2(beside, sqrt(max(1.0 - beside * beside, 0.0))) * sqrt(1.0 - climb * climb), climb).xzy;
   vec3 from = vec3(0.0, uRadius, 0.0);
 
-  const int STEPS = 10;
+  const int STEPS = 3;
   float top = uRadius + uAirTop;
   float b = dot(from, ray);
   float reach = -b + sqrt(max(b * b - uRadius * uRadius + top * top, 0.0));
