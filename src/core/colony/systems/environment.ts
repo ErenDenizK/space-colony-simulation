@@ -180,7 +180,7 @@ function runStorms(context: ColonyContext): void {
   const waves = atSea ? describeWaves(context, strength) : null;
   const event = record(state, {
     kind: 'storm',
-    weight: waves ? waves.weight : heavy ? 2 : matters && days > 30 ? 1 : 0,
+    weight: yours ? 2 : waves ? waves.weight : heavy ? 2 : matters && days > 30 ? 1 : 0,
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
       : waves
@@ -319,7 +319,13 @@ function runFlares(context: ColonyContext): void {
   }
   const event = record(state, {
     kind: 'flare',
-    weight: outside > 500 || burnedOut.length > 3 ? 2 : outside > 8 || burnedOut.length > 0 ? 1 : 0,
+    weight: yours
+      ? 2
+      : outside > 500 || burnedOut.length > 3
+        ? 2
+        : outside > 8 || burnedOut.length > 0
+          ? 1
+          : 0,
     text:
       irradiated.length > 0
         ? GREAT_FLARE
@@ -399,7 +405,7 @@ function runQuakes(context: ColonyContext): void {
   });
   const event = record(state, {
     kind: 'quake',
-    weight: strength > 2 && cracked.length > 2 ? 2 : cracked.length > 0 ? 1 : 0,
+    weight: yours ? 2 : strength > 2 && cracked.length > 2 ? 2 : cracked.length > 0 ? 1 : 0,
     text: `${strength > 2 ? 'A violent quake shakes the settlement' : 'The ground shakes'}${
       cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
     }${cracked.length === 1 ? 's' : ''}.`,
