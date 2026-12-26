@@ -213,8 +213,10 @@ describe('the lining of a room', () => {
     expect(thin.letsOutAll).toBeGreaterThan(3 * thick.letsOutAll);
     expect(thin.letsOutAll).toBeLessThanOrEqual(letsOut(0) * thin.area);
     // Whatever goes in comes out: the factor of the shader turns the mean into places.
-    const mean = thin.spread[1] * (thin.letsOutAll / thin.area);
-    expect(mean).toBeGreaterThan(letsOut(0.3));
+    const mean = thin.spread.reduce((sum, one) => sum + one, 0) / thin.spread.length;
+    expect(mean).toBeGreaterThan(0.9);
+    expect(mean).toBeLessThan(1.1);
+    expect(thin.letsOutAll / thin.area).toBeGreaterThan(letsOut(0.3));
     expect(letsOut(0.1)).toBeGreaterThan(letsOut(0.5));
     expect(letsOut(DEEPEST)).toBeLessThan(0.1);
   });

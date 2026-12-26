@@ -20,6 +20,7 @@ const LEAKS = 0.05;
 /** Least size of a cell, in meters, and most cells of a design. */
 const FINEST = 0.125;
 const MOST_CELLS = 80_000;
+const SHARES = 8;
 /** Part of the view that a corner needs to count as skin. The rest is inside of folds. */
 const IS_SKIN = 0.12;
 
@@ -40,8 +41,8 @@ export interface Lining {
   /** Skin of the building in square meters, each part of it times how easily heat gets out there, and without. */
   letsOutAll: number;
   area: number;
-  /** Tenth, middle, and nine tenths of what the skin lets out, over its mean. */
-  spread: readonly [number, number, number];
+  /** What the skin lets out in `SHARES` parts of equal size, from the tightest on, over its mean. */
+  spread: readonly number[];
   /** Whether it has heavy walls of earth or ice. */
   isEarthen: boolean;
 }
@@ -199,11 +200,12 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   const letsOutAll = skin.reduce((sum, one) => sum + one.area * one.out, 0);
   if (letsOutAll <= 0) return null;
   skin.sort((a, b) => a.out - b.out);
-  const spread = [0.1, 0.5, 0.9].map((share) => {
+  const spread = Array.from({ length: SHARES }, (_, i) => {
+    const share = (i + 0.5) / SHARES;
     let sum = 0;
     const found = skin.find((one) => (sum += one.area) >= share * area)!;
     return (found.out * area) / letsOutAll;
-  }) as [number, number, number];
+  });
   return {
     low: low as [number, number, number],
     size: [nx - 1, ny - 1, nz - 1].map((n) => n * cell) as [number, number, number],
