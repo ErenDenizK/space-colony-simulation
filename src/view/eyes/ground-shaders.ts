@@ -170,7 +170,7 @@ void main() {
       vec3 trodden = share;
       vec3 bent = n;
       float hollow = open;
-      skinOf(vPosition, up, normalize(vNormal), clamp(share.b, 0.0, 1.0), worn, trodden, bent, hollow);
+      skinOf(vPosition, up, normalize(vNormal), clamp(share.b, 0.0, 1.0), worn, settled.firm, trodden, bent, hollow);
       float loose = close * smoothstep(-land.unsure, land.unsure, cover.deep);
       share = mix(share, trodden, loose);
       n = normalize(mix(n, bent, loose));
