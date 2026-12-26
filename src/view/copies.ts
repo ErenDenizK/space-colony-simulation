@@ -413,11 +413,21 @@ export class Copies {
 
   private fill(batch: Batch): void {
     const { last, count, model } = batch;
-    model.levels.forEach((_, level) => {
-      const rows: number[] = [];
-      for (let i = 0; i < count; i += 1) if (last[i] === level) rows.push(i);
+    const rowsAt: number[][] = model.levels.map(() => []);
+    for (let i = 0; i < count; i += 1) rowsAt[last[i]!]?.push(i);
+    rowsAt.forEach((rows, level) => {
       const shown = batch.levels[level] ?? (rows.length > 0 ? this.shownAt(batch, level) : null);
       if (!shown) return;
+      // A copy that changes its mesh concerns two of them. The others keep what they have.
+      const { shows } = shown;
+      if (
+        !batch.stale &&
+        rows.length === shows.length &&
+        rows.every((row, i) => row === shows[i])
+      ) {
+        if (batch.posesChanged) gatherPoses(batch, rows, shown.rows);
+        return;
+      }
       for (const mesh of shown.seen) show(mesh, rows.length);
       shown.shows = rows;
       shown.isTorn = rows.some((row) => {
