@@ -184,8 +184,9 @@ export class Century {
     if (key === this.shown) return;
     this.shown = key;
     if (name !== this.name) {
+      const isFirst = this.name === '';
       this.name = name;
-      const before = this.heights;
+      const before = isFirst ? [] : this.heights;
       const now = this.way.value;
       this.from = heights.map((part, i) =>
         part.length === before[i]?.length
@@ -205,7 +206,6 @@ export class Century {
   clear(): void {
     this.name = '';
     this.shown = '';
-    this.heights = [];
   }
 
   /** Lets time pass. Returns whether the past still changes its form. */

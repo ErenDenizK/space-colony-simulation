@@ -67,4 +67,4 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `frost/` | The material, the springs, the panes, the signs |
 | `studio/` | Takes pictures and films of the running page |
 
-Elements that open something carry `data-open` (`eyes`, `hands`, `compare`, `story`, `world`), and tools carry `data-tool`, so that the studio can use every face.
+Elements that open something carry `data-open` (`eyes`, `hands`, `compare`, `story`, `world`), and tools carry `data-tool`, so that the studio can use every face. Where a face shows them only at a place that somebody has touched, the studio clicks on the bare land first.

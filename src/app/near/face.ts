@@ -21,7 +21,6 @@
 import '../frost/glass.css';
 import './near.css';
 import type { Vector3 } from 'three';
-import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
@@ -31,16 +30,17 @@ import { atAGlance, measuresOn, type Measure, type MeasureName } from '../play/m
 import type { Scale } from '../play/eye.ts';
 import { PlayFace, SPEEDS } from '../play/play-face.ts';
 import { isSame } from '../play/things.ts';
-import { DEED_TOOLS, SIGHTS, type DeedTool } from '../play/tools.ts';
+import type { DeedTool } from '../play/tools.ts';
 import type { Visit } from '../visit.ts';
 import { Century, type Curve } from './century.ts';
-import { Corner, type Saying } from './corner.ts';
+import { Corner } from './corner.ts';
 import { Futures } from './futures.ts';
 import { Hand, nameOf } from './hand.ts';
 import { Marks, type Aim } from './marks.ts';
 import { pageFor, type Page } from './pages.ts';
 import { RecordWindow, readingsPage, type Chapter } from './record.ts';
 import { Ring } from './ring.ts';
+import { sayingsOf } from './sayings.ts';
 import {
   Finder,
   groundAt,
@@ -52,7 +52,6 @@ import {
   type Standing,
 } from './standing.ts';
 import {
-  iconOf,
   IN,
   OUT,
   thingSubject,
@@ -64,7 +63,6 @@ import {
   type PageName,
   type Subject,
 } from './subjects.ts';
-import { childrenOn, housesOn } from './town.ts';
 import { WorldPage } from './world-page.ts';
 
 /** A place that is no thing: a spot on the ground, or one of the window where there is no ground. */
@@ -72,8 +70,6 @@ type Place = { readonly ground: Vector3 } | { readonly spot: Point };
 
 /** Where the first ring opens over a world on which nobody has landed, as shares of the window. */
 const GREETING = { x: 0.47, y: 0.56 };
-/** Days for which a deed of the visitor is still what matters most. */
-const FRESH_DAYS = 3 * DAYS_PER_YEAR;
 
 export class Near extends PlayFace {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,7 +86,7 @@ export class Near extends PlayFace {
 
   private ring: Ring | null = null;
   /** Rings that are on their way back into the place that they came from. */
-  private leaving: { ring: Ring; at: Standing }[] = [];
+  private leaving: Ring[] = [];
   /** Where a ring is open that belongs to no thing. */
   private called: Place | null = null;
   private page: { name: PageName; page: Page } | null = null;
@@ -277,7 +273,7 @@ export class Near extends PlayFace {
   private letGo(): void {
     this.called = null;
     this.play.hold(null);
-    // Years that waited only for this go on in `settle`.
+    // Years that waited only for this go on in `notice`.
     this.play.letGo();
     this.touch();
   }
@@ -546,14 +542,15 @@ export class Near extends PlayFace {
     const { subject } = this;
     if (this.ring && this.ring.key !== subject?.key) {
       this.ring.close();
-      this.leaving.push({ ring: this.ring, at: this.ringAt });
+      this.leaving.push(this.ring);
       this.ring = null;
       this.closePage();
     }
     if (!subject) return;
     this.ring ??= new Ring(subject.key, this.calm, (bead) => this.use(bead));
-    // A page that is no longer offered goes with its bead.
-    if (this.page && !subject.beads.some(({ page }) => page === this.page!.name)) this.closePage();
+    // A page that is no longer offered goes with its bead. The other worlds are always offered.
+    const isOffered = subject.beads.some(({ page }) => page === this.page?.name);
+    if (this.page && !isOffered && this.page.name !== 'worlds') this.closePage();
     const { page } = this;
     page?.page.update();
     this.ring.show(subject, page?.page.node ?? null, page?.name ?? null);
@@ -579,7 +576,22 @@ export class Near extends PlayFace {
       if (chosen) century.draw(chosen.name, this.curveOf(chosen, others));
       else century.clear();
     }
-    corner.say(this.sayings(chosen));
+    corner.say(
+      sayingsOf({
+        visit,
+        play,
+        trouble: this.trouble,
+        asked: this.isAsked ? (chosen ?? null) : null,
+        pointed: this.pointed,
+        latest: this.news[0] ?? null,
+        isReading: this.record.isOpen && this.record.chapter === 'story',
+        needsHint: !this.knowsLand,
+        hasRing: this.ring !== null,
+        showRecord: (chapter, from) => this.showRecord(chapter, from),
+        showWorlds: () => this.showWorlds(),
+        lead: (beat) => this.lead(beat),
+      }),
+    );
   }
 
   /** The past of a reading, how it went on as far as the visitor knows, and in the other future. */
@@ -599,137 +611,10 @@ export class Near extends PlayFace {
     };
   }
 
-  /** Everything that the corner has to say now. Each holds for days of the colony, not seconds. */
-  private sayings(chosen: Measure | undefined): Saying[] {
-    const { visit, play, trouble } = this;
-    const { run, other, followed } = visit;
-    const said: Saying[] = [];
-    if (!run) return said;
-    if (trouble) said.push({ id: 'trouble', text: trouble });
-    if (visit.running) said.push({ id: 'running', text: visit.mainWords, isRunning: true });
-    const sight = play.sight && SIGHTS.find(({ eye }) => eye === play.sight);
-    if (sight)
-      said.push({
-        id: 'sight',
-        icon: sight.eye ?? 'day',
-        isLit: true,
-        text: sight.name,
-        keys: [{ words: 'Daylight', act: () => play.see(null) }],
-      });
-    const tool = play.tool && DEED_TOOLS.find(({ name }) => name === play.tool);
-    if (tool)
-      said.push({
-        id: 'tool',
-        icon: iconOf(tool.name),
-        isLit: true,
-        text: tool.words,
-        keys: [{ words: 'Put back', act: () => play.hold(null) }],
-      });
-    if (followed)
-      said.push({
-        id: 'followed',
-        icon: 'follow',
-        isLit: true,
-        text: followed.life.name,
-        keys: [{ words: 'Let go', act: () => visit.letGo() }],
-      });
-    const told = this.told;
-    if (chosen && this.isAsked && !this.pointed) said.push(this.aboutReading(chosen));
-    else if (told) said.push(told);
-    else if (visit.isOver && !other && !followed) said.push(this.end);
-    else if (said.length === 0 && play.eye.scale === 'window' && visit.resident && !this.ring) {
-      const { name, text } = visit.resident;
-      said.push({
-        id: 'resident',
-        text: `${name}.`,
-        after: typeof text === 'string' ? text : text[0]!.text,
-      });
-    } else if (said.length === 0 && !this.knowsLand)
-      said.push({ id: 'hint', text: '', after: 'Click on a house, the ground, or the sky.' });
-    return said;
-  }
-
-  private readonly asKey = ({ text, act }: { text: string; act: () => void }) => ({
-    words: text,
-    act,
-  });
-
-  /** What a reading means, when it holds, and why it is so. */
-  private aboutReading({ name, value, unit, when, why }: Measure): Saying {
-    const { state } = this.visit.run!;
-    const { day } = this.visit;
-    const words =
-      name === 'people'
-        ? `${childrenOn(state, day)} under 16, in ${housesOn(state, day)}.`
-        : when.startsWith('if')
-          ? `It would last that long ${when}.`
-          : unit.includes(' ')
-            ? `${value} ${unit}, ${when}.`
-            : when === 'now'
-              ? ''
-              : `${when.startsWith('mean') ? 'The ' : ''}${when}.`;
-    return {
-      id: 'reading',
-      text: '',
-      after: [words && `${words[0]!.toUpperCase()}${words.slice(1)}`, why]
-        .filter(Boolean)
-        .join(' '),
-      keys: [
-        {
-          words: 'All readings',
-          open: 'readings',
-          act: () => this.showRecord('readings', '[data-open="readings"]'),
-        },
-      ],
-    };
-  }
-
-  /** The moment under the pointer, what the visitor has just done, or what has just happened. */
-  private get told(): Saying | null {
-    const { visit, pointed } = this;
-    const { run, day, other, followed } = visit;
-    const yearOf = (one: number): string => `Year ${Math.floor(one / DAYS_PER_YEAR)}`;
-    if (pointed) return { id: 'told', when: yearOf(pointed.day), text: pointed.text };
-    const deed = run!.deeds.at(-1);
-    if (deed && !other && !followed && day >= deed.day && day < deed.day + FRESH_DAYS)
-      return {
-        id: 'deed',
-        when: yearOf(deed.day),
-        text: `${deed.label}.`,
-        keys: visit.offers
-          .filter(({ name }) => name === 'see without' || name === 'take back')
-          .map(this.asKey),
-      };
-    const [latest] = this.news;
-    if (!latest || day > latest.day + Math.max(latest.span, DAYS_PER_YEAR / 2)) return null;
-    // What came of it stands in the record. Here it would be too much to read in passing.
-    return {
-      id: 'told',
-      text: latest.text,
-      go: () => this.lead(latest),
-    };
-  }
-
+  /** Goes to where and when something was told. The years go on afterwards, if they passed. */
   private lead(beat: Beat): void {
     this.resumes ||= this.visit.playing;
     this.goToNews(beat);
-  }
-
-  private get end(): Saying {
-    const { visit } = this;
-    const { report } = visit.run!;
-    return {
-      id: 'end',
-      text: report.headline,
-      keys: [
-        {
-          words: report.outcome === 'alive' ? 'The whole story' : 'Why it ended',
-          act: () => this.showRecord('story', '.saying-keys .word-key'),
-        },
-        ...visit.offers.filter(({ name }) => name === 'other luck').map(this.asKey),
-        { words: 'Worlds', act: () => this.showWorlds() },
-      ],
-    };
   }
 
   // -------------------------------------------------------------------------
@@ -818,11 +703,11 @@ export class Near extends PlayFace {
       this.fasten();
     }
     if (this.leaving.length === 0) return;
-    for (const { ring } of this.leaving) {
+    for (const ring of this.leaving) {
       ring.advance(seconds);
       if (ring.isGone) ring.node.remove();
     }
-    this.leaving = this.leaving.filter(({ ring }) => !ring.isGone);
+    this.leaving = this.leaving.filter((ring) => !ring.isGone);
   }
 
   /** The picture has been drawn, so the eye may have moved. */

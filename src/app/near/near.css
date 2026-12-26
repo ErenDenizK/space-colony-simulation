@@ -194,6 +194,17 @@
   flex: none;
 }
 
+/* The past rises out of the line below it, and sinks back into it. */
+.life > .fold {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.life > .fold > * {
+  flex: none;
+}
+
 .fold-width > * {
   width: max-content;
 }

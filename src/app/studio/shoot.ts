@@ -201,17 +201,24 @@ async function take(page: Page, step: Step, after = 100): Promise<void> {
     }, step.year);
 }
 
-/** The fades of the browser have a clock of their own. In a film, both go at the same pace. */
-async function passFades(page: Page, milliseconds: number): Promise<void> {
-  await page.evaluate((time) => {
-    for (const one of document.getAnimations()) {
-      one.pause();
-      const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
-      const next = Number(one.currentTime ?? 0) + time;
-      if (next >= end) one.finish();
-      else one.currentTime = next;
-    }
-  }, milliseconds);
+/**
+ * Lets one frame of a film pass. The fades of the browser have a clock of their own, so they are
+ * stopped in the same breath in which they begin, and go at the pace of the page.
+ */
+async function passFrame(page: Page, milliseconds: number): Promise<void> {
+  await page.evaluate(
+    ([time, step]) => {
+      (window as never as { tick(a: number, b: number): void }).tick(time!, step!);
+      for (const one of document.getAnimations()) {
+        one.pause();
+        const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
+        const next = Number(one.currentTime ?? 0) + time!;
+        if (next >= end) one.finish();
+        else one.currentTime = next;
+      }
+    },
+    [milliseconds, STEP],
+  );
 }
 
 async function shoot(browser: Browser, address: string, scene: Scene): Promise<void> {
@@ -259,8 +266,7 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
       if (act) await take(page, act.step, 0);
       const name = `${scene.name}-${String(i).padStart(2, '0')}.png`;
       await page.screenshot({ path: path.join(folder!, name), timeout: 120_000 });
-      await tick(page, every);
-      await passFades(page, every);
+      await passFrame(page, every);
     }
   } else await page.screenshot({ path: path.join(folder!, `${scene.name}.png`), timeout: 120_000 });
   console.log(scene.name);
