@@ -155,7 +155,11 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 const picture = (path: string): string =>
   `data:image/${path.endsWith('png') ? 'png' : 'jpeg'};base64,${readFileSync(path, 'base64')}`;
-const lovedPath = (name: string): string => `tools/look/loved/${name}.jpg`;
+/** What the owner saw is the floor, so it goes first where today's frame shows something else. */
+const lovedPath = (name: string): string => {
+  const seen = `tools/look/loved/as-seen/${name}.jpg`;
+  return existsSync(seen) ? seen : `tools/look/loved/${name}.jpg`;
+};
 for (let i = 0; i < pairs.length; i += PER_SHEET) {
   const rows = pairs
     .slice(i, i + PER_SHEET)
