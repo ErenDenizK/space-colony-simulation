@@ -1,7 +1,7 @@
 /** What the way out into the system says, one sentence after another, all of it from values. */
 
 import { spokenDays } from '../core/colony/colony.ts';
-import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../core/colony/types.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { landingsOf } from '../view/company.ts';
 import { endOf } from './timeline.ts';
@@ -24,6 +24,14 @@ export interface Remark {
 export type NextShip =
   { kind: 'none' } | { kind: 'flying'; landsIn: number } | { kind: 'waiting'; leavesIn: number };
 
+/** Whether an event says how it goes on with the ships. A visitor can decide that as well. */
+const isShipNews = ({ kind, text }: ColonyEvent): boolean =>
+  kind === 'support-changed' || (kind === 'intervention' && text.includes('ships'));
+
+/** Whether no other ship will leave after such an event. */
+const endsShips = ({ kind, weight, text }: ColonyEvent): boolean =>
+  kind === 'support-changed' ? weight === 3 : text.startsWith('The program ends');
+
 /**
  * The next ship, as people know it on a day. A ship that has left lands, whatever happens at home
  * or in the town meanwhile. Until it leaves there is only the plan: nobody knows yet that its
@@ -38,8 +46,8 @@ export function nextShip(state: ColonyState, facts: PlanetFacts, day: number): N
     return { kind: 'flying', landsIn: landing - day };
   const end = endOf(state);
   if (end !== null && day >= end) return { kind: 'none' };
-  const news = state.log.findLast((event) => event.kind === 'support-changed' && event.day <= day);
-  if (news?.weight === 3) return { kind: 'none' };
+  const news = state.log.findLast((event) => event.day <= day && isShipNews(event));
+  if (news && endsShips(news)) return { kind: 'none' };
   // A cut is over with the first ship that has left after it.
   const cut =
     news !== undefined && !landings.some((one) => one < day && one - supply.flightDays > news.day);
