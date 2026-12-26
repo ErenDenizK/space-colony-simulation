@@ -149,6 +149,17 @@
   white-space: nowrap;
 }
 
+/* What stands on the left of its keys grows to the left, so the keys hold on to the other side. */
+.drawer.left > :first-child {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.drawer.left .leaving {
+  right: 0;
+}
+
 .drawer-words {
   position: absolute;
   width: max-content;

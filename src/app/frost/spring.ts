@@ -13,6 +13,8 @@ export interface Feel {
 
 /** What opens: quick, with a breath of life at the end. */
 export const OPENING: Feel = { seconds: 0.42, damping: 0.82 };
+/** Glass is wide before it is high. So lines come up one after another, and each of them whole. */
+export const WIDENING: Feel = { seconds: 0.24, damping: 0.88 };
 /** What closes: quicker, and straight. */
 export const CLOSING: Feel = { seconds: 0.28, damping: 1 };
 /** What answers a finger. */
@@ -24,7 +26,7 @@ const STEP = 1 / 120;
 export class Spring {
   value: number;
   goal: number;
-  private speed = 0;
+  speed = 0;
   private feel: Feel;
 
   constructor(value: number, feel: Feel = OPENING) {
@@ -43,6 +45,13 @@ export class Spring {
     this.value = value;
     this.goal = value;
     this.speed = 0;
+  }
+
+  /** Counts from another point from now on. Its way and its speed stay the same. */
+  shift(by: number, speed = 0): void {
+    this.value += by;
+    this.goal += by;
+    this.speed += speed;
   }
 
   get rests(): boolean {

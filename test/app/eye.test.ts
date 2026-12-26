@@ -16,9 +16,9 @@ function visitAt(size: number, focus = new Vector3(), isFlying = false) {
   };
   const camera = { isFree: true, isFlying, at, goTo: () => (camera.isFlying = true) };
   const visit = {
-    ...{ isTravelling: false, worldReady: true, mayGoOut: true, run: {}, restOn: 0.6 },
+    ...{ isTravelling: false, worldReady: true, mayGoOut: true, run: {} },
     ...{ isOutside: false, isDown: false, isInOrbit: false },
-    view: { camera, position: 0.6, radius: RADIUS },
+    view: { camera },
     goTo: () => undefined,
     redraw: () => undefined,
   };
@@ -26,23 +26,21 @@ function visitAt(size: number, focus = new Vector3(), isFlying = false) {
 }
 
 describe('the eye', () => {
-  it('rests on a distance while it is near it, and lies between two on the way', () => {
-    const depth = (size: number): number => visitAt(size).eye.now.depth;
-    expect([3, 9, 106, 260, 400].map(depth)).toEqual([0, 0, 1, 1, 1]);
-    expect(depth(2.5 * RADIUS)).toBe(2);
-    expect(depth(1e9)).toBe(3);
-    const sizes = Array.from({ length: 60 }, (_, i) => 3 * 1.4 ** i);
-    const depths = sizes.map(depth);
-    expect(depths).toEqual(depths.toSorted((a, b) => a - b));
+  it('is always at one of the four distances, and never between two', () => {
+    const scaleAt = (size: number): string => visitAt(size).eye.scale;
+    expect([3, 9, 106, 2000, 2.5 * RADIUS].map(scaleAt)).toEqual([
+      ...['window', 'window', 'town', 'town'],
+      'planet',
+    ]);
   });
 
   it('is where it has been sent from the first picture on, until it arrives', () => {
     const { eye, camera } = visitAt(260);
     eye.goTo('system');
-    expect(eye.now).toMatchObject({ scale: 'system', depth: 3 });
+    expect(eye.now).toMatchObject({ scale: 'system' });
     // A hand that takes hold of the land ends the flight, and with it the wish.
     camera.isFlying = false;
-    expect(eye.now).toMatchObject({ scale: 'town', depth: 1 });
+    expect(eye.now).toMatchObject({ scale: 'town' });
   });
 
   it('knows when the town has slid out of the picture', () => {
@@ -53,11 +51,9 @@ describe('the eye', () => {
   it('follows the film from the system down to a window', () => {
     const { eye, visit, camera } = visitAt(260);
     camera.isFree = false;
-    const depthAt = (position: number): number => {
-      visit.view.position = position;
-      return eye.now.depth;
-    };
-    expect([-1, 0, 0.6, 1].map(depthAt)).toEqual([3, 2, 1, 0]);
-    expect(eye.now.heading).toBeNull();
+    expect(eye.now).toMatchObject({ scale: 'town', heading: null });
+    const ends = { isOutside: 'system', isInOrbit: 'planet', isDown: 'window' } as const;
+    for (const [flag, scale] of Object.entries(ends))
+      expect(new Eye({ ...visit, [flag]: true } as never as Visit).scale).toBe(scale);
   });
 });

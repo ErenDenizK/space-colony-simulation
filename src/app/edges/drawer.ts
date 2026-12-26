@@ -5,6 +5,7 @@
 
 import { make } from '../dom.ts';
 import type { Fade } from '../frost/fade.ts';
+import { CLOSING } from '../frost/spring.ts';
 import type { Room } from './room.ts';
 
 export class Drawer {
@@ -44,8 +45,15 @@ export class Drawer {
     this.isOpen = content !== null;
     words.inert = !this.isOpen;
     if (this.isOpen) this.fade?.come();
-    else this.fade?.go();
+    // They go with the glass that draws back over them.
+    else this.fade?.go(null, CLOSING);
     this.fit();
+  }
+
+  /** Forgets what it held, because nobody sees it. */
+  empty(): void {
+    this.words.replaceChildren();
+    this.content = null;
   }
 
   /** Shows again what it held last. */
