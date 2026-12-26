@@ -32,7 +32,7 @@ const ROOM = 1.25;
  * The eye stands high enough to see one street behind the other, and low enough for a strip of sky.
  * From above, a town is a map, and there is neither weather nor distance.
  */
-const LEAN = -25;
+const LEAN = -27;
 
 /**
  * The lookout of a town already faces the windows, the last light, and the sea if there is one. The

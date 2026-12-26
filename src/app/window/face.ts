@@ -26,8 +26,9 @@ export class SmallWindow implements Face {
   readonly canStepIn = false;
   private readonly visit: Visit;
   private readonly key: HTMLButtonElement;
-  /** Whether the eye stands at its place. */
+  /** Whether the eye stands at its place, and whether the picture has come up. */
   private stands = false;
+  private isUp = false;
 
   constructor(visit: Visit) {
     this.visit = visit;
@@ -70,14 +71,21 @@ export class SmallWindow implements Face {
     this.key.disabled = playing;
   }
 
-  /** Puts the eye in its place as soon as there is a town, and then lets the picture come up. */
+  /**
+   * Puts the eye in its place as soon as there is a town. The picture comes up when the card can
+   * draw all of it: elsewhere the eye waits high in the air for the houses, but here it is close.
+   */
   follow(): void {
     const { run, worldReady, view } = this.visit;
-    if (this.stands || !run || !worldReady || view.slide !== 0) return;
-    const { x, z, size, heading, lean } = postOf(view.outlook, innerWidth / innerHeight);
-    view.camera.place(x, z, size, heading, lean);
-    this.visit.changeHands();
-    this.stands = true;
+    if (this.isUp || !run || !worldReady || view.slide !== 0) return;
+    if (!this.stands) {
+      const { x, z, size, heading, lean } = postOf(view.outlook, innerWidth / innerHeight);
+      view.camera.place(x, z, size, heading, lean);
+      this.visit.changeHands();
+      this.stands = true;
+    }
+    if (!view.stage.isComplete) return;
+    this.isUp = true;
     document.documentElement.classList.add('stands');
   }
 
