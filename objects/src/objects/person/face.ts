@@ -56,9 +56,11 @@ export interface Person {
   gaze: readonly [number, number];
   /** Rise of the mouth's corners: below 0 thoughtful, 1 a real smile. */
   smile: number;
+  /** 0 is grown, 1 a child of about five. */
+  young: number;
 }
 
-type Traits = Omit<Person, 'side' | 'gaze' | 'smile'>;
+type Traits = Omit<Person, 'side' | 'gaze' | 'smile' | 'young'>;
 
 /** People, not mixtures: features that were chosen together. The seed then varies each of them. */
 const CREW: readonly Traits[] = [
@@ -206,6 +208,35 @@ export function createPerson(random: () => number): Person {
     side: random() < 0.5 ? 1 : -1,
     gaze: [lerp(-0.2, 0.2, random()), lerp(-0.1, 0.07, random())],
     smile: lerp(-0.5, 1, random()),
+    young: 0,
+  };
+}
+
+/**
+ * The same person as a child. What tells families apart stays, which is skin, hair, and iris. Jaw,
+ * nose, and brows have not grown yet, and there is neither beard nor gray hair.
+ */
+export function asChild(person: Person, young: number): Person {
+  const { hair, style } = person;
+  const toward = (value: number, child: number, share = 0.75): number =>
+    lerp(value, child, share * young);
+  return {
+    ...person,
+    young,
+    hair: hair === HAIR.gray ? (style === 'bald' ? HAIR.blond : HAIR.brown) : hair,
+    style: style === 'bald' || style === 'cap' ? 'swept' : style,
+    beard: 'none',
+    age: 0,
+    jaw: toward(person.jaw, 0.1, 0.9),
+    long: toward(person.long, 0.15, 0.9),
+    noseWide: toward(person.noseWide, 0.25),
+    noseLong: toward(person.noseLong, 0, 0.95),
+    cheeks: toward(person.cheeks, 0.65),
+    lips: toward(person.lips, 0.6, 0.5),
+    browTilt: toward(person.browTilt, 0.1),
+    browThick: toward(person.browThick, 0),
+    open: toward(person.open, 1),
+    smile: Math.max(person.smile, 0.2 * young),
   };
 }
 
@@ -218,7 +249,7 @@ const MOUTH = 0.0975;
 const drop = (person: Person): number => (person.long - 0.45) * 0.017;
 
 function skullField(person: Person): Field {
-  const { jaw, noseWide, noseLong, cheeks: cheek } = person;
+  const { jaw, noseWide, noseLong, cheeks: cheek, young } = person;
   const low = drop(person);
   const cranium = ellipsoid([0, 0.188, -0.012], [0.0755, 0.086, 0.093]);
   const front = ellipsoid([0, 0.128 - low * 0.4, 0.018], [0.058 + jaw * 0.007, 0.079, 0.067]);
@@ -236,16 +267,22 @@ function skullField(person: Person): Field {
       [0.021 + cheek * 0.006, 0.017 + cheek * 0.006, 0.02 + cheek * 0.004],
     ),
   );
-  const brow = capsule([-0.033, 0.18, 0.0625], [0.033, 0.18, 0.0625], 0.011 + jaw * 0.0025);
+  // Children have no ridge above the eyes, but a full forehead, and a low bridge of the nose.
+  const browAt = 0.18 + 0.012 * young;
+  const brow = capsule(
+    [-0.033, browAt, 0.0625 - 0.003 * young],
+    [0.033, browAt, 0.0625 - 0.003 * young],
+    0.011 + jaw * 0.0025 + 0.002 * young,
+  );
   const tip = 0.1335 - noseLong * 0.006;
   const bridge = capsule(
-    [0, 0.17, 0.0785 + noseLong * 0.0015],
-    [0, tip, 0.0935 + noseLong * 0.006],
+    [0, 0.17 - 0.012 * young, 0.0785 + noseLong * 0.0015 - 0.0075 * young],
+    [0, tip, 0.0935 + noseLong * 0.006 - 0.004 * young],
     0.0058 + noseWide * 0.0016,
     0.0078 + noseWide * 0.0032,
   );
   const wings = [-1, 1].map((s) =>
-    ellipsoid([s * (0.0088 + noseWide * 0.0055), tip - 0.0045, 0.0865], [0.0082, 0.0072, 0.0095]),
+    ellipsoid([s * (0.0088 + noseWide * 0.0055), tip - 0.0045, 0.0865 - 0.003 * young], [0.0082, 0.0072, 0.0095]),
   );
   const muzzle = ellipsoid([0, 0.098 - low * 0.5, 0.0655], [0.027, 0.021, 0.0215]);
   const sockets = [-1, 1].map((s) =>
@@ -305,7 +342,7 @@ function focused(from: number, to: number, count: number, focus: number, gain: n
 const FACE_CENTER = at(0, 0.14, 0.004);
 
 function addSkin(put: Put, person: Person, skull: Field): void {
-  const { skin, age, beard } = person;
+  const { skin, age, beard, young } = person;
   const low = drop(person);
   const turns = focused(-1.8, 1.8, 36, 0, 2.1);
   const lifts = focused(-1.3, person.style === 'bald' ? 1.57 : 1.25, 31, -0.12, 1.5);
@@ -340,7 +377,7 @@ function addSkin(put: Put, person: Person, skull: Field): void {
       color = blend(color, bristle, 0.55 * jaw * smoothstep(-0.03, 0.01, z));
     }
     // Shade gathers in the eye sockets, under the brow, the nose, and the chin.
-    const hollow = z > 0.05 ? 0.42 * spot(EYE.x, EYE.y + 0.008, 0.014) : 0;
+    const hollow = z > 0.05 ? lerp(0.42, 0.16, young) * spot(EYE.x, EYE.y + 0.008, 0.014) : 0;
     // Years draw a line from the nose to the corner of the mouth, and tire the skin below the eye.
     const fold = 0.021 + 0.011 * smoothstep(0.128, 0.094 - low, y);
     const line =
@@ -354,7 +391,7 @@ function addSkin(put: Put, person: Person, skull: Field): void {
   const neck = [0.092, 0.07, 0.045, 0.02].map((y, i) =>
     Array.from({ length: 18 }, (_, k) => {
       const angle = (k / 18) * Math.PI * 2;
-      const r = 0.047 + person.jaw * 0.007 + i * 0.0015;
+      const r = lerp(0.047 + person.jaw * 0.007, 0.039, person.young) + i * 0.0015;
       return at(Math.sin(angle) * r, y, -0.02 + Math.cos(angle) * r);
     }),
   );
@@ -673,22 +710,43 @@ function onSkin(skull: Field, x: number, y: number, lift: number): Vector3 {
   return point.add(at(0, 0, lift));
 }
 
+/**
+ * Makes the face of a child small under its large skull: what lies below the eyes moves up to them
+ * and together. The eyes keep their size, so they are large in it.
+ */
+function drawTogether(geometry: BufferGeometry, young: number): BufferGeometry {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const n = new Vector3();
+  for (let i = 0; i < position.count; i += 1) {
+    const below = Math.min(0, position.getY(i) - EYE.y + 0.012);
+    const [short, narrow] = [0.24 * young, 1.1 * young * -below];
+    position.setXYZ(
+      i,
+      position.getX(i) * (1 - narrow),
+      position.getY(i) - below * short,
+      position.getZ(i) * (1 - narrow * 0.5),
+    );
+    n.fromBufferAttribute(normal, i);
+    if (below < 0) n.set(n.x / (1 - narrow), n.y / (1 - short), n.z).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return geometry;
+}
+
 export function addFace(bin: SkinBin, person: Person): void {
   const wide = lerp(0.945, 1.055, person.jaw);
   const p = new Vector3();
   const put: Put = (geometry, paint) => {
+    // The features are painted on the head as it was drawn, before it was fitted to the helmet.
+    const drawn = geometry.getAttribute('position').clone();
+    if (person.young > 0) drawTogether(geometry, person.young);
     bin.addTo(
       'skull',
       'face',
       geometry.scale(wide, 1, 1).translate(SHIFT.x, SHIFT.y - SIZE.napeUp, SHIFT.z),
-      // The features are painted on the head as it was drawn, before it was fitted to the helmet.
       typeof paint === 'function'
-        ? (q, normal, index) =>
-            paint(
-              p.set((q.x - SHIFT.x) / wide, q.y - SHIFT.y + SIZE.napeUp, q.z - SHIFT.z),
-              normal,
-              index,
-            )
+        ? (_, normal, index) => paint(p.fromBufferAttribute(drawn, index), normal, index)
         : paint,
     );
   };
@@ -730,7 +788,7 @@ export function addFace(bin: SkinBin, person: Person): void {
 /** A ball with an iris, set behind two lids that have an edge and lashes. */
 function addEye(put: Put, person: Person, side: number, lid: Color): void {
   const center = at(side * EYE.x, EYE.y, EYE.z);
-  const R = EYE.radius;
+  const R = EYE.radius * (1 + 0.1 * person.young);
   const white = hex(0xd3cabd);
   // [angle from the line of sight in degrees, color]; doubled rings keep the borders crisp.
   const rings: readonly (readonly [number, Color])[] = [
@@ -818,7 +876,7 @@ function addEye(put: Put, person: Person, side: number, lid: Color): void {
         );
       }),
     );
-    put(gridSurface(rows), blend(person.skin, lid, upper ? 0.5 : 0.08));
+    put(gridSurface(rows), blend(person.skin, lid, upper ? lerp(0.5, 0.2, person.young) : 0.08));
     const lash = Array.from({ length: steps + 1 }, (_, i) => {
       const lean = leanAt(i);
       return onLid(lean, edge(upper, lean), R + (upper ? 0.0019 : 0.0012));

@@ -1,4 +1,5 @@
 import type { ColonyObject, Footing, ObjectDefinition, ParameterValues } from '../contract';
+import type { HomeDoorway } from './doorway';
 
 export type Point = readonly [number, number, number];
 
@@ -31,8 +32,8 @@ export interface HomeDescription {
    * in `only`, which are in `skip`, and not those in `without`.
    */
   far?: { from: number; only: string[]; without: string[] };
-  /** Where the path from the door meets the ground. */
-  door: Point;
+  /** How people go in and out. None where stairs lead aside: people walk straight out of a door. */
+  door?: HomeDoorway;
 }
 
 /** What the module of a home exports. */

@@ -93,7 +93,7 @@ describe('grown crate', () => {
       const built = await definition.build(contextOf(seed), values);
       expect((performance.now() - start) / 1000).toBeLessThan(MOST_SECONDS);
 
-      const about = describeGrown(built, values, 'soil');
+      const about = describeGrown();
       const { corners, indices } = readObject(built.root, {
         ground,
         rooms: about.rooms,

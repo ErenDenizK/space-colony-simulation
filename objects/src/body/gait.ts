@@ -13,6 +13,7 @@
  * All numbers without a source next to them are our own estimates, tuned by eye against those.
  */
 import { clamp, ease, lerp, lot, SIZE } from './skeleton.ts';
+import { heightOf, outlineOf } from './stature.ts';
 import type { BodySelf, BodyWorld } from './traits.ts';
 
 export const EARTH_GRAVITY = 9.81;
@@ -32,8 +33,13 @@ export const CARRIED = 1.25;
 /** What a person brings to every step. */
 export interface Habits {
   key: number;
-  /** Size compared with the figure of 1.75 m. The motion is planned for that figure and scaled. */
+  /**
+   * Size of the legs, and of all other bones, compared with the figure of 1.75 m. The motion is
+   * planned for that figure and scaled.
+   */
   scale: number;
+  /** Size of the helmet next to those bones. That of a child is large. */
+  helmet: number;
   /** Gravity as the figure of 1.75 m has to feel it, so that a scaled one falls like a real one. */
   gravity: number;
   kilograms: number;
@@ -71,21 +77,14 @@ export interface Habits {
   grip: number;
 }
 
-/** Height of a person compared with the figure of 1.75 m. Rounded growth curve of both sexes. */
-export function statureOf({ key, female, ageYears }: BodySelf): number {
-  const grown = (female ? 0.945 : 1.005) * (0.965 + 0.07 * lot(key, 1));
-  const child = 0.42 + 0.58 * clamp((ageYears + 0.6) / 17.5, 0, 1) ** 0.82;
-  const shrunk = 1 - 0.025 * ease(60, 90, ageYears);
-  return grown * child * shrunk;
-}
-
 export function habitsOf(self: BodySelf, world: BodyWorld): Habits {
   const { key, ageYears, bornHere, yearsHere, female } = self;
-  const scale = statureOf(self);
+  const { scale, stature } = outlineOf(self, world.gravity);
+  const tall = heightOf(self, world.gravity);
   const child = 1 - ease(5, 17, ageYears);
   const old = ease(48, 84, ageYears);
   const tired = clamp(self.tired * 0.85 + (1 - self.health) * 0.35, 0, 1);
-  const bodyKilograms = (female ? 62 : 74) * scale ** 2.3 * (0.94 + 0.16 * lot(key, 2)) * 1.06;
+  const bodyKilograms = (female ? 62 : 74) * tall ** 2.3 * (0.94 + 0.16 * lot(key, 2)) * 1.06;
   const kilograms = bodyKilograms + self.suitKilograms;
   const g = world.gravity;
   const load = (kilograms * g) / (bodyKilograms * EARTH_GRAVITY);
@@ -122,6 +121,7 @@ export function habitsOf(self: BodySelf, world: BodyWorld): Habits {
   return {
     key,
     scale,
+    helmet: stature.helmet / stature.joints,
     gravity: g / scale,
     kilograms,
     load,
@@ -278,12 +278,14 @@ export function gaitAt(habits: Habits, wanted: number, holdsOn = false): Gait {
       lerp(0.45, 0.62, clamp((contactLoping - 0.34) / 0.12, 0, 1)) +
       0.26 * old * (1 - tired) +
       0.06 * tired,
-    halfWidth: 0.056 + 0.03 * old + 0.016 * tired + 0.052 * heavy + 0.026 * habit + 0.012 * child,
+    halfWidth: 0.056 + 0.03 * old + 0.016 * tired + 0.052 * heavy + 0.026 * habit + 0.022 * child,
     strike:
       lerp(0.36, 0.1, flight) *
       clamp(stride / 0.7, 0.2, 1) *
       (1 - 0.7 * old) *
       (1 - 0.35 * tired) *
+      // Small feet come down nearly flat. The roll from heel to toe is learned.
+      (1 - 0.35 * child) *
       (1 - 0.6 * heavy),
     pushOff:
       lerp(clamp(0.78 * (stride / 0.7) ** 0.8, 0.12, 0.9), clamp(step, 0.3, 0.7), flight) *

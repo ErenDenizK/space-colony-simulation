@@ -6,6 +6,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { clearOfLeaf, type HomeDoorway, intoLock } from '../../homes/doorway';
 import {
   clampedWindow,
   crateShell,
@@ -50,7 +51,8 @@ export interface Entrance {
   target: Vector3;
   /** Behind the door. */
   hall: Vector3;
-  step: Vector3;
+  /** The way through the door, on the line on which the leaf looks. */
+  way: Pick<HomeDoorway, 'floorMeters' | 'outMeters' | 'inMeters'> & { at: Vector3 };
   nooks: Vector3[];
   /** Where the leaf of the door turns, how far, and which way. Its parts lie in the groups `leaf`. */
   leaf: { hinge: Vector3; angle: number };
@@ -103,6 +105,8 @@ const STRAP = blend(PALETTE.webbing, PALETTE.accent, 0.35);
 const SACK = blend(PALETTE.ballast, PALETTE.canvas, 0.45);
 const LEAF_GREEN = blend(PALETTE.leafDark, PALETTE.ink, 0.45);
 const LEAF = { width: 1.02, height: 1.91 };
+/** The floor in it, over the lowest point of the arch around it. */
+const CRATE_FLOOR = 0.15;
 
 /** The crate that everything came in is the porch now. The coils had to go around its corners. */
 function addPorchCrate(parts: PartBin, plan: ShellPlan): Entrance {
@@ -121,6 +125,8 @@ function addPorchCrate(parts: PartBin, plan: ShellPlan): Entrance {
     radius: 0.32,
     wall: 0.12,
     recess: doorAt + 0.1,
+    // The lock reaches through to the coat and the boots at its far end.
+    back: 'none',
     bulkhead: {
       at: doorAt,
       hole: doorHole(LEAF.width, LEAF.height).map((p) => p.add(new Vector2(0, leafY))),
@@ -244,7 +250,14 @@ function addPorchCrate(parts: PartBin, plan: ShellPlan): Entrance {
     lamp: space(0, door.height / 2 - 0.32, front - 0.34),
     target: space(0, -door.height / 2, front - 0.1),
     hall: hall(-0.3, 0.72, -0.35),
-    step: space(0, -middle, front + 0.5),
+    way: {
+      at: space(0, CRATE_FLOOR - middle + door.floor, front - doorAt),
+      floorMeters: doorAt,
+      // Past the step, and past the leaf, which swings toward whoever comes.
+      outMeters: Math.max(doorAt + 0.5, clearOfLeaf(LEAF.width)) + 0.15,
+      // A coat hangs on the back wall.
+      inMeters: intoLock(0.17 + 0.9),
+    },
     nooks: [],
     leaf: { hinge: leafSpace(-LEAF.width / 2 - 0.012, 0, 0.087), angle: -1.75 },
   };

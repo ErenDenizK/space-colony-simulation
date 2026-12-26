@@ -14,7 +14,7 @@ import {
   slopeAt,
 } from '../../objects/src/objects/person/sculpt';
 import { type Pinch, sewn, swell } from '../../objects/src/objects/person/tube';
-import { type Body, type Frames, type Side, SIDES, signOf } from './body';
+import { type Body, type Frames, fullOf, type Side, SIDES, signOf } from './body';
 import {
   bunched,
   folded,
@@ -102,12 +102,17 @@ interface TrunkShape {
 /** Cloth around chest and hips, from the neck to its hem. */
 function trunk(body: Body, frames: Frames, legs: Legs, shape: TrunkShape): Field {
   const { loose: g, hem, flare = 0, quilt, folds = 1 } = shape;
-  const { shoulderUp: s, neckUp: n, shoulderHalf: h, waist, chest, hips } = body;
+  const { shoulderUp: s, neckUp: n, shoulderHalf: h, waist, chest, hips, belly = 0 } = body;
   const neck = 0.05 * body.head * lerp(1, 0.9, body.young) + g * 0.5;
   const upper: Section[] = [
-    [-0.05, waist[0] + g, waist[1] + g],
-    [0.02, waist[0] + g, waist[1] + g],
-    [0.36 * s, lerp(waist[0], chest[0], 0.6) + g, lerp(waist[1], chest[1], 0.7) + g, 0.003],
+    [-0.05, waist[0] + g, waist[1] + g, belly],
+    [0.02, waist[0] + g, waist[1] + g, belly],
+    [
+      0.36 * s,
+      lerp(waist[0], chest[0], 0.6) + g,
+      lerp(waist[1], chest[1], 0.7) + g,
+      0.003 + 0.6 * belly,
+    ],
     [0.7 * s, chest[0] + g, chest[1] + g, 0.004],
     [0.88 * s, lerp(chest[0], h, 0.65) + g * 0.8, chest[1] * 0.93 + g, -0.002],
     [s, h * 0.86 + g * 0.6, chest[1] * 0.78 + g, -0.007],
@@ -128,8 +133,8 @@ function trunk(body: Body, frames: Frames, legs: Legs, shape: TrunkShape): Field
     [-0.55, hips[0] + g + flare, hips[1] + g + flare * 0.7],
     [Math.min(-0.09, hem), hips[0] + g + flare * 0.5, hips[1] + g + flare * 0.4],
     [0, hips[0] + g, hips[1] + g],
-    [body.waistUp, waist[0] + g, waist[1] + g],
-    [body.waistUp + 0.04, waist[0] + g * 0.8, waist[1] + g * 0.8],
+    [body.waistUp, waist[0] + g, waist[1] + g, belly],
+    [body.waistUp + 0.04, waist[0] + g * 0.8, waist[1] + g * 0.8, belly],
   ];
   const below = stack(lower);
   const skirt = inFrame(frames.pelvis, (x, y, z) => {
@@ -201,7 +206,7 @@ function sleeve(body: Body, frames: Frames, side: Side, shape: SleeveShape) {
 
 /** Trousers from the waist to the ankles, loose and straight, with a hem that is turned up. */
 function trousers(body: Body, frames: Frames, loose: number): Legs {
-  const { hips, waist, limb: k } = body;
+  const { hips, waist, limb: k, belly = 0 } = body;
   const seat = inFrame(frames.pelvis, (x, y, z) => {
     const d = SEAT(x, y, z);
     // The legs take over below.
@@ -211,7 +216,7 @@ function trousers(body: Body, frames: Frames, loose: number): Legs {
     [-0.09, hips[0] * 0.82, hips[1] * 0.86],
     [-0.03, hips[0] + loose * 0.5, hips[1] + loose * 0.5],
     [0.04, hips[0] + loose, hips[1] + loose],
-    [body.waistUp, waist[0] + 0.004 + loose, waist[1] + 0.004 + loose],
+    [body.waistUp, waist[0] + 0.004 + loose, waist[1] + 0.004 + loose, belly],
   ]);
   const lines = SIDES.map((side) => tube(frames.leg[side], 0.06 * k));
   const legs = lines.map((line) => {
@@ -325,14 +330,15 @@ export function dress(put: Put, body: Body, frames: Frames, outfit: Outfit): Dre
       }
     : undefined;
   const shapes: Record<Outfit['top'], TrunkShape> = {
-    sweater: { loose: 0.017, hem: -0.045 * size },
+    // Cloth is as thick on a small child, but there is less of it to hang.
+    sweater: { loose: lerp(0.017, 0.009, fullOf(body)), hem: -0.045 * size },
     shirt: { loose: 0.013, hem: -0.07 * size, folds: 1.1 },
     vest: { loose: 0.01, hem: -0.02 * size },
     cardigan: { loose: 0.01, hem: -0.02 * size, folds: 0.6 },
     tunic: { loose: 0.015, hem: -0.24 * size, flare: 0.045 },
     coat: { loose: 0.03, hem: -0.34 * size, flare: 0.04, folds: 0, ...(quilt && { quilt }) },
   };
-  const pants = trousers(body, frames, outfit.bib ? 0.019 : 0);
+  const pants = trousers(body, frames, outfit.bib ? lerp(0.019, 0.011, fullOf(body)) : 0);
   const sleeves = SIDES.map((side) =>
     sleeve(body, frames, side, {
       loose: quilted ? 0.017 : 0.008,
@@ -355,9 +361,10 @@ export function dress(put: Put, body: Body, frames: Frames, outfit: Outfit): Dre
       k1,
     );
 
+  const soft = lerp(0.03, 0.055, fullOf(body));
   const bib = outfit.bib ? bibOver(body, frames, inner, size) : null;
   const legs: Field = bib
-    ? (x, y, z) => blendMin(pants.field(x, y, z), bib(x, y, z), 0.03)
+    ? (x, y, z) => blendMin(pants.field(x, y, z), bib(x, y, z), soft)
     : pants.field;
 
   // What lies over it: a quilted vest, or an open cardigan with sleeves.
@@ -849,10 +856,11 @@ function addApron(put: Put, body: Body, frames: Frames, under: Field, size: numb
 
 /** Felt slippers with a dark sole, and a bit of sock. */
 function addSlippers(put: Put, body: Body, frames: Frames): void {
-  const k = body.hand / 0.94;
+  // The foot of a small child is short and full.
+  const k = lerp(body.hand / 0.94, 0.75, fullOf(body));
   for (const side of SIDES) {
     const floor = -body.ankle;
-    const toe = 0.135 * k;
+    const toe = lerp(0.135, 0.115, fullOf(body)) * k;
     const heel = capsule(
       [0, floor + 0.034 * k, -0.045 * k],
       [0, floor + 0.032 * k, 0.03 * k],

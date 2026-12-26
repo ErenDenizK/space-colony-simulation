@@ -13,12 +13,18 @@ import {
 import type { SurfaceKit } from '../../kit/surfaces';
 import { gridSurface, smoothstep } from '../../kit/shapes';
 import { soleOutline } from './boots';
+import { GROWN, type Stature } from '../../body/stature.ts';
 import { type Frames, type Side, SIDES, signOf, SIZE } from './rig';
 
 const UP = new Vector3(0, 1, 0);
 
 /** Soil pushed up around a sole that has sunk in: high at the rubber, gone after a hand's width. */
-export function createLip(ground: MeshStandardMaterial, rest: Frames, sink: number): Group {
+export function createLip(
+  ground: MeshStandardMaterial,
+  rest: Frames,
+  sink: number,
+  { joints }: Stature = GROWN,
+): Group {
   const group = new Group();
   for (const side of SIDES) {
     const frame = rest[`foot${side}`];
@@ -28,12 +34,12 @@ export function createLip(ground: MeshStandardMaterial, rest: Frames, sink: numb
     const height = [-0.01, sink * 0.45, sink * 0.62, sink * 0.36, sink * 0.09, -0.0015];
     const rows = grow.map((out, r) =>
       soleOutline(signOf(side), out, 44).map((point, i) => {
-        const p = point.applyMatrix4(turn).add(origin);
+        const p = point.multiplyScalar(joints).applyMatrix4(turn).add(origin);
         // Uneven, because the foot was put down once and not pressed by a machine.
         const angle = (i / 44) * Math.PI * 2;
         const uneven = 1 + 0.3 * Math.sin(angle * 2 + origin.z * 40) + 0.16 * Math.sin(angle * 5);
         const h = height[r]!;
-        return p.setY(h > 0 ? h * uneven : h);
+        return p.setY(h > 0 ? h * joints * uneven : h);
       }),
     );
     const mesh = new Mesh(gridSurface(rows, { closed: true, flip: true }), ground);
@@ -55,7 +61,10 @@ export function createLip(ground: MeshStandardMaterial, rest: Frames, sink: numb
 }
 
 /** A soft dark film under each foot. It fades while the foot is in the air. */
-export function createContact(surfaces: SurfaceKit): {
+export function createContact(
+  surfaces: SurfaceKit,
+  { joints }: Stature = GROWN,
+): {
   group: Group;
   follow: (frames: Frames) => void;
 } {
@@ -104,10 +113,10 @@ export function createContact(surfaces: SurfaceKit): {
         forward.set(0, 0, 1).transformDirection(frame);
         film.rotation.y = Math.atan2(forward.x, forward.z);
         film.position.setFromMatrixPosition(frame);
-        const lift = Math.max(0, film.position.y - SIZE.ankle);
-        film.position.add(forward.setY(0).normalize().multiplyScalar(0.047)).setY(0.0025);
+        const lift = Math.max(0, film.position.y / joints - SIZE.ankle);
+        film.position.add(forward.setY(0).normalize().multiplyScalar(0.047 * joints)).setY(0.0025);
         // Smaller instead of fainter, because both feet share one material.
-        film.scale.setScalar(Math.max(0.01, 1 - smoothstep(0.02, 0.1, lift)));
+        film.scale.setScalar(joints * Math.max(0.01, 1 - smoothstep(0.02, 0.1, lift)));
       }
     },
   };
