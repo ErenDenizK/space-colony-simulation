@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Half of all triangles were leaves
+
+- **Greenhouses were half of a town's triangles, and an older repair had caused it.** With plainer leaves they had turned brown, so they were kept twice as fine as all else. One even surface over each bed keeps the green with a fraction of the triangles. Count by kind before making everything plainer.
+- **A new step fell between two old limits.** Cards before far windows could stand out by twice the error of their mesh, and the steps to try were a fixed list. At the new error, the next step lay 5 cm beyond the limit, and five homes had a dark window. The test over all objects found it. Pictures of the town would not have.
+- **The name of a row turned a table around.** "Corners alone: 12.3" was a gain without pixels, and it was read as the price of corners. A row should say in its own name what was left out.
+- **A test went in before it had run.** It was stopped for lack of time, committed, and turned out to fail. The fault was in the test, but nobody could know.
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
