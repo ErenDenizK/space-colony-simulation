@@ -1035,6 +1035,9 @@ export class ColonyView {
         clock: this.clock,
       });
     if (!pose) return;
+    this.stage.setPeople(
+      this.colonies.flatMap(({ outside }) => outside.filter(({ kind }) => kind === 'walker')),
+    );
     this.stage.render(pose, other ? { other: this.otherTown!, at: this.split } : null, rests);
   }
 }

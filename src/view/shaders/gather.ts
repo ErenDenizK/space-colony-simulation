@@ -6,10 +6,13 @@ import { RAY } from './passes.ts';
  * Each small picture is drawn with its samples shifted by a part of a pixel, so that a few of them
  * together have looked at every pixel of the canvas. This pass lays the new one over what the ones
  * before have gathered. What has moved on the screen because the eye did is looked up where it was,
- * and what has changed in any other way is cut to the colors that the new picture has around it.
+ * and so are people who walk. For everything else, one question decides: does what has been gathered
+ * explain the new samples? Something thinner than a sample is hit by some of them and missed by
+ * others, so a single one that differs says nothing. Only what differs by more than that is new.
  *
  * The fourth value counts how much a pixel has gathered: 1 is a sample right in its middle.
  */
+export const MOST_PEOPLE = 24;
 export const GATHER_FRAGMENT = /* glsl */ `
 precision highp float;
 ${RAY}
@@ -22,13 +25,24 @@ uniform vec3 uTravelled; // way of the eye since then, in meters
 uniform vec2 uShift; // way of the samples, in pixels of the new picture
 uniform vec3 uMemory; // most that is gathered where the picture stands still, where it moves, and at rest
 uniform float uRests; // 1 if nothing at all has changed since the last picture
+uniform int uPeople; // how many people walk in the picture
+uniform vec4 uPerson[${MOST_PEOPLE}]; // the middle of somebody in the picture, and half their size
+uniform vec3 uPersonFrom[${MOST_PEOPLE}]; // way to where the last picture had them, and their distance in meters
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 /** How far a color may lie from the mean around it, in deviations: while still, and moving. */
 const vec2 ROOM = vec2(1.6, 1.1);
+/** Pictures after which nothing is left of somebody who has walked on. */
+const float TRAIL = 6.0;
+/** Meters between somebody's middle and what still belongs to them. */
+const float BODY = 0.9;
 /** What is left of the count where a color had to be cut. */
 const float KEPT = 1.5;
+/** How many times what chance explains the new samples may differ: nothing is new, and all is. */
+const vec2 CHANCE = vec2(1.3, 2.6);
+/** How fast the samples around count less for that question, with the square of their distance. */
+const float AROUND = 0.6;
 /**
  * How fast a sample loses its weight with the square of its distance: while still, and moving. In a
  * picture that moves, one that counted for its own pixel alone would stand out as a dot.
@@ -96,6 +110,24 @@ void main() {
     ? uBefore * vec4(ray, 0.0)
     : uBefore * vec4(ray * axisDistance(nearest) / dot(ray, uForward) + uTravelled, 1.0);
   vec2 from = clip.xy / clip.w * 0.5 + 0.5;
+  // Where somebody walks, or has just walked, the picture before showed something else.
+  bool isPerson = false;
+  bool wasPerson = false;
+  float stands = axisDistance(nearest);
+  vec2 rim = 1.5 / small;
+  for (int i = 0; i < uPeople; i++) {
+    vec4 one = uPerson[i];
+    vec3 way = uPersonFrom[i];
+    if (all(lessThan(abs(vUv - one.xy), one.zw + rim)) && abs(stands - way.z) < BODY) {
+      from = vUv + way.xy;
+      isPerson = true;
+      break;
+    }
+    // Along the way behind them, up to the place that they left some pictures ago.
+    vec2 behind = way.xy * TRAIL;
+    vec2 off = abs(vUv - one.xy - 0.5 * behind);
+    if (all(lessThan(off, one.zw + 0.5 * abs(behind) + rim))) wasPerson = true;
+  }
   float moved = length((from - vUv) * size);
   float moves = smoothstep(0.0, 1.0, moved);
   vec3 exact = vec3(0.0);
@@ -108,20 +140,48 @@ void main() {
   }
   vec4 gathered = vec4(0.0);
   // A picture that stands still is copied exactly, or it would blur a little each time.
-  if (moved < 0.02) gathered = texelFetch(uGathered, ivec2(gl_FragCoord.xy), 0);
+  if (moved < 0.02 && !isPerson) gathered = texelFetch(uGathered, ivec2(gl_FragCoord.xy), 0);
   else if (clip.w > 0.0 && all(greaterThan(from, vec2(0.0))) && all(lessThan(from, vec2(1.0))))
     gathered = gatheredAt(from, size);
   vec3 known = split(gathered.rgb);
   float count = min(gathered.a, uRests > 0.5 ? uMemory.z : mix(uMemory.x, uMemory.y, moves));
   if (uRests < 0.5) {
-    vec3 room = spread * mix(ROOM.x, ROOM.y, moves) + 0.004;
-    vec3 off = abs(known - mean) / room;
-    float over = max(off.x, max(off.y, off.z));
-    if (over > 1.0) {
+    // What the memory shows over the area of each new sample, and how far they are from it.
+    vec3 gap = vec3(0.0);
+    vec3 low = colors[4];
+    vec3 high = colors[4];
+    float all_ = 0.0;
+    vec2 quarter = 0.25 / small;
+    for (int i = 0; i < 9; i++) {
+      vec2 middle = vec2(base + ivec2(i % 3, i / 3) - 1) + 0.5;
+      vec2 off = middle - at;
+      vec2 there = (middle - uShift) / small + from - vUv;
+      vec3 held = split(0.25 * (textureLod(uGathered, there + quarter, 0.0).rgb
+        + textureLod(uGathered, there - quarter, 0.0).rgb
+        + textureLod(uGathered, there + vec2(quarter.x, -quarter.y), 0.0).rgb
+        + textureLod(uGathered, there + vec2(-quarter.x, quarter.y), 0.0).rgb));
+      low = min(low, min(colors[i], held));
+      high = max(high, max(colors[i], held));
+      float w = exp(-AROUND * dot(off, off));
+      gap += (colors[i] - held) * w;
+      all_ += w;
+    }
+    gap /= all_;
+    // One of four samples more or less on something thin is chance.
+    vec3 far = abs(gap) / (0.25 * (high - low) + 0.004);
+    float most = max(far.x, max(far.y, far.z));
+    float isNew = max(smoothstep(CHANCE.x, CHANCE.y, most), 0.12 * smoothstep(0.3, 1.0, most));
+    known += gap * isNew;
+    count = mix(count, min(count, KEPT), isNew);
+    if (isPerson || wasPerson || moves > 0.0) {
+      vec3 room = spread * mix(ROOM.x, ROOM.y, moves) + 0.004;
+      vec3 off = abs(known - mean) / room;
+      float over = max(1.0, max(off.x, max(off.y, off.z)));
       known = mean + (known - mean) / over;
       // What had to be cut is worth less, but not nothing, or single samples would stand out.
       count = max(count / over, min(count, KEPT));
     }
+    if (wasPerson && !isPerson) count = min(count, KEPT);
   }
 
   // Where little has been gathered, the samples of one picture are too far apart. They are spread

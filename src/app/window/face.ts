@@ -22,6 +22,13 @@ const RECALLED_SECONDS = 20;
 const QUIET = 12;
 const FLYING = 30;
 /**
+ * Pictures with a quarter of the pixels add up to a whole one, for less than half the power. While
+ * days fly by, whatever has just moved shows for a moment how few pixels there were. So the film
+ * gets whole pictures, but only on a canvas on which a card can draw enough of them.
+ */
+const SMALL = 0.5;
+const WHOLE_FILM_PIXELS = 1_000_000;
+/**
  * Seconds after which shadows, lamps, and people follow the light. The star of Maren moves by one
  * degree in that time, and the shadow of a roof by less than one pixel.
  */
@@ -64,6 +71,14 @@ export class SmallWindow implements Face {
     return this.visit.playing ? FLYING : QUIET;
   }
 
+  /** Whoever asks for a size in the address gets that one. */
+  private chooseScale(): void {
+    const { options, playing, canvas, view } = this.visit;
+    if (options.has('scale') || options.has('pace')) return;
+    const isWhole = playing && canvas.width * canvas.height <= WHOLE_FILM_PIXELS;
+    view.stage.setScale(isWhole ? 1 : SMALL, !isWhole);
+  }
+
   private recall(): void {
     const { shared } = this.visit;
     if (!shared || this.visit.playing) return;
@@ -83,6 +98,7 @@ export class SmallWindow implements Face {
    * A window of another shape needs another place, or it would cut the town off.
    */
   follow(): void {
+    this.chooseScale();
     const { run, worldReady, view } = this.visit;
     if (!run || !worldReady || view.slide !== 0) return;
     const aspect = innerWidth / innerHeight;
