@@ -100,9 +100,9 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 
 In this order. Each step is small, somebody looks at the result, and only then the next one grows.
 
-1. **Gather what the sessions made.** The objects are merged, and [kept work](kept-work.md) lists the branches that are not. The table below says what is built and still out of reach.
+1. **Gather what the sessions made.** Done on 2026-12-26: the objects are merged and in the page, a search for losses found nine, all are repaired or listed, and [kept work](kept-work.md) names the branches that are not in. The table below says what is built and still out of reach.
 2. **The quiet colony in a small window**, scene 1: one week in an hour on Maren, no words, one place to stand, and the last two days as a film. The rules stay as they are. Built as `?ui=window` ([decision 0064](../decisions/0064-a-small-window-beside-the-work.md)), and waiting for a real computer and for Eren's verdict.
-3. **Days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. See decision 0063 for what a trial has shown. The founding belongs here too: today, 47 of the first 57 buildings on Maren stand on the day of the landing, so nobody ever sees a town begin.
+3. **Days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. See decision 0063 for what a trial has shown. The founding belongs here too: today, 47 of the first 57 buildings on Maren stand on the day of the landing, so nobody ever sees a town begin. `foundColony` in `src/core/colony/engine.ts` says that robots have set up all that the ship carries. Crates beside the ship, first nights on board, and one house after another, each by people with names, would make the first weeks the best ones to watch.
 4. **The storm**, scene 3: one wind that everything answers to, with people who struggle against it.
 5. **The planet in its system**, scene 5: what its place causes, and moving the orbit before the colony is founded.
 
@@ -154,6 +154,7 @@ Known faults that are small enough to mend in passing:
 - The programs of the three eyes are still compiled when an eye is opened for the first time, which stops the page for more than 2 s on the MacBook. They can be prepared as those of the plain picture are.
 - Swapping the finer ground near the eye sends 1.7 MB in one picture. Send it in parts if the MacBook stutters there.
 - At night, from behind and from about 100 m on, the first houses (`house-0` to `house-5`) show up to 3 m² of their rooms through the back wall, because it tears in meshes that are off by 17 cm or more. The next bake can mend it: make such a mesh again with half the error whenever `roomsSeen` finds more light than in the finest one. `isKnown` in `tools/objects/thread/glow.test.ts` can go then.
+- Level tops of things on a deck at sea keep a white crust of salt. The handover of the 3D session takes it off where rain and feet reach (`saltedAt` in `objects/handover/sea-page.patch`), and that part is not in. Look at a deck with a weed rack first.
 - An addition to a house throws no soft shade on the ground (`CASTS_SHADE` in `town.ts`). Where it reaches beyond its house, look whether it seems to hover.
 - An inner door plays only while no outer door of that building is open, because a building has one motion at a time. Two groups at one greenhouse are worth a look.
 - By day, a town glows from afar as if it were night.
