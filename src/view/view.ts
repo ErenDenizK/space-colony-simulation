@@ -473,7 +473,8 @@ export class ColonyView {
     // The eye has to be low to see waves move, and ice lies still.
     const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving;
+    const isLate = this.colonies.map(({ town }) => town.wantsAnother()).includes(true);
+    if (this.turned >= 1) return walking || changing || heaving || isLate;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;
