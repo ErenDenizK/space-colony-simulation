@@ -133,7 +133,7 @@ export class Film {
     play.hold(null);
     play.letGo();
     if (way.value === 0) this.from = this.home();
-    way.aim(1, GOING_IN);
+    this.go(1, GOING_IN);
     this.node.hidden = false;
     this.told = null;
     this.touched = -Infinity;
@@ -152,9 +152,17 @@ export class Film {
     this.telling.go();
     this.reminding.go();
     this.from = this.home();
-    this.way.aim(0, COMING_BACK);
+    this.go(0, COMING_BACK);
     document.documentElement.classList.remove('filmed', 'unattended');
     return true;
+  }
+
+  private go(goal: 0 | 1, feel: Feel): void {
+    const { way, visit } = this;
+    way.aim(goal, feel);
+    if (!visit.view.calm) return;
+    way.jump(goal);
+    this.draw();
   }
 
   /** From far away, the eye flies down to a window. From everywhere else, the film goes on here. */
@@ -222,8 +230,7 @@ export class Film {
         this.remind(now);
       }
     }
-    if (visit.view.calm) way.jump(way.goal);
-    if (way.advance(seconds, 0.003) || visit.view.calm) this.draw();
+    if (way.advance(seconds, 0.003)) this.draw();
     this.strip.advance(seconds);
   }
 
@@ -306,8 +313,11 @@ export class Film {
     const line = isNarrow() ? NARROW_LINE : LINE;
     const wide = { first: sideOf(), last: innerWidth - sideOf(), line };
     const bloom = lerp(from.bloom, 1, smoothstep(0.12, 1, value));
-    strip.place(between(from.frame, wide, value), bloom);
-    node.style.setProperty('--way', value.toFixed(4));
+    // While the glass is still there, the line stays within it.
+    const last = lerp(from.frame.last, wide.last, smoothstep(0.16, 1, value));
+    strip.place({ ...between(from.frame, wide, value), last }, bloom);
+    // The year stays in its row until the keys beside it are gone, and is back before they are.
+    node.style.setProperty('--along', smoothstep(0.35, 1, value).toFixed(4));
   }
 }
 

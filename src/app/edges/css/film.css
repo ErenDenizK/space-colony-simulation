@@ -57,7 +57,7 @@
 }
 
 .film-year {
-  --back: calc(1 - var(--way));
+  --back: calc(1 - var(--along));
   translate: calc(var(--back) * 72px) calc(var(--back) * -1px);
 }
 

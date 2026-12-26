@@ -43,8 +43,8 @@ const TOOLS = 43 + 14;
 /** Milliseconds that a hand rests on the years before they unfold, and is gone before they close. */
 const COMING = 70;
 const LEAVING = 180;
-/** Words follow the glass. */
-const AFTER_THE_GLASS = 0.6;
+/** Share of the way from which on the years lie still enough under a hand to say one of them. */
+const STILL = 0.95;
 /** Height of one line of words, in pixels. Two of them have to keep off the edge of the glass. */
 const LINE_HEIGHT = 14;
 const SPEED_NAMES = ['Slow', 'Three times faster', 'Nine times faster'] as const;
@@ -73,6 +73,8 @@ export class Years {
   private meant: Meant | null = null;
   /** How far the line has unfolded, on the same spring as the glass around it. */
   private readonly unfolding = new Spring(0, OPENING);
+  /** Whether the row says what the hand points at, and not the day that is shown. */
+  private tells = false;
   /** Whether it should be open, and since when. */
   private wish = { isOpen: false, since: 0 };
 
@@ -122,7 +124,7 @@ export class Years {
       make('span', { class: 'year' }, 'Year ', this.year),
       this.told,
     );
-    this.telling = room.fade(this.told, AFTER_THE_GLASS);
+    this.telling = room.fade(this.told, 0);
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'Time');
@@ -224,7 +226,7 @@ export class Years {
     if (this.film.isOn) this.film.write(day, this.seen);
     else this.strip.write(day, this.seen);
     const years = Math.floor(day / DAYS_PER_YEAR);
-    if (!this.meant) say(this.year, String(years));
+    if (!this.tells) say(this.year, String(years));
     if (this.slider.value === String(years)) return;
     this.slider.value = String(years);
     mark(this.slider, 'aria-valuetext', `Year ${years}, ${peopleInWords(content.state, day)}`);
@@ -238,6 +240,7 @@ export class Years {
     // The glass moves on before this runs. What is asked for now begins with the next picture in
     // both, so the line never runs ahead of the glass that carries it.
     if (unfolding.advance(seconds, 0.002)) this.unroll();
+    if (this.isOpen && !this.tells && unfolding.value > STILL) this.beginToTell();
     const isAsked = this.meant !== null;
     if (isAsked !== wish.isOpen) this.wish = { isOpen: isAsked, since: now };
     else if (now - wish.since > (isAsked ? COMING : LEAVING)) this.unfold(isAsked);
@@ -263,11 +266,10 @@ export class Years {
 
   private unfold(isOpen: boolean): void {
     if (isOpen === this.isOpen) return;
-    const { unfolding, visit, telling } = this;
+    const { unfolding, visit } = this;
     if (visit.view.calm) unfolding.jump(isOpen ? 1 : 0);
     else unfolding.aim(isOpen ? 1 : 0);
-    if (isOpen) telling.come();
-    else telling.go();
+    if (!isOpen) this.stopTelling();
     this.bar.classList.toggle('open', isOpen);
     this.takeSize();
   }
@@ -303,14 +305,29 @@ export class Years {
 
   private mean(meant: Meant | null): void {
     this.meant = meant;
+    // What was said stays until the glass closes, and goes with it.
+    if (meant && this.tells) this.tell(meant);
+  }
+
+  /** The years have come to rest. Until now, another one was under the hand in every picture. */
+  private beginToTell(): void {
+    this.tells = true;
+    this.telling.come();
+    this.hand.lookAgain();
+    if (this.meant) this.tell(this.meant);
+  }
+
+  private stopTelling(): void {
+    this.tells = false;
+    this.telling.go();
+    this.strip.mean(null);
+    say(this.year, String(Math.floor(this.visit.day / DAYS_PER_YEAR)));
+  }
+
+  private tell(meant: Meant): void {
+    if (!this.content) return;
     this.strip.mean(meant);
-    const { content } = this;
-    // What was said fades with the glass. It is not taken away before.
-    if (!content || !meant) {
-      say(this.year, String(Math.floor(this.visit.day / DAYS_PER_YEAR)));
-      return;
-    }
-    const { year, words, who } = knownOf(content, this.seen, meant);
+    const { year, words, who } = knownOf(this.content, this.seen, meant);
     say(this.year, year);
     say(this.words, words);
     say(this.who, who);

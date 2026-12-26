@@ -7,8 +7,9 @@
  * - `state.ts`, upper left: the planet, how many people, and the two readings that count now.
  *   Without it nobody knows how the town is doing. The name, the hour, and the world went into the
  *   small planet, and all readings into the key beside them.
- * - `years.ts`, lower left: play, three speeds, the year, and the century as one line. Without it
- *   nobody could touch time. The chart of the people and the list of moments went into the line.
+ * - `years.ts`, lower left: play, three speeds, the film, the year, and the century as one line.
+ *   Without it nobody could touch time. The chart of the people and the list of moments went into
+ *   the line, which unfolds under a hand into one light for everybody who ever lived here.
  * - `dock.ts`, lower middle: before a landing the worlds and the landing, later three tools.
  *   Without it a visitor only watches. Every mode says here what it is and how to leave it.
  * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
@@ -25,7 +26,8 @@
  * - The story, out of its sign.
  * - `tip.ts`: the name of a key or of a thing in the land, so that no key needs words.
  *
- * Whoever only watches gets the land alone: `quiet.ts`.
+ * Whoever only watches gets the land alone: `quiet.ts`. The film goes further: no glass is left,
+ * and the line of the years grows over the whole width: `film.ts`.
  *
  * Dropped as too weak: a bar with the name of the colony, a key for home, a clock for the hour, a
  * legend for each way of seeing, a panel for the end, and a table of facts beside each thing.
