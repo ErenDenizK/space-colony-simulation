@@ -8,7 +8,8 @@
  */
 
 import { clamp } from '../math.ts';
-import { materialFor, record, spokenDays, structuresOf } from './colony.ts';
+import { berthsFor } from './afloat.ts';
+import { materialFor, record, spokenDays, standing, structuresOf } from './colony.ts';
 import { HOUSE_CAPACITY, STRUCTURE_TYPES } from './content.ts';
 import { filtersLast, shipBeds } from './home-ship.ts';
 import {
@@ -90,6 +91,44 @@ function pressForHomes(state: ColonyState, ship: HomeShip): number {
   const handsPerDay = Math.max(1, state.labor.spare / STEP_DAYS);
   const work = (ship.aboard / HOUSE_CAPACITY) * STRUCTURE_TYPES.house.labor;
   return clamp((SPARE_DAYS + work / handsPerDay) / filtersLast(state), CAN_WAIT, CANNOT_WAIT);
+}
+
+/**
+ * Wall panels that nobody may spend on anything else, in kilograms. Only a foundry casts new ones.
+ * A town that spends its last panels before it has a foundry can never build anything again, so
+ * the panels for the first foundry stay back until people begin it. At sea, that includes the
+ * raft on which it stands.
+ */
+export function panelsKept(context: ColonyContext): number {
+  const { state } = context;
+  const { ship, projects } = state;
+  if (!ship || standing(state, 'foundry').length > 0) return 0;
+  if (projects.some(({ kind }) => kind === 'foundry')) return 0;
+  const raft = berthsFor(context, 'foundry') < 1 ? materialFor(context, 'raft') : 0;
+  return materialFor(context, 'foundry') + raft;
+}
+
+/** Whether something may be built out of the panels that are kept for the first foundry. */
+export function mayUseKeptPanels(kind: StructureKind): boolean {
+  return kind === 'foundry' || kind === 'raft';
+}
+
+/**
+ * Puts the foundry first when the panels would not be enough for it and for what the council
+ * wants most. At sea, a raft that it needs keeps its place before it.
+ */
+export function foundryBeforeTheLastPanels<T extends { kind: StructureKind }>(
+  context: ColonyContext,
+  needs: readonly T[],
+): T[] {
+  const kept = panelsKept(context);
+  const next = needs.find(({ kind }) => !mayUseKeptPanels(kind));
+  const isLast = next && context.state.stocks.material < kept + materialFor(context, next.kind);
+  if (kept === 0 || !isLast) return [...needs];
+  const needsRaft = berthsFor(context, 'foundry') < 1;
+  const rank = ({ kind }: T): number =>
+    kind === 'foundry' ? 1 : kind === 'raft' && needsRaft ? 0 : 2;
+  return [...needs].sort((a, b) => rank(a) - rank(b));
 }
 
 /** Days of air in the tanks that let a council be content with the plants that were planned. */

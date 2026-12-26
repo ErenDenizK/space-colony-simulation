@@ -54,7 +54,16 @@ import {
   type StructureKind,
 } from '../types.ts';
 import { stakeOut } from '../sites.ts';
-import { isAheadOfPlan, noteNoPanels, notePutOff, storesOf, urgencyIn } from '../waiting.ts';
+import {
+  foundryBeforeTheLastPanels,
+  isAheadOfPlan,
+  mayUseKeptPanels,
+  noteNoPanels,
+  notePutOff,
+  panelsKept,
+  storesOf,
+  urgencyIn,
+} from '../waiting.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
@@ -575,7 +584,7 @@ export const plannerSystem: ColonySystem = {
     noticeTooFew(context, living(state).length);
     const patience = heldBack(state);
     let isShort = false;
-    const needs = assessNeeds(context);
+    const needs = foundryBeforeTheLastPanels(context, assessNeeds(context));
     const chosen: { kind: StructureKind; decision: number }[] = [];
     for (const need of needs) {
       if (state.projects.length >= slots) break;
@@ -589,13 +598,21 @@ export const plannerSystem: ColonySystem = {
       const urgent = need.urgency > 2 || (need.have === 0 && isLastFoundry(context, need.kind));
       const metal = partsToSpare(context, upkeep.parts, urgent);
       const material = materialFor(context, need.kind);
+      const keepPanels = mayUseKeptPanels(need.kind) ? 0 : panelsKept(context);
       const electronics = electronicsFor(state, need.kind);
       // Saving parts instead of building what makes them would be the wrong kind of care.
       const held = urgent || need.kind === 'workshop' ? LEAST_HELD : patience;
       const keepParts = reserve.parts * held;
       const keepElectronics = reserve.electronics * (urgent ? LEAST_HELD : patience);
       // A large colony builds several of a kind at once, or it would never catch up with its age.
-      const wanted = Math.ceil(Math.min(need.want - need.have, slots / 4));
+      const wanted = Math.ceil(
+        Math.min(
+          need.want - need.have,
+          slots / 4,
+          // The first foundry is a matter of life. A second one is a wish like any other.
+          need.kind === 'foundry' && state.ship && need.have === 0 ? 1 : Infinity,
+        ),
+      );
       const count = Math.floor(
         Math.min(
           wanted,
@@ -603,7 +620,7 @@ export const plannerSystem: ColonySystem = {
           filled,
           berths,
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
-          material > 0 ? state.stocks.material / material : Infinity,
+          material > 0 ? (state.stocks.material - keepPanels) / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,
           type.parts > 0 ? metal / type.parts : Infinity,
           electronics > 0 ? (state.stocks.electronics - keepElectronics) / electronics : Infinity,
