@@ -93,6 +93,6 @@ The loved frames seem to share a low star from the side or from ahead, a haze th
 | 0.70 | 0.24 | 0.050 | 0.046 |
 | 0.735 | 0.07 | 0.051 | 0.024 |
 
-- **The ground needs a low star.** Ripples are three to five times stronger when the star is low than at noon. At noon the same ground is a flat color.
+- **The ground needs a low star.** Ripples are three to five times stronger when the star is low than at noon, except before the home in the evening, when the star stands behind it. At noon the same ground is a flat color.
 - **A low star is not enough.** In the morning the light comes from the side and the frame is good. In the evening the star stands behind the same home: the sky burns out to white, the home and the ground before it go nearly black, and the frame is the worst of the eight by day. `wind-low-sun` looks into the star as well and is loved, so looking into the light can work.
 - This is one world, one home, and the eye of one agent. It is a direction for whoever works on light and not a proof.
