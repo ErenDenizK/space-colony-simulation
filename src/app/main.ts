@@ -93,6 +93,7 @@ view.stage.onRefusal = (reason) => {
   console.error('The graphics card refuses a program.', reason);
   purpose.textContent = 'Your graphics card cannot draw a part of this picture.';
 };
+view.stage.keepLand(options.get('land') === 'pages');
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Whether the sheet lies below the picture, as in style.css. */
 const upright = matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)');

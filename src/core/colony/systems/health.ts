@@ -10,6 +10,7 @@ import {
   living,
   luck,
   luckOfEach,
+  ordered,
   record,
   recordDeaths,
   shortageCause,
@@ -17,6 +18,7 @@ import {
   structuresOf,
 } from '../colony.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
+import { YOURS } from '../events.ts';
 import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
@@ -52,6 +54,9 @@ const PLAGUE_CHANCE = 0.14;
 const FROM_OUTSIDE_DAYS = 3 * DAYS_PER_YEAR;
 /** Survivors and their children keep some defense for this long. */
 const PLAGUE_MEMORY_YEARS = 25;
+
+/** Fewer people than this pass on nothing for long. */
+export const SMALLEST_OUTBREAK = 8;
 
 const PLAGUES: readonly string[] = ['a lung fever', 'a blood fever', 'a sleeping sickness'];
 /** Illnesses that were always here, and that stop answering to the medicines that are left. */
@@ -244,20 +249,23 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   const lastShip = eventsOf(state, 'ship-arrived').at(-1);
   const fresh = lastShip && state.clock.day - lastShip.day < 60 ? 3 : 1;
   const rate = 0.045 * Math.sqrt(people.length / 30) * crowding * crowding * fresh;
+  const yours = ordered(context, 'start-outbreak') !== undefined;
   const random = luck(context, 'outbreak');
-  if (people.length < 8 || isSpared(context) || !random.chance(chanceWithin(rate, STEP_DAYS)))
-    return null;
+  const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context);
+  if (people.length < SMALLEST_OUTBREAK || (!yours && !comes)) return null;
 
   let name = random.pick(ILLNESSES);
   const severity = random.uniform();
   const lastPlague = eventsOf(state, 'outbreak').findLast((event) => event.weight === 3);
   // A germ that nobody has met before comes off a ship, with the people or in their baggage.
   const brought = lastShip !== undefined && state.clock.day - lastShip.day < FROM_OUTSIDE_DAYS;
+  const rare = random.chance(PLAGUE_CHANCE * smoothstep(150, 1200, people.length));
   const plague =
-    random.chance(PLAGUE_CHANCE * smoothstep(150, 1200, people.length)) &&
-    (!lastPlague || state.clock.day - lastPlague.day > PLAGUE_MEMORY_YEARS * DAYS_PER_YEAR);
+    yours ||
+    (rare &&
+      (!lastPlague || state.clock.day - lastPlague.day > PLAGUE_MEMORY_YEARS * DAYS_PER_YEAR));
   if (plague) name = random.pick(brought ? PLAGUES : RESISTANT);
-  const causes: EventCause[] = [];
+  const causes: EventCause[] = yours ? [{ fact: YOURS }] : [];
   if (plague && brought && lastShip) causes.push({ event: lastShip.id });
   else if (fresh > 1 && lastShip) causes.push({ event: lastShip.id });
   if (crowding > 1.1) causes.push({ fact: 'People live too close together.' });

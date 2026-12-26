@@ -60,6 +60,8 @@ export const DEEPEST = 8;
 /** Patches from the middle outward, and around it. */
 const PATCH_BANDS = 10;
 const PATCH_SECTORS = 10;
+/** So many patches are ground. Those after them are fallen blocks. */
+export const GROUND_PATCHES = PATCH_BANDS * PATCH_SECTORS;
 
 /** Distance between corners from which a cliff at the sea would show teeth, in meters. */
 const COARSE = 7;
