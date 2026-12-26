@@ -119,7 +119,7 @@ const PLAN_SECONDS = 0.25;
 /** A longer step on the line of years is a jump, and puts everybody somewhere else at once, in days. */
 const JUMP_DAYS = 100;
 /** When more days than this pass from plan to plan, nobody can follow a single errand. */
-const FAST_DAYS = 15;
+const FAST_DAYS = 2;
 /** Homes and works: what makes a town, for whoever wants to see it. */
 const LIVED_IN: ReadonlySet<string> = new Set([
   'house',
