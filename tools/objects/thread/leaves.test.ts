@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createRandom } from '../../../objects/src/kit/random';
 import { FINISH } from '../../../src/view/objects/model.ts';
 import { withBeds } from './leaves.ts';
 import { areaOf } from './levels.ts';
@@ -10,8 +11,9 @@ const BROWN = [0.1, 0.06, 0.03] as const;
 /** Triangles of 5 cm, spread over a bed of 6 m by 1 m, up to a meter high. */
 function scattered(count: number, color: readonly number[]): RawMesh {
   const corners = new Float32Array(count * 3 * STRIDE);
+  const random = createRandom(7);
   for (let i = 0; i < count; i += 1) {
-    const middle = [(i * 0.618) % 1, (i * 0.414) % 1, (i * 0.732) % 1];
+    const middle = [random(), random(), random()];
     for (let c = 0; c < 3; c += 1) {
       const at = (i * 3 + c) * STRIDE;
       corners.set([middle[0]! * 6, middle[1]!, middle[2]!], at);
@@ -32,14 +34,17 @@ describe('beds of plants seen from afar', () => {
   it('become one surface that covers the bed', () => {
     expect(areaOf(leaves)).toBeGreaterThan(10);
     expect(bed.indices.length / 3).toBeLessThan(500);
+    // The area as seen from above, where a hole or a face turned down would be missing.
     let covered = 0;
     for (let i = 0; i < bed.indices.length; i += 3) {
-      const own = { corners: bed.corners, indices: bed.indices.subarray(i, i + 3) };
-      const up = bed.corners[bed.indices[i]! * STRIDE + AT.facing + 1]!;
-      if (up > 0.9) covered += areaOf(own);
+      const [a, b, c] = [0, 1, 2].map((k) => {
+        const at = bed.indices[i + k]! * STRIDE;
+        return [bed.corners[at]!, bed.corners[at + 2]!];
+      }) as [[number, number], [number, number], [number, number]];
+      covered += ((c[0] - a[0]) * (b[1] - a[1]) - (b[0] - a[0]) * (c[1] - a[1])) / 2;
     }
-    expect(covered).toBeGreaterThan(5);
-    expect(covered).toBeLessThan(9);
+    expect(covered).toBeGreaterThan(6);
+    expect(covered).toBeLessThan(8);
   });
 
   it('stay as green as they are, and as high', () => {
