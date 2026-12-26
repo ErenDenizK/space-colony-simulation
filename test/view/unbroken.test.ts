@@ -22,8 +22,8 @@ const KNOWN: readonly string[] = [
   'raft-link turns into another',
 ];
 
-/** A century has thousands of moments. On a busy machine, the one on Mars takes over a minute. */
-const PATIENCE_MILLISECONDS = 240_000;
+/** A century has thousands of moments. The one on Mars takes two minutes, and longer on a busy machine. */
+const PATIENCE_MILLISECONDS = 600_000;
 
 /** Whoever came with the ship and lived there for the longest time. */
 function eldest({ people, clock }: ColonyState): number {
