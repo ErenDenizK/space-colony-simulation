@@ -150,6 +150,7 @@ export class Edges extends PlayFace {
   private openWorld(key: HTMLElement): void {
     // Both would stand in the same place, unless somebody has pulled one of them away.
     if (this.readings.isOpen && !this.readings.isMoved) this.readings.close();
+    this.state.closeOne();
     this.world.toggle(key);
     this.touch();
   }

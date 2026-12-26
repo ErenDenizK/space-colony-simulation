@@ -10,7 +10,7 @@
 /* Two columns: what it is called, and what comes of it. */
 .told-list {
   width: max-content;
-  max-width: min(360px, calc(100vw - 28px));
+  max-width: min(440px, calc(100vw - 28px));
 }
 
 .told-list .key.line > span:not(.effect) {
