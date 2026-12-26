@@ -61,7 +61,13 @@ void main() {
 #endif
   // What stands or walks there has changed the ground. The light knows of it from the same map.
   bool isBlock = cover.w > 0.5;
-  vRaise = sea <= 0.0 ? 0.0 : isBlock ? settledLift(position.xz) : settledHeight(position.xz);
+#ifdef SEA
+  // Snow drifts on ice as it does on land, and nothing lies on water.
+  bool holds = sea > 0.0 || uIce.x > 0.0;
+#else
+  bool holds = sea > 0.0;
+#endif
+  vRaise = !holds ? 0.0 : isBlock ? settledLift(position.xz) : settledHeight(position.xz);
   at.y += vRaise;
   // Blocks lie on the finer mesh too, so they never sink with the coarse one.
   // Near the eye, a finer body takes the place of each block. See near-stones.ts.
@@ -834,65 +840,70 @@ void main() {
   vec2 rises = settledSlope(vPosition.xz, foot);
   if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
 
-  vec3 color;
-  float walls = 0.0;
+  vec3 color = uPlain;
   Cover cover = Cover(1.0, 0.0, 0.0, 0.0);
-#ifdef SEA
-  // Stones on the ground shade the ground and not the water above them.
-  float openSea = open;
-#endif
   Skin skin;
   skin.film = skin.snow = skin.powder = skin.crust = 0.0;
   skin.lit = skin.lamp = skin.day = 1.0;
-  skin.foot = 1.0;
-  walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
-  float bare = 1.0 - walls;
-#ifdef SEA
-  bare *= smoothstep(0.0, 4.0, sea);
+  skin.foot = pixel;
+#if defined(SEA) && !defined(PAGE)
+  // Stones on the ground shade the ground and not the water above them.
+  float openSea = open;
+  // Ice that floats hides all of the land below it, so nobody has to work that land out.
+  bool floats = wet >= 1.0 && ice >= 1.0 && uSheet.y <= 0.0;
+#else
+  const bool floats = false;
 #endif
-  foot = widthOf(away, eye, n);
-  Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
-  // The wall of a young crater shows rock, and stones lie around it.
-  vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
-  vec4 lies = vCover;
+  if (!floats) {
+    float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
+    float bare = 1.0 - walls;
 #ifdef SEA
-  lies.y *= unburied(coast);
+    bare *= smoothstep(0.0, 4.0, sea);
 #endif
-  vec3 even = n;
-  if (block) cover.deep = 9.0;
-  else cover = coverAt(vPosition, planet, up, lies, thrown, walls, altitude, foot, n, open, land);
-  color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
-  if (!block) settle(settled, even, n, cover, land, color);
+    foot = widthOf(away, eye, n);
+    Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
+    // The wall of a young crater shows rock, and stones lie around it.
+    vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
+    vec4 lies = vCover;
 #ifdef SEA
-  float rinsed = washed(coast) * (1.0 - ice);
-  color = mix(color, uPlain * 0.92, rinsed * snowAt(color));
+    lies.y *= unburied(coast);
 #endif
-  vec3 smoothColor = color;
-  vec3 smoothNormal = n;
-  float smoothOpen = open;
-  skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, 0.0, color, n, open);
-  // What holds water is full of mud, so no rock looks out of a puddle.
-  cover.deep = mix(cover.deep, max(cover.deep, 3.0 * land.unsure), smoothstep(0.0, 0.5, skin.film));
-  // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
-  float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
+    vec3 even = n;
+    if (block) cover.deep = 9.0;
+    else cover = coverAt(vPosition, planet, up, lies, thrown, walls, altitude, foot, n, open, land);
+    color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+    if (!block) settle(settled, even, n, cover, land, color);
 #ifdef SEA
-  own = max(own, rinsed);
+    float rinsed = washed(coast) * (1.0 - ice);
+    color = mix(color, uPlain * 0.92, rinsed * snowAt(color));
 #endif
-  color = mix(color, smoothColor, own);
-  n = normalize(mix(n, smoothNormal, own));
-  open = mix(open, smoothOpen, own);
-  skin.film *= 1.0 - own;
-  skin.powder *= 1.0 - own;
-  skin.lit = mix(skin.lit, 1.0, own);
-  skin.lamp = mix(skin.lamp, 1.0, own);
+    vec3 smoothColor = color;
+    vec3 smoothNormal = n;
+    float smoothOpen = open;
+    skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, 0.0, color, n, open);
+    // What holds water is full of mud, so no rock looks out of a puddle.
+    cover.deep = mix(cover.deep, max(cover.deep, 3.0 * land.unsure), smoothstep(0.0, 0.5, skin.film));
+    // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
+    float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
 #ifdef SEA
-  if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
+    own = max(own, rinsed);
 #endif
-  color = coverColor(cover, land, planet, altitude, foot, color);
-  // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
-  if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
-  color = blackened(color, settled.dark);
-  skin.powder *= 1.0 - settled.dark;
+    color = mix(color, smoothColor, own);
+    n = normalize(mix(n, smoothNormal, own));
+    open = mix(open, smoothOpen, own);
+    skin.film *= 1.0 - own;
+    skin.powder *= 1.0 - own;
+    skin.lit = mix(skin.lit, 1.0, own);
+    skin.lamp = mix(skin.lamp, 1.0, own);
+#ifdef SEA
+    if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
+#endif
+    color = coverColor(cover, land, planet, altitude, foot, color);
+    // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
+    if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
+    color = blackened(color, settled.dark);
+    skin.powder *= 1.0 - settled.dark;
+  }
 
 #ifdef SEA
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
@@ -900,18 +911,31 @@ void main() {
   // Methane turns the ground to a dark mud, and what was dissolved in it stays behind as a pale crust.
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
-  float cracks = 0.0;
   float dust = 0.0;
+#ifndef PAGE
   if (ice * wet > 0.0) {
-    vec3 bent = n;
-    float lit;
-    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust, lit);
-    skin.lit = mix(skin.lit, lit, ice * wet);
-    n = normalize(mix(n, bent, ice * wet));
+    // It lies level, and has neither the hills of the land nor its skin. Only under the dust of an
+    // airless world do the two look alike.
+    float share = ice * wet;
+    float strange = share * (1.0 - uSheet.y);
+    vec3 bent = normalize(mix(n, up - vec3(rises.x, 0.0, rises.y), 1.0 - uSheet.y));
+    float openIce = mix(openSea, open, uSheet.y);
+    IceTop top = iceLook(vPosition, planet, landward, frozen, away, up, settled, rises, bent, openIce);
+    dust = top.dust;
+    n = normalize(mix(n, bent, share));
+    open = mix(open, openIce, share);
+    skin.lit = mix(skin.lit, top.lit, share);
+    skin.lamp = mix(skin.lamp, 1.0, strange);
+    skin.film *= 1.0 - strange;
+    skin.powder *= 1.0 - strange;
+    skin.crust *= 1.0 - strange;
+    skin.snow = mix(skin.snow, top.snow, strange);
+    skin.day = mix(skin.day, smoothstep(-0.02, 0.14, dot(n, uStarDirection)), strange);
     // What stays behind from the ice is finer than the dust of the land, and grayer.
     vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
-    color = mix(color, mix(mix(top, uSeaColor * 1.6, cracks), left, dust), wet);
+    color = mix(color, mix(mix(blackened(top.color, settled.dark), uSeaColor * 1.6, top.water), left, dust), wet);
   }
+#endif
 #endif
 
 #ifdef DRY
