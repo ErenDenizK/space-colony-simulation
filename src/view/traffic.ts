@@ -122,7 +122,7 @@ export interface Plan {
 }
 
 const isChild = (scale: number): boolean => scale < 0.985;
-const scaleAt = (ageYears: number): number =>
+export const scaleAt = (ageYears: number): number =>
   ageYears >= GROWN ? 1 : Math.min(0.98, CHILD_SCALE[0] + CHILD_SCALE[1] * ageYears);
 
 function lineOf(corners: readonly number[], height: HeightProbe): Line {
@@ -188,7 +188,7 @@ const turnTo = (from: number, to: number): number => {
 };
 
 /** What a walker does: a walk that fades into standing still as they slow down. */
-function gait(walkedMeters: number, pace: number): Movement {
+export function gait(walkedMeters: number, pace: number): Movement {
   const { walk } = objectModel('walker').joints!.motions;
   return {
     name: 'walk',

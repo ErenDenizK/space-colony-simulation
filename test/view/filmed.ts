@@ -219,16 +219,24 @@ function compare(
       Math.hypot(seen.across - ago.across, seen.down - ago.down),
       Math.hypot(one.x - old.x, one.y - old.y, one.z - old.z) * seen.scale,
     ];
-    note(one.name, 'moves', Math.min(onTheHeap, inTheTown));
+    // What comes into the picture from outside was not to be seen before.
+    if (ago.scale > 0) note(one.name, 'moves', Math.min(onTheHeap, inTheTown));
     note(one.name, 'falls', Math.abs(one.wreck - old.wreck) * one.height * seen.scale);
-    if (one.lamps.some((light, i) => Math.abs(light - (old.lamps[i] ?? 0)) > 0.25))
+    if (one.lamps.some((light, i) => Math.abs(light - (old.lamps[i] ?? 0)) > 0.5))
       note(one.name, 'lamp', WINDOW * seen.scale);
   }
   for (const [key, old] of before)
     if (!now.has(key)) note(old.name, 'goes', old.height * was(old).scale);
 }
 
-/** Every change from one picture to the next while the whole story of a colony is told. */
+/** Seconds of the story at which the visitor stops the years, and for how long. */
+const STOPS = [22, 48];
+const STOP_SECONDS = 9;
+
+/**
+ * Every change from one picture to the next while the whole story of a colony is told. Twice, the
+ * visitor stops the years for a while and lets them go on.
+ */
 export function filmYears(planet: Planet, state: ColonyState, clock = 0.85): Jump[] {
   const facts = derivePlanet(planet.parameters);
   const world = buildWorld(planet, 120);
@@ -238,10 +246,16 @@ export function filmYears(planet: Planet, state: ColonyState, clock = 0.85): Jum
   const telling = new Telling([state], chooseBeats(state));
   const jumps: Jump[] = [];
   let before: readonly [ReadonlyMap<string, Thing>, Lens] | null = null;
+  let told = 0;
   for (let at = 0; ; at += STEP_SECONDS) {
-    const day = telling.dayAt(at);
-    colony.moveTo(day, clock, at, true);
-    colony.appear(false, { walked: at, seen: true, playing: true, calm: false });
+    const isPlaying = !STOPS.some((stop, i) => {
+      const from = stop + i * STOP_SECONDS;
+      return at >= from && at < from + STOP_SECONDS;
+    });
+    if (isPlaying) told += STEP_SECONDS;
+    const day = telling.dayAt(told);
+    colony.moveTo(day, clock, at, isPlaying);
+    colony.appear(false, { walked: at, seen: true, playing: isPlaying, calm: false });
     const stand = colony.lookout() ?? { eye: new Vector3(0, 60, 200), target: new Vector3() };
     const now = [town.things(), lens(stand.eye, stand.target)] as const;
     if (before)

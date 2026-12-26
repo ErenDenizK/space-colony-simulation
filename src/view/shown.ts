@@ -25,9 +25,11 @@ import {
   isEvening,
   pennantAt,
   sittersOn,
+  type Pennant,
   type Sitter,
 } from './bench.ts';
-import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
+import { BenchVisit } from './bench-visit.ts';
+import { heapAt, heapGrowth, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
 import { NeglectRecord, leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
@@ -65,7 +67,7 @@ import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { TraceRecord } from './traces.ts';
-import { Traffic, type Outsider } from './traffic.ts';
+import { scaleAt, Traffic, type Outsider } from './traffic.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
 import { WarmthRecord } from './warmth.ts';
 import { drawnGround } from './drawn-ground.ts';
@@ -281,6 +283,9 @@ export class ShownColony {
   private rotors: Rotor[] = [];
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
+  private readonly visit = new BenchVisit();
+  /** Whether the next picture has nothing to do with the last one. */
+  private isNewPicture = true;
   /** Those who sit there just now, as last drawn. */
   private seated: Placement[] = [];
   /** Where the wind comes from, as an angle around y. */
@@ -598,6 +603,7 @@ export class ShownColony {
     this.day = day;
     this.clock = clock;
     let seconds = this.pace.moveTo(day, passed, playing);
+    if (seconds === null || (seconds === 0 && !playing)) this.isNewPicture = true;
     // Whoever moves only the hour sees what it changes at once.
     if (!playing && !this.isUnfolding) seconds = null;
     this.unfold(seconds);
@@ -928,10 +934,17 @@ export class ShownColony {
       new Map([...this.traffic.doorsAt(walked), ...turned(this.rotors, walked)]),
       shadows,
     );
-    this.outside = this.traffic.at(walked);
+    const { heap } = this;
+    this.visit.fit(this.watched.playing ? [] : this.sittersNow, walked, this.isNewPicture);
+    this.isNewPicture = false;
+    const onHeap = (x: number, z: number): number =>
+      lookout ? heightWithHeap(lookout, heap, x, z, this.ground) : this.floor(x, z);
+    this.outside = [
+      ...this.traffic.at(walked),
+      ...this.visit.walking(walked, this.seatOf, this.scaleOf, onHeap),
+    ];
     const moves =
-      this.eye &&
-      this.walkers.pose(this.outside, this.eye, walked, this.floor, anew && this.isExact);
+      this.eye && this.walkers.pose(this.outside, this.eye, walked, onHeap, anew && this.isExact);
     const moving = this.outside.map((one, row): Placement => {
       const motion = moves?.get(row);
       return motion ? { ...one, y: this.openAt(one), motion } : one;
@@ -945,7 +958,6 @@ export class ShownColony {
       moving.push({ ...thing, ...body, y: body ? this.openAt({ ...thing, y }) : y });
     }
     this.seated = [];
-    const { heap } = this;
     if (lookout && heap > 0.05) {
       const scenery = { structure: null, variant: 0 };
       moving.push({ ...scenery, ...heapAt(lookout, heap, this.ground), kind: 'spoil-heap' });
@@ -955,22 +967,34 @@ export class ShownColony {
     if (aloft || (lookout && heap > 0.05)) {
       const { facts } = this.place;
       const isDark = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
-      const isLit = this.sitters.length > 0 && !isDark;
+      const isLit = this.visit.seated.length > 0 && !isDark;
       const neglect = packNeglect(this.neglect.at(null, this.day));
-      const company = {
-        sitters: this.sittersNow.map(({ look }) => look),
-        pennant: pennantAt(facts.site, facts.gravity, walked),
-        wind: this.windward,
-      };
-      const bench = aloft
-        ? benchAloft(aloft, company)
-        : benchOn(lookout!, heap, this.ground, company);
+      const bench = this.benchWith(
+        this.visit.seated.map(({ look }) => look),
+        pennantAt(facts.site, facts.gravity, walked),
+      );
       this.seated = bench.filter(({ kind }) => kind === 'sitter');
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isLit, neglect });
     }
     this.town.setTraffic(moving, shadows);
   }
+
+  /** The bench where the visitor stands, with those who sit on it. */
+  private benchWith(sitters: readonly number[], pennant: Pennant = { variant: 1 }): Placement[] {
+    const { lookout, aloft } = this.plan;
+    const company = { sitters, pennant, wind: this.windward };
+    if (aloft) return benchAloft(aloft, company);
+    return lookout ? benchOn(lookout, this.heap, this.ground, company) : [];
+  }
+
+  /** Where somebody sits on the bench. Nobody walks to it on the deck of a platform. */
+  private readonly seatOf = (look: number): Placement | undefined =>
+    this.plan.aloft ? undefined : this.benchWith([look]).find(({ kind }) => kind === 'sitter');
+
+  /** How tall a person is on this day, against somebody who has grown up. */
+  private readonly scaleOf = (person: number): number =>
+    scaleAt((this.day - this.state.people[person]!.bornDay) / DAYS_PER_YEAR);
 
   /** What is left of the ship that brought everyone, on a world without land. */
   private ship(): Placement | null {
@@ -1011,7 +1035,7 @@ export class ShownColony {
       const asked = { kind: 'walker', person, errand, homeward } as const;
       things.push({ ...placeOf(walker), asked, size: box(walker) });
     }
-    const people = this.sittersNow.map(({ person }) => person);
+    const people = this.visit.seated.map(({ person }) => person);
     this.seated.forEach((sitter, i) => {
       // Whoever is pointed at is named first.
       const all = [people[i]!, ...people.filter((_, k) => k !== i)];
