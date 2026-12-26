@@ -840,8 +840,9 @@ void main() {
   light += shellLight(from, ray, t1, cosine) * kept;
 #ifndef CLOUD_DECK
   // Mist creeps over the ground. Below a town that floats, there is none.
-  // Where no map tells how high the ground is, a free eye takes it from what it sees there.
-  float foot = open || uFree.w <= 0.0 ? uFree.z : length(from + ray * reach) + uCenter.y;
+  // Where no map tells how high the ground is, a free eye takes it from what it sees there. But the
+  // ground before a far mountain does not lie as high as its slope, or all of the way would be mist.
+  float foot = open || uFree.w <= 0.0 ? uFree.z : min(uFree.z, length(from + ray * reach) + uCenter.y);
   throughLow(ray, t1, foot, cosine, light, kept);
 #endif
   light += shaftOfWindow(ray, t1);
