@@ -119,7 +119,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh. Where a planet has much water and stays below 230 K, the ground itself is ice | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
 | Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents or tides |
 | Surf, `src/view/shore.ts` | Speed by depth after Fenton and McKee 1990; height grows by Green's law, up to 0.8 of the depth (McCowan 1894 has 0.78 for a single wave); rise and run-up at the beach after Stockdon and others 2006 | Published forms, all from memory. Invented: sets of waves, how much gets behind a headland, the most that water may climb (1.7 m), and the shelf that makes the sea floor shallower near the land | Only the picture. Gravity sets the height of the waves at sea and their speed. When they break depends on their shape and not on it |
-| Frozen shores, `src/view/water.ts` | Heaps of ice from 0.25 to 2.3 m, higher with stronger wind and weaker gravity | **Invented** | Only the picture. Cracks open and close every 24 s, far faster than any tide |
+| Frozen shores, `src/view/sea.ts` and `water.ts` | Wind pushes the ice by air density × wind², in full from 60 kg/m/s² on. It lays drifts along itself, opens the cracks, and piles up slabs of ice. Heaps are 0.25 to 2.3 m high, and up to 1.3 m without air. There, ice goes off into space and leaves its dust behind | Water grows by 9% when it freezes (textbook value). All else is **invented** | Towns count on ice that climbs 2.2 m, also where no wind pushes it, so that they stand out against the plain. Cracks open and close every 24 s, far faster than any tide |
 
 ### Craters, in the picture only
 
@@ -169,8 +169,16 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | A stone in the wind | A tail in its lee that is 4.6 times half its width long, and a hollow before it a seventh of its height deep | Form from memory, numbers invented |
 | A stone without air | A low, hollow skirt, the same on all sides, up to 0.3 of its height. Its edges are ground down | Small impacts wear stones down evenly on the Moon, and what they lose lies around them, after [Ruesch and Wöhler 2021][fillets] (abstract). The height is invented |
 | Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
-| Depth of a way | Three times the depth of one step, at most 30 cm. Moving sand fills 60% of it | Invented |
-| Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
+| Depth of a way | Up to 3.5 times the depth of one step, at most 30 cm, and 12 cm where sand flies | Invented |
+| How trodden a way is | Walks / (walks + 13), counted since the wind last wiped out prints, over at most 30 days. Ten walks a day lead from a house to the square | Invented |
+| How heavy things sink | Four times as deep as a boot in loose ground, at most 13 cm for the bank at the foot. The thing itself goes down by 0.6 of that, and by no more than 6% of its height | Invented. That feet press harder than boots is estimated |
+| Rovers at a gate | One to three a day at halls and plants, so that their lines are deeper than prints | Invented |
+| Once nobody comes any more | Single prints go with the next wind. Half of a way is gone after 30 times the life of a print, at least 4 years, and a bowl before a step in a third of that | Invented |
+| Stones around the eye | Around a block, in patches where the wind has dug, and small ones around large ones. Between them lies none. A stone sits 0.12 to 0.3 of its size deep | Form from memory of deserts and beaches, numbers invented |
+| Pebbles | None is wider than a hand. They lie around blocks, in scoured ground, and in beds that water has left on slopes, sunk by a third to two thirds | Same |
+| Ripples | In pockets of loose sand, 10 to 15 times as long as high. Between the pockets the ground is flat | On Earth it is [15 to 20 times][ripple-index] (search excerpt, not opened). Ours are a little higher, or nobody would see them. The pockets are invented |
+| Thin snow | It fills hollows up to one level. The troughs of the ripples fill first | Theoretical form, depth of the hollows invented |
+| Foot of the soil heap | 0.15 of its height where the steep part ends, and it runs out over about half of that height | Form of old slopes from memory, numbers invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
 | Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
@@ -635,6 +643,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [drift-size]: https://doi.org/10.1016/j.coastaleng.2021.103866
 [drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
 [trails]: https://doi.org/10.1038/40353
+[ripple-index]: https://personal.math.ubc.ca/~njb/Research/ripples.pdf
 [repose]: https://en.wikipedia.org/wiki/Angle_of_repose
 [fillets]: https://arxiv.org/abs/2109.00052
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/

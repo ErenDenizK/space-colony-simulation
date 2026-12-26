@@ -11,7 +11,7 @@
 import { clamp } from '../core/math.ts';
 import { WORKPLACES } from './errands.ts';
 import type { WornPath } from './paths.ts';
-import { objectModel } from './objects/catalog.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
 import { doorOf } from './settling.ts';
@@ -25,6 +25,10 @@ export interface Way {
   used: number;
   /** Half the width that one of them needs, in meters. Rovers need more than feet. */
   half: number;
+  /** How many rovers a day drive there to load and unload. */
+  loads: number;
+  /** Direction in which they come out of the gate at its first end, as an angle around y. */
+  gate: number | null;
 }
 
 /** A straight piece of a way, as the map draws it. */
@@ -33,8 +37,8 @@ export interface Stretch {
   to: readonly [number, number];
   /** Half the width of the pressed ground, in meters. */
   half: number;
-  /** How firmly it is pressed, from 0 to 1. */
-  pressed: number;
+  /** How many people walk there, against everybody of one house on the way to the square. */
+  load: number;
 }
 
 const CELL = 3;
@@ -43,6 +47,33 @@ const SIZE = HALF * 2 + 1;
 /** Trodden ground is this much easier to walk on than open ground. */
 const TRODDEN = 0.55;
 const BLOCKED = 60;
+
+/** How many people walk to a thing itself, against everybody of one house on the way to the square. */
+const CALLS: Partial<Record<ObjectKind, number>> = {
+  house: 1,
+  greenhouse: 0.5,
+  stone: 0.2,
+  mast: 0.08,
+  'wind-turbine': 0.08,
+  'high-kite': 0.1,
+  'solar-field': 0.12,
+  'battery-bank': 0.15,
+  'heat-well': 0.2,
+};
+const OFTEN = 0.4;
+/** Rovers a day that bring goods to the gate of a hall and take others away. */
+const LOADS: Partial<Record<ObjectKind, number>> = {
+  workshop: 3,
+  foundry: 3,
+  'electronics-works': 1.5,
+  'staffed-electronics-works': 1.5,
+  'water-plant': 1,
+  'oxygen-plant': 1,
+  // What rovers brought there once, and what is mended now and then.
+  house: 0.03,
+};
+/** How far whoever mends a mast goes from the nearest way at most, in meters. */
+const MAST_METERS = 90;
 
 /**
  * How much the ways of one trade are used against the way to the square, and how far people make a
@@ -111,9 +142,34 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     ]);
     const door = doorOf(placements[placement]!);
     if (door && placements[placement]!.kind === 'house') line[0] = [door.x, door.z];
-    ways.push({ ends: [placement], points: line, used: 1, half: width > 2 ? TRACK : 0.3 });
+    const { kind } = placements[placement]!;
+    const isTrack = width > 2;
+    ways.push({
+      ends: [placement],
+      points: line,
+      used: CALLS[kind] ?? OFTEN,
+      half: isTrack ? TRACK : 0.3,
+      loads: isTrack ? 2 : (LOADS[kind] ?? 0),
+      gate: LOADS[kind] ? (door?.heading ?? null) : null,
+    });
     tread(line);
   }
+  // Nobody lives at a mast, but somebody climbs it now and then, and always goes there the same way.
+  const corners = ways.flatMap(({ points }) => points);
+  placements.forEach((p, row) => {
+    if (p.kind !== 'mast' || corners.length === 0) return;
+    const away = ([x, z]: readonly [number, number]): number => Math.hypot(x - p.x, z - p.z);
+    const nearest = corners.reduce((best, corner) => (away(corner) < away(best) ? corner : best));
+    if (away(nearest) > MAST_METERS || away(nearest) < 2) return;
+    ways.push({
+      ends: [row],
+      points: [[p.x, p.z], nearest],
+      used: CALLS.mast!,
+      half: 0.3,
+      loads: 0,
+      gate: null,
+    });
+  });
 
   const field: Field = {
     from: new Int32Array(cost.length),
@@ -141,7 +197,7 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
       line.push(placeOf(cell));
     line.push(offs[other]!);
     const points = smooth(line);
-    ways.push({ ends: [home, other], points, used, half: 0.3 });
+    ways.push({ ends: [home, other], points, used, half: 0.3, loads: 0, gate: null });
     tread(points);
   };
 
@@ -447,7 +503,7 @@ export function stretchesOf(ways: readonly Way[], grown: (row: number) => number
     from,
     to,
     half: Math.min(half + 0.09 * Math.sqrt(load), Math.max(half, 1.25)),
-    pressed: 1 - 0.42 * Math.exp(-load / 1.4),
+    load,
   }));
 }
 

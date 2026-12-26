@@ -4,14 +4,42 @@ Several sessions work on this project at the same time, each on its own machine.
 
 If a session breaks off, somebody else continues from three things: this page, the branch, and the handover page of that session.
 
+## Where this is going
+
+On 26 December, Eren looked at the page and decided. His words, passed on by the planning session:
+
+- "Bu bir oyun mantığıyla çalışacak bir simülasyon." It is a simulation that works like a game: the visitor moves the camera, looks into things, steps in, sometimes decides, and analyzes. What stays: a colony grows by itself, computation decides how it ends, and nobody can touch the shared colony. Control is what becomes game-like, not the picture.
+- **A free camera** from the star system down to a small window. Today's way down stays as a film mode.
+- "Mac'de 60 kare istiyorum." Sixty pictures a second on a MacBook.
+- "Kesilen prosesler olmamalı." Nothing that grows, is built, or is born may pop into the picture.
+- Stepping in: the visitor changes something while looking at it, and then sees what came of it and why.
+- "Ses yapalım." Sound, made from the numbers of the world.
+
+The order, also his: first the mode of today, in which one watches, steps in, tries things out, and reads what came of it. The system behind it, the picture, the movement, and the use of it have to be at their best. Then speed is brought to its goal. A mode in which the visitor decides for the colony comes later. Nobody builds it now, and nobody builds anything that stands in its way.
+
+The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." The frames named in [the choice of the look](../look/choice.md) are the floor, not the goal. Nine of ten views drawn by lot, from any height, direction, hour, and world, have to reach it. Somebody who did not build it judges.
+
+`docs/brief.md` does not say this yet. See [For Eren](#for-eren).
+
 ## Sessions
 
 | Session | Branch | Owns | Now |
 |---|---|---|---|
-| Lead | `claude/clever-keller-fah63r` | Everything that is not listed below, all merging, the rules in `src/core/`, the picture in `src/view/` | Merges, transitions of the ground, towns at sea and above the clouds, windows of far homes, clouds |
-| Objects | `claude/youthful-sagan-fspb3n` | `objects/` | Homes, bodies, and things of this world |
+| Lead | `claude/clever-keller-fah63r` | Everything that is not listed below, all merging, the rules in `src/core/`, the picture in `src/view/` | Sixty pictures a second, land and sea that cost little, processes without cuts, ways to step in |
+| Objects | `claude/youthful-sagan-fspb3n` | `objects/` | Stages of building, roofs and backs for a free camera, things for towns at sea |
 | Interface | `claude/interface` | `src/app/` and `index.html` | A new interface beside the old one |
-| Eyes | `claude/eyes` | `src/view/eyes/`, `tools/sweep.ts` and its results | Seeing heat, supplies, and what lies underground; long runs of numbers |
+| Eyes | `claude/eyes` | `src/view/camera/`, `src/view/eyes/`, `tools/sweep.ts` and its results | The free camera. Then ways of seeing |
+
+## Measure on the Mac
+
+There is no graphics card where the lead works. Whoever has the MacBook measures from this list and sends the numbers to the lead. Newest first.
+
+| Commit | What to do | What should be seen |
+|---|---|---|
+| Next push after `6a58b62` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
+| The same | `npm run measure -- --passes --only from-the-hill` | What each pass takes. Also: which number of triangles stands behind "scene:"? Here it is 1.7 million from the hill, and an older table said 6.6 |
+| `6a58b62` | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
+| The same | `npm run measure -- --only mars` | The first number to compare with. The meshes are new, and ways, heaps, and clouds have been added |
 
 ## How sessions work together
 
@@ -30,6 +58,14 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- `docs/plan.md` and the states in `docs/opportunities.md` lag behind the code. `docs/model.md`, `docs/architecture.md`, and `docs/decisions/` are up to date.
-- The numbers of decisions 0001 to 0034 are taken. The interface uses 0040 to 0049, the eyes use 0050 to 0059, so that two sessions never take the same one.
-- There is no closing hour. Work goes on as long as it makes the result better.
+- The numbers of decisions 0001 to 0039 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
+- **26 December, in UTC.** Until 03:15, full speed. From 03:15 on, nothing long begins. At 03:40 the side sessions have pushed a state that works and have stopped. The lead merges, writes down here what remains, and has stopped by 03:55. After that nobody works until Eren writes. The limit may run out earlier, so everybody commits and pushes each finished part at once, and holds nothing back for more than 20 minutes.
+
+## For Eren
+
+Only Eren decides these. Nobody changes them before that.
+
+- **The brief.** It does not yet say that this is a simulation game. Proposal, as a new paragraph after the first one: "It works like a game. The visitor moves freely between the star system and a single window, looks into anything, steps in, and sees what came of it. The colony still lives by itself, and computation decides how it ends. Nobody can change the shared colony."
+- **`CONTRIBUTING.md`** says that branches start from `main`. Proposal: "from `main`, or from the branch that `docs/working/board.md` names".
+- **`CLAUDE.md`** could name this page among the ones to read first.
+- **The shared colony:** on which day it begins, and whether the bare address opens it.
