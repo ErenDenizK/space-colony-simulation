@@ -186,9 +186,9 @@ void main() {
     vec2 makeup = makeupAt(planet);
     // The town digs its ice where it stands, whatever the mean of that latitude is.
     makeup.x = mix(max(makeup.x, uTownMakeup.x), makeup.x, smoothstep(1500.0, 9000.0, length(vPosition.xz)));
-    // Sand that the wind still moves is not glued by ice, but the cracks between plates are full of it.
+    // Sand that the wind still moves covers some of the ice, but the cracks between plates are full of it.
     float seam = vGround.g * uSeam.a;
-    makeup.x = mix(makeup.x * (1.0 - 0.8 * vGround.g * (1.0 - uSeam.a)), max(makeup.x, 0.8), clamp(seam * 1.4, 0.0, 1.0));
+    makeup.x = mix(makeup.x * (1.0 - 0.45 * vGround.g * (1.0 - uSeam.a)), max(makeup.x, 0.8), clamp(seam * 1.4, 0.0, 1.0));
 
     vec4 fields = fieldsAt(planet, turned(aside), foot);
     vec2 broad = fields.xy;
@@ -212,8 +212,8 @@ void main() {
     float rest = max(1.0 - rock - frost, 0.0);
 
     // Ice in the ground shows where the dust is thin. Elsewhere the dust only takes on a breath of it.
-    float bareIce = smoothstep(0.14, 0.92, 0.38 + 0.8 * swept + 0.95 * broad.y + 0.8 * calm * fine.y);
-    float ice = makeup.x * mix(0.16, 0.85, bareIce);
+    float bareIce = smoothstep(0.14, 0.92, 0.43 + 0.8 * swept + 0.95 * broad.y + 0.8 * calm * fine.y);
+    float ice = makeup.x * mix(0.25, 0.85, bareIce);
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
     float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * mix(0.75, 1.0, calm) * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
@@ -255,7 +255,7 @@ void main() {
   float facing = max(dot(n, uStarDirection), 0.0);
   float sun = dayTime > 0.0 && facing > 0.0 ? facing * (dayTime > 0.3 ? craters.lit : 1.0) * starShadow(vPosition, n) : 0.0;
   // A photograph is exposed for the light that there is, so a low star is not a weak one.
-  sun *= 1.0 / mix(0.45, 1.0, smoothstep(0.05, 0.6, sine));
+  sun /= max(0.33, pow(max(sine, 0.0), 0.8));
   // Maps are photographed under a low star, because a high one leaves no relief. So where it stands
   // high, the land is shaded a little as if its light came lower from the same side.
   float shaped = max(dot(n, normalize(aside + up * 0.5)), 0.0) / 0.447;
@@ -264,7 +264,7 @@ void main() {
   sun *= raised;
   vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.18, 0.187, 0.2) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
   float side = max(dot(n, moon), 0.0);
-  vec3 byNight = vec3(0.96, 0.99, 1.04) * (0.14 * sky + 0.78 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+  vec3 byNight = vec3(0.96, 0.99, 1.04) * (0.2 * sky + 1.15 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   vec3 light = mix(byNight, byDay, dayTime);
   color *= light;
   if (shine > 0.0) {
