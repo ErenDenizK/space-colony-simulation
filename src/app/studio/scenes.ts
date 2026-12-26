@@ -24,7 +24,11 @@ export type Step =
   /** Clicks on the bare land between the houses. */
   | { land: true }
   /** Clicks on the largest thing of a kind that is in the picture, wherever that is. */
-  | { pick: 'house' | 'machine' | 'person' | 'stone' | 'sky' }
+  | { pick: 'house' | 'machine' | 'person' | 'stone' | 'sky'; twice?: true }
+  /** Pulls the picture from one place to another, as shares of its width and height. */
+  | { drag: [fromX: number, fromY: number, toX: number, toY: number]; button?: 'right' }
+  /** Turns the wheel of the mouse in the middle of the picture. Up comes nearer. */
+  | { wheel: number }
   /** Puts the eye on a place of the way: 0 in orbit, 'rest' on the hill, 1 at the window. */
   | { stand: number | 'rest' }
   | { year: number };
@@ -37,6 +41,10 @@ export interface Scene {
   readonly steps: readonly Step[];
   /** The scene whose photograph lies behind this one, where it is not its own. */
   readonly backdrop?: string;
+  /** Whether somebody comes for the first time, and is told that the eye is theirs. */
+  readonly isFirstVisit?: boolean;
+  /** Whether the visitor has asked the system for less motion. */
+  readonly isCalm?: boolean;
   /** The way of seeing that its photograph needs. */
   readonly sight?: 'heat';
   /** Frames that are taken after the steps, and what is done while they are, each at its frame. */
@@ -232,8 +240,149 @@ const DOINGS: readonly Place[] = [
   },
 ];
 
+/** The eye in the hand of a visitor. The photograph stays where it is, so only the pieces count. */
+const TURN: Step = { drag: [0.5, 0.4, 0.68, 0.4], button: 'right' };
+const EYES: readonly Place[] = [
+  {
+    name: 'eye-turned',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, TURN, { wait: 1500 }],
+  },
+  {
+    name: 'eye-astray',
+    query: town('trappist-1e', 2, 40),
+    backdrop: 'trappist-day',
+    steps: [
+      ...ON_THE_HILL,
+      { wheel: 900 },
+      { wait: 1200 },
+      { drag: [0.9, 0.5, 0.1, 0.5] },
+      { drag: [0.9, 0.5, 0.1, 0.5] },
+      { wait: 1500 },
+    ],
+  },
+  {
+    name: 'eye-along',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { pick: 'person', twice: true }, { wait: 4000 }],
+  },
+  {
+    name: 'eye-first',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    isFirstVisit: true,
+    steps: [...ON_THE_HILL, { wait: 2500 }],
+  },
+  {
+    name: 'eye-first-bright',
+    query: town('venus', 4, 16),
+    backdrop: 'venus-over',
+    isFirstVisit: true,
+    steps: [...ON_THE_HILL, { wait: 2500 }, { drag: [0.5, 0.5, 0.45, 0.5] }, { wait: 1500 }],
+  },
+];
+
 /** The transitions, frame by frame. */
 const FILMS: readonly Place[] = [
+  {
+    name: 'film-eye',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Turns the eye, lets it turn back, goes far away, and changes the mind on the way.
+      acts: [
+        { at: 1, step: TURN },
+        { at: 16, step: { click: '.north' } },
+        { at: 44, step: { click: '[data-scale="system"]' } },
+        { at: 50, step: { press: 'h' } },
+      ],
+      frames: 64,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-first',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    isFirstVisit: true,
+    steps: [{ stand: 'rest' }, { wait: 1000 }],
+    film: {
+      acts: [
+        { at: 26, step: { drag: [0.5, 0.5, 0.45, 0.5] } },
+        { at: 54, step: TURN },
+        { at: 82, step: { wheel: -120 } },
+      ],
+      frames: 96,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-readings',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // One reading, another one before the first has settled, all of them, and back.
+      acts: [
+        { at: 1, step: { click: '[data-reading] >> nth=0' } },
+        { at: 9, step: { click: '[data-reading] >> nth=1' } },
+        { at: 22, step: { click: '[data-open="readings"]' } },
+        { at: 38, step: { click: '[data-open="readings"]' } },
+      ],
+      frames: 48,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-world',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      acts: [
+        { at: 1, step: { click: '[data-open="world"]' } },
+        { at: 16, step: { click: '[data-open="world"]' } },
+        { at: 28, step: { click: '[data-open="story"]' } },
+        { at: 44, step: { click: '[data-open="story"]' } },
+      ],
+      frames: 56,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-hasty',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Closes each time a little later on the way, and clicks three times in a row.
+      acts: [1, 5, 14, 22, 32, 34, 36].map((at) => ({
+        at,
+        step: { click: '[data-open="readings"]' },
+      })),
+      frames: 50,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-calm',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    isCalm: true,
+    steps: ON_THE_HILL,
+    film: {
+      acts: [
+        { at: 1, step: { click: '[data-open="hands"]' } },
+        { at: 8, step: { click: '[data-open="eyes"]' } },
+        { at: 15, step: { press: 'Escape' } },
+      ],
+      frames: 22,
+      every: 34,
+    },
+  },
   {
     name: 'film-pick',
     query: YOUNG,
@@ -388,7 +537,7 @@ const withSize =
   });
 
 export const SCENES: readonly Scene[] = [
-  ...[...PLACES, ...DOINGS, ...FILMS].map(withSize('desktop')),
+  ...[...PLACES, ...DOINGS, ...EYES, ...FILMS].map(withSize('desktop')),
   ...[...PLACES, ...DOINGS, ...FILMS].map(withSize('phone')),
   ...[...PLACES, ...DOINGS]
     .filter(({ name }) => ['mars-new', 'mars-young', 'pick-house', 'open-world'].includes(name))

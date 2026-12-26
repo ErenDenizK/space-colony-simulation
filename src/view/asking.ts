@@ -69,12 +69,13 @@ export function askAt(
     .normalize();
   let wall: { asked: Asked; away: number } | null = null;
   for (const thing of things) {
-    if (thing.asked.kind !== 'structure') continue;
+    if (thing.asked.kind !== 'structure' || !passesNear(ray, from, thing)) continue;
     const away = awayAlong(ray, from, thing);
     if (away === null || away >= (wall?.away ?? Infinity)) continue;
-    if (isBehindHill(ray.clone().multiplyScalar(away).add(from))) continue;
     wall = { asked: thing.asked, away };
   }
+  // A hill before the nearest wall hides all others on this line as well.
+  if (wall && isBehindHill(ray.clone().multiplyScalar(wall.away).add(from))) wall = null;
   const hidden = (wall?.away ?? Infinity) + HIDES;
   let best: { asked: Asked; miss: number } | null = null;
   const point = new Vector2(pointer.x, pointer.y);
@@ -100,6 +101,19 @@ export function askAt(
 /** Meters that one pixel covers, one meter in front of the eye. */
 const pixelsToMeters = (camera: PerspectiveCamera, { height }: Pointer): number =>
   (2 * Math.tan((camera.fov * Math.PI) / 360)) / height;
+
+/**
+ * Whether a ray may meet a box at all. A large town has thousands of them, and this answers for
+ * nearly all without turning anything.
+ */
+function passesNear(ray: Vector3, from: Vector3, { x, y, z, size }: Answering): boolean {
+  const dx = x - from.x;
+  const dy = y + size[1] / 2 - from.y;
+  const dz = z - from.z;
+  const along = dx * ray.x + dy * ray.y + dz * ray.z;
+  const reach = (size[0] + size[1] + size[2]) / 2;
+  return dx * dx + dy * dy + dz * dz - along * along <= reach * reach;
+}
 
 /** Meters along a ray to a box, or null if it misses. */
 function awayAlong(ray: Vector3, from: Vector3, box: Answering): number | null {

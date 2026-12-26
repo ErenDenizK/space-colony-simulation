@@ -110,7 +110,17 @@
   top: 0;
   /* Unlike `hidden`, this cannot be scrolled by a key that gets the keyboard beyond the edge. */
   overflow: clip;
-  will-change: transform, width, height;
+  /* What changes in one piece of glass is laid out there alone, and not in the whole page. */
+  contain: layout paint style;
+  will-change: transform;
+}
+
+/* A closed pane costs nothing: no blur, and no layer of its own. */
+.pane.away {
+  visibility: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  will-change: auto;
 }
 
 .pane:not(.open) {

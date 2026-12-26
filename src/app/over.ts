@@ -52,7 +52,7 @@ export class Over {
   /** Shows the border while two futures are told, with the name of the second one. */
   showActions(): void {
     const { other } = this.visit;
-    this.border.hidden = other === null;
+    if (this.border.hidden !== (other === null)) this.border.hidden = other === null;
     if (other && this.now.textContent !== other.question.label)
       this.now.textContent = other.question.label;
   }

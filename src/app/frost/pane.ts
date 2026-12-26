@@ -37,6 +37,17 @@ export interface Place extends Hold {
 
 /** How new words come up while the old ones fade. */
 const ARRIVING: Feel = { seconds: 0.3, damping: 1 };
+/** How the glass itself comes and goes, and how it goes when another pane takes its place. */
+const SHOWING: Feel = { seconds: 0.2, damping: 1 };
+const HIDING: Feel = { seconds: 0.24, damping: 1 };
+const YIELDING: Feel = { seconds: 0.1, damping: 1 };
+/**
+ * Words are seen whole while the glass lacks no more than their margin, in pixels. They come up over
+ * the last part of its way, and fade over the first part of the way back, as shares of its size.
+ */
+const MARGIN = 4;
+const LAST_PART = { width: 0.14, height: 0.2 };
+const FIRST_PART = { width: 0.3, height: 0.3 };
 
 export class Pane {
   readonly node: HTMLElement;
@@ -55,6 +66,10 @@ export class Pane {
   private readonly watch: ResizeObserver;
   private size = { width: 0, height: 0 };
   isOpen = false;
+  /** Whether it has been called since the last picture. */
+  isNew = false;
+  /** Whether it is so far gone that nobody sees it. Then the browser has nothing to blur. */
+  private isAway = false;
   /** Whether it is on its way between its origin and its full size. */
   private grows = false;
   /** With less motion, it is where it should be at once, and only fades. */
@@ -72,15 +87,14 @@ export class Pane {
   fill(content: HTMLElement): void {
     if (content === this.content) return;
     const old = this.content;
+    // The glass may have to grow for the new words as well.
+    if (old && this.isOpen) this.grows = true;
     if (old) {
       this.watch.unobserve(old);
       old.inert = true;
-      const fade = new Fade(old, true);
-      fade.go(() => {
-        old.remove();
-        this.leaving.delete(old);
-      });
-      this.leaving.set(old, fade);
+      // With less motion the glass has its new size at once, which may be too small for old words.
+      if (this.calm) old.remove();
+      else this.leaving.set(old, this.fadeOut(old));
     }
     // What was on its way out can be called back.
     this.leaving.delete(content);
@@ -97,6 +111,15 @@ export class Pane {
     this.drawWords();
   }
 
+  private fadeOut(old: HTMLElement): Fade {
+    const fade = new Fade(old, true);
+    fade.go(() => {
+      old.remove();
+      this.leaving.delete(old);
+    });
+    return fade;
+  }
+
   /**
    * Takes the size of its words. It finds out by itself when they have changed, but whoever changes
    * them can say so, and then not even one picture passes in between.
@@ -105,8 +128,10 @@ export class Pane {
     if (!this.content) return;
     const { offsetWidth: width, offsetHeight: height } = this.content;
     if (width === this.size.width && height === this.size.height) return;
+    // Glass that draws back has nothing to show, so it does not linger.
+    const shrinks = width <= this.size.width && height <= this.size.height;
     this.size = { width, height };
-    if (this.isOpen) this.aim(OPENING);
+    if (this.isOpen) this.aim(shrinks ? CLOSING : OPENING);
   }
 
   /**
@@ -136,12 +161,13 @@ export class Pane {
       this.height.jump(height);
       this.grows = true;
     }
+    this.isNew = !this.isOpen;
     this.isOpen = true;
     this.node.inert = false;
     this.node.classList.add('open');
     this.measure();
     this.aim(OPENING);
-    this.shown.aim(1, { seconds: 0.2, damping: 1 });
+    this.shown.aim(1, SHOWING);
   }
 
   /** Goes back to where it came from, or to where that is now. */
@@ -149,15 +175,21 @@ export class Pane {
     if (!this.isOpen) return;
     this.origin = origin;
     this.isOpen = false;
-    this.grows = true;
     this.node.inert = true;
     this.node.classList.remove('open');
+    this.shown.aim(0, HIDING);
+    if (this.calm) return;
+    this.grows = true;
     const { x, y, width = 0, height = 0 } = origin;
     this.x.aim(x, CLOSING);
     this.y.aim(y, CLOSING);
     this.width.aim(width, CLOSING);
     this.height.aim(height, CLOSING);
-    this.shown.aim(0, { seconds: 0.24, damping: 1 });
+  }
+
+  /** Makes room for another pane, so that two of them never darken the same land for long. */
+  yield(): void {
+    if (!this.isOpen && !this.isAway) this.shown.aim(0, YIELDING);
   }
 
   /** Fades in its place, because what it told is over and no key called it. */
@@ -223,13 +255,17 @@ export class Pane {
     this.height.aim(this.size.height, feel);
     if (!this.calm) return;
     for (const spring of [this.x, this.y, this.width, this.height]) spring.jump(spring.goal);
+    // Springs that rest draw nothing by themselves.
+    this.draw();
   }
 
   /** Lets time pass. Returns whether it still moves, so that the picture behind it is drawn. */
   advance(seconds: number): boolean {
-    const moved = [this.x, this.y, this.width, this.height]
-      .map((spring) => spring.advance(seconds, 0.2))
-      .includes(true);
+    this.isNew = false;
+    const box = [this.x, this.y, this.width, this.height];
+    // Nobody sees the rest of the way of a pane that is gone.
+    if (this.isAway && !this.isOpen) for (const spring of box) spring.jump(spring.goal);
+    const moved = box.map((spring) => spring.advance(seconds, 0.2)).includes(true);
     const faded = [this.shown, this.arrived]
       .map((spring) => spring.advance(seconds, 0.004))
       .includes(true);
@@ -243,19 +279,19 @@ export class Pane {
    * gone before the glass is small. So nobody ever sees half a word at an edge.
    */
   private drawWords(): void {
-    const { content, size, arrived } = this;
+    const { content, size, arrived, width, height } = this;
     if (!content) return;
-    const share = this.grows
-      ? Math.min(
-          1,
-          this.width.value / Math.max(1, size.width),
-          this.height.value / Math.max(1, size.height),
-        )
+    const lacksWidth = size.width - width.value;
+    const lacksHeight = size.height - height.value;
+    if (this.isOpen && lacksWidth < MARGIN && lacksHeight < MARGIN) this.grows = false;
+    const part = this.isOpen ? LAST_PART : FIRST_PART;
+    const fits = this.grows
+      ? seen(lacksWidth, part.width * size.width) * seen(lacksHeight, part.height * size.height)
       : 1;
-    if (this.isOpen && share >= 0.98) this.grows = false;
     const { style } = content;
-    style.opacity = (smoothstep(0.66, 0.98, share) * smoothstep(0.3, 1, arrived.value)).toFixed(3);
-    style.transform = arrived.rests ? '' : `translateY(${((1 - arrived.value) * 4).toFixed(1)}px)`;
+    style.opacity = (fits * smoothstep(0.3, 1, arrived.value)).toFixed(3);
+    style.transform =
+      arrived.rests || this.calm ? '' : `translateY(${((1 - arrived.value) * 4).toFixed(1)}px)`;
   }
 
   private draw(): void {
@@ -263,7 +299,8 @@ export class Pane {
     const shown = Math.min(1, Math.max(0, this.shown.value));
     const width = Math.max(0, this.width.value);
     const height = Math.max(0, this.height.value);
-    style.visibility = shown <= 0.004 ? 'hidden' : 'visible';
+    const isAway = shown <= 0.004;
+    if (isAway !== this.isAway) this.node.classList.toggle('away', (this.isAway = isAway));
     style.opacity = String(shown);
     style.width = `${width.toFixed(1)}px`;
     style.height = `${height.toFixed(1)}px`;
@@ -276,3 +313,6 @@ export class Pane {
     style.transform = `translate(${left.toFixed(digits)}px, ${top.toFixed(digits)}px)`;
   }
 }
+
+/** How much of its words a glass shows that lacks some pixels of its size, from 0 to 1. */
+const seen = (lacks: number, over: number): number => 1 - smoothstep(MARGIN, MARGIN + over, lacks);

@@ -9,8 +9,8 @@ import { Spring, type Feel } from './spring.ts';
 /** Words come a little after the glass that carries them, and are gone before it is. */
 const COMING: Feel = { seconds: 0.3, damping: 1 };
 const GOING: Feel = { seconds: 0.15, damping: 1 };
-/** What a fade waits for its glass if nobody asks for more, as a share of its way. */
-const LATE = 0.3;
+/** What a fade waits for its glass if nobody asks for less, as a share of its way. */
+const LATE = 0.72;
 
 export class Fade {
   private readonly node: HTMLElement;

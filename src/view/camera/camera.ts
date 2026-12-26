@@ -174,6 +174,11 @@ export class ViewCamera {
     return this.free;
   }
 
+  /** Whether the eye flies to something that it has been sent to. */
+  get isFlying(): boolean {
+    return this.flying !== null;
+  }
+
   /** Whether the eye is on its way back to the film. */
   get isReturning(): boolean {
     return this.returning;
@@ -200,16 +205,23 @@ export class ViewCamera {
               : size < 5 * radius
                 ? 'planet'
                 : 'system';
-    const eye = world ? this.eye(this.aspect) : null;
-    const height = eye && world ? eye.position.distanceTo(world.center) - this.floor : 0;
+    const heightNow = (): number => this.height;
     return {
       scale,
-      height,
+      // Finding it looks at every wall, and most of those who ask for every picture do not need it.
+      get height() {
+        return heightNow();
+      },
       size,
       heading: headingOf(orbit),
       followed: this.followed,
       focus: this.focus,
     };
+  }
+
+  private get height(): number {
+    const { world } = this;
+    return world ? this.eye(this.aspect).position.distanceTo(world.center) - this.floor : 0;
   }
 
   /** The place on the ground that the eye looks at, or null while it belongs to the film. */

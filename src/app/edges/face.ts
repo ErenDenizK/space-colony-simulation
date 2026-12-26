@@ -13,7 +13,8 @@
  * - `dock.ts`, lower middle: before a landing the worlds and the landing, later three tools.
  *   Without it a visitor only watches. Every mode says here what it is and how to leave it.
  * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
- *   the system. The way home went into the sign of the town.
+ *   the system. The way home went into the sign of the town. A needle joins it once somebody has
+ *   turned the eye, and `first-steps.ts` tells a first visitor that the eye is theirs.
  * - `news.ts`, upper right: what has just happened. Without it a death would be a smaller number
  *   and nothing else. Once it is read, only the sign of the story is left.
  *
@@ -226,15 +227,16 @@ export class Edges extends PlayFace {
   // Every picture
 
   protected place(now: number): void {
-    const seconds = this.room.advance(now);
+    const seconds = this.room.secondsTo(now);
+    // It reads sizes, and the room writes them. In this order nothing is laid out twice.
+    this.beside.place(seconds);
+    this.distance.advance(now, seconds);
     this.state.advance(seconds);
     this.readings.advance(seconds);
     this.time.advance(now, seconds);
-    this.beside.place(seconds);
     this.dock.advance(seconds);
     this.world.advance(seconds);
-    this.distance.look();
-    this.distance.advance(seconds);
+    this.room.advance(seconds);
     this.pointing.advance(now);
     this.tip.advance(now);
     const { visit, play } = this;
@@ -272,6 +274,7 @@ export class Edges extends PlayFace {
       if (this.visit.run) this.time.go(Number(key) - 1);
     } else if (key === 'c' || key === 'C') this.time.film.toggle();
     else if (key === 'h' || key === 'H') this.distance.goHome();
+    else if (key === 'n' || key === 'N') this.distance.turnNorth();
   }
 
   /** Lets go of one thing at a time, the lightest first. */

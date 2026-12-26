@@ -44,6 +44,38 @@ The measure: somebody who knows nothing sees one still picture and thinks that t
 10. **Everything works while the years stand still.** Looking at a thing stops them, and letting go lets them pass on. After a deed they pass by themselves, so that it can be seen what comes of it.
 11. **It costs next to nothing.** The aim is 60 pictures a second on an ordinary laptop. Glass stays small in area, and nothing is computed while nothing changes. `?glass=off` draws the same pieces without looking through them, to measure the difference.
 
+## What moves how fast, and why
+
+| What | Seconds | Why |
+|---|---|---|
+| Glass that opens or grows (`OPENING`) | 0.42 | It passes its goal by a breath, so that it feels alive |
+| Glass that closes or draws back (`CLOSING`) | 0.28 | It has nothing more to show, so it goes straight and does not linger |
+| Words in glass that opens | The last 14% of its width | Nobody sees half a word at an edge. They go within the first 30% of the way back |
+| Words that replace others | 0.3 | The old ones are gone in 0.15, so two texts are never read at once |
+| A pane that another one replaces (`yield`) | 0.1 | Two sheets of glass over the same land look like a stain |
+| A key under a finger (`TOUCH`) | 0.18 | It answers before the finger has left |
+| The light behind the four distances | 0.3 ahead, 0.46 behind | It stretches toward where the eye goes, at once and not only when the eye is there |
+| The eye that turns to the north | 0.9 | The land turns with it, and nobody should feel dizzy |
+
+With less motion (`prefers-reduced-motion`), everything is in its place at once and only fades.
+
+## What it costs
+
+Measured in Chromium without a graphics card on a busy machine of 4 cores, so an ordinary laptop needs less. Script is what the face itself takes, without the world behind it.
+
+| While | Script and style for a picture |
+|---|---|
+| Nothing happens | Nothing: no style is written, and nothing is laid out |
+| Years pass in a large town, from its 63rd year to its 88th | 0.2 to 0.9 ms on average. Every sixth picture writes the new day and takes 1 to 3 ms |
+| All readings stand open while years pass | 1.6 to 4 ms on average, with peaks over 10 ms. This is still too much |
+| The eye turns beside an open card | 0.7 to 1 ms |
+| A pane opens | 0.1 to 0.6 ms. The first picture takes 1 to 9 ms, because it writes the words |
+| The mouse moves over 5,500 things of a town | 0.7 ms for each look at what lies under it, and there are about 23 of them in a second. It was 5.8 ms |
+
+The glass blurs 3% of a window of 1280 by 800 at rest, and 25% with everything open. A closed pane blurs nothing and has no layer of its own. What the blur costs on a real card is not known.
+
+Whoever writes a piece keeps to this: read sizes first and write styles last, write only what differs, and never ask for something large while years pass that is only needed after a click.
+
 ## When a piece is done
 
 A piece is done only when all three are true: somebody who knows nothing can say what it is; the land behind it is as beautiful with it as without it; and its opening, its rest, and its closing were looked at one by one, frame by frame. A few pieces, all of them finished, are better than many that are half done.
@@ -62,7 +94,7 @@ Holding a key to see the consequence in advance was considered and left out. Ano
 
 ## Keys
 
-Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home. Escape lets go. Each key of the page shows its letter when the pointer rests on it.
+Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home, and N turns to the north. Escape lets go. W A S D, Q E, R F, plus, minus, and the arrows move the eye ([camera.md](camera.md)), so no key of the page may use them. Each key of the page shows its letter when the pointer rests on it.
 
 ## What every playable face shares
 
