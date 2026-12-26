@@ -30,7 +30,7 @@ import { blightOn, fuelDaysOn } from './trouble.ts';
 
 const SHARE_OF_NEED = '% of the need';
 /** A single day would miss a dark spell between two counts, so the simulation keeps a mean. */
-const SINCE_COUNT = 'mean of the 100 days before the last count';
+const SINCE_COUNT = 'mean of 100 days';
 
 const powerShare = ({ powerGeneration, powerDemand }: Sample): number =>
   powerGeneration / Math.max(powerDemand, 1e-6);

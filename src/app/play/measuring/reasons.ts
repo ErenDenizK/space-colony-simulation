@@ -40,13 +40,21 @@ const alone = ({ text }: ColonyEvent): string => text.split(BETWEEN).slice(0, 2)
 
 /**
  * Tells an event with a cause. The record puts the most important one first, but for one that
- * says the most about this reading.
+ * says the most about this reading. A shortage that is over by now explains nothing any more, and
+ * another reading shows that it is over.
  */
-function told({ state }: Past, event: ColonyEvent, best: RegExp = /./): string {
+function told(past: Past, event: ColonyEvent, day: number, best: RegExp = /./): string {
+  const { log } = past.state;
+  const holds = ({ shortage }: ColonyEvent): boolean =>
+    !shortage || past.lack(shortage, day) !== null;
   const [first = '', second] = event.text.split(BETWEEN);
   if (IS_OVER.test(first)) return alone(event);
   const causes = event.causes
-    .map((cause) => ('fact' in cause ? cause.fact : (state.log[cause.event]?.text ?? '')))
+    .map((cause) => {
+      if ('fact' in cause) return cause.fact;
+      const before = log[cause.event];
+      return before && holds(before) ? before.text : '';
+    })
     .map((text) => text.split(BETWEEN)[0]!)
     .filter((text) => text && text !== first);
   const cause = causes.find((text) => best.test(text)) ?? causes[0];
@@ -72,7 +80,7 @@ const lack =
   (past, day) => {
     for (const kind of kinds) {
       const lacking = past.lack(kind, day);
-      if (lacking) return told(past, lacking.told);
+      if (lacking) return told(past, lacking.told, day);
     }
     return null;
   };
@@ -96,7 +104,7 @@ const news =
   (kind: EventKind, within: number, about: RegExp = /./): Reason =>
   (past, day) => {
     const event = past.last(kind, day, within, ({ text }) => about.test(text));
-    return event && told(past, event);
+    return event && told(past, event, day);
   };
 
 /** Something that goes on. */
@@ -104,7 +112,7 @@ const going =
   (find: (past: Past, day: number) => ColonyEvent | null): Reason =>
   (past, day) => {
     const event = find(past, day);
-    return event && told(past, event);
+    return event && told(past, event, day);
   };
 
 /** The day in the last year that took the most people, by death or by ship. */
@@ -119,13 +127,23 @@ function worstLoss(past: Past, day: number, kinds: readonly EventKind[]): Colony
 /** Share of the people whose loss on one day comes before everything else, as in `society.ts`. */
 const EMPTY_STREETS = 0.06;
 
+/** A disaster takes people on many days. The reading counts a year of them, and so do its words. */
+function inAll(past: Past, { kind, text }: ColonyEvent, day: number): string {
+  const [, how] = /^\d+ (people die .*)$/s.exec(text) ?? [];
+  if (!how) return text;
+  const same = past.recent(kind, day, YEAR).filter((event) => event.text.endsWith(how));
+  const count = same.reduce((sum, { people }) => sum + people.length, 0);
+  return same.length > 1 ? `In the last year, ${count} ${how}` : text;
+}
+
 const loss =
   (kinds: readonly EventKind[], leastShare = 0): Reason =>
   (past, day) => {
     const worst = worstLoss(past, day, kinds);
     if (!worst || worst.people.length <= leastShare * past.people.on(day - YEAR)) return null;
     // Whoever goes home after a death says so.
-    return / died\b/.test(worst.text) ? alone(worst) : told(past, worst);
+    if (/ died\b/.test(worst.text)) return alone(worst);
+    return told(past, { ...worst, text: inAll(past, worst, day) }, day);
   };
 
 /** How the colony grew: by a ship, or by children until there was something to celebrate. */
@@ -170,7 +188,7 @@ const damage: Reason = (past, day) => {
       const count = Number(/(\d+) (?:machines|buildings)/.exec(event.text)?.[1] ?? 0);
       if (count > most) [most, worst] = [count, event];
     }
-  return worst && told(past, worst);
+  return worst && told(past, worst, day);
 };
 
 /** What wears out machines on this world, as the log says it of the last one. */
@@ -193,14 +211,14 @@ const noShips: Reason = (past, day) => {
     decided('The program ends'),
   );
   if (ended && later(ended, decided('The people at home promise')) === ended)
-    return told(past, ended);
+    return told(past, ended, day);
   const bad = later(past.last('support-changed', day), past.last('ship-lost', day));
-  return bad && later(bad, past.last('ship-arrived', day)) === bad ? told(past, bad) : null;
+  return bad && later(bad, past.last('ship-arrived', day)) === bad ? told(past, bad, day) : null;
 };
 
 const weather: Reason = (past, day) => {
   const storm = stormOn(past, day);
-  return storm && told(past, past.state.log[storm.event]!);
+  return storm && told(past, past.state.log[storm.event]!, day);
 };
 
 const winter: Reason = (past, day, facts) =>
@@ -211,24 +229,15 @@ const dimmed: Reason = (past, day, facts) => {
   if (past.works(day, 'solar-field') === 0) return null;
   const dust = past.last('climate', day);
   const isDusty = dust && !dust.text.includes('settles');
-  return weather(past, day, facts) || (isDusty && told(past, dust)) || winter(past, day, facts);
+  return (
+    weather(past, day, facts) || (isDusty && told(past, dust, day)) || winter(past, day, facts)
+  );
 };
 
 /** What the council that leads now has promised. */
 const council: Reason = (past, day) => {
   const lead = leaderOn(past, day);
   return lead && alone(lead.election);
-};
-
-/** What the council thinks of full stores, where that is how they are. */
-const barns: Reason = (past, day, facts) => {
-  const sample = past.sampleOn(day);
-  if (!sample) return null;
-  const promise = council(past, day, facts) ?? '';
-  const isSo = /full stores before|fuller stores/.test(promise)
-    ? sample.caution > 0.5
-    : /a waste|hoarding/.test(promise) && sample.caution < 0.35;
-  return isSo ? promise : null;
 };
 
 /** Disasters teach caution, and quiet years unlearn it down to what the council wants. */
@@ -238,7 +247,7 @@ const lessons: Reason = (past, day, facts) => {
     past.last(kind, day, 3 * YEAR, ({ weight }) => weight >= 2),
   );
   const lesson = (death?.id ?? -1) > (shortage?.id ?? -1) ? death : shortage;
-  return lesson ? told(past, lesson) : council(past, day, facts);
+  return lesson ? told(past, lesson, day) : council(past, day, facts);
 };
 
 const SILENCE = new RegExp(NO_CHILDREN);
@@ -268,7 +277,7 @@ const REASONS: Partial<Record<MeasureName, Reason>> = {
   caution: lessons,
   knowledge: news('knowledge', Infinity),
 
-  food: first(shortage('food'), going(blightTold), news('decision', YEAR, /rations food/), barns),
+  food: first(shortage('food'), going(blightTold), news('decision', YEAR, /rations food/)),
   water: first(shortage('water'), (past, day) => {
     const deposit = past.last('deposit', day, 10 * YEAR);
     return deposit && alone(deposit);
@@ -277,7 +286,7 @@ const REASONS: Partial<Record<MeasureName, Reason>> = {
   nitrogen: first(
     (past, day) => {
       const lacking = past.lack('nitrogen', day);
-      return lacking && told(past, lacking.told, /^Leaks/);
+      return lacking && told(past, lacking.told, day, /^Leaks/);
     },
     relief('nitrogen'),
     news('decision', 10 * YEAR, /nitrogen/),

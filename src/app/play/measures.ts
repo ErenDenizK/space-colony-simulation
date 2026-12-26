@@ -24,86 +24,59 @@ import { readPeople, readTown } from './measuring/town.ts';
 import { readWorks } from './measuring/works.ts';
 
 /**
- * Every reading, under the question that it answers, in the order in which people ask. What comes
- * and goes, such as a storm, stands last, so that nothing else changes its place.
+ * Every reading, under the question that it answers, in the order in which people ask. The first of
+ * each family leads it: it is what a visitor asks for, and the others say more about it. Where the
+ * first one is not measured, the next one leads. What comes and goes, such as a storm, stands last,
+ * so that nothing else changes its place.
  */
 export const FIELDS = {
   /** How do they fare? */
   people: [
-    'people',
-    'mood',
-    'births',
-    'deaths',
-    'arrivals',
-    'departures',
-    'children',
-    'age',
-    'natives',
-    'council',
-    'knowledge',
-    'caution',
-    'illness',
-    'strike',
-    'leaving',
+    ['people', 'age', 'arrivals', 'departures'],
+    ['mood'],
+    ['births', 'children', 'natives'],
+    ['deaths'],
+    ['knowledge'],
+    ['council', 'caution'],
+    ['illness'],
+    ['strike'],
+    ['leaving'],
   ],
   /** What keeps them alive? */
   needs: [
-    'food',
-    'water',
-    'oxygen',
-    'nitrogen',
-    'greenhouses',
-    'houses',
-    'balloons',
-    'rafts',
-    'crops',
-    'frost',
+    ['food'],
+    ['water'],
+    ['oxygen', 'nitrogen'],
+    ['greenhouses'],
+    ['houses'],
+    ['balloons'],
+    ['rafts'],
+    ['crops'],
+    ['frost'],
   ],
   /** What works? */
   machines: [
-    'power',
-    'buildings',
-    'power-made',
-    'power-needed',
-    'power-homes',
-    'power-greenhouses',
-    'power-works',
-    'breakdowns',
-    'waiting',
-    'repairs',
-    'parts',
-    'electronics',
-    'metal',
-    'batteries',
-    'reactors',
-    'fuel',
-    'solar',
-    'turbines',
-    'kites',
-    'wells',
+    ['power', 'power-needed', 'power-homes', 'power-greenhouses', 'power-works'],
+    ['power-made', 'reactors', 'solar', 'turbines', 'kites', 'wells', 'batteries'],
+    ['fuel'],
+    ['buildings', 'breakdowns', 'waiting', 'repairs'],
+    ['parts', 'metal'],
+    ['electronics'],
   ],
   /** What is it like outside? */
   outside: [
-    'temperature',
-    'wind',
-    'waves',
-    'daylight',
-    'pressure',
-    'air',
-    'gravity',
-    'radiation',
-    'starlight',
-    'day',
-    'year',
-    'ship',
-    'ships',
-    'storm',
-    'storm-strength',
+    ['temperature', 'pressure', 'air', 'gravity'],
+    ['wind'],
+    ['waves'],
+    ['daylight', 'starlight', 'day', 'year'],
+    ['radiation'],
+    ['ship', 'ships'],
+    ['storm', 'storm-strength'],
   ],
 } as const;
 
 export type Field = keyof typeof FIELDS;
-export type MeasureName = (typeof FIELDS)[Field][number];
+export type MeasureName = (typeof FIELDS)[Field][number][number];
 
 /** A number as short as it can be, and what it counts. */
 export interface Words {
@@ -218,6 +191,8 @@ const FASTEST_FIRST: readonly MeasureName[] = [
 export function atAGlance(measures: readonly Measure[], count = 4): Measure[] {
   const worth = ({ name, alarm, telling }: Measure): number => {
     if (name === 'people') return 4;
+    // Whoever has died is missing in the number of the people already.
+    if (name === 'deaths') return 0;
     if (alarm < ASKS) return telling;
     const place = FASTEST_FIRST.indexOf(name);
     const speed = place < 0 ? 0 : 1 - place / FASTEST_FIRST.length;

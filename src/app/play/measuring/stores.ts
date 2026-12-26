@@ -138,7 +138,7 @@ export function readStores({ past, facts, day, sample }: Moment): Draft[] {
       name: 'nitrogen',
       label: 'Nitrogen',
       value: percent(filling),
-      unit: '% of the usual in the rooms',
+      unit: '% of the usual',
       when: COUNTED,
       level: filling,
       past: past.lineOf('nitrogen', day, (one) => fillingOf(one.oxygenShare), 1),

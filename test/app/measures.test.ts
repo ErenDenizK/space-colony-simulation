@@ -20,8 +20,8 @@ const planetOf = (id: string) =>
 const read = (context: ColonyContext, day: number, clock?: number): Map<MeasureName, Measure> =>
   new Map(measuresOn(context.state, context.facts, day, clock).map((one) => [one.name, one]));
 
-const isOutside = ({ name }: Measure): boolean =>
-  (FIELDS.outside as readonly MeasureName[]).includes(name);
+const OUTSIDE: readonly MeasureName[] = FIELDS.outside.flat();
+const isOutside = ({ name }: Measure): boolean => OUTSIDE.includes(name);
 
 const glance = ({ state, facts }: ColonyContext, day: number): Measure[] =>
   atAGlance(measuresOn(state, facts, day));
@@ -167,7 +167,7 @@ describe('measures of a finished run', () => {
   });
 
   it('each answer one question, and say their past in the same words', () => {
-    const asked = Object.values(FIELDS).flat();
+    const asked: MeasureName[] = Object.values(FIELDS).flat(2);
     expect(new Set(asked).size).toBe(asked.length);
     for (const { context, days } of lives)
       for (const { day } of days.slice(-3))

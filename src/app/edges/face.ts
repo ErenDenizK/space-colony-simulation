@@ -48,7 +48,7 @@ import './css/world.css';
 import './css/story.css';
 import './css/over.css';
 import { PlayFace } from '../play/play-face.ts';
-import { atAGlance } from '../play/measures.ts';
+import { atAGlance, measuresOn } from '../play/measures.ts';
 import type { Visit } from '../visit.ts';
 import { Beside } from './about.ts';
 import type { Reach } from './detail.ts';
@@ -100,6 +100,11 @@ export class Edges extends PlayFace {
     this.beside = new Beside(this.room, visit, play, marks);
     const reach: Reach = {
       goTo: (day) => visit.jumpTo(day),
+      on: (name, day, future) => {
+        const run = future === 1 ? visit.other : visit.run;
+        if (!run) return null;
+        return measuresOn(run.state, visit.facts, day).find((one) => one.name === name) ?? null;
+      },
       thingsOf: ({ now }) => (visit.run ? thingsOf(now.name, visit.run.state, visit.day) : []),
       choose: (thing) => play.choose(thing),
     };

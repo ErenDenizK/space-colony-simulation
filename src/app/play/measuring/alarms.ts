@@ -59,18 +59,26 @@ const worst =
   (past, day) =>
     Math.max(...alarms.map((alarm) => alarm(past, day)));
 
+/** How many lived here a year ago. */
+const peopleBefore = (past: Past, day: number): number =>
+  Math.max(1, past.people.on(Math.max(0, day - DAYS_PER_YEAR)));
+
 /** Share of the people that is gone after a year. */
-function lostIn(past: Past, day: number): number {
-  const before = past.people.on(Math.max(0, day - DAYS_PER_YEAR));
-  return before > 0 ? 1 - past.people.on(day) / before : 0;
-}
+const lostIn = (past: Past, day: number): number =>
+  1 - past.people.on(day) / peopleBefore(past, day);
 
 /** How far the food in store fills the barns that this council wants. */
 export const foodLevel = ({ foodDays, caution }: Sample): number =>
   foodDays / foodTargetDays(caution);
 
+/** How many people have to go in a year until nothing is as important, as a share of them. */
+const GREAT_LOSS = 0.4;
+
 const ALARMS: Partial<Record<MeasureName, Alarm>> = {
-  people: (past, day) => (past.people.on(day) === 0 ? 1 : clamp(lostIn(past, day) * 2.5, 0, 1)),
+  people: (past, day) =>
+    past.people.on(day) === 0 ? 1 : clamp(lostIn(past, day) / GREAT_LOSS, 0, 1),
+  deaths: (past, day) =>
+    clamp(past.deaths.within(day, DAYS_PER_YEAR) / peopleBefore(past, day) / GREAT_LOSS, 0, 1),
   mood: counted(({ morale }) => below(morale, 0.5, 0.2) * 0.7),
   strike: (past, day) => (strikeOn(past, day) ? 0.35 : 0),
   leaving: (past, day) => (voteOn(past, day) ? 0.85 : 0),

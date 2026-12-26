@@ -1,6 +1,7 @@
 /**
  * The few readings that count now, beside the planet. Hardly ever one takes the place of another.
- * Then the old one fades, the others move together, and the new one comes up on a light that goes
+ * Then one thing happens after another: the old one fades where it stands, the others move
+ * together, and once they are there, the new one comes up. Its number stands on a light that goes
  * out by itself. So nobody misses it, and nobody has to look.
  */
 
@@ -10,56 +11,95 @@ import { OPENING, Spring } from '../frost/spring.ts';
 import type { MeasureName } from '../play/measures.ts';
 import { ReadingKey, type Shown } from './reading.ts';
 import type { Room } from './room.ts';
+import { Turn } from './turning.ts';
 
-/** A new key waits until the others have made room for it, so that no words lie on others. */
-const AFTER_THE_OTHERS = 0.86;
+/** How near the others have to be to their places before a new reading comes up, in pixels. */
+const NEAR = 3;
+
+interface Held {
+  readonly one: ReadingKey;
+  readonly fade: Fade;
+  readonly turn: Turn;
+  isLeaving: boolean;
+  /** Whether it stands in its place already, but waits to be seen. */
+  isWaiting: boolean;
+}
 
 export class Glance {
   readonly node = make('div', { class: 'reading-keys' });
   private readonly room: Room;
   private readonly act: (one: ReadingKey) => void;
-  private readonly keys = new Map<MeasureName, { one: ReadingKey; fade: Fade }>();
+  private readonly keys = new Map<MeasureName, Held>();
+  /** What it should show, whatever it still shows. */
+  private wanted: readonly Shown[] = [];
   /** Whatever stands behind the readings, and moves with them. */
   private readonly behind: HTMLElement;
+  /** Runs when it needs another width. */
+  private readonly changed: () => void;
   /** Where each key stands, and how far from there it is still seen. */
   private readonly places = new Map<HTMLElement, { left: number; away: Spring }>();
 
-  constructor(room: Room, behind: HTMLElement, act: (one: ReadingKey) => void) {
+  constructor(
+    room: Room,
+    behind: HTMLElement,
+    act: (one: ReadingKey) => void,
+    changed: () => void,
+  ) {
     this.room = room;
     this.behind = behind;
     this.act = act;
+    this.changed = changed;
   }
 
   keyOf(name: MeasureName): ReadingKey | null {
-    return this.keys.get(name)?.one ?? null;
+    const held = this.keys.get(name);
+    return held && !held.isLeaving ? held.one : null;
   }
 
   write(glance: readonly Shown[]): void {
+    this.wanted = glance;
     const names = new Set(glance.map(({ now }) => now.name));
-    const wasEmpty = this.keys.size === 0;
-    for (const [name, { one, fade }] of this.keys) {
-      if (names.has(name)) continue;
-      one.node.style.left = `${this.places.get(one.node)?.left ?? 0}px`;
-      this.keys.delete(name);
-      this.places.delete(one.node);
-      one.node.classList.add('leaving');
-      one.node.inert = true;
-      this.room.dismiss(one.node, fade);
+    for (const [name, held] of this.keys) {
+      if (held.isLeaving === !names.has(name)) continue;
+      held.isLeaving = !names.has(name);
+      held.one.node.inert = held.isLeaving;
+      if (held.isLeaving) held.turn.after(held.fade, () => this.remove(name));
+      // It is needed again before it was gone.
+      else held.turn.stay(held.fade);
     }
-    glance.forEach((shown, i) => {
-      const known = this.keys.get(shown.now.name);
-      const one = known?.one ?? new ReadingKey(shown, this.act);
-      if (known) one.write(shown);
-      else {
-        const fade = this.room.fade(one.node, wasEmpty ? undefined : AFTER_THE_OTHERS);
-        fade.come();
+    for (const shown of glance) this.keys.get(shown.now.name)?.one.write(shown);
+    this.fill();
+  }
+
+  private remove(name: MeasureName): void {
+    const { one, fade } = this.keys.get(name)!;
+    this.keys.delete(name);
+    this.places.delete(one.node);
+    this.room.dismiss(one.node, fade);
+    one.node.remove();
+    this.fill();
+    this.changed();
+  }
+
+  /** Puts in what is missing, as soon as nothing is on its way out. */
+  private fill(): void {
+    const { keys, node, wanted } = this;
+    if ([...keys.values()].some(({ isLeaving }) => isLeaving)) return;
+    const wasEmpty = keys.size === 0;
+    wanted.forEach((shown, i) => {
+      const { name } = shown.now;
+      let held = keys.get(name);
+      if (!held) {
+        const one = new ReadingKey(shown, this.act);
+        const fade = this.room.fade(one.node, 0);
+        held = { one, fade, turn: new Turn(), isLeaving: false, isWaiting: true };
         one.node.classList.toggle('arrives', !wasEmpty);
-        this.keys.set(shown.now.name, { one, fade });
+        keys.set(name, held);
       }
-      const there = this.node.children[i];
-      if (there !== one.node) this.node.insertBefore(one.node, there ?? null);
+      const there = node.children[i];
+      if (there !== held.one.node) node.insertBefore(held.one.node, there ?? null);
     });
-    this.node.hidden = glance.length === 0;
+    node.hidden = keys.size === 0;
   }
 
   /** Lets every key that has found another place move there from where it was. */
@@ -78,7 +118,19 @@ export class Glance {
   }
 
   advance(seconds: number): void {
-    for (const [node, { away }] of this.places) if (away.advance(seconds, 0.05)) draw(node, away);
+    for (const { turn, fade } of [...this.keys.values()]) turn.look(fade);
+    let isNear = true;
+    for (const [node, { away }] of this.places) {
+      if (away.advance(seconds, 0.05)) draw(node, away);
+      isNear &&= Math.abs(away.value) < NEAR;
+    }
+    if (!isNear) return;
+    for (const held of this.keys.values()) {
+      if (!held.isWaiting) continue;
+      held.isWaiting = false;
+      held.one.node.classList.add('seen');
+      if (!held.isLeaving) held.fade.come();
+    }
   }
 }
 
