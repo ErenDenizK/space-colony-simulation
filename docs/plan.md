@@ -49,7 +49,7 @@ Begun, and not merged yet. Finish these before anything new begins.
 | **Night, ice, craters, and the cloud over the town** (`work/night`, `work/relief`) | Repairs 1 to 6 and 8 of the [48 views](look/lots-1226.md) are in or put off with a reason, every program compiles, and no loved frame has become worse |
 | **A founding that takes time** (`work/founding`, `work/ship`, then the picture that joins them) | In the small window one can watch people live in their ship and move into one home after another, each built by people with names |
 | **Depth of the ground, and far views** (`work/depth`) | The design names the causes and the share of the test settings, answers [Eren's two ideas](working/agreed.md#almost-lost), and shows before and after, or says that it failed |
-| **Light at noon** ([C9](working/board.md#work-for-the-mac)) | Eren has one sheet with three directions and has chosen |
+| **Light at noon** ([C9](working/board.md#work-for-the-mac)) | The version that Eren has chosen ([0072](decisions/0072-noon-from-three-causes.md)) is merged, and a stranger finds nothing lost against the pictures of the trial |
 
 The rules and the picture of the founding belong together. If only the rules are merged, people live in a ship that nobody sees.
 
@@ -60,7 +60,7 @@ The rules and the picture of the founding belong together. If only the rules are
 | **One view of Mars, finished to the end** (C21 on the board): far distance, ground, depth, light, and what stands around the homes, in one place until Eren is impressed | Noon, night, and depth, because all three reach the same picture | Eren has seen it moving and says so. Then its means go to the other worlds |
 | **Judge the same 48 views again** ([by lot](look/lots-1226.md)) | Night, ice, and craters | Strangers have judged them blind, and the [loved frames](look/choice.md) that had become worse are repaired. The goal is nine of ten at 7 of 10 or more |
 | **Limits for the free camera** | The 48 views | Every angle that is allowed holds |
-| **The planet from space,** three of [eight steps](look/planet-from-space.md) | The sheet for noon | Eren has seen before and after, and says whether the rest is worth it |
+| **The planet from space,** three of [eight steps](look/planet-from-space.md) | Nothing | Eren has seen before and after, and says whether the rest is worth it |
 | **Small things that look careless,** and a trial of cloth and metal that answer to light (C17, C18) | The planet from space for the trial, a pause for the new bake | Nothing hangs in the air, also on gentle slopes, and no rope breaks into dots. The trial stays only if it is seen and costs little |
 | **Rules that tell the truth:** water plants, then wrong reasons ([balance](working/balance-18.md)), then every setting at both ends | The founding, because both change the rules | Towns no longer starve beside full stores, the story names the real cause, and whatever can be set changes something in a direction that makes sense |
 | **Coming back:** found a colony of one's own, keep it, and read on return what happened | The founding | After a day away, one reads the outcome and its chain in a few lines, and can see one moment again |

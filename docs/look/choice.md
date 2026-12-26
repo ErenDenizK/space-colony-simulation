@@ -44,6 +44,16 @@ A, by far, and he called B ugly and cheap. The question was put wrongly: A had b
 Windows were brighter in B (144 and 146 against 132 and 130 of 255), but in A they stood 2.2 and 2.0
 times above their walls, and in B 1.9 and 1.2.
 
+## Noon, on 27 December
+
+He saw nine places in five versions under letters, without knowing what they meant ([the trial](noon.md)).
+
+- He chose the version that joins eye, shade, and air: the most balanced in brightness, shade, contrast, and depth.
+- The air alone was too bright at first. Once his eye was used to it, he found that it sets things apart and makes them feel solid.
+- The shade seemed of better quality, and in one version everything shone too much. Which one he meant is not certain.
+- In some places he liked today's picture for its mood. He put a part of that down to being used to it, asked himself which was really better, and then chose the joined one.
+- He could hardly tell most of them apart. He calls this fine tuning, in which nothing simply wins.
+
 ## The frames he loves
 
 On the night of 26 December the owner chose fifteen pictures from those he had seen, and he set the measure: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." These frames are the floor, not the goal. Nine of ten views drawn by lot have to reach them.
