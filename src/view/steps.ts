@@ -216,8 +216,8 @@ export class Walker {
     const isSettled =
       !isWalking && SIDES.every((side) => this.feet[side].isDown && this.missOf(side, now) <= 1);
     // Slow people take shorter and fewer steps. Whoever turns on the spot takes quick, small ones.
-    // Where little weight makes a stride long, these take no longer than anywhere else.
-    const small = Math.max(1, strideSeconds / USUAL_STRIDE);
+    // Where little weight makes a stride long, those small ones take no longer than anywhere else.
+    const small = isWalking ? 1 : Math.max(1, strideSeconds / USUAL_STRIDE);
     const least = isSettled ? 0 : small * (0.75 + 0.9 * Math.min(1, Math.abs(this.turning) / 2));
     const quick = Math.max(isWalking ? this.pace ** 0.45 : 0, least);
     const wide = quick > 0 ? Math.min(1.2, this.pace / quick) : 0;

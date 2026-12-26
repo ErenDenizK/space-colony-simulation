@@ -108,6 +108,16 @@ describe.each(PEOPLE)('%s', (_, body, gravity) => {
     expect(worst * 60).toBeLessThan(5);
   });
 
+  it('takes the steps of its own walk on a long straight way', () => {
+    // Far enough from the start and from the bend.
+    const steady = moments.filter(({ footing }) => footing.seconds > 8 && footing.seconds < 11.8);
+    const landings = steady.filter((now, i) => i > 0 && now.down.L && !steady[i - 1]!.down.L);
+    const [first, last] = [landings[0]!.footing, landings.at(-1)!.footing];
+    const whole = Math.hypot(last.x - first.x, last.z - first.z) / (landings.length - 1);
+    expect(whole / stride.tread.meters).toBeGreaterThan(0.95);
+    expect(whole / stride.tread.meters).toBeLessThan(1.05);
+  });
+
   it('stands on both feet once it has stopped', () => {
     for (const seconds of [13.9, 17.9, 25.9]) {
       const { pose } = moments[Math.round(seconds * 60)]!;
