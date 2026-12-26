@@ -648,17 +648,36 @@ function addPiers({ parts, form, random }: House): void {
     }
 }
 
+/** Where the way up to the hall of a home begins, and how far it reaches over the ground. */
+export function wayUpOf({ floor, hallZ, door, wishes }: Form): {
+  front: number;
+  /** A long ramp runs along the hall, for the street is too near. */
+  isAside: boolean;
+  long: number;
+  /** Steps, and how deep each is. A ramp has none. */
+  count: number;
+  run: number;
+} {
+  const front = wishes.isFrigid ? Math.max(hallZ, door.z + 1.25) : hallZ;
+  if (wishes.weight === 2) {
+    const isAside = floor > 0.5;
+    return { front, isAside, long: floor * (isAside ? 5.2 : 6.4), count: 0, run: 0 };
+  }
+  const rise = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.235 : 0.2;
+  const count = Math.max(1, Math.ceil(floor / rise - 0.05) - 1);
+  const run = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.3 : 0.38;
+  return { front, isAside: false, long: count * run, count, run };
+}
+
 /** From the ground to the hall, in steps that fit the legs of this world. */
 function addWayUp(house: House): void {
   const { parts, form, random } = house;
-  const { floor, hallZ, door, wishes } = form;
+  const { floor, door, wishes } = form;
   const tone = wishes.isIce ? BLOCK : EARTH[1];
-  const front = wishes.isFrigid ? Math.max(hallZ, door.z + 1.25) : hallZ;
+  const { front, isAside, long, count, run } = wayUpOf(form);
   if (wishes.weight === 2) {
     // Twice the weight: nobody lifts a foot who can roll a cart. A ramp with rails to pull on.
-    const isLong = floor > 0.5;
-    const rise = isLong ? 5.2 : 6.4;
-    const long = floor * rise;
+    const isLong = isAside;
     const wide = 1.35;
     const lay = isLong
       ? (along: number, across: number, y: number): Vector3 =>
@@ -740,9 +759,6 @@ function addWayUp(house: House): void {
     }
     return;
   }
-  const rise = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.235 : 0.2;
-  const count = Math.max(1, Math.ceil(floor / rise - 0.05) - 1);
-  const run = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.3 : 0.38;
   for (let i = 0; i < count; i += 1) {
     const top = floor - ((i + 1) * floor) / (count + 1);
     const wide = 1.75 + i * 0.16;

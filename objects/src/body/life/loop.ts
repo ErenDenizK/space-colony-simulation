@@ -1,6 +1,6 @@
 /** Life at home never repeats, but a stage may need a stretch of it that meets its own beginning. */
 
-import type { LifePose, Side } from './figure.ts';
+import type { FreePose, LifePose, Side } from './figure.ts';
 import type { Household } from './life.ts';
 import { add, length, mix, mix3, mixFrame, mixTurn, sub, type V3 } from './math.ts';
 import { ease } from './time.ts';
@@ -8,6 +8,12 @@ import { ease } from './time.ts';
 const both = <T>(make: (side: Side) => T): Record<Side, T> => ({ L: make('L'), R: make('R') });
 
 /** A pose on the way from one to another. Feet that have to move are lifted for it. */
+const mixFree = (a: FreePose, b: FreePose, t: number): FreePose => ({
+  root: b.root,
+  knees: both((side) => mix3(a.knees[side], b.knees[side], t)),
+  soles: both((side) => mixTurn(a.soles[side], b.soles[side], t)),
+});
+
 export function mixPose(a: LifePose, b: LifePose, t: number): LifePose {
   const number = (key: 'spine' | 'shrug' | 'round' | 'breath' | 'lids' | 'jaw' | 'brows'): number =>
     mix(a[key], b[key], t);
@@ -40,6 +46,7 @@ export function mixPose(a: LifePose, b: LifePose, t: number): LifePose {
     }),
     thing: a.thing && b.thing ? mixFrame(a.thing, b.thing, t) : a.thing,
     thingSize: mix(a.thingSize, b.thingSize, t),
+    ...(b.free && { free: a.free ? mixFree(a.free, b.free, t) : b.free }),
     carrier: a.carrier,
     partCarrier: a.partCarrier,
     partTurn: mixTurn(a.partTurn, b.partTurn, t),

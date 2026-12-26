@@ -1,5 +1,5 @@
 import { type Color, ExtrudeGeometry, type BufferGeometry, Shape, Vector2, Vector3 } from 'three';
-import { allIn, crateShell, doorHole, lampStrip, pressureDoor, steps } from '../../kit/hard-parts';
+import { allIn, crateShell, doorHole, lampStrip, steps } from '../../kit/hard-parts';
 import {
   button,
   gridSurface,
@@ -18,6 +18,8 @@ import {
 } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { cap, slab } from './plain';
+import { CRATE, DOOR, DOOR_MIDDLE, HEIGHT, MIDDLE, WALL, WIDTH } from './crate-form';
+import { addDoor } from './door';
 import type { House, Traits } from './traits';
 import { blend, PALETTE, shade } from '../../kit/palette';
 
@@ -25,20 +27,8 @@ import { blend, PALETTE, shade } from '../../kit/palette';
  * The crate is the only hard volume. It carried the folded house, and it stays as the airlock.
  * It is one bent shell, open at the front like a trunk: its lid split into a deck and a hood.
  */
-export const CRATE = { left: 3.2, right: 5.78, back: -1.98, front: 1.98, bottom: 0.18, top: 3.1 };
-const WIDTH = CRATE.right - CRATE.left;
-const HEIGHT = CRATE.top - CRATE.bottom;
-const MIDDLE = new Vector3(
-  (CRATE.left + CRATE.right) / 2,
-  (CRATE.bottom + CRATE.top) / 2,
-  (CRATE.back + CRATE.front) / 2,
-);
+export { CRATE };
 const CORNER_RADIUS = 0.34;
-const WALL = 0.13;
-const FLOOR = 0.36;
-const DOOR = { x: MIDDLE.x, width: 1.02, height: 1.91, z: 1.28 };
-const DOOR_MIDDLE = FLOOR + 0.1 + DOOR.height / 2;
-const EYE_METERS = FLOOR + 1.5;
 
 const HATCH = { y: 1.3, z: 0, width: 1.36, height: 1.16, radius: 0.18 };
 /** Width of the hatch frame around its opening. */
@@ -354,161 +344,6 @@ function addServiceBay(parts: PartBin, shelfPaint: Color): void {
 }
 
 const at3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
-
-/** The door in its pressure wall, the porch in front of it, and the lock behind it. */
-function addDoor(parts: PartBin, isHome: boolean): void {
-  const depth = CRATE.front - DOOR.z;
-  const inside = WIDTH - WALL * 2 + 0.02;
-  parts.add(
-    'hard',
-    slab([inside - 0.1, 0.05, depth], [MIDDLE.x, FLOOR - 0.025, DOOR.z + depth / 2], {
-      hidden: ['bottom', 'back'],
-    }),
-    PALETTE.fitting,
-  );
-  pressureDoor(parts, {
-    at: { position: [DOOR.x, DOOR_MIDDLE, DOOR.z] },
-    width: DOOR.width,
-    height: DOOR.height,
-    portAt: EYE_METERS - DOOR_MIDDLE,
-    detail: 0.25,
-    gauge: false,
-    isPlain: true,
-  });
-  addLock(parts, isHome);
-}
-
-export const LOCK_LAMP = new Vector3(DOOR.x - 0.5, 2.6, 0.9);
-
-/** The chamber between two doors, seen through the round light: a padded wall and a suit. */
-function addLock(parts: PartBin, isHome: boolean): void {
-  const back = -0.05;
-  const front = DOOR.z - 0.17;
-  const z = (front + back) / 2;
-  const width = WIDTH - 0.86;
-  for (const y of [0.36, 2.94])
-    parts.add(
-      'lock',
-      slab([width, 0.04, front - back], [MIDDLE.x, y, z], {
-        hidden: ['left', 'right', 'back', y < 1 ? 'bottom' : 'top'],
-      }),
-      y < 1 ? PALETTE.woodDark : PALETTE.lining,
-    );
-  for (const side of [-1, 1])
-    parts.add(
-      'lock',
-      slab([0.04, 2.6, front - back], [MIDDLE.x + (side * width) / 2, 1.65, z], {
-        hidden: ['top', 'bottom', 'back', side < 0 ? 'left' : 'right'],
-      }),
-      PALETTE.lining,
-    );
-  // The far wall is padded in upright fields.
-  const fields = 5;
-  const rows = Array.from({ length: 2 }, (_, row) =>
-    Array.from({ length: fields * 3 + 1 }, (_, column) => {
-      const u = column / (fields * 3);
-      const across = Math.abs(Math.sin(u * fields * Math.PI)) ** 0.5;
-      return new Vector3(MIDDLE.x + (u - 0.5) * width, 0.36 + row * 2.58, back + 0.06 * across);
-    }),
-  );
-  // Darker than the suit, so that the helmet stands out.
-  parts.add('lock', gridSurface(rows), shade(PALETTE.lining, 0.6));
-  // Whoever is out wears it.
-  if (isHome) addSuit(parts, new Vector3(DOOR.x + 0.075, EYE_METERS + 0.045, 0.8));
-}
-
-/**
- * A suit hangs ready behind the round light. `at` is the middle of its helmet, placed so that the
- * light shows the visor, the neck ring, and a shoulder: outside, one lives in this.
- */
-function addSuit(parts: PartBin, at: Vector3): void {
-  const turn = 0.12;
-  const toWorld = (x: number, y: number, z: number): Vector3 =>
-    new Vector3(
-      at.x + x * Math.cos(turn) + z * Math.sin(turn),
-      at.y + y,
-      at.z - x * Math.sin(turn) + z * Math.cos(turn),
-    );
-  const radius = 0.14;
-  const around = 10;
-  const ringOf = (point: (angle: number) => Vector3): Vector3[] =>
-    Array.from({ length: around }, (_, i) => point((i / around) * Math.PI * 2));
-  const helmet = Array.from({ length: 7 }, (_, i) => {
-    const tilt = lerp(-1.0, Math.PI / 2, i / 6);
-    const wide = Math.max(0.002, Math.cos(tilt) * radius);
-    return ringOf((a) =>
-      toWorld(Math.cos(a) * wide, Math.sin(tilt) * radius * 1.06, Math.sin(a) * wide),
-    );
-  });
-  parts.add('lock', orientOutward(gridSurface(helmet, { closed: true })), PALETTE.linen);
-  // The visor follows the helmet, a little outside of it, and a raised rim holds its edge.
-  const onHelmet = (a: number, share: number, lift: number): Vector3 => {
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const yaw = Math.sign(c) * Math.abs(c) ** 0.75 * 0.98 * share;
-    const pitch = 0.04 + Math.sign(s) * Math.abs(s) ** 0.75 * 0.5 * share;
-    const r = radius + lift;
-    return toWorld(
-      Math.sin(yaw) * Math.cos(pitch) * r,
-      Math.sin(pitch) * r * 1.06,
-      Math.cos(yaw) * Math.cos(pitch) * r,
-    );
-  };
-  const visor = Array.from({ length: 4 }, (_, ring) =>
-    ringOf((a) => onHelmet(a, Math.max(0.01, ring / 3), 0.009)),
-  );
-  // Its upper part mirrors the lamp of the lock.
-  parts.add('lock', orientOutward(gridSurface(visor, { closed: true })), (position) => {
-    const up = (position.y - at.y) / radius;
-    return blend(PALETTE.ink, PALETTE.linen, 0.7 * Math.exp(-(((up - 0.36) / 0.07) ** 2)));
-  });
-  parts.add(
-    'lock',
-    rope(
-      ringOf((a) => onHelmet(a, 1, 0.007)),
-      0.011,
-      4,
-      true,
-    ),
-    PALETTE.accent,
-  );
-  // Neck ring, shoulders, and the upper arms.
-  for (const [r, y, thick, color] of [[0.117, -0.135, 0.018, PALETTE.steel]] as const)
-    parts.add(
-      'lock',
-      rope(
-        ringOf((a) => toWorld(Math.cos(a) * r, y, Math.sin(a) * r)),
-        thick,
-        5,
-        true,
-      ),
-      color,
-    );
-  const body = Array.from({ length: 6 }, (_, i) => {
-    const u = i / 5;
-    const y = lerp(-0.165, -0.85, u ** 1.4);
-    const full = Math.sin(Math.min(1, 0.32 + u * 2.6) * 1.57);
-    return ringOf((a) => toWorld(Math.cos(a) * 0.255 * full, y, Math.sin(a) * 0.165 * full));
-  });
-  parts.add('lock', orientOutward(gridSurface(body, { closed: true })), PALETTE.lining);
-  for (const side of [-1, 1])
-    parts.add(
-      'lock',
-      rope(
-        [
-          [0.16, -0.23],
-          [0.25, -0.245],
-          [0.31, -0.32],
-          [0.34, -0.45],
-          [0.345, -0.62],
-          [0.33, -0.8],
-        ].map(([x, y]) => toWorld(side * x!, y!, 0)),
-        (u) => 0.085 - 0.02 * u,
-        6,
-      ),
-      PALETTE.lining,
-    );
-}
 
 /** Half of the lid. It keeps the round corners of the opening it closed. */
 function lidHalf(length: number, thickness: number, inset: number): BufferGeometry {

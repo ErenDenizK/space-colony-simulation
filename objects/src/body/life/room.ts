@@ -1,6 +1,7 @@
 /** Who is in a room, and what happens between them. Everybody in it reads the same clock. */
 
 import type { BodySelf, BodyWorld } from '../traits.ts';
+import { type HomeAct, liesDown } from './acts.ts';
 import type { LifeFigure } from './figure.ts';
 import { Gale } from './gale.ts';
 import { ORIGIN, type V3 } from './math.ts';
@@ -17,6 +18,8 @@ export interface Lodger {
   heading: number;
   /** Size next to the sculpted figure. */
   scale: number;
+  /** What they do besides, or instead of, what their figure holds. */
+  act?: HomeAct;
 }
 
 export interface LifeRoom {
@@ -100,6 +103,13 @@ export function turnAt(company: Company, time: number): Turn {
   return turnOfSlot(room.seed, present, talk, index, start, seconds);
 }
 
+/** Whether two could speak to each other. Nobody talks to a sleeper, nor to somebody they avoid. */
+function areOnTerms(present: readonly Present[], one: number, other: number): boolean {
+  const [a, b] = [present[one]!.lodger.act, present[other]!.lodger.act];
+  if (liesDown(b) || b?.kind === 'nestled') return false;
+  return !(a?.kind === 'apart' && a.from === other) && !(b?.kind === 'apart' && b.from === one);
+}
+
 function turnOfSlot(
   seed: number,
   present: readonly Present[],
@@ -119,13 +129,15 @@ function turnOfSlot(
   }
   const others = present.length - 1;
   const step = 1 + Math.min(others - 1, Math.floor(chance(seed ^ 0x53, index) * others));
+  const listener = (speaker + step) % present.length;
+  if (total === 0 || !areOnTerms(present, speaker, listener)) return silent;
   const from = start + 0.25;
   return {
     index,
     start,
     seconds,
     speaker,
-    listener: (speaker + step) % present.length,
+    listener,
     from,
     to: from + (seconds - 0.5) * (0.6 + 0.4 * chance(seed ^ 0x54, index)),
   };

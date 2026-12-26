@@ -444,7 +444,10 @@ export function steerUp(
       // strength: whoever has sunk too low throws themselves up, and comes down a little faster.
       const missing = wish.height - endHeight - motion[2];
       if (share === 1 || Math.abs(missing) < 0.004 || round === 5) break;
-      turn = Math.max(hardest, turn + missing / (seconds - window / 2));
+      // The weight takes back only so much speed in the next step. On a light world that is little,
+      // so whoever is far too low takes several steps to get up, or they would be thrown too high.
+      const most = Math.max(change, wish.climb - endSpeed - hardest);
+      turn = Math.max(hardest, Math.min(most, turn + missing / (seconds - window / 2)));
     }
     beat.steerY = [turn, kept];
     steerAt(window, turn, kept, seconds, motion);

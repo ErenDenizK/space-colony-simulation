@@ -4,7 +4,9 @@ import * as coil from '../recipes/home-coil';
 import * as eaves from '../recipes/home-eaves';
 import * as hull from '../recipes/home-hull';
 import * as strata from '../recipes/home-strata';
+import * as bed from '../recipes/bed';
 import { residents } from '../recipes/resident';
+import { COVER_BONES } from '../src/body/life/cover';
 import { BONES } from '../src/body/life/figure';
 import { createRandom } from '../src/kit/random';
 import { SurfaceKit } from '../src/kit/surfaces';
@@ -71,5 +73,32 @@ describe('the recipes of the people at home', () => {
     expect(dyed).toMatchObject({ skin: 1, hair: 2, top: 3, trousers: 4 });
     expect(Object.keys(rooms).toSorted()).toEqual(meshes.map(({ name }) => name).toSorted());
     expect(() => motions(built).calm!.pose(0)).not.toThrow();
+  }, 60_000);
+});
+
+describe('the recipes of the beds', () => {
+  it('name every mesh, and give a blanket no more joints than the page can move', async () => {
+    const surfaces = new SurfaceKit(
+      { worldDust: { value: new Color() }, worldDustiness: { value: 1 } },
+      new MeshStandardMaterial(),
+    );
+    expect(COVER_BONES).toBeLessThanOrEqual(64);
+    for (const { definition, values, describe: tell, motions, footing } of bed.recipes) {
+      const about = { surfaces, random: createRandom(1), nightness: 1, footing };
+      const built = await definition.build(about, values);
+      const meshes: Mesh[] = [];
+      built.root.traverse((part) => {
+        if (part instanceof Mesh) meshes.push(part);
+      });
+      expect(Object.keys(tell(built).rooms).toSorted()).toEqual(
+        meshes.map(({ name }) => name).toSorted(),
+      );
+      if (!motions) continue;
+      const [cloth] = meshes as SkinnedMesh[];
+      expect(cloth!.skeleton.bones.map(({ name }) => name)).toEqual(
+        Array.from({ length: COVER_BONES }, (_, i) => `cover-${i}`),
+      );
+      expect(() => motions(built).calm!.pose(0)).not.toThrow();
+    }
   }, 60_000);
 });

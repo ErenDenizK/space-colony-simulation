@@ -34,6 +34,8 @@ export interface Body {
   chest: readonly [number, number];
   waist: readonly [number, number];
   hips: readonly [number, number];
+  /** How far the belly stands forward, in meters. Small children have not got the muscles to hold it in. */
+  belly?: number;
   /** 1 for a small child, 0 for an adult: how round the face is. */
   young: number;
   /** 0 is 25 years, 1 is 75. */
@@ -138,29 +140,34 @@ export const BODIES: Record<Build, Body> = {
     old: 0,
     jaw: 0.25,
   },
-  // About five years old.
+  // About five years old: 1.13 m, and 5.7 heads high. Legs and arms are short, the shoulders
+  // narrow, the neck hardly shows, and the belly is the widest part of the trunk.
   'small child': {
-    hipHalf: 0.054,
-    waistUp: 0.075,
-    shoulderUp: 0.209,
-    neckUp: 0.248,
-    shoulderHalf: 0.09,
-    thigh: 0.232,
-    shin: 0.226,
+    hipHalf: 0.053,
+    waistUp: 0.088,
+    shoulderUp: 0.248,
+    neckUp: 0.288,
+    shoulderHalf: 0.083,
+    thigh: 0.25,
+    shin: 0.24,
     ankle: 0.05,
-    upperArm: 0.158,
-    foreArm: 0.142,
-    head: 0.99,
-    hand: 0.65,
-    limb: 0.7,
-    chest: [0.098, 0.079],
-    waist: [0.1, 0.083],
-    hips: [0.104, 0.086],
+    upperArm: 0.162,
+    foreArm: 0.14,
+    head: 0.95,
+    hand: 0.67,
+    limb: 0.72,
+    chest: [0.092, 0.077],
+    waist: [0.101, 0.089],
+    hips: [0.1, 0.084],
+    belly: 0.016,
     young: 1,
     old: 0,
-    jaw: 0.3,
+    jaw: 0.1,
   },
 };
+
+/** 1 for the short, full hands and feet of a small child, and 0 for everybody else. */
+export const fullOf = ({ young }: Body): number => (young > 0.9 ? 1 : 0);
 
 export interface ArmPose {
   /** Wrist in the space of the figure. */

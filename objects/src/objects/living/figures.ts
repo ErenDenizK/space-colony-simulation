@@ -42,11 +42,11 @@ export function faceOf({ young, jaw }: Body): { eye: Triple; mouth: Triple; radi
   return {
     eye: [
       lerp(0.0322, 0.0345, young),
-      lerp(0.1565, 0.146, young) - PIVOT.y,
-      lerp(0.0655, 0.067, young) - PIVOT.z,
+      lerp(0.1565, 0.1435, young) - PIVOT.y,
+      lerp(0.0655, 0.0652, young) - PIVOT.z,
     ],
     mouth: [0, lerp(0.0995, 0.1015, young) - 0.002 * jaw - PIVOT.y, 0.0885 - PIVOT.z],
-    radius: lerp(0.0162, 0.0176, young),
+    radius: lerp(0.0162, 0.0194, young),
   };
 }
 

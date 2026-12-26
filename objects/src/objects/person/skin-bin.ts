@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Paint, PartBin } from '../../kit/shapes';
+import type { Fit } from './fit';
 import { type BoneName, boneIndex, BONES, type Frames } from './rig';
 
 /** The page plays people with two bones for each corner, so the figure is made for two. */
@@ -33,17 +34,20 @@ export class SkinBin {
     readonly rest: Frames,
     /** 0 is new, 1 has seen years of work. */
     readonly wear = 0,
+    /** Draws every part into the bones of a child. */
+    private readonly fit?: Fit,
   ) {
+    const own = fit?.rest ?? rest;
     const bones = BONES.map((name) => {
       const bone = new Bone();
       bone.name = name;
       bone.matrixAutoUpdate = false;
-      bone.matrix.copy(rest[name]);
+      bone.matrix.copy(own[name]);
       return bone;
     });
     this.skeleton = new Skeleton(
       bones,
-      BONES.map((name) => rest[name].clone().invert()),
+      BONES.map((name) => own[name].clone().invert()),
     );
   }
 
@@ -74,6 +78,7 @@ export class SkinBin {
     }
     part.setAttribute('skinIndex', new Uint16BufferAttribute(indices, 4));
     part.setAttribute('skinWeight', new Float32BufferAttribute(shares, 4));
+    this.fit?.apply(part);
     const list = this.groups.get(group) ?? [];
     list.push(part);
     this.groups.set(group, list);
