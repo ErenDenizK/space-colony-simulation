@@ -50,6 +50,7 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
   type IUniform,
+  type Material,
   type ShaderMaterialParameters,
   type Texture,
 } from 'three';
@@ -57,11 +58,13 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
+import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -93,6 +96,7 @@ import {
   SCREEN_VERTEX,
   UP_FRAGMENT,
 } from './shaders/passes.ts';
+import { GATHER_FRAGMENT, SHARPEN_FRAGMENT } from './shaders/gather.ts';
 import {
   DEPTH_FRAGMENT,
   TERRAIN_DEPTH_VERTEX,
@@ -106,6 +110,8 @@ import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
+import { MirroredSky } from './mirrored-sky.ts';
+import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
@@ -207,6 +213,22 @@ export interface EyePose {
   height: number;
   /** 0 in orbit and below, 1 where the whole system is in view. */
   outside?: number;
+  /** Only for an eye that a visitor moves. The film stays above its town. */
+  hand?: HandPose;
+}
+
+/** What a free eye tells about itself, because its distance does not say how large things look. */
+export interface HandPose {
+  /** The place that it looks at, on the ground. */
+  focus: Vector3;
+  /** Which way is up there, of length one. */
+  up: Vector3;
+  /** Height of the picture there, in meters. */
+  size: number;
+  /** Height of the eye above the ground at that place, in meters. */
+  above: number;
+  /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
+  closer: number;
 }
 
 /** What stands in the sky at one moment, and what it does to the light. */
@@ -233,8 +255,11 @@ export interface Split {
 
 /** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
 const NEAR_MESH = 25 / 32;
-/** With longer steps than this, it would be no finer than the mesh of the planet, in meters. */
-const COARSEST_NEAR_STEP = 1.6;
+/**
+ * With longer steps than this, there is no finer mesh, in meters. Its triangles would be a few pixels
+ * wide by then, and a card shades every pixel at an edge twice. The light still knows all forms.
+ */
+const COARSEST_NEAR_STEP = 0.46;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -503,6 +528,7 @@ export class Stage {
   private readonly shared: Record<string, IUniform>;
   private readonly materials: ReturnType<Stage['createMaterials']>;
   private readonly terrain = new Group();
+  private readonly mirroredSky: MirroredSky;
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
   /** The map of the land around the settlement. */
@@ -545,6 +571,15 @@ export class Stage {
   private unseenMaterial: RawShaderMaterial | null = null;
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
+  /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
+  private readonly gathering = new Gathering();
+  private gathers = false;
+  private readonly gatherMaterial: RawShaderMaterial;
+  private readonly sharpenMaterial: RawShaderMaterial;
+  /** Size of the canvas in device pixels, and how many of them make one pixel of the page. */
+  private readonly canvasSize = { width: 1, height: 1, ratio: 1 };
+  /** Width of a picture as a share of the width of the canvas. */
+  private scale = 1;
 
   private sceneTarget: WebGLRenderTarget | null = null;
   private airTarget: WebGLRenderTarget | null = null;
@@ -559,6 +594,8 @@ export class Stage {
   private daylight = 0;
   /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
   unseen: Unseen | null = null;
+  /** Other ways of seeing the same scene. */
+  readonly eyes: Eyes;
   /** Called when the picture would look different although nothing was asked of it. */
   onChange: () => void = () => {};
   /** Called when the graphics card refuses a program, so that something is missing in the picture. */
@@ -616,6 +653,7 @@ export class Stage {
       uNight: value(new Vector3()),
       uNightSide: value(NIGHT_SIDE.clone()),
       uAirTables: value<Texture | null>(null),
+      uMirrored: value<Texture | null>(null),
       uNoise: value(noise),
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
@@ -685,6 +723,8 @@ export class Stage {
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
+      uMiddle: value(new Vector4()),
+      uMiddleSize: value(new Vector4()),
       uWind: value(new Vector2()),
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
@@ -744,7 +784,12 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.mirroredSky = new MirroredSky(this.shared);
+    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
+
+    // Drawn first, it hides the coarse mesh below it, which then costs nothing.
+    this.nearGround.mesh.renderOrder = -1;
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
@@ -811,6 +856,8 @@ export class Stage {
       uTexel: value(new Vector2()),
       uSmooth: value(1),
     });
+    this.gatherMaterial = this.pass(GATHER_FRAGMENT, this.gathering.uniforms);
+    this.sharpenMaterial = this.pass(SHARPEN_FRAGMENT, this.gathering.sharpening);
   }
 
   /**
@@ -1034,11 +1081,14 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    const { footing, wind, windMetersPerSecond } = world.surface;
+    const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
+    const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
+    set('uMiddle', new Vector4(rock, ridges, nets, pits));
+    set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
@@ -1080,7 +1130,8 @@ export class Stage {
     ]);
     set('uShadowOn', look.star ? 1 : 0);
 
-    for (const patch of this.terrain.children) (patch as Mesh).geometry.dispose();
+    for (const patch of [...this.terrain.children, ...this.terrainDepth.children])
+      (patch as Mesh).geometry.dispose();
     this.terrain.clear();
     this.terrainDepth.clear();
     const corners = {
@@ -1093,29 +1144,38 @@ export class Stage {
     };
     const index = new BufferAttribute(mesh.indices, 1);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    for (const { start, count, center, radius } of look.cloudWorld ? [] : mesh.patches) {
-      const geometry = new BufferGeometry();
-      for (const [name, attribute] of Object.entries(corners))
-        geometry.setAttribute(name, attribute);
-      geometry.setIndex(index);
-      geometry.setDrawRange(start, count);
-      // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
-      geometry.boundingSphere = new Sphere(new Vector3(...center), radius);
-      for (const [group, material] of [
-        [this.terrain, world.sea ? this.materials.shore : this.materials.terrain],
-        [this.terrainDepth, this.materials.terrainDepth],
-      ] as const) {
-        const patch = new Mesh(geometry, material);
-        patch.matrixAutoUpdate = false;
-        patch.name = 'ground';
-        group.add(patch);
-      }
+    const { terrain, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
+    for (const patch of look.cloudWorld ? [] : mesh.patches) {
+      const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
+      const ball = new Sphere(new Vector3(...patch.center), patch.radius);
+      const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
+        if (count === 0) return;
+        const geometry = new BufferGeometry();
+        for (const [attribute, values] of Object.entries(corners))
+          geometry.setAttribute(attribute, values);
+        geometry.setIndex(index);
+        geometry.setDrawRange(patch.start + from, count);
+        // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
+        geometry.boundingSphere = ball;
+        const part = new Mesh(geometry, material);
+        part.matrixAutoUpdate = false;
+        part.name = name;
+        to.add(part);
+      };
+      draw(this.terrain, 'ground', world.sea ? dryLand : terrain, 0, land);
+      draw(this.terrain, 'ground', shore, land, edge);
+      draw(this.terrain, 'open sea', surf, land + edge, near);
+      draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
+      // Level water throws no shadow that anybody could see.
+      draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
     }
     this.buildSpray(world);
     if (!look.cloudWorld)
       this.nearGround.setGround(
         mesh,
-        world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+        world.sea
+          ? [this.materials.nearDryLand, this.materials.nearShore, this.materials.nearSea]
+          : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
   }
@@ -1183,6 +1243,29 @@ export class Stage {
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
       }),
+      /** Land at a sea that no wave reaches. */
+      dryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1 },
+      }),
+      /** Water that never shows its bed. `open-sea.ts` says what belongs to it. */
+      surf: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      /** Water in which no wave feels the ground. */
+      openSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DEEP: 1 },
+      }),
       /** Ground with a sea. Worlds without one do not pay for it. */
       shore: new RawShaderMaterial({
         glslVersion,
@@ -1196,6 +1279,20 @@ export class Stage {
         glslVersion,
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearDryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1, FINE: 1 },
+      }),
+      nearSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
         uniforms: this.shared,
         defines: { FINE: 1 },
       }),
@@ -1375,8 +1472,38 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    const w = Math.max(1, Math.floor(width * ratio));
-    const h = Math.max(1, Math.floor(height * ratio));
+    Object.assign(this.canvasSize, {
+      width: Math.max(1, Math.floor(width * ratio)),
+      height: Math.max(1, Math.floor(height * ratio)),
+      ratio,
+    });
+    this.makeRoom();
+  }
+
+  /**
+   * Draws pictures of this share of the canvas's width, and lets them add up to whole ones if it
+   * `gathers`. Without that, and at 1, every picture is complete by itself, as tools need it.
+   */
+  setScale(scale: number, gathers: boolean): void {
+    if (scale === this.scale && gathers === this.gathers) return;
+    this.scale = scale;
+    this.gathers = gathers;
+    if (!gathers) this.gathering.dispose();
+    this.makeRoom();
+  }
+
+  /** Whether more pictures of the same moment would still make it finer. See `render`. */
+  get isUnfinished(): boolean {
+    return this.gathers && this.gathering.isUnfinished;
+  }
+
+  /** Makes the images of all steps, as large as the pictures are now. */
+  private makeRoom(): void {
+    const { canvasSize, scale } = this;
+    if (this.gathers) this.gathering.resize(canvasSize.width, canvasSize.height);
+    const w = Math.max(1, Math.round(canvasSize.width * scale));
+    const h = Math.max(1, Math.round(canvasSize.height * scale));
+    if (this.sceneTarget?.width === w && this.sceneTarget.height === h) return;
     for (const target of [
       this.sceneTarget,
       this.airTarget,
@@ -1423,7 +1550,7 @@ export class Stage {
       this.downs.push(new WebGLRenderTarget(dw, dh, plain));
       this.ups.push(new WebGLRenderTarget(dw, dh, plain));
     }
-    this.shared.uPixelRatio!.value = ratio;
+    this.shared.uPixelRatio!.value = (canvasSize.ratio * w) / canvasSize.width;
     // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
     for (const [name, targets] of Object.entries({
       scene: [this.sceneTarget],
@@ -1673,7 +1800,7 @@ export class Stage {
     const { flotilla } = this.town;
     if (!flotilla || !this.world) return eye;
     flotilla.ride(this.airOver(this.town).water?.moment ?? null);
-    const position = flotilla.aboard(eye.position);
+    const position = flotilla.aboard(eye);
     return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
   }
 
@@ -1717,13 +1844,16 @@ export class Stage {
   }
 
   /** Tells the shaders around which stones the surf foams. */
-  private findShoreStones(town: Town, eye: Vector3): void {
+  private findShoreStones(town: Town, { position, hand }: EyePose): void {
     const { lay, sea } = this.world!;
     const { uStone, uStones } = this.shared;
     // From farther away, that foam is narrower than a pixel.
-    const near = sea && lay && eye.length() < 1500;
+    const near =
+      sea && lay && (hand ? hand.size / this.sceneTarget!.height < 0.55 : position.length() < 1500);
+    // A free eye stands far beside the stones that it looks at.
+    const from = hand ? { x: hand.focus.x, y: hand.size / 2, z: hand.focus.z } : position;
     uStones!.value = near
-      ? pickStones(town.shoreStones(lay), eye, uStone!.value as Float32Array)
+      ? pickStones(town.shoreStones(lay), from, uStone!.value as Float32Array)
       : 0;
   }
 
@@ -1774,9 +1904,10 @@ export class Stage {
 
   /**
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
-   * one on the right, on the same ground and under the same sky.
+   * one on the right, on the same ground and under the same sky. `rests` says that nothing at all
+   * has changed since the last picture, so that this one only adds to it.
    */
-  render(pose: EyePose, split: Split | null = null): void {
+  render(pose: EyePose, split: Split | null = null, rests = false): void {
     if (!this.world || !this.sceneTarget) return;
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
@@ -1819,16 +1950,31 @@ export class Stage {
     camera.lookAt(eye.target);
     camera.fov = eye.fieldOfView;
     // From far outside, the nearest thing is the world itself, and depth has to tell its hills apart.
+    // A free eye stands farther away from the same things, so it needs more of that depth.
     camera.near = Math.max(
-      clamp(eye.clearance * 0.06, 0.06, 4000),
+      clamp(eye.clearance * (eye.hand ? 0.25 : 0.06), 0.06, 4000),
       (away - 1.6 * look.radius) * 0.5,
     );
     camera.far = eye.position.length() + look.radius * 4;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
+    const { gathering, gathers } = this;
+    const sight = {
+      toClip: new Matrix4()
+        .extractRotation(camera.matrixWorld)
+        .invert()
+        .premultiply(camera.projectionMatrix),
+      // On a raft, what is near rises and falls with the eye.
+      eye: (this.town.flotilla ? pose : eye).position,
+    };
+    if (gathers) {
+      const { x, y } = gathering.shift(this.scale, rests);
+      camera.projectionMatrix.elements[8]! -= (2 * x) / width;
+      camera.projectionMatrix.elements[9]! -= (2 * y) / height;
+    }
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
     (shared.uEye!.value as Vector3).copy(camera.position);
     const rotation = new Matrix4().extractRotation(camera.matrixWorld);
@@ -1871,29 +2017,31 @@ export class Stage {
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
       this.spray.geometry.instanceCount < Infinity &&
-      camera.position.length() < 2500;
+      (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
     this.solids.visible = near;
     this.lines.visible = near;
 
     // Two towns share every image, each in its own part. The later steps look a little over the
     // border, so all parts of one image are finished before the next one begins.
-    const each = (target: WebGLRenderTarget, step: () => void): void => {
+    const each = (target: WebGLRenderTarget, step: (town: Town) => void): void => {
       for (const { town, from, to } of parts) {
         const left = Math.round(from * target.width);
         target.scissorTest = parts.length > 1;
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
         this.breathe(town);
+        if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
-        this.findShoreStones(town, camera.position);
+        this.findShoreStones(town, eye);
         this.shadeDeck(town, eye);
-        step();
+        step(town);
       }
     };
 
     each(this.sceneTarget, () => {
       if (near)
-        for (const { town } of parts) if (town.solids.visible) town.choose(camera, perRadian);
+        for (const { town } of parts)
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
@@ -1980,7 +2128,16 @@ export class Stage {
     this.developMaterial.uniforms.uImage!.value = image.texture;
     this.developMaterial.uniforms.uGlowImage!.value = below.texture;
     this.draw(this.developMaterial, this.developed);
-    this.finishMaterial.uniforms.uImage!.value = this.developed!.texture;
+    const { eyes, scene } = this;
+    let seen = this.developed!.texture;
+    if (eyes.isOpen)
+      seen = eyes.draw({ scene, camera, image: seen, each }, (pass, to) => this.draw(pass, to));
+    if (gathers) {
+      this.draw(this.gatherMaterial, gathering.prepare(seen, sight, this.scale));
+      this.draw(this.sharpenMaterial, null);
+      return;
+    }
+    this.finishMaterial.uniforms.uImage!.value = seen;
     (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
     this.draw(this.finishMaterial, null);
   }

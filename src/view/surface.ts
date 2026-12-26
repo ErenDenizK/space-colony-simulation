@@ -11,6 +11,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { windAtSea } from './afloat.ts';
 import { windwardAloft } from './aloft.ts';
+import { middleLand, type MiddleLand } from './middle.ts';
 import type { Site } from './site.ts';
 
 export interface Surface {
@@ -21,6 +22,8 @@ export interface Surface {
    */
   wind: number;
   windMetersPerSecond: number;
+  /** What the open land shows between half a meter and ten. */
+  middle: MiddleLand;
 }
 
 export function surfaceOf(
@@ -28,8 +31,9 @@ export function surfaceOf(
   facts: PlanetFacts,
   { front, against }: Pick<Site, 'front' | 'against'>,
 ): Surface {
+  const footing = deriveFooting(planet.parameters, facts);
   return {
-    footing: deriveFooting(planet.parameters, facts),
+    footing,
     // By the water, the wind of the day comes from the sea. Elsewhere, homes turn their backs to it.
     // In the air, whole towns turn, until all envelopes point into it.
     wind: facts.landless
@@ -40,5 +44,6 @@ export function surfaceOf(
           ? front + Math.PI + 0.35
           : front + 0.5,
     windMetersPerSecond: facts.site.windMetersPerSecond,
+    middle: middleLand(footing, facts.site),
   };
 }

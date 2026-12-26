@@ -228,17 +228,23 @@ const ROVER_SPREAD = 0.4;
 const strayOf = (random: RandomStream, spread: number, most = FARTHEST_STRAY * spread): number =>
   clamp(random.normal(0, spread), -most, most);
 
-/** Whether any print of a walk may lie in a tile. Rounded corners stay in the box around a line. */
+/**
+ * Whether any print of a walk may lie in a tile. A rounded corner stays in the box around itself and
+ * the corners beside it, and a long way comes to few tiles of all that lie in the box around it.
+ */
 export function comesTo({ points, spread, rover, walkers }: Walk, tile: Tile): boolean {
   if (walkers === 0 && !rover) return false;
   const feet = FARTHEST_STRAY * spread;
   const wheels = rover ? WHEEL_ASIDE + FARTHEST_STRAY * ROVER_SPREAD : 0;
   const reach = tile.z + Math.max(feet, wheels) + SWAY;
-  const lines = [
-    points.map((point) => point[0] - tile.x),
-    points.map((point) => point[1] - tile.y),
-  ];
-  return lines.every((line) => Math.min(...line) < reach && Math.max(...line) > -reach);
+  for (let i = 0; i < Math.max(points.length - 2, 1); i += 1) {
+    const corners = points.slice(i, i + 3);
+    const isBeside = (side: 0 | 1, middle: number): boolean =>
+      corners.every((corner) => corner[side] - middle > reach) ||
+      corners.every((corner) => corner[side] - middle < -reach);
+    if (!isBeside(0, tile.x) && !isBeside(1, tile.y)) return true;
+  }
+  return false;
 }
 
 /**

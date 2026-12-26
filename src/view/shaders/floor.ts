@@ -5,6 +5,7 @@
  */
 
 import { LAY } from './air.ts';
+import { MIDDLE } from './middle.ts';
 import { SETTLED_MAP } from './settled.ts';
 
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
@@ -78,6 +79,7 @@ uniform float uTexel; // meters
 ${FEEL}
 ${LAY}
 ${RUNNELS}
+${MIDDLE}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
@@ -206,8 +208,8 @@ vec2 churned(vec2 at, float much) {
   vec4 lumps = cut(at, 1.9);
   // Toward the side of a way, prints lie in groups with open ground between them, down to single
   // ones. So nothing there ends in a line, also where a print is too small for this map.
-  float groups = (lumps.g - 0.5) * 1.5 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
-  much = clamp(much + groups * 4.0 * much * (1.0 - much), 0.0, 1.0);
+  float groups = (lumps.g - 0.5) * 0.8 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
+  much = clamp(much + groups * 3.0 * much * (1.0 - much), 0.0, 1.0);
   vec2 all = vec2(-0.5 * much, much);
   if (keep <= 0.0) return all;
   // Dry sand runs back in from all sides, and what sticks together keeps its edges.
@@ -323,6 +325,18 @@ void main() {
   vec2 more = stones(vAt + 7.3, 0.13, 0.9 * gathers, round_, tail);
   height += rock.x + more.x;
   float stone = max(rock.y, more.y) > 0.0 ? max(rock.y, more.y) : min(rock.y, more.y);
+
+  // The same place seen from a hill: rock, blocks, and ridges of sand. Feet and drifts cover them.
+  Middle wider = middleOf(vAt, uTexel, sag, shape.coarse, yardAt(vAt));
+  float free = (1.0 - worn) * (1.0 - laid);
+  if (wider.rock > 0.0) {
+    // Rock is not smooth. Its thinnest layers end in low steps, and sand has pitted them.
+    float t = 5.0 * (0.7 * middle.r + 0.3 * wide.a);
+    float etched = 0.06 * smoothstep(0.4, 0.75, wide.b) * ((floor(t) + smoothstep(0.75, 1.0, fract(t))) / 5.0 - 0.5) * shows(0.25) + (fine.g - 0.5) * 0.012 * shows(0.1);
+    height = mix(height, 0.25 * height + etched, wider.rock * free * (1.0 - powder));
+  }
+  height += wider.height * free;
+  if (abs(wider.stone) > abs(stone)) stone = wider.stone * free;
 
   // Many feet wipe out whatever lay there and leave their own. The lane that they dig belongs to
   // its shape. In the middle, where most go, even the edges of prints are ground down.

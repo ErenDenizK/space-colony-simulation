@@ -38,10 +38,28 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 |---|---|---|
 | Next push after `84f1d7c` | Mars 924, year 40, clock 0.62, from 14, 38, 95, and 200 m, as in the pictures that showed the empty ground | Heaps, hollows, and ways now stay at every height, because the fine patch lies where the eye looks. What does it cost at 95 m? The land between the ways is still missing its features of half a meter to ten meters; they come next |
 | The same | Any view of Undine or Maren with clouds | The combs at the edges of clouds are gone. Does the sky cost less or more than before? |
-| `82f5ca2` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
-| The same | `npm run measure -- --passes --only from-the-hill` | What each pass takes. Also: which number of triangles stands behind "scene:"? Here it is 1.7 million from the hill, and an older table said 6.6 |
-| `6a58b62` | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
-| The same | `npm run measure -- --only mars` | The first number to compare with. The meshes are new, and ways, heaps, and clouds have been added |
+| `30907bc` | On the page: drag, wheel, right button, W A S D, double click on a person or a building, H for home. [How it works](../camera.md) | The free camera is here. Where does it jerk, get lost, or show something ugly? Which height is the slowest? |
+| The next push | Mars 924 from 14, 38, 95, and 200 m, for time | The mesh near the eye ends where its steps would be too coarse, hidden ground is no longer shaded twice, and drifts ask for fewer shadows. The 33 ms at 95 m should fall |
+| `21fdb11` | `npm run measure -- --only hill` four times: as it is, with `--scale 0.5`, with `--scale 0.7 --samples 1`, and with `--scale 0.5 --samples 1` | Small pictures whose samples add up over time. We expect 31, 33, and 25 ms on Mars instead of 70. The page does not use it yet, because rows of dots still show while the eye moves. `?pace` in the address turns it on |
+| The same | Mars 924 from 14, 38, 95, and 200 m again | The land between the ways now has its plates of rock, ridges of sand, gravel, and craters. We know that `8b473f5` costs 33 ms more at 95 m than before and look for the reason. What does this step add? |
+
+### What it said
+
+On `82f5ca2`, in milliseconds, at medium quality. The canvas was 1440 by 900 at a sharpness of 2. All numbers from before that commit were taken with coarse stand-in meshes, so do not compare with them. Gains below about 5 ms are noise.
+
+| View | Whole picture | No ground | No objects | Neither | No pixels | One sample instead of four |
+|---|---|---|---|---|---|---|
+| Mars from the hill | 70 | 35 | 51 | 18 | 20 | 49 |
+| Mars, halfway down | 72 | 34 | 59 | 18 | 20 | 51 |
+| Mars beside a house | 96 | 42 | 69 | 21 | 24 | 76 |
+| Mars from orbit | 73 | 33 | 73 | 31 | 33 | 65 |
+| Sea from the hill | 168 | 44 | 150 | 36 | 35 | 112 |
+| Sea in a storm | 150 | 33 | 138 | 24 | 25 | 106 |
+| Sea from orbit | 60 | 17 | 60 | 15 | 15 | 39 |
+
+- The ground and the sea, computed for every pixel, take half of the picture on Mars and three quarters at sea. Leaving out craters alone saves 21 ms on Mars, the look of the water 59 ms at sea.
+- Even without ground and objects, 18 ms remain. The goal is 16.7, so the fixed part has to fall as well.
+- Windows of far homes are lit at night.
 
 ## How sessions work together
 
