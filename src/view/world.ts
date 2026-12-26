@@ -13,6 +13,7 @@ import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
 import { kindsOf, sortByWater } from './open-sea.ts';
+import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
@@ -105,7 +106,9 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     adapted: adaptedTo(look, air),
     adaptedInSpace: look.star ? adaptedBy(look.star.color, ADAPTATION) : [1, 1, 1],
     frame,
-    mesh: sea ? sortByWater(mesh, kindsOf(mesh, look, frame, lay)) : mesh,
+    mesh: sea
+      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
+      : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
 import * as gather from '../../src/view/shaders/gather.ts';
+import * as mirroredSky from '../../src/view/shaders/mirrored-sky.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as openSea from '../../src/view/shaders/open-sea.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
@@ -99,6 +100,7 @@ function variants(source: string): Defines[] {
   if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
   if (asks('DRY')) shapes.push({ DRY: '1' });
+  if (asks('DEEP')) shapes.push({ DEEP: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
@@ -116,6 +118,7 @@ const programs = [
   bodies,
   floor,
   gather,
+  mirroredSky,
   object,
   openSea,
   passes,
@@ -134,7 +137,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS defined'.split(
+      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY DEEP NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS defined'.split(
         ' ',
       ),
     );
