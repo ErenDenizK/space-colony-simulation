@@ -25,6 +25,7 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'pulpit',
   'stores-rack',
   'deck-lamp',
+  'wreck-buoy',
 ]);
 
 /**

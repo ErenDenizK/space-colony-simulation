@@ -55,28 +55,36 @@ import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
+import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
-import type { EyePose } from './stage.ts';
+import type { EyePose, HandPose } from './stage.ts';
 import type { Ring } from './warmth.ts';
 import type { WorldData } from './world.ts';
 
-/** Half the width of each shadow map, in meters. */
-const SHADOW_HALVES = [15, 120, 700, 6500];
-/** How far the lamp of the target room is followed, in meters. */
+/** How far the lamp that throws shadows is followed, in meters. */
 const LAMP_REACH = 80;
+/** In pictures up to this height, in meters, that lamp is the one that a free eye looks at. */
+const SHARP_LAMP_BELOW = 45;
+/** The eye slides over this share of the picture before another lamp may take over. */
+const LAMP_STEP = 0.04;
 /** So many of the star's maps are fine enough for walkers, rotors, and doors. */
 const KEPT_MAPS = 2;
+/** With the star so far below the horizon, as a sine, not even a hill near the town has its light. */
+const DARK_BELOW = -0.08;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
 /** Ground on which nobody has ever walked. */
-const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 };
+const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0, pressing: 0 };
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
 const BEACON_POOL = 0.0035;
+/** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
+const DECK_LAMP_POOL = 4.6;
+const DECK_LAMP_REACH = 16;
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -100,7 +108,9 @@ const CASTS_SHADE = {
     kind !== 'name-plate' &&
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&
-    kind !== 'deck-lamp',
+    kind !== 'deck-lamp' &&
+    kind !== 'wreck-buoy' &&
+    kind !== 'flotsam',
 };
 
 /** Marks a lamp that an object does not have. */
@@ -108,6 +118,8 @@ export const NO_ROOM = 99;
 /** Looks straight at a square, for maps that are not seen from anywhere. */
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+/** A free eye sees the lamps on the water from one of so many sides, in steps of this angle. */
+const SEA_LAMP_TURN = Math.PI / 6;
 /** Width of a point of light that stands for a window, in pixels. See `SPARK_VERTEX`. */
 const SPARK_WIDTH = 2.6;
 
@@ -125,6 +137,15 @@ interface SeaLamp {
 export interface TargetWindow {
   placement: number;
   slot: number;
+}
+
+/** A window whose lamp throws shadows, out of the house and into its room. */
+interface LampWindow {
+  row: number;
+  /** Number of the lamp in its house. */
+  slot: number;
+  window: Opening;
+  center: Vector3;
 }
 
 /** What has moved since the maps of shadows were last drawn. */
@@ -202,6 +223,10 @@ export class Town {
   reach = 0;
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
+  /** The window that is seen from closest up. For the film, that is the target. */
+  private lamp: LampWindow | null = null;
+  /** Where a free eye looked, and from where, when that window was chosen. Null before that. */
+  private lampSeen: { focus: Vector3; position: Vector3 } | null = null;
   private litTexture: DataTexture | null = null;
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
@@ -216,11 +241,11 @@ export class Town {
   private readonly poolTarget: WebGLRenderTarget;
   /** The four maps of the star's shadows, two by two. */
   private readonly shadowMap: KeptDepths;
-  /** What the lamp of the target room sees: out of the window, and back into the room. */
+  /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
-  private readonly floor: Floor;
+  readonly floor: Floor;
   private walksStale = true;
-  private readonly shadowCenter = new Vector3();
+  private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
   private shadowsStale = true;
@@ -232,6 +257,8 @@ export class Town {
   private windowsStale = true;
   private seaLamps: SeaLamp[] = [];
   private seaLampsStale = true;
+  /** Side of the town from which they are seen, as an angle around y. */
+  private seaLampsFrom = 0;
   private stonesInSurf: ShoreStone[] = [];
   /** The placements that `stonesInSurf` was made from. */
   private shoreStonesOf: readonly Placement[] | null = null;
@@ -283,6 +310,11 @@ export class Town {
       uSeaLamps: 0,
     };
     this.setLights(this.lights, null);
+  }
+
+  /** What stands here, by row, with the people in their rooms at the end. */
+  get rows(): readonly Placement[] {
+    return this.placements;
   }
 
   /** Makes this town the one that everything drawn from now on belongs to. */
@@ -364,7 +396,7 @@ export class Town {
    */
   prepare(
     world: WorldData,
-    eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView'>,
+    eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView' | 'hand'>,
     ground: number,
   ): void {
     // The skin runs over the shape below it.
@@ -380,9 +412,9 @@ export class Town {
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
-    this.keepShadows(world);
+    this.keepShadows(world, eye.hand, this.chooseLamp(eye));
     if (this.poolsStale) this.buildPools();
-    if (this.seaLampsStale && world.sea) this.gatherSeaLamps(world.front);
+    if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 
   /** The ways and homes that people have used, and how much somebody still does. */
@@ -436,6 +468,7 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
+    this.areas.setTown(this.town);
     this.layWays(paths);
     this.walksStale = true;
     this.copiesStale = true;
@@ -596,11 +629,8 @@ export class Town {
     this.seaLampsStale = true;
     this.poolsStale = true;
     this.lampStale = true;
-    const center = target ? this.windowPosition(target) : new Vector3();
-    if (center.distanceTo(this.shadowCenter) > 0.01) {
-      this.shadowCenter.copy(center);
-      this.shadowsStale = true;
-    }
+    this.lampSeen = null;
+    this.areas.setWindow(target ? this.windowPosition(target) : new Vector3());
   }
 
   /** Tells people indoors where the lamps of their house are. */
@@ -626,6 +656,60 @@ export class Town {
     this.lampPlaces.needsUpdate = true;
     this.own.uPlaces = this.lampPlaces;
     this.own.uFirstGuest = Math.max(first, 0);
+  }
+
+  /**
+   * Finds the window whose lamp throws shadows: the target of the film, or the lit one that a free
+   * eye looks at. Only one can, because that takes two maps. Returns whether it is another one now.
+   */
+  private chooseLamp({ position, hand }: Pick<EyePose, 'position' | 'hand'>): boolean {
+    const { lamp: before, target, lampSeen: seen } = this;
+    if (hand) {
+      if (seen) {
+        // In a larger picture, one window more or less with a sharp light does not show.
+        if (hand.size > SHARP_LAMP_BELOW) return false;
+        const slid = seen.focus.distanceTo(hand.focus) + seen.position.distanceTo(position) / 4;
+        if (slid < LAMP_STEP * hand.size) return false;
+      }
+      this.lampSeen = { focus: hand.focus.clone(), position: position.clone() };
+      this.lamp = this.lampNear(hand.focus, position);
+    } else {
+      this.lampSeen = null;
+      this.lamp = target && {
+        row: target.placement,
+        slot: target.slot,
+        window: this.windowOf(target),
+        center: this.windowPosition(target),
+      };
+    }
+    const { lamp } = this;
+    if (lamp?.row === before?.row && lamp?.slot === before?.slot && lamp?.window === before?.window)
+      return false;
+    this.poolsStale = true;
+    this.lampStale = true;
+    return true;
+  }
+
+  /** The lit window nearest to a place, rather one that the eye sees from outside than its back. */
+  private lampNear(focus: Vector3, eye: Vector3): LampWindow | null {
+    let nearest: LampWindow | null = null;
+    let least = Infinity;
+    for (const { row, window, center, heading } of this.litWindows()) {
+      const { kind, variant } = this.placements[row]!;
+      // The whole of a greenhouse glows, and not one lamp in it.
+      if (kind === 'greenhouse') continue;
+      const [dx, dz] = [eye.x - center.x, eye.z - center.z];
+      const isFacing = Math.sin(heading) * dx + Math.cos(heading) * dz > 0;
+      const isKept = this.lamp !== null && center.distanceTo(this.lamp.center) < 0.3;
+      const way = center.distanceTo(focus) * (isFacing ? 1 : 2.5) * (isKept ? 0.6 : 1);
+      if (way >= least) continue;
+      least = way;
+      const slot = objectModel(kind, variant).lamps.findIndex(
+        ({ room }, i) => room === window.room && (this.lights[row * MAX_LAMPS + i] ?? 0) > 0,
+      );
+      nearest = { row, slot, window, center };
+    }
+    return nearest;
   }
 
   /** Middle of a window in the world. */
@@ -795,11 +879,28 @@ export class Town {
   }
 
   /**
-   * Picks the lamps that lie on the water. Windows close to each other share a path, the more so
-   * the farther they stand from the water, until no more are left than the shader can hold.
+   * The side from which one looks at the water before the lamps. The film never leaves the shore. A
+   * free eye may stand anywhere, and has to turn some way before the lamps are gathered again.
    */
-  private gatherSeaLamps(front: number): void {
+  private sideOf(front: number, { position, hand }: Pick<EyePose, 'position' | 'hand'>): number {
+    if (!hand) return front;
+    const [dx, dz] = [position.x - hand.focus.x, position.z - hand.focus.z];
+    // Straight from above, every side is as good.
+    if (Math.hypot(dx, dz) < 0.1 * hand.above) return this.seaLampsFrom;
+    const now = Math.atan2(dx, dz);
+    if (Math.cos(now - this.seaLampsFrom) > Math.cos(SEA_LAMP_TURN * 0.7)) return this.seaLampsFrom;
+    return Math.round(now / SEA_LAMP_TURN) * SEA_LAMP_TURN;
+  }
+
+  /**
+   * Picks the lamps that lie on the water. Windows close to each other share a path, the more so
+   * the farther they stand from the eye, until no more are left than the shader can hold.
+   */
+  private gatherSeaLamps(front: number, eye: Pick<EyePose, 'position' | 'hand'>): void {
+    const from = this.sideOf(front, eye);
+    if (!this.seaLampsStale && from === this.seaLampsFrom) return;
     this.seaLampsStale = false;
+    this.seaLampsFrom = from;
     const windows = [...this.litWindows()].map((w): SeaLamp => {
       const area = Math.min(w.area, 6);
       const color = vector(w.color);
@@ -810,7 +911,7 @@ export class Town {
       windows.push({ center: at, color, area: 0.2, single: 0.2, heading: NO_ROOM });
     }
     const ahead = ({ center }: SeaLamp): number =>
-      center.x * Math.sin(front) + center.z * Math.cos(front);
+      center.x * Math.sin(from) + center.z * Math.cos(from);
     const first = Math.max(...windows.map(ahead));
     windows.sort((a, b) => ahead(b) - ahead(a));
     let groups = windows;
@@ -862,11 +963,19 @@ export class Town {
     let reach = 60;
     for (const w of this.litWindows()) {
       if (w.height > 12 || w.height < 0) continue;
-      // The real lamp behind the target window lights the ground there.
-      if (this.target && w.row === this.target.placement && w.window === this.windowOf(this.target))
-        continue;
+      // The real lamp behind the window that is looked at lights the ground there.
+      if (w.row === this.lamp?.row && w.window === this.lamp.window) continue;
       // A whole greenhouse glows, not only its windows.
-      const wide = this.placements[w.row]!.kind === 'greenhouse' ? 4 : 1;
+      const { kind } = this.placements[w.row]!;
+      const wide = kind === 'greenhouse' ? 4 : 1;
+      if (kind === 'deck-lamp') {
+        // Its hood throws the light down, all around the pole.
+        if (w.window !== objectModel(kind, 0).windows[0]) continue;
+        spots.push(w.center.x, w.center.z, 0, DECK_LAMP_REACH);
+        const strength = w.level * DECK_LAMP_POOL;
+        lights.push(...w.color.map((c) => c * strength), -3 - w.height);
+        continue;
+      }
       const far = 13 + w.height * 4.5 + wide * 2;
       spots.push(w.center.x, w.center.z, w.heading, far);
       const strength = w.level * Math.min(w.area, 5) * 1.5 * wide;
@@ -919,20 +1028,39 @@ export class Town {
     this.poolsStale = false;
   }
 
-  /** Brings the maps of shadows up to date, as far as something in them has changed. */
-  private keepShadows(world: WorldData): void {
+  /**
+   * Brings the maps of shadows up to date, as far as something in them has changed. When a picture of a
+   * free eye `isBusy` with a new lamp, the maps of the star stay where they are.
+   */
+  private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
     const hasStar = world.look.star !== null;
     const isLit = this.lightLamp();
     const starStale = hasStar && this.shadowsStale;
     const lampStale = isLit && this.lampStale;
-    if (!starStale && !lampStale && !this.hasStepped) return;
+    const isDay = hasStar && this.star.y > 0;
+    // By night the maps keep the last star that shone, and nobody sees where they lie.
+    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
+    const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
+    // While the eye slides, each picture pays for one new map at most.
+    const moved = mayMove ? this.areas.follow(hand) : null;
+    if (!starStale && !lampStale && !this.hasStepped) {
+      if (moved !== null) this.renderShadow(world, moved, null);
+      return;
+    }
     this.hasStepped = false;
     // One look at what moves serves both, so it counts as anew only if both are.
     const changes = this.copies.sortOut(
       (starStale || !hasStar || this.star.y <= 0) && (lampStale || !isLit),
     );
-    if (starStale) this.renderShadows(world, null);
-    else if (hasStar && this.star.y > 0) this.renderShadows(world, changes);
+    if (starStale) {
+      this.areas.settle(hand);
+      for (const i of SHADOW_HALVES.keys()) this.renderShadow(world, i, null);
+      this.shadowsStale = false;
+    } else if (isDay) {
+      for (let i = 0; i < KEPT_MAPS; i += 1)
+        this.renderShadow(world, i, i === moved ? null : changes);
+      if (moved !== null && moved >= KEPT_MAPS) this.renderShadow(world, moved, null);
+    }
     if (isLit) this.renderLamp(lampStale ? null : changes);
     // Nobody follows what moves around a dark lamp. A star that rises has moved, which counts anyway.
     this.lampStale = !isLit;
@@ -970,70 +1098,61 @@ export class Town {
   }
 
   /**
-   * Draws the maps of the star: all of them, or, with `changes`, only what has changed in those
-   * that show single walkers.
+   * Draws one map of the star: all of it, or, with `changes`, only what has changed in one that shows
+   * single walkers.
    */
-  private renderShadows(world: WorldData, changes: Changes | null): void {
-    const matrices = this.own.uShadowMatrix;
-    const texels = this.own.uShadowTexel;
+  private renderShadow(world: WorldData, i: number, changes: Changes | null): void {
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
     const size = this.tools.shadowSize;
-    SHADOW_HALVES.slice(0, changes ? KEPT_MAPS : SHADOW_HALVES.length).forEach((half, i) => {
-      const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
-      const center = i === 0 ? this.shadowCenter : new Vector3();
-      const back = Math.min(half * 3 + relief, half * 3 + 2600);
-      camera.position.copy(center).addScaledVector(this.star, back);
-      camera.up.set(0, Math.abs(this.star.y) > 0.95 ? 0 : 1, Math.abs(this.star.y) > 0.95 ? 1 : 0);
-      camera.lookAt(center);
-      camera.near = 0;
-      camera.far = back * 2;
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-      matrices[i]!.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-      texels.setComponent(i, (2 * half) / size);
-      // The widest map is for hills, unless the town grows out of the one before it.
-      const coarse = i === 3 && this.town < SHADOW_HALVES[2]! * 0.75 ? 6 : 2.5;
-      const texel = texels.getComponent(i);
-      const choose = (beam: Frustum, which: Casters): boolean =>
-        this.chooseCasters(beam, texel * coarse, texel, which);
-      // Craters shade themselves. Here they would do it again, with the corners of their triangles.
-      // The widest map does not even know them, but houses in it still have to stand on the ground.
-      this.tools.shared.uFilled!.value = i === 3 && coarse === 6 ? 1 : 0.5;
-      if (i < KEPT_MAPS) {
-        const parts = changes ? partsOf(changes.left, camera, half, size) : [null];
-        this.renew(this.shadowMap, i, camera, size, parts, changes?.hasRested ?? false, choose);
-        return;
-      }
+    const area = this.areas.all[i]!;
+    const { half } = area;
+    const texel = (2 * half) / size;
+    const camera = starCamera(area, this.star, relief, texel);
+    this.own.uShadowMatrix[i]!.copy(bias)
+      .multiply(camera.projectionMatrix)
+      .multiply(camera.matrixWorldInverse);
+    this.own.uShadowTexel.setComponent(i, texel);
+    // The widest map is for hills, unless the town grows out of the one before it.
+    const coarse = i === 3 && this.town < SHADOW_HALVES[2] * 0.75 ? 6 : 2.5;
+    const choose = (beam: Frustum, which: Casters): boolean =>
+      this.chooseCasters(beam, texel * coarse, texel, which);
+    // Craters shade themselves. Here they would do it again, with the corners of their triangles.
+    // The widest map does not even know them, but houses in it still have to stand on the ground.
+    this.tools.shared.uFilled!.value = i === 3 && coarse === 6 ? 1 : 0.5;
+    if (i < KEPT_MAPS) {
+      const parts = changes ? partsOf(changes.left, camera, half, size) : [null];
+      this.renew(this.shadowMap, i, camera, size, parts, changes?.hasRested ?? false, choose);
+    } else {
       choose(beamOf(camera), 'all');
       this.shadowMap.draw(i, camera);
-    });
+    }
     this.tools.shared.uFilled!.value = 0;
-    if (!changes) this.shadowsStale = false;
   }
 
-  /** Puts the lamp of the target room where it hangs. Returns whether it burns. */
+  /** Puts the lamp that throws shadows where it hangs. Returns whether it burns. */
   private lightLamp(): boolean {
     const lampPosition = this.own.uLampPosition;
     lampPosition.set(0, 0, 0, 0);
-    if (!this.target) return false;
-    const p = this.placements[this.target.placement]!;
+    if (!this.lamp) return false;
+    const { row, slot, window } = this.lamp;
+    const p = this.placements[row]!;
     const model = objectModel(p.kind, p.variant);
-    const level = this.roomLevel(this.target.placement, model, this.windowOf(this.target).room);
-    const { x, y, z } = this.toWorld(p, model.lamps[this.target.slot]!.at);
+    const level = this.roomLevel(row, model, window.room);
+    const { x, y, z } = this.toWorld(p, model.lamps[slot]!.at);
     lampPosition.set(x, y, z, level * 34);
     return level > 0;
   }
 
   /**
-   * Draws what the lamp in the target room sees, so that its light falls out in the right shape.
+   * Draws what that lamp sees, so that its light falls out in the right shape.
    * With `changes`, what stands still comes from before as far as it can.
    */
   private renderLamp(changes: Changes | null): void {
     const { x, y, z } = this.own.uLampPosition;
     const lamp = new Vector3(x, y, z);
-    const heading =
-      this.placements[this.target!.placement]!.heading + this.windowOf(this.target!).heading;
+    const { row, window } = this.lamp!;
+    const heading = this.placements[row]!.heading + window.heading;
     this.tools.ground.visible = false;
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const look = (way: 1 | -1, matrix: Matrix4, angle: number, far: number): void => {

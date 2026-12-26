@@ -5,6 +5,7 @@
  * a part might need, even where a branch skips it.
  */
 
+import { OPEN_SEA_FRAGMENT } from '../../src/view/shaders/open-sea.ts';
 import type {
   Camera,
   InstancedMesh,
@@ -21,7 +22,7 @@ type Cut = readonly [head: string, cut: string];
 export interface Part {
   pixels?: readonly Cut[];
   corners?: readonly Cut[];
-  hides?: 'all' | 'solid' | 'bars' | 'lines' | 'films';
+  hides?: 'all' | 'solid' | 'bars' | 'lines' | 'films' | 'open sea';
 }
 
 const LIGHTS: Readonly<Record<string, Part>> = {
@@ -39,12 +40,6 @@ const LIGHTS: Readonly<Record<string, Part>> = {
       ['float lampReach(vec3 p, vec3 n) {', 'return 0.0;'],
     ],
   },
-  'without the shade of clouds': {
-    pixels: [
-      ['vec2 cloudField(vec3 onSphere) {', 'return vec2(0.0);'],
-      ['float veilAt(vec3 onSphere) {', 'return 0.0;'],
-    ],
-  },
 };
 
 /** Each of these ends a function before it does its work, with a result that changes little. */
@@ -54,12 +49,7 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
   },
   ...LIGHTS,
   'without craters': {
-    pixels: [
-      [
-        '  Craters all = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);',
-        'return all;',
-      ],
-    ],
+    pixels: [['  Craters all = NO_CRATERS;', 'return all;']],
   },
   'without rock and stones': {
     pixels: [
@@ -93,6 +83,7 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
       ],
     ],
   },
+  'without open water': { hides: 'open sea' },
   'without the edge of the sea': {
     pixels: [
       [
@@ -108,14 +99,14 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
   'without the look of water': {
     pixels: [
       [
-        'vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light level, Shore shore) {',
+        'vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light level, Shore shore) {',
         'return uSeaColor * 0.1;',
       ],
     ],
   },
   'without what water mirrors': {
     pixels: [
-      ['vec3 skyToward(vec3 from, vec3 ray, float spread) {', 'return uNight;'],
+      ['vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {', 'return uNight;'],
       [
         'vec3 lampsOnWater(vec3 p, vec3 n, vec3 eye, float ahead, float variance) {',
         'return vec3(0.0);',
@@ -219,15 +210,22 @@ export async function timeParts(
       whole.uniforms = {};
       other = whole.clone();
       other.uniforms = whole.uniforms = uniforms;
-      other.fragmentShader = shaderWithout(whole.fragmentShader, part.pixels ?? []);
+      // Open water has a program of its own, in which most parts of the ground do not exist.
+      const cuts = (part.pixels ?? []).filter(([head]) =>
+        whole.fragmentShader.includes(`${head}\n`),
+      );
+      other.fragmentShader = shaderWithout(whole.fragmentShader, cuts);
       other.vertexShader = shaderWithout(whole.vertexShader, part.corners ?? []);
-      other.visible &&= part.hides !== 'all' && part.hides !== drawnBy(whole);
+      const isOpenSea = part.hides === 'open sea' && whole.fragmentShader === OPEN_SEA_FRAGMENT;
+      other.visible &&= part.hides !== 'all' && part.hides !== drawnBy(whole) && !isOpenSea;
       others.set(key, other);
     }
     return other;
   };
   const isMeant = (thing: Object3D): boolean =>
-    what === 'ground' ? /ground$/.test(thing.name) : (thing as InstancedMesh).isInstancedMesh;
+    what === 'ground'
+      ? /ground$|^open sea$/.test(thing.name)
+      : (thing as InstancedMesh).isInstancedMesh;
   let part = names[0]!;
   renderer.render = (things: Object3D, camera: Camera): void => {
     const changed: [Mesh, Mesh['material']][] = [];

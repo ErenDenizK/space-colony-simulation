@@ -285,10 +285,15 @@ export function roomsToFill(context: ColonyContext, kind: StructureKind): number
   return roomsInStore(context, kind, least);
 }
 
+/** Whether air rushes out through a hole. Below thicker air it does not, and air to breathe is no loss. */
+export function airEscapes({ breathable, site }: PlanetFacts): boolean {
+  return !breathable && site.pressureBar <= ROOM_BAR;
+}
+
 /** Lets a share of the nitrogen in one structure escape. */
 export function loseAir(context: ColonyContext, structure: Structure, share: number): void {
   const { state, facts } = context;
-  if (facts.breathable || facts.site.pressureBar > ROOM_BAR) return;
+  if (!airEscapes(facts)) return;
   const inside = nitrogenFor(structure.kind) * state.air.filling;
   const lost = Math.min(state.stocks.nitrogen, inside * share);
   if (lost > 0) move(state, 'nitrogen lost through holes', { nitrogen: -lost });

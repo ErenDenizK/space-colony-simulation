@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR, LAY, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
@@ -75,6 +75,7 @@ export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
 ${AIR}
+${CLOUDS}
 ${RAY}
 #define STEPS __STEPS__
 #define CLOUD_STEPS __CLOUD_STEPS__
@@ -1072,7 +1073,7 @@ precision highp float;
 uniform sampler2D uImage;
 uniform sampler2D uBelow;
 uniform vec2 uTexel;
-uniform float uSpread;
+uniform vec2 uSpread; // share of what comes from below: of the light, and of the lamps
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 vec4 at(float x, float y) { return texture(uBelow, vUv + vec2(x, y) * uTexel); }
@@ -1080,7 +1081,7 @@ void main() {
   vec4 wide = at(0.0, 0.0) * 4.0
     + (at(-1.0, 0.0) + at(1.0, 0.0) + at(0.0, -1.0) + at(0.0, 1.0)) * 2.0
     + at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
-  outColor = mix(texture(uImage, vUv), wide / 16.0, vec4(vec3(uSpread), 0.8));
+  outColor = mix(texture(uImage, vUv), wide / 16.0, uSpread.xxxy);
 }
 `;
 

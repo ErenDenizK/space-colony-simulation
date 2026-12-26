@@ -98,7 +98,7 @@ describe('the map of what has settled', () => {
         0,
         new Vector4(),
         { height: 0.1, reach: 1, snow: 0 },
-        { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 },
+        { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0, pressing: 0 },
       );
     const count = (act: () => void): number => {
       const before = drawn;
