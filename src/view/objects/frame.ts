@@ -1,0 +1,395 @@
+/**
+ * The plan of a scaffold: a box of poles close around what people build, and over it a roof of cloth
+ * that follows the shape of the building.
+ *
+ * All numbers are meters in the space of the site, as in `ObjectModel`: x to the right, z ahead.
+ */
+
+import { clamp } from '../../core/math.ts';
+import type { Bulk } from './bulk.ts';
+
+/** One building behind the cloth. All of them have the same middle. */
+export interface Block {
+  bulk: Bulk;
+  scale: number;
+  /** Half of its designed width and depth, which are more exact than its bulk. */
+  half: readonly [number, number];
+}
+
+/** Where people go in and out of a house that they live in while others build on it. */
+export interface Gate {
+  /** The front, the right, the back, or the left side, from 0 to 3. */
+  side: number;
+  /** The field of that side that is open. */
+  field: number;
+}
+
+/** A frame, or what the cloth and the poles have in common. */
+export interface Frame {
+  /** Lines of the grid that the cloth lies on. The first and the last ones are the walls. */
+  readonly xs: readonly number[];
+  readonly zs: readonly number[];
+  /** Height of the cloth where two lines cross, row after row. */
+  readonly heights: readonly number[];
+  readonly gates: readonly Gate[];
+  /** For each side and each of its fields, how far out the ground is free and nearly level. */
+  readonly room: readonly (readonly number[])[];
+  /** Everything goes on so far below the site, because the ground is not even. */
+  readonly buried: number;
+}
+
+/** What a scaffold has to go around, and what it has to leave alone. */
+export interface Lot {
+  blocks: readonly Block[];
+  /** Ground in front of the doors that stay open, and the way in which each of them looks. */
+  doors?: readonly { x: number; z: number; heading: number }[];
+  /** How far the ground is free from a place in a direction, up to `FARTHEST`. */
+  freeFrom?: (x: number, z: number, out: readonly [number, number]) => number;
+  /** Height of the ground at a place, against the ground that the site was set on. */
+  levelTo?: (x: number, z: number) => number;
+  /** Whether it stands on a deck, below which people see whatever reaches through. */
+  isOnDeck?: boolean;
+}
+
+/** Nothing that belongs to a site lies farther out than this. */
+export const FARTHEST = 3.5;
+/** What stands beside a site needs ground that differs from its level by no more than this. */
+const LEVEL = 0.22;
+/** Rooms that make a difference to what fits there. Fewer kinds of them make fewer scaffolds. */
+const ROOMS = [0, 0.7, 1.3, 1.75, 2.1, 2.6, 3.25] as const;
+/** What is lower than this may stand in the open. */
+const LOW = 0.5;
+/** Distance from one pole to the next. */
+const BAY = 2.2;
+/** The ridge of a roof has poles of its own if it is at least this far from the walls. */
+const LEAST_BAY = 1.2;
+/** Distance from a building to the cloth beside it: usually, and where there is hardly any room. */
+const APART = { usual: 0.35, least: 0.08 };
+/** Poles, ledgers, and folds reach so far out from the cloth. */
+export const THICK = 0.2;
+/** Distance from a building to the cloth over it. The cloth hangs a little between its lines. */
+const ABOVE = 0.4;
+/** The least height of the cloth, and that beside a gate. */
+const LOWEST = 1.9;
+const OVER_GATE = 2.75;
+/** Half the width of a gate. */
+export const GATE_HALF = 0.8;
+
+/** The direction out of each side. */
+export const OUT = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+] as const;
+
+interface Cell {
+  low: readonly [number, number];
+  high: readonly [number, number];
+  height: number;
+}
+
+/** The squares of a building that need cover. */
+function cellsOf({ bulk, scale, half }: Block): Cell[] {
+  const within = (value: number, axis: 0 | 1): number => clamp(value, -half[axis], half[axis]) * scale;
+  return bulk.heights.flatMap((height, i): Cell[] => {
+    if (height < LOW) return [];
+    const [column, row] = [bulk.x + (i % bulk.columns), bulk.z + Math.floor(i / bulk.columns)];
+    return [
+      {
+        low: [within(column, 0), within(row, 1)],
+        high: [within(column + 1, 0), within(row + 1, 1)],
+        height: height * scale,
+      },
+    ];
+  });
+}
+
+const rounded = (value: number): number => Math.round(value * 100) / 100;
+
+/** Lines at nearly equal distances that hold all of the fixed ones. */
+function divided(fixed: readonly number[]): number[] {
+  const sorted = [...fixed].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.05);
+  return sorted.flatMap((from, i) => {
+    const to = sorted[i + 1];
+    if (to === undefined) return [from];
+    const count = Math.max(1, Math.round((to - from) / BAY));
+    return Array.from({ length: count }, (_, k) => from + ((to - from) * k) / count);
+  });
+}
+
+/** Where a building is highest along one axis: the middle of all that is nearly as high. */
+function ridgeOf(cells: readonly Cell[], axis: 0 | 1): number {
+  const profile = new Map<number, { sum: number; count: number }>();
+  for (const { low, high, height } of cells) {
+    const middle = (low[axis] + high[axis]) / 2;
+    const at = profile.get(middle) ?? { sum: 0, count: 0 };
+    profile.set(middle, { sum: at.sum + height, count: at.count + 1 });
+  }
+  const means = [...profile].map(([middle, { sum, count }]) => ({ middle, mean: sum / count }));
+  const most = Math.max(...means.map(({ mean }) => mean));
+  const top = means.filter(({ mean }) => mean > most - 0.3);
+  return top.reduce((sum, { middle }) => sum + middle, 0) / top.length;
+}
+
+/** The place in a grid of lines: the field, and how far along it. */
+function placeIn(lines: readonly number[], value: number): [field: number, share: number] {
+  let field = 0;
+  while (field < lines.length - 2 && lines[field + 1]! < value) field += 1;
+  const [from, to] = [lines[field]!, lines[field + 1]!];
+  return [field, clamp((value - from) / (to - from), 0, 1)];
+}
+
+/** A corner of a building under the cloth, and by which crossings that is held over it. */
+interface Need {
+  at: readonly number[];
+  shares: readonly number[];
+  height: number;
+}
+
+/** Lets cloth down onto the buildings until it lies closely over each of them, and never in one. */
+function drapedOver(cells: readonly Cell[], xs: readonly number[], zs: readonly number[]): number[] {
+  const needs = cells.flatMap(({ low, high, height }) =>
+    [low, high].flatMap(([x]) =>
+      [low, high].map(([, z]): Need => {
+        const [column, s] = placeIn(xs, x);
+        const [row, t] = placeIn(zs, z);
+        const first = row * xs.length + column;
+        return {
+          at: [first, first + 1, first + xs.length, first + xs.length + 1],
+          shares: [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t],
+          height: height + ABOVE,
+        };
+      }),
+    ),
+  );
+  const heights = Array<number>(xs.length * zs.length).fill(LOWEST);
+  for (const { at, height } of needs)
+    for (const node of at) heights[node] = Math.max(heights[node]!, height);
+  const heldBy = heights.map((_, node) =>
+    needs.flatMap((need) => {
+      const share = need.shares[need.at.indexOf(node)] ?? 0;
+      return share > 0.02 ? [{ need, share }] : [];
+    }),
+  );
+  // Everybody lets go of a little at a time, so that no crossing hangs lower at the cost of others.
+  for (let round = 0; round < 50; round += 1)
+    heights.forEach((height, node) => {
+      const least = heldBy[node]!.reduce((most, { need, share }) => {
+        const others = need.at.reduce(
+          (sum, other, i) => (other === node ? sum : sum + heights[other]! * need.shares[i]!),
+          0,
+        );
+        return Math.max(most, (need.height - others) / share);
+      }, LOWEST);
+      heights[node] = height - 0.3 * Math.max(0, height - least);
+    });
+  return heights;
+}
+
+/** The ridge and the eaves of the cloth rise and fall by no more than this along a site. */
+const GENTLE = 0.12;
+
+/** Takes the bumps out of the cloth along the site, as people do who tie poles to a straight line. */
+function tidied(heights: number[], xs: readonly number[], zs: readonly number[]): number[] {
+  const isWide = xs.at(-1)! - xs[0]! >= zs.at(-1)! - zs[0]!;
+  const along = isWide ? xs : zs;
+  const node = (i: number, k: number): number =>
+    isWide ? k * xs.length + i : i * xs.length + k;
+  return heights.map((_, at) => {
+    const [column, row] = [at % xs.length, Math.floor(at / xs.length)];
+    const [i, k] = isWide ? [column, row] : [row, column];
+    return Math.max(
+      ...along.map((place, other) => heights[node(other, k)]! - GENTLE * Math.abs(place - along[i]!)),
+    );
+  });
+}
+
+/** The scaffold around a lot. */
+export function frameAround({
+  blocks,
+  doors = [],
+  freeFrom = () => FARTHEST,
+  levelTo = () => 0,
+  isOnDeck = false,
+}: Lot): Frame {
+  const cells = blocks.flatMap(cellsOf);
+  const spanOf = (axis: 0 | 1): readonly [number, number] => [
+    Math.min(...cells.map(({ low }) => low[axis])),
+    Math.max(...cells.map(({ high }) => high[axis])),
+  ];
+  const [[left, right], [back, front]] = [spanOf(0), spanOf(1)];
+  /** Where whoever comes out of a door goes through a wall. */
+  const passages = doors.map(({ x, z, heading }) => {
+    const [dx, dz] = [Math.sin(heading), Math.cos(heading)];
+    const side = Math.abs(dz) >= Math.abs(dx) ? (dz > 0 ? 0 : 2) : dx > 0 ? 1 : 3;
+    const passes = (wall: number): number =>
+      side % 2 === 0 ? x + ((wall - z) / dz) * dx : z + ((wall - x) / dx) * dz;
+    return { side, passes };
+  });
+  /** How far the ground is free in front of a part of a wall, without its gates. */
+  const roomAt = (
+    side: number,
+    wall: number,
+    [from, to]: readonly [number, number],
+    isLevel: boolean,
+  ): number => {
+    const steps = Math.max(2, Math.ceil((to - from) / 0.5));
+    let least = FARTHEST;
+    for (let i = 0; i <= steps; i += 1) {
+      const along = from + ((to - from) * i) / steps;
+      const isInGate = passages.some(
+        (one) => one.side === side && Math.abs(one.passes(wall) - along) < GATE_HALF - 0.01,
+      );
+      if (isInGate) continue;
+      const at = side % 2 === 0 ? ([along, wall] as const) : ([wall, along] as const);
+      const out = OUT[side]!;
+      least = Math.min(least, freeFrom(...at, out));
+      for (let away = 0.5; isLevel && away < least; away += 0.5)
+        if (Math.abs(levelTo(at[0] + away * out[0], at[1] + away * out[1])) > LEVEL) least = away;
+    }
+    return least;
+  };
+  const walls = [front, right, back, left].map((wall, side) => {
+    const free = roomAt(side, wall, side % 2 === 0 ? [left, right] : [back, front], false);
+    const apart = clamp(free - THICK - 0.05, APART.least, APART.usual);
+    return wall + OUT[side]!.reduce((a: number, b) => a + b, 0) * apart;
+  });
+  const [frontWall, rightWall, backWall, leftWall] = walls as [number, number, number, number];
+
+  const passes = passages.map((one) => ({
+    side: one.side,
+    along: one.passes(walls[one.side]!),
+  }));
+  const edgesOn = (axis: 0 | 1): number[] =>
+    passes
+      .filter(({ side }) => side % 2 === axis)
+      .flatMap(({ along }) => [along - GATE_HALF, along + GATE_HALF]);
+  /** The line below the ridge, on which the cloth lies closely over both sides of a roof. */
+  const isWide = right - left >= front - back;
+  const ridge = ridgeOf(cells, isWide ? 1 : 0);
+  const linesOn = (axis: 0 | 1, from: number, to: number): number[] => {
+    const hasRidge = isWide === (axis === 1) && ridge > from + LEAST_BAY && ridge < to - LEAST_BAY;
+    const gated = edgesOn(axis).filter((edge) => edge > from + 0.2 && edge < to - 0.2);
+    return divided([from, ...gated, ...(hasRidge ? [ridge] : []), to]).map(rounded);
+  };
+  const [xs, zs] = [linesOn(0, leftWall, rightWall), linesOn(1, backWall, frontWall)];
+  const gates = passes.map(({ side, along }) => ({
+    side,
+    field: placeIn(side % 2 === 0 ? xs : zs, along)[0],
+  }));
+  const heights = tidied(drapedOver(cells, xs, zs), xs, zs);
+  for (const { side, field } of gates)
+    for (const line of [field, field + 1]) {
+      const node = nodeOn({ xs, zs }, side, line);
+      heights[node] = Math.max(heights[node]!, OVER_GATE);
+    }
+  const room = walls.map((wall, side) => {
+    const lines = side % 2 === 0 ? xs : zs;
+    return lines
+      .slice(1)
+      .map((to, i) => {
+        const free = roomAt(side, wall, [lines[i]!, to], true);
+        return ROOMS.findLast((room) => room <= free) ?? 0;
+      });
+  });
+  /** The lowest ground under the cloth. */
+  const lowest = Math.min(
+    0,
+    ...walls.flatMap((wall, side) =>
+      (side % 2 === 0 ? xs : zs).map((along) =>
+        side % 2 === 0 ? levelTo(along, wall) : levelTo(wall, along),
+      ),
+    ),
+  );
+  const buried = isOnDeck ? 0.03 : Math.min(1.5, 0.25 + Math.ceil(-lowest / 0.25) * 0.25);
+  return {
+    ...{ xs, zs, gates, room, buried },
+    heights: heights.map(rounded),
+  };
+}
+
+/** The number of the crossing at the end of a field on one side. */
+export function nodeOn(
+  { xs, zs }: Pick<Frame, 'xs' | 'zs'>,
+  side: number,
+  line: number,
+): number {
+  if (side % 2 === 0) return (side === 0 ? zs.length - 1 : 0) * xs.length + line;
+  return line * xs.length + (side === 1 ? xs.length - 1 : 0);
+}
+
+/** Whether people go through a field of a wall. */
+export const isGate = ({ gates }: Frame, side: number, field: number): boolean =>
+  gates.some((gate) => gate.side === side && gate.field === field);
+
+/** One wall of a frame, seen from outside. */
+export class Wall {
+  readonly side: number;
+  readonly frame: Frame;
+  /** Places of its poles along the wall. */
+  readonly lines: readonly number[];
+  /** Where it stands on the other axis. */
+  private readonly wall: number;
+
+  constructor(frame: Frame, side: number) {
+    const { xs, zs } = frame;
+    this.side = side;
+    this.frame = frame;
+    this.lines = side % 2 === 0 ? xs : zs;
+    this.wall = [zs.at(-1)!, xs.at(-1)!, zs[0]!, xs[0]!][side]!;
+  }
+
+  /** Number of fields between its poles. */
+  get fields(): number {
+    return this.lines.length - 1;
+  }
+
+  /** A place at some meters along the axis of the wall, over the ground, and out from its cloth. */
+  at(along: number, y: number, out: number): [number, number, number] {
+    const [ox, oz] = OUT[this.side]!;
+    return this.side % 2 === 0
+      ? [along, y, this.wall + oz * out]
+      : [this.wall + ox * out, y, along];
+  }
+
+  /** Sizes along the wall, up, and out from it, in the order x, y, z. */
+  sized(long: number, high: number, deep: number): [number, number, number] {
+    return this.side % 2 === 0 ? [long, high, deep] : [deep, high, long];
+  }
+
+  /** Height of the cloth at one of its poles. */
+  high(line: number): number {
+    return this.frame.heights[nodeOn(this.frame, this.side, line)]!;
+  }
+
+  /** The lower one of the two ends of a field. */
+  low(field: number): number {
+    return Math.min(this.high(field), this.high(field + 1));
+  }
+
+  isGate(field: number): boolean {
+    return isGate(this.frame, this.side, field);
+  }
+
+  /** The longest rows of fields that all pass a test, as first and last field, the longest first. */
+  runs(passes: (field: number) => boolean): (readonly [first: number, last: number])[] {
+    const runs: [number, number][] = [];
+    for (let field = 0; field < this.fields; field += 1) {
+      if (!passes(field)) continue;
+      const run = runs.at(-1);
+      if (run && run[1] === field - 1) run[1] = field;
+      else runs.push([field, field]);
+    }
+    return runs.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+  }
+}
+
+/** Where a place is along the site, from 0 to 1. People work from one end of it to the other. */
+export function alongOf({ xs, zs }: Frame, [x, , z]: readonly [number, number, number]): number {
+  const [wide, deep] = [xs.at(-1)! - xs[0]!, zs.at(-1)! - zs[0]!];
+  return wide >= deep ? (x - xs[0]!) / wide : (z - zs[0]!) / deep;
+}
+
+/** The four walls: the front, the right, the back, and the left one. */
+export const wallsOf = (frame: Frame): Wall[] => OUT.map((_, side) => new Wall(frame, side));

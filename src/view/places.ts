@@ -7,6 +7,7 @@ import type { Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { Net, waysOf } from './ways.ts';
+import { spotsOf, Yards } from './yards.ts';
 
 export type HeightProbe = (x: number, z: number) => number;
 
@@ -56,10 +57,13 @@ export class Places {
   private readonly known = new Map<string, Place | null>();
   /** Made when somebody first sets out. */
   private net: Net | null = null;
+  private readonly yards: Yards | null;
 
   constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
     this.plan = plan;
     this.height = height;
+    // On a raft there is only one way between two buildings, and scaffolds make room for it.
+    this.yards = plan.fleet ? null : new Yards(plan.placements);
     const placed = plan.placements.filter(({ kind }) => kind === 'stone');
     placed.forEach((placement, i) => this.stoneOf.set(stones[i]?.person ?? -1, placement));
     for (const { placement: row, points } of plan.paths) {
@@ -97,8 +101,8 @@ export class Places {
   }
 
   /**
-   * The way that people take from one path to another: over ground that feet have worn. `isThere`
-   * tells which buildings stand and are used.
+   * The way that people take from one path to another: over ground that feet have worn, and never
+   * over a place where people build. `isThere` tells which buildings stand and are used.
    */
   between(
     from: ArrayLike<number>,
@@ -106,7 +110,8 @@ export class Places {
     isThere: (row: number) => boolean,
   ): number[] {
     this.net ??= new Net(waysOf(this.plan.placements, this.plan.paths));
-    return this.net.between(from, to, isThere) ?? wayBetween(from, to);
+    const line = this.net.between(from, to, isThere) ?? wayBetween(from, to);
+    return this.yards ? this.yards.lead(spotsOf(line)).flat() : line;
   }
 
   /** A place at the rail of the outermost raft. Everybody has a usual one. */
