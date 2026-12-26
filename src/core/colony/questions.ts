@@ -2,8 +2,8 @@
 
 import { clamp } from '../math.ts';
 import { deriveSupply } from '../planet/orbits.ts';
-import { typeOf } from './colony.ts';
-import { EVENT_TYPES } from './events.ts';
+import { structureName, typeOf } from './colony.ts';
+import { EVENT_TYPES, isYours } from './events.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -30,9 +30,9 @@ export interface Question {
 }
 
 /** Spare parts and electronics on a ship that somebody sends, in tonnes. */
-const SPARES_TONNES = 40;
+export const SPARES_TONNES = 40;
 /** People on such a ship, as a share of those who live there. */
-const SHIP_SHARE = 0.25;
+export const SHIP_SHARE = 0.25;
 /** Days before a breakdown on which the machine is replaced, so that nobody misses it. */
 const IN_TIME_DAYS = 90;
 /** Days after a blow for which "What if?" still means the blow. */
@@ -43,23 +43,23 @@ function endsShips(event: ColonyEvent): boolean {
 }
 
 /** Whether ships still came on a day. */
-function shipsCome({ log }: ColonyState, { planet }: Experiment, day: number): boolean {
+export function shipsCome({ log }: ColonyState, { planet }: Experiment, day: number): boolean {
   if (deriveSupply(planet.parameters) === null) return false;
   return !log.some((event) => event.day <= day && endsShips(event));
 }
 
-function peopleOn({ people }: ColonyState, day: number): number {
+export function peopleOn({ people }: ColonyState, day: number): number {
   return people.filter(({ arrivedDay, end }) => arrivedDay <= day && (!end || end.day > day))
     .length;
 }
 
 /** The last step that ends before or on a day. */
-function stepOf(day: number): number {
+export function stepOf(day: number): number {
   return Math.max(0, Math.floor(day / STEP_DAYS) * STEP_DAYS);
 }
 
 /** Puts a change into words, or null where it makes no sense in this run. */
-function ask(state: ColonyState, day: number, intervention: Intervention): Question | null {
+export function ask(state: ColonyState, day: number, intervention: Intervention): Question | null {
   const say = (text: string, label: string, luckDay = day): Question => ({
     day,
     text,
@@ -69,7 +69,12 @@ function ask(state: ColonyState, day: number, intervention: Intervention): Quest
   });
   switch (intervention.kind) {
     case 'send-ship': {
-      const { people = 0, tonnes = 0 } = intervention;
+      const { people = 0, tonnes = 0, reactors = 0 } = intervention;
+      if (reactors > 0)
+        return say(
+          `a ship had brought ${reactors === 1 ? 'a reactor' : `${reactors} reactors`}?`,
+          'With new reactors',
+        );
       return people > 0
         ? say(`a ship had brought ${people} more people?`, 'With the ship')
         : say(
@@ -95,14 +100,30 @@ function ask(state: ColonyState, day: number, intervention: Intervention): Quest
       return say('a fire had burned all their spare parts?', 'After the fire');
     case 'other-luck':
       return say('only luck had been different?', 'With other luck');
-    case 'renew': {
-      const machine = state.structures[intervention.structure];
-      if (!machine || machine.builtDay > day) return null;
-      const name = typeOf(machine).label.toLowerCase();
-      return say(
-        `they had replaced ${typeOf(machine).label} ${machine.number}?`,
-        `With a new ${name}`,
-      );
+    case 'lose-ship':
+      return say('the next ship had been lost?', 'Without that ship');
+    case 'start-storm':
+      return say('a great storm had risen?', 'With the storm');
+    case 'start-flare':
+      return say('the star had thrown a great flare at them?', 'With the flare');
+    case 'shake-ground':
+      return say('a violent quake had shaken them?', 'With the quake');
+    case 'start-outbreak':
+      return say('an illness had come that no medicine stops?', 'With the illness');
+    case 'renew':
+    case 'break-machine':
+    case 'tear-wall':
+    case 'strike': {
+      const { kind, structure } = intervention;
+      const one = structure === undefined ? undefined : state.structures[structure];
+      if (!one || one.builtDay > day) return null;
+      const name = structureName(one);
+      if (kind === 'renew')
+        return say(`they had replaced ${name}?`, `With a new ${typeOf(one).label.toLowerCase()}`);
+      if (kind === 'break-machine') return say(`${name} had broken down?`, 'With the breakdown');
+      return kind === 'tear-wall'
+        ? say(`a wall of ${name} had torn open?`, 'With the torn wall')
+        : say(`a stone from the sky had hit ${name}?`, 'With the impact');
     }
     case 'spare': {
       const event = state.log.find(
@@ -120,7 +141,8 @@ function ask(state: ColonyState, day: number, intervention: Intervention): Quest
 export function questionAbout(state: ColonyState, event: ColonyEvent): Question | null {
   // The step before the one in which it happened.
   const day = event.day - STEP_DAYS;
-  if (day < 0) return null;
+  // What a visitor did is asked about by leaving it out, and that future is there already.
+  if (day < 0 || isYours(event)) return null;
   if (event.kind === 'support-changed')
     return ask(state, day, { day: event.day, kind: 'keep-ships' });
   if (event.kind === 'failure' || event.kind === 'worn-out') {
@@ -190,19 +212,33 @@ const SHORT = {
   renew: 'renew',
   spare: 'spare',
   luck: 'other-luck',
+  reactors: 'send-ship',
+  lost: 'lose-ship',
+  storm: 'start-storm',
+  flare: 'start-flare',
+  quake: 'shake-ground',
+  illness: 'start-outbreak',
+  break: 'break-machine',
+  tear: 'tear-wall',
+  strike: 'strike',
 } as const;
 
 /** Writes a question as a short text without spaces, such as `14600_people_29`. */
 export function writeQuestion({ day, intervention }: Question): string {
   const { kind } = intervention;
   if (kind === 'send-ship') {
-    const { people = 0, tonnes = 0 } = intervention;
+    const { people = 0, tonnes = 0, reactors = 0 } = intervention;
+    if (reactors > 0) return `${day}_reactors_${reactors}`;
     return people > 0 ? `${day}_people_${people}` : `${day}_spares_${tonnes}`;
   }
   const short = Object.entries(SHORT).find(([, long]) => long === kind)?.[0] ?? kind;
   const value =
-    kind === 'renew' ? intervention.structure : kind === 'other-luck' ? intervention.seed : null;
-  return value === null ? `${day}_${short}` : `${day}_${short}_${value}`;
+    'structure' in intervention
+      ? intervention.structure
+      : kind === 'other-luck'
+        ? intervention.seed
+        : undefined;
+  return value === undefined ? `${day}_${short}` : `${day}_${short}_${value}`;
 }
 
 /** Reads a text from `writeQuestion`. Null where it makes no sense in this run. */
@@ -213,7 +249,8 @@ export function readQuestion(state: ColonyState, text: string): Question | null 
   const value = Number(match[3] ?? 0);
   if (peopleOn(state, day) === 0) return null;
   const next = day + STEP_DAYS;
-  switch (match[2] as keyof typeof SHORT) {
+  const short = match[2] as keyof typeof SHORT;
+  switch (short) {
     case 'people':
       return ask(state, day, { day: next, kind: 'send-ship', people: clamp(value, 1, 500) });
     case 'spares':
@@ -228,8 +265,19 @@ export function readQuestion(state: ColonyState, text: string): Question | null 
       return ask(state, day, { day: next, kind: 'burn-stores' });
     case 'renew':
       return ask(state, day, { day: next, kind: 'renew', structure: value });
+    case 'reactors':
+      return ask(state, day, { day: next, kind: 'send-ship', reactors: clamp(value, 1, 9) });
+    case 'break':
+    case 'tear':
+    case 'strike':
+      return ask(state, day, { day: next, kind: SHORT[short], structure: value });
+    case 'lost':
+    case 'storm':
+    case 'flare':
+    case 'quake':
+    case 'illness':
     case 'spare':
-      return ask(state, day, { day: next, kind: 'spare' });
+      return ask(state, day, { day: next, kind: SHORT[short] });
     case 'luck':
       return ask(state, day, { day, kind: 'other-luck', seed: clamp(value, 1, 1000) });
     default:

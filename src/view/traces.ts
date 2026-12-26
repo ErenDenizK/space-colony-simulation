@@ -143,9 +143,10 @@ export class TraceRecord {
         blocks.push(...thrownFrom(crater, standing, random));
       }
     }
-    for (const [id, cracks] of cracksOf({ structures, log })) {
+    for (const [id, all] of cracksOf({ structures, log })) {
+      const cracks = all.filter(({ isQuake }) => isQuake);
       const at = places.get(id)?.[0];
-      if (at)
+      if (at && cracks.length > 0)
         traces.push(
           crackBelow(
             at,
