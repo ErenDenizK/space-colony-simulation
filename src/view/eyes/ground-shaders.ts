@@ -178,7 +178,8 @@ void main() {
     }
 #endif
     // From higher up, ways are only darker, because boots have pressed them.
-    share *= 1.0 - 0.5 * worn * (1.0 - close);
+    float darker = 1.0 - 0.5 * worn * (1.0 - close);
+    share *= darker;
     share = max(coverColor(cover, land, planet, altitude, foot, share), 0.0);
     float tone = share.r + share.g + share.b;
     share /= max(tone, 1e-4);
@@ -201,7 +202,7 @@ void main() {
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
     steep = max(steep, smoothstep(0.06, 0.5, length(craters.slope)));
-    float swept = 0.6 * steep + 0.35 * rays + 0.5 * (0.95 - tone);
+    float swept = 0.6 * steep + 0.35 * rays + 0.5 * (0.95 - tone / darker);
 
     // Rock is never bare everywhere. Dust lies in its hollows.
     float rock = share.r * clamp(0.78 + 0.5 * swept + 0.9 * broad.x + 0.9 * calm * fine.x, 0.25, 1.0);
