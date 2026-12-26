@@ -17,8 +17,16 @@ import {
   structuresOf,
 } from '../colony.ts';
 import { GREENHOUSE_FEEDS, HOUSE_CAPACITY, STRUCTURE_TYPES, kindsWhere } from '../content.ts';
+import { idleScrap } from '../metal.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
-import type { ColonyContext, ColonySystem, Structure, StructureKind } from '../types.ts';
+import type {
+  ColonyContext,
+  ColonyState,
+  ColonySystem,
+  Structure,
+  StructureKind,
+} from '../types.ts';
+import { yearlyUpkeep } from './industry.ts';
 
 /** Volume of one balloon: a sphere about 48 meters across. */
 const ENVELOPE_CUBIC_METERS = 58_000;
@@ -67,26 +75,6 @@ export function buoyancy(context: ColonyContext): number {
   return lift / Math.max(1, carriedMass(context));
 }
 
-/** Building material is the first thing to go overboard, before anything that works. */
-function dumpStores(context: ColonyContext, balance: number): number {
-  const { state } = context;
-  const surplus = carriedMass(context) * (1 - balance / LEAST_BALANCE);
-  const material = Math.min(state.stocks.material, surplus * 1.02);
-  if (material < 100) return balance;
-  move(state, 'thrown overboard', { material: -material });
-  const tonnes = Math.max(1, Math.round(material / 1000));
-  record(state, {
-    kind: 'decision',
-    weight: 1,
-    text: `The crew throws ${countOf(tonnes, 'tonne')} of building material overboard.`,
-    causes: [
-      ...shortageCause(state, 'lift'),
-      { fact: 'Every kilogram has to be carried by the air.' },
-    ],
-  });
-  return buoyancy(context);
-}
-
 /**
  * Everything that can be cut loose, the least missed first: what is broken, then what
  * there is more of than the people need, then the rest. Nobody cuts loose the last home.
@@ -115,18 +103,68 @@ function rankCargo(context: ColonyContext): Structure[] {
   return ranked.sort((a, b) => a.rank - b.rank).map(({ structure }) => structure);
 }
 
-/** Cuts loose as much as it takes, in one decision. */
-function cutLoose(context: ColonyContext, balance: number): number {
+/** Kilograms that go overboard at least, so that nobody has to meet again over a few of them. */
+const LEAST_THROWN = 1000;
+
+/**
+ * Makes the platform lighter, in one decision. Building material goes first, then scrap that
+ * nobody can use, then what is broken, then the rest of the scrap, and last of all what works.
+ */
+function lighten(context: ColonyContext, balance: number): number {
   const { state } = context;
-  const mass = carriedMass(context);
-  let surplus = mass * (1 - balance / LEAST_BALANCE);
+  const { stocks } = state;
+  let surplus = carriedMass(context) * (1 - balance / LEAST_BALANCE);
+  const thrown = { material: 0, scrap: 0 };
+  const throwOut = (what: 'material' | 'scrap', most: number): void => {
+    if (surplus <= 0) return;
+    const amount = Math.min(most, Math.max(LEAST_THROWN, surplus * 1.02));
+    if (amount < 100) return;
+    move(state, 'thrown overboard', { [what]: -amount });
+    thrown[what] += amount;
+    surplus -= amount;
+  };
   const lost: Structure[] = [];
-  for (const structure of rankCargo(context)) {
-    if (surplus <= 0) break;
-    lost.push(structure);
-    surplus -= massOf(context, structure.kind);
-  }
-  if (lost.length === 0) return balance;
+  const cutLoose = (cargo: readonly Structure[]): void => {
+    for (const structure of cargo) {
+      if (surplus <= 0) return;
+      lost.push(structure);
+      surplus -= massOf(context, structure.kind);
+    }
+  };
+  const cargo = rankCargo(context);
+  throwOut('material', stocks.material);
+  throwOut('scrap', idleScrap(context, yearlyUpkeep(context).parts));
+  cutLoose(cargo.filter(({ status }) => status === 'broken'));
+  throwOut('scrap', stocks.scrap);
+  cutLoose(cargo.filter(({ status }) => status !== 'broken'));
+  tellThrown(state, thrown);
+  tellLost(state, lost);
+  return buoyancy(context);
+}
+
+function tellThrown(state: ColonyState, thrown: { material: number; scrap: number }): void {
+  const tonnes = (kilograms: number, what: string): string[] =>
+    kilograms > 0
+      ? [`${countOf(Math.max(1, Math.round(kilograms / 1000)), 'tonne')} of ${what}`]
+      : [];
+  const loads = [
+    ...tonnes(thrown.material, 'building material'),
+    ...tonnes(thrown.scrap, 'scrap metal'),
+  ];
+  if (loads.length === 0) return;
+  record(state, {
+    kind: 'decision',
+    weight: 1,
+    text: `The crew throws ${listOf(loads)} overboard.`,
+    causes: [
+      ...shortageCause(state, 'lift'),
+      { fact: 'Every kilogram has to be carried by the air.' },
+    ],
+  });
+}
+
+function tellLost(state: ColonyState, lost: readonly Structure[]): void {
+  if (lost.length === 0) return;
   const counts = new Map<string, number>();
   for (const { kind } of lost) {
     const { label } = STRUCTURE_TYPES[kind];
@@ -151,7 +189,6 @@ function cutLoose(context: ColonyContext, balance: number): number {
     // Its metal lies far below.
     structure.clearedDay = state.clock.day;
   }
-  return buoyancy(context);
 }
 
 export const liftSystem: ColonySystem = {
@@ -175,8 +212,7 @@ export const liftSystem: ColonySystem = {
       causes: () => outageCauses(state, ['lifting-envelope']),
       otherwise: 'The colony has grown heavier than its balloons can carry.',
     });
-    if (balance < LEAST_BALANCE) balance = dumpStores(context, balance);
-    if (balance < LEAST_BALANCE) balance = cutLoose(context, balance);
+    if (balance < LEAST_BALANCE) balance = lighten(context, balance);
     if (balance < 0.8) {
       recordDeaths(
         context,

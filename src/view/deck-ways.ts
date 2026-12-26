@@ -229,6 +229,8 @@ export function planDeckWays(
       ]),
       used: 1,
       half: 0.3,
+      loads: 0,
+      gate: null,
     })),
   );
   const [first] = outermost;
