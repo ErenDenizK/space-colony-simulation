@@ -6,7 +6,7 @@
 
 .with-glass {
   /* Light behind the glass: how much comes through, and how much the glass itself gives back. */
-  --through: 0.56;
+  --through: 0.52;
   --frost: 11px;
   --body: rgb(18 21 28 / 0.2);
   --sheen: rgb(255 255 255 / 0.055);
