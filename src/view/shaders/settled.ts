@@ -62,10 +62,11 @@ vec4 settledTile(vec4 tile, float right, vec2 at) {
   // It is a hollow and no trench: deepest in the middle, where most have gone.
   float worn = smoothstep(0.82, 0.985, here.g);
   float floor_ = uTread.z * (0.68 * smoothstep(mix(0.02, 0.26, firm), mix(1.0, 0.72, firm), here.g) + 0.32 * worn);
-  float rim = uTread.z * smoothstep(0.02, 0.2, here.g) * (1.0 - smoothstep(0.2, 0.46, here.g));
+  // Below 0.16 only a few have walked, all over the place, and nobody has pushed anything aside.
+  float rim = uTread.z * smoothstep(0.16, 0.28, here.g) * (1.0 - smoothstep(0.28, 0.5, here.g));
   here.r += rim * uTread.y - floor_ * uTread.x;
   // Beyond 1, it says how smooth and hard the ground has become.
-  here.g = uTread.z * (smoothstep(0.24, 0.7, here.g) + worn);
+  here.g = uTread.z * (0.3 * smoothstep(0.02, 0.16, here.g) + 0.7 * smoothstep(0.24, 0.7, here.g) + worn);
   return here;
 }
 /** How far a tile knows about a place, from 0 to 1. It fades out toward its edge. */
@@ -189,7 +190,7 @@ vec2 settledSlope(vec2 at, float foot) {
 }
 
 /** A drift throws a shadow of its own, finer than any map of shadows. */
-float settledShade(vec2 at, float lift, float sine) {
+float settledShade(vec2 at, float lift, float sine, float foot) {
   vec2 toward = uStarDirection.xz;
   float flat_ = length(toward);
   if (flat_ < 0.05 || sine <= 0.0 || sine > 0.75) return 1.0;
@@ -197,10 +198,12 @@ float settledShade(vec2 at, float lift, float sine) {
   float climb = sine / flat_;
   float over = 0.0;
   float far = 0.22;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 6; i++, far *= 1.75) {
+    // Closer than a pixel nobody sees a shadow, and no drift is as high as the light is out there.
+    if (far < foot) continue;
+    if (climb * far > 1.5) break;
     float above = settledLift(at + toward * far) - lift - climb * far;
     over = max(over, above / (0.02 + 0.05 * far));
-    far *= 1.75;
   }
   return 1.0 - 0.92 * smoothstep(0.0, 1.0, over);
 }
@@ -462,16 +465,18 @@ void main() {
   // Along the way, too, it is wide here and narrow there.
   float uneven = (0.5 + 0.5 * vSize.x) * (1.7 * wavy(vAt, 9.0) + 1.3 * wavy(vAt.yx, 3.7));
   float aside = max(d + 1.3 * uneven * half_, 0.0) / (half_ * (1.0 + 0.8 * wavy(vAt, 29.0)));
-  float feet = trampled(uPress.y * vSize.y) * exp(-0.5 * aside * aside) * mix(1.0, vSize.x / half_, 0.6);
+  // Those who come by a few times a day never press all of it.
+  float much = trampled(uPress.y * vSize.y) * (0.22 + 0.78 * vSize.y / (vSize.y + 0.8));
+  float feet = much * exp(-0.5 * aside * aside) * mix(1.0, vSize.x / half_, 0.6);
   // Wind blows dust across a way, in tongues that begin at its side. Only many feet keep it off.
   vec2 blown = vec2(dot(vAt, uWind), dot(vAt, vec2(-uWind.y, uWind.x)));
   float tongue = textureLod(uNoise, vec3(blown.x / 31.0, vSize.w, blown.y / 6.5), 1.0).g;
-  feet *= 1.0 - 0.8 * uTread.w * smoothstep(0.5, 0.68, tongue) * (1.0 - 0.8 * vSize.y / (vSize.y + 4.0));
+  feet *= 1.0 - 0.6 * uTread.w * smoothstep(0.42, 0.8, tongue) * (1.0 - 0.8 * vSize.y / (vSize.y + 4.0));
   // Wheels keep to two ruts, and a rover presses as much as six people.
   float gauge = abs(abs(dot(q, vec2(-to.y, to.x)) + sway) - 0.95);
   float beyond = max(abs(ahead - 0.5 * long_) - 0.5 * long_, 0.0);
   float rut = max(0.2, 0.8 * texel);
-  float wheels = trampled(uPress.y * 0.6 * vSize.z) * exp(-0.5 * gauge * gauge / (rut * rut)) * smoothstep(0.4, 0.1, beyond) * 0.2 / rut;
+  float wheels = 0.8 * trampled(uPress.y * 0.6 * vSize.z) * exp(-0.5 * gauge * gauge / (rut * rut)) * smoothstep(0.4, 0.1, beyond) * 0.2 / rut;
   trodden(1.0 - (1.0 - feet) * (1.0 - wheels));
 #endif
 #elif defined(THAWED)
@@ -538,12 +543,11 @@ void main() {
   float edge = 1.0 - smoothstep(0.86, 1.0, max(abs(at.x - vLife.x) / vSize.x, abs(at.y - vLife.y) / vSize.y));
 #ifdef VISITED
   // Whoever built it has dug and driven all around it, and whoever mends it walks around it.
-  // Nobody keeps to a lane there, so it never gets as firm as a way, and it thins out over meters:
-  // any faster, and what feet push aside would stand around the house like a curb.
-  float off = max(d + 2.6 * wavy(vAt, 13.0) + 1.2 * wavy(vAt.yx, 4.0), 0.0) / 3.4;
+  // Nobody keeps to a lane there, so it never gets as firm as a way and has no rim: one would
+  // stand around the house like a curb.
+  float off = max(d + 2.6 * wavy(vAt, 13.0) + 1.2 * wavy(vAt.yx, 4.0), 0.0) / 3.0;
   float walks = uPress.y * vLife.w * max(1.0 + 2.4 * wavy(vAt, 29.0), 0.0);
-  float often = max(1.0 - off, 0.0);
-  trodden(edge * 0.62 * trampled(walks) * often * often);
+  trodden(edge * 0.15 * trampled(walks) * max(1.0 - off, 0.0));
 #elif defined(PRESSED)
   // What is heavy sinks, and the ground that gives way stands around it as a low wall.
   float texel = uTile.z / float(TILE);

@@ -206,8 +206,8 @@ vec2 churned(vec2 at, float much) {
   vec4 lumps = cut(at, 1.9);
   // Toward the side of a way, prints lie in groups with open ground between them, down to single
   // ones. So nothing there ends in a line, also where a print is too small for this map.
-  float groups = (lumps.g - 0.5) * 1.5 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
-  much = clamp(much + groups * 4.0 * much * (1.0 - much), 0.0, 1.0);
+  float groups = (lumps.g - 0.5) * 0.8 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
+  much = clamp(much + groups * 3.0 * much * (1.0 - much), 0.0, 1.0);
   vec2 all = vec2(-0.5 * much, much);
   if (keep <= 0.0) return all;
   // Dry sand runs back in from all sides, and what sticks together keeps its edges.
