@@ -65,6 +65,8 @@ const HANDS = ['pointermove', 'pointerdown', 'keydown'] as const;
 
 export class Film {
   isOn = false;
+  /** Runs when it ends, by whatever. The row has slept meanwhile, and the years have passed. */
+  onLeave: () => void = () => undefined;
   private readonly visit: Visit;
   private readonly play: Play;
   /** Where the line of the years lies in its row, which is where the film comes from. */
@@ -172,6 +174,7 @@ export class Film {
     this.from = this.home();
     this.go(0, COMING_BACK);
     document.documentElement.classList.remove('filmed', 'unattended');
+    this.onLeave();
     return true;
   }
 

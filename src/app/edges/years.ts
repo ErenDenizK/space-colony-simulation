@@ -109,6 +109,7 @@ export class Years {
     });
     this.strip = new Strip(visit.view.calm);
     this.film = new Film(room, visit, play, () => this.line);
+    this.film.onLeave = () => this.strip.write(visit.day, this.seen);
     this.sentence = new Sentence(room);
     this.bar = make(
       'div',
