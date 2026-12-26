@@ -5,6 +5,7 @@ import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
 import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
+import { type Barrier, barriersOf } from './deck-life.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
 import {
   indexOf,
@@ -36,6 +37,7 @@ export class Flotilla {
   berth: Berth | null = null;
   private readonly fleet: Fleet;
   private readonly moorings: Moorings;
+  private readonly barriers: readonly Barrier[];
   private readonly wind: number;
   private readonly radius: number;
   private rafts: Rider[] = [];
@@ -47,6 +49,7 @@ export class Flotilla {
   constructor(fleet: Fleet, { lay, surface, frame }: WorldData) {
     this.fleet = fleet;
     this.moorings = new Moorings(fleet.rafts, fleet.front);
+    this.barriers = barriersOf(fleet.rafts, fleet.front);
     this.wind = surface.wind;
     this.radius = frame.distance;
     this.shelter = new Shelter(lay!);
@@ -72,7 +75,15 @@ export class Flotilla {
       }
     }
     this.berth = this.moorings.on(day);
-    this.riders = this.berth ? [this.shipIn(this.berth, afloat), ...this.rafts] : this.rafts;
+    this.riders = [...this.barriersOn(day), ...this.rafts];
+    if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
+  }
+
+  /** A breakwater lies in a free cell before all rafts, and is too narrow to even out a wave. */
+  private barriersOn(day: number): Rider[] {
+    return this.barriers
+      .filter(({ from, until }) => from <= day + 60 && day < until)
+      .map(({ cell, x, z }) => ({ cell, x, z, rows: 0, half: 8, until: Infinity, free: [0, 0] }));
   }
 
   /** The ship rides like a raft of its own, in the free cell where it lies. */

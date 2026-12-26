@@ -76,6 +76,9 @@ export interface LabShot {
     kind?: ObjectKind;
     /** Which one of that kind, from 0. Negative numbers count from the last one. */
     nth?: number;
+    /** Counts only this version, and with `now` only what is there on that day. */
+    variant?: number;
+    now?: boolean;
     /** For houses: a part of the name of its version, such as `born`. */
     like?: string;
     /** Instead of a thing, somebody who is outside for this. */
@@ -190,7 +193,10 @@ export const lab = {
     const t0 = performance.now();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
-    const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth, shot.near.like);
+    const day = (shot.year ?? 20) * 365;
+    const { near } = shot;
+    const on = near?.now ? { day, variant: near.variant } : { variant: near?.variant };
+    const host = near && view.placeOf(near.kind, near.nth, near.like, on);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
     view.showBeside(
       (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
@@ -204,7 +210,7 @@ export const lab = {
       })),
       shot.seconds,
     );
-    moment = { day: (shot.year ?? 20) * 365, clock };
+    moment = { day, clock };
     view.setMoment(moment.day, clock);
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
@@ -243,7 +249,7 @@ export const lab = {
     }
     if (shot.near) {
       const { kind, nth, like, errand, byStar } = shot.near;
-      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth, like);
+      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth, like, on);
       if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
       const star = starDirection(planet.parameters, facts, clock);
       const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;
