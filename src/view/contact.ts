@@ -32,8 +32,8 @@ export interface Contact {
   awayLow: Float32Array;
   wideLow: Float32Array;
   /**
-   * The distance to what its walls enclose at the height of its floor, below 0 inside. A round hull
-   * leans out over the ground, and what lies below its belly is still outside.
+   * The distance to the room that its walls enclose, below 0 inside. A round hull leans out over the
+   * ground, and what lies below its belly is still outside. So is the soil below a slope of earth.
    */
   awayInside: Float32Array;
 }
@@ -64,6 +64,9 @@ const TOUCHES = 0.07;
  * low floor and not on it. So a floor counts as a wall up to this height.
  */
 const CLOSES = 0.45;
+/** Between these heights over its floor, a second outline tells how far a wall leans in, in meters. */
+const KNEE = 0.4;
+const HIP = 0.9;
 /** Finest cells in which the outline is found, in meters, and how many there may be along a side. */
 const CELL = 0.05;
 const MOST_CELLS = 256;
@@ -173,10 +176,13 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   const touches = new Uint8Array(nx * nz);
   const hangs = new Uint8Array(nx * nz);
   const walls = new Uint8Array(nx * nz);
-  eachBelow(floor, geometry, 0.7 * cell, (x, y, z) => {
+  const higher = new Uint8Array(nx * nz);
+  eachBelow(floor + HIP, geometry, 0.7 * cell, (x, y, z) => {
     const i = Math.floor((x - middle[0] + half[0]) / cell);
     const k = Math.floor((z - middle[1] + half[1]) / cell);
     if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    if (y > floor + KNEE) higher[k * nx + i] = 1;
+    if (y > floor) return;
     walls[k * nx + i] = 1;
     if (y > CLOSES) return;
     hangs[k * nx + i] = 1;
@@ -184,7 +190,10 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   });
   const [away, wide] = distances(touches, nx, nz, cell);
   const [awayLow, wideLow] = distances(hangs, nx, nz, cell);
-  const inside = insideOf(walls, nx, nz);
+  // A hull leans out over its feet, and a slope of earth leans in. What both outlines enclose is
+  // the room. Between them, the ground lies in front of the hull or below the slope.
+  const above = insideOf(higher, nx, nz);
+  const inside = insideOf(walls, nx, nz).map((is, i) => is & above[i]!);
   const awayInside = awayFrom(inside, nearestOf(inside, nx, nz, 1), nx, nz, cell);
   return { middle, half, away, wide, awayLow, wideLow, awayInside };
 }

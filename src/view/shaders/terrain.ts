@@ -149,19 +149,29 @@ vec3 hash3(vec2 p) {
   return fract((q.xxy + q.yzz) * q.zyx);
 }
 
-/** Distance to the nearest line of an irregular net, as a share of its cells. */
+/** Twice the distance to the nearest line of an irregular net, as a share of its cells. */
 float net(vec2 p) {
   vec2 home = floor(p);
-  float first = 8.0;
-  float second = 8.0;
+  vec2 toFirst = vec2(8.0);
+  vec2 toSecond = vec2(8.0);
+  float first = 64.0;
+  float second = 64.0;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       vec2 cell = home + vec2(x, y);
       vec2 to = cell + 0.15 + 0.7 * hash3(cell).xy - p;
-      float d = length(to);
-      if (d < first) { second = first; first = d; } else second = min(second, d);
+      float d = dot(to, to);
+      if (d < first) {
+        second = first;
+        toSecond = toFirst;
+        first = d;
+        toFirst = to;
+      } else if (d < second) {
+        second = d;
+        toSecond = to;
+      }
     }
-  return second - first;
+  return (second - first) / max(length(toSecond - toFirst), 1e-4);
 }
 
 /**
@@ -189,12 +199,15 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
     soft += uGrain.x * (streak - 0.42) * 0.8;
   }
   if (uGrain.z > 0.0) {
-    // Large nets split into smaller ones.
+    // Large nets split into smaller ones. What is narrower than a pixel is drawn wider and paler, or
+    // cracks far away would lie on the ground as dark bands.
     vec2 bent = at + (middle.rg - 0.5) * 22.0;
     float big = net(bent / 84.0) * 84.0;
     float small = net(bent / 23.0 + 5.0) * 23.0;
-    float seams = smoothstep(max(7.0, foot * 1.6), 0.0, big) * (1.0 - smoothstep(5.0, 16.0, foot))
-      + 0.55 * smoothstep(max(2.2, foot * 1.6), 0.0, small) * (1.0 - smoothstep(1.2, 4.5, foot));
+    float wideBig = max(3.0, fwidth(big) * 1.6);
+    float wideSmall = max(1.1, fwidth(small) * 1.6);
+    float seams = smoothstep(wideBig, 0.0, big) * 3.0 / wideBig * (1.0 - smoothstep(5.0, 16.0, foot))
+      + 0.55 * smoothstep(wideSmall, 0.0, small) * 1.1 / wideSmall * (1.0 - smoothstep(1.2, 4.5, foot));
     seams *= near * uGrain.z * smoothstep(0.25, 0.7, wide.b);
     tone -= seams * 0.17;
     open *= 1.0 - 0.12 * seams;
@@ -313,22 +326,15 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
   color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
   // Where most people go, all that was loose and light is gone, and what is left lies packed.
-  color *= 1.0 - 0.24 * smoothstep(0.35, 0.95, worn) * (1.0 - stone);
+  // It ends in single prints, like everything else that feet do.
+  color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * (1.0 - stone);
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
   color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
-  // Wind sorts dry ground. Fine and pale grains gather in one place, coarse and dark ones in another.
-  // Each pattern repeats, so it fades before the eye could see it do so: from above, it would be a grid.
-  float sorted = 0.0;
-  if (cover < 1.0 && skin.foot < 6.0) {
-    float wider = texture(uNoise, vec3(dot(at, vec2(0.8, 0.6)), dot(at, vec2(-0.6, 0.8)), 170.0) / 610.0).a;
-    sorted = (wider - 0.5) * 1.5 * (1.0 - smoothstep(0.3, 3.5, skin.foot))
-      + (patchy.r - 0.5) * 1.1 * (1.0 - smoothstep(0.05, 0.35, skin.foot));
-  }
-  // Gray ground stays gray. Only colored ground has grains of more than one color.
-  float hue = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
-  color *= 1.0 + sorted * (1.0 - cover) * mix(vec3(0.56), vec3(0.5, 0.56, 0.72), smoothstep(0.1, 0.5, hue));
+  // Wind sorts dry ground a little: pale grains gather in one place, dark ones in another. The pattern
+  // repeats, so it fades before the eye could see it do so.
+  color *= 1.0 + (patchy.r - 0.5) * 0.36 * (1.0 - cover) * (1.0 - smoothstep(0.05, 0.35, skin.foot));
   float soaked = 0.0;
   float pool = 0.0;
   if (wet > 0.0) {
