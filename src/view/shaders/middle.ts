@@ -170,8 +170,10 @@ vec4 pitsAt(vec2 at, float cell, float share, float filled, float ragged, float 
 }
 
 Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
-  float depth = depthAt(at) + 1.4 * sag;
-  Middle m = Middle(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, depth);
+  // Hollows of the land count for the tone alone. The map of the land knows heights only to a few
+  // centimeters, and in relief those steps would show as a grid.
+  float depth = depthAt(at);
+  Middle m = Middle(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, depth + 1.4 * sag);
   vec4 rough = texture(uNoise, vec3(at, dot(at, vec2(0.618, 0.414))) / 9.7);
   vec2 way = vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x)));
   // Fresh snow lies over everything and leaves only soft forms.

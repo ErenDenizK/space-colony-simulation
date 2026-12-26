@@ -129,8 +129,8 @@ function gustForce(facts: PlanetFacts): number {
 }
 
 /**
- * What a visitor sends is as strong as one in forty of its kind, so that something may come of it
- * (invented). 1 is an ordinary storm, flare, or quake.
+ * What a visitor sends, where 1 is an ordinary storm, flare, or quake. Chance brings one so strong
+ * in 50, 34, and 73 of its kind. Invented: strong enough for something to come of it.
  */
 const YOUR_STORM = 2.4;
 const YOUR_FLARE = 8;

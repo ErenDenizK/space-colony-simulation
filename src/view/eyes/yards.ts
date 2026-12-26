@@ -166,15 +166,16 @@ function isHidden(from: Circle, x: number, z: number, circles: readonly Circle[]
   const far = Math.hypot(x - from.x, z - from.z);
   const [u, v] = [(x - from.x) / far, (z - from.z) / far];
   return circles.some((one) => {
+    if (!one.high) return false;
     const along = (one.x - from.x) * u + (one.z - from.z) * v;
-    if (along < 20 || along > far || (one.high ?? 0) < from.high! * (1 - along / far)) return false;
+    if (along < 20 || along > far || one.high < from.high! * (1 - along / far)) return false;
     return Math.abs((one.x - from.x) * v - (one.z - from.z) * u) < one.r + 0.4 * YARD;
   });
 }
 
 /** Circles in a grid, so that whoever asks for room looks only at those close by. */
 class Crowd {
-  private readonly cells = new Map<string, Circle[]>();
+  private readonly cells = new Map<number, Circle[]>();
 
   constructor(circles: readonly Circle[]) {
     for (const circle of circles) this.add(circle);
@@ -188,7 +189,7 @@ class Crowd {
     ]) as [[number, number], [number, number]];
     for (let u = from[0]; u <= to[0]; u += 1)
       for (let v = from[1]; v <= to[1]; v += 1) {
-        const key = `${u},${v}`;
+        const key = cellOf(u, v);
         const cell = this.cells.get(key);
         if (cell) cell.push(circle);
         else this.cells.set(key, [circle]);
@@ -198,12 +199,13 @@ class Crowd {
   /** Meters between a yard at a place and what is next to it. More than `OPEN` counts as that. */
   roomAt(x: number, z: number): number {
     let room = OPEN;
-    for (const one of this.cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [])
+    for (const one of this.cells.get(cellOf(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [])
       room = Math.min(room, Math.hypot(one.x - x, one.z - z) - one.r - YARD);
     return room;
   }
 }
 const CELL = 24;
+const cellOf = (u: number, v: number): number => (u + 4096) * 8192 + v + 4096;
 /** Free ground around a yard that is enough, so that no roof covers it for a slanted look. */
 const OPEN = 9;
 /** A yard that lies there already gives way only if something comes so much closer, in meters. */
@@ -330,23 +332,59 @@ interface Deck {
   from: number;
 }
 
+/** Meters between two yards below one raft, and the ring in which they lie. */
+const RAFT = { apart: 9.4, reach: 15, step: 2.5 };
+
 /**
- * Below the rafts, each kind has its own side, so all three lie under every deck. The rafts of the
+ * Where the three yards of a raft lie, from its middle: below the open deck, so that the homes on it
+ * hide them for as few looks as possible.
+ */
+function openDeck(
+  { x, z, heading }: Deck,
+  standing: readonly Circle[],
+): { x: number; z: number }[] {
+  const near = standing.filter((one) => Math.hypot(one.x - x, one.z - z) < RAFT_HALF * 1.2);
+  const at = axes(heading);
+  const spots: { x: number; z: number; room: number }[] = [];
+  for (let right = -RAFT.reach; right <= RAFT.reach; right += RAFT.step)
+    for (let ahead = -RAFT.reach; ahead <= RAFT.reach; ahead += RAFT.step) {
+      if (Math.hypot(right, ahead) > RAFT.reach) continue;
+      const off = at(right, ahead);
+      const room = Math.min(
+        12,
+        ...near.map((one) => Math.hypot(one.x - x - off.x, one.z - z - off.z) - one.r),
+      );
+      spots.push({ ...off, room });
+    }
+  spots.sort((a, b) => b.room - a.room);
+  const chosen: { x: number; z: number }[] = [];
+  for (const apart of [RAFT.apart, RAFT.apart * 0.8, 0])
+    for (const spot of spots)
+      if (
+        chosen.length < STORES.length &&
+        chosen.every((one) => Math.hypot(one.x - spot.x, one.z - spot.z) > apart)
+      )
+        chosen.push(spot);
+  return chosen;
+}
+
+/**
+ * Below the rafts, all three kinds lie under every deck. The rafts of the
  * first day carry two loads, one below the other, because much of what a ship brings lies there
  * before the town has grown.
  */
-function belowRafts(rafts: readonly Deck[], most: Kilograms, key: string): Yards {
+function belowRafts(
+  rafts: readonly Deck[],
+  standing: readonly Circle[],
+  most: Kilograms,
+  key: string,
+): Yards {
   const yards = nothing();
-  const out = RAFT_HALF * 0.48;
-  const offsets: Record<Store, readonly [right: number, ahead: number]> = {
-    food: [-out, out * 0.4],
-    parts: [0, -out * 0.95],
-    water: [out, out * 0.4],
-  };
-  loadsOf(rafts, [0, 1], 6).forEach(({ x, y, z, heading, below }, n) => {
-    for (const store of STORES) {
+  const open = rafts.map((raft) => ({ ...raft, offsets: openDeck(raft, standing) }));
+  loadsOf(open, [0, 1], 6).forEach(({ x, y, z, heading, below, offsets }, n) => {
+    STORES.forEach((store, kind) => {
       const random = new RandomStream(key, store, n);
-      const off = axes(heading)(...offsets[store]);
+      const off = offsets[kind]!;
       const spot: Spot = {
         x: x + off.x,
         z: z + off.z,
@@ -356,7 +394,7 @@ function belowRafts(rafts: readonly Deck[], most: Kilograms, key: string): Yards
         rows: 4,
       };
       stack(spot, random, yards[store], cratesFor(most[store]));
-    }
+    });
   });
   return yards;
 }
@@ -453,7 +491,8 @@ export function layYards(
       .filter(({ until }) => until === Infinity)
       .sort((a, b) => a.from - b.from || a.id - b.id)
       .map(({ x, z, from }) => ({ x, y: heightAt(x, z), z, heading: plan.front, from }));
-    return belowRafts(rafts, most, key);
+    const onDecks = plan.placements.filter(({ kind }) => kind !== 'raft' && kind !== 'raft-link');
+    return belowRafts(rafts, obstacles(onDecks), most, key);
   }
   if (plan.aloft || plan.placements.some(({ kind }) => kind === 'platform')) {
     const decks = plan.placements

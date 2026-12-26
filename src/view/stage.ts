@@ -287,6 +287,9 @@ const HOT_STEAM: Rgb = [1, 0.16, 0.025];
  * something. The lamps get a part of that back on the water, or their paths would drown in it.
  */
 const NIGHT_LAMP_GAIN = 28;
+
+/** The band above a star that has set is a little warmer than its light, for the eye has the night's blue beside it. */
+const DUSK_WARMTH: Rgb = [1.14, 1, 0.8];
 /** Light of a clear night without a moon, in the same unit as starlight on the ground. */
 const NIGHT_LIGHT = 0.0022;
 /** Brighter side of the night sky, where no giant shines. */
@@ -708,6 +711,7 @@ export class Stage {
       uLow: value(new Vector4()),
       uFogBanks: value(0),
       uSkySide: value(new Vector4(1, 1, 1, 0)),
+      uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
       uVeil: value(new Vector2()),
@@ -2106,6 +2110,13 @@ export class Stage {
     const whole = Math.max(luminance(tone), 1e-6);
     const side = tone.map((value) => Math.pow(clamp(value / whole, 0.2, 3), 0.55 * share));
     (this.shared.uSkySide!.value as Vector4).set(side[0]!, side[1]!, side[2]!, 0.5 * share);
+    // The deeper the star has sunk, the more of what is left comes from its side, until night falls.
+    const band = tone.map((value, i) =>
+      clamp(Math.pow(value / whole, 0.4) * DUSK_WARMTH[i]!, 0.6, 1.25),
+    );
+    const last = smoothstep(0.12, -0.04, sine) * smoothstep(-0.5, -0.3, sine);
+    const clear = (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
+    (this.shared.uDusk!.value as Vector4).set(band[0]!, band[1]!, band[2]!, 0.75 * last * clear);
   }
 
   /** Lets a town at sea ride on the waves of the moment, or stand still if it has none. */

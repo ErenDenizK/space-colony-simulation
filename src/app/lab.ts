@@ -427,6 +427,10 @@ export const lab = {
   forget(): void {
     view?.stage.town.forget();
   },
+  /** How many pages of the land there are, and how many have been drawn since the start. */
+  get pages(): { kept: number; drawn: number } | null {
+    return view?.stage.pageCount ?? null;
+  },
   /** What draws the pictures, for tools that count. */
   get renderer(): WebGLRenderer | null {
     return view?.stage.renderer ?? null;

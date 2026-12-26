@@ -3,6 +3,9 @@ import { deriveFooting } from '../../src/core/planet/footing.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { middleLand, type MiddleLand } from '../../src/view/middle.ts';
+import { SHADES_FRAGMENT } from '../../src/view/shaders/floor.ts';
+import { OBJECT_FRAGMENT } from '../../src/view/shaders/object.ts';
+import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
 
 function landOf(id: string, change: Record<string, number> = {}): MiddleLand {
   const planet = PRESETS.find((one) => one.id === id)!;
@@ -47,5 +50,19 @@ describe('land between half a meter and ten meters', () => {
       }
       expect(rock + ridges, id).toBeLessThan(0.7);
     }
+  });
+
+  it('is found once for each map, and only read for a pixel', () => {
+    // Searched for again in every pixel, it took more time than the whole rest of the picture.
+    const search = /\b(middleOf|slabAt|blocksAt|pitsAt|yardAt)\s*\(/;
+    expect(SHADES_FRAGMENT).toMatch(search);
+    expect(TERRAIN_FRAGMENT).not.toMatch(search);
+    expect(OBJECT_FRAGMENT).not.toMatch(search);
+  });
+
+  it('does not show rock or craters on soil that people have heaped up', () => {
+    // The maps know only the plain, so plates once lay on the roofs of houses under soil.
+    expect(TERRAIN_FRAGMENT).toMatch(/shades\.xw \*= 1\.0 - heaped;/);
+    expect(OBJECT_FRAGMENT).toMatch(/skinOf\([^;]*\bheaped\b[^;]*;/);
   });
 });

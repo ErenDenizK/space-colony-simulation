@@ -33,7 +33,7 @@ export function middleLand(
   // Without air, impacts have ground the rock to dust, many meters deep. Wind carries dust away
   // until rock looks out, but where much sand moves, the sand hides it again. Rain washes soil down.
   const moved = smoothstep(0.7, 2.2, windReach) * loose * (1 - wet);
-  const swept = smoothstep(0.1, 0.45, windReach) * lerp(0.3, 0.16, moved) * (1 - 0.8 * wet);
+  const swept = smoothstep(0.1, 0.45, windReach) * lerp(0.3, 0.09, moved) * (1 - 0.8 * wet);
   const rock = Math.max(swept, 0.14 * smoothstep(0.02, 0.3, wet)) * (1 - 0.75 * snow);
   // The smallest dune that wind can build is about 53 grains long, times how much denser a grain is
   // than the air. On Titan these are two meters, and under thin air far more than fits here.

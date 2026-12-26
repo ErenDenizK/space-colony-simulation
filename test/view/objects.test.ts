@@ -3,6 +3,7 @@
 import manifest from 'virtual:objects';
 import { describe, expect, it } from 'vitest';
 import { CATALOG, objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
+import { HOUSES } from '../../src/view/objects/homes.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 
 /** Halls that people go into. */
@@ -63,6 +64,20 @@ describe('what moves', () => {
         const { door, joints } = objectModel(kind, variant);
         expect(joints!.motions[door!.motion!]!.loops).toBe(false);
       }
+  });
+});
+
+describe('homes with walls of thin rows', () => {
+  const errorsOf = (variant: number): number[] =>
+    objectModel('house', variant).levels.map(({ error }) => error);
+
+  it('skip the mesh whose walls let the rooms shine through, and no other one', () => {
+    HOUSES.forEach((id, variant) => {
+      const all = manifest[id]!.levels.map(({ error }) => error);
+      const isRows = id.startsWith('home-coil-') || id.startsWith('home-hull-');
+      expect(all).toContain(0.3);
+      expect(errorsOf(variant)).toEqual(isRows ? all.filter((error) => error !== 0.3) : all);
+    });
   });
 });
 

@@ -1,0 +1,402 @@
+/*
+ * The story: a narrow page to read. The years stand in a column of their own, so the eye can run
+ * down the time without reading, and every line leads to its day. All words begin at one edge, and
+ * all entries at a second one.
+ */
+
+.story-page {
+  --left: 14px;
+  --years: 24px;
+  /* Where every entry begins. Between the years and the entries runs the thread of a chain. */
+  --entry: 40px;
+  --around: 176px;
+  width: 300px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.story-page .scroll {
+  /* It ends above the column of distances, with its needle, in the same corner of the window. */
+  max-height: min(560px, calc(100vh - var(--around)));
+  padding: 11px 14px 34px var(--left);
+  /*
+   * Lines come up from the lower edge and leave at the upper one without being cut. In the corner
+   * they give way to the sign that has opened the page.
+   */
+  mask:
+    radial-gradient(circle at calc(100% - 15px) 15px, transparent 15px, #000 24px),
+    linear-gradient(transparent, #000 11px, #000 calc(100% - 44px), transparent);
+  mask-composite: intersect;
+}
+
+/* In a narrow window the sign stands one row lower. */
+@media (width < 760px) {
+  .story-page {
+    --around: 212px;
+  }
+}
+
+.story button {
+  border-radius: 6px;
+}
+
+.story .why {
+  color: var(--quiet);
+}
+
+/* Years. Only the column says that they are years. */
+
+.story .lines:not(:empty)::before {
+  content: 'Year';
+  display: block;
+  width: var(--years);
+  margin-bottom: 3px;
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+.story .aside {
+  display: none;
+}
+
+.story .number {
+  color: rgb(255 255 255 / 0.76);
+}
+
+.story .line:hover .number {
+  color: var(--text);
+}
+
+.story .line > div {
+  display: grid;
+  grid-template-columns: var(--entry) 1fr;
+}
+
+.story .line > div > * {
+  grid-column: 2;
+}
+
+.story .line .when {
+  display: contents;
+}
+
+.story .line .number {
+  grid-column: 1;
+}
+
+/* In which of two futures it happens, or in which month. */
+.story .line .rest {
+  grid-column: 2;
+  color: rgb(255 255 255 / 0.76);
+}
+
+.story .line .rest::first-letter {
+  text-transform: uppercase;
+}
+
+/* A future is named once, above the moments of it that follow each other. */
+.story .of-was + .of-was .rest,
+.story .of-both + .of-both .rest,
+.story .of-other + .of-other .rest {
+  display: none;
+}
+
+.story .line + .line {
+  margin-top: 11px;
+}
+
+.story .what button {
+  display: block;
+}
+
+.story .link,
+.story .what button:hover {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.3);
+  text-underline-offset: 3px;
+}
+
+.story .link:hover {
+  text-decoration-color: #fff;
+}
+
+/* What happened, as moments or whole */
+
+.story .all,
+.story.deep .beats,
+.story.apart .depth,
+.story .earlier:not(.open),
+.story .lines:empty,
+.story .if {
+  display: none;
+}
+
+.story.deep .all {
+  display: block;
+}
+
+.story .beats .line:first-child .if {
+  display: block;
+}
+
+.story .quiet {
+  color: var(--quiet);
+}
+
+.story .quiet:hover {
+  color: var(--text);
+}
+
+.story .if {
+  margin-top: 4px;
+}
+
+.story .depth,
+.story .earlier {
+  margin: 14px 0 0 var(--entry);
+}
+
+.story.deep .all {
+  margin-top: 14px;
+}
+
+.story.deep .depth {
+  margin-top: 0;
+}
+
+/* The end, and the way back to its beginning */
+
+.story .report {
+  display: none;
+}
+
+.story .report.open {
+  display: block;
+  margin-bottom: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Beside the tools, a key does the same. */
+.report .leave,
+.report .trail {
+  display: none;
+}
+
+/* The sign has its place beside the first line. */
+.report h2 {
+  padding-right: 20px;
+  font-size: 16px;
+  line-height: 21px;
+  text-wrap: balance;
+}
+
+.report p {
+  margin-top: 7px;
+  color: var(--quiet);
+}
+
+.report h3 {
+  margin-top: 20px;
+  text-wrap: balance;
+}
+
+.chain {
+  margin: 8px 0 0;
+}
+
+.chain li {
+  position: relative;
+}
+
+/* The thread that leads from step to step, down to the first one. */
+.chain li::before,
+.chain li::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--years) + 6.5px);
+  background: rgb(255 255 255 / 0.3);
+}
+
+.chain li::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.chain li:first-child::before {
+  top: 13px;
+}
+
+.chain li:last-child::before {
+  bottom: auto;
+  height: 13px;
+}
+
+.chain li::after {
+  top: 10.5px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #fff;
+  transition: scale 0.16s;
+}
+
+/* Where it began. */
+.chain li:last-child::after {
+  background: var(--lit);
+  scale: 1.6;
+}
+
+.story .chain li:last-child > * {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.story .chain li > * {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 4px 0 4px var(--entry);
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.story .chain button:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+
+.chain li:hover:not(:last-child)::after {
+  scale: 1.5;
+}
+
+.chain .when {
+  position: absolute;
+  left: 0;
+}
+
+.chain .number {
+  color: var(--quiet);
+  font-weight: 450;
+}
+
+.chain span[data-year]::before {
+  content: attr(data-year);
+  position: absolute;
+  left: 0;
+  color: rgb(255 255 255 / 0.76);
+  font-weight: 450;
+}
+
+/* The same year as one step above: it is there, but nobody has to read it again. */
+.chain .same-year .number {
+  color: var(--faint);
+}
+
+/* Three lives, each with its part of the whole time */
+
+.lives {
+  margin: 4px -8px 0;
+}
+
+.lives button {
+  display: grid;
+  width: 100%;
+  padding: 6px 8px 8px;
+}
+
+.lives button:hover {
+  background: var(--fill);
+}
+
+.who {
+  font-weight: 600;
+}
+
+.lived {
+  position: relative;
+  height: 1px;
+  margin-top: 6px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.lived::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--from) * 100%);
+  width: calc((var(--until) - var(--from)) * 100%);
+  height: 1px;
+  background: rgb(255 255 255 / 0.8);
+}
+
+.lives button:hover .lived::after {
+  background: var(--lit);
+}
+
+/* The same question under other lucks: each dot is a colony, at the year of its end */
+
+.lucks {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.lucks-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 8px;
+}
+
+.lucks-row > span:first-child {
+  grid-column: 1 / -1;
+}
+
+/* A row that stands alone has been named by the headline. */
+.lucks-row:only-child > span:first-child,
+.report .progress {
+  display: none;
+}
+
+.lucks-ends {
+  display: flex;
+  justify-content: space-between;
+  width: 190px;
+  color: var(--quiet);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.lucks-row svg {
+  display: block;
+}
+
+/* Nothing is counted before there is something to count. */
+.lucks-count[data-of='0'] {
+  visibility: hidden;
+}
+
+.lucks-count {
+  font-weight: 640;
+}
+
+.lucks-count::after {
+  content: ' live on';
+  color: var(--quiet);
+  font-weight: 450;
+}
+
+.lucks .holds {
+  fill: #fff;
+}
+
+.lucks .ends {
+  fill: rgb(255 255 255 / 0.36);
+}
+
+.lucks .ground {
+  fill: rgb(255 255 255 / 0.3);
+}

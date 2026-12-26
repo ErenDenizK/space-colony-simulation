@@ -15,19 +15,16 @@ import { hasGiant, settle } from '../core/planet/neighbors.ts';
 import { whyIdle } from '../core/planet/idle.ts';
 import { derivePlanet, GAS_NAMES } from '../core/planet/physics.ts';
 import { make, spoken } from './dom.ts';
+import { scaleOf, type Range } from './scale.ts';
 
 /** A visitor's own value counts as invented, and the page says whose it is. */
-type Origin = Basis | 'yours';
+export type Origin = Basis | 'yours';
 
-interface RowOptions {
+interface RowOptions extends Range {
   label: string;
   unit: string;
   effect: string;
   value: number;
-  minimum: number;
-  maximum: number;
-  logarithmic?: boolean;
-  whole?: boolean;
   origin: Origin | null;
   source?: string | undefined;
   /** Says why moving the slider would change nothing, or null. */
@@ -40,6 +37,73 @@ interface RowOptions {
 
 const STEPS = 1000;
 
+/** What can be decided about the first ship and its crew, beside the luck. Shares go to 100. */
+export const CREW_ROWS: readonly (Range & {
+  readonly key: keyof typeof COLONY_LIMITS;
+  readonly label: string;
+  readonly unit: string;
+  readonly effect: string;
+  /** Whether the colony keeps it as a share from 0 to 1. */
+  readonly isShare?: boolean;
+})[] = [
+  {
+    key: 'crew',
+    label: 'First crew',
+    unit: 'people',
+    effect: 'More hands and more trades, but more mouths from the first day.',
+    ...COLONY_LIMITS.crew,
+    logarithmic: true,
+    whole: true,
+  },
+  {
+    key: 'cargoTonnes',
+    label: 'First cargo',
+    unit: 'tonnes',
+    effect: 'Food, spare parts, and machines for the first years.',
+    ...COLONY_LIMITS.cargoTonnes,
+    logarithmic: true,
+  },
+  {
+    key: 'caution',
+    label: 'Caution',
+    unit: '%',
+    effect: 'Careful councils keep reserves and spare machines, and grow more slowly.',
+    minimum: 0,
+    maximum: 100,
+    whole: true,
+    isShare: true,
+  },
+  {
+    key: 'ambition',
+    label: 'Ambition',
+    unit: '%',
+    effect: 'Ambitious colonies invite more people and build sooner.',
+    minimum: 0,
+    maximum: 100,
+    whole: true,
+    isShare: true,
+  },
+  {
+    key: 'training',
+    label: 'Training',
+    unit: '%',
+    effect: 'Skilled crews waste less time and make fewer mistakes.',
+    minimum: 0,
+    maximum: 100,
+    whole: true,
+    isShare: true,
+  },
+];
+
+export const LUCK_ROW = {
+  label: 'Luck',
+  unit: '',
+  effect: 'The same number always brings the same storms, accidents, and children.',
+  minimum: 1,
+  maximum: 1000,
+  whole: true,
+} as const;
+
 const GROUPS: readonly { key: (typeof PARAMETER_DEFINITIONS)[number]['group']; label: string }[] = [
   { key: 'star', label: 'Star and orbit' },
   { key: 'giant', label: 'Giant' },
@@ -49,7 +113,7 @@ const GROUPS: readonly { key: (typeof PARAMETER_DEFINITIONS)[number]['group']; l
   { key: 'site', label: 'Settlement and supply' },
 ];
 
-const GASES: Record<keyof AirMix, string> = {
+export const GASES: Record<keyof AirMix, string> = {
   co2: 'Carbon dioxide',
   n2: 'Nitrogen',
   o2: 'Oxygen',
@@ -60,21 +124,9 @@ const GASES: Record<keyof AirMix, string> = {
 let openRow: HTMLElement | null = null;
 
 function row(options: RowOptions): HTMLElement {
-  const { minimum, maximum } = options;
-  // Orders of magnitude need a lowest value, so the first step of the control stands for zero.
-  const lowest = minimum > 0 ? minimum : maximum * 1e-6;
-  const toStep = (value: number): number => {
-    if (!options.logarithmic) return ((value - minimum) / (maximum - minimum)) * STEPS;
-    if (value <= lowest) return 0;
-    return (Math.log(value / lowest) / Math.log(maximum / lowest)) * STEPS;
-  };
-  const fromStep = (step: number): number => {
-    let value: number;
-    if (!options.logarithmic) value = minimum + (step / STEPS) * (maximum - minimum);
-    else if (step <= 0) value = minimum;
-    else value = lowest * Math.pow(maximum / lowest, step / STEPS);
-    return options.whole ? Math.round(value) : Number(value.toPrecision(3));
-  };
+  const { shareOf, valueAt } = scaleOf(options);
+  const toStep = (value: number): number => shareOf(value) * STEPS;
+  const fromStep = (step: number): number => valueAt(step / STEPS);
 
   const number = make('span', { class: 'row-number', text: spoken(options.value) });
   const slider = make('input', {
@@ -296,74 +348,21 @@ export function colonyControls(
     current = { ...current, ...changes };
     change(current, luck);
   };
-  const share = (value: number): number => value * 100;
-  const originOf = (key: keyof ColonyParameters): Origin =>
-    colony[key] === base[key] ? 'invented' : 'yours';
   return make(
     'div',
     { class: 'controls' },
-    row({
-      label: 'First crew',
-      unit: 'people',
-      effect: 'More hands and more trades, but more mouths from the first day.',
-      value: colony.crew,
-      ...COLONY_LIMITS.crew,
-      logarithmic: true,
-      whole: true,
-      origin: originOf('crew'),
-      change: (crew) => apply({ crew }),
+    ...CREW_ROWS.map(({ key, isShare, ...look }) => {
+      const whole = isShare ? 100 : 1;
+      return row({
+        ...look,
+        value: colony[key] * whole,
+        origin: colony[key] === base[key] ? 'invented' : 'yours',
+        change: (value) => apply({ [key]: value / whole }),
+      });
     }),
     row({
-      label: 'First cargo',
-      unit: 'tonnes',
-      effect: 'Food, spare parts, and machines for the first years.',
-      value: colony.cargoTonnes,
-      ...COLONY_LIMITS.cargoTonnes,
-      logarithmic: true,
-      origin: originOf('cargoTonnes'),
-      change: (cargoTonnes) => apply({ cargoTonnes }),
-    }),
-    row({
-      label: 'Caution',
-      unit: '%',
-      effect: 'Careful councils keep reserves and spare machines, and grow more slowly.',
-      value: share(colony.caution),
-      minimum: 0,
-      maximum: 100,
-      whole: true,
-      origin: originOf('caution'),
-      change: (value) => apply({ caution: value / 100 }),
-    }),
-    row({
-      label: 'Ambition',
-      unit: '%',
-      effect: 'Ambitious colonies invite more people and build sooner.',
-      value: share(colony.ambition),
-      minimum: 0,
-      maximum: 100,
-      whole: true,
-      origin: originOf('ambition'),
-      change: (value) => apply({ ambition: value / 100 }),
-    }),
-    row({
-      label: 'Training',
-      unit: '%',
-      effect: 'Skilled crews waste less time and make fewer mistakes.',
-      value: share(colony.training),
-      minimum: 0,
-      maximum: 100,
-      whole: true,
-      origin: originOf('training'),
-      change: (value) => apply({ training: value / 100 }),
-    }),
-    row({
-      label: 'Luck',
-      unit: '',
-      effect: 'The same number always brings the same storms, accidents, and children.',
+      ...LUCK_ROW,
       value: seed,
-      minimum: 1,
-      maximum: 1000,
-      whole: true,
       origin: null,
       change: (value) => {
         luck = value;

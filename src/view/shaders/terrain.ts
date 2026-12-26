@@ -363,9 +363,10 @@ float grainsAt(vec2 at, float foot, float snow) {
 
 /**
  * Presses the relief of the floor into a place: its slopes, its hollows, what lies in them, and
- * what boots have brought up. The vector land is the normal of the ground without all of that.
+ * what boots have brought up. The vector land is the normal of the ground without all of that. The
+ * number heaped is 1 on soil that people have piled up: there is no rock below it, and no crater in it.
  */
-Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, inout vec3 color, inout vec3 n, inout float open) {
+Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, float heaped, inout vec3 color, inout vec3 n, inout float open) {
   Skin skin;
   vec2 at = skinPlace(p);
   vec2 dx = dFdx(at);
@@ -382,6 +383,12 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
   vec2 slope = (LEFT * floorAt(at + LEFT * e, dx, dy).x + RIGHT * floorAt(at + RIGHT * e, dx, dy).x
     + vec2(0.0, 1.0) * floorAt(at + vec2(0.0, e), dx, dy).x) / (1.5 * e);
   float covered = floorShare(at) * flat_;
+  float beyond;
+  vec4 shades = mapAt(at, dx, dy, 3.0, beyond);
+  if (beyond > 0.02) shades += meanShades(at) * beyond;
+  // The map knows only the plain. What is as steep as a ledge there does not go up a heap.
+  slope *= mix(1.0, min(0.25 / max(length(slope), 1e-3), 1.0) * (1.0 - 0.8 * shades.x), heaped);
+  shades.xw *= 1.0 - heaped;
   // Hollows see less of the sky than the ground around them.
   float unpressed = open;
   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
@@ -394,9 +401,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
 
   float pressed = mix(worn, here.y, covered);
   float lying = here.z * covered;
-  float stone = max(here.w, 0.0) * covered;
+  float stone = max(here.w, 0.0) * covered * (1.0 - heaped);
   // Below its widest part a stone lets no light in, so the ground is dark where the two meet.
-  float shaded = max(-here.w, 0.0) * covered;
+  float shaded = max(-here.w, 0.0) * covered * (1.0 - heaped);
   open *= 1.0 - 0.75 * shaded;
   color *= 1.0 - 0.45 * shaded;
   float wet = uFeel.z;
@@ -455,9 +462,6 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
   skin.crust = skin.snow * uSnowFeel.x * (1.0 - pressed);
 
   float loose = 1.0 - stone;
-  float beyond;
-  vec4 shades = mapAt(at, dx, dy, 3.0, beyond);
-  if (beyond > 0.02) shades += meanShades(at) * beyond;
   middleGround(shades, layerAt(p), color, skin.snow, skin.film, loose);
   skin.powder *= loose;
 
@@ -466,7 +470,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
 #ifndef PAGE
   // From a hill, ledges and blocks still throw a shadow at their foot. Without it, they would not stand
   // on the ground. A wide pixel needs few steps, because it asks only for what is as high as a step.
-  float skinned = covered * (1.0 - skin.film);
+  float skinned = covered * (1.0 - skin.film) * (1.0 - heaped);
   float thrown = skinned * (1.0 - smoothstep(0.15, 0.4, skin.foot));
   float sharp = skinned * (1.0 - smoothstep(0.02, 0.09, skin.foot));
   if (thrown > 0.0) {
@@ -856,7 +860,7 @@ void main() {
   vec3 smoothColor = color;
   vec3 smoothNormal = n;
   float smoothOpen = open;
-  skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, color, n, open);
+  skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, 0.0, color, n, open);
   // What holds water is full of mud, so no rock looks out of a puddle.
   cover.deep = mix(cover.deep, max(cover.deep, 3.0 * land.unsure), smoothstep(0.0, 0.5, skin.film));
   // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.

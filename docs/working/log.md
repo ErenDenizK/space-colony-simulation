@@ -4,6 +4,18 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Sound that nobody could hear
+
+- **A guard against loud moments made everything louder.** The compressor of the browser adds gain by itself, about 5 dB with our settings, and two scenes clipped behind it. Rendering scenes to files and measuring them showed it at once. Code that can only be judged by ear needs a tool that writes numbers first.
+- **An ear that gets used to everything hears no storm.** Playing all worlds equally loud also made a storm as loud as a calm day. A test that compared both failed, and it was right.
+- **The first sample had almost nothing for a phone.** Hums and quakes live below 400 Hz. Loudness above 400 Hz is now measured on its own.
+
+## 2026-12-26: Nothing pops
+
+- **What flickered the most stood on no list of wishes.** The order was about houses that appear. A film that compares each moment with the one before found 149 of them in a century, and 2,255 lamps, 222 changes of stones on the heap, and people on the bench who jumped by 468 pixels.
+- **The film had to be corrected five times.** It counted people who step out of a door, a ship that flies into view, and a room in the dark as jumps. The eye itself moves, because it stands on a heap that grows. A tool that measures needs as much doubt as what it measures.
+- **To wait is not to be done.** A building site that stood still while the years were stopped counted as finished, and vanished with the next step. What holds and what has arrived need two names.
+
 ## 2026-12-26: The price of a sea
 
 - **A black ball hung over the sea, and two good views had hidden it.** Light worked out at the corners of triangles fell below zero in one pixel at the horizon, and the glow spread it. The view from the hill looked right, and only a line in the log of the storm view warned of it. It was published before the view from above was drawn. A change of the ground is seen only when it has been seen from the hill and from above, and a warning about a broken pixel stops everything.
@@ -23,6 +35,33 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A new step fell between two old limits.** Cards before far windows could stand out by twice the error of their mesh, and the steps to try were a fixed list. At the new error, the next step lay 5 cm beyond the limit, and five homes had a dark window. The test over all objects found it. Pictures of the town would not have.
 - **The name of a row turned a table around.** "Corners alone: 12.3" was a gain without pixels, and it was read as the price of corners. A row should say in its own name what was left out.
 - **A test went in before it had run.** It was stopped for lack of time, committed, and turned out to fail. The fault was in the test, but nobody could know.
+
+## 2026-12-26: Five finished pieces, and one page
+
+- **Faults lived where the pieces met.** Each piece had been polished and judged alone. A careless visitor, 60 seconds of random clicks on the whole, found within minutes what no judge of one piece could see: a card over an open window, a tray with nothing in it, and a crash with two futures side by side. The crash was older than the interface: one future was asked about a building that only the other one builds. Run the careless visitor after every merge, and not only at the end.
+- **A test with a stopwatch measured the neighbors.** "The globe takes less than 30 ms" failed while eight helpers shared four cores. It now measures against some work that is always the same.
+- **Merging each piece early was cheaper than merging all of them late.** The first versions went in while their makers were still mending. What came later were small steps, and each conflict was fresh in mind.
+
+## 2026-12-26: One island of glass
+
+- **Blurred glass and its own edge ended on different pixels.** The blur behind an element is cut to whole pixels, and its painted edge is not. In motion, a dark line flickered beside the glass that no still picture showed. Both now end on whole pixels.
+- **A dry run of the merge found what no picture could.** The free camera and sixty readings were being built elsewhere. A trial merge, thrown away afterward, showed a pane that followed its house out of the window, and units that ran into the curves.
+- **Pictures looked right, and the page took 15 ms for each.** Every key asked for the same list of tools. The studio moves the clock by hand, so it never notices. Run a face once on its own clock, and count what it costs and what it writes while nothing moves.
+
+## 2026-12-26: A window that stuck to the mouse
+
+- **A test that clicks politely found nothing.** A quick hand is out of a small window before its first movement arrives, so the window never heard that it was let go, and from then on it followed a mouse that held nothing. One long throw in the running page showed it, and with it two more faults: Space pressed the key by which somebody had pulled, and Enter did nothing after a pull. Use a piece carelessly before calling it done.
+- **Two pieces that are finished apart have to be tried together.** The new glass looks after every word by itself, and so do the rows of the readings. A trial merge, filmed and then undone, showed in a minute where both did the same work.
+
+## 2026-12-26: A judge who saw the stage and not the play
+
+- **A photograph behind the page looked like a fault of the page.** Films without `--real` keep one photograph of the land while the eye turns. A reviewer saw a card that ran away from its house, and corners around nobody, because the photograph has no people on the bench. Six pictures of 640 by 400, drawn for real, settled both in five minutes. Film whatever moves with the land in a small window with `--real`, or say what stands still.
+- **One wrong number was invisible and looked like a matter of taste.** A distance read from an element that had just left the page was `NaN`, and the browser ignores that in a style without a word. The name simply did not travel, and it could have passed for a dull animation.
+
+## 2026-12-26: A planet as large as a thumbnail
+
+- **The first run of code is another program.** Drawing a globe took 8 ms, but 40 ms the first time in a page, and a third less work hardly changed that. The browser had not translated the code yet. Measure the first run on its own, in a new page. What helped was to cut the work into two steps.
+- **On a busy machine, the clock on the wall says nothing.** At a load of 17 on four cores, the same work took between 100 and 200 ms. The time that the thread itself was running was 47 to 54 ms (`process.threadCpuUsage` in Node; in a page, `Performance.enable` with `threadTicks`).
 
 ## 2026-12-26: Where people tread
 
@@ -64,6 +103,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A sketch in a minute decided the design.** Plates, ridges, and craters were drawn on an empty plain from five heights with the real shaders, before anything was wired into the page. Six rounds took one hour. One picture of the town takes four to ten minutes when the machine is shared.
 - **Silence is not success.** The script that compiles the shaders had its good lines filtered out. Under load it ran out of its time and printed nothing, which looked the same. So a ground that did not compile on any world with a sea was handed over as checked. A check now ends with a line that says it passed, and only that line counts.
+- **What a map needs once, a pixel must not search for.** The forms were computed for the map of heights, and the same function was called again for the color of each pixel. It read well and took 47 ms of a picture. Only the owner's laptop showed it, because the machine that draws our pictures says nothing about time. A test now forbids the search in the ground's own program.
+- **A message ran ahead of its check.** A commit said that the tests pass while their run had been cut off by its time limit. Run again, they did pass. Write the message after reading the last line of the run.
 - **A dotted line is a jump.** Three times, a crack or a ledge broke up into dots. Each time, the two sides computed a different height for the same line. Both sides now use the mean of both plates.
 
 ## 2026-12-25: What stands on the ground
@@ -81,6 +122,16 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Shapes came from the physics, not from tricks.** Factors for angle, height, and folds had made round things look round. Solving one balance of heat for each pixel, with a cold sky above, did all of that better and took the factors away.
 - **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
 - **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
+
+## 2026-12-26: Programs that nobody compiled
+
+- **The first run of a check found a fault that nobody was looking for.** `npm run shaders` was written because merges had broken the ground of every sea world three times in one night. On its first run, the eye for warmth had no ground on any world without lava: it asked for the vents, which are only built in where there are some. Text checks had passed, because they never looked at the programs of the eyes.
+
+## 2026-12-26: The strip of lights at any size
+
+- **The measurement was fine while every window was dark.** A table of colors was read with fractions as an index, so all warm light vanished, and the strip met its budget all the same. Only comparing pictures with the version before showed it. Whoever measures speed has to compare the result in the same go.
+- **Two large towns made one jump.** Whether somebody had jumped through time was decided by the changes of both futures together. With two towns of 5,000, ordinary play counted as a jump several times and cost 15 ms instead of 1. Ask of each limit what happens when there are two of the thing.
+- **`npx vite` in a linked worktree writes into the cache of the main checkout,** because `node_modules` is a link. Use the studio, which has a cache of its own, or set `cacheDir`.
 
 ## 2026-12-25: A colony that lives by the calendar
 

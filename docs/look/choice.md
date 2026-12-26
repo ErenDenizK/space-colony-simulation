@@ -68,7 +68,7 @@ His choice reached us as descriptions, so each frame was looked for among our ow
 - Drawn again on today's code, `wind-home`, `wind-hill`, `shore-bench`, and the homes show the same place in the same light. Details differ, because towns, footprints, tracks, and snow have changed since. The sky over `home-titan` is lighter than in the picture that he saw.
 - Two eyes had to be set anew. The boulder that `wind-low-sun` was aimed at has moved, so its old place is written down in numbers. No house on TRAPPIST-1e stands straight before the star any more, so `home-trappist-1e` looks at another house of the same kind from its corner.
 - `mars-space`, `mars-above`, and `mars-town` use the numbers of `docs/images/descent-mars.jpg`, and that picture is what he saw. The site is another one today, and two of the frames have become worse: from above, the town lies on ground without craters or canyons, and from the town the eye looks into a sky that is burnt out. Their kept frames serve to notice change. The floor is what he saw, in `tools/look/loved/as-seen/`, and views by lot are judged beside that.
-- `neral-window-night` shows a home that came folded in a ship, as he saw it, but not the same one.
+- `neral-window-night` shows a home that came folded in a ship, as he saw it, but not the same one. The clear footprints before it, which belong to what he loved, are only a faint path in front of this one. `tools/look/loved/as-seen/` holds the old picture, too.
 
 Draw them, and compare them with the kept ones in `tools/look/loved/`:
 

@@ -71,6 +71,7 @@ From Anthropic's own multi-hour experiments ([1](https://www.anthropic.com/engin
 Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
 
 - **One worktree, one branch, one builder.** Nobody writes into the folder of another, and one session merges, one branch at a time, with all tests after each. Give every worktree its own cache. Two that shared one deleted each other's results.
+- **Compile what was merged.** Run `npm run shaders` after every merge that touches `src/view/shaders` or `src/view/eyes`, and before every push. Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
 - **Freeze what a slow tool reads.** A picture taken from a folder in which somebody types shows half of an idea. `tools/shoot.ts` does not reload, but it does read the files once at the start.
 - **Design, doubt, then build.** One designer for each question writes a specification with sources and small trials. Then two skeptics get the specification, not the discussion: one checks the physics, one plays the visitor. Only then does somebody build it.
 - **The processor is the limit, not the helpers.** Four cores carry about six builders. With twelve, tests failed only because they took too long. Let one lock guard everything that draws, pass `--maxWorkers=2` to the tests, and ask with 6 seeds before asking with 24.

@@ -498,7 +498,8 @@ export function trainAt(period: number, seconds: number): number {
 const fraction = (value: number): number => value - Math.floor(value);
 const numberOf = (n: number): number => ((n % TRAIN_WAVES) + TRAIN_WAVES) % TRAIN_WAVES;
 
-function tallOf(n: number, x: number, z: number, { plane }: Surf): number {
+/** Height of a wave of the train at a place, in units of that of the sea. */
+export function tallOf(n: number, x: number, z: number, { plane }: Surf): number {
   const number = numberOf(n);
   const along = (-x * plane[1] + z * plane[0]) / Math.max(Math.hypot(plane[0], plane[1]), 1e-6);
   const side =

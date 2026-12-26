@@ -6,8 +6,10 @@ import {
   LinearFilter,
   RGBAFormat,
   RGFormat,
+  Vector2,
   Vector3,
   Vector4,
+  ZeroFactor,
   type IUniform,
   type RawShaderMaterial,
   type Texture,
@@ -15,7 +17,7 @@ import {
 import type { ShownColony } from '../shown.ts';
 import type { WorldData } from '../world.ts';
 import { groundMakeup, STEPS, type GroundMakeup } from './ground.ts';
-import { groundFragment, GROUND_OVER } from './ground-shaders.ts';
+import { groundFragment, GROUND_OVER_FRAGMENT, thingFragment } from './ground-shaders.ts';
 import { likeness, subjectOf, type Moment, type Sight } from './sight.ts';
 
 /** Open water, deep and dark, in the same family as ice. Methane is as dark and has no hue. */
@@ -49,13 +51,15 @@ function hardnessOf(strata: DataTexture): DataTexture {
 }
 
 export class GroundSight implements Sight {
-  readonly over = GROUND_OVER;
-  readonly uniforms: Record<string, IUniform> = {};
-  private world: WorldData | null = null;
+  readonly over = GROUND_OVER_FRAGMENT;
+  readonly uniforms = { uDeck: { value: new Vector2() } };
+  /** The world that the numbers belong to, held loosely: an eye must not keep an old world alive. */
+  private world: WeakRef<WorldData> | null = null;
   /** The layers of the living picture that the hardness was read from. */
   private strata: Texture | null = null;
   private living: Record<string, IUniform> | null = null;
-  private readonly fragment = groundFragment();
+  private readonly ground = groundFragment();
+  private readonly things = thingFragment();
   /** Shares of bedrock, loose ground, and frost, in place of the colors of the ordinary picture. */
   private readonly own = {
     uPlain: { value: new Vector3(0, 1, 0) },
@@ -68,6 +72,7 @@ export class GroundSight implements Sight {
     uMakeup: { value: null as DataTexture | null },
     uTownMakeup: { value: new Vector4() },
     uLiquid: { value: new Vector4() },
+    uLocked: { value: 0 },
   };
 
   tell(_colony: ShownColony, moment: Moment): void {
@@ -76,8 +81,8 @@ export class GroundSight implements Sight {
 
   /** The ground is there before anybody lands. */
   look({ place }: Moment): void {
-    if (place.world === this.world) return;
-    this.world = place.world;
+    if (this.world?.deref() === place.world) return;
+    this.world = new WeakRef(place.world);
     const { look } = place.world;
     const makeup = groundMakeup(place.planet.parameters, place.facts, look);
     const { own } = this;
@@ -89,8 +94,10 @@ export class GroundSight implements Sight {
       makeup.iceAtTown,
       makeup.hasRock ? 1 : 0,
       makeup.isIceBelow ? 1 : 0,
-      makeup.droplets,
+      0,
     );
+    own.uLocked.value = place.planet.parameters.tidallyLocked ? 1 : 0;
+    this.uniforms.uDeck.value.set(look.cloudWorld ? 1 : 0, makeup.droplets);
     own.uLiquid.value.copy(look.sea.kind === 'methane' ? METHANE : WATER);
   }
 
@@ -108,10 +115,19 @@ export class GroundSight implements Sight {
     return true;
   }
 
-  /** People's things are left to the finished picture. The ground knows how far away they stand. */
+  /**
+   * Things are drawn as well, as holes. Whatever they cover is left to the finished picture, and only
+   * the same test of depth as there can tell where a low roof ends and the ground begins.
+   */
   materialFor(light: RawShaderMaterial): RawShaderMaterial | null {
-    if (subjectOf(light) !== 'ground') return null;
-    this.living = light.uniforms;
-    return likeness(light, this.fragment, this.own);
+    const subject = subjectOf(light);
+    if (subject === 'ground') {
+      this.living = light.uniforms;
+      return likeness(light, this.ground, this.own);
+    }
+    if (subject !== 'thing') return null;
+    const hole = likeness(light, this.things, this.own);
+    if (light.transparent) hole.blendSrc = ZeroFactor;
+    return hole;
   }
 }

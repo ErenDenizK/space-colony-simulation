@@ -107,6 +107,8 @@ export class GroundPages {
   private pieces: Piece[] = [];
   /** The town whose ground the pages show, and up to which change of it. */
   private town: { settled: GroundMap; version: number } | null = null;
+  /** What the pages were last chosen for. */
+  private last: { toClip: Matrix4; perRadian: number; shade: number } | null = null;
   private written = -1;
   private isSetUp = false;
 
@@ -183,6 +185,7 @@ export class GroundPages {
     this.ground.geometry = geometry;
     this.ground.material = [isAtSea ? this.materials.dryLand : this.materials.land];
     const heightAt = drawnGround(mesh, radius * 0.88);
+    this.last = null;
     this.book.setGround({ radius, distance, heightAt, ...(isLand && { isLand }) });
     this.shades.clear();
   }
@@ -199,6 +202,7 @@ export class GroundPages {
   }
 
   private forgetPages(): void {
+    this.last = null;
     this.book.clear();
     this.shades.clear();
   }
@@ -209,12 +213,22 @@ export class GroundPages {
    */
   prepare(camera: PerspectiveCamera, perRadian: number, skin: Skin): boolean {
     this.setUp();
-    this.wear(skin);
-    const frustum = new Frustum().setFromProjectionMatrix(
-      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
-    const ball = new Sphere();
     const shade = this.shadeFrom();
+    const toClip = new Matrix4().multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    // While nothing moves, looking for pages would only find the same ones.
+    const isSame =
+      this.last !== null &&
+      this.last.toClip.equals(toClip) &&
+      this.last.perRadian === perRadian &&
+      Object.is(this.last.shade, shade);
+    const hasWorn = this.wear(skin);
+    if (isSame && !hasWorn && this.book.isWhole) return true;
+    this.last = { toClip, perRadian, shade };
+    const frustum = new Frustum().setFromProjectionMatrix(toClip);
+    const ball = new Sphere();
     const pages = this.book.turn(
       {
         eye: camera.position.toArray(),
@@ -280,14 +294,14 @@ export class GroundPages {
     return Math.min(turned, 2 * Math.PI - turned) > TURNS;
   }
 
-  /** Marks what has changed. */
-  private wear({ floor, settled }: Skin): void {
+  /** Marks what has changed. Returns whether anything may have. */
+  private wear({ floor, settled }: Skin): boolean {
     const isOther = this.town?.settled !== settled;
     const area = isOther ? null : settled.changedSince(this.town!.version);
     const isTouched = floor.takeChanges();
     this.town = { settled, version: settled.version };
     if (isOther) this.forgetPages();
-    if (!area && !isTouched) return;
+    if (!area && !isTouched) return isOther;
     const place = new Vector3();
     for (const page of this.book.pages.values()) {
       const width = widthOf(page.level);
@@ -307,6 +321,7 @@ export class GroundPages {
       }
       if (texel <= SKETCHED_PRINTS) page.isStale ||= isTouched?.(place.set(x, z, half)) ?? false;
     }
+    return true;
   }
 
   private draw(pages: readonly Page[], shade: number, skin: Skin): void {

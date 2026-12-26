@@ -5,6 +5,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
+import type { Moment } from '../sound/moment.ts';
 import { askAt, type Answering, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import {
@@ -23,6 +24,7 @@ import {
   type DescentPath,
   type Obstacle,
 } from './descent.ts';
+import { Hearing } from './heard.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
@@ -31,6 +33,7 @@ import type { Placement } from './settlement.ts';
 import { ShownColony, type Place, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
+import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
 import type { Outsider } from './traffic.ts';
 import { WALKERS_REACH } from './walkers.ts';
@@ -111,6 +114,7 @@ export class ColonyView {
    */
   skyDays = 0;
   private place: Place | null = null;
+  private hearing: { place: Place; ear: Hearing } | null = null;
   /** The star, the giant, home, and the neighbors of this world. */
   private around: Surroundings | null = null;
   /** The colony, and beside it another future of the same one, if two are compared. */
@@ -433,6 +437,17 @@ export class ColonyView {
   /** Radius of the planet in the picture, in meters. */
   get radius(): number {
     return this.place?.world.look.radius ?? 1;
+  }
+
+  /**
+   * Which side of a planet the picture shows: the direction from its middle to the settlement, along
+   * the planet's own axes, and how far the clouds have turned around it, in radians. Undefined as long
+   * as another planet is in the picture.
+   */
+  sideOf(planet: Planet): { site: Vector; cloudTurn: number } | undefined {
+    if (this.place?.planet !== planet) return undefined;
+    const { frame, clouds } = this.place.world;
+    return { site: frame.up, cloudTurn: clouds?.turn ?? 0 };
   }
 
   /** Homes with a lit front window at this moment. */
@@ -915,6 +930,33 @@ export class ColonyView {
     const hills = colony && !isAloft ? (x: number, z: number) => colony.floorAt(x, z) : undefined;
     const asked = colony && askAt(this.stage.camera, pointer, colony.answering(), hills);
     return asked ? { asked, future } : null;
+  }
+
+  /** What there is to hear where the eye was in the last picture, or null without a world. */
+  heard(): Moment | null {
+    const { place, lead, calm } = this;
+    const { position } = this.stage.camera;
+    // Before the first picture, the eye is nowhere.
+    if (!place || position.lengthSq() === 0) return null;
+    if (this.hearing?.place !== place)
+      this.hearing = { place, ear: new Hearing(place.facts, place.world, place.terrain) };
+    const ahead = this.stage.camera.getWorldDirection(new Vector3());
+    const town = lead?.heard(this.walked) ?? null;
+    // Whoever wants a picture that rests still hears waves arrive and blades pass.
+    const seconds = calm ? performance.now() / 1000 : null;
+    return this.hearing.ear.at({
+      town: town && { ...town, walked: seconds ?? this.walked },
+      eye: { x: position.x, y: position.y, z: position.z },
+      facing: Math.atan2(ahead.x, ahead.z),
+      storm: this.storms[lead ? this.colonies.indexOf(lead) : 0] ?? 0,
+      seaSeconds: seconds ?? this.seaSeconds,
+      playing: this.playing,
+    });
+  }
+
+  /** Everything in one of the futures that can be asked about, with its place in the world. */
+  thingsOf(future = 0): readonly Answering[] {
+    return this.colonies[future]?.answering() ?? [];
   }
 
   /**

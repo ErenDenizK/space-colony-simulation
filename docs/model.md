@@ -37,6 +37,22 @@ A visitor can change one thing on one day (`systems/interventions.ts`). All of i
 - **A day is spared:** no storm, flare, quake, impact, illness, blight, lost ship, or cut of the budget begins on it.
 - **Other luck:** from this day on, chance falls out differently.
 
+From `commandsAt` in `commands.ts`, a visitor can also send a blow. It goes through the rule for its kind, and only the roll of the dice is replaced:
+
+| Command | What it does | Where |
+|---|---|---|
+| A great storm | a strength of 2.4, for as long as the longest storms there last | where storms blow and take light or work |
+| A great flare | a strength of 8 | where at least 8 mSv reach people outside, or cables suffer |
+| A violent quake | a strength of 4 | on ground |
+| An illness | one that no medicine stops, as rarely comes to large towns | from 8 people |
+| A torn wall | all the air of one building is lost, and people inside may die | where thin or foul air is outside |
+| A stone from the sky | destroys one building | where small stones reach the ground more often than once in 100,000 years |
+| A broken machine | one machine stops until somebody repairs it | everywhere |
+| Two reactors | they only have to be set up | everywhere |
+| A lost ship | the next one never lands, and the one after it comes as planned | while ships come |
+
+1 is an ordinary storm, flare, or quake. The strengths are invented, so that something can come of them. Chance alone brings a storm so strong once in 50 storms, such a flare once in 34, and such a quake once in 73. [Decision 0037](decisions/0037-stepping-in.md) says why, and what the log tells.
+
 The page asks each question again under twenty other lucks. It speaks of help or harm where the pairs that differ would split so unevenly in fewer than 5 of 100 fair draws (a sign test). With twenty pairs, a small effect stays hidden, and the page then says that luck decides more.
 
 ## The planet
@@ -181,10 +197,11 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Ripples | In pockets of loose sand, 10 to 15 times as long as high. Between the pockets the ground is flat | On Earth it is [15 to 20 times][ripple-index] (search excerpt, not opened). Ours are a little higher, or nobody would see them. The pockets are invented |
 | Thin snow | It fills hollows up to one level. The troughs of the ripples fill first | Theoretical form, depth of the hollows invented |
 | Foot of the soil heap | 0.15 of its height where the steep part ends, and it runs out over about half of that height | Form of old slopes from memory, numbers invented |
-| Rock on open ground | Plates look out on up to 30% of the land where wind can lift grains, 16% where much sand moves, 14% where it rains, and nowhere without air | The causes are theoretical, the shares invented. Without air, impacts have ground rock to dust many meters deep |
+| Rock on open ground | Plates look out on up to 30% of the land where wind can lift grains, 9% where much sand moves, 14% where it rains, and nowhere without air | The causes are theoretical, the shares invented. Without air, impacts have ground rock to dust many meters deep |
 | Width of a plate | About 3.4 m, and some have broken on into pieces of 1.2 m. They lie in sheets of 22 cm | Invented |
 | Ridges of sand | Across the wind, on 20 to 32% of the land. As far apart as the smallest dune: about 53 grains, times the density of a grain over that of the air, within 2.4 and 9 m | The law is by [Claudin and Andreotti 2006][dune-law] (abstract), its factor from memory. On Mars, ridges are mostly [30 to 60 m apart][ridges] (search excerpt), so ours are the small ones |
 | Nets over ice in the ground | 4.3 m wide, with troughs up to 17 cm deep. Only where water ice is near the surface and there are seasons | Measured on Mars by the Phoenix lander, after a [search excerpt][nets] about the landing site (not opened) |
+| Tone of wet ground | Darkest where loose ground lies deep, because it holds the rain longer | Theoretical cause, amount invented |
 | Craters of the size of a room | Radius 0.5 to 12 m, and shallow old ones of up to 27 m, twice as wide means a quarter as many. None below air of more than about 0.03 bar. Where wind blows, sand fills them | Theoretical form, numbers invented |
 | Beds of rain on open land | 1.3 to 3.2 m wide and 24 cm deep, with gravel | Invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
@@ -497,6 +514,29 @@ up as towns that are alive at year 100 with a third of their people.
 Historical settlements such as [Jamestown][jamestown] failed through a similar mix of late ships,
 hunger, and disease. No number here was fitted to them.
 
+### What there is to hear
+
+Sound changes nothing in a colony. It follows from the same facts, in `src/sound/`. Levels of machines and people are estimates, and how loud a scene is played is a choice. Papers were read in search excerpts.
+
+| What                                        | Model                                                                                                                                | How sure                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| Speed of sound                              | From the gas, its warmth, and how many vibrations keep up. On Mars 233 m/s for low tones and 238 m/s for high ones                   | derived                 |
+| The same on Mars, by Perseverance           | About 240 and 250 m/s, with the step near 240 Hz ([Maurice and others 2022][mars-sound])                                             | measured                |
+| Tones that air swallows                     | Friction, and vibrations that lag behind. The step on Mars is set to 240 Hz                                                          | theoretical, one fitted |
+| High tones on Mars                          | 41 dB lost at 8 kHz over 8 m, spreading included. Measured: about 40 dB ([Physics Today][mars-tones])                                | derived, compared       |
+| A wall that shakes in thin air              | Its sound falls with density times speed of sound: 41 dB weaker on Mars than on Earth. A source of equal power is 21 dB weaker       | derived                 |
+| Wind at an ear                              | Pressure goes with density and the square of the speed ([Stott and others 2023][mars-wind]), 55 dB in 5 m/s on Earth                 | theoretical, fitted     |
+| Spectrum of wind                            | Power falls with the 5/3 power of the frequency, as in whirling air                                                                  | theoretical             |
+| Ropes that sing                             | 0.2 times wind over width in hertz, power with the sixth power of the wind. None below a Reynolds number of about 50                 | theoretical             |
+| Grains that tick                            | Where wind throws them. Once they fly, weaker wind is enough, far weaker on Mars (Kok 2010, from memory)                             | derived, level invented |
+| Breaking waves                              | Level with the height of the wave. Flat from 100 to 1,600 Hz, then 5 to 6 dB less per octave ([surf in Nova Scotia][surf-sound])     | measured shape          |
+| Rain                                        | Level and pitch from the speed and size of its drops                                                                                 | derived, level estimate |
+| Through the ground                          | Mostly low tones, weaker by 0.35 dB on each meter of soil and 0.05 dB on a deck                                                        | invented                |
+| In a suit                                   | Its fan and pump, and what comes through hard parts, as astronauts tell ([Reisman][suit-one], [Jones][suit-two])                     | reported                |
+| How loud a quiet world is played            | Almost as loud as others, down to 24 dB. Below that, 0.9 dB less for each decibel                                                    | invented                |
+
+Titan has the best air for sound of all worlds here, as [Petculescu and Lueptow 2007][titan-sound] found for real ones. Its wind blows at 0.6 m/s, and the sound of that is too deep to hear.
+
 ## What the model leaves out
 
 We checked each item against the code.
@@ -577,7 +617,7 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [smog-cools]: https://ntrs.nasa.gov/citations/19920059300
 [pluto-haze]: https://arxiv.org/abs/1702.07771
 [pluto-air]: https://arxiv.org/abs/1704.01511
-[kilopower]: https://ntrs.nasa.gov/citations/20180005431
+[kilopower]: https://ntrs.nasa.gov/citations/20180004431
 [vega]: https://www.osti.gov/etdeweb/biblio/5086756
 [dose]: https://www.michaeleisen.org/blog/wp-content/uploads/2013/12/Science-2013-Hassler-science.1244797.pdf
 [swri]: https://www.swri.org/newsroom/press-releases/swri-scientists-publish-first-radiation-measurements-the-surface-of-mars
@@ -665,3 +705,10 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [widows]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3157386/
 [ties]: https://pmc.ncbi.nlm.nih.gov/articles/PMC2910600
 [emigrants]: https://ideas.repec.org/a/taf/rpstxx/v74y2020i1p103-118.html
+[mars-sound]: https://doi.org/10.1038/s41586-022-04679-0
+[mars-tones]: https://physicstoday.aip.org/news/listening-to-the-martian-soundscape
+[mars-wind]: https://doi.org/10.1029/2022JE007547
+[surf-sound]: https://jcaa.caa-aca.ca
+[suit-one]: https://www.forbes.com/sites/quora/2017/04/14/what-sounds-do-astronauts-hear-during-a-spacewalk/
+[suit-two]: https://astronauttomjones.com/2011/06/23/the-sound-of-a-spacewalk/
+[titan-sound]: https://www.sciencenews.org/article/music-alien-ears
