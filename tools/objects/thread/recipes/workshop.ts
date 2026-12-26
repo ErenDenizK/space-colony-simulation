@@ -1,8 +1,8 @@
 /** The hall that stands open, with a rail out of its mouth. */
 
-import { DOOR, MOUTH } from '../../../../buildings/workshop/form';
-import { definition } from '../../../../buildings/workshop/index';
-import { LAMPS } from '../../../../buildings/workshop/shop';
+import { DOOR, MOUTH } from '../../../../objects/src/objects/workshop/form';
+import { definition } from '../../../../objects/src/objects/workshop/index';
+import { LAMPS } from '../../../../objects/src/objects/workshop/shop';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 

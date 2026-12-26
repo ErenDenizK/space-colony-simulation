@@ -76,6 +76,7 @@ export const definition: ObjectDefinition = {
     window: { position: [1.6, 1.75, 2.5], target: [0.35, 1.55, -1], fovDegrees: 46 },
     back: { position: [-9.5, 6.4, -14], target: [0, 1.1, -1.5], fovDegrees: 40 },
     court: { position: [2.2, 5.6, 11.5], target: [0.2, 1.3, 0.6], fovDegrees: 42 },
+    end: { position: [-17.5, 4.2, 3.5], target: [-6.5, 1.6, -1.4], fovDegrees: 34 },
   },
   build: ({ surfaces, random, nightness }, values) => {
     const plan = planFrom(random);
