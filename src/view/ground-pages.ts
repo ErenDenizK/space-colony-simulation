@@ -53,7 +53,7 @@ import {
   TABLE_SIDE,
 } from './shaders/pages.ts';
 import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
-import type { TerrainMeshData } from './terrain-mesh.ts';
+import { GROUND_PATCHES, type TerrainMeshData } from './terrain-mesh.ts';
 import type { Town } from './town.ts';
 
 /** Reliefs that are drawn before the pages that need them. */
@@ -95,7 +95,7 @@ export class GroundPages {
   private readonly sketches: WebGLArrayRenderTarget;
   private readonly table: DataTexture;
   private readonly scene = new Scene();
-  readonly materials: Record<'land' | 'shore', RawShaderMaterial>;
+  readonly materials: Record<'land' | 'dryLand', RawShaderMaterial>;
   private readonly own = {
     uPage: { value: new Vector4() },
     uSketch: { value: null as Texture | null },
@@ -161,22 +161,22 @@ export class GroundPages {
         depthTest: false,
         depthWrite: false,
       });
-    this.materials = { land: material({}), shore: material({ SEA: 1 }) };
+    this.materials = { land: material({}), dryLand: material({ DRY: 1 }) };
   }
 
   /**
-   * Takes the ground of another planet. `patches` are the parts of its mesh, and `isLand` says
-   * whether anything in a square is read from pages. Only worlds with a sea need it.
+   * Takes the ground of another planet. `patches` are the parts of its mesh. Of a world with a sea,
+   * only the land that no wave reaches is read from pages.
    */
   setGround(
     mesh: TerrainMeshData,
     { radius, distance }: { radius: number; distance: number },
     patches: readonly BufferGeometry[],
-    isLand?: (square: Square) => boolean,
   ): void {
     this.scene.clear();
     const { indices } = mesh;
     const corners = cornersOnMap(mesh, distance);
+    const isLand = mesh.patches.some(({ kinds }) => kinds) ? dryPlaces(mesh, corners) : null;
     this.patches = patches.map((geometry) => {
       const low: Corner = [Infinity, Infinity];
       const high: Corner = [-Infinity, -Infinity];
@@ -187,7 +187,7 @@ export class GroundPages {
           if (value < low[axis]) low[axis] = value;
           if (value > high[axis]) high[axis] = value;
         }
-      const patch = new Mesh(geometry, isLand ? this.materials.shore : this.materials.land);
+      const patch = new Mesh(geometry, isLand ? this.materials.dryLand : this.materials.land);
       patch.frustumCulled = false;
       patch.matrixAutoUpdate = false;
       this.scene.add(patch);
@@ -397,6 +397,25 @@ export function cornersOnMap(
       i * 2,
     );
   return corners;
+}
+
+/** Tells whether a square of the map holds any land that no wave reaches. */
+function dryPlaces(
+  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
+  corners: Float32Array,
+): (square: Square) => boolean {
+  const squares = landSquares();
+  for (const { start, count, kinds } of patches.slice(0, GROUND_PATCHES))
+    for (let i = start; i < start + (kinds?.[0] ?? count); i += 3) {
+      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
+      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
+      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
+      squares.add(
+        [Math.min(ax, bx, cx), Math.min(az, bz, cz)],
+        [Math.max(ax, bx, cx), Math.max(az, bz, cz)],
+      );
+    }
+  return squares.has;
 }
 
 /**
