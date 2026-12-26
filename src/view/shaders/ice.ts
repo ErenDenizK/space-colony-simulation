@@ -76,9 +76,10 @@ vec2 floeOf(vec2 cell) {
 }
 
 /**
- * The plate that a place belongs to, and the nearest border of each kind. What happens along the
- * border of two floes is drawn by lot for its whole length, so a crack or a ridge only ends where it
- * meets another one. Ice tears along its weak places, so no border is straight. The number size is
+ * The plate that a place belongs to, and the nearest border of each kind. Each floe drifts at its own
+ * pace. Where two paces differ much, a lead opens, where they are alike, the floes freeze together
+ * and press up ridges, and in between a crack works. Where three floes meet, the third one differs
+ * from one of the two others, so most leads go on at a fork. Ice tears along its weak places, so no border is straight. The number size is
  * the width of a plate in meters: there are small ones in the large ones.
  */
 Plate platesAt(vec2 at, float size) {
@@ -97,8 +98,8 @@ Plate platesAt(vec2 at, float size) {
     }
   Plate plate = Plate(1e3, vec2(1.0, 0.0), lotOf(first + 5.0).z, 0.0, 1e3, 0.0, 1e3, vec2(1.0, 0.0), 1e3, 0.0, 0.0, 0.0);
   vec2 floe = floeOf(first);
-  plate.floe = lotOf(floe + 47.0).x;
-  float pushed = 0.3 + 0.3 * uSheet.x;
+  vec3 drifts = lotOf(floe + 47.0);
+  plate.floe = drifts.x;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       if (x == 0 && y == 0) continue;
@@ -111,16 +112,19 @@ Plate platesAt(vec2 at, float size) {
       if (d > 0.7 * size) continue;
       vec2 next = floeOf(cell);
       if (next == floe) continue;
-      vec3 pair = lotOf(floe + next + 0.25 * abs(floe - next) + 31.0);
-      if (pair.x < pushed) {
+      vec3 others = lotOf(next + 47.0);
+      float parts = abs(others.y - drifts.y);
+      // Wind that pushes the whole sheet closes more than it opens.
+      if (parts < 0.15 + 0.2 * uSheet.x) {
         if (d < plate.ridge) { plate.ridge = d; plate.toRidge = way; }
-      } else if (pair.x < 0.66) {
-        if (d < plate.crack) { plate.crack = d; plate.lot = pair.y; }
+      } else if (parts < 0.42) {
+        if (d < plate.crack) { plate.crack = d; plate.lot = fract(drifts.z + others.z); }
       } else if (d < plate.lead) {
         plate.lead = d;
         // Many are narrow and few are wide.
-        plate.half_ = 0.0125 * size / (0.07 + pair.y);
-        plate.age = pair.z;
+        float wide = (parts - 0.42) / 0.58;
+        plate.half_ = size * (0.008 + 0.14 * wide * wide);
+        plate.age = 0.5 * (drifts.x + others.x);
       }
     }
   return plate;
@@ -316,8 +320,10 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   }
   // From orbit these drifts would look like woven cloth.
   vec4 region = texture(uNoise, planet / 1500.0);
-  vec4 spots = texture(uNoise, cutAt(p.xz / 420.0));
-  float snowed = 0.9 + (0.22 * region.g - 0.1 * spots.r - 0.06 + 0.1 * tone) * (1.0 - smoothstep(4000.0, 20000.0, away));
+  vec2 lee = vec2(dot(p.xz, uWind), dot(p.xz, vec2(-uWind.y, uWind.x)));
+  float blown = smoothstep(0.35, 1.0, uWindFeel.x);
+  vec4 spots = texture(uNoise, cutAt(lee / mix(vec2(1300.0), vec2(2300.0, 700.0), blown)));
+  float snowed = 0.95 + (0.07 * region.r - (0.05 + 0.1 * blown) * spots.r - 0.02 + 0.1 * tone) * (1.0 - smoothstep(4000.0, 20000.0, away));
 
   float close = uIce.x * smoothstep(1400.0, 500.0, away);
   water = leads * 0.75 * (1.0 - uSheet.y);
@@ -353,19 +359,20 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
       return clean;
     }
   }
-  if (close <= 0.0) return bare;
+  // From above, the picture shows how much snow lies there and not its forms. From orbit, ice keeps
+  // the color that the look of the world gives it.
+  float fallen = climateAt(planet).r;
+  vec3 distant = mix(bare, uFrostColor * snowed, 0.82 * fallen * (1.0 - 0.8 * frozen) * (1.0 - smoothstep(4000.0, 40000.0, away)));
+  if (close <= 0.0) return distant;
 
   Plate plate = ice.plate;
   float e = max(0.1, foot);
   float near = smoothstep(0.9, 0.3, foot);
-  vec2 lee = vec2(dot(p.xz, uWind), dot(p.xz, vec2(-uWind.y, uWind.x)));
-  float blown = smoothstep(0.35, 1.0, uWindFeel.x);
   // Drifts are longer along the wind that has laid them. Where none blows, no direction is special.
   vec4 broad = noiseAt(cutAt(lee / mix(vec2(75.0), vec2(310.0, 95.0), blown)), foot / 75.0);
   vec4 drift = noiseAt(cutAt(lee / mix(vec2(17.0), vec2(38.0, 11.0), blown) + 5.0), foot / 11.0);
 
   // How deep the snow lies, in meters. Wind takes it from one place to the next.
-  float fallen = climateAt(planet).r;
   float deep = mix(0.24, 0.17, blown) + mix(0.12, 0.44, blown) * (0.62 * broad.r + 0.38 * drift.g - 0.5);
   // It gathers behind what stands in the wind.
   float behind = mix(0.5, 0.5 + 0.5 * dot(plate.toRidge, -uWind), blown);
@@ -373,7 +380,7 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   // On ice that has frozen last lies what has fallen since.
   float inside = clamp((plate.half_ - plate.lead) / max(foot, 0.08) + 0.5, 0.0, 1.0) * min(2.0 * plate.half_ / foot, 1.0) * (1.0 - ice.ledge);
   deep *= mix(1.0, 0.1 + 0.75 * plate.age, inside);
-  deep *= fallen;
+  deep *= fallen * (1.0 - 0.8 * frozen);
   // Its weight pushes the sheet down. Water comes up through a crack that works, soaks the snow
   // beside it, and freezes there. It reaches farther where the sheet lies low.
   float reach = 0.5 + 8.0 * pow(smoothstep(0.25, 0.95, broad.g), 1.5) * (1.0 - 0.5 * blown);
@@ -415,7 +422,7 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
 
   // Bare ice is dark where it is clear. What has frozen fast is full of bubbles, and white.
   float bubbles = smoothstep(0.25, 0.85, 0.35 * plate.floe + 0.35 * drift.g + 0.3 * broad.b);
-  vec3 bareClear = mix(uSeaColor * 1.5, uIceColor * vec3(0.5, 0.68, 0.76), 0.62);
+  vec3 bareClear = mix(uSeaColor * 1.5, uIceColor * vec3(0.6, 0.78, 0.87), 0.85);
   bare *= mix(vec3(0.6, 0.74, 0.82), vec3(0.93), bubbles);
   bare = mix(bareClear, bare, 0.35 + 0.65 * bubbles);
   bare = mix(bare, mix(gray, uIceColor * 0.9, plate.age), inside);
@@ -445,14 +452,14 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   bare = mix(bare, mix(uIceColor * 0.8, uPlain, 0.15 + 0.5 * smoothstep(0.45, 0.7, lumps)), 0.8 * ice.ledge);
   // Soaked snow is gray, and light goes deep into it.
   vec3 white = uFrostColor * (0.97 + 0.1 * (broad.a - 0.5) + 0.05 * (plate.floe - 0.5) - scar) * mix(vec3(1.0), vec3(0.66, 0.74, 0.8), smoothstep(0.02, 0.6, soaked) * smoothstep(0.3, 0.02, deep));
-  vec3 color = mix(bare, white, close * snow);
+  vec3 color = mix(bare, white, snow);
   // Where it is thin, light comes back from the ice below and has lost its red.
-  color *= 1.0 - 0.4 * lying * (1.0 - lying) * vec3(1.0, 0.55, 0.3) * close;
+  color *= 1.0 - 0.4 * lying * (1.0 - lying) * vec3(1.0, 0.55, 0.3);
   // Broken sides are clear and blue, and the light goes some way into them.
   vec3 deepBlue = uIceColor * vec3(0.34, 0.58, 0.74);
-  color = mix(color, deepBlue, 0.8 * ice.side * close);
+  color = mix(color, deepBlue, 0.8 * ice.side);
   float face = ice.ledge * (1.0 - ice.ledge) * 4.0;
-  color = mix(color, deepBlue, 0.75 * face * close);
+  color = mix(color, deepBlue, 0.75 * face);
   vec2 landward = fall / max(length(fall), 1e-4);
   // The step between two plates. Snow evens it out.
   float along = clamp(plate.d / 0.35, 0.0, 1.0);
@@ -479,9 +486,9 @@ vec3 iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float sea, float away, vec
   line = max(line, (1.0 - ice.ledge) * clamp((width - plate.crack - torn * 0.06) / max(foot, 0.03) + 0.5, 0.0, 1.0) * min(width * 2.0 / max(foot, 0.03), 1.0));
   // Water that has come up through them lies beside them and freezes gray.
   float rim = smoothstep(1.3 + torn, 0.2, ice.crack) * (1.0 - ice.ledge);
-  color = mix(color, bare * 0.72, 0.55 * rim * close * (0.4 + 0.6 * breath));
+  color = mix(color, bare * 0.72, 0.55 * rim * (0.4 + 0.6 * breath));
   water = max(water, line * close * (1.0 - ice.heap * 0.6));
   lit = mix(1.0, lit, close * lying * (1.0 - ice.heap));
-  return color;
+  return mix(distant, color, close);
 }
 `;

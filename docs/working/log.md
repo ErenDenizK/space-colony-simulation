@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The ground, judged by strangers
+
+- **A slanted cut through repeating noise repeats as well.** The first repair of the wallpaper in the snow was a slanted plane, which comments in the code already trusted. Measured, it still returned by 0.97 after two or three widths. Only a plane that also rises and falls hides the block. Measure how much a picture returns, and do not trust the reason why it should not.
+- **The planet itself was the wallpaper.** Reads at a place on the planet looked safe, because no coordinate is constant there. But the town's east is one of the planet's axes, so along it each pattern came back exactly.
+- **The shader ran without a graphics card.** The real fragment of the ground, translated to C++ by a tool of 270 lines, drew a picture on the processor in half a minute, while the queue for real pictures was over an hour long. It also counted every read of a texture. What it cannot show is the mesh, the air, and the objects.
+
 ## 2026-12-26: A window that stays open
 
 - **Nobody builds the town.** The first film of two days in the colony showed the same houses from beginning to end. A count of the days on which they were built gave the reason: 47 of 57 stand on the day of the landing. For months, everybody had looked at decades and never at the first week. Ask of each new way to watch what it will find in the numbers, before it is drawn.
