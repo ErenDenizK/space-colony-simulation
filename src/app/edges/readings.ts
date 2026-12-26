@@ -30,7 +30,7 @@ const ALL_FIELDS = Object.keys(QUESTIONS) as Field[];
 
 /** Width of the window, in pixels, and the one that two numbers for each reading need. */
 const WIDTH = 300;
-const DOUBLE_WIDTH = 360;
+const DOUBLE_WIDTH = 374;
 /** How far a page comes from the side of its key, in pixels. */
 const SLIDE = 12;
 /** How far a pointer has to go before it pulls the window and no longer means a key. */

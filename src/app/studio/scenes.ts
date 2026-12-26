@@ -141,6 +141,12 @@ const DOINGS: readonly Place[] = [
     backdrop: 'starless-dying',
     steps: [...ON_THE_HILL, { click: '[data-open="readings"]' }, { wait: 1000 }],
   },
+  {
+    name: 'bright-readings',
+    query: town('trappist-1e', 2, 40),
+    backdrop: 'trappist-day',
+    steps: [...ON_THE_HILL, { click: '[data-open="readings"]' }, { wait: 1000 }],
+  },
   ...(['people', 'needs', 'machines', 'outside'] as const).map((field) => ({
     name: `readings-${field}`,
     query: town('mars', 3, 88),
