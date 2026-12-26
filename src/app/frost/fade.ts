@@ -6,11 +6,11 @@
 import { smoothstep } from '../../core/math.ts';
 import { Spring, type Feel } from './spring.ts';
 
-/** Words come a little after the glass that carries them, and are gone before it is. */
-const COMING: Feel = { seconds: 0.3, damping: 1 };
-const GOING: Feel = { seconds: 0.15, damping: 1 };
-/** What a fade waits for its glass if nobody asks for less, as a share of its way. */
-const LATE = 0.72;
+/** What takes the place of something else comes up while that is still going. */
+const COMING: Feel = { seconds: 0.24, damping: 1 };
+const GOING: Feel = { seconds: 0.16, damping: 1 };
+/** A share of the way of which nobody sees anything. */
+const LATE = 0.1;
 
 export class Fade {
   private readonly node: HTMLElement;
@@ -31,9 +31,9 @@ export class Fade {
     this.way.aim(1, COMING);
   }
 
-  go(whenGone: (() => void) | null = null): void {
+  go(whenGone: (() => void) | null = null, feel = GOING): void {
     this.whenGone = whenGone;
-    this.way.aim(0, GOING);
+    this.way.aim(0, feel);
   }
 
   /** How much of it is seen now, from 0 to 1. */

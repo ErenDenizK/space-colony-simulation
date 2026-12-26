@@ -1,21 +1,22 @@
 /**
- * Whoever comes for the first time cannot know that the eye is theirs. A small mouse beside the
- * column of distances shows one thing at a time: to drag, to turn, and to come nearer. Each is
- * gone as soon as it has been done, in whatever order, and the last one for good.
+ * Whoever comes for the first time cannot know that the eye is theirs. A small mouse low in the
+ * middle, where the land is and a hand comes by, shows one thing at a time: to drag, to turn, and to
+ * come nearer. Each is gone as soon as it has been done, in whatever order, and the last one for
+ * good. It keeps silent while something else asks for an answer.
  *
  * Fingers know all of it from their maps, so nothing is said to them.
  */
 
 import { make, svg } from '../dom.ts';
-import type { Origin, Pane, Place } from '../frost/pane.ts';
-import type { Room } from './room.ts';
+import type { Pane, Place } from '../frost/pane.ts';
+import { BAR, GAP, INSET, isNarrow, type Room } from './room.ts';
 
 type Step = 'moved' | 'turned' | 'nearer';
 
 const WORDS: Record<Step, string> = {
-  moved: 'Drag the land',
-  turned: 'Turn with the right button',
-  nearer: 'Come nearer with the wheel',
+  moved: 'Drag',
+  turned: 'Turn',
+  nearer: 'Come nearer',
 };
 const STEPS = Object.keys(WORDS) as Step[];
 const KEYS: Readonly<Record<string, Step>> = {
@@ -32,14 +33,6 @@ const DRAGGED = 24;
 const PATIENCE = 1600;
 const BREATH = 500;
 
-/** What the column knows about this picture. */
-interface Around {
-  readonly isOverTown: boolean;
-  readonly place: () => Place;
-  /** Where the hint comes from and goes back to. */
-  readonly home: () => Origin;
-}
-
 export class FirstSteps {
   private readonly pane: Pane;
   private readonly known: Set<Step>;
@@ -49,7 +42,7 @@ export class FirstSteps {
   private from = Infinity;
 
   constructor(room: Room, canvas: HTMLElement) {
-    this.pane = room.pane('piece beside-eye');
+    this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'status');
     this.known = matchMedia('(pointer: coarse)').matches ? new Set(STEPS) : remembered();
     if (this.isDone) return;
@@ -99,16 +92,22 @@ export class FirstSteps {
     if (this.isDone) this.listening.abort();
   }
 
-  settle(place: Place): void {
-    if (this.pane.isOpen) this.pane.follow(place);
+  /** Over the tools, and in a narrow window over the line of years as well. */
+  private get place(): Place {
+    const top = innerHeight - INSET - GAP - (isNarrow() ? BAR + GAP : 0);
+    return { left: Math.round(innerWidth / 2), top, x: 0.5, y: 1 };
   }
 
-  /** Runs for every picture. */
-  advance(now: number, { isOverTown, place, home }: Around): void {
+  settle(): void {
+    if (this.pane.isOpen) this.pane.follow(this.place);
+  }
+
+  /** Runs for every picture. `isQuiet` while the land is all that there is to look at. */
+  advance(now: number, isQuiet: boolean): void {
     const { pane, shown } = this;
     if (this.isDone && !shown) return;
-    if (!isOverTown || this.isDone) {
-      if (shown) pane.close(home());
+    if (!isQuiet || this.isDone) {
+      if (shown) pane.vanish();
       this.shown = null;
       this.from = Infinity;
       return;
@@ -128,7 +127,7 @@ export class FirstSteps {
         make('span', { text: WORDS[next] }),
       ),
     );
-    if (!pane.isOpen) pane.open(home(), place());
+    pane.stand(this.place);
   }
 }
 

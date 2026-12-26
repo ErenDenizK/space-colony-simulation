@@ -44,6 +44,7 @@ interface Company {
 
 export class Distance {
   readonly pane: Pane;
+  private readonly room: Room;
   private readonly visit: Visit;
   private readonly play: Play;
   private readonly keys: Record<Scale, HTMLButtonElement>;
@@ -73,6 +74,7 @@ export class Distance {
   private readonly firstSteps: FirstSteps;
 
   constructor(room: Room, visit: Visit, play: Play) {
+    this.room = room;
     this.visit = visit;
     this.play = play;
     const one = (scale: Scale): HTMLButtonElement =>
@@ -136,7 +138,7 @@ export class Distance {
   settle(): void {
     this.pane.stand({ left: innerWidth - EDGE, top: innerHeight - EDGE, x: 1, y: 1 });
     if (this.tag.isOpen) this.tag.follow(this.beside(this.play.eye.scale));
-    this.firstSteps.settle(this.beside('town'));
+    this.firstSteps.settle();
   }
 
   /** Beside a key of the column. The column stands still, so nothing has to be measured. */
@@ -281,6 +283,13 @@ export class Distance {
     this.pane.measure();
   }
 
+  /** Whether the eye rests over a living town, and nobody has begun anything else. */
+  private isQuietOver({ scale }: Stand): boolean {
+    const { play, room, visit } = this;
+    if (!visit.run || visit.isOver || scale !== 'town') return false;
+    return !play.tool && !play.thing && !room.isAsked && !play.eye.isTravelling;
+  }
+
   // -------------------------------------------------------------------------
   // Every picture
 
@@ -293,11 +302,7 @@ export class Distance {
       this.updateTag(stand);
     }
     this.watchNeedle(stand, seconds);
-    this.firstSteps.advance(now, {
-      isOverTown: this.visit.run !== null && stand.scale === 'town' && !play.eye.isTravelling,
-      place: () => this.beside('town'),
-      home: () => originOf(this.keys.town),
-    });
+    this.firstSteps.advance(now, this.isQuietOver(stand));
     const place = (SCALES.length - 1 - stand.depth) * STEP;
     if (place !== upper.goal) {
       const goesDown = place > upper.goal;

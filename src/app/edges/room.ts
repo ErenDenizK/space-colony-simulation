@@ -25,6 +25,7 @@ export const underTop = (): number => INSET + 1 + (isNarrow() ? BAR + 4 * GAP : 
 
 export class Room {
   private readonly panes: Pane[] = [];
+  private readonly flyouts: Pane[] = [];
   private readonly calm: boolean;
   private readonly fades = new Set<Fade>();
   private waiting: (() => void)[] = [];
@@ -39,6 +40,18 @@ export class Room {
     document.body.append(pane.node);
     this.panes.push(pane);
     return pane;
+  }
+
+  /** A pane that a key calls. */
+  flyout(className: string): Pane {
+    const pane = this.pane(`flyout ${className}`);
+    this.flyouts.push(pane);
+    return pane;
+  }
+
+  /** Whether a key has called something that is still open. */
+  get isAsked(): boolean {
+    return this.flyouts.some(({ isOpen }) => isOpen);
   }
 
   /** Something that comes and goes by itself inside of a pane. */

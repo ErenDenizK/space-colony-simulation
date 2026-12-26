@@ -19,7 +19,7 @@ export class Flyout {
   constructor(room: Room, className: string, beside: (key: DOMRect) => Place) {
     this.room = room;
     this.beside = beside;
-    this.pane = room.pane(`flyout ${className}`);
+    this.pane = room.flyout(className);
   }
 
   get isOpen(): boolean {

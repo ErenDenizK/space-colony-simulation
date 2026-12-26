@@ -47,10 +47,6 @@
   color: var(--text);
 }
 
-.scales .key:not([aria-pressed='true'], :hover) {
-  color: rgb(255 255 255 / 0.62);
-}
-
 .scales .key:disabled {
   color: rgb(255 255 255 / 0.28);
 }
@@ -75,7 +71,8 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.34);
 }
 
-.scales .key[data-scale]:hover {
+/* Only the light says where the eye is. Under the mouse, a sign just gets whiter. */
+.scales .key:hover {
   background: none;
 }
 
@@ -97,7 +94,7 @@
 /* What a first visitor cannot know */
 
 .first-step {
-  gap: 7px;
+  gap: 6px;
   padding: 0 12px 0 8px;
   color: var(--text);
 }
