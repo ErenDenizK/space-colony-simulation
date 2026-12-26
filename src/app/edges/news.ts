@@ -22,7 +22,8 @@ export class News {
   private readonly storyKey: HTMLButtonElement;
   private readonly page: HTMLElement;
   private readonly goTo: (beat: Beat) => void;
-  private isStory = false;
+  /** Whether the story lies open. */
+  isStory = false;
   private note: HTMLElement | null = null;
   private shown = '';
   /** Whether what is told has been read, so that only the sign is left. */

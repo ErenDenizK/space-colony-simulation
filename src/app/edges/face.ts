@@ -70,7 +70,7 @@ import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
 import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
-import { EDGE, INSET, Room, isNarrow } from './room.ts';
+import { BAR, EDGE, GAP, INSET, Room, isNarrow } from './room.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
@@ -99,6 +99,8 @@ export class Edges extends PlayFace {
   private readonly quiet = new Quiet();
   /** Words that are said once in place of the news, because something went wrong. */
   private failure = '';
+  /** Whether the story lay open in the last picture. */
+  private wasStory = false;
 
   constructor(visit: Visit) {
     super(visit);
@@ -150,6 +152,24 @@ export class Edges extends PlayFace {
     this.distance.settle();
     this.world.settle();
     this.touch();
+  }
+
+  /**
+   * A narrow window has room for the story or for what another key has called, but not for both.
+   * Whatever was called last stays.
+   */
+  private makeRoom(): void {
+    const { room, told, readings, world, state, dock, wasStory } = this;
+    this.wasStory = told.isStory;
+    if (!isNarrow() || !told.isStory || !(room.isAsked || readings.isOpen)) return;
+    if (wasStory) {
+      this.wasStory = !told.closeStory();
+      return;
+    }
+    dock.closeTray();
+    state.closeOne();
+    world.close();
+    readings.close();
   }
 
   private openWorld(key: HTMLElement): void {
@@ -245,6 +265,7 @@ export class Edges extends PlayFace {
 
   protected place(now: number): void {
     const seconds = this.room.secondsTo(now);
+    this.makeRoom();
     // It reads sizes, and the room writes them. In this order nothing is laid out twice.
     this.beside.place(seconds);
     this.distance.advance(now, seconds);
@@ -268,7 +289,8 @@ export class Edges extends PlayFace {
       left: EDGE * 2,
       right: innerWidth - EDGE * 2,
       top: INSET + EDGE,
-      bottom: innerHeight - INSET - EDGE,
+      // In a narrow window the tools stand in a row of their own, over the line of the years.
+      bottom: innerHeight - INSET - EDGE - (isNarrow() ? BAR + GAP : 0),
     };
     this.over.draw(room, `${INSET}px`);
   }

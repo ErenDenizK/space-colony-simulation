@@ -262,7 +262,10 @@ export class Readings {
 
   /** Grows out of the key that has called it, at one of the readings if somebody was there. */
   open(from: HTMLElement, name: MeasureName | null = null): void {
+    // Whoever came with the keyboard goes on inside, and comes back to the key.
+    const isByKeyboard = document.activeElement === from && from.matches(':focus-visible');
     this.origin = from;
+    mark(from, 'aria-expanded', 'true');
     this.refresh();
     if (name) this.choose(name);
     this.pages[this.field].opened?.detail.renew();
@@ -273,11 +276,13 @@ export class Readings {
     }
     this.stepAside();
     this.uncover(() => this.pane.open(originOf(from), this.place));
+    if (isByKeyboard) this.room.afterwards(() => this.pages[this.field].tab.focus());
   }
 
   close(): void {
     const { origin, pane } = this;
     if (pane.node.contains(document.activeElement)) origin?.focus({ preventScroll: true });
+    if (origin) mark(origin, 'aria-expanded', 'false');
     this.uncover(() => pane.close(origin?.isConnected ? originOf(origin) : undefined));
   }
 

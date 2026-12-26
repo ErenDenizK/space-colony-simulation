@@ -23,6 +23,20 @@
   font-weight: 400;
 }
 
+/* In a narrow window the column of distances keeps its place beside them, and long words break. */
+@media (width < 760px) {
+  .told-list {
+    max-width: calc(100vw - 64px);
+  }
+
+  .told-list .key.line {
+    height: auto;
+    min-height: 26px;
+    padding-block: 4px;
+    white-space: normal;
+  }
+}
+
 .pane.flyout {
   --radius: 13px;
 }

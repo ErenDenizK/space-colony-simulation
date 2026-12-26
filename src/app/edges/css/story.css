@@ -9,13 +9,15 @@
   --years: 24px;
   /* Where every entry begins. Between the years and the entries runs the thread of a chain. */
   --entry: 40px;
+  --around: 176px;
   width: 300px;
   font-size: 13px;
   line-height: 19px;
 }
 
 .story-page .scroll {
-  max-height: min(560px, calc(100vh - 96px));
+  /* It ends above the column of distances, with its needle, in the same corner of the window. */
+  max-height: min(560px, calc(100vh - var(--around)));
   padding: 11px 14px 34px var(--left);
   /*
    * Lines come up from the lower edge and leave at the upper one without being cut. In the corner
@@ -25,6 +27,13 @@
     radial-gradient(circle at calc(100% - 15px) 15px, transparent 15px, #000 24px),
     linear-gradient(transparent, #000 11px, #000 calc(100% - 44px), transparent);
   mask-composite: intersect;
+}
+
+/* In a narrow window the sign stands one row lower. */
+@media (width < 760px) {
+  .story-page {
+    --around: 212px;
+  }
 }
 
 .story button {
@@ -51,7 +60,7 @@
 }
 
 .story .number {
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(255 255 255 / 0.76);
 }
 
 .story .line:hover .number {
@@ -78,7 +87,7 @@
 /* In which of two futures it happens, or in which month. */
 .story .line .rest {
   grid-column: 2;
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(255 255 255 / 0.76);
 }
 
 .story .line .rest::first-letter {
@@ -277,7 +286,7 @@
   content: attr(data-year);
   position: absolute;
   left: 0;
-  color: var(--faint);
+  color: rgb(255 255 255 / 0.76);
   font-weight: 450;
 }
 
