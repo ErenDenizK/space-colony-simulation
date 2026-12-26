@@ -2,7 +2,6 @@
 
 import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
 import { SHORE_STONES } from '../shore-stones.ts';
-import { CLOUDS } from './air.ts';
 import { MIRRORED_SKY } from './mirrored-sky.ts';
 
 /** Number of lamps on the shore that lie on the water. `Town` picks them. */
@@ -208,9 +207,8 @@ float gustAt(vec2 at, vec3 planet, float middle) {
 }
 `;
 
-/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
+/** Everything that makes the look of the water. Needs `AIR`, `CLOUDS`, and `LIGHT`. */
 export const WATER = /* glsl */ `
-${CLOUDS}
 ${MIRRORED_SKY}
 ${GUSTS}
 #define CHOPS ${CHOP_LAYERS}
