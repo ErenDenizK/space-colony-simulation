@@ -70,9 +70,21 @@ export class Words {
   /** Whether nobody has seen them yet. Then they need no way to where they stand. */
   private isFresh = true;
 
-  /** `isAlone` if they replace nothing. Then only the glass has to uncover them. */
-  constructor(node: HTMLElement, isAlone: boolean) {
+  /** Finds words that are written anew while the glass still goes over them. */
+  private readonly watch: MutationObserver;
+
+  /**
+   * `isAlone` if they replace nothing. Then only the glass has to uncover them. `changed` runs when
+   * some of them have been written anew meanwhile, and have to be drawn before anybody sees them.
+   */
+  constructor(node: HTMLElement, isAlone: boolean, changed: () => void) {
     this.node = node;
+    this.watch = new MutationObserver((changes) => {
+      if (!changes.some(({ addedNodes }) => [...addedNodes].some((one) => one instanceof Element)))
+        return;
+      this.find(1);
+      changed();
+    });
     this.arrived = new Spring(isAlone ? 1 : 0);
     this.come();
   }
@@ -118,6 +130,7 @@ export class Words {
 
   /** Finds out where each word is. `seen` is how much of those is seen that were not known yet. */
   find(seen: number): void {
+    this.watch.observe(this.node, { childList: true, subtree: true });
     const known = new Map(this.items.map((item) => [item.node, item]));
     const own = this.node.getBoundingClientRect();
     this.whole = { width: own.width, height: own.height };
@@ -151,6 +164,7 @@ export class Words {
 
   /** All of them stand there, and none has to be looked after. */
   settle(): void {
+    this.watch.disconnect();
     this.items.forEach(release);
     this.items = [];
   }

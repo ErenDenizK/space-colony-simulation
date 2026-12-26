@@ -14,8 +14,8 @@
   --edge-dim: rgb(255 255 255 / 0.07);
 
   --text: #fff;
-  --quiet: rgb(255 255 255 / 0.8);
-  --faint: rgb(255 255 255 / 0.42);
+  --quiet: rgb(255 255 255 / 0.86);
+  --faint: rgb(255 255 255 / 0.56);
   /** The one color. It belongs to the thing that is chosen and to the tool in the hand. */
   --lit: #ffd9a3;
 
@@ -149,7 +149,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .with-glass * {
-    transition-duration: 0.01s !important;
+    /* A duration alone would let the browser fade whatever a style changes. */
+    transition: none !important;
     animation-duration: 0.01s !important;
   }
 }

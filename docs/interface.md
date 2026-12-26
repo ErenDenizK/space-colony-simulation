@@ -48,16 +48,17 @@ The measure: somebody who knows nothing sees one still picture and thinks that t
 
 | What | Seconds | Why |
 |---|---|---|
-| Glass that opens or grows (`OPENING`) | 0.42 | It passes its goal by a breath, so that it feels alive |
+| Glass that opens or grows, in height (`OPENING`) | 0.42 | It passes its goal by a breath, so that it feels alive |
+| The same in width (`WIDENING`) | 0.24 | Glass is wide before it is high, so each line comes up whole, one after another |
 | Glass that closes or draws back (`CLOSING`) | 0.28 | It has nothing more to show, so it goes straight and does not linger |
-| Words in glass that opens | The last 14% of its width | Nobody sees half a word at an edge. They go within the first 30% of the way back |
-| Words that replace others | 0.3 | The old ones are gone in 0.15, so two texts are never read at once |
+| Words in glass that opens or closes (`frost/words.ts`) | No time of their own | They stand still where they are read, and the edge of the glass passes over them. A short word waits until it is covered whole. A sentence dissolves toward the edge. So no pane is blank, and no letter is cut |
+| Words that replace others | 0.24 | The old ones go in 0.16, so the glass is never empty between them, and two texts are never read at once |
 | A pane that another one replaces (`yield`) | 0.1 | Two sheets of glass over the same land look like a stain |
 | A key under a finger (`TOUCH`) | 0.18 | It answers before the finger has left |
-| The light behind the four distances | 0.3 ahead, 0.46 behind | It stretches toward where the eye goes, at once and not only when the eye is there |
+| The light behind the four distances | 0.3 ahead, 0.46 behind | It stretches to where the eye goes, at once and not only when the eye is there. It never rests between two |
 | The eye that turns to the north | 0.9 | The land turns with it, and nobody should feel dizzy |
 
-With less motion (`prefers-reduced-motion`), everything is in its place at once and only fades.
+Glass and words stand on whole pixels in every picture, so nothing trembles while something beside it grows. With less motion (`prefers-reduced-motion`), everything is in its place at once and only fades.
 
 ## What it costs
 
@@ -69,7 +70,7 @@ Measured in Chromium without a graphics card on a busy machine of 4 cores, so an
 | Years pass in a large town, from its 63rd year to its 88th | 0.2 to 0.9 ms on average. Every sixth picture writes the new day and takes 1 to 3 ms |
 | All readings stand open while years pass | 1.6 to 4 ms on average, with peaks over 10 ms. This is still too much |
 | The eye turns beside an open card | 0.7 to 1 ms |
-| A pane opens | 0.1 to 0.6 ms. The first picture takes 1 to 9 ms, because it writes the words |
+| A pane opens | 0.4 to 0.5 ms on average. The click itself takes 1 to 5 ms, because it writes the words and finds out where each of them is |
 | The mouse moves over 5,500 things of a town | 0.7 ms for each look at what lies under it, and there are about 23 of them in a second. It was 5.8 ms |
 
 The glass blurs 3% of a window of 1280 by 800 at rest, and 25% with everything open. A closed pane blurs nothing and has no layer of its own. What the blur costs on a real card is not known.

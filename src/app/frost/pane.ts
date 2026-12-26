@@ -76,7 +76,8 @@ export class Pane {
     if (content === old?.node) return;
     if (old) this.dismiss(old);
     // What was on its way out can be called back.
-    const words = this.leaving.get(content) ?? new Words(content, !old || !isOpen);
+    const isAlone = !old || !isOpen || this.calm;
+    const words = this.leaving.get(content) ?? new Words(content, isAlone, () => this.draw(0));
     this.leaving.delete(content);
     this.words = words;
     words.come();
