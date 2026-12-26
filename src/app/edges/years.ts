@@ -9,7 +9,6 @@
  */
 
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
-import { lerp } from '../../core/math.ts';
 import { make, svg } from '../dom.ts';
 import type { Fade } from '../frost/fade.ts';
 import { icon } from '../frost/icons.ts';
@@ -26,10 +25,11 @@ import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf } from './meaning.ts';
 import { key, mark, say } from './parts.ts';
 import { BAR, EDGE, isNarrow, type Room } from './room.ts';
-import { Strip, type Frame, type Meant } from './strip.ts';
+import { Strip, between, type Frame, type Meant } from './strip.ts';
 
-/** The row at rest, in pixels: its width, and where the line begins and ends in it. */
-const REST = { width: 284, first: 154, last: 270 };
+/** Width of the row at rest, in pixels, and where the line lies in it. */
+const WIDTH = 284;
+const REST: Frame = { first: 154, last: 270, line: BAR / 2 };
 /** The most that the lights take in width, and their height for one future and for two. */
 const WIDEST = 620;
 const HEIGHT = 64;
@@ -45,6 +45,8 @@ const COMING = 70;
 const LEAVING = 180;
 /** Words follow the glass. */
 const AFTER_THE_GLASS = 0.6;
+/** Height of one line of words, in pixels. Two of them have to keep off the edge of the glass. */
+const LINE_HEIGHT = 14;
 const SPEED_NAMES = ['Slow', 'Three times faster', 'Nine times faster'] as const;
 
 export class Years {
@@ -61,6 +63,7 @@ export class Years {
   private readonly hand: HandOnStrip;
   private readonly words = make('span');
   private readonly who = make('span', { class: 'who' });
+  private readonly told = make('p', { class: 'told' }, this.words, this.who);
   private readonly telling: Fade;
 
   private content: TimelineContent | null = null;
@@ -98,7 +101,6 @@ export class Years {
     });
     this.strip = new Strip(visit.view.calm);
     this.film = new Film(room, visit, play, () => this.line);
-    const told = make('p', { class: 'told' }, this.words, this.who);
     this.bar = make(
       'div',
       { class: 'years' },
@@ -118,9 +120,9 @@ export class Years {
         }),
       ),
       make('span', { class: 'year' }, 'Year ', this.year),
-      told,
+      this.told,
     );
-    this.telling = room.fade(told, AFTER_THE_GLASS);
+    this.telling = room.fade(this.told, AFTER_THE_GLASS);
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'Time');
@@ -206,7 +208,7 @@ export class Years {
       return;
     }
     this.takeSize();
-    this.strip.show(content, day, this.seen);
+    this.strip.show(content, day, this.seen, this.visit.other?.question.label);
     if (this.pane.isOpen) return;
     if (origin) {
       const { left, top, width, height } = origin.getBoundingClientRect();
@@ -232,10 +234,12 @@ export class Years {
     const { visit, wish, unfolding } = this;
     // The page is told of a new day a few times in a second. The line goes on in every picture.
     if (visit.playing) this.writeDay(visit.day);
+    // The glass moves on before this runs. What is asked for now begins with the next picture in
+    // both, so the line never runs ahead of the glass that carries it.
+    if (unfolding.advance(seconds, 0.002)) this.unroll();
     const isAsked = this.meant !== null;
     if (isAsked !== wish.isOpen) this.wish = { isOpen: isAsked, since: now };
     else if (now - wish.since > (isAsked ? COMING : LEAVING)) this.unfold(isAsked);
-    if (unfolding.advance(seconds, 0.002)) this.unroll();
     this.strip.advance(seconds);
     this.film.advance(now, seconds);
   }
@@ -272,7 +276,7 @@ export class Years {
     const { bar, strip, width } = this;
     strip.lay(width - 2 * SIDE, this.height);
     const height = BAR + OVER_THE_ROW + strip.rise + OVER_THE_LIGHTS;
-    bar.style.width = `${this.isOpen ? width : REST.width}px`;
+    bar.style.width = `${this.isOpen ? width : WIDTH}px`;
     bar.style.height = `${this.isOpen ? height : BAR}px`;
     bar.style.setProperty('--open-width', `${width}px`);
     this.pane.measure();
@@ -282,15 +286,8 @@ export class Years {
   /** Puts the line where it is on its way out of the row. */
   private unroll(): void {
     const { value } = this.unfolding;
-    const { first, last } = REST;
-    this.strip.place(
-      {
-        first: lerp(first, SIDE, value),
-        last: lerp(last, this.width - SIDE, value),
-        line: lerp(BAR / 2, BAR + OVER_THE_ROW, value),
-      },
-      value,
-    );
+    const open = { first: SIDE, last: this.width - SIDE, line: BAR + OVER_THE_ROW };
+    this.strip.place(between(REST, open, value), value);
   }
 
   /** Where the line lies in the window, for the film that grows out of it. */
@@ -316,6 +313,7 @@ export class Years {
     say(this.year, year);
     say(this.words, words);
     say(this.who, who);
+    this.told.classList.toggle('long', this.words.offsetHeight > LINE_HEIGHT);
   }
 
   /** Goes to the day on which somebody came, and to them. */
@@ -354,10 +352,10 @@ function again(): SVGSVGElement {
   return sign('M15.6 10a5.6 5.6 0 1 1-1.8-4.1M14.4 2.9v3.3h-3.3');
 }
 
-/** A picture with nothing in it but a row of lights. */
+/** What is clapped in front of a camera. */
 function filmSign(): SVGSVGElement {
   return sign(
-    'M4.6 4.6h10.8a1.8 1.8 0 0 1 1.8 1.8v7.2a1.8 1.8 0 0 1-1.8 1.8H4.6a1.8 1.8 0 0 1-1.8-1.8V6.4a1.8 1.8 0 0 1 1.8-1.8ZM6.4 12.2h.01M10 12.2h.01M13.6 12.2h.01',
+    'M3.2 9.2h13.6v5.4a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6ZM3.2 9 2.6 6.4 15.7 3.4l.6 2.6ZM7 5.4l1.6 2.3M11.2 4.4l1.6 2.3',
   );
 }
 

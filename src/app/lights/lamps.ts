@@ -36,8 +36,9 @@ const NARROW_WIDTH = 700;
  */
 const FULL_SIZE_GAP = NARROW_GAP;
 const LEAST_CORE = 0.7;
-/** Room before the first day, and the most there is after the last one. */
-const BEFORE = 10;
+/** Room before the first day, for the founders around it, and the least and most after the last. */
+const BEFORE = 16;
+const LEAST_AFTER = 10;
 const MOST_AFTER = 34;
 
 /** Seconds for a light to come on, and to go out. A life ends more slowly than it begins. */
@@ -71,7 +72,7 @@ export interface Span {
  * A light strays less in a low strip, so that one needs less room at the end.
  */
 export function sidesOf(height: number): { before: number; after: number } {
-  return { before: BEFORE, after: Math.min(MOST_AFTER, BEFORE + height / 5) };
+  return { before: BEFORE, after: Math.min(MOST_AFTER, LEAST_AFTER + height / 5) };
 }
 
 /** People by number, in the order of a day of theirs. */

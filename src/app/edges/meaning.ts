@@ -20,12 +20,20 @@ export function knownOf(content: TimelineContent, seen: number, meant: Meant): K
   if (day > seen) return { year, words: 'Nobody knows', who: '' };
   if (told) return { year, words: told.text, who: '' };
   const { state, other } = content;
-  const words = [peopleInWords(state, day)];
-  if (other && day > other.day && populationOn(other.state, day) !== populationOn(state, day))
-    words.push(peopleInWords(other.state, day));
-  if (!light) return { year, words: words.join(', or '), who: '' };
+  const words = peopleIn(content, day);
+  if (!light) return { year, words, who: '' };
   const { name, end } = (light.future === 1 ? other!.state : state).people[light.person]!;
   // An end that the visitor has not seen yet stays untold.
   const gone = end && end.day <= seen ? `, ${end.kind} in year ${yearOf(end.day)}` : '';
-  return { year, words: words.join(', or '), who: `${name}${gone}` };
+  return { year, words, who: `${name}${gone}` };
+}
+
+/** How many lived there on a day, in each of two futures if they differ. */
+function peopleIn({ state, other }: TimelineContent, day: number): string {
+  const words = peopleInWords(state, day);
+  if (!other || day <= other.day) return words;
+  const then = peopleInWords(other.state, day);
+  if (then === words) return words;
+  const [one, two] = [state, other.state].map((future) => populationOn(future, day));
+  return one && two ? `${one.toLocaleString('en-US')} or ${then}` : `${words}, or ${then}`;
 }

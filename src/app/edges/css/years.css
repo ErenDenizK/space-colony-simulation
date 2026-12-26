@@ -1,8 +1,6 @@
 /* Time */
 
 .years {
-  overflow: hidden;
-  border-radius: var(--radius);
   touch-action: none;
 }
 
@@ -45,6 +43,10 @@
   white-space: normal;
   text-wrap: balance;
   color: var(--text);
+}
+
+.years > .told.long {
+  translate: 0 -2px;
 }
 
 .years .who {
@@ -108,10 +110,6 @@
   stroke-width: 1.4;
 }
 
-.key.watch path {
-  stroke-linecap: round;
-}
-
 /* The line is drawn by strip.ts. This is only for the keyboard and for whoever listens. */
 .edges .years input {
   position: absolute;
@@ -152,6 +150,14 @@
   top: 0;
   left: 0;
   overflow: visible;
+}
+
+.strip > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .strip rect {

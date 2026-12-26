@@ -13,7 +13,7 @@ import { make, svg } from '../dom.ts';
 import { Lamps, sidesOf, type Light } from '../lights/lamps.ts';
 import { dayOfComing } from '../lights/places.ts';
 import { endOf, lastDayOf, type TimelineContent } from '../timeline.ts';
-import { mark } from './parts.ts';
+import { mark, say } from './parts.ts';
 
 /** Where the line lies, in pixels from the lower left corner of whatever holds the strip. */
 export interface Frame {
@@ -24,6 +24,18 @@ export interface Frame {
   readonly line: number;
 }
 
+/**
+ * The way of the line from one frame to another. It rises before it unfolds, and on the way back it
+ * comes down last. So it never crosses the words of its own row.
+ */
+export function between(from: Frame, to: Frame, share: number): Frame {
+  return {
+    first: lerp(from.first, to.first, smoothstep(RISES, 1, share)),
+    last: lerp(from.last, to.last, share),
+    line: lerp(from.line, to.line, smoothstep(0, RISES, share)),
+  };
+}
+
 /** What somebody points at. A light and a told moment say by themselves which day is meant. */
 export interface Meant {
   readonly day: number;
@@ -31,11 +43,15 @@ export interface Meant {
   readonly light: Light | null;
 }
 
+/** Share of the way on which the line rises, before its beginning moves. */
+const RISES = 0.4;
 /** Room between the line and the lights, in pixels. */
 const LIFT = 5;
 /** Distance to a mark, and to a light, within which the pointer means it. */
 const NEAR_A_MARK = 4;
 const NEAR_A_LIGHT = 6;
+/** Width of the name of a future at the end of its lights, in pixels. */
+const NAME = 110;
 /** Height above the line up to which the pointer means the line, and nobody's light. */
 const LINE_REACH = 8;
 
@@ -43,6 +59,8 @@ export class Strip {
   readonly node: HTMLElement;
   private readonly canvas = make('canvas');
   private readonly lamps: Lamps;
+  /** The names of two futures, each at the end of its own lights. */
+  private readonly names = [make('span'), make('span')] as const;
   private readonly future = svg('rect', { class: 'future', height: 2 });
   private readonly known = svg('rect', { class: 'known', height: 2 });
   private readonly lived = svg('rect', { class: 'lived', height: 2 });
@@ -83,12 +101,13 @@ export class Strip {
       { class: 'strip', attributes: { 'aria-hidden': 'true' } },
       this.canvas,
       picture as unknown as HTMLElement,
+      ...this.names,
     );
     this.mean(null);
   }
 
-  /** Another colony, or another future of it. */
-  show(content: TimelineContent, day: number, seen: number): void {
+  /** Another colony, or another future of it. `second` is the name of that one. */
+  show(content: TimelineContent, day: number, seen: number, second = ''): void {
     const { state, years, other, today, marks } = content;
     this.content = content;
     this.lastDay = Math.max(
@@ -98,6 +117,8 @@ export class Strip {
     );
     const ends = [state, ...(other ? [other.state] : [])].map(endOf);
     this.end = ends.reduce((a, b) => (a === null || b === null ? null : Math.max(a, b)));
+    say(this.names[0], other ? 'As it was' : '');
+    say(this.names[1], other ? second : '');
     this.marks.replaceChildren(...marks.map(() => svg('rect', { width: 1.5, height: 7 })));
     this.day = day;
     this.seen = seen;
@@ -214,7 +235,19 @@ export class Strip {
       mark(node, 'y', (-line - 3.5).toFixed(1));
     });
     this.drawLights(content);
+    if (content.other) this.drawNames(known);
     this.drawMeant();
+  }
+
+  /** The names stand where nobody has come yet, and leave before the lights are there. */
+  private drawNames(known: number): void {
+    const { last, line } = this.frame;
+    const room = smoothstep(0, 30, last - NAME - known) * smoothstep(0.6, 1, this.bloom);
+    this.names.forEach(({ style }, i) => {
+      const height = line + LIFT + (this.size.height * (1.5 - i)) / 2;
+      style.transform = `translate(${last.toFixed(1)}px, ${(-height).toFixed(1)}px) translate(-100%, 50%)`;
+      style.opacity = room.toFixed(3);
+    });
   }
 
   private drawLights(content: TimelineContent): void {

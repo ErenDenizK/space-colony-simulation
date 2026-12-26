@@ -12,15 +12,15 @@
 .film-shade {
   position: absolute;
   inset: auto 0 0;
-  height: 46%;
-  min-height: 260px;
+  height: 38%;
+  min-height: 250px;
   background: linear-gradient(
     to top,
-    rgb(5 7 12 / 0.78),
-    rgb(5 7 12 / 0.7) 14%,
-    rgb(5 7 12 / 0.52) 34%,
-    rgb(5 7 12 / 0.26) 58%,
-    rgb(5 7 12 / 0.08) 80%,
+    rgb(5 7 12 / 0.86),
+    rgb(5 7 12 / 0.8) 16%,
+    rgb(5 7 12 / 0.62) 36%,
+    rgb(5 7 12 / 0.3) 60%,
+    rgb(5 7 12 / 0.09) 82%,
     transparent
   );
 }
@@ -53,8 +53,8 @@
   opacity: calc(1 - 0.72 * var(--bloom));
 }
 
-.film .strip :is(.marks, .point) {
-  opacity: calc(1 - 0.3 * var(--bloom));
+.film .strip .marks {
+  opacity: calc(1 - 0.4 * var(--bloom));
 }
 
 .film-year {
@@ -99,10 +99,20 @@
   pointer-events: none;
 }
 
-.filming .border,
 .filming .far {
   filter: opacity(calc(1 - var(--away)));
   pointer-events: none;
+}
+
+/* Two futures lie side by side in the film as well. Only a thread is left between them. */
+.filming .border {
+  filter: opacity(calc(1 - 0.7 * var(--away)));
+  pointer-events: none;
+}
+
+.filming .border > span,
+.filming .border::after {
+  opacity: calc(1 - var(--away));
 }
 
 /* The film has taken the line and the year with it. */
@@ -111,7 +121,7 @@
 }
 
 /* What nobody sees costs nothing. */
-.filmed :is(.pane, .border, .far) {
+.filmed :is(.pane, .far) {
   visibility: hidden !important;
 }
 

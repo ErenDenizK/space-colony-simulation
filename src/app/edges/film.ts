@@ -24,7 +24,7 @@ import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf } from './meaning.ts';
 import { key, say } from './parts.ts';
 import { isNarrow, type Room } from './room.ts';
-import { Strip, type Frame, type Meant } from './strip.ts';
+import { Strip, between, type Frame, type Meant } from './strip.ts';
 
 /** Slower than anything else on the page, because the whole picture changes. */
 const GOING_IN: Feel = { seconds: 1.15, damping: 1 };
@@ -139,6 +139,7 @@ export class Film {
     this.touched = -Infinity;
     sendAway();
     this.settle();
+    this.write(visit.day, Math.max(this.seen, visit.day));
     this.fly();
   }
 
@@ -188,7 +189,7 @@ export class Film {
   show(content: TimelineContent | null, day: number, seen: number): void {
     this.content = content;
     this.seen = seen;
-    if (content) this.strip.show(content, day, seen);
+    if (content) this.strip.show(content, day, seen, this.visit.other?.question.label);
     else this.leave();
     this.settle();
   }
@@ -197,7 +198,7 @@ export class Film {
     this.seen = seen;
     if (this.node.hidden) return;
     this.strip.write(day, seen);
-    if (!this.meant) say(this.year, String(Math.floor(day / DAYS_PER_YEAR)));
+    if (!this.meant) this.sayYear();
   }
 
   /** The size of the lights in this window. */
@@ -231,7 +232,8 @@ export class Film {
 
   /** The moment that is told now: it comes with its day, and goes once it could be read. */
   private tell(now: number): void {
-    if (this.meant) return;
+    // The year is still on its way to its place, and the words would stand on it.
+    if (this.meant || this.way.value < 0.9) return;
     const { visit } = this;
     const { telling, day, playing } = visit;
     if (this.descent) {
@@ -248,8 +250,12 @@ export class Film {
       playing &&
       now - this.told.since > LEAST_TOLD &&
       telling.secondsAt(day) > telling.afterReading(beat.day) + 1;
-    if (!isRead) this.sayMore(beat.text);
+    if (!isRead) this.sayMore(beat.future ? `${capital(beat.future)}: ${beat.text}` : beat.text);
     this.fade(!isRead);
+  }
+
+  private sayYear(): void {
+    say(this.year, String(Math.floor(this.visit.day / DAYS_PER_YEAR)));
   }
 
   private sayMore(words: string, who = ''): void {
@@ -276,7 +282,7 @@ export class Film {
     this.strip.mean(meant);
     const { content } = this;
     if (!content || !meant) {
-      say(this.year, String(Math.floor(this.visit.day / DAYS_PER_YEAR)));
+      this.sayYear();
       this.told = null;
       return;
     }
@@ -296,22 +302,19 @@ export class Film {
     const root = document.documentElement;
     const isGone = way.rests && value === 0;
     // The glass is out of the way before the lights are up.
-    root.style.setProperty('--away', smoothstep(0, 0.62, value).toFixed(3));
+    root.style.setProperty('--away', smoothstep(0, 0.8, value).toFixed(3));
     root.classList.toggle('filming', !isGone);
     root.classList.toggle('filmed', this.isOn && way.rests);
     node.hidden = isGone;
     this.shade.style.opacity = value.toFixed(3);
-    strip.place(
-      {
-        first: lerp(from.frame.first, side, value),
-        last: lerp(from.frame.last, innerWidth - side, value),
-        line: lerp(from.frame.line, LINE, value),
-      },
-      lerp(from.bloom, 1, smoothstep(0.12, 1, value)),
-    );
+    const wide = { first: side, last: innerWidth - side, line: LINE };
+    const bloom = lerp(from.bloom, 1, smoothstep(0.12, 1, value));
+    strip.place(between(from.frame, wide, value), bloom);
     node.style.setProperty('--way', value.toFixed(4));
   }
 }
+
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** Tells every piece of glass over which edge of the window it leaves: the nearest one. */
 function sendAway(): void {
