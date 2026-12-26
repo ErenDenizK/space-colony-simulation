@@ -3,6 +3,9 @@
 import { GAP, PITCH, RAFT_HALF } from '../honeycomb.ts';
 import { RIDE_CELLS, RIDE_RINGS, RIDE_SIDE } from '../riding.ts';
 
+/** Things that stand no farther than this from the middle of a raft ride with it, in meters. */
+const ABOARD = RAFT_HALF + 0.05;
+
 /** The honeycomb: which cell a place lies in, and which of its sides is near. */
 export const CELLS = /* glsl */ `
 uniform vec3 uAfloat; // sine and cosine of the direction of the first neighbor, 1 at sea
@@ -41,13 +44,13 @@ vec4 sideOf(vec2 way) {
  */
 export const RIDING = /* glsl */ `
 ${CELLS}
-uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it
+uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it, and less than 0 where something else floats
 vec4 planeAt(vec2 steps) {
   vec2 inside = clamp(steps, ${(-RIDE_RINGS).toFixed(1)}, ${RIDE_RINGS.toFixed(1)}) + ${RIDE_RINGS.toFixed(1)};
   return uRide[int(inside.x * ${RIDE_SIDE.toFixed(1)} + inside.y + 0.5)];
 }
 /** How much of the waves of the open sea arrives at the raft that carries a place, from 0 to 1. */
-float exposureAt(vec2 at) { return max(planeAt(cellAt(at).xy).w - 1.0, 0.0); }
+float exposureAt(vec2 at) { return max(abs(planeAt(cellAt(at).xy).w) - 1.0, 0.0); }
 vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
   return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
 }
@@ -56,7 +59,7 @@ vec3 ridden(vec2 origin, vec3 p) {
   vec4 cell = cellAt(origin);
   vec3 moved = onPlane(planeAt(cell.xy), cell.zw, p);
   vec4 side = sideOf(origin - cell.zw);
-  if (dot(origin - cell.zw, side.xy) < ${(RAFT_HALF - 0.05).toFixed(2)}) return moved;
+  if (dot(origin - cell.zw, side.xy) < ${ABOARD.toFixed(2)}) return moved;
   float share = clamp((dot(p.xz - cell.zw, side.xy) - ${RAFT_HALF.toFixed(1)}) / ${GAP.toFixed(1)}, 0.0, 1.0);
   return mix(moved, onPlane(planeAt(cell.xy + side.zw), cell.zw + side.xy * ${PITCH.toFixed(1)}, p), share);
 }
@@ -67,7 +70,7 @@ vec3 seenFrom(vec2 origin, vec3 eye) {
   vec4 plane = planeAt(cell.xy);
   vec2 middle = cell.zw;
   vec4 side = sideOf(origin - middle);
-  if (dot(origin - middle, side.xy) > ${(RAFT_HALF - 0.05).toFixed(2)}) {
+  if (dot(origin - middle, side.xy) > ${ABOARD.toFixed(2)}) {
     // Seen from halfway between two rafts, the plane is that between theirs.
     vec4 other = planeAt(cell.xy + side.zw);
     vec2 beyond = middle + side.xy * ${PITCH.toFixed(1)};
