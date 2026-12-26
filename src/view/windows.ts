@@ -11,6 +11,7 @@ import { smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import { MAX_LAMPS } from './objects/model.ts';
+import { ownerOrSpot } from './names.ts';
 import type { Placement } from './settlement.ts';
 import type { SignRecord } from './signs.ts';
 
@@ -207,7 +208,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
     const structure = placement.structure === null ? null : structures[placement.structure];
     if (structure && statusAt(structure, day) !== 'working') return;
     if (!populated) return;
-    const luck = new RandomStream('shift', placement.structure ?? row);
+    const luck = new RandomStream('shift', ownerOrSpot(placement));
     const open = NEVER_CLOSED.has(placement.kind) || luck.chance(working ? 0.85 : 0.4);
     for (let slot = 0; slot < MAX_LAMPS; slot += 1) {
       let level: number;

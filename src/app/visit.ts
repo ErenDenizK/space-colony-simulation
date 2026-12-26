@@ -278,7 +278,12 @@ export class Visit {
     this.canvas = canvas;
     this.options = options;
     this.quality = chooseQuality(options);
-    this.shared = openShared(options, (source, today) => this.jobs.shared(source, today));
+    this.shared = openShared(options, async (source, today) => {
+      const lived = await this.jobs.shared(source, today);
+      // The picture goes on while the next state is read.
+      if (lived) await this.view.prepare(lived.state);
+      return lived;
+    });
     this.pace = options.has('pace') ? new Pace() : null;
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];

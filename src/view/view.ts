@@ -30,7 +30,8 @@ import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement } from './settlement.ts';
-import { ShownColony, type Place, type Staged } from './shown.ts';
+import { atOnce, type Place, type Reading } from './reading.ts';
+import { ShownColony, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Vector } from './terrain.ts';
@@ -45,6 +46,8 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 const TURN_SECONDS = 6;
 /** Seconds between two steps of what comes to its end after the years stand still. */
 const UNFOLDING_STEP = 0.09;
+/** Time for pictures between two pieces of a later state, in milliseconds. */
+const PIECE_PAUSE = 60;
 /** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
 const WEATHER_SECONDS = 0.9;
 /** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
@@ -125,6 +128,8 @@ export class ColonyView {
   /** The colony, and beside it another future of the same one, if two are compared. */
   private colonies: ShownColony[] = [];
   private otherTown: Town | null = null;
+  /** A later state of the colony that is read already. */
+  private ready: Reading | null = null;
   /** Where the other future begins, as a share of the width of the canvas. */
   split = 0.5;
   /** How far the picture has moved to put the town into its middle, from 0 to 1. */
@@ -256,23 +261,41 @@ export class ColonyView {
   }
 
   /**
+   * Reads a later state of the colony in the picture, so that `grow` has nothing left to do. Where
+   * something was built, that takes several times as long as a picture, so it comes in pieces.
+   */
+  async prepare(state: ColonyState): Promise<void> {
+    const [colony] = this.colonies;
+    if (!colony) return;
+    const work = colony.read(state);
+    let step = work.next();
+    while (!step.done) {
+      await new Promise((resolve) => setTimeout(resolve, PIECE_PAUSE));
+      if (this.colonies[0] !== colony) return;
+      step = work.next();
+    }
+    this.ready = step.value;
+  }
+
+  /**
    * Shows a colony that still lives, as far as it has come. Called again with a later state of it,
-   * the eye stays where it is, and so does everything that stood there before. Follows with the
-   * next `setMoment`.
+   * the eye stays where it is, and everything goes on from where it was. Follows with the next
+   * `setMoment`.
    */
   grow(state: ColonyState): void {
-    const { place } = this;
+    const { place, ready } = this;
     if (!place) throw new Error('Set a world first.');
-    const [before] = this.colonies;
-    const next = new ShownColony(place, this.stage.town, state, true);
-    if (before) {
-      next.succeed(before);
-      before.dispose();
+    const [known, ...others] = this.colonies;
+    this.ready = null;
+    if (known) {
+      for (const other of others) other.dispose();
+      known.grow(ready?.state === state ? ready : atOnce(known.read(state)));
+      this.colonies = [known];
     } else {
       this.visited.clear();
       this.storms.length = 0;
+      this.colonies = [new ShownColony(place, this.stage.town, state, true)];
     }
-    this.colonies = [next];
     this.around?.setColony(state);
   }
 

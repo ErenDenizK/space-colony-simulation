@@ -66,7 +66,7 @@ export interface Rehearsal {
 
 /** The people of one colony, seen from close by. */
 export class Walkers {
-  private readonly state: ColonyState;
+  private state: ColonyState;
   private readonly world: BodyWorld;
   private readonly strides = new Map<string, Stride>();
   private readonly bodies = new Map<number, Body>();
@@ -99,6 +99,11 @@ export class Walkers {
       storm: 0,
       footing: site.kind === 'floating' ? 'deck' : water === 'ice' ? 'ice' : 'soil',
     };
+  }
+
+  /** Goes on with a later state of the same colony. */
+  take(state: ColonyState): void {
+    this.state = state;
   }
 
   /** Fits everybody to a day and an hour. The hour is null where no star sets the rhythm. */

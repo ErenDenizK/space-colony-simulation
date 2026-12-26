@@ -4,7 +4,7 @@ import { withBuilt, isTakenApart, packMarks } from '../../src/view/marks.ts';
 import { shipAwayOn } from '../../src/view/pad.ts';
 import { Rooms, type Inside } from '../../src/view/rooms.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { Following, Pace, risenBy } from '../../src/view/unfolding.ts';
+import { Arrivals, Following, ONLY, Pace, risenBy } from '../../src/view/unfolding.ts';
 
 describe('the pace of the years', () => {
   it('gives something that is built the same seconds at any speed', () => {
@@ -17,7 +17,8 @@ describe('the pace of the years', () => {
       for (let passed = 0; passed * daysPerSecond < 9000; passed += 0.09) {
         const day = passed * daysPerSecond;
         const seconds = pace.moveTo(day, passed, true);
-        const [share] = risen.follow([risenBy(done, day, pace.days(2.6, 40))], seconds, () => 2.6);
+        const wanted = [risenBy(done, day, pace.days(2.6, 40))];
+        const [share] = risen.follow(ONLY, wanted, seconds, () => 2.6);
         if (share! > 0 && began === 0) began = passed;
         if (share! >= 1 && ended === 0) ended = passed;
       }
@@ -34,13 +35,23 @@ describe('the pace of the years', () => {
     expect(pace.moveTo(430, 0.3, true)).toBeCloseTo(0.1);
     expect(pace.moveTo(410, 0.4, true)).toBeNull();
   });
+
+  it('goes on after seconds without a moment, and never jumps to what has changed since', () => {
+    const pace = new Pace();
+    pace.moveTo(100, 0, false);
+    // The small window tells the time every four seconds.
+    expect(pace.moveTo(100.01, 4, false)).toBeCloseTo(0.1);
+    expect(pace.moveTo(100.01, 4.1, false)).toBeCloseTo(0.1);
+  });
 });
 
 describe('what follows a share', () => {
   it('never changes faster than told, and keeps what it holds', () => {
     const one = new Following();
-    one.follow([0, 1], null, () => 1);
+    const names = ['a', 'b'];
+    one.follow(names, [0, 1], null, () => 1);
     const next = one.follow(
+      names,
       [1, 0],
       0.1,
       () => 1,
@@ -49,6 +60,25 @@ describe('what follows a share', () => {
     expect(next[0]).toBeCloseTo(0.15);
     expect(next[1]).toBe(1);
     expect(one.isSettled).toBe(false);
+  });
+
+  it('goes on under its name when a town that has grown gives it another row', () => {
+    const lamps = new Following();
+    lamps.follow(['a', 'b'], [0.1, 0.2, 0.3, 0.4], null, () => 1);
+    const wanted = [1, 1, 0.3, 0.4, 0.1, 0.2];
+    const next = lamps.follow(['new', 'b', 'a'], wanted, 0, () => 1);
+    expect([...next]).toEqual([0, 0, 0.3, 0.4, 0.1, 0.2]);
+  });
+
+  it('lets what comes take its time, and is over then', () => {
+    const arrivals = new Arrivals();
+    arrivals.begin('school', 10);
+    expect(arrivals.share('house', 10, 2)).toBe(1);
+    expect(arrivals.share('school', 10, 2)).toBe(0);
+    expect(arrivals.share('school', 11, 2)).toBeCloseTo(0.5);
+    expect(arrivals.isSettled).toBe(false);
+    expect(arrivals.share('school', 12, 2)).toBe(1);
+    expect(arrivals.isSettled).toBe(true);
   });
 });
 

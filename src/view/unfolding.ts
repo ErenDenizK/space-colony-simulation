@@ -67,8 +67,10 @@ export const AT_ONCE = 1e-6;
 /** Seconds of the visitor that a thing takes to rise. */
 export const secondsFor = (kind: ObjectKind): number =>
   isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
-/** After a longer pause, nobody remembers what the picture looked like. */
-const FORGOTTEN_SECONDS = 1;
+/** While the years stand still, what changes is drawn again so soon, in seconds. */
+const FIRST_STEP = 0.1;
+/** After a longer pause, the years have stood still, in seconds. */
+const PAUSE_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */
 const PACE_SECONDS = 0.35;
 /** So much faster than on average `smoothstep` rises in its middle. */
@@ -87,14 +89,13 @@ export class Pace {
    */
   moveTo(day: number, passed: number, isPlaying: boolean): number | null {
     const { day: before } = this;
-    const seconds = passed - this.passed;
+    const waited = passed - this.passed;
+    // Minutes may pass without a moment while nothing changes. What changes next begins only now.
+    const seconds = isPlaying && waited <= PAUSE_SECONDS ? waited : Math.min(waited, FIRST_STEP);
     this.day = day;
     this.passed = passed;
     const isNew =
-      before === null ||
-      seconds < 0 ||
-      seconds > FORGOTTEN_SECONDS ||
-      (isPlaying ? day < before : Math.abs(day - before) > 1);
+      before === null || waited < 0 || (isPlaying ? day < before : Math.abs(day - before) > 1);
     if (isNew) {
       this.speed = 0;
       return null;
@@ -121,10 +122,19 @@ export class Steady {
   }
 }
 
-/** Shares that follow what they should be, each no faster than somebody can see. */
+/** The only name of something that there is once. */
+export const ONLY: readonly string[] = ['it'];
+
+/**
+ * Shares that follow what they should be, each no faster than somebody can see.
+ *
+ * Every share belongs to a name. A town that grows hands over a new list of names, and then each
+ * share goes on from where it was, and what was not there before begins at 0.
+ */
 export class Following {
   /** Whether everything is where it should be. */
   isSettled = true;
+  private names: readonly string[] = [];
   private values = new Float64Array(0);
 
   at(row: number): number {
@@ -132,20 +142,24 @@ export class Following {
   }
 
   /**
-   * Goes toward `wanted` for some seconds, or there at once with null. `secondsOf` tells how long
-   * the whole way takes from 0 to 1. What only `holds` waits where it is, instead of going back.
+   * Goes toward `wanted` for some seconds, or there at once with null. A name may have several
+   * shares, one after the other. `secondsOf` tells how long the whole way takes from 0 to 1. What
+   * only `holds` waits where it is, instead of going back.
    */
   follow(
+    names: readonly string[],
     wanted: ArrayLike<number>,
     seconds: number | null,
     secondsOf: (row: number) => number,
     holds: (row: number) => boolean = () => false,
   ): Float64Array {
     this.isSettled = true;
-    if (seconds === null || wanted.length !== this.values.length) {
+    if (seconds === null || this.names.length === 0) {
+      this.names = names;
       this.values = Float64Array.from(wanted);
       return this.values;
     }
+    if (names !== this.names) this.rename(names, wanted.length / names.length);
     for (let row = 0; row < wanted.length; row += 1) {
       const now = this.values[row]!;
       const way = wanted[row]! - now;
@@ -155,6 +169,47 @@ export class Following {
       if (Math.abs(way) > most) this.isSettled = false;
     }
     return this.values;
+  }
+
+  private rename(names: readonly string[], shares: number): void {
+    const { names: before, values } = this;
+    const rows = new Map(before.map((name, row) => [name, row]));
+    this.names = names;
+    this.values = new Float64Array(names.length * shares);
+    names.forEach((name, row) => {
+      const old = rows.get(name);
+      if (old === undefined) return;
+      this.values.set(values.subarray(old * shares, (old + 1) * shares), row * shares);
+    });
+  }
+}
+
+/** Lets what comes while somebody looks take its time, although its day is over already. */
+export class Arrivals {
+  /** Seconds that had passed when something came, by its name. */
+  private readonly since = new Map<string, number>();
+
+  /** Notes that something begins to come now. */
+  begin(name: string, passed: number): void {
+    this.since.set(name, passed);
+  }
+
+  /** How much of a thing may stand by now if it takes some seconds to come, from 0 to 1. */
+  share(name: string, passed: number, seconds: number): number {
+    const since = this.since.get(name);
+    if (since === undefined) return 1;
+    const share = passed < since ? 1 : smoothstep(0, seconds, passed - since);
+    if (share >= 1) this.since.delete(name);
+    return share;
+  }
+
+  /** Everything is there. */
+  end(): void {
+    this.since.clear();
+  }
+
+  get isSettled(): boolean {
+    return this.since.size === 0;
   }
 }
 

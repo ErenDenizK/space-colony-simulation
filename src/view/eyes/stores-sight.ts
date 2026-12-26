@@ -28,7 +28,9 @@ import { CATALOG, objectModel, type ObjectKind } from '../objects/catalog.ts';
 import type { ObjectModel } from '../objects/model.ts';
 import { DECK_HEIGHT } from '../objects/rafts.ts';
 import type { Placement } from '../settlement.ts';
-import type { Place, ShownColony } from '../shown.ts';
+import type { ColonyState } from '../../core/colony/types.ts';
+import type { Place } from '../reading.ts';
+import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
 import { groundAt } from '../world.ts';
 import { likeness, subjectOf, type Moment, type Sight } from './sight.ts';
@@ -85,7 +87,7 @@ interface Pile {
 
 /** What each town was last told. */
 interface Told {
-  colony: ShownColony;
+  state: ColonyState;
   laid: Laid;
   key: string;
   piles: Pile[];
@@ -197,7 +199,7 @@ export class StoresSight implements Sight {
   readonly extra = new Group();
   private readonly materials: ReadonlyMap<ObjectModel, ModelMaterials>;
   private readonly shared: Record<string, IUniform>;
-  private readonly laid = new WeakMap<ShownColony, Laid>();
+  private readonly laid = new WeakMap<ColonyState, Laid>();
   private readonly towns = new Map<Town, Told>();
   /** Where the yards of each colony lay when it was last laid out, by who landed there. */
   private readonly spots = new Map<string, Spots>();
@@ -237,19 +239,19 @@ export class StoresSight implements Sight {
   }
 
   tell(colony: ShownColony, { place, day }: Moment): void {
-    const { town, plan } = colony;
+    const { town, plan, state } = colony;
     let told = this.towns.get(town);
-    if (told?.colony !== colony) {
+    if (told?.state !== state) {
       this.forget(town);
-      let laid = this.laid.get(colony);
+      let laid = this.laid.get(state);
       if (!laid) {
-        const settlers = colony.state.people.slice(0, 6).map(({ name }) => name);
+        const settlers = state.people.slice(0, 6).map(({ name }) => name);
         const key = [place.planet.id, ...settlers].join();
         laid = layOut(colony, place, this.spots.get(key));
-        this.laid.set(colony, laid);
+        this.laid.set(state, laid);
         this.spots.set(key, laid.yards.spots);
       }
-      told = { colony, laid, key: '', gives: givesOf(place.facts), plot: null, ...this.pile(laid) };
+      told = { state, laid, key: '', gives: givesOf(place.facts), plot: null, ...this.pile(laid) };
       this.towns.set(town, told);
     }
     const { laid, piles } = told;

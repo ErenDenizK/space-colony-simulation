@@ -254,6 +254,9 @@ function drawn(walk: Walk, index: number, seconds: number): Drawn {
 /** Where somebody is on their way, as far as it matters for where they could go instead. */
 type Stage = 'waiting' | 'door' | 'from' | 'to' | 'there' | 'inside';
 
+/** The row of a door that is not there. */
+const NOWHERE = -1;
+
 /** Keeps the figures outside one town. */
 export class Traffic {
   private walks: Walk[] = [];
@@ -261,10 +264,10 @@ export class Traffic {
   private made = 0;
   /** Which buildings stood and were used on the day of the last plan. */
   private stands: Plan['stands'] = () => true;
-  private readonly places: Places;
+  private places: Places;
   private readonly height: HeightProbe;
-  private readonly tracks: Float32Array[];
-  private readonly rowOf = new Map<number, number>();
+  private tracks: readonly Float32Array[] = [];
+  private rowOf: ReadonlyMap<number, number> = new Map();
   private readonly speedOf: (person: number) => number;
 
   constructor(
@@ -275,14 +278,34 @@ export class Traffic {
     speedOf: (person: number) => number,
   ) {
     this.speedOf = speedOf;
-    this.places = places;
     this.height = height;
-    this.tracks = [];
+    this.places = places;
+    this.resettle(plan, places);
+  }
+
+  /**
+   * Hands over the town as it is laid out anew. Whoever is on their way goes on along the line that
+   * they are on, and the doors at its ends are found again.
+   */
+  resettle(plan: SettlementPlan, places: Places): void {
+    const rows = new Map<number, number>();
+    const tracks: Float32Array[] = [];
     for (const { placement, points, width } of plan.paths) {
       const { structure, kind } = plan.placements[placement]!;
-      if (structure !== null) this.rowOf.set(structure, placement);
-      if (width > 2 && kind !== 'landing-pad') this.tracks.push(points);
+      if (structure !== null) rows.set(structure, placement);
+      if (width > 2 && kind !== 'landing-pad') tracks.push(points);
     }
+    this.places = places;
+    this.rowOf = rows;
+    this.tracks = tracks;
+    const again = (place: Place): Place => {
+      const structure = structureOf(place);
+      if (!place.passage || structure === null) return place;
+      // Somebody may have stepped in, and then a house may never have been built.
+      return { ...place, passage: { ...place.passage, row: rows.get(structure) ?? NOWHERE } };
+    };
+    for (const walk of this.walks)
+      for (const end of ['home', 'goal', 'from', 'to'] as const) walk[end] = again(walk[end]);
   }
 
   get isEmpty(): boolean {
@@ -714,12 +737,13 @@ export class Traffic {
       if (trip.inOpens > 0) open(to.passage!.row, inOpen);
     }
     const moves = new Map<number, Movement>();
+    doors.delete(NOWHERE);
     for (const [row, share] of doors) moves.set(row, { name: 'door', share });
     // One motion plays in a building at a time, so an inner door waits for an outer one that is open.
     for (const { trip, to, began } of this.walks) {
       const row = to.passage?.row;
       const share = trip.innerOpens ? momentOf(trip, seconds - began).innerOpen : 0;
-      if (row !== undefined && share > 0 && !doors.get(row))
+      if (row !== undefined && row !== NOWHERE && share > 0 && !doors.get(row))
         moves.set(row, { name: INNER_DOOR, share });
     }
     return moves;
