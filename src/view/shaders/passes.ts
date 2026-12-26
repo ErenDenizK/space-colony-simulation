@@ -15,12 +15,19 @@ void main() {
 
 export const RAY = /* glsl */ `
 uniform vec3 uEye;
+uniform vec4 uFree; // for a free eye: how much closer its lens makes things look, meters of air left out before it, height of the ground there, and how steeply it looks down, above 0
+uniform vec3 uFreeUp; // way up at the place that the eye looks at
 uniform mat4 uRay; // from clip space to a direction, without the camera's position
 uniform vec2 uClip; // near, far
 vec3 rayAt(vec2 uv) {
   vec4 far = uRay * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
   return normalize(far.xyz / far.w);
 }
+/**
+ * Meters before a free eye whose air is left out. They end at one height all over the picture, or
+ * its upper edge would drown in haze while its lower one had none.
+ */
+float airless(vec3 ray) { return uFree.y * clamp(uFree.w / max(-dot(ray, uFreeUp), 0.001), 0.6, 1.6); }
 /** Distance along the view axis for a stored depth. */
 float axisDistance(float depth) {
   float z = depth * 2.0 - 1.0;
@@ -103,9 +110,17 @@ ${LAY}
 uniform vec4 uCrater; // middle of the lava lake that the town sees, and its radius, or 0
 uniform vec3 uCraterLean; // way that its steam drifts for each meter it rises
 uniform vec3 uCraterLight; // what the lake gives off
+uniform vec4 uOpening; // where a free eye looks through the clouds, and how wide they open for it, or 0
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
 layout(location = 1) out vec4 outKept;
+
+/**
+ * Where the way through the air begins. A narrow lens stands far away and makes things look close.
+ * The air before the place where the usual lens would stand is left out, or it would lie over the
+ * picture as a veil.
+ */
+vec3 airEye;
 
 /** Enter and exit distances of a sphere around the planet's center. */
 vec2 sphere(vec3 from, vec3 ray, float radius) {
@@ -140,7 +155,7 @@ float farShadow(vec3 p) {
 }
 
 /** 0 near the ground and 1 in orbit, where small lumps of cloud would look like wool. */
-float highAbove() { return smoothstep(4000.0, 22000.0, length(uEye - uCenter) - uRadius); }
+float highAbove() { return smoothstep(4000.0, 22000.0, length(airEye - uCenter) - uRadius); }
 
 /** Height of a deck's upper side, as a share of the layer. */
 float deckTop(vec3 from, float high) {
@@ -161,6 +176,17 @@ vec2 raggedBorder(vec3 from, vec2 noise, float grain) {
 }
 
 /**
+ * Share of the clouds that is left before a free eye. They open around the line to the place that it
+ * looks at. Only the picture opens: the ground keeps its shade, because there the weather goes on.
+ */
+float stillClosed(vec3 from) {
+  if (uOpening.w <= 0.0) return 1.0;
+  vec3 beside = from + uCenter - uOpening.xyz;
+  beside -= uForward * dot(beside, uForward);
+  return smoothstep(0.55, 1.5, length(beside) / uOpening.w);
+}
+
+/**
  * How far a place lies inside of a cloud, measured from its border, its base, and its top: 0 and less
  * is outside, 1 and more where it is densest. The least of the three counts. \`grain\` is the distance
  * between samples. Detail finer than that would only flicker.
@@ -171,6 +197,7 @@ vec3 cloudSides(vec3 from, float height, float grain) {
   // Waves as short as two steps would come and go from step to step and draw a comb.
   vec4 lumps = textureLod(uNoise, q / 3900.0, log2(max(grain / 30.0, 1.0)));
   vec2 field = raggedBorder(from, lumps.rg, grain);
+  field.x *= stillClosed(from);
   float large = lumps.b;
   // Thick clouds tower and thin ones stay low, which gives a deck its hills.
   float over = smoothstep(0.4, 0.8, uCloud.x);
@@ -179,7 +206,7 @@ vec3 cloudSides(vec3 from, float height, float grain) {
   float small = textureLod(uNoise, q / 1050.0, log2(max(grain / 8.0, 1.0))).g;
   float detail = large * 0.5 + small * 0.5;
   // Seen from orbit, small lumps would look like wool. The large shapes stay.
-  detail = mix(detail, 0.62, 0.72 * smoothstep(5000.0, 24000.0, length(uEye - uCenter) - uRadius));
+  detail = mix(detail, 0.62, 0.72 * smoothstep(5000.0, 24000.0, length(airEye - uCenter) - uRadius));
   vec3 sides = vec3(field.x, (h - base) / 0.16, (tall - h) / (tall * mix(0.55, 0.3, over)));
   // Lines that follow a smoothstep closely between 0.2 and 0.8.
   sides = 0.5 + (sides - 0.5) * 1.45;
@@ -233,7 +260,7 @@ Cloud plumeOf(vec3 ray, float t1) {
   plume.at = 1e9;
   plume.light = vec3(0.0);
   plume.kept = 1.0;
-  vec3 to = uCrater.xyz - uEye;
+  vec3 to = uCrater.xyz - airEye;
   float lake = uCrater.w;
   float ahead = dot(to, ray);
   // Most rays pass far beside it.
@@ -250,10 +277,10 @@ Cloud plumeOf(vec3 ray, float t1) {
     vec3 beside = ray * along - middle;
     float near = exp(-dot(beside, beside) / (size * size)) * smoothstep(-0.7, 0.7, (t1 - along) / size);
     if (near < 0.002 || along < 0.0) continue;
-    vec3 q = uEye + ray * along + uDrift * 2.0;
+    vec3 q = airEye + ray * along + uDrift * 2.0;
     float rough = texture(uNoise, q / (lake * 5.2)).g * 0.65 + texture(uNoise, q / (lake * 1.7)).a * 0.35;
     float part = 2.4 * near * (1.0 - share) * smoothstep(0.16, 0.86, rough + 0.34 * near - 0.12 * share);
-    vec3 p = uEye + ray * along - uCenter;
+    vec3 p = airEye + ray * along - uCenter;
     float height = length(p) - uRadius;
     float sine = dot(p, uStarDirection) / length(p);
     // The side toward the star is brighter.
@@ -292,7 +319,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float slopes = 1.0;
   float high = highAbove();
   float over = smoothstep(0.35, 0.7, uCloud.x);
-  if (length(uEye - uCenter) - uRadius > uCloud.w) {
+  if (length(airEye - uCenter) - uRadius > uCloud.w) {
     vec3 q = from + ray * mix(t0, t1, 0.25);
     vec3 up = normalize(q);
     float sine = dot(up, uStarDirection);
@@ -409,20 +436,29 @@ float nearShadow(vec3 p) {
 const int LOW_STEPS = 16;
 /** Height of the mist that surf beats out of the sea, in meters. */
 const float SPRAY_HEIGHT = 24.0;
+/** How far hills in the picture may rise above the place that a free eye looks at, in meters. */
+const float HILLS = 60.0;
 /**
  * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
- * cut their shade out of it, so low light arrives in shafts.
+ * cut their shade out of it, so low light arrives in shafts. \`foot\` is how high the ground lies
+ * above the town's level where no map tells it.
  */
-void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 kept) {
-  if (uLow.x <= 0.0 || uEye.y > 900.0) return;
+void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, inout vec3 kept) {
+  float level = length(airEye - uCenter) + uCenter.y;
+  if (uLow.x <= 0.0 || level > 900.0) return;
+  float deep = max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0;
+  // A free eye rests high above all of this, and its steps begin where the mist does.
+  float begins = uFree.w > 0.0 ? max(sphere(airEye - uCenter, ray, foot - uCenter.y + deep + HILLS).x, 0.0) : 0.0;
   // Spray hangs thin and deep, so it takes a long way to see it.
-  float far = min(t1, uLow.w > 0.0 ? 2600.0 : 620.0);
+  float far = min(t1, begins + (uLow.w > 0.0 ? 2600.0 : 620.0)) - begins;
+  if (far <= 0.0) return;
+  float share = uFree.w > 0.0 ? smoothstep(900.0, 500.0, level) : 1.0;
   float crowd = uLow.w > 0.0 ? 2.4 : 1.8;
-  vec3 up = normalize(uEye - uCenter);
+  vec3 up = normalize(airEye - uCenter);
   float sine = dot(up, uStarDirection);
-  vec3 star = uStarLight * starlightAt(max(length(uEye - uCenter) - uRadius, 0.0), sine) * (0.85 * lobe(uLow.z, cosine) + 0.15 * lobe(-0.2, cosine));
+  vec3 star = uStarLight * starlightAt(max(length(airEye - uCenter) - uRadius, 0.0), sine) * (0.85 * lobe(uLow.z, cosine) + 0.15 * lobe(-0.2, cosine));
   if (uCloud.x > 0.0) {
-    vec2 field = cloudField(normalize(uEye - uCenter + uStarDirection * uCloud.z / max(sine, 0.12)) * uRadius);
+    vec2 field = cloudField(normalize(airEye - uCenter + uStarDirection * uCloud.z / max(sine, 0.12)) * uRadius);
     star *= exp(-field.x * uCloud.y * (uCloud.w - uCloud.z) * 0.55);
   }
   // Over bright land or water, as much light comes from below as from the sky.
@@ -434,16 +470,18 @@ void throughLow(vec3 ray, float t1, float cosine, inout vec3 light, inout vec3 k
   vec3 sum = vec3(0.0);
   for (int i = 0; i < LOW_STEPS; i++) {
     float after = pow(float(i + 1) / float(LOW_STEPS), crowd);
-    float t = mix(before, after, 0.5) * far;
+    float t = begins + mix(before, after, 0.5) * far;
     float dt = (after - before) * far;
     before = after;
-    vec3 p = uEye + ray * t;
+    vec3 p = airEye + ray * t;
     // Beyond the known land, the ground or the sea falls away with the curve of the planet.
-    float height = max(p.y - layAt(p.xz, -0.5 * dot(p.xz, p.xz) / uRadius), 0.0);
-    if (height > max(uLow.y, uLow.w > 0.0 ? SPRAY_HEIGHT : 0.0) * 6.0) continue;
+    float risen = length(p - uCenter) + uCenter.y - foot;
+    // The map lies below the town, and not on the other side of the globe.
+    float height = max(p.y > -300.0 ? p.y - layAt(p.xz, p.y - risen) : risen, 0.0);
+    if (height > deep) continue;
     // It drifts in sheets that the wind draws out.
-    float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, p.y * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
-    float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * dt;
+    float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
+    float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * share * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
     if (max(abs(at.x), abs(at.y)) < 1.0) {
@@ -464,7 +502,7 @@ const float LAMP_SIZE = 0.035;
 /** Light of the room behind the target window, on its way through the air outside. */
 vec3 shaftOfWindow(vec3 ray, float t1) {
   if (uLampPosition.w <= 0.0) return vec3(0.0);
-  vec3 to = uLampPosition.xyz - uEye;
+  vec3 to = uLampPosition.xyz - airEye;
   float b = dot(to, ray);
   float h2 = max(dot(to, to) - b * b, 0.02);
   if (h2 > 700.0) return vec3(0.0);
@@ -476,7 +514,7 @@ vec3 shaftOfWindow(vec3 ray, float t1) {
   float sum = 0.0;
   for (int i = 0; i < N; i++) {
     float t = b + h * tan(mix(a0, a1, (float(i) + 0.5) / float(N)));
-    vec3 p = uEye + ray * t;
+    vec3 p = airEye + ray * t;
     vec4 at = uLampMatrix * vec4(p, 1.0);
     if (at.w <= 0.0) continue;
     vec3 q = at.xyz / at.w;
@@ -545,7 +583,7 @@ vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
   if (uVeil.x <= 0.0 || at.x >= at.y || t <= 0.0 || t >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
   vec3 p = from + ray * t;
   vec3 up = normalize(p);
-  float depth = veilAt(p);
+  float depth = veilAt(p) * stillClosed(p);
   // Far away and seen flat, it would only be a white line along the horizon.
   float flat_ = abs(dot(ray, up));
   depth *= smoothstep(0.03, mix(0.2, 0.34, highAbove()), flat_);
@@ -561,8 +599,11 @@ void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
   bool open = depth >= 1.0;
-  float reach = open ? 1e7 : axisDistance(depth) / dot(ray, uForward);
-  vec3 from = uEye - uCenter;
+  float skipped = airless(ray);
+  airEye = uEye + ray * skipped;
+  // From here on, all distances count from there, also those that are stored.
+  float reach = open ? 1e7 : max(axisDistance(depth) / dot(ray, uForward) - skipped, 0.0);
+  vec3 from = airEye - uCenter;
   vec2 shell = sphere(from, ray, uRadius + uAirTop);
   float t0 = max(shell.x, 0.0);
   float t1 = min(shell.y, reach);
@@ -701,7 +742,7 @@ void main() {
   vec3 glow = vec3(0.0);
   for (int g = 0; g < GLOWS; g++) {
     if (dot(uGlowLight[g], vec3(1.0)) <= 0.0) continue;
-    vec3 to = uGlow[g].xyz - uEye;
+    vec3 to = uGlow[g].xyz - airEye;
     float b = dot(to, ray);
     float h = sqrt(max(dot(to, to) - b * b, 0.0) + uGlow[g].w * uGlow[g].w);
     float sum = (atan((t1 - b) / h) - atan((t0 - b) / h)) / h;
@@ -719,7 +760,7 @@ void main() {
   // The eye gets used to a bright town. Without this, a large one would drown in its own haze.
   // Down in the haze, a halo as bright as from orbit would turn the whole blue night brown.
   // From orbit the town is a point of light, and its halo stays small.
-  float above = length(uEye - uCenter) - uRadius;
+  float above = length(airEye - uCenter) - uRadius;
   float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, above));
   limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
   light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
@@ -730,7 +771,9 @@ void main() {
   light += shellLight(from, ray, t1, cosine) * kept;
 #ifndef CLOUD_DECK
   // Mist creeps over the ground. Below a town that floats, there is none.
-  throughLow(ray, t1, cosine, light, kept);
+  // Where no map tells how high the ground is, a free eye takes it from what it sees there.
+  float foot = open || uFree.w <= 0.0 ? uFree.z : length(from + ray * reach) + uCenter.y;
+  throughLow(ray, t1, foot, cosine, light, kept);
 #endif
   light += shaftOfWindow(ray, t1);
 
@@ -795,7 +838,7 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   vec3 up = normalize(p - uCenter);
   // Wind keeps shallow water from lying quite still.
   vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), 0.0).rg - 0.5;
-  ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away));
+  ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
   vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
   vec3 way = reflect(ray, n);
   float cosine = clamp(dot(-ray, n), 0.0, 1.0);
@@ -846,7 +889,7 @@ void main() {
       for (int x = -1; x <= 1; x++)
         depth = min(depth, texelFetch(uDepth, clamp(at + ivec2(x, y), ivec2(0), last), 0).r);
   }
-  float own = depth >= 1.0 ? 65000.0 : min(axisDistance(depth) / dot(ray, uForward) * 0.25, 60000.0);
+  float own = depth >= 1.0 ? 65000.0 : min(max(axisDistance(depth) / dot(ray, uForward) - airless(ray), 0.0) * 0.25, 60000.0);
 
   // Four air samples lie around this pixel. Solid parts use those at a like distance, and
   // open sky uses those that saw the sky. At an outline, both are mixed by how much of the
@@ -911,13 +954,13 @@ void main() {
   skyKept /= skySum;
 
   float solid = clamp(scene.a, 0.0, 1.0);
-  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0);
+  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + airless(ray));
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
   // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,
   // because fog draws halos around lamps and not around the stars.
   float away = min(own * 4.0, 1500.0);
-  float climb = ray.y * uMist.y;
+  float climb = dot(ray, uFreeUp) * uMist.y;
   float through = abs(climb * away) < 1e-3 ? away : (1.0 - exp(-climb * away)) / climb;
   outColor = vec4(color, exp(-uMist.x * min(through, 3000.0)) * (depth >= 1.0 ? -1.0 : 1.0));
 }
