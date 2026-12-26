@@ -373,7 +373,7 @@ void main() {
     : balanced(n.y, 1.0, warmth.y > 0.0 ? 0.0 : warmth.x, warmth.y * edge, inside);
   watts = warmth.y > 0.0 ? warmth.y * (warmth.z - kelvin) : warmth.x;
   // Glass stops this kind of light. It mirrors a part of the sky and of the ground, more at its edge.
-  float mirrors = 0.13 + 0.87 * pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 5.0);
+  float mirrors = 0.13 + 0.87 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
   vec3 way = reflect(-eye, n);
   float around = mix(fourth(uGroundNow.w), skyFourth(way.y), smoothstep(-0.06, 0.06, way.y));
   kelvin = sqrt(sqrt(mix(fourth(kelvin), around, mirrors)));
