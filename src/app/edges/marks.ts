@@ -7,16 +7,19 @@ import { clamp } from '../../core/math.ts';
 import { make } from '../dom.ts';
 import type { Target } from '../play/play.ts';
 import { isSame, type Thing } from '../play/things.ts';
-import { Finder } from './finder.ts';
+import { Finder, type FinderLook } from './finder.ts';
 import type { Box } from './outline.ts';
 
 /** Height of a light over its thing, in pixels. */
 const OVER = 7;
 
+const CHOSEN: FinderLook = { name: 'chosen', close: 5, wide: 16 };
+/** Looser and fainter. The click closes it. */
+const FAINT: FinderLook = { name: 'faint', close: 8, wide: 13 };
+
 export class Marks {
-  private readonly finder = new Finder('chosen', 5, 16);
-  /** Looser and fainter. The click closes it. */
-  private readonly faint = new Finder('faint', 8, 13);
+  private finder = new Finder(CHOSEN);
+  private faint = new Finder(FAINT);
   private readonly lights: HTMLElement[] = [];
   private readonly layer = make(
     'div',
@@ -33,18 +36,28 @@ export class Marks {
 
   /** Goes around the chosen thing, stays with it, or lets go of it. */
   find(thing: Thing | null, box: Box | null): void {
-    const { finder, faint } = this;
     if (thing && box && !isSame(thing, this.around)) {
-      const wasHinted = isSame(thing, this.hinted) ? faint.place : null;
-      finder.goTo(box, finder.place ?? wasHinted ?? null);
+      if (isSame(thing, this.hinted)) this.closeHint();
+      else this.finder.goTo(box);
       this.around = thing;
       return;
     }
+    const { finder } = this;
     if (thing && isSame(thing, this.around)) finder.stay(box);
     else {
       finder.leave();
       this.around = null;
     }
+  }
+
+  /** The corners that hinted at a thing close around it, and those around the last one let go. */
+  private closeHint(): void {
+    const { finder, faint } = this;
+    faint.become(CHOSEN);
+    finder.become(FAINT);
+    finder.leave();
+    [this.finder, this.faint] = [faint, finder];
+    this.hinted = null;
   }
 
   /** What has been done to the chosen thing has just happened. */

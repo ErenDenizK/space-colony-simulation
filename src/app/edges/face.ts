@@ -19,13 +19,14 @@
  * What comes when it is called, and goes when it is done:
  *
  * - `about.ts`: the thing that was touched, beside the thing. It is the reason to touch anything.
- *   One card leads from a house to its people, to their children, to a stone, and back. While its
- *   thing is not in the picture, only an arrow is left of it at the edge.
+ *   Under the mouse it is a name, and the click lets that name grow into the card. One card leads
+ *   from a house to its people, to their children, to a stone, and back. While its thing is not in
+ *   the picture, only an arrow is left of it at the edge.
  * - `trays.ts`: what each of the three tools can do. `in-hand.ts`: what is in use.
  * - `reading.ts` and `readings.ts`: the past of one reading and why it is so, and all of them.
  * - `world.ts`: the values of the world, other worlds, and other luck.
  * - The story, out of its sign.
- * - `tip.ts`: the name of a key or of a thing in the land, so that no key needs words.
+ * - `tip.ts`: the name of a key, so that no key needs words.
  *
  * Whoever only watches gets the land alone: `quiet.ts`.
  *
@@ -98,7 +99,7 @@ export class Edges extends PlayFace {
     this.room = new Room(visit.view.calm);
     const marks = new Marks();
     this.tip = new Tip(this.room);
-    this.beside = new Beside(this.room, visit, play, marks, this.tip);
+    this.beside = new Beside(this.room, visit, play, marks);
     this.readings = new Readings(this.room, () => {
       this.world.close();
       this.writeReadings();
@@ -114,7 +115,7 @@ export class Edges extends PlayFace {
     this.dock = new Dock(this.room, visit, play);
     this.time = new Years(this.room, visit);
     this.distance = new Distance(this.room, visit, play);
-    this.pointing = new Pointing(visit, play, marks, this.tip);
+    this.pointing = new Pointing(visit, play, marks, this.beside);
     addEventListener('resize', () => this.settle());
     // Whoever reaches into the land is done with the small panes of the keys.
     visit.canvas.addEventListener('pointerdown', () => {

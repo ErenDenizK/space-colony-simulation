@@ -25,7 +25,7 @@ export type DeedName =
 export interface DeedTool {
   readonly name: DeedName;
   readonly words: string;
-  /** What it does, for somebody who has not used it yet. */
+  /** What it does, for somebody who has not used it yet. After "Hold to" for a heavy one. */
   readonly effect: string;
   /** What is said once it has been done. */
   readonly did: string;
@@ -78,21 +78,21 @@ export const DEED_TOOLS: readonly DeedTool[] = [
   {
     name: 'burn',
     words: 'Burn stores',
-    effect: 'All spare parts are gone.',
-    did: 'You burned all spare parts.',
+    effect: 'burn all spare parts',
+    did: 'You burned the stores.',
     ...heavy,
   },
   {
     name: 'home',
     words: 'Send home',
-    effect: 'Half of the people leave.',
+    effect: 'send half of the people home',
     did: 'You sent half of the people home.',
     ...heavy,
   },
   {
     name: 'no ships',
     words: 'End ships',
-    effect: 'No ship ever comes again.',
+    effect: 'end the ships for good',
     did: 'You ended the ships.',
     ...heavy,
   },

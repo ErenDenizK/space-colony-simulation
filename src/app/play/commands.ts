@@ -19,7 +19,7 @@ export type Recipient = 'sky' | 'star' | 'ground' | 'pad' | 'people' | number;
 export interface Command {
   /** What stands on its key. */
   readonly words: string;
-  /** What will come of it, for whoever has not used it yet. */
+  /** What it does, for whoever has not used it yet. After "Hold to" for a heavy one. */
   readonly effect: string;
   /** What is said once it has happened. */
   readonly did: string;

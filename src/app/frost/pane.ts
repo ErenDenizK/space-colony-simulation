@@ -192,6 +192,11 @@ export class Pane {
     if (this.isOpen) this.aim(OPENING);
   }
 
+  /** Its size in this picture, for words that wait until the glass reaches around them. */
+  get drawn(): { readonly width: number; readonly height: number } {
+    return { width: this.width.value, height: this.height.value };
+  }
+
   private middle(): [number, number] {
     const { left, top, x, y } = this.place;
     const { width, height } = this.size;

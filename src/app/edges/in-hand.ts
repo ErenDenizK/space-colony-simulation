@@ -11,6 +11,7 @@ import { isSame, nameOf } from '../play/things.ts';
 import { DEED_TOOLS, SIGHTS } from '../play/tools.ts';
 import type { OfferName, Visit } from '../visit.ts';
 import { key } from './parts.ts';
+import { waysBack } from './ways-back.ts';
 
 /** Something to stand beside the keys. `name` tells one from the next. */
 export interface InHand {
@@ -72,12 +73,6 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
   return {
     name: `done ${visit.run?.deeds.length} ${justDone.label}`,
     make: () =>
-      make(
-        'div',
-        { class: 'done' },
-        make('span', { text: justDone.label }),
-        key({ words: 'See it without', act: act('see without') }),
-        key({ words: 'Take it back', act: act('take back') }),
-      ),
+      make('div', { class: 'done' }, make('span', { text: justDone.label }), ...waysBack(visit)),
   };
 }

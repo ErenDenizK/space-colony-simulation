@@ -1,30 +1,79 @@
-/* Beside a thing */
+/* Beside a thing: its name, the card that grows out of the name, and the arrow that is left. */
 
 .pane.beside {
   --radius: 13px;
 }
 
-.about {
-  width: 220px;
-  padding: 9px 12px 11px;
+.beside.is-name {
+  pointer-events: none;
 }
 
-.about .corner {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: flex;
+.about {
+  width: max-content;
+  padding: 6px 12px;
+}
+
+.about.is-card {
+  width: 220px;
+  padding-bottom: 11px;
 }
 
 .about header {
   display: flex;
-  flex-wrap: wrap;
   column-gap: 7px;
-  padding-right: 18px;
+  white-space: nowrap;
 }
 
-.about.has-back header {
-  padding-right: 40px;
+.about.is-card header {
+  flex-wrap: wrap;
+  padding-right: 16px;
+}
+
+/* No part is wider than its words, so each comes up as soon as the glass has room for it. */
+.about :is(.said, .near, .deeds) {
+  width: fit-content;
+}
+
+/* Folded away, it keeps its size and its place, and takes no room. */
+.about .more {
+  position: absolute;
+  width: 196px;
+}
+
+.about.is-card .more {
+  position: static;
+}
+
+.about .ghost {
+  position: absolute;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.about .ghost:is(p, .near) {
+  white-space: normal;
+}
+
+.about .key.small {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.about .key.small:hover {
+  color: var(--text);
+}
+
+.about .let-go {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+
+.about .back {
+  margin: -3px -4px -3px -9px;
+}
+
+.about:not(.is-card) .back {
+  display: none;
 }
 
 .state-words {
@@ -35,18 +84,65 @@
   color: var(--text);
 }
 
-.about > p {
+.about .said {
   margin-top: 3px;
   color: var(--quiet);
 }
 
-/* The past of a thing, as small as a line of words. */
+/* What is left of it while its thing is not in the picture. The whole of it is a key. */
+
+.about.is-arrow header {
+  padding-right: 20px;
+}
+
+.about.is-arrow.to-the-left header {
+  padding: 0 0 0 20px;
+}
+
+.about.is-arrow .state-words {
+  display: none;
+}
+
+.go-there {
+  position: absolute;
+  inset: 0;
+  color: var(--quiet);
+}
+
+.about:not(.is-arrow) .go-there {
+  pointer-events: none;
+}
+
+.go-there:hover {
+  color: var(--text);
+}
+
+.go-there .arrow {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+}
+
+.to-the-left .go-there .arrow {
+  right: auto;
+  left: 10px;
+}
+
+.arrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The past of a thing, as small as a line of words, and quieter than the line of years. */
 
 .thing-line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 5px;
+  justify-content: space-between;
+  margin-top: 3px;
   color: var(--quiet);
   white-space: nowrap;
 }
@@ -54,17 +150,20 @@
 .thing-line svg {
   flex: none;
   overflow: visible;
-  margin-left: auto;
 }
 
 .thing-line path {
   fill: none;
   stroke: #fff;
-  stroke-width: 1.5;
+  stroke-width: 1;
 }
 
 .thing-line .was {
-  opacity: 0.2;
+  opacity: 0.16;
+}
+
+.thing-line .lasts {
+  opacity: 0.62;
 }
 
 .thing-line circle {
@@ -75,37 +174,37 @@
   fill: var(--lit);
 }
 
-.thing-line .broken {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.2;
-}
-
 .thing-line rect {
   fill: transparent;
   cursor: pointer;
 }
 
 .thing-line rect:hover {
-  fill: rgb(255 255 255 / 0.18);
+  fill: rgb(255 255 255 / 0.2);
   rx: 3px;
 }
 
-/* Whoever belongs to it. Each name leads on. */
+/* Whoever belongs to it, one kind on each line. Each name leads on. */
 
 .near {
+  margin-top: 5px;
+}
+
+.near.in-lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 9px;
+}
+
+.names {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 0;
-  margin: 5px -5px 0;
+  margin: 0 -5px;
 }
 
 .kin {
-  display: inline-flex;
-  align-items: center;
-  padding-left: 5px;
+  line-height: 20px;
   color: var(--quiet);
-  white-space: nowrap;
 }
 
 .name {
@@ -120,15 +219,23 @@
 .name b {
   color: var(--text);
   font-weight: inherit;
-  text-decoration: underline;
-  text-decoration-color: rgb(255 255 255 / 0.3);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
 }
 
 .name.gone b {
-  color: var(--quiet);
-  text-decoration-style: dotted;
+  color: rgb(255 255 255 / 0.55);
+}
+
+.name.rest {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  grid-column: 2;
+  justify-self: start;
+  margin-left: -5px;
+}
+
+.name.rest svg {
+  rotate: 90deg;
 }
 
 .name:hover {
@@ -142,7 +249,7 @@
 /* What can be done with it. */
 
 .about .deeds {
-  margin: 9px -3px 0;
+  margin: 8px 0 0;
 }
 
 .about .deeds .key {
@@ -198,23 +305,6 @@
   }
 }
 
-/* What is left of the card while its thing is not in the picture. */
-
-.key.away {
-  height: 26px;
-  padding: 0 10px 0 7px;
-  border-radius: 13px;
-}
-
-.key.away.to-the-right {
-  flex-direction: row-reverse;
-  padding: 0 7px 0 10px;
-}
-
-.key.away > svg {
-  margin: 0;
-}
-
 .facts,
 .reading-facts {
   display: grid;
@@ -233,4 +323,27 @@
 
 .edges dd {
   text-align: right;
+}
+
+/* A finger needs more room than a mouse. The signs stay as small as they are. */
+@media (pointer: coarse) {
+  .about .key.small::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+
+  .about .key.small {
+    position: relative;
+  }
+
+  .about .let-go {
+    position: absolute;
+  }
+
+  .name,
+  .kin {
+    height: 32px;
+    line-height: 32px;
+  }
 }

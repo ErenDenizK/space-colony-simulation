@@ -19,12 +19,13 @@ interface Held {
 
 const moving = new Map<HTMLElement, Held>();
 
-export function heldKey(look: KeyLook): HTMLButtonElement {
+/** `look.name` says what it does as an order, because it goes on after "Hold to". */
+export function heldKey(look: KeyLook & { readonly name: string }): HTMLButtonElement {
   let isByHand = false;
   const node = key({
     ...look,
     class: `held-key ${look.class ?? ''}`.trim(),
-    name: `Hold. ${look.name ?? ''}`.trim(),
+    name: `Hold to ${look.name}`,
     // Whoever has no way to hold a key, such as a screen reader, clicks without a hand on it.
     act: () => {
       if (!isByHand) look.act(node);
