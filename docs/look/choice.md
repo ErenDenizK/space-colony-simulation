@@ -43,3 +43,56 @@ A, by far, and he called B ugly and cheap. The question was put wrongly: A had b
 
 Windows were brighter in B (144 and 146 against 132 and 130 of 255), but in A they stood 2.2 and 2.0
 times above their walls, and in B 1.9 and 1.2.
+
+## The frames he loves
+
+On the night of 26 December the owner chose fifteen pictures from those he had seen, and he set the measure: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." These frames are the floor, not the goal. Nine of ten views drawn by lot have to reach them.
+
+His choice reached us as descriptions, so each frame was looked for among our own pictures. **Certain** means that only one picture fits the description. **Likely** means that several pictures of the same place fit. **Not found** means that none does, and that the frame named there is only the closest one.
+
+| Frame | What he said, or what was described | How sure | World, seed, year, hour |
+|---|---|---|---|
+| `wind-home` | A home with a porch, and a ridge of sand before it that takes the light. "Teknik kalite inanılmaz" | Certain | r123, 4, 40, 0.62 |
+| `wind-low-sun` | Turbines on the horizon, a blue halo around a low sun, long shadows in rippled sand | Certain | r123, 4, 40, 0.62 |
+| `wind-hill` | A hill under a gray sky with stars, two turbines, glowing haze on the right | Certain | r123, 4, 40, 0.62 |
+| `shore-bench` | Two people on a bench on the hill, the town at the sea below, a windsock | Likely | TRAPPIST-1e, 4, 40, always dusk |
+| `shore-walk` | A house with a wooden porch and three people who walk before it, on ground half wet and half snow. "O yürüme inanılmaz iyi", but also "kum mu artık su mu anlamıyorum" | Not found | TRAPPIST-1e, 1, 30, always dusk |
+| `home-mars`, `home-trappist-1e`, `home-titan`, `home-maren`, `home-starless`, `home-venus` | Six homes, each with a person in front | Certain | Mars 924, the others 1; years 79, 79, 79, 79, 40, and 10 |
+| `neral-window-night` | Snow with footprints before a lit window. "Zaten geceler ayrı. Işık şovu olduğu anda güzelleşiyor" | Likely | Neral, 3, 18, night |
+| `night-round-window`, `home-starless` | Round and oval lit windows in the dark | Likely | Starless, 1, years 12 and 40 |
+| `volcano-morning`, `volcano-noon`, `volcano-evening`, `volcano-night` | A town at a shore with a volcano: a hazy day, evening, and night | Certain, except which of the two by day | Maren, 1, 30; 0.27, 0.5, 0.76, 0.95 |
+| `mars-space`, `mars-above`, `mars-town` | Mars from space, and towns on Mars | Likely | Mars, 3, 60, low sun |
+| `trappist-1e-town-dusk` | Not among the fifteen. He chose it on 25 December, and the light from the left is what he loved | Certain | TRAPPIST-1e, 3, 18, always dusk |
+
+- For `shore-walk` we looked through every sheet of that day and found nobody walking before a wooden porch. Our frame has three moments of a walk before an inflatable home, on ripples with patches of snow. If the owner can point to the picture, it takes the place of this one. What he could not read, sand or water, is a fault to repair and not to keep.
+- Drawn again on today's code, `wind-home`, `wind-hill`, `shore-bench`, and the homes show the same place in the same light. Details differ, because towns, footprints, tracks, and snow have changed since. The sky over `home-titan` is lighter than in the picture that he saw.
+- Two eyes had to be set anew. The boulder that `wind-low-sun` was aimed at has moved, so its old place is written down in numbers. No house on TRAPPIST-1e stands straight before the star any more, so `home-trappist-1e` looks at another house of the same kind from its corner.
+- `mars-space`, `mars-above`, and `mars-town` use the numbers of `docs/images/descent-mars.jpg`, and that picture is what he saw. The site is another one today, and two of the frames have become worse: from above, the town lies on ground without craters or canyons, and from the town the eye looks into a sky that is burnt out. Their kept frames serve to notice change. The floor is what he saw, in `tools/look/loved/as-seen/`, and views by lot are judged beside that.
+- `neral-window-night` shows a home that came folded in a ship, as he saw it, but not the same one.
+
+Draw them, and compare them with the kept ones in `tools/look/loved/`:
+
+```sh
+node tools/look/loved.ts output/loved                 # all of them, about half an hour on a busy machine without a graphics card
+node tools/look/loved.ts output/loved wind,volcano    # only some
+```
+
+Run it before and after every change to light, ground, water, houses, or speed. It ends with an error when a frame has moved, and then somebody has to look at `output/loved/sheet.jpg`. The recipes stand in `tools/look/loved-frames.ts`. Only replace the kept frames, with `--keep`, after somebody who did not build the change has preferred the new ones.
+
+### What the light has to do with it
+
+The loved frames seem to share a low star from the side or from ahead, a haze that glows, and few things. To test the first part, one home on Mars and one piece of bare ground were drawn at eight hours of the same day, with nothing else changed (Mars, seed 4, year 40). The contrast of ripples is the spread of brightness against a blurred copy, divided by the mean brightness of the ground.
+
+| Hour | Sine of the star's height | Ripples before the home | Ripples on bare ground |
+|---|---|---|---|
+| 0.265 | 0.07 | 0.109 | 0.040 |
+| 0.30 | 0.24 | 0.103 | 0.029 |
+| 0.38 | 0.56 | 0.050 | 0.013 |
+| 0.50 | 0.77 | 0.031 | 0.010 |
+| 0.62 | 0.56 | 0.047 | 0.019 |
+| 0.70 | 0.24 | 0.050 | 0.046 |
+| 0.735 | 0.07 | 0.051 | 0.024 |
+
+- **The ground needs a low star.** Ripples are three to five times stronger when the star is low than at noon, except before the home in the evening, when the star stands behind it. At noon the same ground is a flat color.
+- **A low star is not enough.** In the morning the light comes from the side and the frame is good. In the evening the star stands behind the same home: the sky burns out to white, the home and the ground before it go nearly black, and the frame is the worst of the eight by day. `wind-low-sun` looks into the star as well and is loved, so looking into the light can work.
+- This is one world, one home, and the eye of one agent. It is a direction for whoever works on light and not a proof.

@@ -20,6 +20,7 @@ import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
+import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -107,6 +108,8 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
+  /** A free eye drawn by lot. See `tools/lots.ts`. */
+  look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
   space?: {
     /** Distance from the settlement, in radii of the planet. */
@@ -161,6 +164,17 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
+/** Height of an eye above the ground of the town, over the round of the planet, in meters. */
+function eyeAbove(eye: EyePose | null): number {
+  const radius = view!.radius;
+  return eye
+    ? eye.position
+        .clone()
+        .add(new Vector3(0, radius, 0))
+        .length() - radius
+    : 0;
+}
+
 export const lab = {
   load(request: LabRequest): Record<string, unknown> {
     const known = QUALITIES[request.quality ?? 'high'];
@@ -205,6 +219,12 @@ export const lab = {
       await allArrived();
       this.shoot(shot);
     } while (meshesOnTheWay() > 0);
+  },
+  /** Draws a picture as soon as all of its meshes are there, and gives null while some are not. */
+  async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
+    await allArrived();
+    const info = this.shoot(shot);
+    return meshesOnTheWay() > 0 ? null : info;
   },
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
@@ -306,6 +326,16 @@ export const lab = {
         height: 0,
       };
     }
+    let found: Found | null = null;
+    if (shot.look && view.site) {
+      found = find(view.site, shot.look);
+      const { x, z, size: high } = found;
+      const { heading, lean } = shot.look;
+      // The free camera takes over as soon as this branch has it.
+      const hand = view as { placeFree?: (...eye: number[]) => void };
+      if (hand.placeFree) hand.placeFree(x, z, high, heading, lean);
+      else pose = plainEye(view.site, found, shot.look, view.radius);
+    }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
@@ -319,6 +349,8 @@ export const lab = {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
+      ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
+      star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,

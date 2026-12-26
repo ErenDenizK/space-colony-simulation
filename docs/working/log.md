@@ -40,6 +40,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A test measured the foot of the mast and not the ropes.** All layout tests passed while the block of a rope hung in the air before the visitor. The size of a thing in a test should come from its mesh, not from the number that the layout uses.
 - **A raft sank and nobody saw it.** It leaned so early that the visitor had only water before the eyes. The state was right, and the moment was lost. It now hangs at the surface for some weeks.
 
+## 2026-12-26: The loved frames
+
+- **A frame that is tied to a thing moves with the thing.** Six hours after the owner had seen it, the eye beside a certain boulder showed houses and no sun, because the boulders had been laid anew. The picture came back only by asking the older code where that boulder had stood. A frame that somebody loves is now pinned in numbers and kept as a picture, too.
+- **Descriptions do not lead back to a picture for sure.** Of the frames that he described, one was not found at all and several fit more than one picture. Every sheet that he sees should carry the numbers that draw it again.
+- **Drawing twice cost half of the night's pictures.** The tool drew every picture until its meshes had arrived and then once more. Keeping the first complete picture was a change of ten lines.
+
 ## 2026-12-25: Towns above the clouds
 
 - **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
