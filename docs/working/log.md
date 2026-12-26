@@ -10,6 +10,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **An ear that gets used to everything hears no storm.** Playing all worlds equally loud also made a storm as loud as a calm day. A test that compared both failed, and it was right.
 - **The first sample had almost nothing for a phone.** Hums and quakes live below 400 Hz. Loudness above 400 Hz is now measured on its own.
 
+## 2026-12-26: Nothing pops
+
+- **What flickered the most stood on no list of wishes.** The order was about houses that appear. A film that compares each moment with the one before found 149 of them in a century, and 2,255 lamps, 222 changes of stones on the heap, and people on the bench who jumped by 468 pixels.
+- **The film had to be corrected five times.** It counted people who step out of a door, a ship that flies into view, and a room in the dark as jumps. The eye itself moves, because it stands on a heap that grows. A tool that measures needs as much doubt as what it measures.
+- **To wait is not to be done.** A building site that stood still while the years were stopped counted as finished, and vanished with the next step. What holds and what has arrived need two names.
+
 ## 2026-12-26: The price of a sea
 
 - **A black ball hung over the sea, and two good views had hidden it.** Light worked out at the corners of triangles fell below zero in one pixel at the horizon, and the glow spread it. The view from the hill looked right, and only a line in the log of the storm view warned of it. It was published before the view from above was drawn. A change of the ground is seen only when it has been seen from the hill and from above, and a warning about a broken pixel stops everything.

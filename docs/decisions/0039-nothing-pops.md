@@ -33,3 +33,5 @@ A test now films a century at play speed on three worlds. It compares every mome
 - In the picture, a town is a little ahead of its record while years fly. Numbers and words come from the record.
 - The unfinished house at a stop can belong to a day some years ahead.
 - While years pass, nearly every step brings the copies and the shadows up to date. That was already so in large towns.
+- Three things may still change more than 25 pixels, and the test names them: somebody at the bench who sits in one picture and stands in the next, because no body has a motion for sitting down; the bench on a raft or a platform, where people appear and vanish at once because nobody walks to it; and the ship, which flies fast.
+- Not measured: puddles, drifts, a town in the air, the colony that grows day by day, and what this costs per picture while years pass.
