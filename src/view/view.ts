@@ -31,6 +31,7 @@ import type { Placement } from './settlement.ts';
 import { ShownColony, type Place, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
+import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
 import type { Outsider } from './traffic.ts';
 import { WALKERS_REACH } from './walkers.ts';
@@ -427,6 +428,17 @@ export class ColonyView {
   /** Radius of the planet in the picture, in meters. */
   get radius(): number {
     return this.place?.world.look.radius ?? 1;
+  }
+
+  /**
+   * Which side of a planet the picture shows: the direction from its middle to the settlement, along
+   * the planet's own axes, and how far the clouds have turned around it, in radians. Undefined as long
+   * as another planet is in the picture.
+   */
+  sideOf(planet: Planet): { site: Vector; cloudTurn: number } | undefined {
+    if (this.place?.planet !== planet) return undefined;
+    const { frame, clouds } = this.place.world;
+    return { site: frame.up, cloudTurn: clouds?.turn ?? 0 };
   }
 
   /** Homes with a lit front window at this moment. */

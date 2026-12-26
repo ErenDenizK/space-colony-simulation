@@ -64,7 +64,8 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
 | `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now |
 | `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
-| `frost/` | The material, the springs, the panes, the signs |
+| `frost/` | The material, the springs, the panes, the signs, and the planet itself in place of an icon |
+| `frost/globe.ts` | `globe.show(planet, facts, clock, view.sideOf(planet))`. It may be called for every picture. [Decision 0049](decisions/0049-the-planet-as-its-own-sign.md) says how it is drawn and what it leaves out |
 | `studio/` | Takes pictures and films of the running page |
 
 Elements that open something carry `data-open` (`eyes`, `hands`, `compare`, `story`, `world`), and tools carry `data-tool`, so that the studio can use every face.
