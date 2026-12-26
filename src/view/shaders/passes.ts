@@ -935,15 +935,35 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
     last = t;
     t = t * grow + 0.05;
   }
-  // Nothing stands in the way. Clouds are seen where the picture holds that part of the sky.
-  vec3 at = seenAt(uEye + way * 1000.0);
-  vec2 inside = smoothstep(vec2(0.0), vec2(0.12), 0.5 - abs(at.xy - 0.5));
-  float held = at.z > 0.0 ? inside.x * inside.y : 0.0;
-  if (held > 0.0) {
-    vec4 sky = texelFetch(uAirLight, ivec2(at.xy * uAirSize), 0);
-    if (sky.a > 50000.0) return mix(light, light * (1.0 - share) + sky.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
+  // Nothing near stands in the way. Far land and clouds are seen where the picture holds them. Each
+  // look says how far the land is, and so where the next one has to be.
+  float far = 1000.0;
+  vec3 at = seenAt(p + way * far);
+  if (at.z <= 0.0) return light;
+  float depth = 1.0;
+  vec2 spot = at.xy;
+  bool hidden = false;
+  for (int i = 0; i < 16; i++) {
+    spot = clamp(at.xy, 0.004, 0.996);
+    depth = texture(uDepth, spot).r;
+    if (depth >= 1.0) break;
+    float there = axisDistance(depth);
+    // A house before the eye can hide that place. What shows above it is much the same.
+    if (there < 0.7 * t) { at.y += 0.007; hidden = true; continue; }
+    float next = there / max(dot(way, uForward), 0.05);
+    if (hidden || i > 3 || abs(next - far) < 0.05 * far) break;
+    far = next;
+    at.xy = seenAt(p + way * far).xy;
   }
-  return light;
+  bool isLand = depth < 1.0 && axisDistance(depth) >= 0.7 * t;
+  // Beyond the edge of the picture, land and sky go on much as they do there.
+  vec2 inside = smoothstep(vec2(-0.5), vec2(-0.1), 0.5 - abs(at.xy - 0.5));
+  float held = inside.x * inside.y;
+  ivec2 air = ivec2(spot * uAirSize);
+  vec4 behind = texelFetch(uAirLight, air, 0);
+  if (isLand) behind.rgb += texture(uScene, spot).rgb * texelFetch(uAirKept, air, 0).rgb;
+  else if (depth < 1.0 || behind.a <= 50000.0) return light;
+  return mix(light, light * (1.0 - share) + behind.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
 }
 
 void main() {

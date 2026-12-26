@@ -559,7 +559,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     }
     vec3 sent = film * fresnel * mirrored;
     result = mix(result, result * 0.92, film) + sent;
-    imaged = skin.film * skin.film * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+    imaged = smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
   }
   return result;
 }
