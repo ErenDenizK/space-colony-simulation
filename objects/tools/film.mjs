@@ -5,7 +5,9 @@
  *
  * Writes <out>/<film>.mp4, and with --strip <n> a picture of n moments. Options: --size 1280x720,
  * --fps 30, --from 0, --seconds 5 (as long as the film says without it), --query "a=1&b=2",
- * --columns 4 (of the strip), --name (of the files), --crop WxH+X+Y (of each picture in the strip).
+ * --columns 4 (of the strip), --name (of the files), --crop WxH+X+Y (of each picture in the strip),
+ * --whole (the last picture of the strip is the end of the film). A building being made, at 0, 0.1,
+ * 0.2 and so on until 1: --film making --query "object=antenna" --still --strip 11 --whole
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,6 +33,7 @@ const { values } = parseArgs({
     columns: { type: 'string', default: '4' },
     crop: { type: 'string' },
     still: { type: 'boolean', default: false },
+    whole: { type: 'boolean', default: false },
   },
 });
 const require = createRequire(import.meta.url);
@@ -58,6 +61,7 @@ let failed = false;
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('console', (message) => {
+    if (message.type() === 'info') console.log(message.text());
     if (message.type() !== 'error') return;
     failed = true;
     console.error(message.text().slice(0, 1500));
@@ -103,10 +107,11 @@ try {
 
   const moments = Number(values.strip);
   if (moments > 0) {
+    const every = seconds / Math.max(1, values.whole ? moments - 1 : moments);
     for (let i = 0; i < moments; i += 1)
       writeFileSync(
         path.join(scratch, `${String(i).padStart(3, '0')}.jpg`),
-        await draw(from + (seconds * i) / moments),
+        await draw(from + every * i),
       );
     const [, w, h, x, y] = values.crop?.match(/^(\d+)x(\d+)\+(\d+)\+(\d+)$/) ?? [];
     const cut = w ? `crop=${w}:${h}:${x}:${y},` : '';
@@ -126,7 +131,7 @@ try {
       '3',
       file,
     ]);
-    console.log(JSON.stringify({ strip: file, moments, every: seconds / moments }));
+    console.log(JSON.stringify({ strip: file, moments, every }));
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true });

@@ -9,6 +9,7 @@ import {
   softBox,
   turned,
   webbing,
+  stage,
 } from '../../kit/shapes';
 import { contactShade, type Spot } from '../../kit/soft-parts';
 import { CRATE } from '../house/crate';
@@ -299,17 +300,26 @@ function buildFirstBank(site: Site): void {
       0.05 * Math.sin(at.x * 2.3 + offset * 2) + 0.03 * Math.sin(at.z * 4.1 - offset * 5);
     return lerp(topAt(at), lineHeight, q ** 0.94) + bump * Math.sin(Math.PI * q);
   };
-  addBank(parts, stations, [-0.75, -0.3, 0, 0.2, 0.45, 0.75, 1.05, 1.3, 1.55, 1.72, reach], bankAt);
+  stage('bank', () =>
+    addBank(
+      parts,
+      stations,
+      [-0.75, -0.3, 0, 0.2, 0.45, 0.75, 1.05, 1.3, 1.55, 1.72, reach],
+      bankAt,
+    ),
+  );
   // Over the roof, as far up as loose soil stays: on the flat end that is the ridge itself.
   const roofAt: HeightAt = (x, z) => {
     const slope = 2.92 + (z + 2.05) * 0.74;
     const y = Math.min(slope, spineTop(form, x) - 0.07);
     return y + 0.03 * Math.sin(x * 3.1 + z * 4) * Math.sin(x * 1.3);
   };
-  parts.add(
-    'ground',
-    sheet(roofAt, range(endX - 0.3, CRATE.left - 0.02, 34), range(-2.06, -0.12, 11)),
-    PALETTE.linen,
+  stage('roof soil', () =>
+    parts.add(
+      'ground',
+      sheet(roofAt, range(endX - 0.3, CRATE.left - 0.02, 34), range(-2.06, -0.12, 11)),
+      PALETTE.linen,
+    ),
   );
 
   // The wall below it. Everything that was empty was filled and stacked.
@@ -375,9 +385,10 @@ function buildFirstBank(site: Site): void {
   const steps = [5, 4, 3];
   steps.forEach((boxes, i) => boxStack(site, court + 0.02, -2.42 - i * 0.7, boxes, Math.PI / 2));
 
-  addSleeve(site, (_x, z) => bankAt(-z - 2.05, { at: v3(0, 0, 0) }));
-
-  addSackRoof(site, form.shiftAlong(1, 4) + 0.3, form.shiftAlong(form.straps[1]!, 4));
+  stage('sleeve', () => addSleeve(site, (_x, z) => bankAt(-z - 2.05, { at: v3(0, 0, 0) })));
+  stage('roof sacks', () =>
+    addSackRoof(site, form.shiftAlong(1, 4) + 0.3, form.shiftAlong(form.straps[1]!, 4)),
+  );
   footing(site, [v3(sideX - 0.2, 0, -4), v3(sideX - 0.2, 0, 2.2)]);
 }
 
@@ -427,11 +438,15 @@ function buildFirstBlocks(site: Site): void {
       (1 + 0.1 * Math.sin(along * 1.9));
     return high * (1 - q) ** 1.75 * (1 + 0.05 * Math.sin(along * 4 + offset * 5)) - 0.012 * q;
   };
-  addBank(parts, stations, [-0.12, 0, 0.12, 0.3, 0.55, 0.85, 1.2, 1.6, 2, 2.35, reach], bankAt);
-  addSleeve(site, (_x, z) =>
-    Math.max(
-      z > -2.95 ? 3 : 0,
-      bankAt(-z + backZ - 0.2, { at: v3(center.x, 0, backZ), out: v3(0, 0, -1) }),
+  stage('bank', () =>
+    addBank(parts, stations, [-0.12, 0, 0.12, 0.3, 0.55, 0.85, 1.2, 1.6, 2, 2.35, reach], bankAt),
+  );
+  stage('sleeve', () =>
+    addSleeve(site, (_x, z) =>
+      Math.max(
+        z > -2.95 ? 3 : 0,
+        bankAt(-z + backZ - 0.2, { at: v3(center.x, 0, backZ), out: v3(0, 0, -1) }),
+      ),
     ),
   );
 
@@ -442,36 +457,40 @@ function buildFirstBlocks(site: Site): void {
     return v3(x, lerp(top + 0.1, ridge, share), lerp(backZ - 0.05, 0.06, share));
   };
   const poles = Math.round((right - left) / 0.66);
-  for (let i = 0; i <= poles; i += 1) {
-    const x = lerp(left + 0.1, right - 0.08, i / poles);
-    bamboo(parts, lineAt(x, -0.07), lineAt(x, 1.06 + between(0, 0.05)), 0.043, {
-      tint: TINT.bambooOld,
-    });
-  }
+  stage('poles', () => {
+    for (let i = 0; i <= poles; i += 1) {
+      const x = lerp(left + 0.1, right - 0.08, i / poles);
+      bamboo(parts, lineAt(x, -0.07), lineAt(x, 1.06 + between(0, 0.05)), 0.043, {
+        tint: TINT.bambooOld,
+      });
+    }
+  });
   const xs = range(left, right, 34);
   const cloth = (x: number, share: number): Vector3 => {
     const sag = 0.05 * Math.sin(((x - left) / (right - left)) * poles * Math.PI) ** 2;
     return lineAt(x, share).add(v3(0, 0.055 - sag, 0));
   };
-  parts.add(
-    'cloth',
-    gridSurface(xs.map((x) => range(-0.05, 1.0, 5).map((share) => cloth(x, share)))),
-    PALETTE.ballast,
-  );
-  parts.add(
-    'ground',
-    gridSurface(
-      xs.map((x, i) =>
-        [0, 0.02, 0.08, 0.2, 0.36, 0.52, 0.68, 0.82, 0.91, 0.95, 0.97].map((share, k, all) => {
-          const isEdge = i === 0 || i === xs.length - 1 || k === 0 || k === all.length - 1;
-          const round = clamp01(Math.min(share / 0.12, (0.97 - share) / 0.1)) ** 0.5;
-          const thickAt = 0.42 + 0.07 * Math.sin(x * 2.2 + share * 5) + 0.03 * Math.sin(x * 7);
-          return cloth(x, share).add(v3(0, isEdge ? 0 : thickAt * Math.max(0.1, round), 0));
-        }),
+  stage('roof soil', () => {
+    parts.add(
+      'cloth',
+      gridSurface(xs.map((x) => range(-0.05, 1.0, 5).map((share) => cloth(x, share)))),
+      PALETTE.ballast,
+    );
+    parts.add(
+      'ground',
+      gridSurface(
+        xs.map((x, i) =>
+          [0, 0.02, 0.08, 0.2, 0.36, 0.52, 0.68, 0.82, 0.91, 0.95, 0.97].map((share, k, all) => {
+            const isEdge = i === 0 || i === xs.length - 1 || k === 0 || k === all.length - 1;
+            const round = clamp01(Math.min(share / 0.12, (0.97 - share) / 0.1)) ** 0.5;
+            const thickAt = 0.42 + 0.07 * Math.sin(x * 2.2 + share * 5) + 0.03 * Math.sin(x * 7);
+            return cloth(x, share).add(v3(0, isEdge ? 0 : thickAt * Math.max(0.1, round), 0));
+          }),
+        ),
       ),
-    ),
-    PALETTE.linen,
-  );
+      PALETTE.linen,
+    );
+  });
   // Sacks along the ridge keep the snow from sliding down over the window.
   for (let x = left + 0.4; x < right - 0.3; x += 0.7) {
     const at = lineAt(x, 0.975);
@@ -580,7 +599,7 @@ function addGable(site: Site, kind: Masonry, plan: HillPlan, heightAt: HeightAt)
 
 /** The rim over the front: stones or blocks behind a beam that is tied back over the ridge. */
 function addRim(site: Site, kind: Masonry, plan: HillPlan): void {
-  const { parts, between, windowX, form } = site;
+  const { parts, between } = site;
   const isIce = kind === 'ice';
   const rim: Masonry = isIce ? 'ice' : 'stones';
   const [left, right] = [plan.left, plan.court + 0.12];
@@ -616,29 +635,27 @@ function addRim(site: Site, kind: Masonry, plan: HillPlan): void {
     [0.02, 0.1, 0.048],
     [-0.095, 0.02, 0.05],
   ] as const;
-  for (const [dz, dy, radius] of culms)
-    bamboo(
-      parts,
-      v3(left - 0.12 + between(-0.08, 0.08), beamY + dy, beamZ + dz),
-      v3(right + 0.02 + between(0, 0.1), beamY + dy, beamZ + dz),
-      radius,
-      { tint: TINT.bambooOld },
-    );
+  stage('beam', () => {
+    for (const [dz, dy, radius] of culms)
+      bamboo(
+        parts,
+        v3(left - 0.12 + between(-0.08, 0.08), beamY + dy, beamZ + dz),
+        v3(right + 0.02 + between(0, 0.1), beamY + dy, beamZ + dz),
+        radius,
+        { tint: TINT.bambooOld },
+      );
+  });
   const ties = Math.round((right - left) / 0.98);
   for (let i = 0; i <= ties; i += 1) {
     const x = lerp(left + 0.15, right - 0.15, i / ties);
-    lash(parts, v3(x, beamY + 0.045, beamZ - 0.025), v3(1, 0, 0), 0.115);
+    stage('ties', () => lash(parts, v3(x, beamY + 0.045, beamZ - 0.025), v3(1, 0, 0), 0.115));
     if (isIce) {
       // Rafters carry the snow across the gap that keeps it frozen.
-      bamboo(
-        parts,
+      const [from, to] = [
         v3(x, beamY + 0.2, beamZ + between(0.16, 0.3)),
         v3(x, beamY + 0.42, beamZ - 1.1),
-        0.045,
-        {
-          tint: TINT.bambooOld,
-        },
-      );
+      ];
+      stage('beam', () => bamboo(parts, from, to, 0.045, { tint: TINT.bambooOld }));
       continue;
     }
     const path = [
@@ -657,18 +674,26 @@ function addRim(site: Site, kind: Masonry, plan: HillPlan): void {
       v3(0, 1, 0),
       v3(0, 1, 0),
     ];
-    parts.add(
-      'cloth',
-      webbing(
-        path,
-        normals.map((n) => n.normalize()),
-        0.06,
-        0.009,
+    stage('ties', () =>
+      parts.add(
+        'cloth',
+        webbing(
+          path,
+          normals.map((n) => n.normalize()),
+          0.06,
+          0.009,
+        ),
+        PALETTE.webbing,
       ),
-      PALETTE.webbing,
     );
   }
-  if (!isIce) return;
+  if (isIce) stage('beam', () => addIceEave(site, plan, beamY, beamZ));
+}
+
+/** Mat and posts of the eave that keeps the sun off the ice. */
+function addIceEave(site: Site, plan: HillPlan, beamY: number, beamZ: number): void {
+  const { parts, windowX, form } = site;
+  const [left, right] = [plan.left, plan.court + 0.12];
   // A mat of reeds closes the space below the rafters, but not where the air has to pass.
   parts.add(
     'hard',
@@ -814,23 +839,9 @@ function addPlinth(site: Site, kind: Masonry, plan: HillPlan): void {
   }
 }
 
-function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
-  const { parts, endX, random, between } = site;
+function addTerraces(site: Site, kind: Masonry, plan: HillPlan, heightAt: HeightAt): void {
+  const { parts, random } = site;
   const isIce = kind === 'ice';
-  const plan: HillPlan = {
-    left: endX - 1.32,
-    back: -5.06,
-    backMeters: 0.95,
-    front: isIce ? 2.44 : 1.88,
-    frontMeters: isIce ? 3.72 : 3.52,
-    gap: isIce ? 0.22 : 0,
-    court: 2.95,
-  };
-  const heightAt = hillHeight(site, plan);
-  const overCrate = { ...plan, front: 1.8, frontMeters: 3.62, gap: 0.1 };
-  addHill(site, plan, heightAt, { plan: overCrate, heightAt: hillHeight(site, overCrate) });
-  addGable(site, kind, plan, heightAt);
-  addRim(site, kind, plan);
   // Steps of sacks or blocks across the steep end of the roof.
   for (const [i, z] of TERRACES.entries()) {
     for (let x = plan.left + 0.42 + i * 0.2; x < plan.court; x += 0.62) {
@@ -859,6 +870,14 @@ function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
       }
     }
   }
+}
+
+function addStones(
+  { parts, random, between }: Site,
+  kind: Masonry,
+  plan: HillPlan,
+  heightAt: HeightAt,
+): void {
   // Stones that came up with the soil.
   for (let i = 0; i < 16; i += 1) {
     const [x, z] = [
@@ -866,7 +885,7 @@ function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
       between(plan.back + 0.4, plan.front - 0.5),
     ];
     const size = between(0.12, 0.34);
-    if (!isIce)
+    if (kind !== 'ice')
       parts.add(
         'earth',
         stone(
@@ -879,30 +898,67 @@ function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
         vary(TINT.stone, random),
       );
   }
+}
+
+const hillPlan = ({ endX }: Site, isIce: boolean): HillPlan => ({
+  left: endX - 1.32,
+  back: -5.06,
+  backMeters: 0.95,
+  front: isIce ? 2.44 : 1.88,
+  frontMeters: isIce ? 3.72 : 3.52,
+  gap: isIce ? 0.22 : 0,
+  court: 2.95,
+});
+
+/** The beam under the rim, for whoever props it while it is loaded. */
+export function rimBeamOf(site: Site): { left: number; right: number; y: number; z: number } {
+  const plan = hillPlan(site, false);
+  const [y, z] = [plan.frontMeters - 0.56, plan.front + 0.17];
+  return { left: plan.left, right: plan.court, y, z };
+}
+
+function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
+  const { endX } = site;
+  const isIce = kind === 'ice';
+  const plan = hillPlan(site, isIce);
+  const heightAt = hillHeight(site, plan);
+  const overCrate = { ...plan, front: 1.8, frontMeters: 3.62, gap: 0.1 };
+  stage('hill', () =>
+    addHill(site, plan, heightAt, { plan: overCrate, heightAt: hillHeight(site, overCrate) }),
+  );
+  stage('gable', () => addGable(site, kind, plan, heightAt));
+  stage('rim', () => addRim(site, kind, plan));
+  stage('terraces', () => addTerraces(site, kind, plan, heightAt));
+  stage('stones', () => addStones(site, kind, plan, heightAt));
   // The wall along the back, and the one that keeps the radiator free.
-  wall(site, isIce ? 'ice' : 'stones', {
-    from: v3(plan.court, 0, plan.back - 0.16),
-    to: v3(plan.left, 0, plan.back - 0.16),
-    thick: 0.42,
-    height: (u) => plan.backMeters + 0.08 + 0.05 * Math.sin(u * 17),
+  stage('wall', () =>
+    wall(site, isIce ? 'ice' : 'stones', {
+      from: v3(plan.court, 0, plan.back - 0.16),
+      to: v3(plan.left, 0, plan.back - 0.16),
+      thick: 0.42,
+      height: (u) => plan.backMeters + 0.08 + 0.05 * Math.sin(u * 17),
+    }),
+  );
+  stage('gable', () =>
+    wall(site, kind, {
+      from: v3(plan.court + 0.16, 0, -2.06),
+      to: v3(plan.court + 0.16, 0, plan.back - 0.36),
+      thick: 0.44,
+      batter: 0.03,
+      height: (u) => heightAt(plan.court, lerp(-2.06, plan.back, u)) + 0.1,
+    }),
+  );
+  stage('plinth', () => addPlinth(site, kind, plan));
+  stage('sleeve', () => addSleeve(site, heightAt));
+  stage('pipes', () => {
+    addVent(site, 1.6, -0.75, heightAt);
+    addLightPipe(site, endX + 2.7, -0.9, heightAt);
   });
-  wall(site, kind, {
-    from: v3(plan.court + 0.16, 0, -2.06),
-    to: v3(plan.court + 0.16, 0, plan.back - 0.36),
-    thick: 0.44,
-    batter: 0.03,
-    height: (u) => heightAt(plan.court, lerp(-2.06, plan.back, u)) + 0.1,
-  });
-  addPlinth(site, kind, plan);
-  addSleeve(site, heightAt);
-  addVent(site, 1.6, -0.75, heightAt);
-  addLightPipe(site, endX + 2.7, -0.9, heightAt);
-  addPorchWalls(site, kind);
+  stage('porch', () => addPorchWalls(site, kind));
 }
 
 export function buildBuried(site: Site, kind: 'rammed' | 'ice'): void {
   if (site.stage === 2) buildHill(site, kind);
-  else if (kind === 'rammed') buildFirstBank(site);
-  else buildFirstBlocks(site);
-  addPatches(site, site.stage === 1 ? 2 : 5);
+  else stage('wall', () => (kind === 'rammed' ? buildFirstBank(site) : buildFirstBlocks(site)));
+  stage('patches', () => addPatches(site, site.stage === 1 ? 2 : 5));
 }

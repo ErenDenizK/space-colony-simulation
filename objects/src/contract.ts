@@ -1,4 +1,5 @@
 import type { Color, Object3D, Vector3 } from 'three';
+import type { MakingPlan } from './kit/making-ways';
 import type { SurfaceKit } from './kit/surfaces';
 
 /** Which light the object stands in. A setting is data; see `stage/settings.ts`. */
@@ -52,6 +53,8 @@ export interface ColonyObject {
   update?: (timeSeconds: number) => void;
   /** Movements by name, such as `walk`, `stand`, or `door` (from closed to open). */
   motions?: Record<string, Motion>;
+  /** How it is built, where the order that `makingOf` finds by itself is not good enough. */
+  making?: MakingPlan;
 }
 
 /** One adjustable number of an object. */

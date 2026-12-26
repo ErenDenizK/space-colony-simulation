@@ -24,6 +24,7 @@ import { doorHinge } from './born-outside';
 import { hangDoor } from './door-leaf';
 import type { Husk, SkinPatch } from './husk';
 import { createLitSkin } from './lit-skin';
+import { bornMaking } from './born-making';
 import { v3 } from './furnish';
 
 const WARM = new Color(1, 0.66, 0.36);
@@ -165,7 +166,12 @@ export function buildBorn(
       : [];
   for (const { position, target } of lamps) for (const p of [position, target]) p.x += form.shift;
   return {
-    built: { root: new Group().add(root), lamps, motions: { door: motion } },
+    built: {
+      root: new Group().add(root),
+      lamps,
+      motions: { door: motion },
+      making: bornMaking(form, surfaces),
+    },
     description: describeBorn(form),
   };
 }

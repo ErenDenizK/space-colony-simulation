@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { clamp01, gridSurface, lerp, rod, rope, smoothstep } from '../../kit/shapes';
+import { clamp01, gridSurface, lerp, rod, rope, smoothstep, stage } from '../../kit/shapes';
 import { END_EDGE } from './cloth';
 import { COVER, HALF_WIDTH_METERS, type HouseForm, type Side } from './form';
 import { beam, cap, hem, ribbon, slab } from './plain';
@@ -348,9 +348,11 @@ function addBedCover(house: House): void {
 }
 
 export function addRoof(house: House): void {
-  addCloth(house, 1);
-  addCloth(house, -1);
-  addStraps(house);
-  addBedCover(house);
-  addRaisedEave(house);
+  stage('roof', () => {
+    addCloth(house, 1);
+    addCloth(house, -1);
+  });
+  stage('straps', () => addStraps(house));
+  stage('cover', () => addBedCover(house));
+  stage('eave', () => addRaisedEave(house));
 }
