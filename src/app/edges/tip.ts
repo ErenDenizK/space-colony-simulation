@@ -35,6 +35,8 @@ export class Tip {
   private since = 0;
   /** Nothing is said about a key that has just been pressed. */
   private silenced: HTMLElement | null = null;
+  /** After a press, something else may come up under a mouse that rests. It says nothing yet. */
+  private hasPressed = false;
 
   constructor(room: Room) {
     this.pane = room.pane('tip');
@@ -42,10 +44,16 @@ export class Tip {
     const find = (event: Event): HTMLElement | null =>
       event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tip]') : null;
     document.addEventListener('pointerover', (event) => {
-      if (event.pointerType !== 'touch') this.nameKey(find(event));
+      if (event.pointerType !== 'touch' && !this.hasPressed) this.nameKey(find(event));
+    });
+    document.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch' || !this.hasPressed || event.buttons !== 0) return;
+      this.hasPressed = false;
+      this.nameKey(find(event));
     });
     document.addEventListener('pointerdown', (event) => {
       const key = find(event);
+      this.hasPressed = true;
       // What has to be held says so while a finger is on it.
       if (key?.classList.contains('held-key')) {
         this.nameKey(key);
@@ -92,12 +100,13 @@ export class Tip {
     const place = { left, top, x: 0.5, y: 1 };
     const { words, more } = named;
     const next = { words, more, of: `${words} ${more}`, isInLand: true, place: () => place };
-    if (next.of !== this.wanted?.of) this.want(next);
-    else {
-      this.wanted = next;
-      if (this.said?.of === next.of) this.said = next;
-      if (this.pane.isOpen && this.said === next) this.pane.follow(place);
+    if (next.of !== this.wanted?.of) {
+      this.want(next);
+      return;
     }
+    // The same name at another place. It follows there without being said anew.
+    this.wanted = next;
+    if (this.said?.of === next.of) this.said = next;
   }
 
   /** Where the name of a thing stands now. The card about the thing grows out of it. */
@@ -119,6 +128,9 @@ export class Tip {
 
   /** Runs for every picture. Writes only when it says something else. */
   advance(now: number): void {
+    const { of } = this.wanted ?? {};
+    // A key that has gone takes its name along.
+    if (of instanceof Element && (!of.isConnected || of.closest('[inert]'))) this.want(null);
     const { pane, wanted, said } = this;
     const waits = now - this.since;
     if (!wanted?.words) {
@@ -129,7 +141,12 @@ export class Tip {
       return;
     }
     const patience = wanted.isInLand ? 0 : PATIENCE;
-    if (wanted === said || (!pane.isOpen && waits < patience)) return;
+    if (wanted === said) {
+      // What it belongs to may still be growing, or may walk.
+      pane.follow(wanted.place());
+      return;
+    }
+    if (!pane.isOpen && waits < patience) return;
     this.said = wanted;
     const { words, more } = wanted;
     pane.fill(make('div', { class: 'tip-words' }, words, more && make('kbd', { text: more })));
