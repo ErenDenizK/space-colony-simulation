@@ -243,8 +243,8 @@ export class Pane {
     return { width: this.width.value, height: this.height.value };
   }
 
-  /** The box that it has at rest. */
-  private get itself(): Origin {
+  /** The box that it has at rest, from its middle. Others keep off it while it still opens. */
+  get itself(): Origin {
     const { left, top, x, y } = this.place;
     const { width, height } = this.words?.size ?? { width: 0, height: 0 };
     return { x: left + (0.5 - x) * width, y: top + (0.5 - y) * height, width, height };

@@ -5,13 +5,13 @@
  */
 
 import { clamp } from '../../core/math.ts';
-import type { Pane, Place } from '../frost/pane.ts';
+import type { Pane } from '../frost/pane.ts';
 import type { Play } from '../play/play.ts';
 import { isSame, type Card, type Thing } from '../play/things.ts';
 import type { Visit } from '../visit.ts';
 import { CardPage, type Name } from './card.ts';
 import { isInWindow, type Box } from './outline.ts';
-import { BAR, EDGE, GAP, INSET, type Room } from './room.ts';
+import { BAR, EDGE, GAP, INSET, type Corner, type Room } from './room.ts';
 
 /** Distance between the glass and the thing, with room for the corners, in pixels. */
 const AWAY = 15;
@@ -25,17 +25,21 @@ type Side = (typeof SIDES)[number];
 
 export class Leaf {
   readonly page: CardPage;
+  private readonly room: Room;
   private readonly pane: Pane;
   /** What it stands beside, or what it stood beside while it fades. */
   thing: Thing | null = null;
   private side: Side = 'right';
   private box: Box | null = null;
+  /** Which way it had to give for what is open. */
+  private aside = -1;
   /** Size of the words when the glass was put beside the thing. */
   private size = { width: 0, height: 0 };
   /** Whether somebody came to a thing that has not been in the picture since. */
   isUnseen = false;
 
   constructor(room: Room, visit: Visit, play: Play) {
+    this.room = room;
     this.page = new CardPage(visit, play);
     this.pane = room.pane('beside is-name');
     this.pane.node.setAttribute('role', 'group');
@@ -124,10 +128,19 @@ export class Leaf {
     const { offsetWidth: width, offsetHeight: height } = page.node;
     const wasOpen = pane.isOpen;
     const side = this.sideFor(box, isNew ? null : this.side, height);
-    const place = this.placeAt(box, side, width, height);
+    const { left, top, aside } = this.room.beside(
+      this.placeAt(box, side, width, height),
+      width,
+      height,
+    );
+    const place = { left, top, x: 0, y: 0 };
     const isSettled =
-      side === this.side && width === this.size.width && height === this.size.height;
+      side === this.side &&
+      aside === this.aside &&
+      width === this.size.width &&
+      height === this.size.height;
     this.side = side;
+    this.aside = aside;
     this.size = { width, height };
     if (!wasOpen) pane.stand(place);
     // With another side or other words, it goes there on its springs. Else it holds on to the thing.
@@ -150,13 +163,18 @@ export class Leaf {
       (right - left) / 2 / Math.max(1e-3, Math.abs(way.x)),
       (bottom - top) / 2 / Math.max(1e-3, Math.abs(way.y)),
     );
-    const place = {
-      left: Math.round((left + right) / 2 + way.x * share),
-      top: Math.round((top + bottom) / 2 + way.y * share),
-      x: 0,
-      y: 0,
-    };
-    if (isNew || width !== this.size.width) pane.glide(place);
+    const { aside, ...corner } = this.room.beside(
+      {
+        left: Math.round((left + right) / 2 + way.x * share),
+        top: Math.round((top + bottom) / 2 + way.y * share),
+      },
+      width,
+      height,
+    );
+    const place = { ...corner, x: 0, y: 0 };
+    const isStep = aside !== this.aside;
+    this.aside = aside;
+    if (isNew || isStep || width !== this.size.width) pane.glide(place);
     else pane.follow(place);
     this.size = { width, height };
   }
@@ -185,15 +203,13 @@ export class Leaf {
    * The upper left corner of the glass. Its first words are the name, so they are what stays in its
    * place while the rest grows to the right and down.
    */
-  private placeAt(box: Box, side: Side, width: number, height: number): Place {
+  private placeAt(box: Box, side: Side, width: number, height: number): Corner {
     const middle = (box.left + box.right) / 2;
-    const at = (left: number, top: number): Place => {
+    const at = (left: number, top: number): Corner => {
       const low = innerHeight - INSET - Math.max(height, USUAL.height);
       return {
         left: Math.round(clamp(left, EDGE, Math.max(EDGE, innerWidth - INSET - width))),
         top: Math.round(clamp(top, INSET, Math.max(INSET, low))),
-        x: 0,
-        y: 0,
       };
     };
     // Beside a thing, the name of it stands at the height of its upper edge.

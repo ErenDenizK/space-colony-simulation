@@ -156,7 +156,7 @@ export class Readings {
 
   constructor(room: Room, reach: Reach, refresh: () => void) {
     this.refresh = refresh;
-    this.pane = room.pane('window');
+    this.pane = room.page('window');
     const page = (field: Field): Page => new Page(room, field, () => this.show(field));
     this.pages = {
       people: page('people'),
