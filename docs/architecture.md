@@ -176,7 +176,7 @@ Details below the size of a triangle come from the shader: ripples, cracks in fr
 
 ### Light and air
 
-`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects. The lamp in the room at the end has two shadow maps of its own, one toward the window and one toward the back wall.
+`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects. Its first half, `weatherAt`, needs only the place. Objects ask for it once at each corner: most of their triangles are smaller than the block of four pixels that a card shades for each of them, so they have fewer corners than runs of the shader. The lamp in the room at the end has two shadow maps of its own, one toward the window and one toward the back wall.
 
 A closed cloud deck has no mesh. The pass that draws the air marches through it, in a program of its own (`shaders/cloud-deck.ts`), so planets with ground pay nothing for it. One function gives its shape at every distance. `cloud-deck.ts` says what its droplets do to the light, and `aloft.ts` where the tallest clouds near the town rise. Above such a deck, the eye adapts to the bright cloud instead of the dim ground. [Decision 0031](decisions/0031-a-cloud-is-not-a-hill.md) has the reasons.
 

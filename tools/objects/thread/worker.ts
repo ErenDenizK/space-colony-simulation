@@ -24,7 +24,7 @@ export const recipes = Object.fromEntries(
 );
 
 /** Coarse levels share a file, because every settlement needs them at once. */
-const FIRST_COARSE = 2;
+const FIRST_COARSE = 3;
 
 export async function make({ id, name }: Order, log?: (text: string) => void): Promise<Made> {
   const recipe = all.find((r) => r.id === id);

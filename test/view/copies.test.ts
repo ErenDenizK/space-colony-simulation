@@ -189,3 +189,40 @@ describe('copies of a moving object', () => {
     expect(shown(0, 1, 1000)).toEqual(['solid', 'hidden']);
   });
 });
+
+describe('copies that show meshes for near and far', () => {
+  it('send only those meshes anew that a step of the eye concerns', () => {
+    const { geometry } = modelWith(null).levels[0]!.mesh!;
+    const levels = [0, 0.05, 1].map((error) => ({
+      error,
+      mesh: { geometry, bars: false, films: false },
+      request: () => {},
+    }));
+    const model = { ...modelWith(null), levels };
+    const copies = new Copies(() => materials);
+    // The second one is just near enough for the finest mesh.
+    copies.set(
+      [0, -15, -180, -900].map((z) => ({
+        ...copyOf(model, 0, 0),
+        matrix: new Matrix4().setPosition(0, 0, z),
+        motion: undefined,
+      })),
+    );
+    const shown = (z: number): { count: number; sent: number }[] => {
+      const eye = camera.clone();
+      eye.position.set(0, 1, z);
+      eye.updateMatrixWorld();
+      copies.choose(eye, 1000);
+      return (copies.solids.children as InstancedMesh[]).map(({ count, instanceMatrix }) => ({
+        count,
+        sent: instanceMatrix.version,
+      }));
+    };
+    const before = shown(20);
+    expect(before.map(({ count }) => count)).toEqual([2, 1, 1]);
+    expect(shown(20)).toEqual(before);
+    const after = shown(22);
+    expect(after.map(({ count }) => count)).toEqual([1, 2, 1]);
+    expect(after.map(({ sent }, i) => sent > before[i]!.sent)).toEqual([true, true, false]);
+  });
+});

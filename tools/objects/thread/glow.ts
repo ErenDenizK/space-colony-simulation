@@ -168,12 +168,14 @@ export function glowOf(mesh: RawMesh, lamps: readonly ObjectLamp[], window: Open
 }
 
 /**
- * How far out a card may stand before the glass, in meters: as little as will do, and at most twice
- * the error of its mesh, because walls lean out by that much.
+ * How far out a card may stand before the glass, in meters: as little as will do. Walls lean out by
+ * up to twice the error of their mesh, so at least one step has to lie beyond that.
  */
 const STEPS = [0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.65, 0.9, 1.2, 1.5, 2, 2.5, 3];
 /** Share of the rays that have to meet the card. A frame may hide the rest. */
 const LEAST_SEEN = 0.7;
+/** The same as a share of the error of its mesh, at most. */
+const MOST_OUT = 2.5;
 const GLASS_BEFORE = 0.03;
 /**
  * How far a card has to be from any wall that could hide it, in meters and as a share of the error.
@@ -268,7 +270,7 @@ function cardFor(
   const clear = Math.max(CLEAR_METERS, CLEAR_SHARE * error);
   let best: { missing: number; card: RawMesh } | null = null;
   for (const out of STEPS) {
-    if (out > Math.max(0.1, 2 * error)) break;
+    if (out > Math.max(0.1, MOST_OUT * error)) break;
     const sights = sightsOf(joined([rest, at(out, plain)]), lamps, window);
     const isOwn = ({ triangle }: Sight): boolean => triangle >= start;
     const own = meanOf(sights.map((sight) => (isOwn(sight) ? sight : { ...sight, color: dark })));

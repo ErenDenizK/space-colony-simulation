@@ -1,0 +1,272 @@
+/**
+ * Films a colony without drawing it, and finds whatever jumps from one picture to the next.
+ *
+ * `ShownColony` hands everything to a town that only takes notes. Each thing is then measured as it
+ * would look from the hill, so a jump has a size in pixels and the worst ones can be named.
+ */
+
+import { Vector3 } from 'three';
+import { chooseBeats, Telling } from '../../src/app/beats.ts';
+import { lastDayOf } from '../../src/app/timeline.ts';
+import type { ColonyState } from '../../src/core/colony/types.ts';
+import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import type { Planet } from '../../src/core/planet/parameters.ts';
+import { fieldOfViewFor } from '../../src/view/descent.ts';
+import type { Flotilla } from '../../src/view/flotilla.ts';
+import { isTakenApart } from '../../src/view/marks.ts';
+import { wreckIn } from '../../src/view/neglect.ts';
+import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import { objectModel } from '../../src/view/objects/catalog.ts';
+import type { WornPath } from '../../src/view/paths.ts';
+import type { Placement } from '../../src/view/settlement.ts';
+import type { Pad, Settling } from '../../src/view/settling.ts';
+import { ShownColony } from '../../src/view/shown.ts';
+import type { Town } from '../../src/view/town.ts';
+import { isTrodden, waysOf, type Way } from '../../src/view/ways.ts';
+import { buildWorld, terrainOf } from '../../src/view/world.ts';
+
+/** Seconds between two moments that the page shows while years pass. */
+export const STEP_SECONDS = 0.09;
+/** Height and width of the picture, in pixels. */
+const [HIGH, WIDE] = [1080, 1920];
+/** Height of a window with a lamp behind it, in meters. */
+const WINDOW = 1.2;
+/** Width of a way, in meters. */
+const WAY = 1.4;
+
+/** One thing in the picture at one moment. */
+interface Thing {
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  /** In meters. */
+  height: number;
+  /** Which object it is. */
+  shape: string;
+  wreck: number;
+  lamps: readonly number[];
+}
+
+/** Something that did not pass smoothly from one moment to the next. */
+export interface Jump {
+  what: string;
+  change: 'comes' | 'goes' | 'grows' | 'moves' | 'turns into another' | 'falls' | 'lamp';
+  pixels: number;
+  /** Second of the film, and the day that it shows. */
+  at: number;
+  day: number;
+}
+
+/** Notes what it is told, in place of the town that would draw it. */
+class NotingTown {
+  flotilla: Flotilla | null = null;
+  private placements: readonly Placement[] = [];
+  private grown: number[] = [];
+  private worn: readonly number[] = [];
+  private marks: number[] = [];
+  private lights: Float32Array = new Float32Array(0);
+  private moving: readonly Placement[] = [];
+  private pads: readonly Pad[] = [];
+  private paths: readonly WornPath[] | null = null;
+  private ways: readonly Way[] = [];
+
+  setSettlement(
+    placements: readonly Placement[],
+    paths: readonly WornPath[],
+    growth: (row: number) => number,
+    wear: (row: number) => number,
+    marks: (row: number) => number,
+  ): void {
+    this.placements = placements;
+    this.grown = placements.map((_, row) => growth(row));
+    this.worn = placements.map((_, row) => wear(row));
+    this.marks = placements.map((_, row) => marks(row));
+    if (paths !== this.paths) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
+    this.paths = paths;
+  }
+
+  setWear(wear: readonly number[]): void {
+    this.worn = wear;
+  }
+
+  setLights(lights: Float32Array): void {
+    this.lights = Float32Array.from(lights);
+  }
+
+  setTraffic(moving: readonly Placement[]): void {
+    this.moving = moving;
+  }
+
+  setSettling({ pads }: Settling): void {
+    this.pads = pads;
+  }
+
+  setFlotilla(flotilla: Flotilla | null): void {
+    this.flotilla = flotilla;
+  }
+
+  setWarmth(): void {}
+  setStones(): void {}
+  act(): void {}
+  windowPosition(): Vector3 {
+    return new Vector3();
+  }
+
+  /** Everything that stands in the picture now, by a name that it keeps. */
+  things(): Map<string, Thing> {
+    const things = new Map<string, Thing>();
+    this.placements.forEach((p, row) => {
+      const grown = this.grown[row]!;
+      if (grown <= 0) return;
+      const { height, lamps } = objectModel(p.kind, p.variant);
+      const wreck = wreckIn(this.worn[row]!);
+      const left = isTakenApart(this.marks[row]!) ? Math.min(1, height) / height : 0.8;
+      things.set(`${p.kind}#${row}`, {
+        name: p.kind,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        height: height * p.scale * grown,
+        shape: `${p.kind}/${p.variant}`,
+        wreck: wreck * (1 - left),
+        lamps: [...this.lights.subarray(row * MAX_LAMPS, row * MAX_LAMPS + lamps.length)],
+      });
+    });
+    const count = new Map<string, number>();
+    for (const p of this.moving) {
+      const nth = count.get(p.kind) ?? 0;
+      count.set(p.kind, nth + 1);
+      const name = 'figure' in p ? 'somebody outside' : p.kind;
+      things.set('figure' in p ? `figure#${String(p.figure)}` : `moving-${p.kind}#${nth}`, {
+        name,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        height: objectModel(p.kind, p.variant).height * p.scale,
+        // Whoever walks changes from one pose to the next all the time.
+        shape: name,
+        wreck: 0,
+        lamps: [],
+      });
+    }
+    const flat = { wreck: 0, lamps: [], shape: '' };
+    for (const pad of this.pads)
+      things.set(`pad#${pad.x.toFixed(2)}/${pad.z.toFixed(2)}`, {
+        ...flat,
+        name: 'leveled ground',
+        x: pad.x,
+        y: 0,
+        z: pad.z,
+        height: Math.hypot(pad.slope[0] * pad.halfWidth, pad.slope[1] * pad.halfDepth) + pad.sunk,
+      });
+    this.ways.forEach((way, row) => {
+      if (!isTrodden(way, (end) => this.grown[end]!)) return;
+      const [x, z] = way.points[Math.floor(way.points.length / 2)]!;
+      things.set(`way#${row}`, { ...flat, name: 'way', x, y: 0, z, height: WAY });
+    });
+    return things;
+  }
+}
+
+/** Where something is in the picture, and how large a meter is there. Both in pixels. */
+interface Seen {
+  across: number;
+  down: number;
+  scale: number;
+}
+/** Looks at the town from the hill. What is out of sight has the scale 0. */
+type Lens = (at: { x: number; y: number; z: number }) => Seen;
+
+function lens(eye: Vector3, target: Vector3): Lens {
+  const ahead = target.clone().sub(eye).normalize();
+  const right = new Vector3().crossVectors(ahead, new Vector3(0, 1, 0)).normalize();
+  const up = new Vector3().crossVectors(right, ahead);
+  const focal = HIGH / 2 / Math.tan((fieldOfViewFor(WIDE / HIGH) * Math.PI) / 360);
+  return ({ x, y, z }) => {
+    const way = new Vector3(x, y, z).sub(eye);
+    const away = Math.max(way.dot(ahead), 0.1);
+    const across = (way.dot(right) / away) * focal;
+    const down = (-way.dot(up) / away) * focal;
+    const isSeen = away > 1 && Math.abs(across) < WIDE / 2 && Math.abs(down) < HIGH / 2 + 40;
+    return { across, down, scale: isSeen ? focal / away : 0 };
+  };
+}
+
+/**
+ * Compares two moments, each from where the eye was then. It stands on a heap that grows, and what
+ * stands there with it does not move for whoever looks.
+ */
+function compare(
+  [before, was]: readonly [ReadonlyMap<string, Thing>, Lens],
+  [now, is]: readonly [ReadonlyMap<string, Thing>, Lens],
+  note: (what: string, change: Jump['change'], pixels: number) => void,
+): void {
+  for (const [key, one] of now) {
+    const seen = is(one);
+    const old = before.get(key);
+    if (seen.scale === 0) continue;
+    if (!old) {
+      note(one.name, 'comes', one.height * seen.scale);
+      continue;
+    }
+    if (old.shape !== one.shape) note(one.name, 'turns into another', one.height * seen.scale);
+    else note(one.name, 'grows', Math.abs(one.height - old.height) * seen.scale);
+    const ago = was(old);
+    // Whatever stays while the eye moves passes as smoothly as the eye.
+    const [onTheHeap, inTheTown] = [
+      Math.hypot(seen.across - ago.across, seen.down - ago.down),
+      Math.hypot(one.x - old.x, one.y - old.y, one.z - old.z) * seen.scale,
+    ];
+    note(one.name, 'moves', Math.min(onTheHeap, inTheTown));
+    note(one.name, 'falls', Math.abs(one.wreck - old.wreck) * one.height * seen.scale);
+    if (one.lamps.some((light, i) => Math.abs(light - (old.lamps[i] ?? 0)) > 0.25))
+      note(one.name, 'lamp', WINDOW * seen.scale);
+  }
+  for (const [key, old] of before)
+    if (!now.has(key)) note(old.name, 'goes', old.height * was(old).scale);
+}
+
+/** Every change from one picture to the next while the whole story of a colony is told. */
+export function filmYears(planet: Planet, state: ColonyState, clock = 0.85): Jump[] {
+  const facts = derivePlanet(planet.parameters);
+  const world = buildWorld(planet, 120);
+  const town = new NotingTown();
+  const place = { planet, facts, world, terrain: terrainOf(world) };
+  const colony = new ShownColony(place, town as unknown as Town, state);
+  const telling = new Telling([state], chooseBeats(state));
+  const jumps: Jump[] = [];
+  let before: readonly [ReadonlyMap<string, Thing>, Lens] | null = null;
+  for (let at = 0; ; at += STEP_SECONDS) {
+    const day = telling.dayAt(at);
+    colony.moveTo(day, clock);
+    colony.appear(false, { walked: at, seen: true, playing: true, calm: false });
+    const stand = colony.lookout() ?? { eye: new Vector3(0, 60, 200), target: new Vector3() };
+    const now = [town.things(), lens(stand.eye, stand.target)] as const;
+    if (before)
+      compare(before, now, (what, change, pixels) => {
+        if (pixels > 0.5) jumps.push({ what, change, pixels, at, day });
+      });
+    before = now;
+    if (day >= lastDayOf(state)) return jumps;
+  }
+}
+
+/** The jumps above a size, gathered by what they are, the largest first, one line for each. */
+export function worstOf(jumps: readonly Jump[], least: number): string[] {
+  const groups = new Map<string, Jump[]>();
+  for (const jump of jumps) {
+    if (jump.pixels < least) continue;
+    const key = `${jump.what} ${jump.change}`;
+    groups.set(key, [...(groups.get(key) ?? []), jump]);
+  }
+  return [...groups]
+    .map(([key, all]) => ({ key, all: all.toSorted((a, b) => b.pixels - a.pixels) }))
+    .sort((a, b) => b.all[0]!.pixels - a.all[0]!.pixels)
+    .map(({ key, all }) => {
+      const [worst] = all;
+      const middle = all[Math.floor(all.length / 2)]!;
+      return `${key}: ${all.length} times, ${worst!.pixels.toFixed(0)} pixels at worst (second ${worst!.at.toFixed(1)}, year ${(worst!.day / DAYS_PER_YEAR).toFixed(1)}), ${middle.pixels.toFixed(0)} in the middle`;
+    });
+}

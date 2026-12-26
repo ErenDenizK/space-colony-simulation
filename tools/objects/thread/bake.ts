@@ -10,6 +10,7 @@ import { drawBars, takeBars } from './bars.ts';
 import { bodiesOf, brightened, isSkin } from './bodies.ts';
 import { relighter } from './glow.ts';
 import { findJoints } from './joints.ts';
+import { withBeds } from './leaves.ts';
 import {
   compacted,
   joined,
@@ -21,17 +22,21 @@ import {
   survivors,
   welded,
 } from './levels.ts';
+import { opener } from './openness.ts';
 import { readObject, STRIDE, type RawMesh } from './raw.ts';
 import { pointOf, type Description, type Recipe } from './recipe.ts';
 import { shade, soften, spill, treeOf } from './shade.ts';
 
 /** Greatest distance from the designed surface at each level, in meters. */
-const LEVEL_ERRORS = [0.004, 0.014, 0.05, 0.17, 0.5, 1.5];
+const LEVEL_ERRORS = [0.004, 0.014, 0.027, 0.05, 0.09, 0.17, 0.3, 0.5, 1.5];
 const FINE_ERROR = 0.0012;
 /** How far a joint may be from where the design moves it, in meters. */
 const TRACK_ERROR = 0.004;
 const FINE_TRACK_ERROR = 0.002;
-const BAR_SIDES = [8, 6, 4, 3, 3, 3];
+const BAR_SIDES = [8, 6, 5, 4, 3, 3, 3, 3, 3];
+/** From this error on, beds of plants are surfaces, out of cells so many times as wide. */
+const BEDS_FROM = 0.09;
+const BED_CELL = 1.6;
 
 /** Smaller things than this get their shade worked out more finely. */
 const ROOM_METERS = 6;
@@ -154,8 +159,10 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
   const shaded = apart(finest, fines);
   const levels: RawMesh[] = [];
   let relit: ReturnType<typeof relighter> = (mesh) => mesh;
+  let opened: ReturnType<typeof opener> = (mesh) => mesh;
   errors.forEach((error, i) => {
-    const mesh = i === 0 && !fine ? finest : together(plainer(shaded, error));
+    const beds = error < BEDS_FROM ? shaded : shaded.map((one) => withBeds(one, error * BED_CELL));
+    const mesh = i === 0 && !fine ? finest : together(plainer(beds, error));
     // Tubes of light stay for as long as all of them together are larger than a pixel.
     const shown = bars.filter(
       ({ radius, sample }) =>
@@ -165,9 +172,10 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     const drawn = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
     if (i === 0) {
       relit = relighter(drawn, about.lamps, about.windows ?? []);
+      opened = opener(drawn);
       lights = lightsIn(drawn);
     }
-    const level = i === 0 ? drawn : relit(drawn, error);
+    const level = i === 0 ? drawn : opened(relit(drawn, error));
     mark(`level ${error}: ${level.corners.length / STRIDE} corners, ${level.indices.length / 3} triangles, ${shown.length} bars`);
     levels.push(level);
   });
