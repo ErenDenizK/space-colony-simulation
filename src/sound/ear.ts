@@ -53,15 +53,18 @@ export class Adapting {
     this.level += (scene - this.level) * (1 - Math.exp(-seconds / slow));
   }
 
-  /** How something of this level is played, as a factor. 0 for what nobody can hear. */
-  gainOf(decibels: number): number {
-    if (decibels <= FADES[0]) return 0;
+  /**
+   * How something of this level is played, as a factor. 0 for what nobody can hear, where `loud`
+   * says how loud it seems if that is less, as for deep tones.
+   */
+  gainOf(decibels: number, loud = decibels): number {
+    if (loud <= FADES[0]) return 0;
     const level = this.level ?? 0;
     // What is far louder than all the rest is not played as if the ear had never heard it.
     const played = Math.min(
       playedAt(level) + WITHIN_SCENE * (decibels - level),
       playedAt(decibels) + 3,
     );
-    return 10 ** (played / 20) * smoothstep(FADES[0], FADES[1], decibels);
+    return 10 ** (played / 20) * smoothstep(FADES[0], FADES[1], loud);
   }
 }

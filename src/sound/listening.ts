@@ -60,17 +60,7 @@ export type Lasting = (typeof LASTING)[number];
 
 /** Single sounds that begin and end. */
 export type Single =
-  | 'wave'
-  | 'slap'
-  | 'creak'
-  | 'blow'
-  | 'grind'
-  | 'door'
-  | 'string'
-  | 'bell'
-  | 'quake'
-  | 'thump'
-  | 'drop';
+  'wave' | 'slap' | 'creak' | 'blow' | 'grind' | 'door' | 'string' | 'bell' | 'quake' | 'thump';
 
 export interface VoiceState {
   /** Factor for samples of the usual loudness. 0 is silence. */
@@ -99,6 +89,8 @@ export interface Score {
 /** A level at the ear before it is played. */
 interface Heard {
   decibels: number;
+  /** How loud it seems, where that is less because it is so deep. Usually the same. */
+  loud?: number;
   pan?: number;
   hertz?: number;
   rate?: number;
@@ -166,7 +158,7 @@ export class Listening {
     this.machines(moment, seconds, passed, levels);
     this.people(moment, levels);
     this.adapting.take(
-      together(Object.values(levels).map(({ decibels }) => decibels)),
+      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)),
       passed || 0.1,
     );
     const voices = {} as Record<Lasting, VoiceState>;
@@ -174,9 +166,9 @@ export class Listening {
     return { voices, strokes: this.strokes(moment, seconds, passed) };
   }
 
-  private played({ decibels, pan = 0, hertz = 1000, rate = 1 }: Heard): VoiceState {
+  private played({ decibels, loud, pan = 0, hertz = 1000, rate = 1 }: Heard): VoiceState {
     return {
-      gain: this.adapting.gainOf(decibels),
+      gain: this.adapting.gainOf(decibels, loud),
       pan: clamp(pan, -1, 1),
       hertz: clamp(hertz, 20, 18_000),
       rate,
@@ -214,7 +206,8 @@ export class Listening {
       };
       const both = at(1);
       levels.rush = {
-        decibels: both.level - 5 + audible(clamp(both.tone * 0.7, 20, 1000)),
+        decibels: both.level - 4,
+        loud: both.level - 4 + audible(clamp(both.tone * 0.7, 10, 1000)),
         hertz: both.tone * 1.6,
       };
       // Gusts pass one ear before the other, as far as they are apart.
@@ -224,7 +217,8 @@ export class Listening {
       ] as const) {
         const { tone, level } = at(place, place * 0.4);
         levels[name] = {
-          decibels: level - 3 + audible(clamp(tone * 1.4, 20, 1000)),
+          decibels: level - 4,
+          loud: level - 4 + audible(clamp(tone * 1.4, 10, 1000)),
           pan,
           hertz: tone * 1.4,
         };
@@ -294,7 +288,8 @@ export class Listening {
         ROPE_METERS,
       );
       levels.rope = {
-        decibels: decibels - this.airWay(moment, roped.meters, hertz) + audible(hertz),
+        decibels: decibels - this.airWay(moment, roped.meters, hertz),
+        loud: decibels - this.airWay(moment, roped.meters, hertz) + audible(hertz),
         hertz,
         pan: sideOf(ear, roped.machine),
       };
@@ -309,13 +304,14 @@ export class Listening {
       metersPerSecond * lerp(1, gustAt(seconds * 0.6, 7, 0), 0.35),
       KITE_ROPE_METERS,
     );
+    const level =
+      song.decibels +
+      KITE_LEVEL -
+      weakerBy(world.air, 'wall') -
+      this.airWay(moment, kite.meters, song.hertz);
     levels.kite = {
-      decibels:
-        song.decibels +
-        KITE_LEVEL -
-        weakerBy(world.air, 'wall') -
-        this.airWay(moment, kite.meters, song.hertz) +
-        audible(song.hertz) / 2,
+      decibels: level,
+      loud: level + audible(song.hertz),
       hertz: song.hertz,
       pan: sideOf(ear, kite.machine),
     };
