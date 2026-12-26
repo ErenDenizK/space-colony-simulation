@@ -1,7 +1,8 @@
 import { Color, DoubleSide, Group, type Mesh, Vector3 } from 'three';
 import type { Lamp, ObjectDefinition } from '../../contract';
 import { contactMesh } from '../../kit/soft-parts';
-import { PartBin } from '../../kit/shapes';
+import { Site } from '../../kit/making-site';
+import { PartBin, stage } from '../../kit/shapes';
 import { addCanvas, createSkylight } from './canvas';
 import { createContactShade } from './contact';
 import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
@@ -9,6 +10,7 @@ import { HouseForm } from './form';
 import { addCrateClamp, addFrame, hoodLampAt } from './frame';
 import { createGround } from './ground';
 import { householdOf } from './household';
+import { addPassing, addTools, houseMaking, PASSING } from './making';
 import { addPorch } from './porch';
 import { addRoom, createLantern, planRoom } from './room';
 import { addSnow } from './snow';
@@ -78,13 +80,17 @@ export const definition: ObjectDefinition = {
     const originX = (7.9 - form.lengthMeters) / 2 + (footing === 'deck' ? 0.33 : 0);
     addCanvas(house);
     addFrame(house, originX);
-    addCrateClamp(house);
+    stage('crate', () => addCrateClamp(house));
     addCrate(house);
-    addPorch(house);
-    addWindows(house);
-    addSnow(house);
-    addRoom(house, plan);
+    stage('dressing', () => addPorch(house));
+    stage('windows', () => addWindows(house));
+    stage('snow', () => addSnow(house));
+    stage('room', () => addRoom(house, plan));
     house.ground.addTo(parts);
+    addPassing(parts, form);
+    const tools = new Site();
+    addTools(tools, form, footing !== 'deck');
+    const { temporary, steps } = tools.finish(surfaces);
 
     const root = new Group();
     root.position.x = -originX;
@@ -258,6 +264,14 @@ export const definition: ObjectDefinition = {
       lamp.position.x -= originX;
       lamp.target.x -= originX;
     }
-    return { root, lamps };
+    return {
+      root,
+      lamps,
+      making: houseMaking(
+        form,
+        [...PASSING.map((name) => parts.mesh(name, hard)), ...temporary],
+        steps,
+      ),
+    };
   },
 };

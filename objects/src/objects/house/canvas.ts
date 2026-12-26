@@ -1,6 +1,6 @@
 import { Color, type Mesh, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { clamp01, lerp, smoothstep } from '../../kit/shapes';
+import { clamp01, lerp, smoothstep, stage } from '../../kit/shapes';
 import { clampRing, contactShade } from '../../kit/soft-parts';
 import type { SurfaceKit } from '../../kit/surfaces';
 import { clothPaint, END_EDGE } from './cloth';
@@ -176,13 +176,13 @@ export function createSkylight(house: House, surfaces: SurfaceKit, nightness: nu
 
 export function addCanvas(house: House): void {
   for (const side of [1, -1] as const) {
-    addWall(house, side);
-    addApron(house, side);
+    stage('wall', () => addWall(house, side));
+    stage('apron', () => addApron(house, side));
   }
   addRoof(house);
-  addRear(house);
-  addHems(house);
-  addBallast(house);
-  if (house.footing === 'deck') addDeckRail(house);
+  stage('rear', () => addRear(house));
+  stage('hems', () => addHems(house));
+  stage('ballast', () => addBallast(house));
+  if (house.footing === 'deck') stage('rail', () => addDeckRail(house));
   addSaddle(house);
 }

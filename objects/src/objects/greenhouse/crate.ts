@@ -15,7 +15,7 @@ import {
 } from '../../kit/hard-parts';
 import { Bench, toSpace } from '../../kit/hard-space';
 import { PALETTE } from '../../kit/palette';
-import { type PartBin, place, softBox } from '../../kit/shapes';
+import { type PartBin, place, softBox, stage } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { CRATE_DEPTH_METERS, type Hull } from './form';
 
@@ -208,6 +208,6 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
 }
 
 export function addCrate(parts: PartBin, hull: Hull, footing: Footing): void {
-  addShell(parts, hull, footing);
-  addPorch(parts, hull, footing);
+  stage('crate', () => addShell(parts, hull, footing));
+  stage('porch', () => addPorch(parts, hull, footing));
 }

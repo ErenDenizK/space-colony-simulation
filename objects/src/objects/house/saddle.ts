@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { clamp01, gridSurface, lerp, rod, softBox } from '../../kit/shapes';
+import { clamp01, gridSurface, lerp, rod, softBox, stage } from '../../kit/shapes';
 import type { Spot } from '../../kit/soft-parts';
 import { CRATE, HOOP_METERS, LASHING_METERS } from './crate';
 import { HEAD_LINE_METERS } from './form';
@@ -209,7 +209,7 @@ function addStores({ parts, traits }: House): void {
 }
 
 export function addSaddle(house: House): void {
-  addCover(house);
-  addLashing(house);
-  if (house.traits.hasStoresOnCrate) addStores(house);
+  stage('saddle', () => addCover(house));
+  stage('lashing', () => addLashing(house));
+  if (house.traits.hasStoresOnCrate) stage('stores', () => addStores(house));
 }

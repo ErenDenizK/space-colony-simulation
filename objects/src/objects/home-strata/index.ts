@@ -28,6 +28,7 @@ import {
   planFrom,
 } from './form';
 import { addLandedHouse, describeLanded } from './landed';
+import { planMaking } from './making';
 import type { Hole } from './openings';
 import { joinGlowing, layCourses } from './wall';
 
@@ -275,6 +276,7 @@ export const definition: ObjectDefinition = {
     return {
       root,
       lamps,
+      making: planMaking(form, colors, isMirrored, surfaces),
       motions: {
         door: {
           seconds: DOOR_SECONDS,

@@ -6,12 +6,25 @@ const CLEAR = [0.07, 0.27, 0.37] as const;
 
 export type Point3 = readonly [x: number, y: number, z: number];
 
+/** Where on its wall each corner was laid, so that a wall can be wound once more. In `userData.laid`. */
+export interface Laid {
+  /** Names of the walls. */
+  walls: string[];
+  /** For each corner: number of its wall, or -1, its course, and its distance along the line. */
+  wall: number[];
+  course: number[];
+  along: number[];
+}
+
 /** Collects vertices, tones, and triangles; the parts written in one strip share smooth normals. */
 export class MeshWriter {
   private readonly positions: number[] = [];
   private readonly tones: number[] = [];
   /** Extra color factor for what is written next, for example a cooler underside. */
   tint: Point3 = [1, 1, 1];
+  /** What the printer lays now, and how far along its line the columns of the next strip stand. */
+  laying?: { wall: string; course: number; along: readonly number[] };
+  private readonly laid: Laid = { walls: [], wall: [], course: [], along: [] };
   private readonly indices: number[] = [];
   private readonly glows: number[] = [];
   /** Corners on the rims of strips, by the name of the joint that they belong to. */
@@ -60,14 +73,15 @@ export class MeshWriter {
     const columns = rows[0]?.length ?? 0;
     const first = this.positions.length / 3;
     rows.forEach((row, r) => {
-      row.forEach((point, c) =>
+      row.forEach((point, c) => {
         this.vertex(
           point,
           typeof tone === 'number' ? tone : tone[r],
           (glows?.[c] ?? 0) * (clear ? 0.35 + 0.65 * clear[r]! : 1),
           clear?.[r],
-        ),
-      );
+        );
+        this.note(c);
+      });
     });
     joints?.forEach((name, i) => {
       const start = first + (i === 0 ? 0 : (rows.length - 1) * columns);
@@ -82,6 +96,16 @@ export class MeshWriter {
         else this.quad(a, a + 1, d + 1, d);
       }
     }
+  }
+
+  private note(column: number): void {
+    if (!this.laying) return;
+    const { wall, course, along } = this.laying;
+    const { walls } = this.laid;
+    if (walls.at(-1) !== wall) walls.push(wall);
+    this.laid.wall.push(walls.length - 1);
+    this.laid.course.push(course);
+    this.laid.along.push(along[column] ?? 0);
   }
 
   /**
@@ -123,6 +147,7 @@ export class MeshWriter {
       geometry.setAttribute('uv', new BufferAttribute(new Float32Array(this.glows), 2));
     geometry.setIndex(this.indices);
     geometry.computeVertexNormals();
+    if (this.laid.walls.length > 0) geometry.userData.laid = this.laid;
     return geometry;
   }
 }

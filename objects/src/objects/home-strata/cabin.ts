@@ -16,7 +16,7 @@ import { byWeight, type LandedForm } from './form';
 import { BIRCH, from, Furnisher } from './furniture';
 
 /** The room of the landed is a box, as rooms are on Earth, lined with boards of crates. */
-const ROOM = { left: -3.0, right: 1.75, front: -0.5, back: -3.7 };
+export const ROOM = { left: -3.0, right: 1.75, front: -0.5, back: -3.7 };
 const COOL = blend(PALETTE.shell, PALETTE.linen, 0.26);
 const TABLE_TOP = 0.74;
 

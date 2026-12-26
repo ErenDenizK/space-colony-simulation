@@ -8,6 +8,7 @@ import {
   rope,
   softBox,
   turned,
+  stage,
 } from '../../kit/shapes';
 import { basil, fillCrate, Foliage, LOW_CROPS, type Planting, TALL_CROPS } from './crops';
 import { BAY_METERS, type Hull } from './form';
@@ -355,9 +356,9 @@ export function addBeds(
   options: { random: () => number; growth: number },
 ): void {
   const planting: Planting = { ...options, foliage: new Foliage(), detail: 1 };
-  addFloor(parts, hull);
-  addCrops(parts, hull, planting);
-  addTable(parts, hull, planting);
-  addLights(parts, hull);
+  stage('floor', () => addFloor(parts, hull));
+  stage('beds', () => addCrops(parts, hull, planting));
+  stage('table', () => addTable(parts, hull, planting));
+  stage('lights', () => addLights(parts, hull));
   planting.foliage.addTo(parts, 'plants');
 }

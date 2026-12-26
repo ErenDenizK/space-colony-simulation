@@ -9,6 +9,7 @@ import {
   rope,
   smoothstep,
   softBox,
+  stage,
   turned,
 } from '../../kit/shapes';
 import type { BornForm } from './born-form';
@@ -967,16 +968,16 @@ function addHanging(parts: PartBin, form: BornForm): void {
 }
 
 export function addBornRoom(parts: PartBin, form: BornForm): void {
-  addLining(parts, form.main, form, 'room');
-  addFloor(parts, form.main, form, 'room');
-  addLining(parts, form.nest, form, 'nest');
+  stage('linings', () => addLining(parts, form.main, form, 'room'));
+  stage('floors', () => addFloor(parts, form.main, form, 'room'));
+  stage('linings', () => addLining(parts, form.nest, form, 'nest'));
   addPanes(parts, form);
   addDoorway(parts, form);
   addLock(parts, form);
   for (const small of form.smalls)
     addBesideWindow(new Corner(parts, 'room'), form, form.main, small);
   if (form.isTwin) {
-    addFloor(parts, form.nest, form, 'nest');
+    stage('floors', () => addFloor(parts, form.nest, form, 'nest'));
     addKitchen(parts, form, -2.72, -1.92);
     addLoomRoom(parts, form);
     return;
@@ -998,7 +999,7 @@ export function addBornRoom(parts: PartBin, form: BornForm): void {
 /** Behind the door: hooks, clogs, and a lamp. Nobody stays here. */
 function addLock(parts: PartBin, form: BornForm): void {
   const { lock, floor } = form;
-  addFloor(parts, lock, form, 'lock');
+  stage('floors', () => addFloor(parts, lock, form, 'lock'));
   for (const { geometry } of lock.skin(lock.shareAt(floor - 0.05), 0.96, {
     out: -0.12,
     puff: 0,
