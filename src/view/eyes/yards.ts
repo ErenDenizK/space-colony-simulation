@@ -40,6 +40,8 @@ export const CRATE: Record<Store, readonly [number, number, number]> = {
 const STEP = { across: 2.15, along: 1.62, up: 1.14, aisle: 1.5 };
 /** Radius of the ground that a yard takes, in meters. */
 const YARD = 6.2;
+/** Ground between two yards beyond that, in meters. */
+const APART = 3;
 /** From the ground to the lids of the upper crates, in meters. */
 const COVER = 1.1;
 
@@ -109,12 +111,12 @@ function obstacles(placements: readonly Placement[]): { x: number; z: number; r:
 }
 
 /** Meters to the right of the line from the heap to the town where the yards of a kind begin. */
-const SIDE: Record<Store, number> = { food: -34, parts: 0, water: 34 };
+const SIDE: Record<Store, number> = { food: -40, parts: 0, water: 40 };
 /**
  * Where they begin on the way from the heap to the middle of the town. Closer to the heap, its own
  * edge hides the ground from whoever stands on it, below this angle in radians.
  */
-const FIRST = 0.55;
+const FIRST = 0.62;
 const EDGE = 0.2;
 const REACH = { side: 330, back: 60, far: 520, step: 3 };
 
@@ -177,7 +179,7 @@ function onGround(
       yards[store],
       cratesFor(most[store]),
     );
-    taken.push({ x, z, r: YARD + 1.1 });
+    taken.push({ x, z, r: YARD + APART });
   }
   return yards;
 }

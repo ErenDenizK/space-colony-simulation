@@ -89,10 +89,10 @@ function givesOf(facts: PlanetFacts): Vector4 {
   const light = iceLight(facts.waterKilowattHoursPerKilogram);
   if (facts.site.kind === 'floating') return new Vector4();
   // Clear water has no lumps, and nobody sees a floor.
-  if (facts.landless) return new Vector4(0.1, 0, 16, 0.12);
+  if (facts.landless) return new Vector4(0.13, 0, 16, 0.12);
   if (facts.water === 'sea') return new Vector4();
-  if (facts.water === 'scarce') return new Vector4(0.24 * light, 6, 9, 1);
-  return new Vector4(0.2 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
+  if (facts.water === 'scarce') return new Vector4(0.34 * light, 6, 9, 1);
+  return new Vector4(0.29 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
 }
 
 function layOut(colony: ShownColony, place: Place): Laid {

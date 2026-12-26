@@ -172,7 +172,7 @@ void main() {
   float drawn = line(edge, 0.045, pixel);
   float face = vFace.y > 0.5 ? 1.0 : vFace.y < -0.5 ? 0.0 : 0.3;
   vec3 color = mix(paint(), vec3(0.45, 0.6, 0.75), 0.35);
-  outColor = vec4(color * face * (1.0 * drawn + 0.07) * reaching(vCrate.y), 0.0);
+  outColor = vec4(color * face * (0.95 * drawn + 0.15) * reaching(vCrate.y), 0.0);
 }
 `;
 
@@ -199,9 +199,9 @@ uniform float uShare; // how far this eye has opened, from 0 to 1
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
-const vec3 DEEP = vec3(0.010, 0.018, 0.036);
-const vec3 NIGHT = vec3(0.058, 0.098, 0.165);
-const vec3 PALE = vec3(0.24, 0.32, 0.43);
+const vec3 DEEP = vec3(0.012, 0.022, 0.044);
+const vec3 NIGHT = vec3(0.078, 0.128, 0.205);
+const vec3 PALE = vec3(0.30, 0.39, 0.51);
 const vec3 CLEAR = vec3(0.007, 0.014, 0.026);
 const vec3 ICE = vec3(0.50, 0.70, 0.86);
 const int STEPS = 9;
@@ -262,7 +262,7 @@ void main() {
   float air = mix(0.2, 1.0, sqrt(clamp(kept, 0.0, 1.0)));
   float shows = smoothstep(0.3, 0.7, uShare);
   vec3 crates = drawn.rgb * shows * air * mix(clear, 1.0, uCloudWorld);
-  float hides = smoothstep(0.0, 0.19, drawn.a) * shows * mix(clear, 1.0, uCloudWorld);
+  float hides = smoothstep(0.0, 0.19, drawn.a) * smoothstep(0.0, 0.008, max(drawn.r, drawn.b)) * shows * mix(clear, 1.0, uCloudWorld);
 
   // The surface stays as a thin film with its stones and tracks.
   vec3 ground = mix(ink, CLEAR + ink * 0.24, clear);
@@ -271,7 +271,7 @@ void main() {
   // By night, a little of the light that falls from the windows still lies on the ice.
   vec3 warm = max(seen - vec3(seen.b * 1.4), 0.0) * vec3(1.0, 0.8, 0.0) * night;
   ground += warm * 0.34;
-  vec3 color = mix(ground, ink * 1.15 + warm * 0.12, isThing);
+  vec3 color = mix(ground, ink * 1.2 + warm * 0.12, isThing);
   color = mix(color, seen * mix(0.85, 1.0, night), keeps);
   color = mix(texture(uBefore, vUv).rgb, color, max(smoothstep(0.0, 0.45, uShare), 0.0));
   outColor = vec4(color, dot(color, vec3(0.299, 0.587, 0.114)));
