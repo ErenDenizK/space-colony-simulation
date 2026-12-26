@@ -16,7 +16,7 @@
  * who has not built any of them. `<folder>/key.json` says which is which. Do not show it to them.
  */
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import type { LabShot } from '../src/app/lab.ts';
@@ -117,9 +117,15 @@ const all = Array.from({ length: number('worlds', 8) }, (_, i): Job => {
 mkdirSync(`${folder}/judge`, { recursive: true });
 writeFileSync(`${folder}/lots.json`, JSON.stringify(all, null, 2));
 if (options.sheets !== 'only') {
-  const jobs = all.slice(number('from', 1) - 1);
-  writeFileSync(`${folder}/jobs.json`, JSON.stringify(jobs, null, 2));
-  execFileSync('node', ['tools/shoot.ts', folder, `${folder}/jobs.json`], { stdio: 'inherit' });
+  for (const [i, job] of all.entries()) {
+    if (i < number('from', 1) - 1) continue;
+    writeFileSync(`${folder}/job.json`, JSON.stringify(job, null, 2));
+    // Each world gets its own browser, so that a page that dies takes no other world with it.
+    const { status } = spawnSync('node', ['tools/shoot.ts', folder, `${folder}/job.json`], {
+      stdio: 'inherit',
+    });
+    if (status !== 0) console.log(`World ${i + 1} (${job.load.planet}) did not come through.`);
+  }
 }
 
 /** The loved frames that a view is measured by, by how much is in the picture and by the light. */
