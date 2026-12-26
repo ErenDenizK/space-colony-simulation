@@ -12,19 +12,18 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 - **Three layouts of the same material,** so that the owner can compare. `?ui=edges`: small pieces at the edges. `?ui=island`: one row in the middle that turns into whatever is asked for. `?ui=near`: a corner that says what is, and a ring at the hand that holds what can be done. Three judges who knew nothing compared them. Two put the island first, and the one who judged with the owner's words put the edges first, because what opens there never covers the town. All three saw the edges with gray stand-ins for the planets. `island/` and `near/` are frozen, with panes of their own, and go when the owner has chosen.
 - **What every playable face shares:** `play/`, `frost/`, and `studio/`, as listed in [interface.md](../interface.md).
 
-## Half done, each on a local branch in `.claude/worktrees/`
-
-- **Five pieces of `?ui=edges`**, each built, doubted by fresh eyes, and mended: the readings, the time control, what appears beside a thing, the worlds, and the pointer on the land. Branches `piece/readings`, `piece/time`, `piece/things`, `piece/worlds`, and `piece/eye`.
+- **The five pieces of `?ui=edges`,** each built by one helper, doubted by fresh eyes that saw only pictures, and mended: the readings, the time, what appears beside a thing, the worlds and the story, and the eye with the motion of all glass. [interface.md](../interface.md) says why each of them is there, and decisions 0044 to 0047 give the reasons.
 
 ## Next
 
-1. Merge the pieces and the layouts, and try the whole again as a stranger.
-2. `commandsAt` from `src/core/colony/commands.ts`, once it is on the branch of the lead. It says what can be commanded at a place, with the words of the button.
-3. `src/app/lights/` holds only the engine of the strip of lights now. If no layout uses it in the end, delete it with its tests.
+1. The owner opens `?ui=edges`, `?ui=island`, and `?ui=near` and chooses. Then the other two go, with `compared/`.
+2. `commandsAt` from `src/core/colony/commands.ts`, once it is on the branch of the lead. It says what can be commanded at a place, with the words of the button. `play/commands.ts` is the one place where it is plugged in.
+3. Measure on a real graphics card: pictures a second with and without `?glass=off`. Nothing here has one.
 
 ## Lines in files of others
 
-- `src/view/view.ts`: `thingsOf`, one method that returns `answering()` of a future. The new faces need it to stay beside a thing.
+- `src/view/view.ts`: `thingsOf`, one method that returns `answering()` of a future. The new faces need it to stay beside a thing. `sideOf` says which side of a planet the picture shows, for the small planet.
+- `src/view/shown.ts`, `src/view/asking.ts`, and `src/view/camera/camera.ts`: the same answers found faster. In a town of 5,500 things, one look at what lies under the mouse took 5.8 ms and now takes 0.7.
 
 ## Surprises
 

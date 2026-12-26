@@ -82,6 +82,21 @@ A piece is done only when all three are true: somebody who knows nothing can say
 
 Each piece has one line here that says why it is there, what would be lost without it, and with which other it could be joined. A piece with a weak answer goes.
 
+## The pieces at the edges
+
+`?ui=edges` is the layout that is being finished. Five small pieces stand there while somebody plays. They cover about 4% of a window of 1280 by 800, and what opens out of them stays at its edge and leaves the town free.
+
+| Piece | Why it is there | Without it | Could be joined with |
+|---|---|---|---|
+| Upper left: the planet and the few readings that count now (`state.ts`, `glance.ts`) | One look says how they fare | Every disaster comes as a surprise | The news. But one is a state, and the other is an event |
+| Upper right: what has just happened, and the story (`news.ts`) | It says why anybody should look now, and leads there. Once read, it goes back into its sign | The century passes without a plot | The years, which tell the same moment when somebody points at it |
+| Lower left: play, speed, film, and the line of the years (`years.ts`, `strip.ts`, `film.ts`) | Time is the first thing that somebody wants to hold. Under a hand it unfolds into one light for each person | Nobody could go back to a moment | Nothing. It is the only piece that is needed at any distance |
+| Lower middle: see, step in, what if (`dock.ts`, `trays.ts`, `in-hand.ts`). Before the landing, the worlds stand here | All tools have one place, and what is in the hand stands beside them | A visitor could touch things, and not the whole colony | The card beside a thing has the same deeds. Without the tools, nobody would find those that belong to no thing |
+| Lower right: four distances (`distance.ts`) | It says where the eye is and brings it home | Whoever is lost stays lost | The wheel does the same, but shows no way back |
+| Beside a thing: its name, and then its card (`about.ts`, `card.ts`) | It is the reason to touch anything | The town is only a picture | Nothing |
+
+The three tools carry their words until somebody has used them on this device. Three judges looked at the signs alone, and none of them guessed what the hand and the fork do.
+
 ## The card beside a thing
 
 - **From above to below:** the name and the verdict, one sentence, the small past of the thing as a line, everybody who belongs to it, and what can be done. What is empty is left out, and nothing stands there twice.
