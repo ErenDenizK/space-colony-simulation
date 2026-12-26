@@ -3,9 +3,18 @@
 Drawn with `tools/film.ts` on an Apple M1 Pro, at 1440 x 900 with two pixels for each, and made
 smaller for this folder. The number in a name is the second of the film.
 
-`before-*` is the state of commit `7eb272f`:
+`before-*` is the state of commit `7eb272f`, and `after-*` that of `47b9a5c`, with halls over the
+sites and dyed suits. Both films end at the same moment, `--until 2026-12-26T18:00Z`, so the same
+second shows the same day and the same people.
 
-- `before-people.jpg`: a part of second 14 at full size. People are about 55 pixels tall there.
+- `*-02.00.jpg` to `*-18.00.jpg`: the whole picture at five seconds.
+- `*-people.jpg`: a part of second 14 at full size. People are 35 to 65 pixels tall there.
+- `after-hall-largest*.jpg`: second 2.5, when a hall covers more of the town than at any other time.
+- `after-hall-folding*.jpg`: second 4.3. Two halls fold away while the finished houses already stand.
+- `after-hall-front-crop.jpg`: second 10.3, the front of a hall with its door and its lamp.
+
+Three pictures come from an earlier film of `7eb272f` that ended at another moment:
+
 - `before-dots.jpg`: ropes and seams of second 14, four times as large. The dark dots are one pixel
   each, and they are there on a real graphics card, too.
 - `before-water.jpg`: the edge of a reflection in second 10, four times as large. It ends in loose
