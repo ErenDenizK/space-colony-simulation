@@ -21,3 +21,12 @@ Three pictures come from an earlier film of `7eb272f` that ended at another mome
   pixels.
 - `before-light.jpg`: 0.13 seconds lie between one picture and the next. The shadows of clouds cross
   the town that fast, because the star runs through a day in 20 seconds.
+
+## Small pictures that add up
+
+![People and posts, enlarged four times](small-pictures.jpg)
+
+A corner of the quiet window at 2160 x 1350, enlarged four times. Left: 64 small pictures of one
+moment. Middle: pictures with a quarter of the pixels, twelve a second, as they added up before.
+Right: as they add up now. People are followed along their way, and thin things keep what has been
+gathered. A faint trace behind people and light beads on the thinnest posts are left.

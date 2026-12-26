@@ -65,7 +65,7 @@ import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
-import { Gathering } from './gathering.ts';
+import { Gathering, type Passerby } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
@@ -1824,6 +1824,11 @@ export class Stage {
     this.gathers = gathers;
     if (!gathers) this.gathering.dispose();
     this.makeRoom();
+  }
+
+  /** Says who walks outside, so that pictures that add up can follow them. */
+  setPeople(people: readonly Passerby[]): void {
+    this.gathering.people = people;
   }
 
   /** Whether more pictures of the same moment would still make it finer. See `render`. */
