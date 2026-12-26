@@ -27,12 +27,12 @@ import { pointOf, type Description, type Recipe } from './recipe.ts';
 import { shade, soften, spill, treeOf } from './shade.ts';
 
 /** Greatest distance from the designed surface at each level, in meters. */
-const LEVEL_ERRORS = [0.004, 0.014, 0.05, 0.09, 0.17, 0.3, 0.5, 1.5];
+const LEVEL_ERRORS = [0.004, 0.014, 0.027, 0.05, 0.09, 0.17, 0.3, 0.5, 1.5];
 const FINE_ERROR = 0.0012;
 /** How far a joint may be from where the design moves it, in meters. */
 const TRACK_ERROR = 0.004;
 const FINE_TRACK_ERROR = 0.002;
-const BAR_SIDES = [8, 6, 4, 3, 3, 3, 3, 3];
+const BAR_SIDES = [8, 6, 5, 4, 3, 3, 3, 3, 3];
 /** From this error on, beds of plants are surfaces, out of cells so many times as wide. */
 const BEDS_FROM = 0.09;
 const BED_CELL = 1.6;
