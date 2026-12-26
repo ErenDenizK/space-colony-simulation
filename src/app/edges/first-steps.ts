@@ -49,7 +49,7 @@ export class FirstSteps {
   private from = Infinity;
 
   constructor(room: Room, canvas: HTMLElement) {
-    this.pane = room.pane('piece hint');
+    this.pane = room.pane('piece beside-eye');
     this.pane.node.setAttribute('role', 'status');
     this.known = matchMedia('(pointer: coarse)').matches ? new Set(STEPS) : remembered();
     if (this.isDone) return;

@@ -1,7 +1,6 @@
 /* The distance of the eye */
 
 .distance {
-  position: relative;
   width: 30px;
   padding: 1px;
 }
@@ -78,6 +77,11 @@
 
 .scales .key:hover {
   background: none;
+}
+
+/* What stands beside the column comes out from behind it. */
+.piece.beside-eye {
+  z-index: 2;
 }
 
 .tag .who {

@@ -119,7 +119,7 @@ export class Distance {
       act: () => this.act('another window'),
     });
     this.leave = key({ sign: 'close', name: 'Let go', act: () => this.company?.leave?.() });
-    this.tag = room.pane('piece');
+    this.tag = room.pane('piece beside-eye');
     this.tag.fill(make('div', { class: 'bar tag' }, this.who, this.next, this.leave));
     this.firstSteps = new FirstSteps(room, visit.canvas);
   }
@@ -223,8 +223,11 @@ export class Distance {
 
   /** Turns the eye to the north on the shorter way. */
   turnNorth(): void {
-    const { heading } = this.play.eye.now;
+    const { eye } = this.play;
+    const { heading } = eye.now;
     if (heading === null) return;
+    // Whatever still runs on from the last drag ends here.
+    eye.turn(0);
     this.northward = new Spring(-signed(heading), TURNING);
     this.northward.aim(0);
   }

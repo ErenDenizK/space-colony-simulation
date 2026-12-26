@@ -70,6 +70,8 @@ export class Room {
 
   /** Lets time pass for everything in it. */
   advance(seconds: number): void {
+    // Where one pane takes the place of another, both move as one.
+    if (this.panes.some(({ isNew }) => isNew)) for (const pane of this.panes) pane.yield();
     for (const pane of this.panes) pane.advance(seconds);
     for (const fade of this.fades) fade.advance(seconds);
     advancePresses(seconds);
