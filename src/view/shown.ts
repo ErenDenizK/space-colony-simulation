@@ -1080,6 +1080,32 @@ export class ShownColony {
     return { eye: new Vector3(...eye), target: new Vector3(...target) };
   }
 
+  /**
+   * The homes as one sees them from the lookout: the direction, the middle, and how far they reach to
+   * both sides of it. All in meters and as an angle around y.
+   */
+  outlook(): { heading: number; x: number; z: number; half: number } | null {
+    const stand = this.lookout();
+    if (!stand) return null;
+    const { eye, target } = stand;
+    const heading = Math.atan2(target.x - eye.x, target.z - eye.z);
+    const homes = this.plan.placements.filter(
+      ({ kind, from = 0, until = Infinity }) =>
+        kind === 'house' && from <= this.day && this.day < until,
+    );
+    const across = homes.map(({ x, z }) => x * Math.cos(heading) - z * Math.sin(heading));
+    const ahead = homes.map(({ x, z }) => x * Math.sin(heading) + z * Math.cos(heading));
+    const middle = (all: number[]): number => (Math.min(...all) + Math.max(...all)) / 2;
+    if (homes.length === 0) return { heading, x: target.x, z: target.z, half: 0 };
+    const [a, b] = [middle(across), middle(ahead)];
+    return {
+      heading,
+      x: a * Math.cos(heading) + b * Math.sin(heading),
+      z: b * Math.cos(heading) - a * Math.sin(heading),
+      half: Math.max(...across) - a,
+    };
+  }
+
   /** Nobody sets another stone once all are gone, so the place is looked for only once. */
   private amongStones(heap: number): Stand | null {
     if (this.lastStand === undefined) {

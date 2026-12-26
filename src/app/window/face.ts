@@ -72,9 +72,9 @@ export class SmallWindow implements Face {
 
   /** Puts the eye in its place as soon as there is a town, and then lets the picture come up. */
   follow(): void {
-    const { run, worldReady, view, facts } = this.visit;
+    const { run, worldReady, view } = this.visit;
     if (this.stands || !run || !worldReady || view.slide !== 0) return;
-    const { x, z, size, heading, lean } = postOf(run.state, facts);
+    const { x, z, size, heading, lean } = postOf(view.outlook, innerWidth / innerHeight);
     view.camera.place(x, z, size, heading, lean);
     this.visit.changeHands();
     this.stands = true;

@@ -1,7 +1,15 @@
 /** Where the eye of the small window stands, like a camera on a tripod. */
 
-import type { ColonyState } from '../../core/colony/types.ts';
-import type { PlanetFacts } from '../../core/planet/physics.ts';
+/** The town as its lookout shows it. See `ColonyView.outlook`. */
+export interface Outlook {
+  /** Direction of the view, as an angle around y. */
+  heading: number;
+  /** Middle of the homes, in meters. */
+  x: number;
+  z: number;
+  /** How far the homes reach to each side of it, in meters. */
+  half: number;
+}
 
 /** A place for a free eye, as `ColonyCamera.place` takes it. */
 export interface Post {
@@ -16,8 +24,28 @@ export interface Post {
   lean: number;
 }
 
-export function postOf(state: ColonyState, facts: PlanetFacts): Post {
-  void state;
-  void facts;
-  return { x: 0, z: 0, size: 120, heading: 0, lean: 0 };
+/** Heights of the picture between which a post may lie, in meters. */
+const SIZES = { least: 70, most: 190 };
+/** Room around the homes, so that a town can grow in the picture. */
+const ROOM = 1.25;
+/**
+ * The eye stands high enough to see one street behind the other, and low enough for a strip of sky.
+ * From above, a town is a map, and there is neither weather nor distance.
+ */
+const LEAN = -25;
+
+/**
+ * The lookout of a town already faces the windows, the last light, and the sea if there is one. The
+ * post looks the same way from higher up and farther back.
+ */
+export function postOf(outlook: Outlook | null, aspect: number): Post {
+  const { heading, x, z, half } = outlook ?? { heading: Math.PI, x: 0, z: 0, half: 0 };
+  const size = (2 * half * ROOM) / Math.max(1, aspect);
+  return {
+    x,
+    z,
+    size: Math.min(SIZES.most, Math.max(SIZES.least, size)),
+    heading: ((180 - (heading * 180) / Math.PI) % 360) + 0,
+    lean: LEAN,
+  };
 }

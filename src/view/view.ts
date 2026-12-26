@@ -291,6 +291,11 @@ export class ColonyView {
     this.refresh();
   }
 
+  /** The town as one sees it from its lookout, or null without one. See `ShownColony.outlook`. */
+  get outlook(): ReturnType<ShownColony['outlook']> {
+    return this.colonies[0]?.outlook() ?? null;
+  }
+
   /**
    * For tools: puts things beside the town to look at them, and tells everything that moves how
    * many seconds have gone by. Follows with the next `setMoment`.
