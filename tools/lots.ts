@@ -3,12 +3,13 @@
  * pictures: any world, any year, any hour, any height, any direction, looking at something that is
  * there. Nobody chooses, so whatever is poor shows. Look at every picture, also at the poor ones.
  *
- *   node tools/lots.ts <folder> [lot=1] [count=24] [from=1] [width=640] [height=400] [eye=free]
+ *   node tools/lots.ts <folder> [lot=1] [worlds=8] [views=3] [from=1] [width=640] [height=400] [eye=free]
  *
- * The same lot gives the same views, before and after a change. `<folder>/lots.json` says what each
+ * The same lot gives the same views, before and after a change. Each world is looked at in some
+ * views of other years, hours, and places, because building a world takes long. `<folder>/lots.json` says what each
  * picture shows, `said.json` what the lab found there, and `sheet-*.jpg` puts each view beside a
  * frame of the same kind that the owner loves (see `tools/look/loved-frames.ts`). `from` goes on
- * with a round that broke off, `sheets=only` draws nothing anew, and `eye=film` keeps to the way
+ * with a round that broke off, at that world, `sheets=only` draws nothing anew, and `eye=film` keeps to the way
  * down that the page flies by itself.
  *
  * `<folder>/judge/` holds the same pictures and the loved frames, mixed and numbered, for somebody
@@ -53,7 +54,7 @@ const LEAN = { least: -25, most: 35 };
 const PER_SHEET = 8;
 
 const [folder, ...rest] = process.argv.slice(2);
-if (!folder) throw new Error('Usage: node tools/lots.ts <folder> [lot=1] [count=24]');
+if (!folder) throw new Error('Usage: node tools/lots.ts <folder> [lot=1] [worlds=8] [views=3]');
 const options = Object.fromEntries(rest.map((option) => option.split('='))) as Record<
   string,
   string
@@ -83,29 +84,33 @@ interface Job {
   shots: (LabShot & { name: string })[];
 }
 
-const all = Array.from({ length: number('count', 24) }, (_, i): Job => {
-  const random = new RandomStream('lots', lot, i);
-  const planet = random.chance(KNOWN)
-    ? PRESETS[random.integer(0, PRESETS.length - 1)]!.id
-    : `r${random.integer(1, 99999)}`;
-  const seed = random.integer(1, 999);
-  const year = random.integer(1, YEARS);
-  const clock = Math.round(random.uniform() * 1000) / 1000;
-  const eye =
-    options.eye === 'film'
-      ? FILM[random.weighted(FILM.map(({ share }) => share))]!.shot(random)
-      : freeEye(random);
+const all = Array.from({ length: number('worlds', 8) }, (_, i): Job => {
+  const world = new RandomStream('lots', lot, i);
+  const planet = world.chance(KNOWN)
+    ? PRESETS[world.integer(0, PRESETS.length - 1)]!.id
+    : `r${world.integer(1, 99999)}`;
+  const seed = world.integer(1, 999);
+  const shots = Array.from({ length: number('views', 3) }, (_, k) => {
+    const random = new RandomStream('views', lot, i, k);
+    return {
+      name: `${lot}-${String(i + 1).padStart(2, '0')}${'abcdefghij'[k] ?? k}`,
+      year: random.integer(1, YEARS),
+      clock: Math.round(random.uniform() * 1000) / 1000,
+      ...(options.eye === 'film'
+        ? FILM[random.weighted(FILM.map(({ share }) => share))]!.shot(random)
+        : freeEye(random)),
+    };
+  });
   return {
     load: {
       planet,
       seed,
-      // Later years would only cost time.
-      years: year + 1,
+      years: YEARS + 1,
       quality: 'medium',
       width: number('width', 640),
       height: number('height', 400),
     },
-    shots: [{ name: `${lot}-${String(i + 1).padStart(2, '0')}`, year, clock, ...eye }],
+    shots,
   };
 });
 
@@ -138,7 +143,7 @@ const said = JSON.parse(readFileSync(`${folder}/said.json`, 'utf8')) as Record<
   { star: number; found?: { size: number } }
 >;
 const drawn = all
-  .map(({ shots: [shot] }) => shot!)
+  .flatMap(({ shots }) => shots)
   .filter(({ name }) => existsSync(`${folder}/${name}.png`));
 const pairs = drawn.map(({ name, look }, i) => {
   const size = said[name]?.found?.size ?? look?.size ?? 300;
