@@ -1,0 +1,49 @@
+# 0069: A step that nobody sees
+
+- **Status:** proposed, measured without a picture. Eren judges it in the small window.
+- **Date:** 2026-12-26
+- **Belongs to:** scene 1 in [the five scenes](../scenes.md)
+
+## Context
+
+A colony that lives by the calendar takes a step every few hours, and the page gets a later state (decision 0063). The small window stays open for a whole day (decision 0064), so somebody looks at many of these steps. At every one, the picture threw away all that it knew. Everybody outside was gone in one picture and others stood elsewhere, 61 of 61 people over six steps. Lamps, doors, and rotors jumped. A new building stood there whole. A step also took five to eight seconds of work, during which the picture stood still.
+
+Three more faults broke the same promise between two steps. Strangers walked through each other for up to 39 seconds, because everybody keeps to the same line. Groups came to one point at a door. And people vanished behind a door that was still open, or a door snapped shut because a walk was dropped.
+
+## Decision
+
+**What goes on and what is read are two things.**
+
+- `ShownColony` lives as long as the picture of its colony. It holds all that somebody could see going on: walks, doors, how far a thing has risen, how bright a lamp is, who sits on the bench, who is followed.
+- `Reading` (`src/view/reading.ts`) holds all that follows from one state: where things stand, records, errands. A step replaces it as a whole.
+
+A field that somebody adds to `ShownColony` is remembered without another line of code. A field in `Reading` cannot be out of date. The other way would have been to go on making a new `ShownColony` and to copy a list of fields into it. A list is what somebody forgets, and the old `succeed` was such a list, with two entries.
+
+**Things have names.** A town that grows is laid out anew, and rows change. Whatever is remembered about a thing goes by its name (`names.ts`): its kind, the structure that it belongs to, or else the spot where it lies. A building site and the building that comes of it must have one name. So both have to carry the number of the structure, and neither may say that it began on another day (`from`), because that is part of the name.
+
+**What is new begins at nothing** and takes the time that it takes in the film. What is in the way of a new house, such as a rock, sinks away under its old name. A part that takes the place of another one is there at once, or a gap would show.
+
+**Nobody notices a long sleep either.** A page that slept for hours takes all steps at once. Buildings that came meanwhile rise in front of whoever comes back, because whatever lies within one step of the calendar counts as the same moment. The sun does not run after the hours. People are placed anew only after more than a hundred days.
+
+**The work comes in pieces.** The state is read before it is shown, with room for some pictures after each piece (`ColonyView.prepare`). As long as nobody builds, the town keeps its layout, and hardly any work is left.
+
+**People make room** (`crowd.ts`). Whoever comes toward somebody goes to the right, as both do. Whoever catches up waits behind. Where two ways cross, the one who comes from the right goes first. Nobody moves aside faster than they walk, so nobody glides. After seven seconds of waiting, people go on in any case. All of this needs the last picture, so it only happens where pictures follow each other within half a second. After a jump, people are on their lines.
+
+**A door is for one person at a time** (`doors.ts`). A lock holds one suit. Those who go together go in one after the other, and those who are out wait for the rest. Nobody comes out while others go in. A walk ends only once its door is shut. Behind doors that swing inward, people stand where the leaf does not reach.
+
+**A rover drives a loop at both ends of its track** (`rovers.ts`) and never turns on the spot. In the town it turns before the square, where people meet around the mast, and it follows whoever walks ahead of it at their pace.
+
+## Consequences
+
+- `test/view/calendar.test.ts` lives through ten steps and compares every number that the picture is told, by name, from one picture to the next. It fails for whatever jumps. If the picture begins to tell its town something new, the test says that it does not know it yet.
+- `WEARS` in `reading.ts` lists the fields of a structure that no layout asks for. A new field that changes at every step and is missing there makes each step slow, but never wrong.
+- A step in which nobody builds costs about 20 ms. One in which something was built still has two pieces that take 140 to 340 ms of processor time each: `planSettlement` and `waysOf`. The picture stands still for that long, twice, some pictures apart. To get below 50 ms, they would have to learn to stop halfway, or work beside the page.
+- A group needs up to half a minute at a door with a lock. That is true to a lock, and it makes streets a little emptier.
+- In homes of rammed earth built by the colony (`strata-born`), the leaf fills the lock, and whoever stands there is still in its way. Only another model of the lock can change that.
+- Traces of fire and cracks still appear at once at a step, as they do in the film. So does the tilt of a gravestone after a quake, by two degrees.
+- The lookout of a town that grows is chosen for the whole heap that it will stand on, so that it stays where it is. On TRAPPIST-1e, this moved it once by 45 meters.
+
+## Rejected
+
+- **Fading the old picture into the new one.** Two half people are worse than one jump, and it happens every 86 minutes.
+- **Finding ways around people in the net of ways.** The faults were half a meter wide. A small step to the side is what people do.
