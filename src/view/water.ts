@@ -41,8 +41,9 @@ const SURF_BEGINS = 4.5;
 /** Speed at which gusts push flakes of foam over the beach, in meters per second (invented). */
 const FLAKE_SPEED = 0.8;
 /**
- * The way of the flakes begins again after so many meters. The shader reads their pattern from noise
- * that repeats every 7, 0.8, and 0.23 m, and this is a whole number of times each of them.
+ * The way of the flakes begins again after so many meters. The shader cuts their pattern out
+ * of a block of noise that is 7, 0.8, and 0.23 m wide, and this is a whole number of times each of
+ * them. See `cutAround`.
  */
 export const FLAKE_WAY_METERS = 1288;
 

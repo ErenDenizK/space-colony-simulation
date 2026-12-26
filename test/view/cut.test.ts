@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutAt, cutThrough } from '../../src/view/shaders/cut.ts';
+import { cutAround, cutAt, cutThrough } from '../../src/view/shaders/cut.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 
 const SIZE = 64;
@@ -71,6 +71,27 @@ describe('a pattern cut out of the block of noise', () => {
 
   it('does not return where the plane rises and falls', () => {
     expect(returns(cutAt)).toBeLessThan(0.35);
+  });
+
+  it('begins again without a jump where a pattern that moves begins its way again', () => {
+    for (const around of [184, 1610, 5600]) {
+      for (const [x, y] of [
+        [0.3, 7.7],
+        [55.1, 102.9],
+        [150.4, 20.2],
+      ] as const)
+        for (const [right, down] of [
+          [around, 0],
+          [0, around],
+        ] as const) {
+          const from = cutAround(x, y, around);
+          cutAround(x + right, y + down, around).forEach((value, axis) => {
+            const widths = value - from[axis]!;
+            expect(Math.abs(widths - Math.round(widths))).toBeLessThan(1e-6);
+          });
+        }
+      expect(returns((x, y) => cutAround(x, y, around))).toBeLessThan(0.35);
+    }
   });
 
   it('does not return on the ground of a planet, wherever a town lies on it', () => {

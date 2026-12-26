@@ -46,6 +46,22 @@ export function cutThrough(x: number, y: number, z: number): Place {
   return sum(x, z, y + riseAt(LINE[0] * x + LINE[1] * y, z));
 }
 
+/**
+ * The first cut for a pattern that moves on, and begins its way again after so many widths, a whole
+ * number. Slant and waves turn a little, so that the picture there is the one at the start.
+ */
+export function cutAround(x: number, y: number, around: number): Place {
+  const whole = (value: number): number => Math.round(value * around) / around;
+  const wave = (value: number): number => whole(value / (2 * Math.PI)) * 2 * Math.PI;
+  const [a, b, c, d, e, f, g] = WAVES;
+  const rise =
+    RISE *
+    (Math.sin(wave(a) * x + b * Math.sin(wave(c) * y)) +
+      Math.sin(wave(d) * y + e * Math.sin(wave(f) * x + g)));
+  const on = (i: 0 | 1 | 2): number => x * whole(ALONG[i]) + y * whole(ASIDE[i]) + rise * ACROSS[i];
+  return [on(0), on(1), on(2)];
+}
+
 const number = (value: number): string => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 const vector = (values: readonly number[]): string =>
   `vec${values.length}(${values.map(number).join(', ')})`;
@@ -63,6 +79,13 @@ float riseAt(vec2 q) {
 }
 vec3 cutAt(vec2 q) {
   return q.x * ${vector(ALONG)} + q.y * ${vector(ASIDE)} + riseAt(q) * ${vector(ACROSS)};
+}
+vec3 cutAround(vec2 q, float around) {
+  vec4 waves = floor(vec4(${A}, ${C}, ${D}, ${F}) * around / 6.2831853 + 0.5) * 6.2831853 / around;
+  float rise = ${number(RISE)} * (sin(waves.x * q.x + ${B} * sin(waves.y * q.y)) + sin(waves.z * q.y + ${E} * sin(waves.w * q.x + ${G})));
+  vec3 along = floor(${vector(ALONG)} * around + 0.5) / around;
+  vec3 aside = floor(${vector(ASIDE)} * around + 0.5) / around;
+  return q.x * along + q.y * aside + rise * ${vector(ACROSS)};
 }
 vec3 cutThrough(vec3 q) {
   return q.x * ${vector(ALONG)} + q.z * ${vector(ASIDE)} + (q.y + riseAt(vec2(dot(q.xy, ${vector(LINE)}), q.z))) * ${vector(ACROSS)};

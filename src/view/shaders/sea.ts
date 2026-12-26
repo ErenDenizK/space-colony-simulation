@@ -770,11 +770,12 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   }
 
   // Foam that a storm beats out of the sea lies on the sand in flakes. Gusts push them on, inland.
+  // Their way begins again after FLAKE_WAY_METERS, a whole number of widths of each pattern.
   float stormy = smoothstep(0.012, 0.06, uCaps.y) * uCaps.z * smoothstep(0.6, 0.1, foot);
   if (stormy > 0.0 && place < 2.2) {
     vec2 blown = p.xz - uFoamDrift - uSeaWind * 0.5 * sin(HALF_TURN * 10.0 * uCaps.w + p.x * 0.13);
-    float heaps = noiseAt(cutAt(blown / 7.0), foot / 7.0).r;
-    float flakes = noiseAt(cutAt(blown / 0.8), foot / 0.8).b * 0.5 + noiseAt(cutAt(blown / 0.23), foot / 0.23).a * 0.5;
+    float heaps = noiseAt(cutAround(blown / 7.0, 184.0), foot / 7.0).r;
+    float flakes = noiseAt(cutAround(blown / 0.8, 1610.0), foot / 0.8).b * 0.5 + noiseAt(cutAround(blown / 0.23, 5600.0), foot / 0.23).a * 0.5;
     float covered = 0.62 * stormy * smoothstep(2.2, 0.9, place) * smoothstep(0.35, 0.7, heaps);
     shore.salt = max(shore.salt, 0.85 * smoothstep(0.98 - covered, 1.22 - covered, flakes) * step(0.02, covered));
   }
