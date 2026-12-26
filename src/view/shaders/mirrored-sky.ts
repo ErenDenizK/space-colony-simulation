@@ -116,7 +116,7 @@ void main() {
     vec3 dust = haze * uHazeAlbedo;
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (starlightAt(up, sine) * (gas * phaseGas + dust * phaseHaze)
-      + scatteredAt(up, sine) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
+      + scatteredAt(up, sine, 1.0) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
     if (cloudAt >= past && cloudAt < after) before = kept;
     vec3 sent = kept * source * (1.0 - exp(-lost * dt)) / lost;

@@ -19,7 +19,6 @@ uniform vec3 uPatch;
 uniform vec2 uBelts; // number, contrast
 uniform vec4 uDeckShade; // middle of the settlement's shade on the deck as seen from orbit, radius
 uniform vec4 uDroplet; // angle of the ring of a glory for red, green, and blue, and its strength
-uniform float uAirFoot; // width of a pixel of this picture at a distance of one meter
 uniform float uStarWidth; // half the width of the star, in radians
 uniform float uClearShare; // share of the haze that is left near the town
 uniform vec4 uTowers[3]; // where the tallest clouds around the town rise, from the planet's center, and how high

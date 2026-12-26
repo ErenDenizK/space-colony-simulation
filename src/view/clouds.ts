@@ -7,6 +7,7 @@
  */
 
 import type { PlanetParameters } from '../core/planet/parameters.ts';
+import { lightThrough } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Look } from './look.ts';
@@ -20,6 +21,53 @@ export interface CloudMap {
   data: Uint8Array<ArrayBuffer>;
   /** Turns the map around the planet's axis, in radians. */
   turn: number;
+}
+
+/** Up to this place in a cloud there is only a veil, and from there on it grows thick. */
+export const VEIL = { ends: 0.4, depth: 0.9 };
+/** How fast it grows from there. */
+export const SWELLS = 0.8;
+/** Drops throw most light nearly straight on, so only this share of their depth stops a beam. */
+export const BEAM = 0.28;
+/** Height of the star, as a sine, at which clouds send back what the simulation says. */
+const USUAL_SINE = 0.6;
+/** No cloud is thicker than this. Beyond it, more depth sends back hardly any more light. */
+const THICKEST = 400;
+
+/**
+ * Optical depth at a place within the clouds: 0 at their edge, 1 where they are thickest, evenly
+ * spread over all of them. `core` comes from `cloudCore`.
+ */
+export function cloudDepthAt(place: number, core: number): number {
+  const inside = clamp((place - VEIL.ends) / (1 - VEIL.ends), 0, 1);
+  return VEIL.depth * smoothstep(0, VEIL.ends, place) + core * Math.pow(inside, SWELLS);
+}
+
+/**
+ * How thick clouds have to be in their core so that all of them together send back as much light as
+ * the simulation counts for them. It knows one depth for the whole sky, but real clouds are thin at
+ * the edge and thick inside, and it takes more water in the core to make up for the edge.
+ */
+export function cloudCore({
+  coverage,
+  opticalDepth,
+}: Pick<Look['cloud'], 'coverage' | 'opticalDepth'>): number {
+  if (coverage <= 0) return 0;
+  const sentBack = (depth: number): number => 1 - lightThrough(0, depth, USUAL_SINE);
+  const wanted = sentBack(coverage * opticalDepth) / coverage;
+  const places = 48;
+  const mean = (core: number): number => {
+    let sum = 0;
+    for (let i = 0; i < places; i += 1) sum += sentBack(cloudDepthAt((i + 0.5) / places, core));
+    return sum / places;
+  };
+  let [low, high] = [0, THICKEST];
+  for (let i = 0; i < 24; i += 1) {
+    const middle = (low + high) / 2;
+    if (mean(middle) < wanted) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
 }
 
 interface Whirl {

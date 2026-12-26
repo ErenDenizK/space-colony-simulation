@@ -1,11 +1,12 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
 import { AIR_TABLES } from '../air.ts';
+import { BEAM, SWELLS, VEIL } from '../clouds.ts';
 
-/** Size of a table, and the first row that belongs to it. */
+/** Size of a table, and the first column and row that belong to it. */
 const place = (name: keyof typeof AIR_TABLES.places): string => {
-  const { width, height, row } = AIR_TABLES.places[name];
-  return `vec3(${width}.0, ${height}.0, ${row}.0)`;
+  const { width, height, row, column } = AIR_TABLES.places[name];
+  return `vec4(${width}.0, ${height}.0, ${column}.0, ${row}.0)`;
 };
 
 /** Four maps of what the star sees, each wider than the one before, in one picture. */
@@ -41,6 +42,8 @@ uniform vec3 uCloudColor;
 uniform float uShadeKept; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye
 uniform float uShadeBlurred; // 1 while the star flies over the sky, so that nobody could follow a shadow
 uniform float uCloudWorld;
+uniform float uCloudCore; // optical depth that the thickest clouds have more than their veils
+uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
@@ -49,6 +52,12 @@ uniform vec2 uVeil; // share of the sky under high clouds of ice, and their heig
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
+/**
+ * What open sea adds to the last number of its color, which is 1 for solid things, so that the pass
+ * that draws the air knows it. The image holds only 1024 steps from 1 to 2. Above 1.004, that number
+ * says how much of the light is a mirror image.
+ */
+const float SEA_MARK = 4.0 / 1024.0;
 
 /** A direction of the picture along the planet's own axes. */
 vec3 turned(vec3 q) {
@@ -57,9 +66,9 @@ vec3 turned(vec3 q) {
 const float LOWEST_SINE = -0.5;
 
 /** Reads one of the tables. Its texels never mix with those of its neighbors. */
-vec3 airTable(vec2 uv, vec3 table) {
+vec3 airTable(vec2 uv, vec4 table) {
   uv = clamp(uv, 0.0, 1.0) * (table.xy - 1.0) + 0.5;
-  return texture(uAirTables, (uv + vec2(0.0, table.z)) / vec2(${AIR_TABLES.width}.0, ${AIR_TABLES.height}.0)).rgb;
+  return texture(uAirTables, (uv + table.zw) / vec2(${AIR_TABLES.width}.0, ${AIR_TABLES.height}.0)).rgb;
 }
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
@@ -78,9 +87,14 @@ vec3 starlightAt(float height, float sine) {
   return airTable(uv, ${place('transmittance')}) * clear;
 }
 
-vec3 scatteredAt(float height, float sine) {
+/**
+ * Light that has been turned aside more than once, per unit of starlight. \`bright\` is how much of
+ * the surface below is land and not open sea, because a good part of this light has come from there.
+ */
+vec3 scatteredAt(float height, float sine, float bright) {
   vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(clamp(height / uAirTop, 0.0, 1.0)));
-  return airTable(uv, ${place('scatter')});
+  vec3 overLand = airTable(uv, ${place('scatter')});
+  return bright >= 1.0 ? overLand : mix(airTable(uv, ${place('scatterOverDark')}), overLand, bright);
 }
 
 /** Light of the whole sky on level ground, per unit of starlight. */
@@ -91,6 +105,14 @@ vec3 skyAt(float height, float sine) {
   );
   return airTable(uv, ${place('sky')});
 }
+
+/** Drops throw most light nearly straight on, so only this share of their depth stops a beam. */
+const float BEAM = ${BEAM};
+/** Optical depth at a place within the clouds. See \`cloudDepthAt\` in \`clouds.ts\`. */
+float cloudDepth(float place) {
+  return ${VEIL.depth} * smoothstep(0.0, ${VEIL.ends}, place) + uCloudCore * pow(clamp((place - ${VEIL.ends}) / (1.0 - ${VEIL.ends}), 0.0, 1.0), ${SWELLS});
+}
+
 
 float lobe(float g, float cosine) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
@@ -149,6 +171,12 @@ vec4 noiseLevel(vec3 at, float level) {
   return level >= NOISE_FLAT ? vec4(0.5) : textureLod(uNoise, at, max(level, 0.0));
 }
 
+/** Share of light that a cloud lets through: \`lightThrough\` of \`physics.ts\`, for a sky without haze. */
+float cloudThrough(float depth, float sine) {
+  float s = clamp(sine, 0.02, 1.0);
+  float d = 0.15 * depth;
+  return (2.0 / 3.0 + s + (2.0 / 3.0 - s) * exp(-min(d / s, 60.0))) / (4.0 / 3.0 + d);
+}
 /** What the map of the weather says about a place, from 0 to 1. */
 float cloudWeather(vec3 onSphere, float grain) {
   return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(grain / 400.0, 1.0))).r;
@@ -307,6 +335,14 @@ Weather weatherAt(vec3 p, float sine) {
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     float open = exp(-field.x * depth * 0.55 * uShadeKept);
+    if (uFar > 0.0) {
+      // From orbit, clouds show how deep they are. The map holds a smoothstep of their border, and
+      // read backward it gives the place within the cloud. See \`cloudBorder\`. Near its border a
+      // cloud is low as well, and the same number says how much of the layer it fills.
+      float border = 0.5 - sin(asin(clamp(1.0 - 2.0 * field.x, -1.0, 1.0)) / 3.0);
+      float deep = cloudDepth((border * 0.46 - 0.06) / uCloud.x);
+      open = mix(open, exp(-BEAM * deep * field.x / max(sine, 0.12) * uShadeKept), uFar);
+    }
     float veiled = 1.0;
     if (uVeil.x > 0.0) {
       float rise = (uVeil.y - height) / max(sine, 0.12);

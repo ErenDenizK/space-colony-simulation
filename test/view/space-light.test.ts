@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { Tone } from '../../src/app/frost/globe-tone.ts';
 import type { LabShot } from '../../src/app/lab.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { derivePlanet } from '../../src/core/planet/physics.ts';
-import { develop, encode, fromOrbit } from '../../src/view/develop.ts';
-import { createLook, type Rgb } from '../../src/view/look.ts';
+import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
+import { buildAirTables } from '../../src/view/air.ts';
+import { cloudCore, cloudDepthAt } from '../../src/view/clouds.ts';
+import { develop, encode, fromOrbit, weigh } from '../../src/view/develop.ts';
+import { brightestOf, exposureInSpace, starlightInSpace } from '../../src/view/exposure.ts';
+import { createLook, type Look, type Rgb } from '../../src/view/look.ts';
+import { CLOUDS } from '../../src/view/shaders/air.ts';
 import { DEVELOP_FRAGMENT } from '../../src/view/shaders/passes.ts';
 import {
   complaintsAbout,
@@ -22,24 +26,19 @@ const WORLDS = [
   ...Array.from({ length: 30 }, (_, i) => `r${i + 1}`),
 ];
 
-/**
- * The worlds that do not look like a photograph yet. This is a list of faults, not a goal: whoever
- * mends the light from space takes worlds out of it, and nothing may be added.
- */
-const WRONG_TODAY: Record<string, string[]> = {
-  maren: ['the sea is pale'],
-  'trappist-1e': ['no cloud is brighter than the land'],
-  r22: ['no cloud is brighter than the land'],
+const lookOf = (name: string): Look => {
+  const planet = planetNamed(name);
+  return createLook(planet, derivePlanet(planet.parameters));
 };
 
 describe('light from space', () => {
-  it('leaves sea darker than land and land darker than thick clouds, but for the known faults', () => {
+  it('leaves sea darker than land and land darker than thick clouds', () => {
     const wrong: Record<string, string[]> = {};
     for (const name of WORLDS) {
       const complaints = complaintsAbout(seenFromOrbit(planetNamed(name), HIGH_STAR));
       if (complaints.length > 0) wrong[name] = complaints;
     }
-    expect(wrong).toEqual(WRONG_TODAY);
+    expect(wrong).toEqual({});
   });
 
   it('has a surface or a deck of clouds to look at on every world', () => {
@@ -47,6 +46,83 @@ describe('light from space', () => {
       const { sea, land } = seenFromOrbit(planetNamed(id), HIGH_STAR);
       expect(sea ?? land, id).not.toBeNull();
     }
+  });
+});
+
+describe('the depth of the clouds', () => {
+  const sentBack = (depth: number): number => 1 - lightThrough(0, depth, 0.6);
+
+  it('grows from their edge to their core', () => {
+    const depths = Array.from({ length: 21 }, (_, i) => cloudDepthAt(i / 20, 17));
+    expect(depths[0]).toBe(0);
+    for (let i = 1; i < depths.length; i += 1) expect(depths[i]).toBeGreaterThan(depths[i - 1]!);
+  });
+
+  it('sends back what the simulation counts for the whole sky', () => {
+    for (const name of WORLDS) {
+      const { coverage, opticalDepth } = lookOf(name).cloud;
+      if (coverage <= 0.012) continue;
+      const core = cloudCore({ coverage, opticalDepth });
+      let sum = 0;
+      for (let i = 0; i < 400; i += 1) sum += sentBack(cloudDepthAt((i + 0.5) / 400, core)) / 400;
+      expect(coverage * sum, name).toBeCloseTo(sentBack(coverage * opticalDepth), 2);
+    }
+  });
+
+  it('is the same on the card', () => {
+    // Without haze, `lightThrough` is what `cloudThrough` in the shader works out.
+    const onCard = (depth: number, sine: number): number => {
+      const d = 0.15 * depth;
+      const s = 2 / 3;
+      return (s + sine + (s - sine) * Math.exp(-Math.min(d / sine, 60))) / (4 / 3 + d);
+    };
+    expect(CLOUDS).toContain(
+      '(2.0 / 3.0 + s + (2.0 / 3.0 - s) * exp(-min(d / s, 60.0))) / (4.0 / 3.0 + d)',
+    );
+    for (const depth of [0.3, 3, 17, 120])
+      for (const sine of [0.1, 0.6, 1])
+        expect(onCard(depth, sine)).toBeCloseTo(lightThrough(0, depth, sine), 6);
+  });
+});
+
+describe('the eye in orbit', () => {
+  it('opens for the brightest thing, and a little further for a dark world', () => {
+    const whites = WORLDS.map(lookOf)
+      .filter(({ star }) => star)
+      .map((look) => {
+        const brightest = brightestOf(look, false);
+        const light = weigh(...starlightInSpace(look)) * exposureInSpace(look, false);
+        return { brightest, white: light / Math.PI };
+      })
+      .sort((a, b) => a.brightest - b.brightest);
+    whites.forEach(({ brightest, white }, i) => {
+      expect(white).toBeGreaterThan(1);
+      expect(white).toBeLessThan(2.2);
+      // Darker worlds are shown brighter than they are, but they stay darker than bright ones.
+      if (i === 0) return;
+      expect(white).toBeLessThanOrEqual(whites[i - 1]!.white + 1e-9);
+      expect(white * brightest).toBeGreaterThanOrEqual(
+        whites[i - 1]!.white * whites[i - 1]!.brightest - 1e-9,
+      );
+    });
+  });
+
+  it('stays as it is where no star shines', () => {
+    expect(exposureInSpace(lookOf('starless'), false)).toBe(1);
+  });
+});
+
+describe('the air over a dark sea', () => {
+  it('gets less light than over land', () => {
+    const { scatter, scatterOverDark } = buildAirTables(lookOf('maren'));
+    let [land, dark] = [0, 0];
+    scatter.data.forEach((light, i) => {
+      if (i % 4 === 3) return;
+      land += light;
+      dark += scatterOverDark.data[i]!;
+      expect(scatterOverDark.data[i]!).toBeLessThanOrEqual(light + 1e-6);
+    });
+    expect(dark).toBeLessThan(0.8 * land);
   });
 });
 

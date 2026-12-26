@@ -19,8 +19,10 @@ export interface AirTable {
 export interface AirTables {
   /** Share of starlight left, by height (rows) and star angle (columns). */
   transmittance: AirTable;
-  /** Light from all directions after many bounces, per unit of starlight. */
+  /** Light from all directions after many bounces, per unit of starlight, over the planet's land. */
   scatter: AirTable;
+  /** The same over ground that sends nothing back, as the open sea nearly does. */
+  scatterOverDark: AirTable;
   /** Light from the whole sky on level ground, per unit of starlight. */
   sky: AirTable;
 }
@@ -161,23 +163,34 @@ interface Exchange {
   shares: readonly [Float32Array, Float32Array, Float32Array];
 }
 
+function noExchange(cells: number): Exchange {
+  const share = (): Float32Array => new Float32Array(cells * CELLS);
+  return { first: new Float32Array(cells * 3), shares: [share(), share(), share()] };
+}
+
 const CELLS = S_WIDTH * S_HEIGHT;
 const S_DIRECTIONS = 40;
 const S_STEPS = 16;
 
 /**
- * Walks the air once around every cell, and notes from where its light comes.
+ * Walks the air once around every cell, and notes from where its light comes: over the planet's
+ * land, and over ground that sends nothing back.
  *
  * `level` asks for the light on level ground instead, for the lowest row only.
  */
-function exchange(model: AirModel, transmittance: AirTable, level: boolean): Exchange {
+function exchange(
+  model: AirModel,
+  transmittance: AirTable,
+  level: boolean,
+): { overLand: Exchange; overDark: Exchange } {
   const { bottom, top } = model;
   const cells = level ? S_WIDTH : CELLS;
-  const first = new Float32Array(cells * 3);
-  const shares = [0, 1, 2].map(
-    () => new Float32Array(cells * CELLS),
-  ) as unknown as Exchange['shares'];
-  const ground = level ? undefined : exchange(model, transmittance, true);
+  const overLand = noExchange(cells);
+  // Level ground gets its light from above, so what it sends back does not count there.
+  const overDark = level ? overLand : noExchange(cells);
+  const all = level ? [overLand] : [overLand, overDark];
+  const { first, shares } = overLand;
+  const ground = level ? undefined : exchange(model, transmittance, true).overLand;
   const light: Triple = [0, 0, 0];
   const through: Triple = [1, 1, 1];
   const columnOf = (sine: number): number =>
@@ -222,12 +235,14 @@ function exchange(model: AirModel, transmittance: AirTable, level: boolean): Exc
           const kept = Math.exp(-model.lost[c]! * dt);
           const sent = turned(model, c) * (1 - kept) * through[c]! * weight;
           through[c]! *= kept;
-          first[cell * 3 + c]! += (sent * light[c]!) / (4 * Math.PI);
-          const share = shares[c]!;
-          share[from]! += sent * (1 - wx) * (1 - wy);
-          share[from + 1]! += sent * wx * (1 - wy);
-          share[from + S_WIDTH]! += sent * (1 - wx) * wy;
-          share[from + S_WIDTH + 1]! += sent * wx * wy;
+          for (const one of all) {
+            one.first[cell * 3 + c]! += (sent * light[c]!) / (4 * Math.PI);
+            const share = one.shares[c]!;
+            share[from]! += sent * (1 - wx) * (1 - wy);
+            share[from + 1]! += sent * wx * (1 - wy);
+            share[from + S_WIDTH]! += sent * (1 - wx) * wy;
+            share[from + S_WIDTH + 1]! += sent * wx * wy;
+          }
         }
       }
       if (!ground || landing < 0) continue;
@@ -247,7 +262,7 @@ function exchange(model: AirModel, transmittance: AirTable, level: boolean): Exc
       }
     }
   }
-  return { first, shares };
+  return { overLand, overDark };
 }
 
 /** Rounds after which even thick air has settled. Thin air needs three or four. */
@@ -264,8 +279,7 @@ const SETTLED = 0.003;
  * nothing changes. On Titan this agrees with a Monte Carlo of the same air to about a tenth in red
  * and green. The little blue that gets down there comes out up to a fifth too bright.
  */
-function scatterTable(model: AirModel, transmittance: AirTable): AirTable {
-  const { first, shares } = exchange(model, transmittance, false);
+function scatterTable({ first, shares }: Exchange): AirTable {
   const data = new Float32Array(CELLS * 4).fill(1);
   for (let c = 0; c < 3; c += 1) {
     const share = shares[c]!;
@@ -378,22 +392,29 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
   return { width: K_WIDTH, height: K_HEIGHT, data };
 }
 
-/** Where each table lies in the one texture that holds them all. Rows are counted from below. */
+/** Where each table lies in the one texture that holds them all. Rows are counted from below, and columns from the left. */
 export const AIR_TABLES = {
   width: T_WIDTH,
   height: T_HEIGHT + S_HEIGHT + K_HEIGHT,
   places: {
-    transmittance: { width: T_WIDTH, height: T_HEIGHT, row: 0 },
-    scatter: { width: S_WIDTH, height: S_HEIGHT, row: T_HEIGHT },
-    sky: { width: K_WIDTH, height: K_HEIGHT, row: T_HEIGHT + S_HEIGHT },
+    transmittance: { width: T_WIDTH, height: T_HEIGHT, row: 0, column: 0 },
+    scatter: { width: S_WIDTH, height: S_HEIGHT, row: T_HEIGHT, column: 0 },
+    scatterOverDark: { width: S_WIDTH, height: S_HEIGHT, row: T_HEIGHT, column: S_WIDTH },
+    sky: { width: K_WIDTH, height: K_HEIGHT, row: T_HEIGHT + S_HEIGHT, column: 0 },
   },
 } as const;
 
 export function buildAirTables(look: Look): AirTables {
   const model = new AirModel(look);
   const transmittance = transmittanceTable(model);
-  const scatter = scatterTable(model, transmittance);
-  return { transmittance, scatter, sky: skyTable(model, transmittance, scatter) };
+  const { overLand, overDark } = exchange(model, transmittance, false);
+  const scatter = scatterTable(overLand);
+  return {
+    transmittance,
+    scatter,
+    scatterOverDark: scatterTable(overDark),
+    sky: skyTable(model, transmittance, scatter),
+  };
 }
 
 /** Starlight and skylight at the settlement, for choosing an exposure. */

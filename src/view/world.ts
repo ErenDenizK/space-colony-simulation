@@ -6,6 +6,7 @@ import { frontAtSea } from './afloat.ts';
 import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
+import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
@@ -46,6 +47,8 @@ export interface WorldData {
   adapted: Rgb;
   /** The same for an eye in orbit, which sees the star without any air. */
   adaptedInSpace: Rgb;
+  /** How far that eye opens. See `exposure.ts`. */
+  exposureInSpace: number;
   frame: SiteFrame;
   mesh: TerrainMeshData;
   /** Volcanoes from which lava runs. */
@@ -105,6 +108,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     air,
     adapted: adaptedTo(look, air),
     adaptedInSpace: look.star ? adaptedBy(look.star.color, ADAPTATION) : [1, 1, 1],
+    exposureInSpace: exposureInSpace(look, tidallyLocked),
     frame,
     mesh: sea
       ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
@@ -146,12 +150,6 @@ function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
   };
 }
 
-/**
- * Share of a lamp's color that an eye stops seeing after some minutes. A real eye forgets about
- * two thirds of it. The picture forgets far less: what the star sends is the first thing that its
- * light has to tell.
- */
-const ADAPTATION = 0.24;
 /** Sine of the height at which a star gives the light that people there call white. */
 const WHITE_SINE = 0.5;
 
@@ -169,12 +167,6 @@ function adaptedTo(look: Look, tables: AirTables): Rgb {
   const forAir = lerp(forHaze, 0.24, look.smog);
   const lamp = adaptedBy(color, ADAPTATION);
   return adaptedBy(air, forAir).map((g, i) => g * lamp[i]!) as unknown as Rgb;
-}
-
-/** Gains of an eye that has got used to a share of some light's color. */
-function adaptedBy(white: Rgb, share: number): Rgb {
-  const mean = 0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2];
-  return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share)) as unknown as Rgb;
 }
 
 /** How far the water in front of a town goes on, on average, in meters of the picture. */

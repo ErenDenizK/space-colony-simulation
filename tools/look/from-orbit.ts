@@ -7,16 +7,17 @@
  * light there has to change it here too. `tools/pixels.ts` tells whether both still agree.
  */
 
-import { lerp, smoothstep } from '../../src/core/math.ts';
+import { clamp, lerp, smoothstep } from '../../src/core/math.ts';
 import { deriveFooting } from '../../src/core/planet/footing.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { settle } from '../../src/core/planet/neighbors.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
-import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { exposureOf, starlightOf } from '../../src/app/frost/globe-tone.ts';
 import { buildAirTables, lightAtSite, LOWEST_SINE, type AirTable } from '../../src/view/air.ts';
+import { BEAM, cloudCore, cloudDepthAt } from '../../src/view/clouds.ts';
 import { develop, fromOrbit } from '../../src/view/develop.ts';
+import { exposureInSpace, openSeaShare, starlightInSpace } from '../../src/view/exposure.ts';
 import { createLook, type Look, type Rgb } from '../../src/view/look.ts';
 
 /** Places within a cloud, from 0 at its edge to 1 in the thickest one, evenly spread. */
@@ -54,6 +55,10 @@ const LEAST_SNOW = 0.3;
 const LEAST_KEPT = 0.6;
 /** Share of the light that still water mirrors straight up. */
 const MIRRORED = 0.021;
+/** Mean of the small lumps that eat into the border of a cloud. */
+const DETAIL = 0.5;
+/** Share of the layer that clouds fill, for which `Stage.breathe` spreads their depth. */
+const LAYER_FILLED = 0.62;
 
 const each = (value: (channel: 0 | 1 | 2) => number): Rgb => [value(0), value(1), value(2)];
 const mix = (a: Rgb, b: Rgb, share: number): Rgb => each((c) => lerp(a[c], b[c], share));
@@ -104,12 +109,15 @@ class Column {
   private readonly star: Rgb;
   /** How wet the open ground is, from 0 to 1. */
   private readonly wet: number;
+  /** How thick the clouds are in their core. */
+  private readonly core: number;
 
   constructor(planet: Planet, look: Look, sine: number) {
     this.look = look;
     this.sine = sine;
     this.tables = buildAirTables(look);
-    this.star = starlightOf(look);
+    this.star = starlightInSpace(look);
+    this.core = cloudCore(look.cloud);
     this.wet = deriveFooting(planet.parameters, derivePlanet(planet.parameters)).wet;
   }
 
@@ -185,17 +193,15 @@ class Column {
     const high = 0.22 + 0.78 * smoothstep((1 - cloud.coverage) * 0.8, 1, rank);
     const tall = lerp(low, high, over);
     const base = 0.08 * over;
-    const detail = lerp(0.5, 0.62, 0.72);
-    /** Share of the full density at a height within the layer. */
-    const density = (h: number): number => {
+    /** How far a height within the layer lies inside of the cloud, and its share of the full density. */
+    const insideAt = (h: number): number => {
       const sides = [border, (h - base) / 0.16, (tall - h) / (tall * lerp(0.55, 0.3, over))];
       const least = Math.min(...sides.map((side) => 0.5 + (side - 0.5) * 1.45));
-      return smoothstep(0, 1, (least * 1.2 - (1 - detail) * 0.42 - 0.02) / 0.73);
+      return clamp((least * 1.2 - (1 - DETAIL) * 0.42 - 0.02) / 0.73, 0, 1);
     };
-    const cosine = -sine;
-    const phase = lerp(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
-    const soft = lerp(lobe(0.3, cosine), 1 / (4 * Math.PI), 0.5);
+    const density = (h: number): number => smoothstep(0, 1, insideAt(h));
     const slopes = lerp(1, 0.66 + 0.42 * smoothstep(0.2, 0.95, tall), over);
+    const falls = 0.5 * (sine + Math.sqrt(sine * sine + 0.06));
     const layer = cloud.top - cloud.base;
     const steps = 40;
     const light: [number, number, number] = [0, 0, 0];
@@ -203,22 +209,29 @@ class Column {
     let at = 0;
     for (let i = 0; i < steps; i += 1) {
       const h = 1 - (i + 0.5) / steps;
-      const stays = Math.exp((-density(h) * cloud.opticalDepth) / steps);
+      const deep = cloudDepthAt(lerp(place, insideAt(h), 0.4), this.core);
+      const stays = Math.exp((-density(h) * BEAM * deep) / (LAYER_FILLED * steps));
       if (stays >= 1) continue;
       let shade = 0;
       for (const k of [1, 2, 3]) {
         const up = h + 0.28 * k * sine;
         if (up <= 1) shade += density(up);
       }
-      shade *= cloud.opticalDepth * 0.28;
+      shade *= (cloud.opticalDepth / LAYER_FILLED) * 0.28;
       const height = cloud.base + h * layer;
       const direct = this.direct(height);
       const sky = this.sky(height);
-      const once = phase * Math.exp(-shade) + soft * 1.9 * Math.exp(-0.22 * shade);
+      const hides = Math.max(1 - Math.exp(-BEAM * deep), 1e-4);
+      const ofStar =
+        falls *
+        (1 - lightThrough(0, deep, falls)) *
+        slopes *
+        (0.5 + 0.5 * Math.exp(-0.35 * shade)) *
+        1.15;
+      const ofSky = 1 - lightThrough(0, deep, 0.6);
       for (const c of [0, 1, 2] as const) {
-        const around = (sky[c] / Math.PI) * (0.45 + 0.75 * h) * 0.55;
-        light[c] +=
-          cloud.color[c] * this.star[c] * (direct[c] * slopes * once + around) * (1 - stays) * kept;
+        const sent = (direct[c] * ofStar + sky[c] * ofSky) / (Math.PI * hides);
+        light[c] += cloud.color[c] * this.star[c] * sent * (1 - stays) * kept;
       }
       at += height * kept * (1 - stays);
       kept *= stays;
@@ -226,8 +239,11 @@ class Column {
     return { height: kept < 1 ? at / (1 - kept) : cloud.base, light, kept };
   }
 
-  /** The light that leaves the air straight up, with one cloud on the way or none. */
-  through(ground: Rgb, cloud: Layer | null): Rgb {
+  /**
+   * The light that leaves the air straight up, with one cloud on the way or none. `bright` is how
+   * much of the surface below is not open sea. See `scatteredAt`.
+   */
+  through(ground: Rgb, cloud: Layer | null, bright: number): Rgb {
     const { gas, haze, airTop } = this.look;
     const { sine, star } = this;
     const cosine = -sine;
@@ -249,7 +265,12 @@ class Column {
         passed = true;
       }
       const direct = this.direct(height);
-      const many = read(this.tables.scatter, this.column, Math.sqrt(height / airTop));
+      const up = Math.sqrt(height / airTop);
+      const many = mix(
+        read(this.tables.scatterOverDark, this.column, up),
+        read(this.tables.scatter, this.column, up),
+        bright,
+      );
       const thin = Math.exp(-height / gas.scaleHeight);
       const low = Math.exp(-height / haze.scaleHeight);
       for (const c of [0, 1, 2] as const) {
@@ -274,11 +295,11 @@ class Column {
 /** Colors straight below an eye in orbit, with the star at a height that is given as a sine. */
 export function seenFromOrbit(planet: Planet, sine: number): FromOrbit {
   const look = createLook(planet, derivePlanet(planet.parameters));
-  const exposure = exposureOf(look, sine);
+  const exposure = exposureInSpace(look, planet.parameters.tidallyLocked);
   const development = fromOrbit(look.star?.color ?? null);
   const column = new Column(planet, look, sine);
-  const seen = (ground: Rgb, cloud: Layer | null = null): Seen => {
-    const arrives = column.through(ground, cloud);
+  const seen = (ground: Rgb, bright: number, cloud: Layer | null = null): Seen => {
+    const arrives = column.through(ground, cloud, bright);
     const light = each((c) => arrives[c] * exposure);
     return { light, codes: develop(light, development) };
   };
@@ -286,15 +307,16 @@ export function seenFromOrbit(planet: Planet, sine: number): FromOrbit {
   const hasLand = !look.landless && sea.coverage < ONLY_SEA;
   const land = column.land();
   const below = sea.kind === 'none' ? land : mix(land, column.sea(), sea.coverage);
+  const bright = 1 - openSeaShare(look);
   const clouds = CLOUD_PLACES.map((place) => column.cloud(place));
   const areClouds = cloud.coverage > LEAST_COVER && clouds.at(-1)!.kept < LEAST_KEPT;
   return {
     sine,
     exposure,
-    sea: sea.kind === 'none' ? null : seen(column.sea()),
-    land: hasLand ? seen(land) : null,
-    snow: hasLand && Math.max(...climate.snow) > LEAST_SNOW ? seen(column.snow()) : null,
-    clouds: areClouds ? clouds.map((layer) => seen(below, layer)) : null,
+    sea: sea.kind === 'none' ? null : seen(column.sea(), 0),
+    land: hasLand ? seen(land, 1) : null,
+    snow: hasLand && Math.max(...climate.snow) > LEAST_SNOW ? seen(column.snow(), 1) : null,
+    clouds: areClouds ? clouds.map((layer) => seen(below, bright, layer)) : null,
   };
 }
 

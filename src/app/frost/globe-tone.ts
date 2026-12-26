@@ -1,12 +1,10 @@
 /**
  * Turns light into the colors of a screen, for a very small planet.
  *
- * These are the exposure from orbit (a copy of `Stage.adapt`) and the curve of the large picture
- * (`develop.ts`), so that a planet has the same colors in both. Powers and exponentials are looked
- * up, because a picture asks for thousands of them.
+ * This is the curve of the large picture (`develop.ts`), so that a planet has the same colors in
+ * both. Powers and exponentials are looked up, because a picture asks for thousands of them.
  */
 
-import { lerp, smoothstep } from '../../core/math.ts';
 import {
   bleachAt,
   CONTRAST_COLORS,
@@ -18,47 +16,13 @@ import {
   singleAt,
   weigh,
 } from '../../view/develop.ts';
-import type { Look, Rgb } from '../../view/look.ts';
+import type { Look } from '../../view/look.ts';
 
-/** Share of a lamp's color that an eye stops seeing. */
-const ADAPTATION = 0.24;
 const COLORFULNESS = 1 + (ORBIT_CONTRAST - 1) * CONTRAST_COLORS;
 
 /** Entries of the tables, and the brightest light that they know. */
 const SIZE = 1024;
 const BRIGHTEST = 16;
-
-const luminance = (c: Rgb): number => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
-
-const each = (value: (channel: 0 | 1 | 2) => number): Rgb => [value(0), value(1), value(2)];
-
-/** Light of the star as an eye in orbit sees it, which has got used to a part of its color. */
-export function starlightOf({ star }: Look): Rgb {
-  if (!star) return [0, 0, 0];
-  const mean = luminance(star.color);
-  return each(
-    (c) =>
-      star.irradiance * star.color[c] * Math.pow(mean / Math.max(star.color[c], 1e-6), ADAPTATION),
-  );
-}
-
-/**
- * How far an eye in orbit opens for the lit side of a planet. `sine` is the height of the star over
- * the settlement. The large picture closes the eye further while the star climbs.
- */
-export function exposureOf(
-  { star, cloudWorld, cloud, ground, surfaceBar }: Look,
-  sine: number,
-): number {
-  if (!star) return 1;
-  const pale = 0.16 + (cloudWorld ? 0.32 : 0.5) * luminance(ground.plain) + 0.1 * ground.frost;
-  const deck = cloudWorld ? 0 : smoothstep(0.35, 0.8, cloud.coverage);
-  return (
-    lerp(4, 6, smoothstep(0, 0.05, surfaceBar)) /
-    Math.pow(star.irradiance * (0.35 + lerp(pale, 0.78, deck)), 0.85) /
-    (1 + 0.8 * (cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
-  );
-}
 
 export class Tone {
   /** By how much each channel is raised or lowered at a brightness: contrast, and the tint of shade. */
