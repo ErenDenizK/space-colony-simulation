@@ -34,6 +34,8 @@ const STANDING = 0.885;
 const FEET_APART = 0.105;
 /** A leg is never quite straight in a suit. */
 const LONGEST_LEG = (SIZE.thigh + SIZE.shin) * 0.985;
+/** Seconds of a stride with the weight that people come from. */
+const USUAL_STRIDE = 1;
 /** Slower than this, in shares of the usual speed, somebody stands. */
 const STANDS_BELOW = 0.04;
 /** How far a foot may be from where it should stand, in meters and radians. */
@@ -214,7 +216,9 @@ export class Walker {
     const isSettled =
       !isWalking && SIDES.every((side) => this.feet[side].isDown && this.missOf(side, now) <= 1);
     // Slow people take shorter and fewer steps. Whoever turns on the spot takes quick, small ones.
-    const least = isSettled ? 0 : 0.75 + 0.9 * Math.min(1, Math.abs(this.turning) / 2);
+    // Where little weight makes a stride long, these take no longer than anywhere else.
+    const small = Math.max(1, strideSeconds / USUAL_STRIDE);
+    const least = isSettled ? 0 : small * (0.75 + 0.9 * Math.min(1, Math.abs(this.turning) / 2));
     const quick = Math.max(isWalking ? this.pace ** 0.45 : 0, least);
     const wide = quick > 0 ? Math.min(1.2, this.pace / quick) : 0;
     if (!isNew) this.share = wrapped(this.share + (quick * passed) / strideSeconds);
