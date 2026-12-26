@@ -197,4 +197,19 @@ describe('programs for the graphics card', () => {
     ]);
     expect(sum(declared(preprocessed(hidden, {}), 'uniform'))).toBe(8);
   });
+
+  it('ask for nothing that nobody sets', () => {
+    // A uniform without a value is 0, and the picture is only a little plain.
+    const folder = new URL('../../src/view/', import.meta.url);
+    const code = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.includes('shaders'))
+      .map((file) => readFileSync(new URL(file, folder), 'utf8'))
+      .join('\n');
+    const words = new Set(code.match(/\bu[A-Z]\w*/g));
+    const asked = [...PROGRAMS].flatMap(([, source]) =>
+      [...source.matchAll(/^\s*uniform\b.*?(u[A-Z]\w*)(?:\[\w+\])?;/gm)].map(([, one]) => one!),
+    );
+    expect(asked.length).toBeGreaterThan(100);
+    expect([...new Set(asked)].filter((name) => !words.has(name))).toEqual([]);
+  });
 });
