@@ -97,6 +97,8 @@ Each step ends with one pair of pictures, before and after. After each step, dra
 
 **Cheap, at any time:** lamps without the X. Let `FINISH_FRAGMENT` leave a lone bright spot alone. These are a few lines, and they touch every picture with lamps, so look at the night frames as well.
 
+**First gate, after step 3.** Three strangers judge the picture as [below](#how-it-is-judged) before anybody spends time on steps 5 to 8. Steps 1 to 3 should take away the flatness, which is the largest part. If a stranger cannot tell the new picture from E, the design is wrong, and it comes back to the lead.
+
 If the picture passes after step 6, still do 7 and 8. Copies and an empty town are what one sees on the second look.
 
 **Only then the hill (A to C) and the street (D).** Let the hill look at the homes that stand on that day, moving slowly as they grow. Without a sea, let it prefer an evening star 45° aside instead of 26°, and move the racks and greenhouses to one side. Give its soil the fine layer of the ground. With a sea, keep today's rule, because `shore-bench` comes from it. The town stays 250 m away, so try a narrower lens. This moves the opening view of every world without a sea, so Eren sees it first.
