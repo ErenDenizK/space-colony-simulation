@@ -90,7 +90,8 @@ async function openBrowser(): Promise<Browser> {
 
 /** Checks out an older commit beside this one, and measures the same views there. */
 async function measureOlder(commit: string): Promise<Map<string, Measured>> {
-  const folder = `${here}/node_modules/.cache/measure/${commit}`;
+  // Node runs no TypeScript from below a folder named node_modules.
+  const folder = `${here}/output/measure/${commit}`;
   if (!existsSync(folder)) {
     mkdirSync(resolve(folder, '..'), { recursive: true });
     execFileSync('git', ['worktree', 'add', '--detach', folder, commit], { cwd: here });

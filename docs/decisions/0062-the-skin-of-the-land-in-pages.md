@@ -31,3 +31,18 @@ On an M1 Pro, the ground took half of each picture of Mars from the hill, and th
 - A page takes 235 KB of the card's memory: 180 MB for the 768 of medium quality, 90 MB for the 384 of low, 240 MB for the 1024 of high.
 - Two futures side by side lie on one ground with two skins, so the ground is worked out for each pixel there, as before.
 - Every tool can draw both ways: `land: 'pages'` in a file for `tools/shoot.ts`, and `npm run measure -- --pages`.
+
+## Measured
+
+On an M1 Pro at 2160x1350, medium quality, Mars, milliseconds of a whole picture:
+
+| View           | Pages | Pixels |
+| -------------- | ----- | ------ |
+| from the hill  | 61.6  | 70.2   |
+| halfway        | 51.4  | 72.7   |
+| beside a house | 79.1  | 86.8   |
+| from orbit     | 68.5  | 61.5   |
+
+The ground's own share fell from 35.1 to 12.9 ms on the hill and from 38.5 to 14.6 halfway. But every picture became about 10 ms dearer, even one without ground, objects, or pixels. About 4 of these were the processor: it looked for the pages in view again for every picture, although nothing had moved. That is repaired and not measured again.
+
+The other 5 to 6 ms are not explained. A count of all calls to the card, on Mars from the hill with nothing moving, is the same with pages and without them, but for five more textures that are bound: no page is drawn, nothing is uploaded, cleared, or made smaller. Two guesses are left. The card may have waited for the processor and lowered its clock, or the 180 MB of pages may cost something by themselves. A new measurement tells the first one apart, and one with low quality, which has half as many pages, the second. Until then, pages stay behind the switch.
