@@ -72,6 +72,8 @@ const LAMP_REACH = 80;
 const KEPT_MAPS = 2;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
+/** How wide one of them is five meters from the lamp. Meshes that are off by 14 mm are enough. */
+const LAMP_TEXEL = 0.0205;
 /** The ground may sink so far before its shadows are drawn anew, in meters. */
 const SUNK = 0.2;
 /** Pictures without another change after which they are drawn anew in any case. */
@@ -1151,7 +1153,7 @@ export class Town {
         LAMP_MAP,
         isKept ? [] : [null],
         changes?.hasRested ?? false,
-        (part, which) => this.chooseCasters(part, 0, 0.02, which),
+        (part, which) => this.chooseCasters(part, 0, LAMP_TEXEL, which),
       );
     };
     look(1, this.own.uLampMatrix, 128, LAMP_REACH);
