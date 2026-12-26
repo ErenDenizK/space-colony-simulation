@@ -370,6 +370,8 @@ export const describeHome: HomeModule['describeHome'] = (built) => {
     at: moved(stand.at),
     heading: stand.heading * side,
   }));
+  const { at, ...wayIn } = entrance.way;
+  const ahead = plan.doorSpace(0, 0, 1).sub(plan.doorSpace(0, 0, 0));
   return {
     lamps: [
       ...inRoom.map((at) => ({ at: moved(at), room: 0 })),
@@ -395,6 +397,11 @@ export const describeHome: HomeModule['describeHome'] = (built) => {
     },
     skip: [FAR_WALL.only],
     far: { from: 0.05, only: [FAR_WALL.only], without: [FAR_WALL.without] },
-    door: moved(entrance.step),
+    door: {
+      ...wayIn,
+      motion: 'door',
+      at: moved(at),
+      heading: Math.atan2(ahead.x * side, ahead.z),
+    },
   };
 };

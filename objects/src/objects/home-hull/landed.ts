@@ -261,5 +261,5 @@ const entranceLamps = (form: LandedForm): HomeDescription['lamps'] => [
 const common = (form: LandedForm): Pick<HomeDescription, 'rooms' | 'shining' | 'door'> => ({
   rooms: { room: 0, snug: 1, lock: 2, porch: 3 },
   shining: { shade: 0, skin: 0, glow: 3 },
-  door: pointOf(form.wayUp.add(form.shift)),
+  ...(form.doorway && { door: form.doorway }),
 });

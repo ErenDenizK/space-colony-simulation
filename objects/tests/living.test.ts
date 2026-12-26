@@ -1,8 +1,8 @@
 import type { BufferAttribute, BufferGeometry, Mesh, SkinnedMesh } from 'three';
 import { Color, MeshStandardMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { solve } from '../../buildings/resident/body';
-import { definition } from '../../buildings/resident/index';
+import { solve } from '../src/objects/resident/body';
+import { definition } from '../src/objects/resident/index';
 import {
   ballOf,
   BONE_COUNT,

@@ -14,6 +14,7 @@ import {
 } from 'three';
 import type { Lamp, ObjectDefinition } from '../../contract';
 import { HOME_PARAMETERS, type HomeModule, type Point } from '../../homes/description';
+import { mirrorDoorway } from '../../homes/doorway';
 import { PartBin, smoothstep } from '../../kit/shapes';
 import type { SurfaceKit } from '../../kit/surfaces';
 import { addBornHouse, describeBorn } from './born';
@@ -335,6 +336,6 @@ export const describeHome: HomeModule['describeHome'] = (built, values) => {
       at: over(stand.at),
       heading: -stand.heading,
     })),
-    door: over(told.door),
+    ...(told.door && { door: mirrorDoorway(told.door) }),
   };
 };

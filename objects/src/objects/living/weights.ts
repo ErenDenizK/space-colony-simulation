@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
-import { type Body, SIDES, signOf } from '../../../../buildings/resident/body';
-import { type Section, stack } from '../../../../buildings/resident/cloth';
+import { type Body, SIDES, signOf } from '../resident/body';
+import { type Section, stack } from '../resident/cloth';
 import {
   ballOf,
   boneIndex,

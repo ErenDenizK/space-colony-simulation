@@ -6,6 +6,7 @@ import { contactMesh } from '../../kit/soft-parts';
 import { addBeds } from './beds';
 import { Blanket } from './blanket';
 import { addCrate, doorLamp } from './crate';
+import { hangDoors } from './door';
 import { addFlanks, createFilmMaterial, FilmBin, type FilmLook } from './film';
 import { Hull } from './form';
 import { addFrame } from './frame';
@@ -167,14 +168,14 @@ export const definition: ObjectDefinition = {
       ),
       // It carries the name of the lamps, because it shines when they do.
       cloth.mesh('glow', surfaces, { dust: dust * 0.6, strength: lit * 2.8 * nightness }),
-      parts.mesh('glass', surfaces.createGlass(), false),
       contact,
       film.mesh('inner', createFilmMaterial(surfaces, 'inner', look)),
       film.mesh('outer', createFilmMaterial(surfaces, 'outer', look)),
     );
     if (footing !== 'deck') root.add(parts.mesh('ground', surfaces.ground));
 
-    return { root, lamps: createLamps(hull, lit) };
+    const motions = hangDoors(root, parts, hull, { surfaces, nightness, lit });
+    return { root, lamps: createLamps(hull, lit), motions };
   },
 };
 

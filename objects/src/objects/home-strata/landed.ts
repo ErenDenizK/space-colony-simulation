@@ -1,5 +1,6 @@
 import { type BufferGeometry, Color, Vector2, Vector3 } from 'three';
 import type { HomeDescription, Point } from '../../homes/description';
+import { clearOfLeaf, intoLock } from '../../homes/doorway';
 import { grabRail, lampStrip, steps } from '../../kit/hard-fittings';
 import { clampedWindow, doorHole, type DoorOptions, pressureDoor } from '../../kit/hard-openings';
 import { crateShell } from '../../kit/hard-shell';
@@ -32,6 +33,7 @@ import { addKeeping } from './winch';
 /** The crate that is now the porch: it stands through the wall, and the bank leans on it. */
 const CRATE = { width: 2.02, depth: 1.9, ahead: 0.5, recess: 0.56 };
 const WALL_PLATE = 0.12;
+const LEAF_WIDTH = 0.98;
 
 /** Where the crate stands: the middle of its front lip, at the height of its floor. */
 function crateFront(form: LandedForm): Vector3 {
@@ -177,7 +179,7 @@ function addPorch(parts: PartBin, form: LandedForm): { door: HungDoor; lockLamp:
   const { width, depth, recess } = CRATE;
   const height = crateHeight(form.about);
   const middle = front.clone().add(from(0, height / 2 - WALL_PLATE, -depth / 2));
-  const leaf = { width: 0.98, height: height - 0.6 };
+  const leaf = { width: LEAF_WIDTH, height: height - 0.6 };
   const leafMiddle = front.y + 0.07 + leaf.height / 2;
   crateShell(parts, {
     at: { position: middle },
@@ -255,7 +257,7 @@ function addPorch(parts: PartBin, form: LandedForm): { door: HungDoor; lockLamp:
     door: {
       leaf: hung,
       hinge: from(front.x - leaf.width / 2 - 0.012, 0, front.z - recess + 0.087),
-      angle: -1.5,
+      angle: -1.72,
     },
     lockLamp: addLock(parts, from(front.x, front.y, front.z - recess - 0.16), height - 0.3),
   };
@@ -538,6 +540,14 @@ export function describeLanded(
     stands: cabin.stands.map(({ at: [x, z], ...rest }) => ({ at: at(x, 0, z), ...rest })),
     rooms: { room: 0, den: 1, porch: 2, lock: 3 },
     shining: { lantern: 0, doorLamp: 2, port: 3 },
-    door: [front.x, 0, front.z + 1.1],
+    door: {
+      motion: 'door',
+      at: [front.x, front.y, front.z - CRATE.recess],
+      heading: 0,
+      floorMeters: CRATE.recess,
+      // Past the last step, and past the leaf, which swings toward whoever comes.
+      outMeters: Math.max(CRATE.recess + 0.32, clearOfLeaf(LEAF_WIDTH)) + 0.15,
+      inMeters: intoLock(1.37),
+    },
   };
 }

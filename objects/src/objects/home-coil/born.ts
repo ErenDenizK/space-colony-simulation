@@ -11,6 +11,7 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
+import { clearOfLeaf, intoLock } from '../../homes/doorway';
 import { halvesAt } from './form';
 import type { Entrance, Well } from './landed';
 import { addBedding, addNook, carry } from './places';
@@ -282,7 +283,13 @@ function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
     lamp: lampAt.clone().add(new Vector3(0, -0.02, 0)),
     target: space(0, -middle, 0.9),
     hall: hall(-wide * 0.25, door.height * 0.32, -0.45),
-    step: space(0, -middle, plan.form.weight === 2 ? RAMP.length - 0.2 : 0.9),
+    way: {
+      at: space(0, door.floor - middle, 0),
+      floorMeters: 0.34,
+      outMeters: plan.form.weight === 2 ? RAMP.length : 0.9,
+      // The leaf swings in, so one goes on until it has room to close.
+      inMeters: intoLock(0.16 + hallDeep, clearOfLeaf(door.width)),
+    },
     nooks: [],
     // Its pins stand in the ring, in the plane of the staves.
     leaf: { hinge: space(-door.width / 2 + 0.01, 0, -0.115), angle: 1.5 },

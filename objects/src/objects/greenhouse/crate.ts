@@ -1,18 +1,12 @@
 import { type BufferGeometry, ExtrudeGeometry, Shape, Vector2, Vector3 } from 'three';
 import type { Footing } from '../../contract';
-import {
-  crateShell,
-  doorHole,
-  grabRail,
-  lampStrip,
-  pressureDoor,
-  type Space,
-} from '../../kit/hard-parts';
+import { crateShell, doorHole, grabRail, lampStrip, type Space } from '../../kit/hard-parts';
 import { Bench, toSpace } from '../../kit/hard-space';
 import { PALETTE, shade } from '../../kit/palette';
 import { type PartBin, place, rod, softBox, turned } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { beam } from './beam';
+import { addDoor } from './door';
 import { CRATE_DEPTH_METERS, type Hull } from './form';
 
 /** The crate looks along the greenhouse, so that its door stands in line with the walkway. */
@@ -174,12 +168,7 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
     softBox([WIDTH - WALL * 2 - 0.08, 0.05, DOOR.set], [0, FLOOR_METERS - 0.025, wall / 2], 0.01),
     PALETTE.fitting,
   );
-  pressureDoor(parts, {
-    ...bench.inside({ position: [0, DOOR_MIDDLE, wall] }),
-    portAt: FLOOR_METERS + 1.5 - DOOR_MIDDLE,
-    detail: 0.25,
-    gauge: false,
-  });
+  addDoor(parts, hull);
   for (const side of [-1, 1])
     grabRail(parts, {
       ...bench.inside({ position: [side * (DOOR.width / 2 + 0.25), 1.47, wall] }),

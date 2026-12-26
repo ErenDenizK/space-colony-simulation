@@ -8,7 +8,7 @@ import { addCourt } from './court';
 import type { BornForm, Colors, Form } from './form';
 import { createDune } from './land';
 import { addSmallWindow, smallGlass } from './niches';
-import { addPorchDoor, type HungDoor } from './porch';
+import { addPorchDoor, bornDoorway, type HungDoor } from './porch';
 import { addRoundWindow } from './reveals';
 import { addRoof } from './roof';
 
@@ -90,8 +90,6 @@ export function describeBorn(
   const at = (x: number, y: number, z: number): Point => [glass.x + x, floor + y, glass.z + z];
   const names = new Set<string>();
   built.root.traverse((child) => names.add(child.name));
-  const { at: foot, out } = wall.station(form.door.s);
-  const path = foot.addScaledVector(out, 2.6);
   return {
     lamps: [
       { at: lanternOf(form).toArray(), room: 0 },
@@ -122,6 +120,6 @@ export function describeBorn(
     stands: cave.stands.map(({ at: [x, z], ...rest }) => ({ at: at(x, 0, z), ...rest })),
     rooms: { room: 0, den: 1, porch: 2, lock: 3 },
     shining: { lantern: 0, port: 3, doorLamp: 2, ...(names.has('ice') && { ice: 0 }) },
-    door: [path.x, 0, path.z],
+    door: bornDoorway(form),
   };
 }
