@@ -254,7 +254,7 @@ vec3 cloudSides(Spot spot, float grain) {
   float large = spot.large;
   // Thick clouds tower and thin ones stay low, which gives a deck its hills.
   float over = smoothstep(0.4, 0.8, uCloud.x);
-  float tall = clamp(field.y + (large - 0.5) * 0.5 * over * mix(1.0, mix(0.16, 1.0, uFar), highAbove()), 0.12, 1.0);
+  float tall = clamp(field.y + (large - 0.5) * 0.5 * over * mix(1.0, mix(0.16, 0.45, uFar), highAbove()), 0.12, 1.0);
   float base = 0.16 * (1.0 - large) * over;
   float small = noiseLevel((spot.from + uDrift * 1.3) / 1050.0, log2(grainAt(spot.from, grain) / 8.0)).g;
   float detail = large * 0.5 + small * 0.5;
@@ -360,14 +360,21 @@ float cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
     float sine = dot(up, uStarDirection);
     vec3 side = uStarDirection - up * sine;
     float leaning = length(side);
-    if (leaning > 0.02 && sine > -0.2) {
+    // Beyond the edge of the day, the star still reaches the tops of the clouds for a while.
+    float dusk = -sqrt(2.0 * uCloud.w / uRadius);
+    float lit = smoothstep(dusk, dusk + 0.12, sine);
+    if (leaning > 0.02 && lit > 0.0) {
       side /= leaning;
       float e = mix(170.0, 900.0, high);
       float rise = (deckTop(q + side * e, high) - deckTop(q - side * e, high)) / (2.0 * e);
       float wide = (deckTop(q + side * e * 3.2, high) - deckTop(q - side * e * 3.2, high)) / (6.4 * e);
       float tall = mix(1000.0, 3400.0, high);
       float tilt = -(rise * 0.6 + wide) * tall;
-      slopes = mix(1.0, clamp(1.0 + tilt * leaning / max(sine, 0.25), 0.34, 1.6), max(high, over));
+      float near = clamp(1.0 + tilt * leaning / max(sine, 0.25), 0.34, 1.6);
+      // Cut off like that, half of a cloud would be one even gray from orbit, with an edge along
+      // which it begins.
+      float x = tilt * leaning / max(sine, 0.6);
+      slopes = mix(1.0, mix(near, exp(0.75 * x / (1.0 + abs(x))), uFar), max(high, over) * lit);
     }
     // The low parts of a deck lie deeper in the air and in the shade of the rest.
     slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high)), over);
@@ -462,7 +469,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         float border = ((at.x * 0.73 + 0.18) / 1.2 - 0.5) / 1.45 + 0.5;
         place = max(place, gone * (border * 0.46 - 0.06) / uCloud.x);
       }
-      deep = cloudDepth(mix(clamp(place, 0.0, 1.0), clamp(inside, 0.0, 1.0), 0.4));
+      // However thick a cloud is, it begins with a veil, or it would end like torn paper.
+      deep = cloudDepth(min(mix(clamp(place, 0.0, 1.0), clamp(inside, 0.0, 1.0), 0.4), 1.6 * inside));
       thick *= mix(1.0, BEAM * deep / whole, uFar);
     }
     if (thick <= 1e-5) continue;
@@ -473,7 +481,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     vec3 up = p / r;
     // At a flat angle they lie closer together than pixels do.
     float flat_ = max(abs(dot(ray, up)), 0.04);
-    float torn = textureLod(uNoise, (p + uDrift * 1.3) / 690.0, log2(max(t / (2900.0 * flat_), 1.0))).b;
+    vec4 tatters = textureLod(uNoise, (p + uDrift * 1.3) / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
+    // Lumps with creases between them suit a cloud right before the eye. From orbit, the creases
+    // would run together to a net of cracks.
+    float torn = mix(tatters.b, mix(0.5, tatters.a, 0.6), uFar);
     // From afar and near the horizon nothing is left of them. The eye sees the side of the cloud there,
     // so larger lumps take their place. They tear its rim and give it a lit side.
     float distant = smoothstep(4000.0, 14000.0, t);
@@ -519,7 +530,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float falls = 0.5 * (sine + sqrt(sine * sine + 0.06));
       float hides = max(1.0 - exp(-BEAM * deep), 1e-4);
       vec3 sent = direct * falls * (1.0 - cloudThrough(deep, falls)) / (PI * hides)
-        * slopes * (0.75 + 0.5 * torn) * (0.5 + 0.5 * exp(-0.35 * shade)) * 1.15;
+        * slopes * (0.75 + 0.5 * torn) * (0.65 + 0.35 * exp(-0.35 * shade)) * 1.1;
       lit = mix(lit, sent, uFar);
       around = mix(around, sky * (1.0 - cloudThrough(deep, 0.6)) / hides + uNight * (0.5 + 0.7 * h) * 0.55, uFar);
     }

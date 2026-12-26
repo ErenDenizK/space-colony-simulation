@@ -209,7 +209,8 @@ class Column {
     let at = 0;
     for (let i = 0; i < steps; i += 1) {
       const h = 1 - (i + 0.5) / steps;
-      const deep = cloudDepthAt(lerp(place, insideAt(h), 0.4), this.core);
+      const inside = insideAt(h);
+      const deep = cloudDepthAt(Math.min(lerp(place, inside, 0.4), 1.6 * inside), this.core);
       const stays = Math.exp((-density(h) * BEAM * deep) / (LAYER_FILLED * steps));
       if (stays >= 1) continue;
       let shade = 0;
@@ -226,8 +227,8 @@ class Column {
         falls *
         (1 - lightThrough(0, deep, falls)) *
         slopes *
-        (0.5 + 0.5 * Math.exp(-0.35 * shade)) *
-        1.15;
+        (0.65 + 0.35 * Math.exp(-0.35 * shade)) *
+        1.1;
       const ofSky = 1 - lightThrough(0, deep, 0.6);
       for (const c of [0, 1, 2] as const) {
         const sent = (direct[c] * ofStar + sky[c] * ofSky) / (Math.PI * hides);
