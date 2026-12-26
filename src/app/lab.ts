@@ -315,6 +315,7 @@ export const lab = {
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
       textures,
+      ...(view.stage.pageCount && { pages: view.stage.pageCount }),
     };
   },
   /**

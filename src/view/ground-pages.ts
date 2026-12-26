@@ -86,6 +86,8 @@ export class GroundPages {
   isPatient = false;
   /** Pages in each picture. */
   most = 10;
+  /** Pages drawn since the start. */
+  drawn = 0;
   private readonly renderer: WebGLRenderer;
   private readonly shared: Record<string, IUniform>;
   private readonly book: PageBook;
@@ -196,6 +198,11 @@ export class GroundPages {
     this.shades.clear();
   }
 
+  /** How many pages there are now. */
+  get kept(): number {
+    return this.book.pages.size;
+  }
+
   /** The graphics card has lost everything, or the whole ground has changed. */
   forget(): void {
     this.forgetPages();
@@ -233,6 +240,7 @@ export class GroundPages {
       this.isPatient ? Infinity : this.most,
       (page) => this.isWorn(page, shade),
     );
+    this.drawn += pages.length;
     for (let i = 0; i < pages.length; i += SKETCHES)
       this.draw(pages.slice(i, i + SKETCHES), shade, skin);
     this.shared.uPageBias!.value = this.book.bias;

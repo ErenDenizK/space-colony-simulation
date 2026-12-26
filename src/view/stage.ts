@@ -1231,6 +1231,11 @@ export class Stage {
     this.layPages(this.world);
   }
 
+  /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
+  get pageCount(): { kept: number; drawn: number } | null {
+    return this.pages && { kept: this.pages.kept, drawn: this.pages.drawn };
+  }
+
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
     if (!this.pages || !isKeepable(world)) return;

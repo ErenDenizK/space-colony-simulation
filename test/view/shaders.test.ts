@@ -105,7 +105,8 @@ function variants(source: string): Defines[] {
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
   // Whoever reads pages is never drawn into one.
-  if (asks('PAGE') && !source.includes('uPageTable')) shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
+  if (asks('PAGE') && !source.includes('uPageTable'))
+    shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))
