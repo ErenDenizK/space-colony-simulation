@@ -32,6 +32,7 @@ import {
 } from 'three';
 import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import { lookedAt } from './ground-map.ts';
 import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
 import { FLOOR_FRAGMENT, FLOOR_VERTEX, PRINT_FRAGMENT, PRINT_VERTEX } from './shaders/floor.ts';
@@ -159,10 +160,15 @@ export class Floor {
     if (height > SEEN_FROM) return;
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
+    const looked = lookedAt(eye, target, height);
     HALVES.forEach((half, layer) => {
       const tile = this.tiles[layer]!;
-      // The lower edge of a picture shows ground about three times as far away as the eye is high.
-      const far = Math.min(Math.max(half * 0.55, height * 3.2), half * 0.55 + height * 2.6);
+      // The lower edge of a picture shows ground about three times as far away as the eye is high,
+      // unless it looks down.
+      const far = Math.min(
+        Math.max(half * 0.55, Math.min(height * 3.2, looked)),
+        half * 0.55 + height * 2.6,
+      );
       const x = eye.x + (ahead.x / level) * far;
       const z = eye.z + (ahead.z / level) * far;
       if (!this.stale && tile.z > 0 && Math.hypot(tile.x - x, tile.y - z) < half * 0.22) return;
