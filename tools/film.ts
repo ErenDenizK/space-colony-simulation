@@ -136,9 +136,17 @@ function passStep({ ms, wish }: { ms: number; wish: Wish }): {
   (window as never as { filmMs: number }).filmMs += ms;
   driven.dirty = true;
   const own = view as { render?: unknown };
-  if (wish === 'pass') own.render = () => undefined;
+  const render = view.render.bind(view);
+  let isDrawn = false;
+  own.render = (...given: Parameters<typeof render>): void => {
+    if (wish === 'pass') return;
+    isDrawn = true;
+    render(...given);
+  };
   driven.frame(performance.now());
-  if (wish === 'pass') delete own.render;
+  delete own.render;
+  // Without a film, the page draws fewer pictures and leaves some out. They would be black.
+  if (wish === 'keep' && !isDrawn) view.render(innerWidth / innerHeight);
   if (wish === 'keep')
     for (let i = 0; view.stage.isUnfinished && i < 60; i += 1)
       view.render(innerWidth / innerHeight, undefined, true);
