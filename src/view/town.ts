@@ -461,6 +461,7 @@ export class Town {
       if (p.kind !== 'boulder' && p.kind !== 'spoil-heap' && p.kind !== 'stone')
         this.town = Math.max(this.town, away);
     });
+    this.areas.setTown(this.town);
     this.layWays(paths);
     this.walksStale = true;
     this.copiesStale = true;

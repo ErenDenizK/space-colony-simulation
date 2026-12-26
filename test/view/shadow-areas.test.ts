@@ -39,11 +39,11 @@ describe('areas of the shadow maps', () => {
   it('keep a texel about as large as a pixel for pictures of 10 m to 3 km', () => {
     for (let size = 10; size < 3000; size *= 1.3) {
       const maps = areas();
-      expect(rest(maps, hand(200, -150, size))).toBeLessThanOrEqual(4);
+      expect(rest(maps, hand(9000, -150, size))).toBeLessThanOrEqual(4);
       const [finest, second] = maps.all;
       const texelsPerPixel = (2 * finest!.half) / 2048 / (size / 1080);
       expect(texelsPerPixel).toBeLessThan(1.9);
-      expect(finest!.half).toBeGreaterThan(0.65 * size);
+      expect(finest!.half).toBeGreaterThan(0.43 * size);
       expect(second!.half).toBeGreaterThanOrEqual(4 * finest!.half);
     }
   });
@@ -59,6 +59,18 @@ describe('areas of the shadow maps', () => {
     }
     // A thousand pictures.
     expect(drawn).toBeLessThan(90);
+  });
+
+  it('spend the finest map on the town where all of it is a small part of the picture', () => {
+    const maps = areas();
+    maps.setTown(200);
+    rest(maps, hand(100, 50, 1500));
+    expect(maps.all[0]!.half).toBe(260);
+    expect(maps.all[0]!.center.length()).toBe(0);
+    expect(maps.all[1]!.half).toBeGreaterThan(1.5 * 1500);
+    // Far from the town, it goes along with the eye again.
+    rest(maps, hand(5000, 50, 1500));
+    expect(maps.all[0]!.center.x).toBe(5000);
   });
 
   it('do not flicker while the picture grows and shrinks a little', () => {

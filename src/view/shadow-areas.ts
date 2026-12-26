@@ -3,7 +3,9 @@
  *
  * The film ends at one window, so its finest map stays there and the others around the town. A free
  * eye may look at any place, in a picture of any size. For it, the first two maps lie around what it
- * looks at and grow with the picture, so that a texel stays about as large as a pixel.
+ * looks at and grow with the picture, so that a texel stays about as large as a pixel. Once the whole
+ * town is a small part of the picture, the finest map covers just the town, because the shadows of
+ * houses would be the first to go.
  */
 
 import { Vector3 } from 'three';
@@ -15,10 +17,15 @@ export const SHADOW_HALVES = [15, 120, 700, 6500] as const;
 const GROWING = 2;
 /** The least half of the finest map. There a shadow is as soft as a star with a disk makes it. */
 const FINEST = 7.5;
-/** Half the width of the finest map reaches over at least this share of the picture's height. */
-const SHARE = 0.75;
+/**
+ * Half the width of the finest map reaches over at least this share of the picture's height. The
+ * second map is not much coarser in larger pictures, so there a smaller part has to be the finest.
+ */
+const SHARE = { close: 0.75, wide: 0.5, from: 80 };
 /** How much wider the second map is, unless that of the film is wider still. */
 const WIDER = 4;
+/** Room around the town in a map that covers all of it. The outer part of a map fades out. */
+const AROUND_TOWN = 1.3;
 /** How far a map may be too small or too large before it changes, so that no zoom flickers. */
 const PATIENCE = 1.15;
 /** The middle of a map may lie so far from what it should cover, as shares of its half. */
@@ -36,8 +43,9 @@ export interface ShadowArea {
 
 /** Half the width of the finest map for a picture of some height, both in meters. */
 function finestHalf(size: number, now: number): number {
-  const least = Math.max(SHARE * size, FINEST);
-  if (now >= least / PATIENCE && now <= 2 * least * PATIENCE) return Math.max(now, FINEST);
+  const share = Math.max(SHARE.wide * size, SHARE.close * Math.min(size, SHARE.from));
+  const least = Math.max(share, FINEST);
+  if (now >= least / PATIENCE && now <= 2 * least * PATIENCE) return now;
   return FINEST * 2 ** Math.ceil(Math.log2(least / FINEST) - 1e-6);
 }
 
@@ -51,8 +59,18 @@ export class ShadowAreas {
   /** The window that the film ends at, or the middle of the town. */
   private readonly window = new Vector3();
 
+  /** Half the width that a map needs to cover the whole town, in meters. */
+  private town: number = SHADOW_HALVES[1];
+  /** What `finestHalf` said last. */
+  private finest = FINEST;
+
   setWindow(at: Vector3): void {
     this.window.copy(at);
+  }
+
+  /** `reach` is how far the farthest building stands from the middle, in meters. */
+  setTown(reach: number): void {
+    this.town = Math.max(SHADOW_HALVES[1], reach * AROUND_TOWN);
   }
 
   /** What a map should cover now, or null if it may stay as it is. */
@@ -68,7 +86,12 @@ export class ShadowAreas {
     const { focus, size } = hand;
     if (size > TOO_HIGH) return null;
     let wide: number = SHADOW_HALVES[i]!;
-    const finest = finestHalf(size, this.all[0]!.half);
+    const finest = finestHalf(size, this.finest);
+    this.finest = finest;
+    if (i === 0 && finest > this.town && focus.length() < 2 * size)
+      return half === this.town && center.length() < 0.01
+        ? null
+        : { center: new Vector3(), half: this.town, isHeld: true };
     const second = Math.max(finest * WIDER, SHADOW_HALVES[1]);
     if (i < GROWING) wide = i === 0 ? finest : second;
     // Inside one that is finer and wider, nobody would see it.
