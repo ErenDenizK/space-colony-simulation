@@ -128,12 +128,23 @@ const loss =
     return / died\b/.test(worst.text) ? alone(worst) : told(past, worst);
   };
 
+/** A number that was worth a note. By now it is another one, so it is told with its year. */
+const milestone: Reason = (past, day) => {
+  const about = /people live here now/;
+  const event = past.last('milestone', day, 3 * YEAR, ({ text }) => about.test(text));
+  if (!event) return null;
+  return told(past, event).replace(
+    about,
+    `people lived here in year ${Math.floor(event.day / YEAR)}`,
+  );
+};
+
 /** How the colony grew: by a ship, or by children until there was something to celebrate. */
 const growth: Reason = (past, day, facts) => {
   const landed = past.arrivals.within(day, YEAR);
   return landed > past.births.within(day, YEAR)
     ? news('ship-arrived', YEAR, /newcomer|people/)(past, day, facts)
-    : news('milestone', 3 * YEAR, /people live here now/)(past, day, facts);
+    : milestone(past, day, facts);
 };
 
 const people: Reason = (past, day, facts) => {
