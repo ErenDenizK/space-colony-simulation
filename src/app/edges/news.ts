@@ -110,6 +110,13 @@ export class News {
     this.pane.measure();
   }
 
+  /** What the story answers at the end. */
+  private get storyWords(): string {
+    const { other, run } = this.visit;
+    if (other) return 'What came of it';
+    return run?.report.outcome === 'alive' ? 'The story' : 'Why';
+  }
+
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
     const { visit } = this;
     if (failure || !beat) return make('p', { class: 'moment', text: failure });
@@ -132,11 +139,7 @@ export class News {
       make(
         'div',
         { class: 'deeds' },
-        key({
-          words: visit.run?.report.outcome === 'alive' ? 'The story' : 'Why',
-          name: 'How it came to this',
-          act: () => this.toggleStory(),
-        }),
+        key({ words: this.storyWords, name: 'How it came to this', act: () => this.toggleStory() }),
         offer('other luck', 'Other luck'),
         offer('new planet', 'New planet'),
       ),

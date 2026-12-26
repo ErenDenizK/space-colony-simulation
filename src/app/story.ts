@@ -81,6 +81,19 @@ export function inNumbers(report: Report): [string, string][] {
   return rows;
 }
 
+/**
+ * Writes when something happened. The number of the year stands by itself, so that a face can put
+ * the years into a column of their own and leave the words around them out.
+ */
+function writeWhen(place: HTMLElement, year: number | null, rest = ''): void {
+  const aside = (text: string): HTMLElement => make('span', { class: 'aside', text });
+  place.replaceChildren(
+    ...(year === null ? [] : [aside('Year '), make('span', { class: 'number', text: `${year}` })]),
+    ...(year !== null && rest ? [aside(', ')] : []),
+    ...(rest ? [make('span', { class: 'rest', text: rest })] : []),
+  );
+}
+
 export class Story {
   readonly node = make('div', { class: 'story' });
   private readonly report = make('section', { class: 'report', attributes: { inert: '' } });
@@ -159,7 +172,10 @@ export class Story {
       {},
       make('h2', { text: report.headline }),
       earlier && make('p', { class: 'why', text: `Before the change: ${earlier.headline}` }),
-      ...summarize(report).map((text) => make('p', { text })),
+      ...summarize(report).map((text) =>
+        // The steps below say the same, so a face may leave it out.
+        make('p', { text, ...(text === report.why && chain.length > 1 ? { class: 'trail' } : {}) }),
+      ),
       chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
       chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
@@ -195,6 +211,7 @@ export class Story {
   }
 
   private offer(life: Life): HTMLElement {
+    const share = (day: number): string => (day / this.state!.clock.day).toFixed(3);
     return make(
       'li',
       {},
@@ -203,6 +220,11 @@ export class Story {
         { attributes: { type: 'button' }, on: { click: () => this.follow(life) } },
         make('span', { class: 'who', text: life.name }),
         make('span', { class: 'why', text: `${life.hook[0]!.toUpperCase()}${life.hook.slice(1)}` }),
+        // A face can draw here which part of the whole time this life takes up.
+        make('span', {
+          class: 'lived',
+          attributes: { style: `--from: ${share(life.from)}; --until: ${share(life.until)}` },
+        }),
       ),
     );
   }
@@ -225,13 +247,14 @@ export class Story {
 
   /** The way back to the root. A long one keeps its middle folded until someone asks. */
   private steps(chain: readonly CauseStep[]): HTMLElement[] {
-    const items = chain.map((step) =>
-      make(
+    const items = chain.map((step, i) => {
+      const isSameYear = i > 0 && yearOf(step.day) === yearOf(chain[i - 1]!.day);
+      return make(
         'li',
-        {},
+        isSameYear ? { class: 'same-year' } : {},
         step.event === null ? make('span', { text: step.text }) : this.link(step.day, step.text),
-      ),
-    );
+      );
+    });
     if (items.length <= LONG_CHAIN) return items;
     const middle = items.slice(4, -3);
     const more = make('li');
@@ -254,10 +277,13 @@ export class Story {
   }
 
   private link(day: number, text: string): HTMLElement {
+    const when = make('span', { class: 'when' });
+    writeWhen(when, yearOf(day));
+    when.append(make('span', { class: 'aside', text: '. ' }));
     return make(
       'button',
       { class: 'link', attributes: { type: 'button' }, on: { click: () => this.jump(day) } },
-      make('span', { class: 'when', text: `Year ${yearOf(day)}. ` }),
+      when,
       text,
     );
   }
@@ -338,18 +364,15 @@ export class Story {
     for (const { year } of visible) perYear.set(year, (perYear.get(year) ?? 0) + 1);
     let above = -1;
     for (const entry of visible) {
-      const label = this.nodes.get(entry)?.querySelector('.when');
+      const label = this.nodes.get(entry)?.querySelector<HTMLElement>('.when');
       if (!label) continue;
       const crowded = perYear.get(entry.year)! >= CROWDED;
       const first = monthOf(entry.events[0]!.day);
       const last = monthOf(entry.events.at(-1)!.day);
-      const month = first === last ? `onth ${first}` : `onths ${first} to ${last}`;
-      label.textContent =
-        entry.year !== above
-          ? `Year ${entry.year}${crowded ? `, m${month}` : ''}`
-          : crowded
-            ? `M${month}`
-            : '';
+      const month = first === last ? `month ${first}` : `months ${first} to ${last}`;
+      const isNamed = entry.year !== above;
+      const rest = !crowded ? '' : isNamed ? month : `M${month.slice(1)}`;
+      writeWhen(label, isNamed ? entry.year : null, rest);
       above = entry.year;
     }
   }
@@ -369,6 +392,8 @@ export class Story {
 
   private moment(beat: Beat, fresh: boolean): HTMLElement {
     const { ask } = this;
+    const when = make('p', { class: 'when' });
+    writeWhen(when, yearOf(beat.day), beat.future);
     const event = beat.event === null || beat.future ? undefined : this.state!.log[beat.event];
     const question = event && questionAbout(this.state!, event);
     return make(
@@ -377,10 +402,7 @@ export class Story {
       make(
         'div',
         {},
-        make('p', {
-          class: 'when',
-          text: `Year ${yearOf(beat.day)}${beat.future ? `, ${beat.future}` : ''}`,
-        }),
+        when,
         make(
           'p',
           { class: 'what' },

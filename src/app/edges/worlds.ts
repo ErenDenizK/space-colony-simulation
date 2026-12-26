@@ -34,6 +34,9 @@ const AWAY = 9;
 const ANSWER: Feel = { seconds: 0.26, damping: 0.8 };
 const BIRTH: Feel = { seconds: 0.62, damping: 0.62 };
 
+/** Seconds for which a new world shows itself before it flies up to its corner. */
+const SHOWN = 0.36;
+
 const UNKNOWN = {
   name: 'A world that nobody has seen',
   line: 'Imagined anew each time.',
@@ -74,6 +77,8 @@ export class WorldRow {
   private pointer: number | null = null;
   private said: Place | null = null;
   private flight: Flight | null = null;
+  /** Seconds that a new world still shows itself. */
+  private showsNew = 0;
 
   /** `rises` lets the worlds rise out of their glass and speak. A row in a list keeps still. */
   constructor(room: Room, visit: Visit, rises: boolean) {
@@ -144,6 +149,8 @@ export class WorldRow {
     imaginedPlace.born.aim(1);
     // It comes up large, and settles into the row once it has shown itself.
     imaginedPlace.raised.jump(1);
+    this.showsNew = SHOWN;
+    this.draw(imaginedPlace);
   }
 
   /** Sends a copy of a world to the corner in which the shown planet stands. */
@@ -151,7 +158,7 @@ export class WorldRow {
     const goal = document.querySelector<HTMLElement>('.world-key .globe');
     if (!goal || this.visit.view.calm || !(place.picture instanceof HTMLCanvasElement)) return;
     this.flight?.end();
-    this.flight = new Flight(place.picture, goal, place === this.imaginedPlace ? 0.34 : 0);
+    this.flight = new Flight(place.picture, goal, this.showsNew);
   }
 
   /** Marks the world that is shown. */
@@ -163,6 +170,7 @@ export class WorldRow {
       this.beImagined(base);
       this.imaginedPlace.born.jump(1);
       this.imaginedPlace.raised.jump(0);
+      this.showsNew = 0;
       this.draw(this.imaginedPlace);
     }
     for (const { key: own, planet } of this.places)
@@ -175,6 +183,7 @@ export class WorldRow {
     const isThere = this.node.isConnected && !this.node.inert;
     const pointer = isThere ? this.pointer : null;
     let nearest: Place | null = null;
+    this.showsNew = Math.max(0, this.showsNew - seconds);
     for (const place of this.places) {
       if (place.key.hidden) continue;
       const away =
@@ -182,8 +191,7 @@ export class WorldRow {
           ? Infinity
           : Math.abs(pointer - place.key.offsetLeft - place.key.offsetWidth / 2) / PITCH;
       if (away <= 0.5) nearest = place;
-      // What has just come into being is seen before it goes back into the row.
-      const isNew = !place.born.rests;
+      const isNew = place === this.imaginedPlace && this.showsNew > 0;
       place.raised.aim(isNew ? 1 : smoothstep(0, 1, 1 - away / REACH));
       const moved = [place.raised, place.born].map((one) => one.advance(seconds, 0.004));
       if (moved.includes(true)) this.draw(place);
@@ -191,7 +199,9 @@ export class WorldRow {
     if (nearest !== this.said) this.say(nearest);
   }
 
-  private draw({ picture, raised, born }: Place): void {
+  private draw({ key: own, picture, raised, born }: Place): void {
+    // The row makes room for a new world while it grows.
+    own.style.width = born.rests ? '' : `${PITCH * Math.min(1, born.value)}px`;
     const isGlobe = picture instanceof HTMLCanvasElement;
     const small = isGlobe ? SMALL / LARGE : 1;
     const large = isGlobe ? 1 : 1.5;

@@ -4,8 +4,14 @@ import { make } from '../dom.ts';
 import { Spring } from '../frost/spring.ts';
 
 /** It rises first and comes in from the side, so its way is a bow. */
-const UP = { seconds: 0.62, damping: 0.95 };
-const ASIDE = { seconds: 0.86, damping: 0.95 };
+const UP = { seconds: 0.56, damping: 0.95 };
+const ASIDE = { seconds: 0.74, damping: 0.95 };
+
+/** Distance in pixels at which it counts as there, so that nobody waits for the words. */
+const CLOSE = 14;
+
+/** Up in the corner, the name of the new planet and what it is like may be read now. */
+const letWordsCome = (): void => document.documentElement.classList.remove('arriving');
 
 export class Flight {
   private readonly node: HTMLCanvasElement;
@@ -23,8 +29,9 @@ export class Flight {
     this.goal = goal;
     this.waits = waits;
     this.node = make('canvas', { class: 'globe flying', attributes: { 'aria-hidden': 'true' } });
-    // Up there is nothing until it arrives. Two of the same planet would be one too many.
+    // Up there is nothing until it arrives, not even its name. Then the words come after it.
     goal.style.opacity = '0';
+    document.documentElement.classList.add('arriving');
   }
 
   /** Lets time pass. Returns whether it is still on its way. */
@@ -38,7 +45,8 @@ export class Flight {
     x.aim(left + width / 2);
     y.aim(top + width / 2);
     size.aim(width);
-    const moves = [x, y, size].map((one) => one.advance(seconds, 0.3)).includes(true);
+    const moves = [x, y, size].map((one) => one.advance(seconds, 0.6)).includes(true);
+    if (Math.hypot(x.goal - x.value, y.goal - y.value) < CLOSE) letWordsCome();
     if (moves) this.draw();
     else this.end();
     return moves;
@@ -69,6 +77,7 @@ export class Flight {
   /** Is there at once. */
   end(): void {
     this.goal.style.opacity = '';
+    letWordsCome();
     this.node.remove();
   }
 }
