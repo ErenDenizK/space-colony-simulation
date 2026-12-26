@@ -40,7 +40,8 @@ interface Company {
   readonly name: string;
   readonly thing: Thing | null;
   readonly hasNext: boolean;
-  readonly leave: (() => void) | null;
+  /** The way out of their company, or null where the eye only happens to be with them. */
+  readonly leave: { readonly name: string; readonly act: () => void } | null;
 }
 
 export class Distance {
@@ -69,7 +70,7 @@ export class Distance {
   private readonly tag: Pane;
   private readonly tagDrawer: Drawer;
   private readonly next: HTMLButtonElement;
-  private readonly leave: HTMLButtonElement;
+  private readonly leaveKey: HTMLButtonElement;
   private company: Company | null = null;
   private named = '';
   /** The key that the name belongs to. It goes back into it, even if the eye has gone elsewhere. */
@@ -123,13 +124,18 @@ export class Distance {
       name: 'Another window',
       act: () => this.act('another window'),
     });
-    this.leave = key({ sign: 'close', name: 'Let go', act: () => this.company?.leave?.() });
+    this.leaveKey = key({
+      sign: 'close',
+      name: 'Stay behind',
+      letter: 'Esc',
+      act: () => this.leave(),
+    });
     this.tag = room.pane('piece beside-eye');
     this.tagDrawer = new Drawer(
       room,
       'tag',
       'left',
-      make('div', { class: 'bar' }, this.next, this.leave),
+      make('div', { class: 'bar' }, this.next, this.leaveKey),
     );
     this.tag.fill(this.tagDrawer.node);
     this.firstSteps = new FirstSteps(room, visit.canvas);
@@ -185,20 +191,21 @@ export class Distance {
     mark(this.keys.town, 'data-tip', isAstray ? 'Back to the town' : SCALE_WORDS.town);
   }
 
-  private companyAt({ scale, followed }: Stand): Company | null {
+  private companyAt({ scale, heading, followed }: Stand): Company | null {
     const { visit, play } = this;
     const { run, day, facts } = visit;
     if (visit.followed) {
       const { name, person } = visit.followed.life;
-      const leave = (): void => this.act('let go');
+      const leave = { name: 'Back to the whole town', act: () => this.act('let go') };
       return { name, thing: { kind: 'person', person }, hasNext: false, leave };
     }
     const card = followed && run && cardOf(followed, run.state, facts, day);
     if (card) {
-      const leave = (): void => void play.eye.goAlongWith(null);
+      const leave = { name: 'Stay behind', act: () => void play.eye.goAlongWith(null) };
       return { name: card.title, thing: followed, hasNext: false, leave };
     }
-    const { resident } = scale === 'window' ? visit : { resident: null };
+    // An eye in the hand of a visitor can be as low as a window, and is at nobody's.
+    const resident = scale === 'window' && heading === null ? visit.resident : null;
     if (!resident || resident.name === '') return null;
     const [there] = visit.view.residents;
     const person = there?.resident ?? there?.last ?? null;
@@ -220,7 +227,11 @@ export class Distance {
     }
     this.tagOf = now.scale;
     show(this.next, company.hasNext);
-    show(this.leave, company.leave !== null);
+    show(this.leaveKey, company.leave !== null);
+    if (company.leave) {
+      mark(this.leaveKey, 'data-tip', company.leave.name);
+      mark(this.leaveKey, 'aria-label', company.leave.name);
+    }
     const isAlone = !company.hasNext && !company.leave;
     const named = `${company.name} ${isAlone}`;
     if (named !== this.named) {
@@ -244,6 +255,11 @@ export class Distance {
       name: 'Who this is',
       act: () => this.company?.thing && this.play.choose(this.company.thing),
     });
+  }
+
+  /** Lets go of whomever the eye goes along with, or whose whole life is told. */
+  leave(): void {
+    this.company?.leave?.act();
   }
 
   /** Goes home, from wherever the eye is. */

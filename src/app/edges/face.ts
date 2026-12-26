@@ -299,5 +299,6 @@ export class Edges extends PlayFace {
     else if (told.closeStory() || world.close()) return;
     else if (readings.isOpen) readings.close();
     else if (play.sight) play.see(null);
+    else this.distance.leave();
   }
 }
