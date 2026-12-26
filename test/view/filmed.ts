@@ -240,7 +240,7 @@ export function filmYears(planet: Planet, state: ColonyState, clock = 0.85): Jum
   let before: readonly [ReadonlyMap<string, Thing>, Lens] | null = null;
   for (let at = 0; ; at += STEP_SECONDS) {
     const day = telling.dayAt(at);
-    colony.moveTo(day, clock);
+    colony.moveTo(day, clock, at, true);
     colony.appear(false, { walked: at, seen: true, playing: true, calm: false });
     const stand = colony.lookout() ?? { eye: new Vector3(0, 60, 200), target: new Vector3() };
     const now = [town.things(), lens(stand.eye, stand.target)] as const;

@@ -30,6 +30,8 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another. */
 const TURN_SECONDS = 6;
+/** Seconds between two steps of what comes to its end after the years stand still. */
+const UNFOLDING_STEP = 0.09;
 /** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
 const WEATHER_SECONDS = 0.9;
 /** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
@@ -114,6 +116,9 @@ export class ColonyView {
   position = 0;
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
+  /** Seconds for which somebody has been looking, and how many had passed at the last moment shown. */
+  private passed = 0;
+  private unfoldedTo = 0;
   /** Whether years passed when the people outside were last drawn, and whether they were seen. */
   private shownPlaying = false;
   private shownWalkers = false;
@@ -254,7 +259,8 @@ export class ColonyView {
     this.shownPlaying = this.playing;
     this.shownWalkers = this.areWalkersSeen;
     if (colonies.length === 0) return;
-    for (const colony of colonies) colony.moveTo(this.day, this.clock);
+    this.unfoldedTo = this.passed;
+    for (const colony of colonies) colony.moveTo(this.day, this.clock, this.passed, this.playing);
     this.keepUp();
     this.leaveFloor();
     if (colonies.some(({ target }) => target === null)) this.aim();
@@ -458,6 +464,10 @@ export class ColonyView {
   /** Lets seconds pass for the eye and for the people outside. Returns whether anything moved. */
   advance(seconds: number): boolean {
     this.sinceDrawn += seconds;
+    this.passed += seconds;
+    // Once the years stand still, whatever has begun comes to its end.
+    const unfolding = !this.playing && this.colonies.some(({ isUnfolding }) => isUnfolding);
+    if (unfolding && this.passed - this.unfoldedTo >= UNFOLDING_STEP) this.refresh();
     const { playing: wait, calm } = this;
     this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
@@ -479,7 +489,7 @@ export class ColonyView {
     // The eye has to be low to see waves move, and ice lies still.
     const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving;
+    if (this.turned >= 1) return walking || changing || heaving || unfolding;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;

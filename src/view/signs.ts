@@ -97,11 +97,11 @@ class Mean {
   }
 
   /** The mean over the days around a day, as far as the record goes. */
-  around(day: number): number {
+  around(day: number, days = SMOOTH_DAYS): number {
     const last = this.days.at(-1)!;
     if (last <= 0) return 1;
-    const to = Math.min(last, Math.max(day + SMOOTH_DAYS, 1));
-    const from = Math.max(0, Math.min(day - SMOOTH_DAYS, last - 1));
+    const to = Math.min(last, Math.max(day + days, 1));
+    const from = Math.max(0, Math.min(day - days, last - 1));
     return (this.sumTo(to) - this.sumTo(from)) / (to - from);
   }
 }
@@ -259,9 +259,9 @@ export class SignRecord {
     return this.hearts.around(day);
   }
 
-  /** How full the shelves for spare parts are, from 0 to 1. */
-  stores(day: number): number {
-    return this.shelves.around(day);
+  /** How full the shelves for spare parts are, from 0 to 1, on average over some days around one. */
+  stores(day: number, days = SMOOTH_DAYS): number {
+    return this.shelves.around(day, Math.max(days, SMOOTH_DAYS));
   }
 
   power(day: number): PowerShares {

@@ -7,7 +7,7 @@ import type { ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord, GROWN, RARE, WORKPLACES, type Errand } from '../../src/view/errands.ts';
-import { shipHeightOn, touchdownsOf } from '../../src/view/pad.ts';
+import { shipAwayOn, touchdownsOf } from '../../src/view/pad.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
 const YEAR = 365;
@@ -115,7 +115,7 @@ describe('errands', () => {
         const { errands } = record.on(day - before, 0.5);
         if (!errands.some(({ kind }) => kind === 'to the ship')) continue;
         boarding += 1;
-        expect(shipHeightOn(touchdowns, day - before), `${before} days before`).toBe(0);
+        expect(shipAwayOn(touchdowns, day - before), `${before} days before`).toBe(0);
       }
       expect(boarding).toBeGreaterThan(0);
     }
