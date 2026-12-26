@@ -15,6 +15,7 @@ Where an open sea leaves no land, the town stands on rafts that lie side by side
 - **Waves work the joints of the outer row.** Those behind it have it calm, until one is lost and the open water moves a row closer.
 - **A storm breaks a joint, and a later one takes the raft,** if nobody had the parts or the hands to mend it. Everything on it goes down.
 - **Homes lie in the middle.** What needs wind or light stands on the rim.
+- **The halls stand apart.** The first ship used to put the foundry, the clinic, and both workshops on one raft, because all four take a quarter of a deck. Nobody who can count would do that. Each now goes to the raft with the fewest of them.
 - **A council that wants to build looks for room first.** Without room, it casts a raft.
 
 The preset is called Undine.
@@ -28,7 +29,7 @@ The preset is called Undine.
 
 ## Consequences
 
-- With 600 tonnes, 7 to 11 of 12 towns live for a century. More people on the same ship do worse, and more people with a larger ship do better. [The model](../model.md#what-the-sea-decides) has the table.
+- With 600 tonnes, 7 to 11 of 12 towns live for a century, and with 60 people it is 11 since the halls stand apart. More people on the same ship do worse, and more people with a larger ship do better. [The model](../model.md#what-the-sea-decides) has the table.
 - It isn't proven that lost rafts decide who lives. They decide what a town loses first, and the log shows it.
 - The picture gets `ColonyState.afloat`, and for each building its raft, its cell, and the day on which it sank.
 - A stored colony whose world turns out to have no land finds itself on rafts, and nothing is told about it.

@@ -51,6 +51,11 @@ import type { Way } from './ways.ts';
 const HALVES = [12, 62, 325] as const;
 /** Prints are too small for the widest map. */
 const PRINTED = 2;
+/** Coarser texels than this do not show prints, in meters. */
+export const SKETCHED_PRINTS = 0.05;
+/** Width of the squares that prints are looked for in, in meters, and how many of them are kept. */
+const PRINT_SQUARE = 20.48;
+const MOST_SQUARES = 160;
 /** A print is lost in texels wider than this, in meters. */
 const PRINT_TEXEL = 0.12;
 /** From more than so many texels of a map above the ground, nobody sees them any more. */
@@ -106,6 +111,12 @@ export class Floor {
   private stale = true;
   /** The prints in each tile, as long as they stay the same. */
   private readonly prints = new Map<number, { tile: Vector3; mesh: Mesh | null }>();
+  /** The same for the squares that pages of the land are part of. */
+  private readonly squares = new Map<string, { tile: Vector3; mesh: Mesh | null }>();
+  /** What has changed since pages last asked. Null stands for everything. */
+  private changedWalks: Walk[] | null = [];
+  private stones = new Set<string>();
+  private newStones: Vector3[] = [];
 
   constructor(shared: Record<string, IUniform>, size: number) {
     this.size = size;
@@ -186,12 +197,18 @@ export class Floor {
     const before = this.walked;
     this.walked = { walks, footing };
     const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
+    this.changedWalks = changed && this.changedWalks ? [...this.changedWalks, ...changed] : null;
     // While years pass, most days bring nobody new near the eye.
     for (const [layer, { tile, mesh }] of this.prints) {
       if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
       this.stale = true;
       mesh?.geometry.dispose();
       this.prints.delete(layer);
+    }
+    for (const [name, { tile, mesh }] of this.squares) {
+      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+      mesh?.geometry.dispose();
+      this.squares.delete(name);
     }
   }
 
@@ -209,6 +226,29 @@ export class Floor {
     );
     geometry.instanceCount = stones.length;
     this.contacts.visible = stones.length > 0;
+    // Where a stone has gone, nobody is near enough to see its shade.
+    const before = this.stones;
+    this.stones = new Set(stones.map(({ x, z }) => `${x} ${z}`));
+    for (const { x, z, scale } of stones)
+      if (!before.has(`${x} ${z}`)) this.newStones.push(new Vector3(x, z, scale));
+  }
+
+  /**
+   * Finds out where people or stones have changed the skin since the last call. The answer tells it
+   * for a square around a place, whose third number is half the width. Null if nothing has changed.
+   */
+  takeChanges(): ((place: Vector3) => boolean) | null {
+    const { changedWalks: walks, newStones: stones } = this;
+    this.changedWalks = [];
+    this.newStones = [];
+    if (walks?.length === 0 && stones.length === 0) return null;
+    return (place) =>
+      !walks ||
+      walks.some((walk) => comesTo(walk, place)) ||
+      stones.some(
+        ({ x, y: z, z: radius }) =>
+          Math.max(Math.abs(x - place.x), Math.abs(z - place.y)) < place.z + 2 * radius,
+      );
   }
 
   /**
@@ -266,6 +306,56 @@ export class Floor {
       texture.generateMipmaps = i === steps.length - 1;
       renderer.render(step, FLAT);
     });
+  }
+
+  /**
+   * Draws the skin of any square into a layer of another image: around `place`, whose third number
+   * is half the width. With `isLast`, coarser copies of all layers follow.
+   */
+  sketch(
+    renderer: WebGLRenderer,
+    target: WebGLArrayRenderTarget,
+    layer: number,
+    place: Vector3,
+    texel: number,
+    isLast: boolean,
+  ): void {
+    (this.own.uTile!.value as Vector3).copy(place);
+    this.own.uTexel!.value = texel;
+    const steps = [this.scene];
+    if (texel <= SKETCHED_PRINTS) {
+      if (this.contacts.visible) steps.push(this.contactScene);
+      const mesh = this.printsIn(place);
+      this.printScene.clear();
+      if (mesh) steps.push(this.printScene.add(mesh));
+    }
+    renderer.setRenderTarget(target, layer);
+    steps.forEach((step, i) => {
+      target.texture.generateMipmaps = isLast && i === steps.length - 1;
+      renderer.render(step, FLAT);
+    });
+    target.texture.generateMipmaps = true;
+  }
+
+  /** Prints for a small square. Neighbors share them, because looking for them takes long. */
+  private printsIn({ x, y: z, z: half }: Vector3): Mesh | null {
+    if (!this.walked) return null;
+    const [i, k] = [Math.floor(x / PRINT_SQUARE), Math.floor(z / PRINT_SQUARE)];
+    const known = this.squares.get(`${i} ${k}`);
+    // The place may reach over the border of its square.
+    const wide = PRINT_SQUARE / 2 + half;
+    if (known && known.tile.z >= wide) return known.mesh;
+    known?.mesh?.geometry.dispose();
+    if (this.squares.size > MOST_SQUARES) this.dropSquares();
+    const tile = new Vector3((i + 0.5) * PRINT_SQUARE, (k + 0.5) * PRINT_SQUARE, wide);
+    const mesh = this.meshOf(tile, this.walked);
+    this.squares.set(`${i} ${k}`, { tile, mesh });
+    return mesh;
+  }
+
+  private dropSquares(): void {
+    for (const { mesh } of this.squares.values()) mesh?.geometry.dispose();
+    this.squares.clear();
   }
 
   private printsNear(layer: number, tile: Vector3): Mesh | null {

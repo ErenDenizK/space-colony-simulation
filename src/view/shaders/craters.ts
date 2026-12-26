@@ -12,6 +12,7 @@
 import {
   BEND,
   BULGE,
+  FINER,
   LARGEST,
   LAYERS,
   MESH_ALL,
@@ -24,7 +25,6 @@ import {
   ROCK_ALL,
   ROCK_FROM,
   SHAPE,
-  SIDES,
   TOWN_FILLS,
   WALKED,
 } from '../craters.ts';
@@ -65,8 +65,6 @@ export const CRATERS = /* glsl */ `
 uniform vec4 uCraters; // share of cells with a large one, with a small one, smallest radius, sand in them
 uniform vec3 uCraterSeed; // two seeds, and the radius from which craters are flatter
 
-const float SIDES[${LAYERS}] = float[${LAYERS}](${SIDES.map(number).join(', ')});
-
 struct Craters {
   vec3 slope;    // rise of the ground per meter, along the axes of the picture
   float touched; // 1 where the triangles have the height of a crater
@@ -78,7 +76,9 @@ struct Craters {
   float coarse;  // stones that lie around it
   float runs;    // light and dark tongues of what has slid down, around 0
 };
+const Craters NO_CRATERS = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 
+#ifdef CRATERS
 highp uvec3 scramble(highp uvec3 v) {
   v = v * 1664525u + 1013904223u;
   v.x += v.y * v.z;
@@ -111,8 +111,7 @@ ${CRATER_PROFILE}
  * craters. A pixel is near meters wide there.
  */
 Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
-  Craters all = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-  if (uCraters.x <= 0.0) return all;
+  Craters all = NO_CRATERS;
   vec3 up = normalize(place);
   vec3 town = uTurn[1];
   // Everything is turned so that the third axis leaves the cube through the side that the place is on.
@@ -140,31 +139,37 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
   vec3 slope = vec3(0.0);
   vec3 lean = vec3(0.0); // the same, for the way to the rim of a crater in a crater
   // The larger craters that reach here: how much they cover, and the time since they fell.
-  float covers[${MOST_AROUND}];
-  float since[${MOST_AROUND}];
+  // Not in a list: a card that looks things up in one by number keeps it outside of its registers.
+  vec4 covers = vec4(0.0);
+  vec4 covers2 = vec4(0.0);
+  vec4 since = vec4(1.0);
+  vec4 since2 = vec4(1.0);
   int around = 0;
   // How far the ray to the star passes above the rims, in meters, and how wide its half shadow is.
   float margin = 1e5;
   float reach = 1e5; // meters to the rim that hides the star
   float blur = 0.0;
   float edge = 0.6 * near * (0.3 + abs(rise));
+  float finer = ${number(2 / FINER)};
   for (int layer = 0; layer < ${LAYERS}; layer++) {
-    float most = uRadius * ${number(LARGEST)} / SIDES[layer];
+    finer *= ${number(FINER)};
+    float cells = floor(finer + 0.5); // along a side of the cube
+    float most = uRadius * ${number(LARGEST)} / cells;
     if (most < foot * 1.2 || most < uCraters.z * 0.8) break;
     float share = mix(uCraters.y, uCraters.x, smoothstep(40.0, 400.0, most)) * smoothstep(uCraters.z * 0.8, uCraters.z * 1.6, most);
-    vec2 cell = min(floor(w * SIDES[layer]), SIDES[layer] - 1.0);
+    vec2 cell = min(floor(w * cells), cells - 1.0);
     highp uvec3 h = scramble(uvec3(uvec2(cell) + uvec2(uCraterSeed.xy), face + 6u * uint(layer)));
     if (float(h.z & 65535u) / 65536.0 >= share) continue;
     float radius = most / sqrt(1.0 + float(h.y & 65535u) / 65536.0 * 1.25);
 
     // Where in its cell it lies: anywhere, as long as it does not reach over the border.
-    vec2 middle = (cell + 0.5) / SIDES[layer] * 2.0 - 1.0;
+    vec2 middle = (cell + 0.5) / cells * 2.0 - 1.0;
     vec2 m = bent(middle);
     vec2 stretch = ${number(BEND[0])} + 3.0 * ${number(BEND[1])} * middle * middle;
-    vec2 wide = 2.0 / SIDES[layer] * stretch * uRadius / sqrt((1.0 + m * m) * (1.0 + dot(m, m)));
+    vec2 wide = 2.0 / cells * stretch * uRadius / sqrt((1.0 + m * m) * (1.0 + dot(m, m)));
     vec2 room = max(0.5 - ${number(REACH * BULGE)} * radius / wide, 0.0);
     vec2 chance = vec2(float(h.x & 65535u), float(h.x >> 16u)) / 65536.0;
-    vec3 center = normalize(vec3(bent(middle + (chance * 2.0 - 1.0) * room * 2.0 / SIDES[layer]), side_));
+    vec3 center = normalize(vec3(bent(middle + (chance * 2.0 - 1.0) * room * 2.0 / cells), side_));
     vec3 v = p - center * uRadius;
     float away = length(v);
     if (away > ${number(REACH * BULGE)} * radius) continue;
@@ -180,7 +185,9 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     // A large one wipes out what is older, all of it inside, and less and less farther out.
     float fell = age * radius;
     float left = kept;
-    for (int i = 0; i < around; i++) left *= 1.0 - covers[i] * smoothstep(1.0, 1.5, fell / since[i]);
+    vec4 older = 1.0 - covers * smoothstep(1.0, 1.5, fell / since);
+    vec4 older2 = 1.0 - covers2 * smoothstep(1.0, 1.5, fell / since2);
+    left *= older.x * older.y * older.z * older.w * older2.x * older2.y * older2.z * older2.w;
     // It fades before it gets smaller than a pixel.
     left *= smoothstep(1.2, 3.6, radius / foot);
     if (left <= 0.0) continue;
@@ -280,8 +287,14 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
       all.coarse = max(all.coarse, reached * thrown * 0.45 * smoothstep(1.0, 0.25, near) * smoothstep(6.0, 2.0, foot));
     }
     if (around < ${MOST_AROUND}) {
-      covers[around] = covered;
-      since[around] = max(fell, 1e-3);
+      vec4 now = vec4(equal(ivec4(around & 3), ivec4(0, 1, 2, 3)));
+      if (around < 4) {
+        covers = mix(covers, vec4(covered), now);
+        since = mix(since, vec4(max(fell, 1e-3)), now);
+      } else {
+        covers2 = mix(covers2, vec4(covered), now);
+        since2 = mix(since2, vec4(max(fell, 1e-3)), now);
+      }
       around++;
     }
   }
@@ -317,6 +330,7 @@ float raysAt(vec3 place) {
   }
   return bright;
 }
+#endif
 
 /** What a hole does to the light that reaches a place in it, and to the color of its ground. */
 void holeLight(Craters craters, float share, vec3 ground, float altitude, float sine, inout vec3 color, inout Light light) {

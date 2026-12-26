@@ -10,7 +10,7 @@
 import { log } from '../math.ts';
 import { countOf, spokenDays } from './colony.ts';
 import type { Question } from './questions.ts';
-import { YOURS } from './systems/interventions.ts';
+import { isYours } from './events.ts';
 import type { Report } from './report.ts';
 import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState, type Sample } from './types.ts';
 
@@ -64,11 +64,6 @@ export function hasTwin(event: ColonyEvent, other: ColonyState, within = TOGETHE
       Math.abs(twin.day - event.day) < within &&
       plain(twin.text) === plain(event.text),
   );
-}
-
-/** Whether an event is the change itself. Nobody has to be told that it never happened before. */
-function isYours({ causes }: ColonyEvent): boolean {
-  return causes.some((cause) => 'fact' in cause && cause.fact === YOURS);
 }
 
 /** The first step on the way to an end that the other future did not take. */

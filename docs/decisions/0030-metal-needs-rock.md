@@ -18,11 +18,18 @@ There is one ledger, `src/core/colony/metal.ts`, for every world without rock in
 
 People learn it on the first day: "There is no rock here, only ice. The metal on board is all they will ever have." Later they read that the council stops building, that metal gets scarce, and that spare parts run out, in this order, each pointing at the one before.
 
+A review of the same day found that the log said some of this when it was not true. Since then:
+
+- The council says that it stops building only on a day on which it begins nothing and nothing is half built. While a ship is due, it says that it waits for the ship.
+- Whatever is scarce after the ships have ended names their end, also when a visitor ended them.
+- A platform that is too heavy throws building material and useless scrap away before anything that works. Before, it dropped its last foundry over 25 kg, with 35 tonnes of material on deck.
+
 ## Reasons for the details
 
 - **Nothing changes on rock.** Ore there is no harder to win than the building material, so the old rule stands, and 44 runs on 40 worlds kept every line of their logs.
 - **The counting was not planned as the main thing.** With metal alone, towns grew as before and then fell within a few years. With a council that holds metal back, they stay about half as large, and more of them live: 19 of 28 instead of 12, with the same seeds. So the rule shows as something that people decide.
 - **Reactors stay.** Nobody can touch what is in them. On these worlds they are the only wrecks that a visitor finds.
+- **The last workshop may go, and the last foundry may not.** A broken workshop that nobody can mend gives parts to a pump that people drink from. A rule against it was tried with ten towns on Venus, and they lived no longer.
 - **No heap of scrap in the picture, and no ore of different quality.** Both were planned. Neither changed what people decide.
 
 ## Consequences

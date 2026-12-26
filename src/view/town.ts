@@ -243,7 +243,7 @@ export class Town {
   private readonly shadowMap: KeptDepths;
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
-  private readonly floor: Floor;
+  readonly floor: Floor;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
