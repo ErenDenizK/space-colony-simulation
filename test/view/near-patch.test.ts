@@ -70,6 +70,20 @@ describe('the ground that an eye sees in detail', () => {
 });
 
 describe('the finer mesh', () => {
+  it('fades out on the way up before it would have to grow twice', () => {
+    expect(patchFrom(1.7, 5).relief).toBe(1);
+    expect(patchFrom(14, 40).relief).toBe(1);
+    expect(patchFrom(95, 40).relief).toBe(0);
+    let last = 1;
+    for (let height = 2; height < 200; height += 1) {
+      const { relief, half } = patchFrom(height, 40);
+      expect(relief).toBeLessThanOrEqual(last);
+      expect(last - relief).toBeLessThan(0.2);
+      if (relief > 0) expect(half).toBeLessThan(1.5 * NEAR_HALF);
+      last = relief;
+    }
+  });
+
   it('has steps as long as the shader is told', () => {
     for (const step of [0.5, 0.3125, 0.25]) {
       const { mesh } = new NearGround((NEAR_HALF * 25) / 32, step);

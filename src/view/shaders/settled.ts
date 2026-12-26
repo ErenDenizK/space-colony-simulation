@@ -106,6 +106,7 @@ float settledLift(vec2 at) {
 export const SETTLED_VERTEX = /* glsl */ `
 ${SETTLED_MAP}
 uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and its step in meters, 0 without one
+uniform float uNearRelief; // how much of the forms the finer mesh shows, from 0 to 1
 uniform float uGroundStep; // step of the planet's mesh per meter from the town
 /**
  * Width inside the border of the finer mesh in which the coarse one stays where it is, in meters. No
@@ -156,7 +157,8 @@ float settledHeight(vec2 at) {
   // relief only here, and farther away the light alone shows it. It has to end before the coarse
   // mesh comes up again, or that one would lie over the ways.
   float ends = uNearGround.z - nearMargin(at) - 1.0;
-  lift = mix(close, lift, smoothstep(ends - 7.0, ends, edge));
+  // From higher up it fades, so nothing jumps where the finer mesh is taken away.
+  lift = mix(lift, close, uNearRelief * (1.0 - smoothstep(ends - 7.0, ends, edge)));
 #endif
   return lift;
 }
@@ -492,13 +494,16 @@ void main() {
 #elif defined(CLEARS)
   clearAway(uTread.z * vLife.x, (reach - 0.75) * vSize.x);
 #else
-  trodden(vLife.y * (1.0 - smoothstep(0.2, 0.95, reach + 0.3 * wavy(vAt, 11.0))));
+  // Everybody leaves by a different line, so what they tread has no outline, and only the way
+  // itself gets hard.
+  float strewn = 0.8 * wavy(vAt, 11.0) + 0.6 * wavy(vAt.yx, 4.3);
+  trodden(0.8 * vLife.y * (1.0 - smoothstep(0.05, 1.0, reach + strewn)));
 #endif
 #elif defined(BOWL)
   // In front of a step, feet turn, wait, and scrape. They dig a bowl wider than the step, and what
   // they push out lies around it. The way leaves it ahead, so there the rim is trodden down.
   vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
-  at += 0.55 * vec2(wavy(vAt, 13.0), wavy(vAt.yx, 11.0));
+  at += 0.8 * vec2(wavy(vAt, 13.0), wavy(vAt.yx, 11.0)) + 0.5 * vec2(wavy(vAt, 4.1), wavy(vAt.yx, 3.3));
   vec2 from = (at - vec2(0.0, 0.32)) / vec2(vSize.x, mix(0.62, 1.05, smoothstep(-0.2, 0.7, at.y)));
   float r = length(from);
 #if defined(CLEARS)
@@ -506,15 +511,15 @@ void main() {
   outColor = vec4(1.0 - 0.96 * uTread.z * vLife.x * (1.0 - smoothstep(0.9, 2.3, r)), 1.0, 1.0, 1.0);
 #elif defined(WORN)
   // Everybody passes here, so the ground is trodden from the step to where the ways part.
-  float passed = length((at - vec2(0.0, 1.0)) / vec2(1.5, 2.1));
-  trodden(vLife.y * (1.0 - smoothstep(0.45, 1.05, passed)));
+  float passed = length((at - vec2(0.0, 1.0)) / vec2(1.5, 2.1)) + 0.7 * wavy(vAt, 7.0);
+  trodden(0.93 * vLife.y * (1.0 - smoothstep(0.3, 1.15, passed)));
 #else
   float hollow = 1.0 - smoothstep(0.1, 1.0, r);
   float beside = 1.0 - 0.9 * smoothstep(0.35, 0.9, from.y / max(r, 0.1));
   // The step itself keeps feet from the ground below it.
   float rim = drift((r - 1.16) / 0.42) * beside * smoothstep(-1.1, -0.5, from.y);
   float dug = vLife.y * uPress.z * (1.0 - smoothstep(0.2, 0.6, uTile.z / float(TILE)));
-  outColor = vec4(dug * (0.42 * rim * (1.0 + 1.2 * wavy(vAt, 7.0)) - hollow), 0.0, 0.0, 0.0);
+  outColor = vec4(dug * (0.3 * rim * max(1.0 + 3.0 * wavy(vAt, 7.0), 0.0) - hollow), 0.0, 0.0, 0.0);
 #endif
 #elif defined(SILL)
   // Whoever lives behind a window digs it out, and throws the soil beside it. See sills.ts.
