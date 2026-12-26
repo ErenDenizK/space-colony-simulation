@@ -1,11 +1,12 @@
 /** Where things lie at the edges of a town at sea, and when. */
 
 import { describe, expect, it } from 'vitest';
-import { placeOf } from '../../src/core/colony/honeycomb.ts';
-import { cornerOf, type RaftLife } from '../../src/view/afloat.ts';
-import { keptOnDecks } from '../../src/view/deck-life.ts';
+import { cellAt, placeOf } from '../../src/core/colony/honeycomb.ts';
+import { cornerOf, windAtSea, type RaftLife } from '../../src/view/afloat.ts';
+import { barriersOf, keptOnDecks } from '../../src/view/deck-life.ts';
 import { PITCH, placeOfCell, RAFT_HALF } from '../../src/view/honeycomb.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
+import { nearestCell } from '../../src/view/riding.ts';
 
 const FRONT = 0.3;
 /** One raft each year. */
@@ -18,6 +19,38 @@ const town = (count: number): RaftLife[] =>
     until: Infinity,
   }));
 const RAFTS = town(12);
+const isThere = ({ from = 0, until = Infinity }: { from?: number; until?: number }, day: number) =>
+  from <= day && day < until;
+
+describe('a breakwater', () => {
+  const barriers = barriersOf(RAFTS, FRONT);
+
+  it('lies before the raft that the waves reach first, one at a time', () => {
+    const wind = windAtSea(FRONT);
+    const reach = ({ x, z }: { x: number; z: number }): number =>
+      x * Math.sin(wind) + z * Math.cos(wind);
+    let seen = 0;
+    for (let day = 0; day < 14 * 365; day += 50) {
+      const now = barriers.filter((one) => isThere(one, day));
+      if (now.length === 0) continue;
+      seen += 1;
+      expect(now.length).toBeLessThanOrEqual(2);
+      const rafts = RAFTS.filter((raft) => isThere(raft, day));
+      for (const one of now) expect(reach(one)).toBeLessThan(Math.min(...rafts.map(reach)));
+    }
+    expect(seen).toBeGreaterThan(50);
+  });
+
+  it('rides in a free cell, where no raft lies meanwhile', () => {
+    for (const { cell, x, z, from, until } of barriers) {
+      expect(cellAt(...nearestCell(x, z, FRONT))).toBe(cell);
+      const met = RAFTS.some(
+        (raft) => raft.cell === cell && raft.from < until && raft.until > from,
+      );
+      expect(met).toBe(false);
+    }
+  });
+});
 
 describe('things at the edge of a raft', () => {
   const corner = cornerOf(RAFTS.map(({ cell }) => cell));
@@ -33,9 +66,9 @@ describe('things at the edge of a raft', () => {
     }
   });
 
-  it('leave open water before a ladder', () => {
-    const open = things.filter(({ variant }) => variant === 1);
-    expect(open.length).toBeGreaterThan(2);
+  it('leave open water before a ladder and before a line to an anchor', () => {
+    const open = things.filter(({ variant }) => variant === 1 || variant === 2);
+    expect(open.length).toBeGreaterThan(4);
     for (const { heading, structure, from = 0, until = Infinity } of open) {
       const raft = RAFTS[structure!]!;
       const [ahead, aside] = [
@@ -49,7 +82,7 @@ describe('things at the edge of a raft', () => {
 
   it('come in every version that there is', () => {
     const versions = new Set(things.map(({ variant }) => variant));
-    expect([...versions].toSorted()).toEqual([0, 1, 3]);
+    expect([...versions].toSorted()).toEqual([0, 1, 2, 3]);
     for (const variant of versions) expect(objectModel('raft-edge', variant)).toBeDefined();
   });
 });

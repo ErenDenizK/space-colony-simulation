@@ -3,6 +3,7 @@
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
 import {
+  breakwater,
   deckLamp,
   flotsam,
   FLOTSAM_VARIANTS,
@@ -59,6 +60,7 @@ export type SceneryKind =
   | 'wreck-buoy'
   | 'flotsam'
   | 'raft-edge'
+  | 'breakwater'
   | 'ship-hull'
   | 'name-plate';
 export type ObjectKind = StructureKind | SceneryKind;
@@ -149,6 +151,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // The first one stands beside a bridge, and the second one in an outer corner of the town.
   'deck-lamp': designedOr('lantern-mast', { variants: 1, create: deckLamp }),
   'raft-edge': designedOr('raft-edge', { variants: 4, create: raftEdge }),
+  breakwater: designedOr('breakwater', { variants: 1, create: breakwater }),
   'wreck-buoy': { variants: 1, create: wreckBuoy },
   flotsam: { variants: FLOTSAM_VARIANTS, create: flotsam },
   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },

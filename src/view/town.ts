@@ -112,6 +112,7 @@ const CASTS_SHADE = {
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&
     kind !== 'raft-edge' &&
+    kind !== 'breakwater' &&
     kind !== 'deck-lamp' &&
     kind !== 'wreck-buoy' &&
     kind !== 'flotsam',

@@ -11,6 +11,7 @@ import type { Structure } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
 import { SINKING_DAYS, windAtSea, type Fleet, type Mark, type RaftLife } from './afloat.ts';
 import { RAFT_HALF, wayHome } from './honeycomb.ts';
+import { objectModel } from './objects/catalog.ts';
 import { FLOTSAM_VARIANTS, RACK_VARIANTS, SKIFF_VARIANTS } from './objects/deck-things.ts';
 import { DECK_HEIGHT, RAFT_CORNER } from './objects/rafts.ts';
 import type { Placement } from './settlement.ts';
@@ -39,7 +40,7 @@ const SETTLED_DAYS = 200;
 /** Versions of `raft-edge`: what people keep at the edge of a raft. */
 const EDGE = { fenders: 0, ladder: 1, bollards: 2, lifeline: 3 } as const;
 type EdgeKind = keyof typeof EDGE;
-/** Only rafts in the first cells get them. */
+/** Only rafts in the first cells get them, except for bollards. */
 const EDGED_CELLS = 7;
 /** Middles between two posts of the rail, from the gate along the side, in meters. See `railPosts`. */
 const BAY = { fourth: 8.405, last: 12.665 };
@@ -52,13 +53,88 @@ const arrivalBeside = (raft: RaftLife, side: number, rafts: readonly RaftLife[])
     Infinity,
   );
 
+/** A row of breakwaters before the raft that the waves reach first. */
+export interface Barrier {
+  /** The free cell in which it lies. */
+  cell: number;
+  /** The raft behind it, and the side of that raft. */
+  raft: number;
+  side: number;
+  x: number;
+  z: number;
+  /** Direction that it faces, toward the open sea. */
+  heading: number;
+  from: number;
+  until: number;
+}
+/** Water between a raft and the middle of its breakwater, and length of a row, in meters. */
+const BARRIER = { off: 7, long: 34, gap: 0.5 };
+
+/** Where breakwaters lie over the years. When a raft comes to lie farther out, people haul them there. */
+export function barriersOf(rafts: readonly RaftLife[], front: number): Barrier[] {
+  const wind = windAtSea(front);
+  const against = ({ x, z }: RaftLife): number => -(x * Math.sin(wind) + z * Math.cos(wind));
+  const facing = (side: number): number => -Math.cos(front + (side * Math.PI) / 3 - wind);
+  const side = [0, 1, 2, 3, 4, 5].sort((a, b) => facing(b) - facing(a))[0]!;
+  const heading = front + (side * Math.PI) / 3;
+  return rafts.flatMap((raft): Barrier[] => {
+    const farther = rafts.filter((other) => against(other) > against(raft) + 1);
+    if (farther.some(({ from, until }) => from <= raft.from && until > raft.from)) return [];
+    const from = raft.from + SETTLED_DAYS;
+    const next = farther.filter((other) => other.from > raft.from).map((other) => other.from);
+    const until = Math.min(raft.until, arrivalBeside(raft, side, rafts), ...next);
+    if (from >= until) return [];
+    const out = RAFT_HALF + BARRIER.off;
+    return [
+      {
+        cell: neighbors(raft.cell)[side]!,
+        raft: raft.id,
+        side,
+        x: raft.x + out * Math.sin(heading),
+        z: raft.z + out * Math.cos(heading),
+        heading,
+        from,
+        until,
+      },
+    ];
+  });
+}
+
+/** The lengths of which each breakwater consists, side by side. */
+function rowsOf(
+  barriers: readonly Barrier[],
+  level: (x: number, z: number) => number,
+): Placement[] {
+  if (barriers.length === 0) return [];
+  const step = objectModel('breakwater').width + BARRIER.gap;
+  const count = Math.max(1, Math.floor((BARRIER.long + BARRIER.gap) / step));
+  return barriers.flatMap(({ raft, x, z, heading, from, until }) =>
+    Array.from({ length: count }, (_, i): Placement => {
+      const along = (i - (count - 1) / 2) * step;
+      return {
+        kind: 'breakwater',
+        variant: i,
+        structure: raft,
+        x: x + along * Math.cos(heading),
+        y: level(x, z),
+        z: z - along * Math.sin(heading),
+        heading,
+        scale: 1,
+        from,
+        until,
+      };
+    }),
+  );
+}
+
 /** What people keep on their rafts and beside them, over all the years of a town. */
 export function keptOnDecks(
   structures: readonly Structure[],
   { rafts, front, corner, marks }: Fleet,
   level: (x: number, z: number) => number,
 ): Placement[] {
-  const things: Placement[] = [];
+  const barriers = barriersOf(rafts, front);
+  const things = rowsOf(barriers, level);
   const wind = windAtSea(front);
   const home = wayHome(rafts.map(({ cell }) => cell));
   for (const raft of rafts) {
@@ -172,6 +248,15 @@ export function keptOnDecks(
       // A ladder needs open water before it.
       atEdge('ladder', best, 0, { from, until: Math.min(down, arrives(best) - SETTLED_DAYS) });
     }
+
+    // The lines that hold a breakwater are made fast on the raft behind it.
+    for (const { raft: behind, side, from: since, until } of barriers)
+      if (behind === raft.id)
+        for (const place of [-BAY.fourth, BAY.fourth])
+          atEdge('bollards', side, place, {
+            from: since,
+            until: until < raft.until ? until : down,
+          });
 
     const eaten = structures
       .filter(({ kind, raft: on }) => on === raft.id && (kind === 'greenhouse' || kind === 'house'))
