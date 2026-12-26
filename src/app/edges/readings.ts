@@ -129,6 +129,7 @@ class Page {
 
 export class Readings {
   readonly pane: Pane;
+  private readonly glass: Room;
   private readonly content: HTMLElement;
   private readonly head: HTMLElement;
   /** Holds the page that is shown, and the one that fades. */
@@ -155,6 +156,7 @@ export class Readings {
   private readonly refresh: () => void;
 
   constructor(room: Room, reach: Reach, refresh: () => void) {
+    this.glass = room;
     this.refresh = refresh;
     this.pane = room.pane('window');
     const page = (field: Field): Page => new Page(room, field, () => this.show(field));
@@ -184,15 +186,20 @@ export class Readings {
 
   /** Grows out of the key that has called it, at one of the readings if somebody was there. */
   open(from: HTMLElement, name: MeasureName | null = null): void {
+    // Whoever came with the keyboard goes on inside, and comes back to the key.
+    const isByKeyboard = document.activeElement === from && from.matches(':focus-visible');
     this.origin = from;
+    mark(from, 'aria-expanded', 'true');
     this.refresh();
     if (name) this.choose(name);
     this.pane.open(originOf(from), this.place);
+    if (isByKeyboard) this.glass.afterwards(() => this.pages[this.field!].tab.focus());
   }
 
   close(): void {
     const { origin, pane } = this;
     if (pane.node.contains(document.activeElement)) origin?.focus({ preventScroll: true });
+    if (origin) mark(origin, 'aria-expanded', 'false');
     pane.close(origin?.isConnected ? originOf(origin) : undefined);
   }
 
