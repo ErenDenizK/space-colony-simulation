@@ -55,7 +55,7 @@ import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
-import { SHADOW_HALVES, ShadowAreas } from './shadow-areas.ts';
+import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
@@ -72,6 +72,8 @@ const SHARP_LAMP_BELOW = 45;
 const LAMP_STEP = 0.04;
 /** So many of the star's maps are fine enough for walkers, rotors, and doors. */
 const KEPT_MAPS = 2;
+/** With the star so far below the horizon, as a sine, not even a hill near the town has its light. */
+const DARK_BELOW = -0.08;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
 /** Ground on which nobody has ever walked. */
@@ -1013,8 +1015,8 @@ export class Town {
   }
 
   /**
-   * Brings the maps of shadows up to date, as far as something in them has changed. When this picture
-   * `isBusy` with a new lamp, the maps of the star stay where they are.
+   * Brings the maps of shadows up to date, as far as something in them has changed. When a picture of a
+   * free eye `isBusy` with a new lamp, the maps of the star stay where they are.
    */
   private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
     const hasStar = world.look.star !== null;
@@ -1022,8 +1024,11 @@ export class Town {
     const starStale = hasStar && this.shadowsStale;
     const lampStale = isLit && this.lampStale;
     const isDay = hasStar && this.star.y > 0;
+    // By night the maps keep the last star that shone, and nobody sees where they lie.
+    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
+    const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
     // While the eye slides, each picture pays for one new map at most.
-    const moved = starStale || !isDay || isBusy ? null : this.areas.follow(hand);
+    const moved = mayMove ? this.areas.follow(hand) : null;
     if (!starStale && !lampStale && !this.hasStepped) {
       if (moved !== null) this.renderShadow(world, moved, null);
       return;
@@ -1086,25 +1091,10 @@ export class Town {
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
     const size = this.tools.shadowSize;
-    const { center, half, isHeld } = this.areas.all[i]!;
+    const area = this.areas.all[i]!;
+    const { half } = area;
     const texel = (2 * half) / size;
-    const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
-    const back = Math.min(half * 3 + relief, half * 3 + 2600);
-    camera.position.copy(center).addScaledVector(this.star, back);
-    camera.up.set(0, Math.abs(this.star.y) > 0.95 ? 0 : 1, Math.abs(this.star.y) > 0.95 ? 1 : 0);
-    camera.lookAt(center);
-    if (isHeld) {
-      // Wherever a map lies, its texels meet the ground at the same places. Else edges would crawl.
-      camera.updateMatrixWorld();
-      const [right, up] = [new Vector3(), new Vector3()];
-      camera.matrixWorld.extractBasis(right, up, new Vector3());
-      for (const axis of [right, up])
-        camera.position.addScaledVector(axis, -(center.dot(axis) % texel));
-    }
-    camera.near = 0;
-    camera.far = back * 2;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    const camera = starCamera(area, this.star, relief, texel);
     this.own.uShadowMatrix[i]!.copy(bias)
       .multiply(camera.projectionMatrix)
       .multiply(camera.matrixWorldInverse);

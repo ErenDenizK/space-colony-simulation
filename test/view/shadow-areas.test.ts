@@ -2,7 +2,7 @@
 
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { SHADOW_HALVES, ShadowAreas } from '../../src/view/shadow-areas.ts';
+import { SHADOW_HALVES, ShadowAreas, starCamera } from '../../src/view/shadow-areas.ts';
 import type { HandPose } from '../../src/view/stage.ts';
 
 const hand = (x: number, z: number, size: number): HandPose => ({
@@ -71,6 +71,26 @@ describe('areas of the shadow maps', () => {
     // Far from the town, it goes along with the eye again.
     rest(maps, hand(5000, 50, 1500));
     expect(maps.all[0]!.center.x).toBe(5000);
+  });
+
+  it('meet the ground at the same places wherever they lie, so that no edge crawls', () => {
+    const star = new Vector3(0.7, 0.35, -0.4).normalize();
+    const half = 30;
+    const texel = (2 * half) / 2048;
+    const stone = new Vector3(3.1, 0.4, -2.2);
+    /** Where the stone lies between two texels, from 0 to 1. */
+    const between = (x: number): number[] => {
+      const area = { center: new Vector3(x, 1, x * 0.3), half, isHeld: true };
+      const { x: right, y: up } = stone
+        .clone()
+        .applyMatrix4(starCamera(area, star, 900, texel).matrixWorldInverse);
+      return [right, up].map((at) => at / texel - Math.floor(at / texel));
+    };
+    const [right, up] = between(0) as [number, number];
+    for (const x of [0.013, 1.7, 9.99, -14.2]) {
+      expect(between(x)[0]).toBeCloseTo(right, 5);
+      expect(between(x)[1]).toBeCloseTo(up, 5);
+    }
   });
 
   it('do not flicker while the picture grows and shrinks a little', () => {
