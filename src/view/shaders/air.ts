@@ -319,6 +319,10 @@ Weather weatherAt(vec3 p, float sine) {
       field.y = mix(field.y, mean.y, uShadeBlurred);
       if (uVeil.x > 0.0) veiled = mix(veiled, mean.z, uShadeBlurred);
     }
+    // Where clouds have opened, the sky above the ground is the same everywhere, or it would leave the
+    // stains that their shade has left behind. This is its mean: the map is spread evenly, and a cloud
+    // begins 0.17 inside of its share.
+    field.y = mix(0.9 * max(uCloud.x - 0.17, 0.0), field.y, uShadeKept);
     weather.direct *= open * veiled;
     weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y;
