@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { foundShared, SharedLife, TRIAL } from '../../src/core/shared.ts';
 import { atOnce, Reading, type Grounds, type Place } from '../../src/view/reading.ts';
-import { Living, placeOn } from './living.ts';
+import { Living, placeOn, Watcher } from './living.ts';
 
 /** Days of the colony that pass in a second of the small window. */
 const DAYS_PER_SECOND = TRIAL.daysPerDay! / 86_400;
@@ -22,12 +22,38 @@ let states: ColonyState[];
 beforeAll(() => {
   place = placeOn(foundShared(TRIAL).experiment.planet);
   // The colony itself goes on in the same state, so each one is kept as it was.
-  states = Array.from({ length: 4 }, (_, i) =>
+  states = Array.from({ length: 11 }, (_, i) =>
     structuredClone(life.on(FIRST + (i - 1) * STEP).state),
   );
 }, 120_000);
 
 describe('a step of the calendar', () => {
+  it('lets everything go on from where it was, ten times', () => {
+    const living = new Living(place, states[0]!, FIRST - 0.02, DAYS_PER_SECOND);
+    const watcher = new Watcher(living);
+    let seen = 0;
+    for (const state of states.slice(1)) {
+      const day = state.clock.day;
+      living.watch((day - living.day) / DAYS_PER_SECOND - 0.5, () => {
+        watcher.look();
+      });
+      const before = new Set(living.people.map(({ figure }) => figure));
+      living.day = day + 0.001;
+      living.grow(state);
+      living.watch(4, () => {
+        watcher.look();
+      });
+      seen += living.people.filter(({ figure }) => before.has(figure)).length;
+      // Most of a step passes while nobody looks, or this would take a day.
+      living.skip(day + STEP - 0.004 - living.day);
+      living.watch(0.5);
+      watcher.lookAway();
+    }
+    expect(watcher.jumps).toEqual([]);
+    // Most people are outside for longer than a few seconds.
+    expect(seen).toBeGreaterThan(30);
+  }, 120_000);
+
   it('lets a new building rise in the time that it takes in the film', () => {
     const living = new Living(place, states[2]!, FIRST + 2 * STEP - 0.01, DAYS_PER_SECOND);
     living.watch(1);
@@ -44,7 +70,38 @@ describe('a step of the calendar', () => {
     expect(heights.at(-1)).toBe(1);
     // It is no fast cut either: whoever looks at the window can see it happen.
     expect(heights.filter((height) => height < 1).length).toBeGreaterThan(30);
-  }, 60_000);
+  }, 120_000);
+
+  it('lets everything rise that was built while a page slept, and goes on if the next step comes', () => {
+    const living = new Living(place, states[0]!, FIRST - 0.02, DAYS_PER_SECOND);
+    living.watch(1);
+    // Whoever comes back sees the town as they left it, until the page knows what has happened.
+    living.skip(3 * STEP - 1.5);
+    living.watch(2);
+    const today = living.day;
+    const known = new Set(
+      living.colony.plan.placements.flatMap(({ structure }) => structure ?? []),
+    );
+    // The page tells of the last step first, and then of this very moment.
+    living.day = FIRST + 2 * STEP;
+    living.grow(states[3]!);
+    const watcher = new Watcher(living);
+    const look = (): void => watcher.look();
+    living.watch(1, look);
+    living.day = today;
+    living.watch(1, look);
+    const { placements } = living.colony.plan;
+    const row = placements.findIndex(
+      ({ structure }) => structure !== null && !known.has(structure),
+    );
+    const height = living.risenAt(row);
+    expect(height).toBeGreaterThan(0);
+    expect(height).toBeLessThan(0.9);
+    living.day = FIRST + 3 * STEP;
+    living.grow(states[4]!);
+    living.watch(8, look);
+    expect(watcher.jumps).toEqual([]);
+  }, 120_000);
 
   it('lays the town out as somebody finds it who comes later', () => {
     const grounds: Grounds = { lift: () => 0, floor: () => 0 };
@@ -66,5 +123,5 @@ describe('a step of the calendar', () => {
     expect(later.layout).not.toBe(before.layout);
     expect(later.plan.placements).toEqual(fresh.plan.placements);
     expect(later.names).toEqual(fresh.names);
-  }, 60_000);
+  }, 120_000);
 });

@@ -14,7 +14,7 @@ import { wreckIn } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import type { Movement } from '../../src/view/objects/motions.ts';
 import { atOnce, type Place } from '../../src/view/reading.ts';
-import type { Placement } from '../../src/view/settlement.ts';
+import type { Placement, SettlementPlan } from '../../src/view/settlement.ts';
 import { padLift, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
@@ -158,6 +158,8 @@ export class Living {
   skip(days: number): void {
     this.day += days;
     this.passed += days / this.daysPerSecond;
+    // Whoever looks again finds the moment of now, and not the last one that somebody saw.
+    this.sinceMoment = 0;
     this.show();
   }
 
@@ -171,6 +173,11 @@ export class Living {
       walked: this.passed,
       ...{ seen: true, exact: false, playing: false, calm: false },
     });
+  }
+
+  /** How far the work on a thing has come, from 0 to 1, also where a cloth hides it. */
+  risenAt(row: number): number {
+    return (this.colony as unknown as { risen: { at: (row: number) => number } }).risen.at(row);
   }
 
   /** Everybody on foot. */
@@ -270,29 +277,46 @@ export class Watcher {
   }
 }
 
-/** Where a door leads out, along x and z. */
-function doorsOf({ colony, told }: Living): (readonly [number, number])[] {
-  return colony.plan.placements.flatMap((p, row) =>
-    told.growth[row]! > 0
-      ? (passageOf(p, row, () => p.y)?.points.map(([x, , z]) => [x, z] as const) ?? [])
-      : [],
-  );
+/** Looks something up about each plan only once, because there are many pictures of each. */
+function oncePerPlan<T>(find: (plan: SettlementPlan) => T): (plan: SettlementPlan) => T {
+  const known = new WeakMap<SettlementPlan, { value: T }>();
+  return (plan) => {
+    const { value } = known.get(plan) ?? { value: find(plan) };
+    known.set(plan, { value });
+    return value;
+  };
 }
 
-/** Every number that the picture is told, called by what it is about and never by a row. */
-function numbersOf({ colony, told }: Living): Numbers {
-  const numbers = new Map<string, number>();
+/** Where the door of each row leads out, along x and z. */
+const waysOut = oncePerPlan(({ placements }) =>
+  placements.map(
+    (p, row) => passageOf(p, row, () => p.y)?.points.map(([x, , z]) => [x, z] as const) ?? [],
+  ),
+);
+const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] =>
+  waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : []));
+
+/** Nothing that stands ever moves, so its place says which one it is. */
+const placesOf = oncePerPlan(({ placements }) => {
   const count = new Map<string, number>();
-  const { risen } = colony as unknown as { risen: { at: (row: number) => number } };
-  const groundAt = padLift.bind(null, told.settling?.pads ?? []);
-  colony.plan.placements.forEach((p, row) => {
-    // Nothing that stands ever moves, so its place says which one it is.
-    const place = `${p.kind} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`;
+  return placements.map(({ kind, x, z }) => {
+    const place = `${kind} ${x.toFixed(2)} ${z.toFixed(2)}`;
     const nth = count.get(place) ?? 0;
     count.set(place, nth + 1);
-    const name = `${place} ${nth}`;
+    return `${place} ${nth}`;
+  });
+});
+
+/** Every number that the picture is told, called by what it is about and never by a row. */
+function numbersOf(living: Living): Numbers {
+  const { colony, told } = living;
+  const numbers = new Map<string, number>();
+  const names = placesOf(colony.plan);
+  const groundAt = padLift.bind(null, told.settling?.pads ?? []);
+  colony.plan.placements.forEach((p, row) => {
+    const name = names[row]!;
     // The walls behind a closed cloth change at once, and only the work on them goes on evenly.
-    const shown = isCovered(p.kind) ? risen.at(row) : told.growth[row]!;
+    const shown = isCovered(p.kind) ? living.risenAt(row) : told.growth[row]!;
     if (shown <= 0) return;
     const drawn = told.placements[row]!;
     numbers.set(`risen ${name}`, shown);
