@@ -331,6 +331,26 @@ function addHighSteps(parts: PartBin, way: Way, stone: Color, sill: number, turn
   parts.add('made', rope(pole, 0.019, 9), PALETTE.wood);
 }
 
+/** Where the ramp begins, measured from the face of the wall. */
+const RAMP_START = 0.12;
+const rampOf = (sill: number): { landing: number; long: number } => ({
+  landing: 0.8,
+  long: Math.max(1.7, sill * 8.5),
+});
+
+/**
+ * How far the floor before the leaf reaches out from the face of the wall, and where one stands on
+ * the ground. `addWay` builds what lies between.
+ */
+export function reachOfWay({ about, sill }: Form): { floor: number; ground: number } {
+  if (about.weight === 'heavy') {
+    const { landing, long } = rampOf(sill);
+    return { floor: RAMP_START + landing, ground: RAMP_START + landing + long };
+  }
+  // High steps end 0.78 m before the wall. A low sill needs only one stride.
+  return { floor: 0.2, ground: about.weight === 'light' || sill > 0.3 ? 0.95 : 0.6 };
+}
+
 /**
  * Broad and shallow, because a fall weighs more here. One steps out onto a level landing, takes hold
  * of a rail that is let into the wall, and only then goes down. Curbs of fired brick keep a foot or
@@ -338,9 +358,9 @@ function addHighSteps(parts: PartBin, way: Way, stone: Color, sill: number, turn
  */
 function addRamp(parts: PartBin, form: Form, colors: Colors, way: Way, stone: Color): void {
   const { sill, door, wall } = form;
-  const [landing, long] = [0.8, Math.max(1.7, sill * 8.5)];
+  const { landing, long } = rampOf(sill);
   const half = door.a + 0.2;
-  const start = 0.12;
+  const start = RAMP_START;
   const total = landing + long;
   /** Height of the way at a distance from its start. Its foot lies a finger above the soil. */
   const levelAt = (d: number): number =>

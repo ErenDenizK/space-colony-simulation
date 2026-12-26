@@ -9,7 +9,6 @@ import {
   hoseReel,
   jackFoot,
   lampStrip,
-  pressureDoor,
   type Space,
   slattedDeck,
 } from '../../kit/hard-parts';
@@ -17,6 +16,7 @@ import { Bench, toSpace } from '../../kit/hard-space';
 import { PALETTE } from '../../kit/palette';
 import { type PartBin, place, softBox } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
+import { addDoor } from './door';
 import { CRATE_DEPTH_METERS, type Hull } from './form';
 
 /** The crate looks along the greenhouse, so that its door stands in line with the walkway. */
@@ -136,11 +136,7 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
     softBox([WIDTH - WALL * 2 - 0.08, 0.05, DOOR.set], [0, FLOOR_METERS - 0.025, wall / 2], 0.01),
     PALETTE.fitting,
   );
-  pressureDoor(parts, {
-    ...bench.inside({ position: [0, DOOR_MIDDLE, wall] }),
-    portAt: FLOOR_METERS + 1.5 - DOOR_MIDDLE,
-    detail: 0.5,
-  });
+  addDoor(parts, hull);
   for (const side of [-1, 1])
     grabRail(parts, {
       ...bench.inside({ position: [side * (DOOR.width / 2 + 0.25), 1.47, wall] }),

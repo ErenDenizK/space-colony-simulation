@@ -4,7 +4,8 @@ import { contactMesh } from '../../kit/soft-parts';
 import { PartBin } from '../../kit/shapes';
 import { addCanvas, createSkylight } from './canvas';
 import { createContactShade } from './contact';
-import { addCrate, BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from './crate';
+import { addCrate, BAY_LAMP, DOOR_LAMP } from './crate';
+import { hangDoors, LOCK_LAMP } from './door';
 import { HouseForm } from './form';
 import { addCrateClamp, addFrame, hoodLampAt } from './frame';
 import { createGround } from './ground';
@@ -163,7 +164,7 @@ export const definition: ObjectDefinition = {
     const lock = inside(
       LOCK_LAMP,
       new Color(1, 0.8, 0.56),
-      home ? 1.1 : daylight + 0.1 * nightness,
+      home ? 0.62 : daylight + 0.1 * nightness,
       0.7,
     );
     const bay = inside(BAY_LAMP, new Color(1, 0.68, 0.38), 0.08 + 0.27 * nightness * home, 0.5);
@@ -188,15 +189,13 @@ export const definition: ObjectDefinition = {
     add('lock', lock);
     add('bay', bay);
     if (footing !== 'deck') add('ground', surfaces.ground);
-    add(
-      'glass',
-      surfaces.createGlass({
-        dust: (home ? 0.3 : 0.12) * dust,
-        // In front of a dark room, pale glass would look like fog.
-        ...(!home && { tint: 0x2c3c47, opacity: 0.12 }),
-      }),
-      false,
-    );
+    const glass = surfaces.createGlass({
+      dust: (home ? 0.3 : 0.12) * dust,
+      // In front of a dark room, pale glass would look like fog.
+      ...(!home && { tint: 0x2c3c47, opacity: 0.12 }),
+    });
+    add('glass', glass, false);
+    const motions = hangDoors(root, parts, { hard, glass, lock });
     root.add(
       createSkylight(house, surfaces, nightness),
       createLantern(house, plan, surfaces),
@@ -258,6 +257,6 @@ export const definition: ObjectDefinition = {
       lamp.position.x -= originX;
       lamp.target.x -= originX;
     }
-    return { root, lamps };
+    return { root, lamps, motions };
   },
 };

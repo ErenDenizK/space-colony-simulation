@@ -3,7 +3,7 @@
  * drawn in, the trunk swings ahead until the weight is over them, and then the legs do the work.
  */
 
-import type { LifeFigure } from './figure.ts';
+import { dangles, type LifeFigure } from './figure.ts';
 import { clamp, mix, type V3 } from './math.ts';
 import type { Temper } from './temper.ts';
 import { chance, during, ease, slotAt, swing } from './time.ts';
@@ -116,6 +116,8 @@ export function seatAt(sitting: Sitting): Seat {
   const { figure, temper } = sitting;
   // Those who freeze stay where their own warmth is, and those at a table stay at it.
   if (!figure.seated || figure.doing === 'cold' || sitting.hasTable) return SEATED;
+  // Whoever cannot reach the floor would have to climb down. Nobody has drawn that yet.
+  if (dangles(figure)) return SEATED;
   const rising = risingAt(sitting);
   if (!rising || rising.into <= rising.from) return SEATED;
   const { into, from, down } = rising;

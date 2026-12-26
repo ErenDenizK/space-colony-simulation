@@ -61,6 +61,8 @@ export interface Moment {
   /** What the wind outside does to those inside, and whether a gust takes their mind at some time. */
   gust: Gust;
   startledAt: (time: number) => boolean;
+  /** Side to which somebody turns away from the one they do not speak to, or 0. */
+  aloof: -1 | 0 | 1;
 }
 
 /** Where a foot is, next to its sculpted place. */

@@ -1,9 +1,11 @@
-import { Color, DoubleSide, Group, Matrix4, type Mesh, Vector3 } from 'three';
+import { Color, DoubleSide, Group, type Mesh, Vector3 } from 'three';
+import { GROWN } from '../../objects/src/body/stature.ts';
 import type { ObjectDefinition } from '../../objects/src/contract';
 import { lerp, smoothstep } from '../../objects/src/kit/shapes';
 import { createBody } from '../../objects/src/objects/person/body';
 import { addBoots } from '../../objects/src/objects/person/boots';
-import { addFace, createPerson } from '../../objects/src/objects/person/face';
+import { addFace, asChild, createPerson } from '../../objects/src/objects/person/face';
+import { fitTo } from '../../objects/src/objects/person/fit';
 import { createContact, createLip } from '../../objects/src/objects/person/footing';
 import { addHands } from '../../objects/src/objects/person/hands';
 import { addHelmet, FACE_LAMP } from '../../objects/src/objects/person/helmet';
@@ -59,15 +61,17 @@ export const definition: ObjectDefinition = {
   },
   build: ({ surfaces, random, nightness, footing }, values) => {
     const { pose = 0, seat = 0.462, accent = 0, wear = 0.5, dust = 0.5, lit = 1 } = values;
-    const person = createPerson(random);
+    const grown = createPerson(random);
     const girth = lerp(0.97, 1.05, random());
     const sink = footing === 'soil' ? 0.014 : footing === 'ice' ? 0.004 : 0;
     const sitting = sittingOf(pose, seat, sink);
+    const { stature } = sitting;
+    const person = stature === GROWN ? grown : asChild(grown, stature.young);
+    // Everything is sculpted on a grown person who sits like that. A child has bones of its own.
     const rest = solvePose(sitting.pose);
-    const grown = new Matrix4().makeScale(sitting.head, sitting.head, sitting.head);
-    rest.head.multiply(grown);
-    rest.skull.multiply(grown);
-    const bin = new SkinBin(rest, wear);
+    const bones = solvePose(sitting.pose, stature);
+    const fit = stature === GROWN ? undefined : fitTo(stature, rest, bones);
+    const bin = new SkinBin(rest, wear, fit);
     const body = createBody(rest, { girth, shoulders: lerp(0.98, 1.05, person.jaw) });
 
     addSuit(bin, body, rest, {
@@ -114,7 +118,7 @@ export const definition: ObjectDefinition = {
       dust: 0,
       variation: 0,
       room: {
-        position: FACE_LAMP.clone().applyMatrix4(rest.head),
+        position: FACE_LAMP.clone().multiplyScalar(stature.helmet).applyMatrix4(bones.head),
         color: COLLAR_LIGHT,
         intensity: lit * lerp(0.22, 1, nightness) * 0.62,
       },
@@ -122,7 +126,7 @@ export const definition: ObjectDefinition = {
     const figure = new Group();
     figure.add(...bin.skeleton.bones);
     const clothMesh = bin.mesh('cloth', cloth);
-    pressOnto(clothMesh, seat / sitting.scale);
+    pressOnto(clothMesh, seat);
     const faceMesh = bin.mesh('face', face);
     faceMesh.receiveShadow = false;
     figure.add(
@@ -133,7 +137,6 @@ export const definition: ObjectDefinition = {
       bin.mesh('glow', surfaces.createGlow(COLLAR_LIGHT, lit * (0.8 + 1.7 * nightness)), false),
       bin.mesh('glass', surfaces.createGlass({ opacity: 0.06, dust: 0.05 + 0.1 * dust }), false),
     );
-    figure.scale.setScalar(sitting.scale);
     const root = new Group();
     root.add(figure);
     if (sitting.stands) {
@@ -143,7 +146,7 @@ export const definition: ObjectDefinition = {
       root.add(contact.group);
     }
     const inHead = (x: number, y: number, z: number): Vector3 =>
-      new Vector3(x, y, z).applyMatrix4(rest.head).multiplyScalar(sitting.scale);
+      new Vector3(x, y, z).multiplyScalar(stature.helmet).applyMatrix4(bones.head);
     return {
       root,
       lamps:
