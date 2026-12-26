@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Small pictures
+
+- **The dots had another cause than expected.** Small pictures that add up left rows of dots while the eye turned. The usual suspect is the step that cuts old colors, and four rules for it changed nothing. The cause was the weight of the new samples: each counted for one pixel and hardly for the next. Recording the small pictures once, and replaying them through any version of the pass, gave five answers in one minute instead of one in five minutes (Opus 5.6).
+- **A smaller picture had a wider glow.** The glow is built by halving the picture again and again, so half the width meant twice the reach. Nobody would have seen it in a still. It would have shown as breathing light whenever the size changes. For each effect that is counted in pixels, ask whose pixels they are.
+- **A tool that waits must not hold the lock.** The first version of that player kept the shared lock for drawing while it waited for its next order, and another agent waited for four minutes. Take a lock for the work and not for the session.
+
 ## 2026-12-25: Towns above the clouds
 
 - **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
