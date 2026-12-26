@@ -66,6 +66,13 @@ import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
+import {
+  CONTRAST_COLORS,
+  DARK_ORBIT_CONTRAST,
+  ORBIT_CONTRAST,
+  ORBIT_PIVOT,
+  shadeBeside,
+} from './develop.ts';
 import { feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
@@ -381,24 +388,6 @@ interface ShownAir {
 
 function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
-}
-
-/** How much of the opposite of a light's color an eye sees in the shade beside it (invented). */
-const COLORED_SHADE = 0.4;
-
-/**
- * Next to yellow light, gray shade looks blue: Goethe saw it, and painters use it. The stronger the
- * color of a star, the more its shade leans the other way, at the same brightness.
- */
-function shadeBeside(light: Rgb, share: number): Rgb {
-  const mean = luminance(light);
-  const other = light.map((c) => Math.pow(mean / Math.max(c, 0.05), COLORED_SHADE * share)) as [
-    number,
-    number,
-    number,
-  ];
-  const own = luminance(other);
-  return [other[0] / own, other[1] / own, other[2] / own];
 }
 
 function luminance(color: Rgb): number {
@@ -2025,18 +2014,20 @@ export class Stage {
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
-      star ? 1.34 : 1.2,
+      star ? ORBIT_CONTRAST : DARK_ORBIT_CONTRAST,
       height,
     );
     develop.uContrast!.value += 2.7 * veil;
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
-      1 + (contrast - 1 - 2.4 * veil) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
+      1 +
+      (contrast - 1 - 2.4 * veil) * CONTRAST_COLORS -
+      (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, height) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
     this.sideTheSky(airs, sine, height);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The

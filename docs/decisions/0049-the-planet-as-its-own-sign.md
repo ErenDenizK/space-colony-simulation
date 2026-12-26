@@ -18,6 +18,6 @@ The interface needs a sign for a world, 20 to 72 pixels wide. The owner asked fo
 ## Consequences
 
 - A new kind of ground or air that `look.ts` learns shows in the globe as far as it changes the values that the globe reads. A new shader does not.
-- The curve and the exposure of the large picture are written a second time, in `globe-tone.ts`. Whoever changes them in `stage.ts` or `passes.ts` has to change both.
+- The curve of the large picture is written a second time, in `src/view/develop.ts`, and its exposure in `globe-tone.ts`. Whoever changes them in `passes.ts` or `stage.ts` has to change both. `tools/light.ts` uses the same two.
 - Some things are stronger than in the large picture, so that they can be seen at this size: slopes, the night side, the light on a planet without a star, the bands of smog, and the glow of volcanoes.
 - Left out: storms and the weather of the day, moons, rings, and giants with their light, the settlement and its lamps, shadows that mountains and clouds throw, and everything smaller than about two pixels.
