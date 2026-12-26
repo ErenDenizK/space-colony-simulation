@@ -284,7 +284,7 @@ void main() {
   // By night, the light that falls from the windows still lies on the ice and on the homes.
   float gold = clamp(1.7 * (seen.r - 1.3 * seen.b) / max(seen.r, 0.02), 0.0, 1.0);
   vec3 warm = seen * gold * night * smoothstep(0.04, 0.2, seen.r - 1.1 * around());
-  ground += warm * 0.75 * (1.0 - hides);
+  ground += warm * 0.75 * (1.0 - hides) * clear;
   vec3 color = mix(ground, ink * 1.2 + warm * mix(0.1, 0.8, isHome), isThing);
   color = mix(color, seen * mix(0.85, 1.0, night), keeps);
   color = mix(texture(uBefore, vUv).rgb, color, max(smoothstep(0.0, 0.45, uShare), 0.0));
