@@ -13,11 +13,12 @@ const MAIN = 'void main() {';
 
 /**
  * Alpha says what a pixel shows: 0 for the ground, 0.2 for a crate in it, 0.5 for a thing that people
- * built, and 1 for a window, which keeps its ordinary picture. A mean of two of them at an edge is
+ * built, 0.6 for the walls of a home, and 1 for a window, which keeps its ordinary picture. A mean of two of them at an edge is
  * harmless. Only crates have a color.
  */
 const CRATE = '0.2';
 const THING = '0.5';
+const HOME = '0.6';
 
 /** Things without color. Where they are broken, torn, or carried away, they are so here as well. */
 export function quietFragment(): string {
@@ -48,7 +49,7 @@ void main() {
   if (vBar.w < 1.0) discard;
 #endif
   int finish = int(vKind.x + 0.5);
-  float shows = ${THING};
+  float shows = uHome > 0.5 ? ${HOME} : ${THING};
 #ifdef HOSTED
   shows = 1.0;
 #elif defined(FILM)
@@ -156,7 +157,7 @@ void main() {
   float open = smoothstep(-0.04, 0.16, edge + 0.05);
   float up = vBox.y + 0.5;
   float side = 0.34 + 0.1 * dot(normalize(vNormal), normalize(vec3(0.5, 0.0, 0.85)));
-  float light = lid ? mix(0.72, 1.0, open) : side * mix(0.35, 1.0, up * up) * mix(0.7, 1.0, open);
+  float light = lid ? mix(0.78, 1.1, open) : side * mix(0.35, 1.0, up * up) * mix(0.7, 1.0, open);
   color *= light * reaching(vCrate.y + (1.0 - up) * vSize.y);
   outColor = vec4(color, ${CRATE});
 }
@@ -225,7 +226,7 @@ float iceBelow(vec3 from, vec3 look) {
     float hollow = texture(uPlot, at.xz / uPlotHalf * 0.5 + 0.5).g;
     // Nobody digs a clean ball.
     float isLeft = smoothstep(-2.0, 2.5, into - hollow * (0.75 + 0.6 * lumps));
-    float body = mix(1.0, 0.3 + 1.1 * smoothstep(0.32, 0.68, lumps) + 1.1 * seam, uGives.w);
+    float body = mix(1.0, 0.5 + 0.75 * smoothstep(0.32, 0.68, lumps) + 1.1 * seam, uGives.w);
     float shown = 1.0 - smoothstep(-6.0, 0.0, into - 40.0 * smoothstep(0.62, 1.0, uShare));
     sum += body * isLeft * shown * exp(-into / uGives.z);
   }
@@ -236,7 +237,8 @@ void main() {
   vec3 seen = texture(uImage, vUv).rgb;
   vec4 drawn = texture(uDrawn, vUv);
   float isThing = smoothstep(0.22, 0.48, drawn.a);
-  float keeps = smoothstep(0.55, 0.98, drawn.a);
+  float keeps = smoothstep(0.66, 0.98, drawn.a);
+  float isHome = smoothstep(0.51, 0.59, drawn.a);
   float light = dot(seen, vec3(0.299, 0.587, 0.114));
   float night = uShadowOn > 0.5 ? 1.0 - smoothstep(-0.1, 0.12, uStarDirection.y) : 1.0;
   // Lamps are bright because there is little blue in them. Without them, everything is quiet.
@@ -268,10 +270,11 @@ void main() {
   vec3 ground = mix(ink, CLEAR + ink * 0.24, clear);
   if (clear > 0.01 && uGives.x > 0.0) ground += ICE * uGives.x * iceBelow(at, ray) * clear * air * (1.0 - hides);
   ground = ground * (1.0 - hides) + crates;
-  // By night, a little of the light that falls from the windows still lies on the ice.
-  vec3 warm = max(seen - vec3(seen.b * 1.4), 0.0) * vec3(1.0, 0.8, 0.0) * night;
-  ground += warm * 0.34;
-  vec3 color = mix(ground, ink * 1.2 + warm * 0.12, isThing);
+  // By night, the light that falls from the windows still lies on the ice and on the homes.
+  float gold = clamp(1.7 * (seen.r - 1.3 * seen.b) / max(seen.r, 0.02), 0.0, 1.0);
+  vec3 warm = seen * gold * night * smoothstep(0.02, 0.12, seen.r);
+  ground += warm * 0.75 * (1.0 - hides);
+  vec3 color = mix(ground, ink * 1.2 + warm * mix(0.1, 0.8, isHome), isThing);
   color = mix(color, seen * mix(0.85, 1.0, night), keeps);
   color = mix(texture(uBefore, vUv).rgb, color, max(smoothstep(0.0, 0.45, uShare), 0.0));
   outColor = vec4(color, dot(color, vec3(0.299, 0.587, 0.114)));
