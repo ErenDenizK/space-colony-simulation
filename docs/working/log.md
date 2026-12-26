@@ -34,6 +34,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
 
+## 2026-12-26: Programs that nobody compiled
+
+- **The first run of a check found a fault that nobody was looking for.** `npm run shaders` was written because merges had broken the ground of every sea world three times in one night. On its first run, the eye for warmth had no ground on any world without lava: it asked for the vents, which are only built in where there are some. Text checks had passed, because they never looked at the programs of the eyes.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.
