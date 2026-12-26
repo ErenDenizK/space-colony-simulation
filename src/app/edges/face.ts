@@ -124,11 +124,11 @@ export class Edges extends PlayFace {
       this.world.close();
       this.writeReadings();
     });
-    this.world = new World(this.room, visit);
+    this.world = new World(this.room, visit, () => this.touch());
     this.state = new State(this.room, this.readings, reach, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play, () => this.touch());
-    this.time = new Years(this.room, visit, play);
+    this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);
     this.pointing = new Pointing(visit, play, marks, this.beside);
     addEventListener('resize', () => this.settle());
@@ -157,7 +157,7 @@ export class Edges extends PlayFace {
     if (this.readings.isOpen && !this.readings.isMoved) this.readings.close();
     this.state.closeOne();
     this.world.toggle(key);
-    this.touch();
+    if (this.world.isOpen) this.touch();
   }
 
   // -------------------------------------------------------------------------

@@ -170,6 +170,8 @@ export class Visit {
   followed: Followed | null = null;
   /** The colony that lived before something was changed, to compare the next one with. */
   earlier: Lived | null = null;
+  /** The day on which somebody left it. */
+  private leftOn = 0;
   /** Whether the page of the story shows the questions that can be asked. */
   asking = false;
   /** What the picture answers when somebody points at it. */
@@ -297,7 +299,9 @@ export class Visit {
         options.get('change') ?? '',
         oldLink ? OLD_LINK : INVITATION,
       ).then(() => {
-        if (options.has('settle')) void this.settle();
+        // A landing would hide the words that an old link may tell another story now.
+        const isWarned = oldLink && this.face.canStepIn;
+        if (options.has('settle') && !isWarned) void this.settle();
       });
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -1041,6 +1045,7 @@ export class Visit {
     if (!this.run) return;
     this.dropOther();
     this.earlier = this.run;
+    this.leftOn = this.day;
     this.run = null;
     this.face.showEarlierYears(this.earlier.state);
     this.keepLastFrame();
@@ -1137,6 +1142,8 @@ export class Visit {
     // The luck belongs to the address only once someone has lived with it.
     set('seed', this.run && String(this.seed));
     set('rules', this.run && String(RULES_VERSION));
+    // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
+    if (this.face.canStepIn) set('settle', this.run && 'yes');
     set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
     set('if', this.other && writeQuestion(this.other.question));
     set('life', this.followed && String(this.followed.life.person));
@@ -1273,7 +1280,8 @@ export class Visit {
     if (this.planet !== old.planet || !this.worldReady) return;
     this.show(old);
     this.face.openPage('story');
-    this.moveTo(lastDayOf(old.state));
+    // Whoever lives with a colony does not know its end yet, and goes on where they left it.
+    this.moveTo(this.face.canStepIn ? this.leftOn : lastDayOf(old.state));
   }
 
   moveTo(target: number): void {
