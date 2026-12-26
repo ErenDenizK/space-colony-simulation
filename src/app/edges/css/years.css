@@ -32,8 +32,7 @@
   color: var(--quiet);
 }
 
-.year b,
-.years .who {
+.years b {
   font-weight: 640;
   color: var(--text);
 }
@@ -43,7 +42,6 @@
   width: calc(var(--open-width) - 158px - 14px);
   display: flex;
   align-items: center;
-  gap: 8px;
   line-height: 14px;
   white-space: normal;
   text-wrap: balance;
@@ -52,10 +50,6 @@
 
 .years > .told.long {
   translate: 0 -2px;
-}
-
-.years .who {
-  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -92,7 +86,7 @@
   min-width: 11px;
   width: 11px;
   border-radius: 6px;
-  color: rgb(255 255 255 / 0.28);
+  color: rgb(255 255 255 / 0.5);
 }
 
 .key.speed svg {
@@ -116,7 +110,7 @@
 }
 
 /* The line is drawn by strip.ts. This is only for the keyboard and for whoever listens. */
-.edges .years input {
+.edges .years input[type='range'] {
   position: absolute;
   right: 14px;
   bottom: 0;
@@ -161,7 +155,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  color: var(--faint);
+  color: var(--quiet);
   white-space: nowrap;
 }
 
@@ -169,13 +163,18 @@
   rx: 1px;
 }
 
-/* Once the lights are there, the line under them steps back. */
-.strip > svg > rect:not(.aim) {
-  opacity: calc(1 - 0.5 * var(--bloom));
+/* Once the lights are there, what has been lived steps back under them. */
+.strip > svg > :is(.lived, .known) {
+  opacity: calc(1 - 0.4 * var(--bloom));
+}
+
+/* On the short line, the moments would only be thorns. They come with the lights. */
+.strip :is(.marks, .fork) {
+  opacity: var(--bloom);
 }
 
 .strip .future {
-  fill: rgb(255 255 255 / 0.24);
+  fill: rgb(255 255 255 / 0.32);
 }
 
 .strip .known {
@@ -190,8 +189,13 @@
   fill: rgb(255 255 255 / 0.5);
 }
 
-.strip .ring {
+.strip .one {
+  fill: #fff;
+}
+
+.strip .fork {
   fill: none;
   stroke: #fff;
-  stroke-width: 1.2;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }

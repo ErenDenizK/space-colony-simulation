@@ -1,15 +1,16 @@
 /**
  * A century as a line, and the lights of everybody who lived in it above that line.
  *
- * It has no size of its own. `place` says where the first and the last day stand and how far the
- * lights have come up, so the same line can lie in a small key, unfold in a pane, and grow over the
- * whole width of the picture. The lights are laid out once, for their full size. On the way there,
- * the finished picture is stretched, which costs nothing.
+ * It has no size of its own. `lay` says how it lies once it has come to rest, and `place` says where
+ * it is now and how far the lights have come up. So the same line can lie in a small key, unfold in
+ * a pane, and grow over the whole width of the picture. The lights are laid out once, for their full
+ * size. On the way there, the finished picture is stretched, which costs nothing.
  */
 
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
 import { make, svg } from '../dom.ts';
+import { Spring } from '../frost/spring.ts';
 import { Lamps, sidesOf, type Light } from '../lights/lamps.ts';
 import { dayOfComing } from '../lights/places.ts';
 import { endOf, lastDayOf, type TimelineContent } from '../timeline.ts';
@@ -25,12 +26,13 @@ export interface Frame {
 }
 
 /**
- * The way of the line from one frame to another. It rises before it unfolds, and on the way back it
- * comes down last. So it never crosses the words of its own row.
+ * The way of the line from one frame to another. It stretches to both sides at once, so the years in
+ * its first third hardly move under a hand. Its beginning waits for a moment, until the line has
+ * risen over the words of its own row, and on the way back it comes down last.
  */
 export function between(from: Frame, to: Frame, share: number): Frame {
   return {
-    first: lerp(from.first, to.first, smoothstep(RISES, 1, share)),
+    first: lerp(from.first, to.first, Math.max(0, (share - WAITS) / (1 - WAITS))),
     last: lerp(from.last, to.last, share),
     line: lerp(from.line, to.line, smoothstep(0, RISES, share)),
   };
@@ -43,31 +45,41 @@ export interface Meant {
   readonly light: Light | null;
 }
 
-/** Share of the way on which the line rises, before its beginning moves. */
-const RISES = 0.4;
-/** Room between the line and the lights, in pixels. */
-const LIFT = 5;
+/** Shares of the way: until the line has risen, and until its beginning moves. */
+const RISES = 0.3;
+const WAITS = 0.12;
+/** Room between the line and the lowest light, and around the highest one, in pixels. */
+const LIFT = 7;
+const GLOW = 2;
 /** Distance to a mark, and to a light, within which the pointer means it. */
 const NEAR_A_MARK = 4;
 const NEAR_A_LIGHT = 6;
-/** Width of the name of a future at the end of its lights, in pixels. */
+/** Where the name of a future begins after the last day that is known, and room for it. */
+const BEFORE_NAME = 12;
 const NAME = 110;
 /** Height above the line up to which the pointer means the line, and nobody's light. */
-const LINE_REACH = 8;
+const LINE_REACH = 7;
+/** How far the lights around one that is pointed at step back, in pixels. */
+const HUSH = 22;
+/** Share of the way of the lights from which on somebody can point at them. */
+const UP = 0.9;
+/** Another future leaves the line here, as in the sign of the tool that asks for it. */
+const FORK = 'M-1 0C4 0 3 6.5 8 6.5H14';
 
 export class Strip {
   readonly node: HTMLElement;
   private readonly canvas = make('canvas');
   private readonly lamps: Lamps;
-  /** The names of two futures, each at the end of its own lights. */
+  /** The names of two futures, each behind its own lights. */
   private readonly names = [make('span'), make('span')] as const;
   private readonly future = svg('rect', { class: 'future', height: 2 });
   private readonly known = svg('rect', { class: 'known', height: 2 });
   private readonly lived = svg('rect', { class: 'lived', height: 2 });
   private readonly marks = svg('g', { class: 'marks' });
+  private readonly fork = svg('path', { class: 'fork', d: FORK });
   private readonly point = svg('circle', { class: 'point', r: 4 });
   private readonly aim = svg('rect', { class: 'aim', width: 1 });
-  private readonly ring = svg('circle', { class: 'ring', r: 4.5 });
+  private readonly one = svg('circle', { class: 'one', r: 2.8 });
 
   private content: TimelineContent | null = null;
   private lastDay = 1;
@@ -78,10 +90,14 @@ export class Strip {
   private meant: Meant | null = null;
 
   private frame: Frame = { first: 0, last: 1, line: 0 };
+  /** Where it lies once it has come to rest, and the most that the lights may take in height. */
+  private settled: Frame = { first: 0, last: 1, line: 0 };
+  private most = 0;
   /** How far the lights have come up, from 0 to 1. */
   private bloom = 0;
-  /** The full size of the lights, and what they were laid out for. */
-  private size = { width: 0, height: 0 };
+  /** Height that the known lights take. A crowd that grows lifts itself off the line slowly. */
+  private readonly crowd = new Spring(0);
+  /** What the lights are laid out for. */
   private laid: { content: TimelineContent; width: number; height: number } | null = null;
 
   constructor(isCalm: boolean) {
@@ -92,9 +108,10 @@ export class Strip {
       this.known,
       this.lived,
       this.marks,
+      this.fork,
       this.aim,
       this.point,
-      this.ring,
+      this.one,
     );
     this.node = make(
       'div',
@@ -134,22 +151,52 @@ export class Strip {
     this.draw();
   }
 
-  /** The size of the lights once they are all there: from the first day to the last, and upward. */
-  lay(span: number, height: number): void {
-    const { before, after } = sidesOf(height);
-    this.size = { width: Math.round(before + span + after), height };
+  /** Share of the line that has been seen. */
+  get share(): number {
+    return clamp(this.seen / this.lastDay, 0, 1);
   }
 
-  /** Height of the lights with the room under them. */
+  /** Lays the lights out for where the line comes to rest, and for the most height they may take. */
+  lay(settled: Frame, most: number): void {
+    const { content, lamps, canvas, laid } = this;
+    this.settled = settled;
+    this.most = most;
+    if (!content) return;
+    const { before, after } = sidesOf(most);
+    const width = Math.round(before + settled.last - settled.first + after);
+    if (laid?.content === content && laid.width === width && laid.height === most) return;
+    this.laid = { content, width, height: most };
+    if (laid?.content !== content)
+      lamps.show(
+        [content.state, ...(content.other ? [content.other.state] : [])].map(
+          ({ people }) => people,
+        ),
+        { lastDay: this.lastDay, day: this.day, seen: this.seen },
+      );
+    if (laid?.width !== width || laid.height !== most) lamps.resize(width, most);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${most}px`;
+    this.crowd.jump(this.crowdHeight);
+    this.draw();
+  }
+
+  /** Height of the known lights with the room under them. A young colony needs little of it. */
   get rise(): number {
-    return this.size.height + LIFT;
+    return LIFT + this.crowdHeight;
+  }
+
+  /** In whole steps, so that not every newcomer changes the glass around it. */
+  private get crowdHeight(): number {
+    const { most, lamps, content } = this;
+    const own = 2 * Math.ceil(lamps.spread + GLOW);
+    return Math.min(most, content?.other ? most / 2 + own : own);
   }
 
   place(frame: Frame, bloom: number): void {
     this.frame = frame;
     this.bloom = bloom;
     // Once the lights are there, they tell more than the line, and it steps back.
-    this.node.style.setProperty('--bloom', clamp(bloom, 0, 1).toFixed(3));
+    this.node.style.setProperty('--bloom', bloom.toFixed(3));
     this.draw();
   }
 
@@ -160,18 +207,23 @@ export class Strip {
 
   /** Lets time pass for the lights. */
   advance(seconds: number): void {
-    if (this.bloom > 0) this.lamps.advance(seconds);
+    if (this.bloom <= 0) return;
+    this.lamps.advance(seconds);
+    if (this.crowd.advance(seconds, 0.05)) this.draw();
   }
 
   // -------------------------------------------------------------------------
   // Pointing
 
-  /** What a point of the strip means, in pixels from its lower left corner. */
-  meaningOf(x: number, y: number): Meant {
-    const { content, seen, frame } = this;
-    const { first, last, line } = frame;
+  /**
+   * What a point of the strip means, in pixels from its lower left corner. An open strip is
+   * read as it comes to rest, so a hand that stands still means the same year all the while.
+   */
+  meaningOf(x: number, y: number, isOpen: boolean): Meant {
+    const { content, seen } = this;
+    const { first, last, line } = isOpen ? this.settled : this.frame;
     const told = content?.marks.find(
-      ({ day }) => day <= seen && Math.abs(this.xOf(day) - x) <= NEAR_A_MARK,
+      ({ day }) => isOpen && day <= seen && Math.abs(this.settledX(day) - x) <= NEAR_A_MARK,
     );
     const light = y > line + LINE_REACH ? this.lightAt(x, y) : null;
     if (light && content) {
@@ -184,15 +236,14 @@ export class Strip {
 
   private lightAt(x: number, y: number): Light | null {
     // As long as the lights are on their way, nobody could hit one.
-    if (this.bloom < 0.97) return null;
-    return this.lamps.nearest(x - this.canvasLeft(1), this.canvasTop - y, NEAR_A_LIGHT);
+    if (this.bloom < UP) return null;
+    const { x: left, y: bottom } = this.corner;
+    return this.lamps.nearest(x - left, bottom + this.most - y, NEAR_A_LIGHT);
   }
 
-  /** Marks what somebody points at: a light with a ring, and any other day with a line. */
+  /** Marks what somebody points at: a light by itself, and any other day with a line. */
   mean(meant: Meant | null): void {
     this.meant = meant;
-    this.aim.toggleAttribute('hidden', !meant || meant.light !== null);
-    this.ring.toggleAttribute('hidden', !meant?.light);
     this.drawMeant();
   }
 
@@ -204,12 +255,20 @@ export class Strip {
     return lerp(first, last, Math.min(day, this.lastDay) / this.lastDay);
   }
 
-  private get canvasTop(): number {
-    return this.frame.line + LIFT + this.size.height;
+  private settledX(day: number): number {
+    const { first, last } = this.settled;
+    return lerp(first, last, Math.min(day, this.lastDay) / this.lastDay);
   }
 
-  private canvasLeft(stretch: number): number {
-    return this.frame.first - sidesOf(this.size.height).before * stretch;
+  /** What stays empty at the lower edge of the canvas, because so few people are known yet. */
+  private get empty(): number {
+    return (this.most - this.crowdHeight) / 2;
+  }
+
+  /** The lower left corner of the canvas once the lights are up. */
+  private get corner(): { x: number; y: number } {
+    const { first, line } = this.settled;
+    return { x: first - sidesOf(this.most).before, y: line + LIFT - this.empty };
   }
 
   private draw(): void {
@@ -228,69 +287,71 @@ export class Strip {
     bar(this.future, known, end !== null && seen >= end ? known : last);
     mark(this.point, 'cx', now.toFixed(1));
     mark(this.point, 'cy', (-line).toFixed(1));
+    const fork = content.other?.day ?? Infinity;
+    this.fork.toggleAttribute('hidden', fork > seen);
+    if (fork <= seen)
+      mark(this.fork, 'transform', `translate(${this.xOf(fork).toFixed(1)} ${(-line).toFixed(1)})`);
     [...this.marks.children].forEach((node, i) => {
       const told = content.marks[i]!.day;
-      node.toggleAttribute('hidden', told > seen);
+      // Where the line parts, the fork says that something happened.
+      node.toggleAttribute('hidden', told > seen || Math.abs(told - fork) < DAYS_PER_YEAR / 2);
       mark(node, 'x', (this.xOf(told) - 0.75).toFixed(1));
       mark(node, 'y', (-line - 3.5).toFixed(1));
     });
-    this.drawLights(content);
-    if (content.other) this.drawNames(known);
+    this.drawLights();
     this.drawMeant();
   }
 
-  /** The names stand where nobody has come yet, and leave before the lights are there. */
-  private drawNames(known: number): void {
-    const { last, line } = this.frame;
-    const room = smoothstep(0, 30, last - NAME - known) * smoothstep(0.6, 1, this.bloom);
+  private drawLights(): void {
+    const { canvas, lamps, bloom, day, seen, laid, crowd } = this;
+    canvas.hidden = bloom <= 0;
+    if (canvas.hidden || !laid) return;
+    if (seen > lamps.seen) lamps.move(seen);
+    if (day !== lamps.day) lamps.move(day);
+    const { crowdHeight } = this;
+    crowd.aim(crowdHeight);
+    const { before, after } = sidesOf(laid.height);
+    const { first, last, line } = this.frame;
+    const stretch = (last - first) / (laid.width - before - after);
+    // The lights grow out of the line, so whatever holds them never cuts them off.
+    const height = bloom * Math.min(1, crowd.value / crowdHeight);
+    const left = first - before * stretch;
+    const bottom = line + (LIFT - this.empty) * height;
+    canvas.style.transform = `translate(${left.toFixed(1)}px, ${(-bottom).toFixed(1)}px) scale(${stretch.toFixed(4)}, ${height.toFixed(4)})`;
+    canvas.style.opacity = smoothstep(0, 0.6, bloom).toFixed(3);
+    if (this.content?.other) this.drawNames(bottom, height);
+  }
+
+  /** The names go before the lights of the years to come, and leave when no room is left there. */
+  private drawNames(bottom: number, height: number): void {
+    const x = this.xOf(this.seen) + BEFORE_NAME;
+    const room = smoothstep(0, 24, this.frame.last - NAME - x) * smoothstep(0.7, 1, this.bloom);
     this.names.forEach(({ style }, i) => {
-      const height = line + LIFT + (this.size.height * (1.5 - i)) / 2;
-      style.transform = `translate(${last.toFixed(1)}px, ${(-height).toFixed(1)}px) translate(-100%, -50%)`;
+      const y = bottom + ((this.most * (1.5 - i)) / 2) * height;
+      style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px) translate(0, -50%)`;
       style.opacity = room.toFixed(3);
     });
   }
 
-  private drawLights(content: TimelineContent): void {
-    const { canvas, lamps, bloom, day, seen, lastDay } = this;
-    const { width, height } = this.size;
-    canvas.hidden = bloom <= 0;
-    if (canvas.hidden || width === 0) return;
-    const { laid } = this;
-    if (laid?.content !== content || laid.width !== width || laid.height !== height) {
-      this.laid = { content, width, height };
-      const futures = [content.state, ...(content.other ? [content.other.state] : [])];
-      if (laid?.content !== content)
-        lamps.show(
-          futures.map(({ people }) => people),
-          { lastDay, day, seen },
-        );
-      if (laid?.width !== width || laid.height !== height) lamps.resize(width, height);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-    }
-    if (seen > lamps.seen) lamps.move(seen);
-    if (day !== lamps.day) lamps.move(day);
-    const { before, after } = sidesOf(height);
-    const { first, last, line } = this.frame;
-    const stretch = (last - first) / (width - before - after);
-    const { style } = canvas;
-    const left = this.canvasLeft(stretch).toFixed(1);
-    style.transform = `translate(${left}px, ${(-line - LIFT * bloom).toFixed(1)}px) scale(${stretch.toFixed(4)}, ${lerp(0.12, 1, bloom).toFixed(4)})`;
-    style.opacity = smoothstep(0.08, 0.8, bloom).toFixed(3);
-  }
-
   private drawMeant(): void {
-    const { meant, frame } = this;
-    if (!meant) return;
-    if (meant.light) {
-      const { x, y } = this.lamps.placeOf(meant.light);
-      mark(this.ring, 'cx', (this.canvasLeft(1) + x).toFixed(1));
-      mark(this.ring, 'cy', (y - this.canvasTop).toFixed(1));
+    const { meant, canvas, lamps } = this;
+    const isUp = meant !== null && this.bloom >= UP;
+    const light = isUp ? meant.light : null;
+    this.one.toggleAttribute('hidden', !light);
+    this.aim.toggleAttribute('hidden', !isUp || light !== null);
+    if (light) {
+      const { x, y } = lamps.placeOf(light);
+      const { x: left, y: bottom } = this.corner;
+      mark(this.one, 'cx', (left + x).toFixed(1));
+      mark(this.one, 'cy', (y - bottom - this.most).toFixed(1));
+      canvas.style.maskImage = `radial-gradient(${HUSH}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, rgb(0 0 0 / 0.3) 45%, #000)`;
       return;
     }
-    const height = 4 + this.rise * Math.max(0, this.bloom);
-    mark(this.aim, 'x', (this.xOf(meant.day) - 0.5).toFixed(1));
-    mark(this.aim, 'y', (-frame.line - height).toFixed(1));
+    if (canvas.style.maskImage) canvas.style.maskImage = '';
+    if (!isUp) return;
+    const height = this.rise - GLOW;
+    mark(this.aim, 'x', (this.settledX(meant.day) - 0.5).toFixed(1));
+    mark(this.aim, 'y', (-this.settled.line - height).toFixed(1));
     mark(this.aim, 'height', (height + 4).toFixed(1));
   }
 }

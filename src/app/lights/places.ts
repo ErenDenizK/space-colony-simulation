@@ -46,6 +46,11 @@ const OPENING = 0.42;
 const NARROW = 0.72;
 /** Children stand near their mother or father, and a little closer to the middle. */
 const HOMEWARD = 0.88;
+/**
+ * Whoever comes with the first day has only one side to go to, because nobody stands before the
+ * beginning. So they may go further, in steps of the spiral.
+ */
+const ONE_SIDED = 1.7;
 /** The least room of anybody, as a share of the gap. Others have up to a whole one. */
 const LEAST_ROOM = 0.78;
 /** What stays free at the sides, and above and below, in gaps. A light needs it for its glow. */
@@ -190,14 +195,16 @@ function settle(settlers: readonly Settler[], room: Room, gap: number): Place[] 
   const ground = new Ground(left, right, half);
   // Nobody goes further than from the axis to the edge, or they would stand in other years.
   const steps = Math.ceil((half / GAP / OPENING) ** 2);
-  lengthenSpiral(steps);
+  const mostSteps = Math.ceil(steps * ONE_SIDED);
+  lengthenSpiral(mostSteps);
   const places: Place[] = [];
   for (const { id, day, parent, stray, cos, sin, room: around } of settlers) {
     const homeX = clamp((day * room.pixelsPerDay) / spot, left, right);
     const near = parent === null ? 0 : (places[parent]?.y ?? 0) / spot;
     const homeY = near * HOMEWARD + stray * GAP;
+    const most = homeX - left < half * NARROW ? mostSteps : steps;
     for (let i = 0; !places[id]; i += 1) {
-      if (i === steps) return null;
+      if (i === most) return null;
       const step = spiral[i]!;
       const x = homeX + (step.x * cos - step.y * sin) * NARROW;
       const y = homeY + step.x * sin + step.y * cos;
