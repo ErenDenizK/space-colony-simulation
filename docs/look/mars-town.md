@@ -73,7 +73,7 @@ Two people studied the pictures without knowing of each other. This is what hold
 
 | Work | What this frame needs from it | What to agree |
 |---|---|---|
-| Noon (C9) | Its trial (`claude/mac-noon`) waits for Eren. It has no palette for the ground. It lets dust sink into a shallow, lit layer, and it changes `look.ts`, the air, and `adapt` | Step 3 spreads the dust upward, noon pulls it down. One number for the depth of the layer has to serve both, so settle this first |
+| Noon (C9) | Eren has chosen all of its trial together ([0072](../decisions/0072-noon-from-three-causes.md)), and it is not built yet. It has no palette for the ground. It lets dust sink into a shallow, lit layer, and it changes `look.ts`, the air, and `adapt` | Step 3 spreads the dust upward, noon pulls it down. One number for the depth of the layer has to serve both, so settle this first |
 | Night (`work/night`) | The light after the star has gone | It changes `adapt` in `stage.ts`, and step 4 changes the same function, a few lines farther down. Merge night first |
 | Depth (`work/depth`, C19) | Ledges and scree on the wall, a farther ridge, a spur or dunes before it, forms of 10 to 300 m | Nothing of it is built yet. Without it, step 3 only makes a smooth wall darker |
 | Small faults (C17 a, c, e) | No equal additions next door, ropes without dots, plates with edges | Repaired on `claude/mac` (7cecfed, 6ab7372, 855dbf0), not in the pictures above. Merge them |

@@ -1,6 +1,6 @@
 # Light at noon, a trial
 
-**Eren has not chosen yet, so nothing of this is in the picture.** The code is a prototype on the branch `claude/mac-noon`, one commit on `df2d806`. It was built and drawn on 26 and 27 December by the session with a graphics card, and this page keeps what it reported.
+**Eren has chosen the joined version** ([decision 0072](../decisions/0072-noon-from-three-causes.md)). Nothing of it is in the picture yet. The code is a prototype on the branch `claude/mac-noon`, one commit on `df2d806`. It was built and drawn on 26 and 27 December by the session with a graphics card, and this page keeps what it reported.
 
 Noon was flat, and the dark hours impressed. Three directions were built, each was looked at by a stranger, and each was revised once. A fourth picture joins all three.
 
@@ -32,9 +32,9 @@ They lie in `noon-1227/` on the branch `claude/mac-lots`. This is one opinion, w
 
 - **The eye is a gain in all nine places,** and it never looks added. Cloth becomes white, doors become dark, and the picture gets a front. It is the base, whatever else comes.
 - **The air is worth it on Mars and nearly nowhere else.** There it lifts the wall of rock off the town, which today's picture cannot do. But it lies like milk on the ground, half of it would do, and four dust devils at once are three too many. On Maren it takes the row of homes away that the eye has just given.
-- **The joined picture turns dark fields of solar panels pale,** in the snow and in the second town on Mars. It comes from the shade: alone, it bleaches them too, and the air and the eye do not. The likely cause is the light that the ground throws back (`lightIn` on the prototype's branch). Nobody has proved it by switching that light off.
+- **Fields of solar panels turn pale** in the snow and in the second town on Mars. The lead called this a fault at first, and that was wrong. Both views show the fields from behind, and the back of a panel is cream cloth. Snow in the light throws much of it back, so today's dark brown is the error. The shade makes them pale, and the air and the eye do not. It probably goes too far: the cheaper version takes all ground for sunlit, and between the rows it lies in shadow.
 - **None of them is a noon that impresses.** The light is better, and the ground, the copies, and the missing short shadows stay.
 
-## If Eren takes it
+## How it gets built
 
 Build it anew on the merged state, not from the prototype: clouds, night, and ground have changed the same files since. Begin with the eye. Let the air follow how much spray and dust the place really has, so that clear shores stay clear, and settle one depth of the dust layer with step 3 of [the view of Mars](mars-town.md#the-order-of-work). Then the faults above, tests, the loved frames, and one film.

@@ -4,6 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: Noon is chosen
+
+- **A fault that was none.** The lead saw dark fields of solar panels turn pale in a trial of light and told Eren that it was a fault. The fields are seen from behind, and the back of a panel is cream cloth. So today's dark brown was wrong, and the trial nearer to the truth. Look up what a thing is made of before you say that its color is wrong.
+- **Points hid how small the difference was.** Judges gave the five versions 4.6 to 6.0. Eren looked at the same pictures and could hardly tell most of them apart. A judge who gives points should also say whether anybody would notice.
+
 ## 2026-12-26: A window that stays open
 
 - **Nobody builds the town.** The first film of two days in the colony showed the same houses from beginning to end. A count of the days on which they were built gave the reason: 47 of 57 stand on the day of the landing. For months, everybody had looked at decades and never at the first week. Ask of each new way to watch what it will find in the numbers, before it is drawn.

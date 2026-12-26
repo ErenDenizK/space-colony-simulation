@@ -14,13 +14,12 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 |---|---|
 | **What should impress a guest in the first half minute?** The bare address still opens the old page | A proposal in the edges, the layout that he has chosen |
 | **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, and every 86 minutes the calendar steps on and everybody outside is exchanged at once. Both are in work ([0064](../decisions/0064-a-small-window-beside-the-work.md)) |
-| **Choose a direction for the light at noon** | He has the sheet, with three directions and a fourth picture that joins them ([marks, costs, and faults](../look/noon.md)) |
 | **Approve the first pull request.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open and only holds a part of it | The lead points number 2 at `main` and proposes to close number 1. With 1,600 files nobody can read it, so he decides by trying the page |
 | **Read the new wording of [the brief](../brief.md)** | The changed lines, side by side |
 | **Two pages of rules:** where branches start, and which pages an agent reads first | A proposal that needs only a yes ([board](board.md#for-eren)) |
 | **May the way down to a home rest above the edge of the town,** in the last light? The view of Mars that gets finished stands beside that way, 7 m lower, and today only the free camera reaches it | The finished picture, and the way down as a film with and without the rest ([design](../look/mars-town.md#the-picture-that-we-want)) |
 | **When does the shared colony begin,** and does the bare address open it? | The rules have to settle first |
-| **Is this how the worlds should look?** Five principles from what he said about frames ([draft](../look/README.md)) | A short reading in conversation, once he has chosen the light at noon |
+| **Is this how the worlds should look?** Five principles from what he said about frames ([draft](../look/README.md)) | A short reading in conversation |
 | **Listen to the sound.** It is built, and no page plays it | Three short recordings from `tools/listen.ts`, then a key |
 | **Three unfinished things:** people who live in their rooms, a view of radiation, the door of a shelter | One question beside [the picture of them](../look/unseen.jpg) |
 | **One loved frame is lost:** people who walk before a wooden porch | Can he point to it? ([choice](../look/choice.md)) |
@@ -39,7 +38,7 @@ Until 26 December, these stood on no page, or no step held them. A line moves to
 | **His two ideas for far views:** finer levels of detail or another way of drawing, and the effects of a camera lens | Promise | The design for depth says yes or no to both, with reasons |
 | **How far may the camera go?** His example: a drag turns around the scene, the wheel goes to what lies under the pointer, nobody looks from straight above or from below the ground or gets into a building, and from farthest away the eye glides back to a well-set view of the whole | Open | Today a drag slides, straight down is allowed, and nothing leads back but a key. Perhaps with rests at planet, town, and window. Decide when the 48 views have been judged again, and guide or close what still fails |
 | **What he loves in a picture:** haze that glows, light that spreads, windows that stand out in the dark, water | Taste | Noon, night, and far views have to keep it. The [judges](../look/lots-1226.md#5-what-is-good-and-must-survive) miss the glowing haze in towns. [What carries it](../look/handover.md#what-he-loved-and-what-carries-it) |
-| **A picture that is beautiful with the star behind the eye** | Wish | Add such a view to the sheet for noon |
+| **A picture that is beautiful with the star behind the eye** | Wish | Tried when noon is built (C9 on the [board](board.md#work-for-the-mac)) |
 | **Clouds near a town are too light from below** | Open | For the Mac, after the planet from space |
 | **Snow on TRAPPIST-1e from above:** patches looked torn, and the ground blurred | Criticism | Nobody has looked again since the ground was made anew. Draw it from 14 to 95 m |
 | **One or two stalagmites were coarse** | Criticism | Find out which, or ask for the picture |
@@ -117,7 +116,7 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 | Black, flat nights. Light only from what that world really has, and no invented moon | In work | `work/night`. Lava that lights the ground (repair 6) is in no branch yet |
 | Snow like wallpaper, spots on ice, craters like flowers, a torn cloud over the town | In work | `work/relief` has the snow and the ice. Craters and cloud (repairs 4 and 5) were in neither branch when we looked, so check before the merge |
 | Craters are real holes, and one can guess their depth under a low star and under a high one | Partly | [0022](../decisions/0022-craters-are-holes.md). Good under a low star. Under a high one they still look painted on (row 5 of the board), and Eren liked none of the pictures of the Moon at noon that he saw on 25 December |
-| Noon and other flat hours impress as well. No false low star, no haze without air | In work | [The trial](../look/noon.md) is finished and waits for his choice |
+| Noon and other flat hours impress as well. No false low star, no haze without air | In work | He has chosen all three directions [together](../decisions/0072-noon-from-three-causes.md). To be built (C9 on the board) |
 | The planet from space looks flat and empty | Planned | [Design](../look/planet-from-space.md), C16. Three of eight steps, then before and after for Eren. Whether it will succeed is open |
 | Flat surfaces that answer to light as if they had depth | Partly | The ground has it. Cloth and metal are a small trial, C18. Shifting depth by the angle of view (parallax) is left out for now: it costs more and shows at edges |
 | Mars from above has texture | Partly | [0061](../decisions/0061-the-land-between-grain-and-hill.md). Still flat in the evening and under a high star |
