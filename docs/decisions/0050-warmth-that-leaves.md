@@ -38,7 +38,7 @@ It looks different in every respect. About 150 real images were measured for thi
 | Where a wall lets heat out | How far it is to the lining of the warm room, measured in each design | Assumed, see below |
 | Suits, skin, clothes | Shares for each part of the body. Their sum is what the person eats | Assumed |
 
-**The camera chooses its range, and it does not read its picture.** It counts what stands before it: how much is sky at which height, how much is ground of which kind, and how large each building looks. Then it spends its grays as real cameras do, most of them on what fills the picture. The curve follows from the scene alone, so it never flickers, and the same view always looks the same. It never spreads fewer than 6 kelvin over all grays. That is why Titan is a pale, grainy picture and still has shapes.
+**The camera chooses its range, and it does not read its picture.** It counts what stands before it: how much is sky at which height, how much is ground of which kind, and how large each building looks. Then it spends its grays as real cameras do, most of them on what fills the picture, with half of it below the middle gray. The curve follows from the scene alone, so it never flickers, and the same view always looks the same. It never spreads fewer than 6 kelvin over all grays. That is why Titan is a pale, grainy picture and still has shapes.
 
 **Two other looks, as options of the same eye.**
 
@@ -58,7 +58,9 @@ It looks different in every respect. About 150 real images were measured for thi
 - **How heat spreads inside a wall.** The simulation has one number for each house. The filling is taken to conduct the same everywhere, up to a third more or less from place to place, and 0.15 m more than its depth counts for the skins. So frames and corners close to a room glow. The first version said that the heat of frames is not simulated and so not shown. It is still not simulated. It is shown now as an assumption, because a wall without it would be a flat sheet, and no wall is.
 - **The lock behind a front door and cupboards are not heated.** A room needs 3.5 m² of floor for that.
 - **A pane lets 1 W through each square meter for each kelvin**, and mirrors 13% straight on, all of it at its edge (from memory).
-- **Walls of earth** keep the day with a thermal inertia of 1000 J/m²K√s (from memory).
+- **Walls of earth** keep the day with a thermal inertia of 1000 J/m²K√s (from memory), in some places three times as well as in others, because earth never dries evenly. What is strapped to such a wall follows it.
+- **The ground lies in patches** of finer and coarser grains. The simulation knows the usual grain and not where it differs.
+- **Clouds** hang a quarter of a scale height above the land. The picture draws them higher.
 - **What a suit loses where.** A pressure suit gives half of its heat to a plate on the back of its pack, and a mask leaves nearly all to the clothes. Real packs often boil water off instead.
 - **Dust stops a quarter of the heat that it stops of light.**
 - **The instrument.** A camera for 8 to 14 µm, as people use on Earth, would be blind at 93 K and at 46 K. This one is made for the far infrared where it is needed. Its error is 0.05 K for the warmth of open ground, more for what is colder, and more when its range is wide.
