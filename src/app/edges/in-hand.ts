@@ -42,8 +42,13 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
         make(
           'div',
           { class: 'futures' },
-          key({ words: 'Live on with this', name: label, act: act('live on') }),
-          key({ words: 'Leave it as it was', act: () => visit.letGo() }),
+          key({
+            class: 'main',
+            words: 'Live on with this',
+            name: label,
+            act: act('live on'),
+          }),
+          key({ class: 'quiet', words: 'Leave it as it was', act: () => visit.letGo() }),
         ),
     };
   }
