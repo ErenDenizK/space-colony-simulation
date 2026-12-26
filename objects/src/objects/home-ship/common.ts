@@ -1,13 +1,14 @@
 import { Vector3 } from 'three';
 import type { Solid } from '../../kit/hall/trim';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, type PartBin, rod, softBox, turned } from '../../kit/shapes';
+import { gridSurface, type PartBin, softBox, turned } from '../../kit/shapes';
 import { addLining, addSliceWalls, type Slice } from './cabin';
 import { addCloak, addRing, type CloakWear, outward, Shape } from './cloak';
 import { type CommonName, COMMONS, WALL_METERS, WELL_METERS } from './plan';
 import { addPort, type Port, portAt, type PortPlan } from './port';
 import type { Spot } from './shapes';
 import type { Veils } from './veils';
+import { rod } from './shapes';
 
 /** A window of the common room, in the middle of a cushion or at an angle around the cloak. */
 export interface CommonPort extends PortPlan {
@@ -55,7 +56,6 @@ export function addCommon(parts: PartBin, veils: Veils, plan: CommonPlan): Commo
     addPort(parts, veils, port, {
       room,
       veil,
-      isBacked: true,
       detail: i === 0 ? 1.6 : 1,
       ...(lid !== undefined && { lid }),
     });

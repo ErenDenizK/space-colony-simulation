@@ -22,6 +22,7 @@ import {
   type ShipSize,
   TENT,
 } from '../src/objects/home-ship/plan';
+import { rod } from '../src/objects/home-ship/shapes';
 
 const SLOW_MILLISECONDS = 120_000;
 
@@ -98,7 +99,8 @@ describe('what the ship tells the page', () => {
     'has windows for its rooms, and a way in that ends on the ground: ship %s',
     async (crew) => {
       const { root, motions } = await build({ crew, piece: PIECES.indexOf('hull') });
-      const { rooms, outside, entry, ropes } = describeShip(root);
+      const { rooms, beams, entry, ropes } = describeShip(root);
+      const outside = beams.filter(({ isLamp }) => isLamp);
       expect(rooms.flatMap(({ lamps }) => lamps).length + outside.length).toBeLessThanOrEqual(8);
       for (const { mesh, lamps, panes } of rooms) {
         expect(root.getObjectByName(mesh), mesh).toBeDefined();
@@ -115,6 +117,23 @@ describe('what the ship tells the page', () => {
     },
     SLOW_MILLISECONDS,
   );
+
+  it('ends no two rods in the same place, or the page takes them for one', () => {
+    const [foot, head, tip] = [new Vector3(), new Vector3(0, 3, 1), new Vector3(2, 5, 0)];
+    const placesOf = (from: Vector3, to: Vector3): string[] => {
+      const { position } = rod(from, to, 0.02).attributes;
+      return Array.from({ length: position!.count }, (_, i) =>
+        new Vector3()
+          .fromBufferAttribute(position!, i)
+          .toArray()
+          .map((x) => x.toFixed(4))
+          .join(' '),
+      );
+    };
+    const first = new Set(placesOf(foot, head));
+    for (const place of [...placesOf(head, tip), ...placesOf(foot, tip)])
+      expect(first.has(place)).toBe(false);
+  });
 
   it.each([
     [36, -2.5],

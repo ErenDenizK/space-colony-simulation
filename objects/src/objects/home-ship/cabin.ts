@@ -38,6 +38,12 @@ export function placeIn({ shape, from, to, floor }: Slice): Place {
 /** Where the lamp of a slice hangs. */
 export const lampIn = (slice: Slice): Vector3 => placeIn(slice)(0.5, 0.5, slice.height - 0.45);
 
+/**
+ * Where floors and walls end between the well and the cloth. Afar, both are drawn off by a hand or
+ * two, so what the lamp lights has to stay well behind the cloth.
+ */
+const EDGE = 0.95;
+
 /** Floor, ceiling, and the walls to the neighbors and to the stairs. Of cloth, so that they fold. */
 export function addSliceWalls(
   parts: PartBin,
@@ -50,8 +56,8 @@ export function addSliceWalls(
   const steps = Math.max(3, Math.round((slice.to - slice.from) * 24));
   const across = Array.from({ length: steps + 1 }, (_, i) => i / steps);
   const row = (out: number, y: number): Vector3[] => across.map((u) => at(u, out, y));
-  parts.add(room, gridSurface([row(0, 0), row(0.5, 0), row(1.04, 0)]), floor);
-  parts.add(room, gridSurface([row(1.04, height), row(0.5, height), row(0, height)]), wall);
+  parts.add(room, gridSurface([row(0, 0), row(0.5, 0), row(EDGE, 0)]), floor);
+  parts.add(room, gridSurface([row(EDGE, height), row(0.5, height), row(0, height)]), wall);
   parts.add(
     room,
     gridSurface([row(0, 0), row(0, height * 0.5), row(0, height)]),
@@ -62,7 +68,7 @@ export function addSliceWalls(
     parts.add(
       room,
       gridSurface(
-        [0, 0.5, 1].map((v) => [0, 0.33, 0.67, 1.03].map((out) => at(u, out, v * height))),
+        [0, 0.5, 1].map((v) => [0, 0.33, 0.67, EDGE].map((out) => at(u, out, v * height))),
       ),
       shade(wall, 0.98),
     );

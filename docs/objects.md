@@ -211,13 +211,13 @@ Give all pieces the height of the ground below the middle of the ship. With the 
 
 | Kind | Variants | Rooms and their lamps |
 |---|---|---|
-| `home-ship` | Hull for 12, 36, and 80, and the wings that make 200 of 80. Then the same four, worn | 0 and 1 hang in the common room: put 0 out when the evening ends, and leave 1 to whoever keeps the watch. 2 hangs in the lock, 3 over the small door outside, and 4 over the ramp |
+| `home-ship` | Hull for 12, 36, and 80, and the wings that make 200 of 80. Then the same four, worn | 0 and 1 hang in the common room: put 0 out when the evening ends, and leave 1 to whoever keeps the watch. 2 hangs in the lock, 3 over the small door outside, and 4 over the ramp. The front has one light, so either of 3 and 4 lights all of it, and both a little more |
 | `home-ship-cabins` | Wide, narrow, wide worn, narrow worn | Lamp `i` hangs in cabin `i`, for five people. Eight each |
 | `home-ship-load` | 0 to 5: hold from full to empty. 6 to 8: load below the ship for 12 | 0 hangs in the hold. The load on the ground has none |
 
 Two hulls differ. In the ship for 12, there is no ramp, and lamps 3 to 5 hang in its three cabins of four people, and 6 over the door. In the wings, 0 and 1 belong to the common room in the middle, 2 and 3 to the last one, 4 to the lock, and 5 to the door.
 
-- **Doors.** Every hull has a `door` with the motion `door`, at the top of a stair. The wide door stands open for good, because its leaf is the ramp.
+- **Doors.** Every hull has a `door` with the motion `door`, at the top of a stair. The wide door stands open for good, because its leaf is the ramp. While lamp 0 of the load burns, light falls out of it onto the ground before the ramp.
 - **Places for people.** In a hull, the first two stand at the large window, and the next four sit at the tables and look out. A piece with cabins has one place for each cabin, at a window. In the hold there is room for one person from step 1 on, for two from step 3 on, and for a third at the bench from step 4 on.
 - **The way of the load.** `loadingOf(crew)` says where it leaves the hold, where the ramp ends, and where the first crates are put down.
 - **Other crews.** `shipFor(people)` gives the smallest ship with a bed for everybody, and `bedsOf` counts the beds.

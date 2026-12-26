@@ -4,7 +4,7 @@ import type { Leaf } from '../../kit/hall/door';
 import { PartBin } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { addBerths, BERTHS } from './berths';
-import { addCargo, addYard, cargoSpots } from './cargo';
+import { addCargo, addYard, cargoSpots, mouthPanes } from './cargo';
 import { MovedBin } from './cloak';
 import { addHull, type Piece } from './hull';
 import {
@@ -151,22 +151,23 @@ export const definition: ObjectDefinition = {
             spots,
           }),
         ),
-        outside: [],
+        beams: [],
         entry: null,
         ropes: [],
       });
     const load: Build = ({ parts, veils }) => {
       if (size === 12) {
         addYard(parts, Math.min(cargo, YARD_STEPS - 1), random);
-        return { rooms: [], outside: [], entry: null, ropes: [] };
+        return { rooms: [], beams: [], entry: null, ropes: [] };
       }
       // It is drawn in the space of the ship, but stands on the floor of the hold.
       const down = new Vector3(0, -HOLD.floor, 0);
       const lamp = addCargo(new MovedBin(parts, down), veils, cargo, random).add(down);
       veils.move('holdlamps', down);
       const spots = cargoSpots(cargo).map((spot) => ({ ...spot, at: spot.at.add(down) }));
-      const room = { mesh: 'hold', shines: 'holdlamps', lamps: [lamp], panes: [], spots };
-      return { rooms: [room], outside: [], entry: null, ropes: [] };
+      const panes = mouthPanes().map((pane) => ({ ...pane, center: pane.center.add(down) }));
+      const room = { mesh: 'hold', shines: 'holdlamps', lamps: [lamp], panes, spots };
+      return { rooms: [room], beams: [], entry: null, ropes: [] };
     };
     if (piece === 'wide' || piece === 'narrow') return { root: make(berths(piece)) };
     if (piece === 'cargo') return { root: make(load) };
@@ -184,13 +185,7 @@ export const definition: ObjectDefinition = {
       if (size !== 12 || cargo < YARD_STEPS - 1)
         root.add(make(load, new Vector3(cargoAside(size), size === 12 ? 0 : HOLD.floor, 0)));
     }
-    const lamps: Lamp[] = describeShip(root).outside.map((position) => ({
-      position,
-      target: position.clone().add(new Vector3(0, -2.4, 1.2)),
-      halfAngle: 1,
-      color: NEUTRAL,
-      intensity: 0.8,
-    }));
+    const lamps: Lamp[] = describeShip(root).beams.map((beam) => ({ ...beam, color: NEUTRAL }));
     return { root, lamps, ...(entry && { motions: { door: entry.leaf.motion } }) };
   },
 };

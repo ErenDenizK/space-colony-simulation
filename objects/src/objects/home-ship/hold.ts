@@ -3,19 +3,12 @@ import type { Footing } from '../../contract';
 import { hangingDoor, type Leaf } from '../../kit/hall/door';
 import { crateShell, doorHole, grabRail, lampStrip } from '../../kit/hard-parts';
 import { blend, PALETTE, shade, wornEdges } from '../../kit/palette';
-import {
-  gridSurface,
-  type PartBin,
-  profileRing,
-  rod,
-  roundedRectangle,
-  smoothstep,
-  softBox,
-} from '../../kit/shapes';
+import { gridSurface, type PartBin, profileRing, roundedRectangle, smoothstep, softBox } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { HOLD, type HoldPlan, STAIR } from './plan';
 import type { Shape } from './cloak';
 import { MovedBin, outward } from './cloak';
+import { type Beam, rod } from './shapes';
 
 const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const FRONT = HOLD.depth / 2;
@@ -27,7 +20,8 @@ type Lock = NonNullable<HoldPlan['lock']>;
 /** The small door, with the lamp above it and the one behind it. */
 export interface Entry {
   leaf: Leaf;
-  outside: Vector3;
+  /** The lamp above it, and what the landing throws back to the canopy. */
+  beams: Beam[];
   inside: Vector3;
   /** Middle of the threshold, on the landing in front of it. */
   threshold: Vector3;
@@ -88,6 +82,29 @@ export function addHold(
     groups: { lining: 'hard' },
     detail: 0.8,
   });
+  // Longerons where flat walls meet the round corners. They also close that seam, which opens from
+  // afar because each side of it is drawn more plainly on its own.
+  for (const side of [-1, 1])
+    for (const up of [-1, 1]) {
+      parts.add(
+        'hard',
+        softBox(
+          [0.12, 0.5, depth - 0.8],
+          [side * (width / 2 - 0.12), middle + up * (height / 2 - radius), 0],
+          0,
+        ),
+        PALETTE.shellInside,
+      );
+      parts.add(
+        'hard',
+        softBox(
+          [0.5, 0.12, depth - 0.8],
+          [side * (width / 2 - radius), middle + up * (height / 2 - 0.12), 0],
+          0,
+        ),
+        PALETTE.shellInside,
+      );
+    }
   addFrontWall(parts, plan);
   addRamp(parts, plan, footing, wear);
   addBelly(parts, plan);
@@ -109,11 +126,47 @@ export function addHold(
   addBoard(parts, lock.x + 1.32, random);
   return {
     leaf,
-    outside: v(lock.x, HOLD.floor + 2.5, WALL + 0.35),
+    beams: doorBeams(v(lock.x, 0, 0)).slice(0, 1),
     inside: v(lock.x, HOLD.floor + 2, WALL - 1),
     threshold: v(lock.x, HOLD.floor + 0.02, WALL),
   };
 }
+
+/** Tilted toward the leaf, so that whoever comes home sees its handle. */
+const doorBeams = (by: Vector3): Beam[] => [
+  {
+    position: v(0, HOLD.floor + 2.24, WALL + 0.38).add(by),
+    target: v(0, HOLD.floor + 0.3, WALL + 1).add(by),
+    halfAngle: 1.2,
+    intensity: 1.4,
+    isLamp: true,
+  },
+  {
+    position: v(0, HOLD.floor + 0.3, WALL + 1.2).add(by),
+    target: v(0, HOLD.floor + 3, WALL + 1.8).add(by),
+    halfAngle: 1.2,
+    intensity: 1.3,
+    isLamp: false,
+  },
+];
+
+/** The work lamp over the ramp, and what the lit hold and the ramp throw up to the canopy. */
+export const rampBeams = ({ door }: HoldPlan, x = 0): Beam[] => [
+  {
+    position: v(x + door.x, HOLD.top - 0.35, WALL + 0.4),
+    target: v(x + door.x, 0, FRONT + 3.4),
+    halfAngle: 0.9,
+    intensity: 9,
+    isLamp: true,
+  },
+  {
+    position: v(x + door.x, HOLD.floor + 0.8, FRONT + 0.4),
+    target: v(x + door.x, HOLD.top + 2, FRONT + 2.8),
+    halfAngle: 1.2,
+    intensity: 6,
+    isLamp: false,
+  },
+];
 
 /** From the threshold to the edge of the landing, and to where the stair has ended. */
 export const WAY_IN = {
@@ -164,7 +217,7 @@ export function addGate(parts: PartBin, footing: Footing, at: Vector3): Entry {
   addStair(moved, lock, footing);
   return {
     leaf,
-    outside: v(0, HOLD.floor + 2.2, WALL + 0.25).add(by),
+    beams: doorBeams(by),
     inside: v(0, HOLD.floor + 2, WALL - 1).add(by),
     threshold: v(0, HOLD.floor + 0.02, WALL).add(by),
   };
@@ -230,6 +283,16 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
     ),
     PALETTE.rubber,
   );
+  // The work lamps for the ramp, between the frame and the edge of the crate.
+  for (const side of [-1, 1])
+    lampStrip(parts, {
+      at: {
+        position: [door.x + side * 1.05, DOOR_Y + door.height / 2 + 0.33, WALL + 0.05],
+        facing: [0, -0.6, 0.8],
+      },
+      length: 1.3,
+      groups: { glow: 'doorlamp', lining: 'hard' },
+    });
   // Stripes at both edges, for whoever backs out with a load.
   for (const side of [-1, 1])
     for (let i = 0; i < 4; i += 1)

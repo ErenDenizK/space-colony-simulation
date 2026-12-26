@@ -1,8 +1,9 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, type PartBin, rod, rope, softBox } from '../../kit/shapes';
+import { gridSurface, type PartBin, rope, softBox } from '../../kit/shapes';
+import type { Pane } from './berths';
 import { CARGO_STEPS, HOLD, YARD_STEPS } from './plan';
-import { type Spot, upright } from './shapes';
+import { type Spot, upright, rod } from './shapes';
 import type { Veils } from './veils';
 
 const FLOOR = HOLD.floor;
@@ -324,6 +325,22 @@ export function addCargo(
   }
   return lamp;
 }
+
+/**
+ * The wide door as two openings, because the page limits the light of each. It throws light far out
+ * over the ramp for whoever still unloads.
+ */
+export const mouthPanes = (): Pane[] =>
+  [-1, 1].map((side) => ({
+    center: v(
+      HOLD.door.x + (side * HOLD.door.width) / 4,
+      FLOOR + HOLD.door.height / 2,
+      HOLD.depth / 2,
+    ),
+    heading: 0,
+    width: HOLD.door.width / 2,
+    height: HOLD.door.height,
+  }));
 
 /** Where people work in the hold. There is room for them once some of the load is gone. */
 export function cargoSpots(step: number): Spot[] {

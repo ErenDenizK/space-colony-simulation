@@ -1,17 +1,11 @@
 import { type Color, Shape as Outline, ShapeGeometry, Vector3 } from 'three';
 import type { Solid } from '../../kit/hall/trim';
 import { PALETTE, wornEdges } from '../../kit/palette';
-import {
-  gridSurface,
-  lerp,
-  type PartBin,
-  profileRing,
-  rod,
-  roundedRectangle,
-} from '../../kit/shapes';
+import { gridSurface, lerp, type PartBin, profileRing, roundedRectangle } from '../../kit/shapes';
 import { outward, type Shape } from './cloak';
 import { MAST_ANGLE } from './plan';
 import type { Veils } from './veils';
+import { rod } from './shapes';
 
 /** A window in the cloth: a hard sleeve that stands upright where the cloth leans. */
 export interface PortPlan {
@@ -90,15 +84,13 @@ export interface PortDress {
   paint?: Color;
   /** The lid that kept the pane safe on the way, raised by this many radians from closed. */
   lid?: number;
-  /** Whether a plate behind the cloth keeps the light of a lined room in, also from afar. */
-  isBacked?: boolean;
   detail?: number;
 }
 
 /** The sleeve with its deep reveal, the pane, and the curtain that people sewed behind it. */
 export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
   const { width, height, space, deep } = port;
-  const { room, veil, curtain, paint = PALETTE.shellDark, lid, isBacked, detail = 1 } = dress;
+  const { room, veil, curtain, paint = PALETTE.shellDark, lid, detail = 1 } = dress;
   const shape = {
     width,
     height,
@@ -117,12 +109,9 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
         [FRAME - 0.035, 0],
         [FRAME - 0.006, -0.012],
         [FRAME, -0.045],
-        ...(isBacked
-          ? [
-              [FRAME, 0.1 - deep],
-              [FRAME + 0.18, 0.1 - deep],
-            ]
-          : [[FRAME, -deep]]),
+        // A plate behind the cloth keeps the light of the room in, also from afar.
+        [FRAME, 0.1 - deep],
+        [FRAME + 0.18, 0.1 - deep],
       ] as [number, number][],
       space,
       { orient: false },

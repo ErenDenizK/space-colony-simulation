@@ -1,7 +1,8 @@
-import { type Color, Vector3 } from 'three';
+import { type BufferGeometry, type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, type PartBin, rod, rope, smoothstep, softBox } from '../../kit/shapes';
+import { gridSurface, lerp, type PartBin, rope, smoothstep, softBox } from '../../kit/shapes';
 import { outward } from './cloak';
+import { rod } from './shapes';
 
 /** One rib of the umbrella: its direction from the middle of the ring, and where its tip is. */
 export interface Rib {
@@ -105,9 +106,13 @@ export function addUmbrella(parts: PartBin, options: UmbrellaOptions): Vector3[]
       );
       return shade(blend(scorched, PALETTE.canvasSoil, 0.25 * wear), seamTone(w));
     };
+    // Each layer looks away from the other. The page finds no light on a layer that looks inward.
+    const isTurned = r1.clone().sub(r0).cross(t0.clone().sub(r0)).dot(facing) < 0;
+    const layer = (side: 1 | -1): BufferGeometry =>
+      gridSurface(rows((side * THICK) / 2), { flip: isTurned === side > 0 });
     // The lower side of a raised bay, and the inner side of a hanging one, met the air.
-    parts.add('canvas', gridSurface(rows(THICK / 2)), (_p, _n, index) => burnt(index, 0.35));
-    parts.add('canvas', gridSurface(rows(-THICK / 2)), (_p, _n, index) => burnt(index, 1));
+    parts.add('canvas', layer(1), (_p, _n, index) => burnt(index, 0.35));
+    parts.add('canvas', layer(-1), (_p, _n, index) => burnt(index, 1));
     const hem = Array.from({ length: COLUMNS + 1 }, (_, k) => at(k / COLUMNS, 1, 0));
     parts.add('canvas', rope(hem, 0.05, 6), shade(PALETTE.webbing, 0.6));
     // Cords tie each side to its rib.

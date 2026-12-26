@@ -8,7 +8,7 @@ import { boxLoop, soilLip } from '../../kit/soft-parts';
 import { addBerths, type Pane, paneOf } from './berths';
 import { MovedBin, outward, Shape } from './cloak';
 import { addCommon, type CommonPlan } from './common';
-import { addGate, addHold, addRingBeams, type Entry, GATE } from './hold';
+import { addGate, addHold, addRingBeams, type Entry, GATE, rampBeams } from './hold';
 import { addPod, type PodPlan } from './legs';
 import { addMast, mastSpace, type Rope } from './mast';
 import {
@@ -27,7 +27,7 @@ import {
   type TowerPlace,
 } from './plan';
 import { addUmbrella, type Rib } from './umbrella';
-import type { Spot } from './shapes';
+import type { Beam, Spot } from './shapes';
 import type { Veils } from './veils';
 
 const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
@@ -45,8 +45,8 @@ export interface Room {
 /** What a piece of the ship tells about itself, besides its parts. */
 export interface Piece {
   rooms: Room[];
-  /** Lamps that shine on the ship from outside. */
-  outside: Vector3[];
+  /** What shines on the ship from outside, lamps first. */
+  beams: Beam[];
   entry: Entry | null;
   /** What holds the canopies. */
   ropes: Rope[];
@@ -58,6 +58,11 @@ interface Crew {
   context: BuildContext;
   wear: number;
 }
+
+const lampsFirst = (beams: readonly Beam[]): Beam[] => [
+  ...beams.filter(({ isLamp }) => isLamp),
+  ...beams.filter(({ isLamp }) => !isLamp),
+];
 
 /** Ribs from one angle to another, at even steps. */
 const fan = (
@@ -275,7 +280,7 @@ function addTall(crew: Crew): Piece {
   });
   return {
     rooms: [room, lockRoom(entry)],
-    outside: [entry.outside, v(HOLD.door.x, HOLD.top - 0.2, HOLD.depth / 2 + 0.7)],
+    beams: lampsFirst([...entry.beams, ...rampBeams(HOLD)]),
     entry,
     ropes,
   };
@@ -355,10 +360,7 @@ function addBeside(crew: Crew): Piece {
   });
   return {
     rooms: [room, lockRoom(gate.entry)],
-    outside: [
-      gate.entry.outside,
-      v(hold.x + NARROW_HOLD.door.x, HOLD.top - 0.2, HOLD.depth / 2 + 0.7),
-    ],
+    beams: lampsFirst([...gate.entry.beams, ...rampBeams(NARROW_HOLD, hold.x)]),
     entry: gate.entry,
     ropes,
   };
@@ -450,7 +452,7 @@ function addParasol(crew: Crew): Piece {
         roomOf(mesh, veil, { lamps: [lamp], panes, spots }),
       ),
     ],
-    outside: [gate.entry.outside],
+    beams: gate.entry.beams,
     entry: gate.entry,
     ropes,
   };
@@ -524,7 +526,7 @@ function addWings(crew: Crew): Piece {
   addMast(parts, { at: mastSpace(third.x, third.z), top: third.top, stays: [], sideStays: [] });
   return {
     rooms: [...rooms, lockRoom(gate.entry)],
-    outside: [gate.entry.outside],
+    beams: gate.entry.beams,
     entry: gate.entry,
     ropes,
   };

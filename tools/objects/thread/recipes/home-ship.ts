@@ -16,7 +16,8 @@ import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /** Every room has a number, and its lamps light it. The one after the last is the outside. */
 function describe({ root }: ColonyObject): Description {
-  const { rooms, outside, entry } = describeShip(root);
+  const { rooms, beams, entry } = describeShip(root);
+  const outside = beams.filter(({ isLamp }) => isLamp).map(({ position }) => position);
   const out = rooms.length;
   const inside = rooms.flatMap(({ lamps }, room) => lamps.map((at) => ({ at: pointOf(at), room })));
   return {
@@ -34,12 +35,14 @@ function describe({ root }: ColonyObject): Description {
       spots.map(({ at, heading, seated }) => ({ at: pointOf(at), heading, seated })),
     ),
     rooms: Object.fromEntries(rooms.map(({ mesh }, room) => [mesh, room])),
+    // The wide door stands open. What lies in the hold is seen, and not a card before it.
+    ...(rooms[0]?.mesh === 'hold' && { clear: rooms[0].panes.map((_, i) => i) }),
     shining: {
       ...Object.fromEntries(rooms.map(({ shines }, room) => [shines, room])),
       // The strip over the small door shines on the stair, not into the lock.
       ...(entry && { doorlamp: out }),
     },
-    ...(outside.length > 0 && { outside: { room: out, lamps: outside.map((_, i) => i) } }),
+    ...(beams.length > 0 && { outside: { room: out, lamps: beams.map((_, i) => i) } }),
     ...(entry && {
       door: { motion: 'door', at: pointOf(entry.threshold), heading: 0, ...WAY_IN },
     }),

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, rod, rope, softBox, turned } from '../../kit/shapes';
+import { type PartBin, rope, softBox, turned } from '../../kit/shapes';
 import { ARM, BELLY, BELLY_ANGLE, JIB } from './plan';
+import { rod } from './shapes';
 
 /** From the space of a mast (x across, y up, z toward the cloak) to that of the ship. */
 export type MastSpace = (x: number, y: number, z: number) => Vector3;

@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, rod, smoothstep, softBox, turned } from '../../kit/shapes';
+import { type PartBin, smoothstep, softBox, turned } from '../../kit/shapes';
 import { circleLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { POD_RADIUS } from './plan';
-import { upright } from './shapes';
+import { upright, rod } from './shapes';
 
 const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
