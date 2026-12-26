@@ -137,7 +137,7 @@ function* placesOf({ width, depth }: Size, step: number): Generator<Spot> {
 const known = new Map<string, readonly Spot[]>();
 
 /** The places that are still free for a building of a size, on a coarse grid. */
-function placesBeside(size: Size, others: readonly Spot[]): readonly Spot[] {
+export function placesBeside(size: Size, others: readonly Spot[]): readonly Spot[] {
   const key = `${size.width} ${size.depth}`;
   const places = known.get(key) ?? [...placesOf(size, 2 * LOOKS.step)];
   known.set(key, places);

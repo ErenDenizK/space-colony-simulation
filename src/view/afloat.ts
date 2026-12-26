@@ -15,6 +15,7 @@ import { cellAt, neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts
 import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
 import { findSpot, findSpotBeside, type Size, type Spot } from './deck-layout.ts';
+import { findTower } from './deck-tower.ts';
 import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
 import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
@@ -212,6 +213,20 @@ function keptOn(cell: number, corner: Steps): Kept | null {
   };
 }
 
+/** The ground between the home beside the watch and the edge, over which one sees its window. */
+function laneBefore({ spot }: Kept): Spot {
+  const home = spot!(HOME);
+  const long = 12;
+  const away = HOME.depth / 2 + long / 2;
+  return {
+    ...home,
+    right: home.right + away * Math.sin(home.turn),
+    ahead: home.ahead + away * Math.cos(home.turn),
+    wide: 10,
+    long,
+  };
+}
+
 /** Meters to the side and ahead, turned with the town. */
 function turned(front: number, right: number, ahead: number): { x: number; z: number } {
   const [s, c] = [Math.sin(front), Math.cos(front)];
@@ -342,18 +357,26 @@ export function planAtSea(
     const others = there.filter((one) => one.until > structure.builtDay).map((one) => one.spot);
     // Nothing else comes too close to the ground that waits for a home.
     if (kept?.spot && !takesKept && isEmpty(kept.slot)) others.push(kept.spot(HOME));
+    // A house for a machine must not stand before the window that looks at the visitor.
+    if (isTall(structure) && raft.cell === cellAt(...corner)) others.push(laneBefore(kept!));
     const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
     const left = until.filter((day) => day <= structure.builtDay).length;
-    const [spot, shrunk] = exact
+    const tower = isTall(structure)
+      ? findTower(wish, others, left > 0 ? [HALL, SMALL_HALL, null] : [null])
+      : null;
+    const [found, shrunk] = exact
       ? [exact, 1]
-      : roomFor(roomOf(structure), wish, others, isHome && !works.has(raft.id) ? 0 : left);
+      : tower
+        ? [tower.parts[0]!, tower.scale]
+        : roomFor(roomOf(structure), wish, others, isHome && !works.has(raft.id) ? 0 : left);
     if (!isHome) works.add(raft.id);
-    there.push({ spot, until: structure.clearedDay ?? Infinity });
-    const at = turned(front, spot.right, spot.ahead);
+    for (const part of tower?.parts ?? [found])
+      there.push({ spot: part, until: structure.clearedDay ?? Infinity });
+    const at = turned(front, found.right, found.ahead);
     placements.push(
       ...unitsOf(
         structure,
-        { x: raft.x + at.x, z: raft.z + at.z, heading: front + spot.turn },
+        { x: raft.x + at.x, z: raft.z + at.z, heading: front + found.turn },
         level(raft.x, raft.z) + DECK_HEIGHT,
         shrunk,
       ),
