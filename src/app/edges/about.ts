@@ -80,10 +80,12 @@ class About {
       : card.text;
     say(this.text, text);
     show(this.text, text !== '');
-    // How it came here is part of the text.
-    const rows = card.rows.filter(([label]) => label !== 'Built');
-    say(this.rows, rows.map(([label, value]) => `${label} ${value}`).join(' · '));
-    show(this.rows, rows.length > 0);
+    // How it came here is part of the text. No fact is torn apart at the end of a line.
+    const facts = card.rows
+      .filter(([label]) => label !== 'Built')
+      .map(([label, value]) => `${label} ${value}`.replaceAll(' ', '\u00a0'));
+    say(this.rows, facts.join(' · '));
+    show(this.rows, facts.length > 0);
     const written = JSON.stringify([
       deeds.map(({ words }) => words),
       card.people,
