@@ -23,6 +23,7 @@ import type { Placement } from '../../src/view/settlement.ts';
 import type { Pad, Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
+import { RACK_STEPS } from '../../src/view/objects/racks.ts';
 import { isTrodden, waysOf, type Way } from '../../src/view/ways.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 
@@ -34,6 +35,9 @@ const [HIGH, WIDE] = [1080, 1920];
 const WINDOW = 1.2;
 /** Width of a way, in meters. */
 const WAY = 1.4;
+
+/** Nobody walks farther from one moment to the next, in meters. */
+const WALKED = 0.25;
 
 /** One thing in the picture at one moment. */
 interface Thing {
@@ -211,16 +215,21 @@ function compare(
       note(one.name, 'comes', one.height * seen.scale);
       continue;
     }
-    if (old.shape !== one.shape) note(one.name, 'turns into another', one.height * seen.scale);
+    // One version of a shelf after the other holds a sixth more.
+    const part = one.name === 'stores-rack' ? 1 / RACK_STEPS : 1;
+    if (old.shape !== one.shape)
+      note(one.name, 'turns into another', part * one.height * seen.scale);
     else note(one.name, 'grows', Math.abs(one.height - old.height) * seen.scale);
     const ago = was(old);
     // Whatever stays while the eye moves passes as smoothly as the eye.
+    const meters = Math.hypot(one.x - old.x, one.y - old.y, one.z - old.z);
     const [onTheHeap, inTheTown] = [
       Math.hypot(seen.across - ago.across, seen.down - ago.down),
-      Math.hypot(one.x - old.x, one.y - old.y, one.z - old.z) * seen.scale,
+      meters * seen.scale,
     ];
     // What comes into the picture from outside was not to be seen before.
-    if (ago.scale > 0) note(one.name, 'moves', Math.min(onTheHeap, inTheTown));
+    const isWalking = one.name === 'somebody outside' && meters < WALKED;
+    if (ago.scale > 0 && !isWalking) note(one.name, 'moves', Math.min(onTheHeap, inTheTown));
     note(one.name, 'falls', Math.abs(one.wreck - old.wreck) * one.height * seen.scale);
     if (one.lamps.some((light, i) => Math.abs(light - (old.lamps[i] ?? 0)) > 0.5))
       note(one.name, 'lamp', WINDOW * seen.scale);

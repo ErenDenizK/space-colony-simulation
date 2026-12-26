@@ -7,11 +7,12 @@
  */
 
 import { clamp, smoothstep } from '../core/math.ts';
+import type { ObjectKind } from './objects/catalog.ts';
 
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
-export const SMALL_SECONDS = 1.2;
+const SMALL_SECONDS = 1.2;
 /** Seconds in which a lamp comes on or goes off. */
 export const LAMP_SECONDS = 0.35;
 /** Seconds in which a wreck gives way, or people carry it off. */
@@ -20,7 +21,15 @@ export const FALLING_SECONDS = 2;
 export const STORES_SECONDS = 12;
 export const STORES_SPAN = 2;
 /** Seconds in which the heap of soil would grow by the size that it is designed in. */
-export const HEAP_SECONDS = 25;
+export const HEAP_SECONDS = 60;
+/** What one person sets up, or a few carry there. Everything else is built. */
+const SMALL = new Set<ObjectKind>([
+  ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
+]);
+export const isBuilt = (kind: ObjectKind): boolean => !SMALL.has(kind);
+/** Seconds of the visitor that a thing takes to rise. */
+export const secondsFor = (kind: ObjectKind): number =>
+  isBuilt(kind) ? BUILDING_SECONDS : SMALL_SECONDS;
 /** After a longer pause, nobody remembers what the picture looked like. */
 const FORGOTTEN_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */

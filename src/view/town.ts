@@ -44,7 +44,8 @@ import type { Flotilla } from './flotilla.ts';
 import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
-import { isTakenApart, TONE_ROOM } from './marks.ts';
+import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isBuilt } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES } from './objects/homes.ts';
@@ -473,7 +474,9 @@ export class Town {
     this.placements.forEach((p, row) => {
       // The heap grows every day, so it comes with what moves.
       if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return;
-      const grown = clamp(this.grown[row]!, 0.02, 1);
+      const share = clamp(this.grown[row]!, 0.02, 1);
+      // Small things come up as a whole. Buildings are built.
+      const [grown, built] = isBuilt(p.kind) ? [1, share] : [share, 1];
       const random = new RandomStream('tone', p.structure ?? row);
       this.copyOf.set(row, copies.length);
       copies.push({
@@ -483,7 +486,7 @@ export class Town {
           row,
           this.worn[row]!,
           random.uniform(),
-          p.dyes ?? random.between(0.9, 1.06) + TONE_ROOM * this.marks[row]!,
+          p.dyes ?? random.between(0.9, 1.06) + TONE_ROOM * withBuilt(this.marks[row]!, built),
         ],
         scale: p.scale,
         motion: this.acts.get(row) ?? p.motion,

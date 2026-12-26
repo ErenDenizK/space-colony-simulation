@@ -85,7 +85,7 @@ import {
   leftBefore,
   Pace,
   risenBy,
-  SMALL_SECONDS,
+  secondsFor,
   Steady,
   STORES_SECONDS,
   STORES_SPAN,
@@ -99,17 +99,6 @@ const RISE_DAYS = 40;
 const RISING_STEPS = 60;
 /** The shelves waver by so much without anybody taking notice, as a share of what they hold. */
 const WAVERS = 0.08;
-/** What one person sets up, or a few carry there. */
-const SMALL = new Set<Placement['kind']>([
-  'stone',
-  'name-plate',
-  'battery-bank',
-  'boulder',
-  'mast',
-]);
-/** Seconds of the visitor that a thing takes to rise. */
-const secondsFor = ({ kind }: Placement): number =>
-  SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
 /** Hour at which the last light stands beside the town, as a share of the day. */
 const EVENING = 0.77;
 /** An eye that went farther than this between two pictures sees other people, in meters. */
@@ -421,7 +410,7 @@ export class ShownColony {
   /** How much of a thing should stand on this day. */
   private wantedOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
-    const rising = this.pace.days(secondsFor(placement), RISE_DAYS);
+    const rising = this.pace.days(secondsFor(placement.kind), RISE_DAYS);
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null)
       return placement.from === undefined || placement.from <= 0
@@ -469,7 +458,7 @@ export class ShownColony {
     this.risen.follow(
       placements.map((p) => this.wantedOf(p)),
       seconds,
-      (row) => secondsFor(placements[row]!),
+      (row) => secondsFor(placements[row]!.kind),
       (row) => !this.isGoing(placements[row]!),
     );
     this.stores.follow([this.storesNow(seconds)], seconds, () => STORES_SECONDS);
@@ -602,10 +591,10 @@ export class ShownColony {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
-    let seconds = this.pace.moveTo(day, passed, playing);
-    if (seconds === null || (seconds === 0 && !playing)) this.isNewPicture = true;
-    // Whoever moves only the hour sees what it changes at once.
-    if (!playing && !this.isUnfolding) seconds = null;
+    const moved = this.pace.moveTo(day, passed, playing);
+    // For a tool, no time passes from one picture to the next.
+    const seconds = this.isExact || (moved === 0 && !playing && passed === 0) ? null : moved;
+    if (seconds === null) this.isNewPicture = true;
     this.unfold(seconds);
     const areUpToIt = feelLikeSitting(this.signs.morale(day), this.outdoors);
     this.sitters = areUpToIt ? sittersOn(state, day) : [];

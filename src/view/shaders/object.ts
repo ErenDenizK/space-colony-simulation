@@ -62,11 +62,26 @@ bool isTakenApart(float packed) { return markOf(packed, ${mark('takenApart')}) >
 bool isBurned(float packed) { return markOf(packed, ${mark('burned')}) > 0.5; }
 /** 0 without a crack, 1 or 3 with an open one, and 2 or 4 with a closed one. From 3 on, it runs across. */
 float crackOf(float packed) { return markOf(packed, ${mark('crack')}); }
+/** How much of a building stands, from 0 to 1. */
+float builtOf(float packed) { return 1.0 - markOf(packed, ${mark('unbuilt')}) / ${(MARK_CHOICES.unbuilt - 1).toFixed(1)}; }
 /** People take a building apart from the top down. This high it still stands, in meters. */
 float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - wreck)); }
 /** Soil that lay on a roof has nothing below it any more. It slides in behind the low walls, and below the floor. */
 float slidIn(float high, float left) {
   return high < left ? high : max(left - 2.0 * (high - left), -1.0);
+}
+uniform float uHigh; // height of the whole object, in meters
+/**
+ * Where a corner is while a building goes up. The walls rise to their full height first. What lies
+ * flat, as a roof does, lies on the floor between them, and is lifted into its place at the end.
+ * Nothing jumps on the way, and no pixel has to be thrown away.
+ */
+vec3 goingUp(vec3 p, float flatness, float built) {
+  float walls = uHigh * min(1.0, built / 0.7);
+  float lies = min(p.y, min(walls, 0.2 + 0.02 * p.y));
+  float lifted = mix(lies, p.y, smoothstep(0.7, 1.0, built));
+  p.y = mix(min(p.y, walls), lifted, smoothstep(0.45, 0.6, flatness));
+  return p;
 }
 `;
 
@@ -199,6 +214,14 @@ void main() {
     vec3 alongB = slumped(here + b * 0.05, wear.y, state.z) - at;
     n = normalize(cross(alongA, alongB));
   }
+#ifndef HOSTED
+  float built = builtOf(state.w);
+#ifdef BAR
+  if (built < 1.0) at = goingUp(at, 0.0, built);
+#else
+  if (built < 1.0) at = goingUp(at, abs(n.y), built);
+#endif
+#endif
 #ifdef BAR
   vec3 middle = at - n * bar;
   vAxis = (instanceMatrix * vec4(middle, 1.0)).xyz;
@@ -880,6 +903,8 @@ void main() {
     if (finishOf() == 1) at.y = slidIn(here.y, left);
     else if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
   }
+  float built = builtOf(state.w);
+  if (built < 1.0) at = goingUp(at, abs(normal.y) / max(length(normal.xyz), 1e-4), built);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
   float lies = instanceMatrix[3].y;
