@@ -27,6 +27,7 @@ import type { HungDoor } from './porch';
 import { tunnel } from './reveals';
 import { addBag } from './sacks';
 import { addShed } from './shed';
+import { addTerraces, terraced } from './terrace';
 import { DEPTH } from './wall';
 import { addKeeping } from './winch';
 
@@ -50,7 +51,8 @@ export function addLandedHouse(
   random: () => number,
 ): House {
   const { window, small, glass, about } = form;
-  const bank = bankOf(form, crateLeft(form));
+  const heap = bankOf(form, crateLeft(form));
+  const bank = terraced(heap);
   clampedWindow(parts, {
     at: { position: glass },
     groups: { lining: 'room' },
@@ -95,6 +97,7 @@ export function addLandedHouse(
   addSkylight(parts, form, bank);
   addVentPipe(parts, form, bank);
   addKeeping(parts, form, bank);
+  addTerraces(parts, form, heap);
   const lantern = addCabin(parts, form, random);
   const denLamp = addStores(
     parts,

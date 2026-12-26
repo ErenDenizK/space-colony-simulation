@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Spot } from '../../kit/soft-parts';
 import { LongHall } from '../../kit/hall/ends';
+import { smoothstep } from '../../kit/shapes';
 import type { Taut } from '../../kit/hall/skin';
 import { crateSolid, type Solid } from '../../kit/hall/trim';
 
@@ -54,6 +55,34 @@ export const taut: Taut = (t, s) => {
     normal.negate();
   return { point, normal };
 };
+
+/**
+ * Where ropes draw the storm cloth of the back out to the ground. Cloth that hangs free would beat
+ * itself to pieces in the wind.
+ */
+export const PULLS = [
+  { x: -5.5, y: 2.3, reach: 0.62 },
+  { x: -7.1, y: 1.8, reach: 0.45 },
+] as const;
+
+/** The back between the ropes: it rises to a peak at each, and folds run away from there. */
+export const drawn: Taut = (t, s) => {
+  const { point, normal } = taut(t, s);
+  if (point.z > 0) return { point, normal };
+  for (const { x, y, reach } of PULLS) {
+    const [dx, dy] = [point.x - x, point.y - y];
+    const far = Math.hypot(dx, dy);
+    const folds = 0.05 * Math.sin(Math.atan2(dy, dx) * 7 + x) * smoothstep(0.15, 0.7, far);
+    const out = (reach + folds * 2) * Math.exp(-far / 0.62) + folds * Math.exp(-far / 1.6);
+    point.addScaledVector(normal, out);
+  }
+  return { point, normal };
+};
+
+/** The peak of the cloth at a rope. */
+export function pointOfPull({ x, y }: { x: number; y: number }): Vector3 {
+  return drawn(placeOf(x), 1 - (y / RAIL.y) * FRONT).point.add(new Vector3(0, 0, -0.05));
+}
 
 /** The place on the front wall behind a point of the elevation. */
 export function frontAt(x: number, y: number): Spot {

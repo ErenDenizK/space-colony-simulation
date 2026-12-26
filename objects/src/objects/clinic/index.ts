@@ -7,6 +7,7 @@ import { withMotions } from '../../../../buildings/motion';
 import { addArrival, addBeacon } from './arrival';
 import { addBack } from './back';
 import { BAYS, BEACON, DOOR } from './form';
+import { createGallery } from './gallery';
 import { addGround } from './ground';
 import { Shell } from './shell';
 import { addWard, ROOM_LAMP } from './ward';
@@ -93,7 +94,8 @@ export const definition: ObjectDefinition = {
         beacon: [new Color(1, 0.66, 0.26), lit * (2 + 3.4 * nightness)],
       },
     });
-    root.add(shell.createSkylight(surfaces, lit * (0.4 + 0.6 * nightness)));
+    const light = lit * (0.4 + 0.6 * nightness);
+    root.add(shell.createSkylight(surfaces, light), createGallery(surfaces, light));
 
     const lamps: Lamp[] = [
       {

@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three';
-import { blend, PALETTE, shade } from '../../kit/palette';
+import { blend, PALETTE } from '../../kit/palette';
 import {
   gridSurface,
   lerp,
@@ -11,34 +11,32 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
-import { sleepers, wornWay } from '../../kit/worn';
 import { pressed } from '../../kit/yard';
 import { type Bank, holdOf } from './bank';
 import type { LandedForm } from './form';
 import { from } from './furniture';
-import { drift } from './land';
 
 const WHITE = new Color(1, 1, 1);
 
 /**
  * What the heap asks of them. Dry soil creeps down to its angle of rest and takes the shelter from
- * the sky with it. So a winch on the crest pulls it back up in a trough, bucket by bucket, panels of
- * the hull hold the ends, and steps lead up to the winch and to the pane. The heap also keeps the
- * warmth in, and only a radiator that looks at the black sky lets it out.
+ * the sky with it. So a winch on the crest pulls it back up with a scraper, load by load. The heap
+ * also keeps the warmth in, and only a radiator that looks at the black sky lets it out. Between the
+ * two somebody wanted to see the hills from the kitchen, and dug a window through to them.
  */
 export function addKeeping(parts: PartBin, form: LandedForm, bank: Bank): void {
   const site = siteOf(form);
   addWinch(parts, form, bank, site);
   addTrough(parts, form, bank, site);
   addRadiator(parts, form, bank, site);
-  addTerraces(parts, form, bank);
-  addClimb(parts, form, bank, site);
+  addDormer(parts, form, bank, site);
 }
 
 interface Site {
-  /** Across the house: the winch, and the radiator beside it. */
+  /** Across the house: the winch, the radiator, and the window between them. */
   winch: number;
   radiator: number;
+  pane: number;
   /** Depth of the crest above the trough. */
   crest: number;
 }
@@ -46,21 +44,25 @@ interface Site {
 function siteOf(form: LandedForm): Site {
   const crest = form.wall.station(0).at.z - 3.35;
   return form.about.plan === 0
-    ? { winch: 1.75, radiator: -3.0, crest }
-    : { winch: -3.45, radiator: 1.35, crest };
+    ? { winch: 1.95, radiator: -3.15, pane: -0.5, crest }
+    : { winch: -3.65, radiator: 1.5, pane: -1.35, crest };
 }
 
 const STEEL = blend(PALETTE.steel, PALETTE.shellDark, 0.4);
 
+const winchHeight = ({ about }: LandedForm): number =>
+  ({ light: 2.1, usual: 1.65, heavy: 1.25 })[about.weight];
+
 /** Two legs lean out over the slope, and a drum between two wheels stands behind them. */
 function addWinch(
   parts: PartBin,
-  { about }: LandedForm,
+  form: LandedForm,
   bank: Bank,
   { winch: x, crest: z }: Site,
 ): void {
+  const { about } = form;
   const by = <T>(light: T, usual: T, heavy: T): T => ({ light, usual, heavy })[about.weight];
-  const high = by(2.5, 2.0, 1.45);
+  const high = winchHeight(form);
   const thick = by(0.05, 0.065, 0.1);
   const ground = bank(x, z);
   const top = from(x, ground + high, z - 0.62);
@@ -134,14 +136,14 @@ function addWinch(
     18,
   );
   // A wheel that two people turn. Where a full bucket weighs little, one is enough.
-  const wheel = by(0.42, 0.5, 0.56);
+  const wheel = by(0.36, 0.42, 0.48);
   for (const side of about.weight === 'light' ? [1] : [-1, 1]) {
     const hub = axle.clone().add(from(side * 0.58, 0, 0));
     const ring = Array.from({ length: 24 }, (_, i) => {
       const t = (i / 24) * Math.PI * 2;
       return hub.clone().add(from(0, Math.cos(t) * wheel, Math.sin(t) * wheel));
     });
-    parts.add('hard', rope(ring, 0.026, 6, true), PALETTE.accent);
+    parts.add('hard', rope(ring, 0.026, 6, true), STEEL);
     for (let i = 0; i < 3; i += 1)
       parts.add('hard', rod(ring[i * 4]!, ring[i * 4 + 12]!, 0.018, 6), PALETTE.steel);
   }
@@ -157,98 +159,163 @@ function addWinch(
   );
 }
 
-const TROUGH = 0.34;
+/** Half the width of the track. A broad blade takes a load that two people can still pull. */
+const TRACK = 0.62;
 
-/** Sheets of the hull, bent up at both sides, lie in the slope from the crates to the crest. */
-function addTrough(parts: PartBin, form: LandedForm, bank: Bank, { winch: x, crest }: Site): void {
-  const hold = holdOf(form);
-  const low = hold.z - 0.2;
-  const line = Array.from({ length: 11 }, (_, i) => {
-    const z = lerp(low, crest - 0.42, i / 10);
-    return from(x, Math.max(bank(x, z), hold.high) + 0.06, z);
-  });
-  const profile = [
-    [-TROUGH - 0.05, 0.25],
-    [-TROUGH + 0.03, 0.02],
-    [TROUGH - 0.03, 0.02],
-    [TROUGH + 0.05, 0.25],
-    [TROUGH + 0.09, 0.24],
-    [TROUGH + 0.02, -0.04],
-    [-TROUGH - 0.02, -0.04],
-    [-TROUGH - 0.09, 0.24],
-  ] as const;
-  // Three sheets, each lapping over the one below it.
-  for (const [i, [a, b]] of (
-    [
-      [0, 4],
-      [3, 7],
-      [6, 10],
-    ] as const
-  ).entries())
-    parts.add(
-      'hard',
-      orientOutward(
-        gridSurface(
-          line
-            .slice(a, b + 1)
-            .map((p, k) =>
-              profile.map(([dx, dy]) =>
-                p.clone().add(from(dx * (1 + 0.03 * i), dy + 0.03 * (1 - k / (b - a)), 0)),
-              ),
-            ),
-          { closed: true },
-        ),
-      ),
-      [
-        blend(PALETTE.shell, PALETTE.canvas, 0.35),
-        shade(PALETTE.shell, 1.1),
-        blend(PALETTE.shell, PALETTE.canvas, 0.2),
-      ][i]!,
-    );
-  // The bucket stopped halfway, full.
-  const at = line[5]!;
-  const steep = Math.atan2(line[6]!.y - line[4]!.y, line[6]!.z - line[4]!.z);
-  const size = { light: 1.3, usual: 1.1, heavy: 0.85 }[form.about.weight];
-  const put = (box: [number, number, number], y: number, z: number, color: Color): void => {
-    parts.add('hard', place(softBox(box, [0, y, z], 0.03), at, [-steep, 0, 0]), color);
-  };
-  put(
-    [0.56, 0.36 * size, 0.62 * size],
-    0.24 * size,
-    0,
-    blend(PALETTE.shellInside, PALETTE.shell, 0.3),
+/** Boards of the hull on edge, the upper pair outside the lower. Between them lies bare soil. */
+function addTrough(parts: PartBin, form: LandedForm, bank: Bank, site: Site): void {
+  const { winch: x, crest } = site;
+  const low = holdOf(form).z + 0.12;
+  const at = (z: number, dx = 0): Vector3 => from(x + dx, bank(x + dx, z), z);
+  const high = crest - 0.45;
+  const paints = [PALETTE.shell, blend(PALETTE.canvas, PALETTE.shell, 0.35), PALETTE.shell];
+  for (const side of [-1, 1])
+    for (let i = 0; i < 2; i += 1) {
+      const [a, b] = [lerp(low, high, i * 0.55), lerp(low, high, i ? 1.04 : 0.6)];
+      const dx = side * (TRACK + 0.055 * i);
+      const [start, end] = [at(a, dx), at(b, dx)];
+      const long = start.distanceTo(end);
+      const steep = Math.atan2(end.y - start.y, end.z - start.z);
+      const board = softBox([0.05, 0.5, long], [0, 0, 0], 0.018);
+      parts.add(
+        'hard',
+        place(board, start.clone().lerp(end, 0.5), [-steep, 0, 0]),
+        paints[i + (side + 1) / 2]!,
+      );
+      const peg = start
+        .clone()
+        .lerp(end, 0.22)
+        .add(from(side * 0.06, 0, 0));
+      parts.add(
+        'hard',
+        rod(peg.clone().add(from(0, -0.4, 0)), peg.clone().add(from(0, 0.36, 0)), 0.03, 6),
+        PALETTE.shellDark,
+      );
+    }
+  addScraper(parts, form, bank, site, lerp(low, high, 0.42));
+}
+
+/** A sheet bent like a hand, with a cheek at each end. It stopped halfway, and is full. */
+function addScraper(
+  parts: PartBin,
+  form: LandedForm,
+  bank: Bank,
+  { winch: x, crest }: Site,
+  z: number,
+): void {
+  const at = from(x, bank(x, z), z);
+  const steep = Math.atan2(bank(x, z + 0.3) - bank(x, z - 0.3), 0.6);
+  const size = { light: 1.25, usual: 1.05, heavy: 0.85 }[form.about.weight];
+  const own = (geometry: Parameters<typeof place>[0]) => place(geometry, at, [-steep, 0, 0]);
+  const half = TRACK - 0.07;
+  const bend = [
+    [0.2, 0.0],
+    [0.04, 0.1],
+    [-0.04, 0.26],
+    [-0.02, 0.44],
+    [0.05, 0.54],
+  ].map(([dz, y]) => [dz! * size, y! * size] as const);
+  const skin = (lift: number): Vector3[] => bend.map(([dz, y]) => from(0, y, dz + lift));
+  const rows = [...skin(0), ...skin(-0.05).reverse()];
+  const blade = gridSurface(
+    [-half, half].map((dx) => rows.map((p) => p.clone().add(from(dx, 0, 0)))),
+    { closed: true },
   );
-  put([0.62, 0.1, 0.08], 0.44 * size, 0.29 * size, PALETTE.shellDark);
-  parts.add(
-    'ground',
-    place(
-      turned(
-        [
-          [0.25, 0],
-          [0.2, 0.08],
-          [0.1, 0.15],
-          [0.01, 0.17],
-        ],
-        [0, 0.4 * size, 0],
-        14,
-      ),
-      at,
-      [-steep, 0, 0],
-    ),
-    WHITE,
-  );
-  const bail = at.clone().add(from(0, 0.36 * size, 0.28 * size));
-  const high = { light: 2.5, usual: 2.0, heavy: 1.45 }[form.about.weight];
-  const pulley = from(x, bank(x, crest) + high - 0.33, crest - 0.66);
+  const iron = blend(PALETTE.shellInside, PALETTE.shell, 0.25);
+  parts.add('hard', own(orientOutward(blade)), iron);
   for (const side of [-1, 1])
     parts.add(
       'hard',
-      rod(bail.clone().add(from(side * 0.24, 0, -0.1)), bail.clone().lerp(pulley, 0.3), 0.012, 5),
-      PALETTE.steel,
+      own(softBox([0.05, 0.42 * size, 0.5 * size], [side * half, 0.24 * size, 0.14 * size], 0.02)),
+      PALETTE.shellDark,
     );
-  parts.add('hard', rod(bail.clone().lerp(pulley, 0.3), pulley, 0.014, 5), PALETTE.rope);
-  // Below, where it is filled, lies what has come down since.
-  parts.add('ground', drift(from(x + 0.1, 0, hold.z - 1.25), 0.85, 0.42, 0.42, 0.1), WHITE);
+  parts.add(
+    'hard',
+    own(softBox([half * 2 + 0.1, 0.07, 0.09], [0, 0.55 * size, 0.03], 0.02)),
+    PALETTE.shellDark,
+  );
+  // The load lies before the blade and is as high as it.
+  const load = Array.from({ length: 6 }, (_, r) =>
+    Array.from({ length: 9 }, (__, c) => {
+      const [u, v] = [(c / 8) * 2 - 1, r / 5];
+      const y = 0.46 * size * (1 - v ** 1.6) * (1 - 0.35 * u * u) - 0.05 * v;
+      return from(u * (half - 0.03), y, 0.02 + v * 0.75 * size);
+    }),
+  );
+  parts.add('ground', own(gridSurface(load, { flip: true })), WHITE);
+  const top = from(x, bank(x, crest) + winchHeight(form) - 0.33, crest - 0.66);
+  const hook = from(0, 0.4 * size, 0.7 * size)
+    .applyAxisAngle(from(1, 0, 0), -steep)
+    .add(at);
+  for (const side of [-1, 1]) {
+    const cheek = from(side * half, 0.34 * size, 0.32 * size)
+      .applyAxisAngle(from(1, 0, 0), -steep)
+      .add(at);
+    parts.add('hard', rod(cheek, hook, 0.016, 5), PALETTE.steel);
+  }
+  parts.add('hard', rod(hook, top, 0.014, 5), PALETTE.rope);
+}
+
+/** A ring of the ship's tunnel through the slope, with a pane and a hood that keeps the soil off. */
+function addDormer(parts: PartBin, form: LandedForm, bank: Bank, { pane: x }: Site): void {
+  const radius = { light: 0.52, usual: 0.48, heavy: 0.42 }[form.about.weight];
+  const z = holdOf(form).z + 0.62;
+  const middle = from(x, bank(x, z) + radius + 0.02, z);
+  const turn = (outline: [number, number][], sides = 28) =>
+    place(turned(outline, [0, 0, 0], sides), middle, [-Math.PI / 2, 0, 0]);
+  const r = radius;
+  parts.add(
+    'hard',
+    turn([
+      [r + 0.08, -1.5],
+      [r + 0.08, 0],
+      [r + 0.15, 0.02],
+      [r + 0.15, 0.1],
+      [r + 0.1, 0.14],
+      [r, 0.12],
+      [r - 0.03, 0],
+    ]),
+    PALETTE.shell,
+  );
+  parts.add(
+    'port',
+    turn([
+      [r, 0.0],
+      [r * 0.6, 0.05],
+      [0.01, 0.07],
+    ]),
+    PALETTE.linen,
+  );
+  // Half a hoop over it, as wide as a hand, and a cross that carries the pane.
+  const hood = [-1, 1].map((edge) =>
+    Array.from({ length: 13 }, (_, i) => {
+      const angle = lerp(-0.25, Math.PI + 0.25, i / 12);
+      const wide = r + 0.17 + (edge > 0 ? 0.05 : 0);
+      return middle
+        .clone()
+        .add(from(Math.cos(angle) * wide, Math.sin(angle) * wide, edge > 0 ? -0.42 : 0.05));
+    }),
+  );
+  for (const flip of [false, true])
+    parts.add('hard', gridSurface(hood, { flip }), flip ? PALETTE.shellInside : PALETTE.shellDark);
+  parts.add('hard', rope(hood[1]!, 0.026, 6), PALETTE.shellInside);
+  for (const spoke of [from(r, 0, 0), from(0, r, 0)])
+    parts.add(
+      'hard',
+      rod(
+        middle
+          .clone()
+          .add(from(0, 0, -0.08))
+          .sub(spoke),
+        middle
+          .clone()
+          .add(from(0, 0, -0.08))
+          .add(spoke),
+        0.022,
+        6,
+      ),
+      PALETTE.shellDark,
+    );
 }
 
 /** Three pale leaves that lean toward the sky. Without air, this is the only way for heat to go. */
@@ -323,117 +390,5 @@ function addRadiator(parts: PartBin, form: LandedForm, bank: Bank, { radiator: x
       8,
     ),
     PALETTE.shellDark,
-  );
-}
-
-/** Where a slope has a certain height, looked for from above the house outward. */
-function contour(
-  bank: Bank,
-  [cx, cz]: readonly [number, number],
-  turn: number,
-  height: number,
-  limit = 100,
-): Vector3 {
-  const [dx, dz] = [Math.cos(turn), -Math.sin(turn)];
-  let far = 0.5;
-  while (far < 9 && Math.abs(cx + dx * far) < limit && bank(cx + dx * far, cz + dz * far) > height)
-    far += 0.05;
-  return from(cx + dx * far, bank(cx + dx * far, cz + dz * far), cz + dz * far);
-}
-
-/** Corners of the house, from which both ends of the heap run down. */
-function cornersOf({ wall, front }: LandedForm): readonly [left: number, right: number, z: number] {
-  const { at } = wall.station(0);
-  return [at.x + front.left + 0.5, at.x + front.right - 0.5, at.z - 2.6];
-}
-
-/** How far from the middle anything but soil may stand. */
-const REACH = 6.62;
-
-/** Panels of the hull on stakes hold the shoulders of the heap, from where the soil starts to run. */
-function addTerraces(parts: PartBin, form: LandedForm, bank: Bank): void {
-  const [left, right, z] = cornersOf(form);
-  const cream = blend(PALETTE.canvas, PALETTE.shell, 0.3);
-  const rows = [
-    {
-      center: right,
-      side: 1,
-      from: -0.06,
-      to: 0.66,
-      paints: [PALETTE.shell, cream, PALETTE.shell],
-    },
-    { center: left, side: -1, from: -0.5, to: 0.02, paints: [cream, shade(PALETTE.shell, 0.85)] },
-  ];
-  for (const { center, side, from: start, to, paints } of rows) {
-    const height = bank(side * REACH, z);
-    paints.forEach((paint, i) => {
-      const angle = lerp(start, to, i / (paints.length - 1));
-      const turn = side > 0 ? angle : Math.PI - angle;
-      const at = contour(bank, [center, z], turn, height + 0.04 * Math.sin(i * 2.7), REACH);
-      addPanel(parts, at, turn, paint, 0.05 * Math.sin(i * 3.1 + side));
-    });
-  }
-  // Below them it ran out in tongues, some of them last week.
-  for (const [side, dz, long] of [
-    [1, 0.5, 1.5],
-    [1, -1.5, 1.05],
-    [-1, -1.9, 1.3],
-  ] as const) {
-    const foot = contour(bank, [side > 0 ? right : left, z + dz], side > 0 ? 0 : Math.PI, 0.2);
-    parts.add('ground', drift(foot.setY(0), long, long * 0.62, 0.34, 0.2 * dz), WHITE);
-  }
-}
-
-/** One panel across the fall of the slope, two stakes before it, and soil up to its edge behind. */
-function addPanel(parts: PartBin, at: Vector3, turn: number, color: Color, roll: number): void {
-  const own = (geometry: Parameters<typeof place>[0]) =>
-    place(place(geometry, [0, 0, 0], [-0.14, 0, roll]), at, [0, turn + Math.PI / 2, 0]);
-  parts.add('hard', own(softBox([1.5, 0.8, 0.06], [0, -0.02, 0], 0.024)), color);
-  parts.add(
-    'hard',
-    own(pressed(from(0, 0.14, 0.03), from(1, 0, 0), from(0, 1, 0), [1.2, 0.32], 0.024)),
-    shade(color, 0.88),
-  );
-  for (const dx of [-0.4, 0.46])
-    parts.add(
-      'hard',
-      own(rod(from(dx, -0.6, 0.07), from(dx, 0.42 + 0.06 * Math.sin(dx * 9), 0.075), 0.03, 6)),
-      PALETTE.steel,
-    );
-}
-
-/** A way that climbs the end of the heap, steps where it is steepest, and on to all that is up there. */
-function addClimb(parts: PartBin, form: LandedForm, bank: Bank, { winch, crest }: Site): void {
-  const [left, , z] = cornersOf(form);
-  const foot = contour(bank, [left, z], Math.PI - 0.3, 0.06);
-  const top = [left + 0.35, z - 0.1] as const;
-  const step = [Math.max(-REACH - 0.1, left - 1.5), z - 0.95] as const;
-  wornWay(
-    parts,
-    bank,
-    [
-      [foot.x - 0.2, foot.z + 2.6],
-      [lerp(foot.x, step[0], 0.22), foot.z + 1.1],
-      [lerp(foot.x, step[0], 0.6), lerp(foot.z, step[1], 0.6) - 0.35],
-      [step[0], step[1]],
-    ],
-    { width: 0.8, perStretch: 6, tone: 0.72, lip: 0.11 },
-  );
-  sleepers(parts, bank, [step, [lerp(step[0], top[0], 0.5), z - 0.62], top], {
-    count: 5,
-    width: 0.86,
-    color: shade(PALETTE.shellInside, 0.95),
-  });
-  const pane = form.glass.x - 0.35;
-  wornWay(
-    parts,
-    bank,
-    [
-      [top[0], top[1]],
-      [Math.min(winch, pane) - 0.6, crest + 0.95],
-      [(winch + pane) / 2, crest + 1.0],
-      [Math.max(winch, pane) + 0.2, crest + 1.05],
-    ],
-    { width: 0.62, perStretch: 5, tone: 0.86 },
   );
 }

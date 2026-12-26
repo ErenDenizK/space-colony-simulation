@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three';
 import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from '../../kit/shapes';
 import type { LandedForm } from './form';
 import { addFoot, drift } from './land';
+import { TERRACES } from './terrace';
 import { DEPTH, wobble } from './wall';
 
 const WHITE = new Color(1, 1, 1);
@@ -136,6 +137,7 @@ export function addBank(parts: PartBin, form: LandedForm, bank: Bank, crateLeft:
     edge - 0.21,
     edge + 0.02,
     edge + 0.1,
+    ...TERRACES.flatMap(({ x }) => [x, x + 0.012 * Math.sign(x)]),
   ]);
   const zs = lines(front - 3.9 - run, front + eaves[0] / REPOSE + 1.8, 0.25, [
     hold.z - 0.01,

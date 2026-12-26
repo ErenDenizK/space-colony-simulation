@@ -4,7 +4,7 @@ import { blend, PALETTE } from '../../kit/palette';
 import { type PartBin, smoothstep } from '../../kit/shapes';
 import { contactShade } from '../../kit/soft-parts';
 import { bank, iceBlock, sandbag, stationsAlong } from '../../kit/hall/ground';
-import { BURROW } from './back';
+import { BURROW, SLIDES } from './back';
 import { DOOR, pointAt, SHOW, TENT } from './form';
 
 /** Left ends of the bags in front of the crates, where nobody lays one. */
@@ -13,6 +13,20 @@ const isFree = (at: Vector3): boolean => {
   if (at.x > DOOR.x - DOOR.width / 2 - 0.45) return false;
   return Math.abs(at.x - SHOW.x) > SHOW.width / 2 + 0.42;
 };
+
+/** Where children slide down, they press a groove and push a lip to both sides. */
+function worn({ x }: Vector3, u: number): number {
+  const along = smoothstep(0.02, 0.3, u) * smoothstep(1, 0.8, u);
+  if (along === 0) return 0;
+  const press = SLIDES.reduce((sum, { at, depth }) => {
+    const aside = Math.abs(x - at);
+    return (
+      sum +
+      depth * (Math.exp(-((aside / 0.42) ** 2)) - 0.4 * Math.exp(-(((aside - 0.86) / 0.28) ** 2)))
+    );
+  }, 0);
+  return along * press;
+}
 
 /** Soil heaped against the back, bags along the front, and some of them painted by small hands. */
 export function addGround(
@@ -24,17 +38,23 @@ export function addGround(
   const center = new Vector3(TENT.x, 0, TENT.z);
   // From the right end over the back to the left end, and on to the first crate.
   const outline = (share: number): Vector3 => pointAt(1 + 0.02 - share * 0.86, 0);
-  const stations = stationsAlong(outline, 84, center);
-  bank(parts, footing, stations, (share) => {
-    const { at } = stations[Math.round(share * (stations.length - 1))]!;
-    const behind = smoothstep(TENT.z - 0.4, TENT.z - 4.6, at.z);
-    const ends = smoothstep(0, 0.07, share) * smoothstep(1, 0.9, share);
-    // Wind blows in from the right and lays a long slope down behind the other end. The children
-    // dig their way out free, and slide down the rest.
-    const lee = 0.28 + 0.9 * smoothstep(5.4, -0.5, at.x);
-    const dug = 1 - 0.85 * Math.exp(-(((at.x - BURROW.x) / 1.15) ** 2));
-    return ends * (0.16 + 0.95 * behind * lee * dug);
-  });
+  const stations = stationsAlong(outline, 96, center);
+  bank(
+    parts,
+    footing,
+    stations,
+    (share) => {
+      const { at } = stations[Math.round(share * (stations.length - 1))]!;
+      const behind = smoothstep(TENT.z - 0.4, TENT.z - 4.6, at.z);
+      const ends = smoothstep(0, 0.07, share) * smoothstep(1, 0.9, share);
+      // Wind blows in from the right and lays a long slope down behind the other end. The children
+      // dig their way out free, and slide down the rest.
+      const lee = 0.28 + 0.9 * smoothstep(5.4, -0.5, at.x);
+      const dug = 1 - 0.85 * Math.exp(-(((at.x - BURROW.x) / 1.15) ** 2));
+      return ends * (0.16 + 0.95 * behind * lee * dug);
+    },
+    { worn },
+  );
   const loop = Array.from({ length: 80 }, (_, i) => pointAt(i / 80, 0).setY(0));
   contactShade(parts, loop, {
     reachMeters: 0.5,

@@ -15,13 +15,19 @@ import { DEPTH } from './wall';
 export function addHeld(parts: PartBin, form: LandedForm): void {
   const hold = holdOf(form);
   const kit = new Furnisher(parts, from(0, 0, hold.z), 'hard');
-  const count = 5;
-  const wide = (hold.to - hold.from) / count;
+  // No two came with the same load, so no two are equally wide.
+  const shares =
+    form.about.plan === 0 ? [1.2, 0.8, 1.15, 0.75, 1.1] : [0.8, 1.35, 0.75, 1.25, 0.85];
+  const count = shares.length;
+  const whole = shares.reduce((sum, share) => sum + share, 0);
+  let edge = hold.from;
   const paints = [PALETTE.shell, PALETTE.shell, PALETTE.canvas, PALETTE.shellDark, PALETTE.shell];
-  const fields = [1, 3, 2, 1, 2];
+  const fields = form.about.plan === 0 ? [2, 1, 3, 1, 1] : [1, 3, 1, 2, 1];
   for (let i = 0; i < count; i += 1) {
-    const x = hold.from + wide * (i + 0.5);
-    const low = i === (form.about.plan === 0 ? 3 : 1) ? 0.5 : i % 2 ? 0.24 : 0;
+    const wide = ((hold.to - hold.from) * shares[i]!) / whole;
+    const x = edge + wide / 2;
+    edge += wide;
+    const low = i === (form.about.plan === 0 ? 3 : 1) ? 0.5 : [0, 0.24, 0, 0.3, 0.1][i]!;
     const high = hold.high - low;
     const paint = blend(paints[i]!, PALETTE.shell, 0.25);
     const turn = 0.05 * Math.sin(i * 2.3);
@@ -70,7 +76,7 @@ export function addHeld(parts: PartBin, form: LandedForm): void {
         [0, turn, 0],
       );
     for (let row = 0; row * 0.22 < low; row += 1)
-      for (const dx of row % 2 ? [0] : [-0.31, 0.31])
+      for (const dx of row % 2 || wide < 1.2 ? [0] : [-0.31, 0.31])
         addBag(
           parts,
           from(x + dx, high + 0.11 + row * 0.215, hold.z - 0.36 - 0.03 * row),

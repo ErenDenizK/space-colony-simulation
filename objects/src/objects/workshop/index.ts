@@ -60,7 +60,6 @@ export const definition: ObjectDefinition = {
       footing,
       way: 'steps',
       free: ['right'],
-      tool: 'bottles',
       wayDepth: 0.85,
     });
 

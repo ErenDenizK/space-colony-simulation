@@ -68,7 +68,7 @@ export function addShell(parts: PartBin): void {
     straps: HOOPS,
     seams: SEAMS,
     swellMeters: 0.2,
-    detail: 0.8,
+    detail: 0.74,
     against: [DOOR_SOLID],
     dyed: hallCloth,
   });

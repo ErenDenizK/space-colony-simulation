@@ -72,6 +72,8 @@ export const definition: ObjectDefinition = {
       leaf: door.leaf,
       dust,
       wear,
+      // Slag is glass, and it was poured this morning.
+      bare: { slag: 0.34 },
       rooms: {
         room: {
           lamp: FIRE,

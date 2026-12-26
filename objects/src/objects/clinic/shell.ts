@@ -16,26 +16,38 @@ import {
   BEACON,
   DOOR,
   FRONT,
+  drawn,
   frontAt,
   LIT_FROM,
   placeOf,
+  PULLS,
+  pointAt,
   RAIL,
   SOLIDS,
   sizeAt,
   taut,
   WARD,
 } from './form';
+import { GALLERY } from './gallery';
 
 const warm = new Color(1, 0.84, 0.6);
 const deep = new Color(0.95, 0.5, 0.2);
 /** Distance of the straps. Those that meet a window end at the bar around it. */
 const PITCH_METERS = 1.6;
 const SKIRT = blend(PALETTE.ballast, PALETTE.canvasSoil, 0.35);
-const COAT = blend(PALETTE.shell, PALETTE.canvas, 0.34);
-const RENEWED = blend(PALETTE.ballast, PALETTE.webbing, 0.2);
+/** Storm cloth on the weather side: heavier and browner than skin, but no darker than sand. */
+const COAT = blend(PALETTE.canvas, PALETTE.ballast, 0.62);
 const RAIL_RADIUS = 0.105;
 const RIGHT_END = WARD.x + WARD.straight + WARD.cap + 0.55;
 const LEFT_END = WARD.x - WARD.straight - WARD.cap - 0.55;
+
+/** Between its ends the back wears storm cloth. The lowest band has taken on the color of the soil. */
+function rearCloth(t: number, s: number): Color {
+  const x = pointAt(t, s).x;
+  const isCoat = Math.abs(x - WARD.x) <= WARD.straight + 1e-6;
+  if (s <= 0.935) return isCoat ? COAT : PALETTE.canvas;
+  return isCoat ? blend(COAT, PALETTE.canvasSoil, 0.45) : SKIRT;
+}
 
 /** Skin, straps, and the two rails that they pull down. */
 export class Shell {
@@ -67,22 +79,19 @@ export class Shell {
     const outside = new TrimmingBin(parts, SOLIDS);
     this.wall.addTo(outside);
     const over = { taut, straps: this.straps, swellMeters: 0.16 };
-    const dyed = (t: number, s: number): Color => this.roofCloth(t, s);
+    const dyed = (_t: number, s: number): Color => this.roofCloth(s);
     new Skin({ ...over, seams: [FRONT, 0.5], dyed }).addTo(parts);
     new Skin({ ...over, seams: [0.5, BACK], detail: 0.62, dyed }).addTo(parts);
-    // The rear rail takes the pull of the roof, so the wall below it hangs between fewer straps.
-    const rear = this.rearStraps();
-    new Skin({
-      ...over,
-      straps: rear,
-      seams: [BACK, 0.935, 1],
-      swellMeters: 0.2,
-      detail: 0.6,
-      dyed: (t, s) => this.rearCloth(t, s),
-    }).addTo(parts);
+    const rear = this.addRear(parts);
     this.straps.slice(1, -1).forEach((t, i) => {
       const end = rear.includes(t) ? 0.994 : BACK + 0.012;
-      const path = this.wall.strapPath(t, 0.006, end, end > 0.9 ? 40 : 32);
+      const path = this.wall.strapPath(t, 0.006, end, end > 0.9 ? 40 : 32).map((spot, k) => {
+        // Behind, the strap follows the cloth that the ropes draw out.
+        if (spot.point.z > 0 || k < 20) return spot;
+        const s = lerp(0.006, end, k / 40);
+        const { point, normal } = drawn(t, s);
+        return { point: point.addScaledVector(normal, 0.006), normal };
+      });
       tape(outside, path);
       tape(outside, path.slice(0, 6), { width: 0.074, thread: true });
       // A lever of ochre pulls it tight, at the height of a hand.
@@ -137,28 +146,43 @@ export class Shell {
       spotAt: frontAt,
       inside: new Vector3(DOOR.x, 1.5, 0),
     });
+    // From the rail a strap leads to the first rope.
+    const lead = placeOf(PULLS[0].x);
+    const down = Array.from({ length: 15 }, (_, i) => {
+      const { point, normal } = drawn(
+        lead,
+        lerp(BACK + 0.01, 1 - (PULLS[0].y / RAIL.y) * FRONT, i / 14),
+      );
+      return { point: point.addScaledVector(normal, 0.008), normal };
+    });
+    tape(parts, down);
     this.addRails(parts, footing);
   }
 
-  /** At the ends every strap goes down to the ground, and between them every third. */
-  private rearStraps(): number[] {
+  /**
+   * The rear rail takes the pull of the roof, so the wall below it hangs between few straps. What
+   * the gallery hides is one plain length. Returns the straps that reach the ground there.
+   */
+  private addRear(parts: PartBin): readonly number[] {
     const last = this.straps.length - 1;
-    return this.straps.filter((_, i) => i < 4 || i > last - 4 || i % 3 === 0);
+    const [from, to] = [placeOf(GALLERY.from + 0.1), placeOf(GALLERY.to - 0.1)];
+    const left = this.straps.slice(0, 4);
+    const coat = [left[3]!, placeOf(PULLS[0].x), this.straps[7]!];
+    const right = this.straps.slice(last - 2);
+    const cloth = { taut: drawn, seams: [BACK, 0.935, 1], swellMeters: 0.12, dyed: rearCloth };
+    new Skin({ ...cloth, straps: left, detail: 0.6 }).addTo(parts);
+    new Skin({ ...cloth, straps: coat, detail: 1.05 }).addTo(parts);
+    new Skin({ ...cloth, straps: [this.straps[7]!, from, to, right[0]!], detail: 0.6 }).addTo(
+      parts,
+    );
+    new Skin({ ...cloth, straps: right, detail: 0.6 }).addTo(parts);
+    return [...left, coat[2]!, ...right];
   }
 
-  /** On the weather side hangs a second, heavier cloth from the rail. The ends are bare skin. */
-  private rearCloth(t: number, s: number): Color {
-    const isCoat = t >= this.straps[3]! - 1e-6 && t <= this.straps[this.straps.length - 4]! + 1e-6;
-    if (!isCoat) return s > 0.935 ? SKIRT : PALETTE.canvas;
-    return s > 0.935 ? blend(COAT, PALETTE.canvasSoil, 0.45) : COAT;
-  }
-
-  /** Grit lies where the wind lets go of it, behind the ridge. One bay had to be renewed. */
-  private roofCloth(t: number, s: number): Color {
-    const bay = this.straps.findIndex((strap) => strap > t);
-    const cloth = bay === 9 && s > 0.5 ? RENEWED : PALETTE.canvas;
+  /** Grit lies where the wind lets go of it, behind the ridge. */
+  private roofCloth(s: number): Color {
     const dust = smoothstep(0.47, 0.56, s) * (1 - 0.6 * smoothstep(0.6, 0.72, s));
-    return blend(cloth, PALETTE.canvasSoil, 0.42 * dust);
+    return blend(PALETTE.canvas, PALETTE.canvasSoil, 0.42 * dust);
   }
 
   /** The front rail ends in the lamp, and the rear one in a handle at each side. */
@@ -214,7 +238,7 @@ export class Shell {
         if (sizeAt(point.x) < 0.995 || (z > 0 && point.x < -3)) continue;
         parts.add(
           'hard',
-          softBox([0.13, 0.26, 0.29], [point.x, y - 0.03, z], 0.02, [0, 0, 0], 1),
+          softBox([0.13, 0.26, 0.29], [point.x, y - 0.03, z], z > 0 ? 0.02 : 0, [0, 0, 0], 1),
           PALETTE.shellDark,
         );
       }

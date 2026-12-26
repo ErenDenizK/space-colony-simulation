@@ -289,6 +289,20 @@ function addBottles(parts: PartBin, plan: ShellPlan): void {
     ),
     PALETTE.shellInside,
   );
+  // The coils rise higher over the bay than its frame does. Soil fills the gap, or snow.
+  parts.add(
+    'hard',
+    gridSurface(
+      [0.46, 0.28, 0.02, -0.05].map((up) =>
+        [-0.8, -0.4, 0, 0.4, 0.8].map((x) =>
+          middle(x, tall / 2 + up, -0.12 - 0.34 * Math.max(0, up)),
+        ),
+      ),
+    ),
+    plan.form.isIce
+      ? blend(PALETTE.linen, PALETTE.ink, 0.18)
+      : blend(PALETTE.canvasSoil, PALETTE.webbing, 0.35),
+  );
   const space = within(middle, { position: [0, 0.062 - tall / 2, -0.22] });
   for (const [x, height] of [
     [-0.52, 1.02],

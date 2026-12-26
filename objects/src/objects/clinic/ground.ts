@@ -26,11 +26,12 @@ export function addGround(parts: PartBin, footing: Footing, random: () => number
     stations,
     (share) => {
       const { at } = stations[Math.round(share * (stations.length - 1))]!;
-      const ends = smoothstep(0, 0.05, share) * smoothstep(1, 0.95, share);
-      // Wind comes around the right end and drops what it carries at the corner. Behind the drum
-      // and the bottles people keep the wall free.
-      const lee = smoothstep(1.5, 9.4, at.x) * smoothstep(1.5, -2.6, at.z);
-      return ends * (0.24 + 0.1 * smoothstep(-6.5, -9, at.x) + 0.92 * lee);
+      const ends = smoothstep(0, 0.14, share) * smoothstep(1, 0.86, share);
+      // The gallery stands where wind would lay the most, and around the drum people keep the wall
+      // free. What is left creeps around both ends.
+      const kept =
+        smoothstep(-6.4, -5.2, at.x) * smoothstep(9.6, 8.7, at.x) * smoothstep(-1, -3, at.z);
+      return ends * (1 - 0.9 * kept) * (0.3 + 0.16 * smoothstep(-6.5, -9, at.x));
     },
     { mostReachMeters: 1.35 },
   );

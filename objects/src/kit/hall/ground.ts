@@ -1,4 +1,4 @@
-import { type BufferGeometry, Color, Vector3 } from 'three';
+import { type BufferGeometry, type Color, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../palette';
 import {
@@ -54,10 +54,16 @@ export function bank(
   footing: Footing,
   stations: readonly Station[],
   heightAt: (share: number) => number,
-  options: { reachPerMeter?: number; insetMeters?: number; mostReachMeters?: number } = {},
+  options: {
+    reachPerMeter?: number;
+    insetMeters?: number;
+    mostReachMeters?: number;
+    /** How deep the soil is worn at a place, in meters. Where it is, it is darker too. */
+    worn?: (at: Vector3, u: number) => number;
+  } = {},
 ): void {
   if (footing === 'deck') return;
-  const { reachPerMeter = 2.6, insetMeters = 0.35, mostReachMeters = Infinity } = options;
+  const { reachPerMeter = 2.6, insetMeters = 0.35, mostReachMeters = Infinity, worn } = options;
   const steps = [-1, 0, 0.14, 0.22, 0.31, 0.44, 0.6, 0.78, 1];
   const rows = steps.map((u) =>
     stations.map(({ at, out }, i) => {
@@ -81,36 +87,15 @@ export function bank(
         .setY(y - 0.012 - 0.05 * smoothstep(0.86, 1, u));
     }),
   );
-  parts.add('ground', facingUp(rows), PALETTE.linen);
-}
-
-/** A way that feet have pressed into the soil: a soft darker line, and no more than that. */
-export function trodden(
-  parts: PartBin,
-  footing: Footing,
-  way: readonly Vector3[],
-  options: { width?: number; strength?: number } = {},
-): void {
-  if (footing === 'deck') return;
-  const { width = 0.7, strength = 0.3 } = options;
-  const last = way.length - 1;
-  const lanes = [-1, -0.45, 0, 0.45, 1];
-  const rows = lanes.map((lane) =>
-    way.map((at, i) => {
-      const along = way[Math.min(last, i + 1)]!.clone()
-        .sub(way[Math.max(0, i - 1)]!)
-        .setY(0)
-        .normalize();
-      const aside = lane * width * (1 + 0.16 * Math.sin(i * 2.3 + lane));
-      return new Vector3(at.x - along.z * aside, at.y + 0.012, at.z + along.x * aside);
-    }),
-  );
-  parts.add('contact', facingUp(rows), (_position, _normal, index) => {
-    const lane = lanes[Math.floor(index / way.length)]!;
-    const i = index % way.length;
-    const dark = i > 0 && i < last ? strength * (1 - Math.abs(lane)) ** 0.7 : 0;
-    // The film multiplies what lies below it: a little warm, as the shade below a crate is.
-    return new Color(1 - dark * 0.9, 1 - dark * 0.95, 1 - dark);
+  if (!worn) {
+    parts.add('ground', facingUp(rows), PALETTE.linen);
+    return;
+  }
+  const depths = rows.map((row, r) => row.map((point) => worn(point, steps[r]!)));
+  rows.forEach((row, r) => row.forEach((point, c) => (point.y -= depths[r]![c]!)));
+  parts.add('ground', facingUp(rows), (_point, _normal, index) => {
+    const depth = depths[Math.floor(index / stations.length)]![index % stations.length]!;
+    return shade(PALETTE.linen, 1 - 0.2 * smoothstep(0.02, 0.12, depth));
   });
 }
 

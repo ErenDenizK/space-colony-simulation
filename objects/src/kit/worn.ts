@@ -1,11 +1,11 @@
 /**
- * What people leave behind a building when they go there every day: a way worn into a slope, steps
- * laid into it, and lidded crates. All of it is cheap, because every back needs some.
+ * What people leave behind a building when they go there every day: steps cut into a slope,
+ * slabs on the ground, and lidded crates. All of it is cheap, because every back needs some.
  */
 
 import { type Color, Matrix4, Quaternion, Vector3 } from 'three';
 import { PALETTE, shade } from './palette';
-import { gridSurface, lerp, type PartBin, softBox } from './shapes';
+import { lerp, type PartBin, softBox } from './shapes';
 import type { GroundAt } from './soft-parts';
 import { pressed } from './yard';
 
@@ -31,53 +31,10 @@ function between(line: readonly (readonly [number, number])[], perStretch: numbe
   return points;
 }
 
-export interface WayOptions {
-  width?: number;
-  perStretch?: number;
-  /** How much darker the pressed middle is. */
-  tone?: number;
-  /** Height of the lip that boots pushed out to both sides. On a steep slope it is a step. */
-  lip?: number;
-}
-
-/** A way that boots pressed into soil that is not level: a darker band between two low lips. */
-export function wornWay(
-  parts: PartBin,
-  groundAt: GroundAt,
-  line: readonly (readonly [x: number, z: number])[],
-  { width = 0.7, perStretch = 5, tone = 0.84, lip = 0.028 }: WayOptions = {},
-): void {
-  const points = between(line, perStretch);
-  const profile = [
-    [-1, -0.05, 1],
-    [-0.62, lip, 0.99],
-    [-0.34, 0.016, tone],
-    [0.34, 0.016, tone],
-    [0.62, lip, 0.99],
-    [1, -0.05, 1],
-  ] as const;
-  const rows = points.map((point, i) => {
-    const along = points[Math.min(points.length - 1, i + 1)]!.clone().sub(
-      points[Math.max(0, i - 1)]!,
-    );
-    const side = new Vector3(-along.z, 0, along.x).setLength(width);
-    const isEnd = i === 0 || i === points.length - 1;
-    const wander = 1 + 0.12 * Math.sin(i * 2.3 + point.x);
-    return profile.map(([out, lift]) => {
-      const p = point.clone().addScaledVector(side, out * wander * (isEnd ? 0.6 : 1));
-      return p.setY(groundAt(p.x, p.z) + (isEnd ? -0.05 : lift));
-    });
-  });
-  const made = gridSurface(rows);
-  const isUp = made.getAttribute('normal').getY(2) > 0;
-  parts.add('ground', isUp ? made : gridSurface(rows, { flip: true }), (_p, _n, index) => {
-    const row = Math.floor(index / profile.length);
-    const isEnd = row === 0 || row === rows.length - 1;
-    return shade(PALETTE.linen, isEnd ? 1 : profile[index % profile.length]![2]);
-  });
-}
-
-/** Sleepers laid into a slope where it is too steep to walk: each one level, and set its own way. */
+/**
+ * Steps cut into a slope where it is too steep to walk. Each tread is level at the height of the
+ * soil in its middle: its rear lies in the slope, and its face goes down below the soil before it.
+ */
 export function sleepers(
   parts: PartBin,
   groundAt: GroundAt,
@@ -86,15 +43,16 @@ export function sleepers(
 ): void {
   const { count, width = 0.78, color = PALETTE.shellInside, group = 'hard' } = options;
   const points = between(line, 12);
+  const [deep, tread] = [0.62, 0.32];
   for (let i = 0; i < count; i += 1) {
     const k = Math.round(lerp(1, points.length - 2, i / Math.max(1, count - 1)));
     const [at, next] = [points[k]!, points[k + 1]!];
-    const turn = Math.atan2(next.x - at.x, next.z - at.z) + 0.07 * Math.sin(i * 2.4);
+    const turn = Math.atan2(next.x - at.x, next.z - at.z) + 0.05 * Math.sin(i * 2.4);
     parts.add(
       group,
       softBox(
-        [width * (1 + 0.05 * Math.sin(i * 3.1)), 0.24, 0.27],
-        [at.x, groundAt(at.x, at.z) - 0.03, at.z],
+        [width * (1 + 0.04 * Math.sin(i * 3.1)), deep, tread],
+        [at.x, groundAt(at.x, at.z) + 0.025 - deep / 2, at.z],
         0.024,
         [0, turn, 0],
       ),

@@ -22,6 +22,8 @@ export interface Dressing {
   rooms: Readonly<Record<string, Room>>;
   /** Groups that shine, with their color and brightness. */
   glows: Readonly<Record<string, readonly [color: Color, brightness: number]>>;
+  /** Groups so hot or so new that no dust has settled on them, with their roughness. */
+  bare?: Readonly<Record<string, number>>;
   /** The door, which turns on its own but is made like the rest. */
   leaf?: Leaf;
 }
@@ -30,7 +32,7 @@ export interface Dressing {
 export function dress(
   parts: PartBin,
   { surfaces, footing }: BuildContext,
-  { dust, wear, rooms, glows, leaf }: Dressing,
+  { dust, wear, rooms, glows, bare = {}, leaf }: Dressing,
 ): Group {
   const root = new Group();
   const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;
@@ -78,6 +80,8 @@ export function dress(
     );
   for (const [name, [color, brightness]] of Object.entries(glows))
     add(name, surfaces.createGlow(color, brightness), false);
+  for (const [name, roughness] of Object.entries(bare))
+    add(name, surfaces.createSurface({ ...base, roughness, dust: 0 }));
   if (footing !== 'deck') add('ground', surfaces.ground);
   used.delete('ground');
   if (used.delete('contact')) root.add(contactMesh(parts));

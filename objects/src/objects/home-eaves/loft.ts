@@ -11,7 +11,7 @@ import {
   turned,
 } from '../../kit/shapes';
 import { liddedCrate, slabs } from '../../kit/worn';
-import { dune, pressed } from '../../kit/yard';
+import { dune, pressed, sheet } from '../../kit/yard';
 import { byWeight, type House } from './form';
 import { cane, ticks } from './shapes';
 import { at } from './things';
@@ -29,7 +29,8 @@ export function addLoft(house: House, top: number): void {
   addStores(house, y);
   addHoist(house);
   addLockSides(house);
-  addFlueAndLadder(house);
+  addVent(house, y);
+  addMendedField(house);
   if (house.form.wishes.isFrigid) addSnowGuard(house);
   else addCistern(house);
 }
@@ -39,6 +40,8 @@ const UP = at(0, 1, 0);
 export const QUILT = blend(PALETTE.canvas, PALETTE.canvasSoil, 0.25);
 /** The ridge runs here, and so does everything that hangs from it. */
 const RIDGE_Z = -0.35;
+/** People climb beside the load and not under it. */
+const LADDER_Z = 1.25;
 
 const lay = ({ parts, form }: House, places: readonly (readonly [number, number])[]): void =>
   slabs(parts, places, { color: form.wishes.isIce ? ICE : PALETTE.shellInside });
@@ -70,8 +73,8 @@ function addBulkhead(house: House, loftY: number): void {
     parts.add(
       'hard',
       rod(
-        at(out, 0.02, RIDGE_Z + side * 0.21),
-        at(out, loftY + 0.75, RIDGE_Z + side * 0.21),
+        at(out, 0.02, LADDER_Z + side * 0.21),
+        at(out, loftY + 0.75, LADDER_Z + side * 0.21),
         0.024,
         6,
       ),
@@ -80,7 +83,7 @@ function addBulkhead(house: House, loftY: number): void {
   for (const y of ticks(0.3, loftY + 0.02, 0.3))
     parts.add(
       'hard',
-      rod(at(out, y, RIDGE_Z - 0.21), at(out, y, RIDGE_Z + 0.21), 0.016, 5),
+      rod(at(out, y, LADDER_Z - 0.21), at(out, y, LADDER_Z + 0.21), 0.016, 5),
       PALETTE.steel,
     );
 }
@@ -186,7 +189,7 @@ function addHoist(house: House): void {
   const end = endOf(house);
   const under = (x: number): number =>
     roof.heightAt(Math.min(x, roof.reach - 0.05), RIDGE_Z, -0.05 - frame) - 0.13;
-  const tip = Math.min(roof.reach + 0.5, 7.08);
+  const tip = Math.min(roof.reach + 0.38, 7.08);
   const inner = end - 1.1;
   const slope = (under(roof.reach) - under(inner)) / (roof.reach - inner);
   const beamY = (x: number): number => under(inner) - 0.02 + slope * (x - inner);
@@ -361,31 +364,64 @@ function addLockSides({ parts, form }: House): void {
   );
 }
 
-/** The stove draws only if its pipe ends above the ridge. Somebody has to climb to it and sweep. */
-function addFlueAndLadder(house: House): void {
+/** Rings of a hose that can be bent, from the air unit on the lid of the cabin to the pipe. */
+function addHose({ parts }: House, from: Vector3, to: Vector3, radius: number): void {
+  const bow = from
+    .clone()
+    .lerp(to, 0.5)
+    .add(at(0.16, 0, 0.12));
+  const path = [
+    from,
+    from
+      .clone()
+      .lerp(bow, 0.5)
+      .add(at(0.05, 0.03, 0.03)),
+    bow,
+    to,
+  ];
+  parts.add('hard', cane(path, radius, 10, 4), PALETTE.webbing);
+  for (let i = 1; i < 6; i += 1) {
+    const [a, b] = [path[Math.floor(i / 2)]!, path[Math.floor(i / 2) + 1]!];
+    const p = a.clone().lerp(b, (i % 2) * 0.5 + 0.12);
+    const along = b.clone().sub(a).setLength(0.02);
+    parts.add(
+      'hard',
+      rod(p.clone().sub(along), p.add(along), radius + 0.016, 10),
+      PALETTE.shellDark,
+    );
+  }
+}
+
+/**
+ * Air that was breathed leaves through the roof, above the ridge, where the wind takes it. The unit
+ * that cleans the air stands on the lid of the cabin, and its hose shows below the roof.
+ */
+function addVent(house: House, loftY: number): void {
   const { parts, form } = house;
   const { roof, wishes, second } = form;
-  const x = second ? -2.15 : -2.75;
+  const x = second ? -2.15 : -2.2;
   const z = -1.3;
   const radius = wishes.isFrigid ? 0.2 : 0.145;
   const collar = roof.heightAt(x, z, 0.05);
   const top = roof.at(x, roof.crest).y + byWeight(wishes, 0.95, 0.7, 0.45);
-  const pipe = top - collar + 0.35;
+  const pipe = top - collar + 0.55;
   parts.add(
     'hard',
     turned(
       [
-        [radius + 0.13, 0.12],
-        [radius + 0.1, 0.36],
-        [radius + 0.02, 0.42],
-        [radius, 0.42],
+        [radius + 0.02, 0],
+        [radius + 0.02, 0.3],
+        [radius + 0.13, 0.32],
+        [radius + 0.1, 0.56],
+        [radius + 0.02, 0.62],
+        [radius, 0.62],
         [radius, pipe * 0.62],
         [radius + 0.025, pipe * 0.62 + 0.01],
         [radius + 0.025, pipe * 0.62 + 0.07],
         [radius, pipe * 0.62 + 0.08],
         [radius, pipe],
       ],
-      [x, collar - 0.35, z],
+      [x, collar - 0.55, z],
       18,
     ),
     blend(PALETTE.steel, PALETTE.shellDark, 0.35),
@@ -406,20 +442,87 @@ function addFlueAndLadder(house: House): void {
     ),
     PALETTE.shellDark,
   );
-  addRoofLadder(house, x - 0.62, z + 0.1);
-  // A board across the slope, to stand on while one sweeps.
+  const unit = at(x + 0.05, loftY, -1.05);
+  const high = Math.min(0.4, (collar - 0.55 - loftY) * 0.6);
+  if (high > 0.12) {
+    parts.add(
+      'hard',
+      softBox([0.7, high, 0.6], [unit.x, loftY + high / 2, unit.z], 0.04),
+      PALETTE.shellInside,
+    );
+    addHose(house, unit.setY(loftY + high - 0.02), at(x, collar - 0.52, z), radius * 0.92);
+  }
+  addRoofLadder(house, x - 0.62);
+  // A board across the slope, to stand on while one works at the cap.
   const s = roof.shareAtZ(x, z - 0.32);
   parts.add('hard', softBox([1.25, 0.05, 0.3], roof.at(x - 0.3, s, 0.2).toArray(), 0.012), BIRCH);
 }
 
-/** From the ground over the eave to the pipe, in one line. */
-function addRoofLadder(house: House, x: number, untilZ: number): void {
+/**
+ * A storm took the shingles here, and birch does not grow outside. So four sheets of the ship lie
+ * on this part of the slope, no two of one width, each lapping over the one below it.
+ */
+function addMendedField({ parts, form }: House): void {
+  const { roof, second, wishes } = form;
+  const from = second ? second.from + 0.2 : 2.9;
+  const rows = [
+    { low: 0.9, high: 0.53, widths: [1.45, 0.95], start: 0.25 },
+    { low: 0.56, high: 0.2, widths: [0.8, 1.7], start: 0 },
+  ];
+  const paints = [
+    blend(SAGE, PALETTE.canvas, 0.25),
+    blend(PALETTE.canvas, PALETTE.shellInside, 0.5),
+    PALETTE.shellInside,
+    shade(SAGE, 0.94),
+  ];
+  const share = (v: number): number => lerp(roof.crest, 1, v);
+  const lift = wishes.isFrigid ? 0.13 : 0.1;
+  let index = 0;
+  rows.forEach(({ low, high, widths, start }, r) => {
+    let x = from + start;
+    for (const wide of widths) {
+      const paint = paints[index]!;
+      const [x0, x1] = [x + 0.012, x + wide - 0.012];
+      const columns = [0, 0, 0.5, 1, 1];
+      const lines = [-0.02, 0, 0.25, 0.5, 0.75, 1];
+      const field = lines.map((t, i) =>
+        columns.map((u, c) => {
+          const isEdge = i === 0 || c === 0 || c === columns.length - 1;
+          const v = lerp(low, high, Math.max(0, t));
+          return roof.at(lerp(x0, x1, u), share(v), isEdge ? 0.01 : lift + 0.03 * r);
+        }),
+      );
+      parts.add('hard', sheet(field, at(0, 1, -0.6)), paint);
+      // Standing seams, where two strips were folded over each other. They run down with the rain.
+      const seams = wide > 1.2 ? [0.02, 0.36, 0.98] : [0.02, 0.98];
+      for (const u of seams)
+        parts.add(
+          'hard',
+          rope(
+            lines
+              .slice(1)
+              .map((t) =>
+                roof.at(lerp(x0, x1, u), share(lerp(low, high, t)), lift + 0.03 * r + 0.012),
+              ),
+            0.024,
+            5,
+          ),
+          shade(paint, 0.88),
+        );
+      x += wide;
+      index += 1;
+    }
+  });
+}
+
+/** It hangs on two hooks over the ridge and ends above the gutter, so that it never wears on it. */
+function addRoofLadder(house: House, x: number): void {
   const { parts, form } = house;
   const { roof, wishes } = form;
-  const from = roof.shareAtZ(x, untilZ);
-  const over = Array.from({ length: 9 }, (_, i) => roof.at(x, lerp(from, 1, i / 8), 0.12).setX(x));
-  const eave = over.at(-1)!;
-  const path = [...over, at(x, 0.02, eave.z - 0.42)];
+  const path = Array.from({ length: 10 }, (_, i) =>
+    roof.at(x, lerp(roof.crest + 0.015, 0.955, i / 9), 0.13).setX(x),
+  );
+  const over = [-0.05, -0.02, 0].map((ds) => roof.at(x, roof.crest + ds, 0.2).setX(x));
   const half = byWeight(wishes, 0.2, 0.22, 0.26);
   const thick = byWeight(wishes, 0.024, 0.028, 0.04);
   for (const side of [-1, 1])
@@ -431,6 +534,16 @@ function addRoofLadder(house: House, x: number, untilZ: number): void {
         6,
       ),
       PALETTE.shellInside,
+    );
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      rope(
+        [...over, path[0]!].map((p) => p.clone().setX(x + side * half)),
+        thick,
+        6,
+      ),
+      PALETTE.steel,
     );
   let toGo = 0.2;
   for (let i = 0; i + 1 < path.length; i += 1) {
@@ -446,13 +559,6 @@ function addRoofLadder(house: House, x: number, untilZ: number): void {
     }
     toGo -= long;
   }
-  if (house.footing === 'deck') return;
-  const z = eave.z - 0.55;
-  lay(house, [
-    [x, z + 0.32],
-    [x - 0.75, z + 0.36],
-    [x - 1.55, z + 0.42],
-  ]);
 }
 
 /** Rain from the back slope is the sweetest water they have. It runs to a tank end in the ground. */
@@ -464,7 +570,7 @@ function addCistern(house: House): void {
   const line = ticks(-reach, reach, 0.9).map((px) => roof.at(px, 1, 0.02).add(at(0, -0.03, -0.05)));
   parts.add('hard', rope(line, 0.06, 7), PALETTE.steel);
   const eave = roof.at(x, 1, 0.02);
-  const z = eave.z - 0.02;
+  const z = eave.z + 0.1;
   const high = Math.min(0.95, eave.y - 0.3);
   const tone = blend(PALETTE.shell, SAGE, 0.5);
   parts.add(
@@ -488,15 +594,19 @@ function addCistern(house: House): void {
     ),
     tone,
   );
-  // Two halves of a lid. One stands open under the pipe, because it rains.
-  const half = (px: number, y: number, tilt: number): void => {
-    parts.add('hard', softBox([0.54, 0.05, 1.02], [px, y, z], 0.02, [0, 0, tilt]), BIRCH);
-  };
-  half(x + 0.28, high + 0.01, 0);
-  half(x + 0.04, high + 0.27, 1.42);
+  // Two halves of a lid. One was laid on the other, because it rains.
+  for (const [dx, y, turn] of [
+    [0.28, 0.01, 0],
+    [0.33, 0.065, 0.16],
+  ] as const)
+    parts.add(
+      'hard',
+      softBox([0.54, 0.05, 1.02], [x + dx, high + y, z], 0.02, [0, turn, 0]),
+      shade(BIRCH, 1 - turn * 0.5),
+    );
   parts.add(
     'hard',
-    rod(at(x - 0.3, eave.y - 0.04, z - 0.03), at(x - 0.3, high + 0.06, z), 0.045, 7),
+    rod(at(x - 0.3, eave.y - 0.04, eave.z - 0.05), at(x - 0.3, high + 0.06, z), 0.045, 7),
     PALETTE.steel,
   );
   if (house.footing === 'deck') return;

@@ -24,14 +24,12 @@ const REAR_STRAPS: readonly number[] = [0, 0.05, 0.33, 0.61, 0.88, 1];
 const RIDGE = 0.5;
 const SKIRT = 0.9;
 
-/** Slag dust has stained the skirt, and one length was cut from an old cover. */
-function rearCloth(t: number, s: number): Color {
+/** Slag dust has stained the skirt, and next to the furnace heat has browned the cloth. */
+function rearCloth(s: number): Color {
   if (s > SKIRT) return blend(PALETTE.shell, PALETTE.ballast, 0.4);
-  const isOld = t > 0.33 && t < 0.61;
   const dust = 0.34 * smoothstep(0.7, 0.54, s);
-  return blend(isOld ? OLD : PALETTE.canvas, PALETTE.canvasSoil, dust);
+  return blend(PALETTE.canvas, PALETTE.canvasSoil, dust);
 }
-const OLD = blend(PALETTE.ballast, PALETTE.webbing, 0.25);
 
 /** The way out for plates, in the wall at the right end. */
 const HATCH = { y: 1.93, width: 1.7, height: 2.9, radius: 0.36 } as const;
@@ -59,7 +57,7 @@ export function addTail(parts: PartBin): void {
     straps: REAR_STRAPS,
     seams: [RIDGE, SKIRT, 1],
     swellMeters: 0.26,
-    dyed: rearCloth,
+    dyed: (_t, s) => rearCloth(s),
   });
   rear.addTo(outside);
   STRAPS.slice(1, -1).forEach((t, i) => {
