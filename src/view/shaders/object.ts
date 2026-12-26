@@ -601,7 +601,9 @@ vec3 shaded() {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
-      skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, color, n, soilOpen);
+      // At its foot, a heap is still a part of the plain.
+      float heaped = smoothstep(0.05, 0.5, aboveGround(vPosition));
+      skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, heaped, color, n, soilOpen);
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
