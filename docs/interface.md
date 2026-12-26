@@ -62,7 +62,7 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `play/play.ts` | The chosen thing, the tool in the hand, the way of seeing, and where all of them are on the screen |
 | `play/things.ts` | What there is to say about a thing |
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
-| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now |
+| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. The readings of each field, their alarms, and their reasons are in `play/measuring/` |
 | `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
 | `frost/` | The material, the springs, the panes, the signs |
 | `studio/` | Takes pictures and films of the running page |

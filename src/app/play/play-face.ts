@@ -116,11 +116,11 @@ export abstract class PlayFace implements Face {
     return words;
   }
 
-  /** Everything that is measured on the shown day, in one of the futures. */
+  /** Everything that is measured on the shown day and at its hour, in one of the futures. */
   protected measures(future = 0): Measure[] {
-    const { run, other, day, facts } = this.visit;
+    const { run, other, day, clock, facts } = this.visit;
     const state = future === 1 ? other?.state : run?.state;
-    return state ? measuresOn(state, facts, day) : [];
+    return state ? measuresOn(state, facts, day, clock) : [];
   }
 
   /** The numbers of the town on the shown day, and at the end those of its whole life. */

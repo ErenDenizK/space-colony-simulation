@@ -2,36 +2,92 @@
  * Everything that can be measured about a world and its colony on a day: the value with its unit,
  * when it holds, how it came there, and why. A page shows a few of them at a glance, one of them
  * with its past, or all of them, and never a number that the simulation does not have.
+ *
+ * Three kinds of values are true for a day that is over. Some follow from the dates in the record,
+ * such as how many people live here, and hold on the very day. Some were counted with the whole
+ * town every hundred days, and say so. Some follow from the world alone. What the simulation only
+ * knows of its last day, such as who is ill, is not here, and neither is what nobody knew yet.
+ *
+ * The readings of each field are in `measuring/`, in the order in which a visitor asks for them.
  */
 
-import { spokenDays } from '../../core/colony/colony.ts';
-import {
-  DAYS_PER_YEAR,
-  type ColonyState,
-  type EventCause,
-  type Sample,
-  type ShortageKind,
-} from '../../core/colony/types.ts';
-import { clamp } from '../../core/math.ts';
+import type { ColonyState } from '../../core/colony/types.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
-import { spoken } from '../dom.ts';
-import { nextShip } from '../far.ts';
-import { populationOn } from '../timeline.ts';
+import { ASKS, DANGER, Alarms } from './measuring/alarms.ts';
+import { NOW, type Draft, type Moment } from './measuring/draft.ts';
+import { Past } from './measuring/past.ts';
+import { reasonOf } from './measuring/reasons.ts';
+import { readShips } from './measuring/ships.ts';
+import { readSky } from './measuring/sky.ts';
+import { readStores } from './measuring/stores.ts';
+import { readPeople, readTown } from './measuring/town.ts';
+import { readWorks } from './measuring/works.ts';
 
 export type MeasureName =
+  // Who lives here
   | 'people'
   | 'mood'
+  | 'leaving'
+  | 'strike'
+  | 'illness'
+  | 'births'
+  | 'deaths'
+  | 'arrivals'
+  | 'departures'
+  | 'children'
+  | 'natives'
+  | 'age'
+  | 'houses'
+  | 'council'
+  | 'caution'
+  | 'knowledge'
+  // What is in store
   | 'food'
   | 'water'
   | 'oxygen'
-  | 'power'
   | 'parts'
   | 'electronics'
+  | 'nitrogen'
+  | 'metal'
+  // What runs
+  | 'power'
+  | 'power-made'
+  | 'power-needed'
+  | 'power-homes'
+  | 'power-greenhouses'
+  | 'power-works'
+  | 'reactors'
+  | 'solar'
+  | 'turbines'
+  | 'kites'
+  | 'wells'
+  | 'fuel'
+  | 'batteries'
+  | 'frost'
+  | 'balloons'
+  | 'rafts'
+  | 'greenhouses'
+  | 'crops'
+  | 'buildings'
+  | 'breakdowns'
+  | 'waiting'
+  | 'repairs'
+  // What the world does
   | 'storm'
+  | 'storm-strength'
   | 'temperature'
   | 'wind'
+  | 'waves'
+  | 'daylight'
   | 'pressure'
-  | 'ship';
+  | 'air'
+  | 'gravity'
+  | 'radiation'
+  | 'starlight'
+  | 'day'
+  | 'year'
+  | 'ship'
+  | 'ships';
 
 /** What a measure is about. */
 export type Field = 'sky' | 'town' | 'stores' | 'works';
@@ -40,209 +96,113 @@ export interface Measure {
   readonly name: MeasureName;
   readonly field: Field;
   readonly label: string;
-  /** The number alone, as short as it can be: "41", "98", "−62". */
+  /** The number alone, as short as it can be: "41", "98", "−62". A word where there is none. */
   readonly value: string;
   /** What it counts: "days", "%", "°C". Empty where the value says it. */
   readonly unit: string;
-  /** When it holds: "now", "mean of the last 100 days", "mean of the year". */
+  /** When it holds: "now", "at the last count", "mean of the year". */
   readonly when: string;
   /** How full or how good it is, from 0 to 1, or null where that means nothing. */
   readonly level: number | null;
   /** How much it asks for attention, from 0 for nothing to 1 for a matter of life and death. */
   readonly alarm: number;
+  /**
+   * How much it tells on a day on which nothing is wrong, from 0 to 1. The world has a say: wind
+   * comes before cold only where it is strong enough to live by.
+   */
+  readonly telling: number;
   /** Why it is as it is, in the words of the record. Empty where there is nothing to tell. */
   readonly why: string;
-  /** Its past up to the shown day, for a small line. Empty where none is kept. */
+  /**
+   * Its past up to the shown day, for a small line. Empty where none is kept. The values are plain
+   * numbers, not always in the unit of `value`: shares from 0 to 1, days, and kilograms.
+   */
   readonly past: readonly { readonly day: number; readonly value: number }[];
 }
 
-/** Days of stores from which on nobody worries any more. */
-const SAFE_DAYS = 400;
-/** Spare parts that a town should have, for each building, in kilograms. As in `signs.ts`. */
-const PARTS_EACH = 600;
-const ELECTRONICS_EACH = 40;
-const SAMPLED = 'mean of the last 100 days';
+/** What never changes about a run is found once. A changed colony is another state. */
+const known = new WeakMap<ColonyState, { past: Past; alarms: Alarms }>();
 
-const celsius = (kelvin: number): string => {
-  const value = Math.round(kelvin - 273.15);
-  return `${value < 0 ? '−' : ''}${Math.abs(value)}`;
-};
-
-/** The first reason of the shortage that holds on a day, in the words of the record. */
-function whyShort(state: ColonyState, kind: ShortageKind, day: number): string {
-  const begun = state.log.findLast((event) => event.day <= day && event.shortage === kind);
-  if (!begun || begun.kind !== 'shortage') return '';
-  const text = (cause: EventCause | undefined): string => {
-    if (!cause) return '';
-    return 'fact' in cause ? cause.fact : (state.log[cause.event]?.text ?? '');
-  };
-  return [begun.text, text(begun.causes[0])].filter(Boolean).join(' ');
-}
-
-/** Days as a short number with its unit. */
-function lasting(days: number): [string, string] {
-  if (days >= 2 * DAYS_PER_YEAR) return [spoken(Math.round(days / DAYS_PER_YEAR)), 'years'];
-  return [String(Math.round(days)), Math.round(days) === 1 ? 'day' : 'days'];
-}
-
-/** Reads everything there is on a day. */
-export function measuresOn(state: ColonyState, facts: PlanetFacts, day: number): Measure[] {
-  const samples = state.history.filter((sample) => sample.day <= day);
-  const now: Sample | undefined = samples.at(-1) ?? state.history[0];
-  const people = populationOn(state, day);
-  if (!now) return [];
-  const pastOf = (read: (sample: Sample) => number): Measure['past'] =>
-    samples.map((sample) => ({ day: sample.day, value: read(sample) }));
-  const measures: Measure[] = [];
-  const add = (measure: Partial<Measure> & Pick<Measure, 'name' | 'field' | 'label' | 'value'>) =>
-    measures.push({ unit: '', when: 'now', level: null, alarm: 0, why: '', past: [], ...measure });
-
-  const before = samples.findLast((sample) => sample.day <= day - DAYS_PER_YEAR);
-  const lost = before && before.population > 0 ? 1 - people / before.population : 0;
-  add({
-    name: 'people',
-    field: 'town',
-    label: 'People',
-    value: people.toLocaleString('en-US'),
-    alarm: people === 0 ? 1 : clamp(lost * 2.5, 0, 1),
-    past: pastOf(({ population }) => population),
-  });
-  if (people > 0) {
-    add({
-      name: 'mood',
-      field: 'town',
-      label: 'Mood',
-      value: String(Math.round(now.morale * 100)),
-      unit: '%',
-      when: SAMPLED,
-      level: now.morale,
-      alarm: clamp((0.42 - now.morale) * 3, 0, 1),
-      past: pastOf(({ morale }) => morale),
-    });
-    const stores = [
-      ['food', 'Food', now.foodDays, ({ foodDays }: Sample) => foodDays],
-      ['water', 'Water', now.waterDays, ({ waterDays }: Sample) => waterDays],
-      ['oxygen', 'Oxygen', now.oxygenDays, ({ oxygenDays }: Sample) => oxygenDays],
-    ] as const;
-    for (const [name, label, days, read] of stores) {
-      const [value, unit] = lasting(days);
-      const why = whyShort(state, name, day);
-      add({
-        name,
-        field: 'stores',
-        label,
-        value,
-        unit,
-        when: 'if nothing more came in',
-        level: clamp(days / SAFE_DAYS, 0, 1),
-        alarm: Math.max(clamp((60 - days) / 60, 0, 1), why ? 0.5 : 0),
-        why,
-        past: pastOf(read),
-      });
-    }
-    const share = now.powerGeneration / Math.max(now.powerDemand, 1e-6);
-    const powerWhy = whyShort(state, 'power', day);
-    add({
-      name: 'power',
-      field: 'works',
-      label: 'Power',
-      value: String(Math.round(Math.min(share, 9.99) * 100)),
-      unit: '% of the need',
-      when: 'at the last reading',
-      level: clamp(share, 0, 1),
-      alarm: clamp((1 - now.lifeSupport) * 4 + (1 - now.farming) + (1 - now.industry) * 0.5, 0, 1),
-      why: powerWhy,
-      past: pastOf((one) => Math.min(3, one.powerGeneration / Math.max(one.powerDemand, 1e-6))),
-    });
-    for (const [name, label, kilograms, each, read] of [
-      ['parts', 'Spare parts', now.partsKilograms, PARTS_EACH, (s: Sample) => s.partsKilograms],
-      [
-        'electronics',
-        'Electronics',
-        now.electronicsKilograms,
-        ELECTRONICS_EACH,
-        (s: Sample) => s.electronicsKilograms,
-      ],
-    ] as const) {
-      const level = clamp(kilograms / Math.max(1, each * now.structures), 0, 1);
-      const why = whyShort(state, name, day);
-      add({
-        name,
-        field: 'stores',
-        label,
-        value: spoken(kilograms / 1000),
-        unit: 'tonnes',
-        level,
-        alarm: Math.max(clamp((0.35 - level) * 2.4, 0, 0.9), why ? 0.5 : 0),
-        why,
-        past: pastOf(read),
-      });
-    }
+function recordOf(state: ColonyState): { past: Past; alarms: Alarms } {
+  let record = known.get(state);
+  if (!record) {
+    const past = new Past(state);
+    record = { past, alarms: new Alarms(past) };
+    known.set(state, record);
   }
-
-  const storm = state.environment.storms.findLast((one) => one.startDay <= day);
-  if (storm && storm.endDay > day)
-    add({
-      name: 'storm',
-      field: 'sky',
-      label: 'Storm',
-      value: String(Math.max(1, Math.round(day - storm.startDay))),
-      unit: 'days',
-      when: 'so far',
-      alarm: clamp(storm.opticalDepth / 6, 0.3, 1),
-      why: state.log[storm.event]?.text ?? '',
-    });
-  const { site } = facts;
-  add({
-    name: 'temperature',
-    field: 'sky',
-    label: 'Outside',
-    value: celsius(site.temperatureKelvin),
-    unit: '°C',
-    when: 'mean of the year',
-  });
-  if (site.pressureBar > 0.0005) {
-    add({
-      name: 'wind',
-      field: 'sky',
-      label: 'Wind',
-      value: spoken(site.windMetersPerSecond),
-      unit: 'm/s',
-      when: 'mean of the year',
-    });
-    add({
-      name: 'pressure',
-      field: 'sky',
-      label: 'Air pressure',
-      value: spoken(site.pressureBar < 0.01 ? site.pressureBar * 1000 : site.pressureBar),
-      unit: site.pressureBar < 0.01 ? 'mbar' : 'bar',
-      when: 'mean of the year',
-    });
-  }
-  const ship = nextShip(state, facts, day);
-  if (ship.kind !== 'none' && people > 0)
-    add({
-      name: 'ship',
-      field: 'sky',
-      label: ship.kind === 'flying' ? 'Ship lands in' : 'Next ship leaves in',
-      value: spokenDays(ship.kind === 'flying' ? Math.max(1, ship.landsIn) : ship.leavesIn),
-    });
-  return measures;
+  return record;
 }
 
-/** What a page shows at a glance when nothing is wrong, the most telling first. */
-const USUAL: readonly MeasureName[] = ['people', 'power', 'food', 'mood'];
+/**
+ * Reads everything there is on a day. With the hour of the picture, as a share of its day, the
+ * temperature is that of this hour, and without it the mean of the day.
+ */
+export function measuresOn(
+  state: ColonyState,
+  facts: PlanetFacts,
+  day: number,
+  clock: number | null = null,
+): Measure[] {
+  const { past, alarms } = recordOf(state);
+  const moment: Moment = { past, facts, day, clock, sample: past.sampleOn(day) };
+  const finish =
+    (field: Field) =>
+    (draft: Draft): Measure => ({
+      unit: '',
+      when: NOW,
+      level: null,
+      telling: 0,
+      past: [],
+      ...draft,
+      field,
+      alarm: alarms.on(draft.name, day),
+      why: reasonOf(draft.name, past, facts, day),
+    });
+  const sky = readSky(moment).map(finish('sky'));
+  // Machines run on in the record after the last person is gone, but nobody measures them.
+  if (past.people.on(day) === 0) return [finish('town')(readPeople(moment)), ...sky];
+  return [
+    ...readTown(moment).map(finish('town')),
+    ...readStores(moment).map(finish('stores')),
+    ...readWorks(moment).map(finish('works')),
+    ...sky,
+    ...readShips(moment).map(finish('sky')),
+  ];
+}
+
+/** What kills the fastest, for the case that more goes wrong at once than there are places. */
+const FASTEST_FIRST: readonly MeasureName[] = [
+  'frost',
+  'oxygen',
+  'balloons',
+  'water',
+  'illness',
+  'food',
+  'leaving',
+  'fuel',
+  'power',
+  'crops',
+  'parts',
+  'mood',
+  'nitrogen',
+  'electronics',
+  'rafts',
+];
 
 /**
  * The few measures that deserve a place at this moment. People come first and always. Whatever
  * asks for attention takes the place of what is as usual, and keeps the order of the list, so that
- * nothing changes places while somebody reads.
+ * nothing changes places while somebody reads. Alarms stay for a while after their trouble, so
+ * that nothing comes and goes while years pass.
  */
 export function atAGlance(measures: readonly Measure[], count = 4): Measure[] {
-  const worth = ({ name, alarm }: Measure): number =>
-    (name === 'people' ? 10 : 0) +
-    alarm * 5 +
-    (USUAL.includes(name) ? 1 - USUAL.indexOf(name) * 0.1 : 0);
+  const worth = ({ name, alarm, telling }: Measure): number => {
+    if (name === 'people') return 4;
+    if (alarm < ASKS) return telling;
+    const place = FASTEST_FIRST.indexOf(name);
+    const speed = place < 0 ? 0 : 1 - place / FASTEST_FIRST.length;
+    return (alarm < DANGER ? 1 : 2) + speed;
+  };
   const chosen = new Set([...measures].sort((a, b) => worth(b) - worth(a)).slice(0, count));
   return measures.filter((measure) => chosen.has(measure));
 }
