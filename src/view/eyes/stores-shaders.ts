@@ -181,7 +181,9 @@ void main() {
   // An outline that is thinner than a pixel becomes a dull floor of the same color.
   float drawn = line(abs(edge - 0.07), 0.07, pixel);
   float cover = clamp(0.95 * drawn + 0.16 + 0.22 * smoothstep(0.1, 0.5, pixel), 0.0, 1.0);
-  vec3 color = paint() * vec3(0.62, 0.55, 0.52) * (0.85 + 0.3 * vCrate.z) * reaching(vCrate.y);
+  // So dark, straw would look like copper, and water like the ice around it.
+  vec3 worn = vCrate.x < 0.5 ? vec3(0.56, 0.60, 0.72) : vCrate.x < 1.5 ? vec3(0.66, 0.55, 0.50) : vec3(0.7);
+  vec3 color = paint() * worn * (0.85 + 0.3 * vCrate.z) * reaching(vCrate.y);
   outColor = vec4(color * cover, ${CRATE} * cover);
 }
 `;
