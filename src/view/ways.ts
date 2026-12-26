@@ -35,10 +35,14 @@ export interface Way {
 export interface Stretch {
   from: readonly [number, number];
   to: readonly [number, number];
-  /** Half the width of the pressed ground, in meters. */
+  /** How far to a side most people walk, in meters. */
   half: number;
   /** How many people walk there, against everybody of one house on the way to the square. */
   load: number;
+  /** How many rovers a day drive there. They leave two ruts, however wide people walk. */
+  loads: number;
+  /** How much wider it is trodden at either end because ways meet there, from 0 to 1. */
+  meets: readonly [number, number];
 }
 
 const CELL = 3;
@@ -262,6 +266,9 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
 const JOINS = 2.4;
 /** Half the width of a track that rovers use, in meters. */
 const TRACK = 1;
+/** How far to a side people walk on a narrow way, and at most on a busy one, in meters. */
+const LANE = 0.38;
+const WIDEST_LANE = 1.1;
 /** Distance between two corners of a joined way, in meters. */
 const PIECE = 3;
 
@@ -485,25 +492,38 @@ export function isTrodden({ ends }: Way, grown: (row: number) => number): boolea
 export function stretchesOf(ways: readonly Way[], grown: (row: number) => number): Stretch[] {
   const pieces = new Map<
     number,
-    { from: Way['points'][0]; to: Way['points'][0]; load: number; half: number }
+    { from: Way['points'][0]; to: Way['points'][0]; load: number; loads: number }
   >();
   const numbers = piecesOf(ways);
   ways.forEach((way, row) => {
     if (!isTrodden(way, grown)) return;
-    const { points, used, half } = way;
+    const { points, used, loads } = way;
     numbers[row]!.forEach((number, i) => {
       const known = pieces.get(number);
       if (known) {
         known.load += used;
-        known.half = Math.max(known.half, half);
-      } else pieces.set(number, { from: points[i]!, to: points[i + 1]!, load: used, half });
+        known.loads += loads;
+      } else pieces.set(number, { from: points[i]!, to: points[i + 1]!, load: used, loads });
     });
   });
-  return [...pieces.values()].map(({ from, to, load, half }) => ({
-    from,
-    to,
-    half: Math.min(half + 0.09 * Math.sqrt(load), Math.max(half, 1.25)),
-    load,
+  const cornerOf = numberer();
+  /** For each corner, how many people come by, and how many of them on the busiest piece. */
+  const corners: { all: number; most: number }[] = [];
+  for (const { from, to, load } of pieces.values())
+    for (const [x, z] of [from, to]) {
+      const corner = (corners[cornerOf(x, z)] ??= { all: 0, most: 0 });
+      corner.all += load;
+      corner.most = Math.max(corner.most, load);
+    }
+  /** 0 where a way only goes on, and 1 where as many turn off as go on. */
+  const meetsAt = ([x, z]: Way['points'][0]): number => {
+    const { all, most } = corners[cornerOf(x, z)]!;
+    return clamp(all / most - 2, 0, 1);
+  };
+  return [...pieces.values()].map(({ from, to, load, loads }) => ({
+    ...{ from, to, load, loads },
+    half: Math.min(LANE + 0.13 * Math.sqrt(load), WIDEST_LANE),
+    meets: [meetsAt(from), meetsAt(to)],
   }));
 }
 

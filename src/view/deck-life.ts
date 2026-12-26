@@ -9,10 +9,10 @@
 import { neighbors, placeOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
-import { windAtSea, type RaftLife } from './afloat.ts';
+import { SINKING_DAYS, windAtSea, type Fleet, type Mark, type RaftLife } from './afloat.ts';
 import { wayHome } from './deck-ways.ts';
-import { RAFT_HALF, type Steps } from './honeycomb.ts';
-import { RACK_VARIANTS, SKIFF_VARIANTS } from './objects/deck-things.ts';
+import { RAFT_HALF } from './honeycomb.ts';
+import { FLOTSAM_VARIANTS, RACK_VARIANTS, SKIFF_VARIANTS } from './objects/deck-things.ts';
 import { DECK_HEIGHT, RAFT_CORNER } from './objects/rafts.ts';
 import type { Placement } from './settlement.ts';
 
@@ -24,13 +24,17 @@ const RACK_OUT = 23.2;
 const LAMP_AT = { out: RAFT_HALF - 0.75, along: -1.4 };
 /** From the middle of a raft to the lantern in its outermost corner, in meters. */
 const LANTERN_OUT = RAFT_CORNER - 0.75;
+/**
+ * What floats up from a raft that went down: how many pieces, how far from the middle of the gap the
+ * waves push them together, how wide they lie there, in meters, and for how many days.
+ */
+const FLOTSAM = { pieces: 9, out: [16.5, 22.4], wide: 11, days: [70, 420] } as const;
+
 /** Days after which people have made room for more than what they need at once. */
 const SETTLED_DAYS = 200;
 export function keptOnDecks(
   structures: readonly Structure[],
-  rafts: readonly RaftLife[],
-  front: number,
-  corner: Steps,
+  { rafts, front, corner, marks }: Fleet,
   level: (x: number, z: number) => number,
 ): Placement[] {
   const things: Placement[] = [];
@@ -89,10 +93,19 @@ export function keptOnDecks(
         heading: angle - Math.PI / 2,
         scale: 1,
         from: raft.from,
-        until: raft.until,
+        until: raft.until + SINKING_DAYS,
       });
     } else if (raft.cell !== 0)
-      beside('deck-lamp', 0, home.get(raft.cell)!, LAMP_AT, DECK_HEIGHT, 0, raft.from, raft.until);
+      beside(
+        'deck-lamp',
+        0,
+        home.get(raft.cell)!,
+        LAMP_AT,
+        DECK_HEIGHT,
+        0,
+        raft.from,
+        raft.until + SINKING_DAYS,
+      );
 
     // The side that lies most in the lee, as long as no other raft comes to lie there.
     const lee = (side: number): number => Math.cos(front + (side * Math.PI) / 3 - wind);
@@ -134,8 +147,45 @@ export function keptOnDecks(
       heading,
       scale: 1,
       from: Math.max(from, Math.min(...eaten)),
-      until: raft.until,
+      until: raft.until + SINKING_DAYS,
     });
   }
+  things.push(...flotsamOf(rafts, marks, front, level));
   return things;
+}
+
+/**
+ * Wood, drums, and boards drift with the wind to the far side of the gap, where another raft holds
+ * them. People fish them out one by one, because here nobody throws away a board.
+ */
+function flotsamOf(
+  rafts: readonly RaftLife[],
+  marks: readonly Mark[],
+  front: number,
+  level: (x: number, z: number) => number,
+): Placement[] {
+  const wind = windAtSea(front);
+  return marks.flatMap(({ id, cell, from, until }): Placement[] => {
+    const lost = rafts.find((raft) => raft.id === id)!;
+    const sides = [0, 1, 2, 3, 4, 5]
+      .map((side) => ({ other: neighbors(cell)[side], angle: front + (side * Math.PI) / 3 }))
+      .filter(({ other, angle }) => {
+        const holds = rafts.some((r) => r.cell === other && r.from <= from && r.until > from);
+        return holds && Math.cos(angle - wind) > 0.4;
+      });
+    if (sides.length === 0) return [];
+    const luck = new RandomStream('flotsam', id);
+    return Array.from({ length: FLOTSAM.pieces }, (_, i): Placement => {
+      const { angle } = sides[i % sides.length]!;
+      const [s, c] = [Math.sin(angle), Math.cos(angle)];
+      const out = luck.between(...FLOTSAM.out);
+      const along = luck.between(-1, 1) * FLOTSAM.wide;
+      const [x, z] = [lost.x + out * s + along * c, lost.z + out * c - along * s];
+      return {
+        ...{ kind: 'flotsam', variant: i % FLOTSAM_VARIANTS, structure: null },
+        ...{ x, y: level(x, z), z, heading: luck.uniform() * Math.PI * 2, scale: 1, from },
+        until: Math.min(until, from + luck.between(...FLOTSAM.days)),
+      };
+    });
+  });
 }

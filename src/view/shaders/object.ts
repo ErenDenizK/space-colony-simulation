@@ -462,7 +462,8 @@ void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout 
   float reaches = 0.32 + 0.5 * exposed * uTrain.y;
   if (stands > reaches * 1.6 + 2.0) return;
   float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
-  float streaks = texture(uNoise, vPosition / vec3(0.7, 4.6, 0.7)).r;
+  // A cut at a slant through the noise, which would otherwise repeat every 0.7 meters.
+  float streaks = texture(uNoise, vec3(vPosition.x / 0.7, vPosition.y / 4.6 + 0.283 * vPosition.x - 0.191 * vPosition.z, vPosition.z / 0.7)).r;
   float line = stands / reaches + 0.6 * splashed;
   float wet = smoothstep(1.2, 0.8, line);
   float crust = smoothstep(0.85, 1.25, line) * smoothstep(1.7 + 0.9 / reaches, 1.1, line) * smoothstep(0.35, 0.7, streaks);
@@ -562,7 +563,7 @@ vec3 shaded() {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
-      skin = skinOf(vPosition, up, n, snowAt(color), worn, color, n, soilOpen);
+      skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, color, n, soilOpen);
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
@@ -671,7 +672,12 @@ vec3 shaded() {
     // A raft at rest is level, while the sea bends away with the planet.
     vec2 middle = cellAt(vPlace[3].xz).zw;
     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
-    saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+    float stands = vPosition.y - still;
+    // The top of a deck has its own salt, in \`weathered\`.
+    if (!deck || (n.y < 0.75 && !isInside(vPosition, stands))) {
+      saltedAt(stands, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+      if (deck && away < 700.0) surged(vPosition, n.y, stands, color, gloss);
+    }
   }
   else if (uSpray.w > 0.0) {
     float stands = length(vPosition - uCenter) - uSpray.w;
@@ -952,7 +958,7 @@ precision highp float;
 uniform vec4 uPoolArea;
 in vec2 corner;
 in vec4 spot; // x, z, heading, reach
-in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon
+in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon, or below -3 by its height for a lamp that shines down
 out vec2 vAt;
 flat out vec4 vLight;
 flat out float vReach;
@@ -975,6 +981,12 @@ flat in vec4 vLight;
 flat in float vReach;
 layout(location = 0) out vec4 outColor;
 void main() {
+  if (vLight.a < -3.0) {
+    float high = -3.0 - vLight.a;
+    float way = dot(vAt, vAt) + high * high;
+    outColor = vec4(vLight.rgb * high / pow(way, 1.5) * (1.0 - smoothstep(0.6, 1.0, length(vAt) / vReach)), 0.0);
+    return;
+  }
   if (vLight.a < -1.5) {
     // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
     float all = dot(vAt, vAt);

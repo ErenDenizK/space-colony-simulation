@@ -82,6 +82,9 @@ const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 };
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
 const BEACON_POOL = 0.0035;
+/** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
+const DECK_LAMP_POOL = 4.6;
+const DECK_LAMP_REACH = 16;
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -105,7 +108,9 @@ const CASTS_SHADE = {
     kind !== 'name-plate' &&
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&
-    kind !== 'deck-lamp',
+    kind !== 'deck-lamp' &&
+    kind !== 'wreck-buoy' &&
+    kind !== 'flotsam',
 };
 
 /** Marks a lamp that an object does not have. */
@@ -961,7 +966,16 @@ export class Town {
       // The real lamp behind the window that is looked at lights the ground there.
       if (w.row === this.lamp?.row && w.window === this.lamp.window) continue;
       // A whole greenhouse glows, not only its windows.
-      const wide = this.placements[w.row]!.kind === 'greenhouse' ? 4 : 1;
+      const { kind } = this.placements[w.row]!;
+      const wide = kind === 'greenhouse' ? 4 : 1;
+      if (kind === 'deck-lamp') {
+        // Its hood throws the light down, all around the pole.
+        if (w.window !== objectModel(kind, 0).windows[0]) continue;
+        spots.push(w.center.x, w.center.z, 0, DECK_LAMP_REACH);
+        const strength = w.level * DECK_LAMP_POOL;
+        lights.push(...w.color.map((c) => c * strength), -3 - w.height);
+        continue;
+      }
       const far = 13 + w.height * 4.5 + wide * 2;
       spots.push(w.center.x, w.center.z, w.heading, far);
       const strength = w.level * Math.min(w.area, 5) * 1.5 * wide;
