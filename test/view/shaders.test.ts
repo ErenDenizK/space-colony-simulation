@@ -3,6 +3,7 @@ import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
 import * as gather from '../../src/view/shaders/gather.ts';
 import * as object from '../../src/view/shaders/object.ts';
+import * as openSea from '../../src/view/shaders/open-sea.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
@@ -97,6 +98,7 @@ function variants(source: string): Defines[] {
   if (asks('CLOUD_DECK')) shapes.push({ CLOUD_DECK: '1' });
   if (asks('TORN')) shapes.push({ TORN: '1' });
   if (asks('SEA')) shapes.push({ SEA: '1' });
+  if (asks('DRY')) shapes.push({ DRY: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
@@ -110,19 +112,29 @@ function variants(source: string): Defines[] {
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [bodies, floor, gather, object, passes, settled, spray, terrain, unseen].flatMap(
-  (file) =>
-    Object.entries(file).filter(
-      (entry): entry is [string, string] =>
-        typeof entry[1] === 'string' && entry[1].includes('void main'),
-    ),
+const programs = [
+  bodies,
+  floor,
+  gather,
+  object,
+  openSea,
+  passes,
+  settled,
+  spray,
+  terrain,
+  unseen,
+].flatMap((file) =>
+  Object.entries(file).filter(
+    (entry): entry is [string, string] =>
+      typeof entry[1] === 'string' && entry[1].includes('void main'),
+  ),
 );
 
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED CLOUD_DECK SEA NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS defined'.split(
+      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS defined'.split(
         ' ',
       ),
     );
