@@ -482,9 +482,9 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     // At a flat angle they lie closer together than pixels do.
     float flat_ = max(abs(dot(ray, up)), 0.04);
     vec4 tatters = textureLod(uNoise, (p + uDrift * 1.3) / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
-    // Lumps with creases between them suit a cloud right before the eye. From orbit, the creases
-    // would run together to a net of cracks.
-    float torn = mix(tatters.b, mix(0.5, tatters.a, 0.6), uFar);
+    // Lumps with creases between them suit a cloud beside or over the eye. Seen from above, the
+    // creases would run together to a net of cracks.
+    float torn = mix(tatters.b, mix(0.5, tatters.a, 0.6), smoothstep(uCloud.z, uCloud.w, length(from) - uRadius));
     // From afar and near the horizon nothing is left of them. The eye sees the side of the cloud there,
     // so larger lumps take their place. They tear its rim and give it a lit side.
     float distant = smoothstep(4000.0, 14000.0, t);
@@ -723,7 +723,9 @@ vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
   vec3 up = normalize(p);
   float depth = veilAt(p) * stillClosed(p);
   // It is a sheet without thickness. An eye that passes through it must not lose it at once.
-  depth *= smoothstep(0.0, 0.8 * uVeil.y, abs(length(from) - uRadius - uVeil.y));
+  // From the ground, it is always far enough.
+  float beyond = length(from) - uRadius - uVeil.y;
+  depth *= smoothstep(0.0, (beyond > 0.0 ? 0.8 : 0.5) * uVeil.y, abs(beyond));
   // Far away and seen flat, it would only be a white line along the horizon.
   float flat_ = abs(dot(ray, up));
   depth *= smoothstep(0.03, mix(0.2, 0.34, highAbove()), flat_);
