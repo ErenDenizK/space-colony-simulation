@@ -1,0 +1,323 @@
+/**
+ * What a planet looks like from orbit, worked out without a graphics card: the light that open sea,
+ * land, snow, and clouds send straight up, and the colors that the screen shows for it.
+ *
+ * It follows `AIR_FRAGMENT` and the programs of the ground, with the mean in place of every pattern.
+ * So it knows no glint, no shade of a cloud on the land, no relief, and no foam. Whoever changes the
+ * light there has to change it here too. `tools/pixels.ts` tells whether both still agree.
+ */
+
+import { lerp, smoothstep } from '../../src/core/math.ts';
+import { deriveFooting } from '../../src/core/planet/footing.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { settle } from '../../src/core/planet/neighbors.ts';
+import type { Planet } from '../../src/core/planet/parameters.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { exposureOf, starlightOf } from '../../src/app/frost/globe-tone.ts';
+import { buildAirTables, lightAtSite, LOWEST_SINE, type AirTable } from '../../src/view/air.ts';
+import { develop, fromOrbit } from '../../src/view/develop.ts';
+import { createLook, type Look, type Rgb } from '../../src/view/look.ts';
+
+/** Places within a cloud, from 0 at its edge to 1 in the thickest one, evenly spread. */
+export const CLOUD_PLACES = [0.2, 0.6, 0.9] as const;
+
+/** What one kind of surface sends to the eye. */
+export interface Seen {
+  /** Light after the exposure and before the curve. 1 is about white. */
+  light: Rgb;
+  /** Red, green, and blue on the screen, from 0 to 255. */
+  codes: Rgb;
+}
+
+export interface FromOrbit {
+  /** Height of the star as a sine where the eye looks. */
+  sine: number;
+  exposure: number;
+  /** Null where there is none of it. A closed deck of clouds is `land`, as in `Look`. */
+  sea: Seen | null;
+  land: Seen | null;
+  snow: Seen | null;
+  /** One for each of `CLOUD_PLACES`, or null where no cloud can be told from what lies below it. */
+  clouds: readonly Seen[] | null;
+}
+
+/** Steps through the air. The light changes smoothly, so more of them change nothing. */
+const STEPS = 64;
+/** Covers up to this have no map. See `buildCloudMap`. */
+const LEAST_COVER = 0.012;
+/** Share of the sea from which on a world has no land that anybody could see from orbit. */
+const ONLY_SEA = 0.995;
+/** Share of the ground under snow from which on snow counts as a surface of its own. */
+const LEAST_SNOW = 0.3;
+/** Clouds that let more than this by at their thickest are only a veil. */
+const LEAST_KEPT = 0.6;
+/** Share of the light that still water mirrors straight up. */
+const MIRRORED = 0.021;
+
+const each = (value: (channel: 0 | 1 | 2) => number): Rgb => [value(0), value(1), value(2)];
+const mix = (a: Rgb, b: Rgb, share: number): Rgb => each((c) => lerp(a[c], b[c], share));
+
+/** Brightness in linear light, as the eye weighs the colors. */
+export const luminance = (c: Rgb): number => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+
+/** Light of a color on the screen, from 0 to 1: the way back from `encode`. */
+export function linearOf(codes: Rgb): Rgb {
+  return each((c) => {
+    const value = codes[c] / 255;
+    return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  });
+}
+
+/** Reads a table between its cells, as the card does. */
+function read({ width, height, data }: AirTable, u: number, v: number): Rgb {
+  const x = Math.min(Math.max(u, 0), 1) * (width - 1);
+  const y = Math.min(Math.max(v, 0), 1) * (height - 1);
+  const [left, low] = [Math.min(Math.floor(x), width - 2), Math.min(Math.floor(y), height - 2)];
+  const at = (row: number, column: number, c: number): number =>
+    data[(row * width + column) * 4 + c]!;
+  return each((c) =>
+    lerp(
+      lerp(at(low, left, c), at(low, left + 1, c), x - left),
+      lerp(at(low + 1, left, c), at(low + 1, left + 1, c), x - left),
+      y - low,
+    ),
+  );
+}
+
+function lobe(g: number, cosine: number): number {
+  return (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
+}
+
+/** Light that a surface or a cloud sends up, and what it lets by from below. */
+interface Layer {
+  height: number;
+  light: Rgb;
+  kept: number;
+}
+
+/** The air of a world under a star at one height, and all that is lit in it. */
+class Column {
+  private readonly look: Look;
+  private readonly tables: ReturnType<typeof buildAirTables>;
+  private readonly sine: number;
+  private readonly star: Rgb;
+  /** How wet the open ground is, from 0 to 1. */
+  private readonly wet: number;
+
+  constructor(planet: Planet, look: Look, sine: number) {
+    this.look = look;
+    this.sine = sine;
+    this.tables = buildAirTables(look);
+    this.star = starlightOf(look);
+    this.wet = deriveFooting(planet.parameters, derivePlanet(planet.parameters)).wet;
+  }
+
+  private get column(): number {
+    return (this.sine - LOWEST_SINE) / (1 - LOWEST_SINE);
+  }
+
+  /** Share of the starlight that reaches a height. */
+  private direct(height: number): Rgb {
+    return lightAtSite(this.look, this.tables, height, this.sine).direct;
+  }
+
+  /** Light of the whole sky on level ground, per unit of starlight. */
+  private sky(height: number): Rgb {
+    return read(this.tables.sky, this.column, Math.sqrt(height / (this.look.airTop * 0.6)));
+  }
+
+  /** What dull ground sends up. The clouds around it take a part of its sky and give their own light. */
+  ground(color: Rgb, ofStar = 1): Rgb {
+    const { cloud } = this.look;
+    const { sine } = this;
+    const direct = this.direct(0);
+    const above = this.direct(cloud.top);
+    const clear = this.sky(0);
+    const overcast = cloud.coverage * (1 - Math.exp(-0.35 * cloud.opticalDepth));
+    const sky = each((c) => lerp(clear[c], (above[c] * sine + clear[c]) * 0.45 * 1.65, overcast));
+    const lean = Math.hypot(0.55 + sine, Math.sqrt(1 - sine * sine));
+    const toward = 0.5 + (0.5 * (0.55 + sine)) / lean;
+    const dome = lerp(1, 1.25 * toward * toward, 0.75 * overcast);
+    return each(
+      (c) => (color[c] * this.star[c] * (direct[c] * sine * ofStar + sky[c] * dome)) / Math.PI,
+    );
+  }
+
+  /** Open ground. See `groundColor` and `answered`. */
+  land(): Rgb {
+    const { plain, patch } = this.look.ground;
+    // From orbit, the sheets of dust are drawn as one even mix.
+    const color = each((c) => lerp(plain[c], patch[c], 0.16) * 0.98);
+    const back = this.sine;
+    const dust = 0.86 + 0.5 * back ** 5 + 0.75 * back ** 60;
+    const grains = 1 + 0.3 * back + 0.12 * back ** 12;
+    return this.ground(color, lerp(dust, grains, this.wet));
+  }
+
+  snow(): Rgb {
+    const { frostColor } = this.look.ground;
+    const { sine } = this;
+    const lit = this.ground(frostColor);
+    const direct = this.direct(0);
+    const wrap = Math.max((sine + 0.55) / 1.55 - sine, 0);
+    const tint: Rgb = [0.5, 0.78, 1];
+    return each(
+      (c) => lit[c] + (frostColor[c] * tint[c] * this.star[c] * direct[c] * wrap * 0.42) / Math.PI,
+    );
+  }
+
+  /** Deep, open water beside the glint of the star. */
+  sea(): Rgb {
+    const body = this.ground(this.look.sea.color);
+    const sky = this.ground([1, 1, 1], 0);
+    return each((c) => lerp(body[c], sky[c], MIRRORED));
+  }
+
+  /** A cloud with borders at its place on the map, as `marchCloud` lights it far above. */
+  cloud(place: number): Layer {
+    const { cloud } = this.look;
+    const { sine } = this;
+    const border = (place * cloud.coverage + 0.06) / 0.46;
+    const over = smoothstep(0.4, 0.8, cloud.coverage);
+    const rank = 1 - cloud.coverage * (1 - place);
+    const low = 0.3 + 0.7 * smoothstep(0, 1, border);
+    const high = 0.22 + 0.78 * smoothstep((1 - cloud.coverage) * 0.8, 1, rank);
+    const tall = lerp(low, high, over);
+    const base = 0.08 * over;
+    const detail = lerp(0.5, 0.62, 0.72);
+    /** Share of the full density at a height within the layer. */
+    const density = (h: number): number => {
+      const sides = [border, (h - base) / 0.16, (tall - h) / (tall * lerp(0.55, 0.3, over))];
+      const least = Math.min(...sides.map((side) => 0.5 + (side - 0.5) * 1.45));
+      return smoothstep(0, 1, (least * 1.2 - (1 - detail) * 0.42 - 0.02) / 0.73);
+    };
+    const cosine = -sine;
+    const phase = lerp(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
+    const soft = lerp(lobe(0.3, cosine), 1 / (4 * Math.PI), 0.5);
+    const slopes = lerp(1, 0.66 + 0.42 * smoothstep(0.2, 0.95, tall), over);
+    const layer = cloud.top - cloud.base;
+    const steps = 40;
+    const light: [number, number, number] = [0, 0, 0];
+    let kept = 1;
+    let at = 0;
+    for (let i = 0; i < steps; i += 1) {
+      const h = 1 - (i + 0.5) / steps;
+      const stays = Math.exp((-density(h) * cloud.opticalDepth) / steps);
+      if (stays >= 1) continue;
+      let shade = 0;
+      for (const k of [1, 2, 3]) {
+        const up = h + 0.28 * k * sine;
+        if (up <= 1) shade += density(up);
+      }
+      shade *= cloud.opticalDepth * 0.28;
+      const height = cloud.base + h * layer;
+      const direct = this.direct(height);
+      const sky = this.sky(height);
+      const once = phase * Math.exp(-shade) + soft * 1.9 * Math.exp(-0.22 * shade);
+      for (const c of [0, 1, 2] as const) {
+        const around = (sky[c] / Math.PI) * (0.45 + 0.75 * h) * 0.55;
+        light[c] +=
+          cloud.color[c] * this.star[c] * (direct[c] * slopes * once + around) * (1 - stays) * kept;
+      }
+      at += height * kept * (1 - stays);
+      kept *= stays;
+    }
+    return { height: kept < 1 ? at / (1 - kept) : cloud.base, light, kept };
+  }
+
+  /** The light that leaves the air straight up, with one cloud on the way or none. */
+  through(ground: Rgb, cloud: Layer | null): Rgb {
+    const { gas, haze, airTop } = this.look;
+    const { sine, star } = this;
+    const cosine = -sine;
+    const gasPhase = (3 / (16 * Math.PI)) * (1 + cosine * cosine);
+    // Thick smog gives light that stays long in it more of its color.
+    const smoggy = smoothstep(1, 3, haze.extinction[1] * haze.scaleHeight);
+    const filtered = each((c) => Math.pow(haze.albedo[c], smoggy * 0.45));
+    const light: [number, number, number] = [0, 0, 0];
+    const kept: [number, number, number] = [1, 1, 1];
+    const dt = airTop / STEPS;
+    let passed = cloud === null;
+    for (let i = 0; i < STEPS; i += 1) {
+      const height = airTop - (i + 0.5) * dt;
+      if (!passed && height <= cloud!.height) {
+        for (const c of [0, 1, 2] as const) {
+          light[c] += kept[c] * cloud!.light[c];
+          kept[c] *= cloud!.kept;
+        }
+        passed = true;
+      }
+      const direct = this.direct(height);
+      const many = read(this.tables.scatter, this.column, Math.sqrt(height / airTop));
+      const thin = Math.exp(-height / gas.scaleHeight);
+      const low = Math.exp(-height / haze.scaleHeight);
+      for (const c of [0, 1, 2] as const) {
+        const ofGas = gas.extinction[c] * thin;
+        const lost = Math.max(ofGas + haze.extinction[c] * low, 1e-9);
+        const dust = haze.extinction[c] * low * haze.albedo[c];
+        const straight = dust * 0.75 * haze.forward[c];
+        const hazePhase = 0.82 * lobe(haze.forward[c], cosine) + 0.18 * lobe(-0.25, cosine);
+        const often =
+          (many[c] * filtered[c] * (ofGas + dust - straight) * lost) /
+          Math.max(lost - straight, 1e-12);
+        const source = star[c] * (direct[c] * (ofGas * gasPhase + dust * hazePhase) + often);
+        const stays = Math.exp(-lost * dt);
+        light[c] += (kept[c] * source * (1 - stays)) / lost;
+        kept[c] *= stays;
+      }
+    }
+    return each((c) => light[c] + kept[c] * ground[c]);
+  }
+}
+
+/** Colors straight below an eye in orbit, with the star at a height that is given as a sine. */
+export function seenFromOrbit(planet: Planet, sine: number): FromOrbit {
+  const look = createLook(planet, derivePlanet(planet.parameters));
+  const exposure = exposureOf(look, sine);
+  const development = fromOrbit(look.star?.color ?? null);
+  const column = new Column(planet, look, sine);
+  const seen = (ground: Rgb, cloud: Layer | null = null): Seen => {
+    const arrives = column.through(ground, cloud);
+    const light = each((c) => arrives[c] * exposure);
+    return { light, codes: develop(light, development) };
+  };
+  const { sea, climate, cloud } = look;
+  const hasLand = !look.landless && sea.coverage < ONLY_SEA;
+  const land = column.land();
+  const below = sea.kind === 'none' ? land : mix(land, column.sea(), sea.coverage);
+  const clouds = CLOUD_PLACES.map((place) => column.cloud(place));
+  const areClouds = cloud.coverage > LEAST_COVER && clouds.at(-1)!.kept < LEAST_KEPT;
+  return {
+    sine,
+    exposure,
+    sea: sea.kind === 'none' ? null : seen(column.sea()),
+    land: hasLand ? seen(land) : null,
+    snow: hasLand && Math.max(...climate.snow) > LEAST_SNOW ? seen(column.snow()) : null,
+    clouds: areClouds ? clouds.map((layer) => seen(below, layer)) : null,
+  };
+}
+
+/** A planet as the lab loads it: the id of a preset, or `r` and a number for an imagined one. */
+export function planetNamed(name: string, changes: object = {}): Planet {
+  const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
+  return { ...planet, parameters: settle({ ...planet.parameters, ...changes }) };
+}
+
+/** Most light of the sea beside the core of the clouds. In a photograph it is a dark thing. */
+export const DARKEST = 0.25;
+
+/**
+ * What is wrong with the order of a photograph: the sea is darker than the land, and the land is
+ * darker than a thick cloud. Snow may be brighter than any cloud. Where no star shines, all is black.
+ */
+export function complaintsAbout({ sea, land, clouds }: FromOrbit): string[] {
+  if ([sea, land].every((seen) => !seen || Math.max(...seen.light) === 0)) return [];
+  const shown = (seen: Seen): number => luminance(linearOf(seen.codes));
+  const core = clouds?.at(-1);
+  return [
+    ...(sea && land && shown(sea) >= shown(land) ? ['land is no brighter than the sea'] : []),
+    ...(land && core && shown(land) >= shown(core) ? ['no cloud is brighter than the land'] : []),
+    ...(sea && core && shown(sea) >= DARKEST * shown(core) ? ['the sea is pale'] : []),
+  ];
+}

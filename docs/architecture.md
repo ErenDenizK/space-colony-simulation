@@ -319,6 +319,8 @@ WebGL 2 promises 16 textures for each program, and a real card may allow no more
 
 `npm run shaders` compiles and links every version of every program in a real browser. It ends with an error where one fails, and names the line and the file that it comes from. The test and the tool share one list, `tools/cost/programs.ts`. A new program or switch goes in there, and the test finds a program that is missing. CI runs both.
 
+**A planet seen from space** has numbers as well. `node tools/light.ts` works out within seconds, without a graphics card, how bright sea, land, snow, and clouds look from orbit on every preset and on thirty imagined worlds. `node tools/shoot.ts <folder> tools/look/space.json` draws the views that belong to it, and `node tools/pixels.ts <folder>` counts in them how the surfaces stand beside each other, how much detail they have, and how wide the air is. `test/view/space-light.test.ts` keeps the order of a photograph: sea is darker than land, and land is darker than thick clouds. The worlds that still break it are listed there. The goals that `pixels.ts` prints are estimates, because nobody has measured a real photograph yet.
+
 ### Programs before anybody needs them
 
 three.js makes a program when something is first drawn with it, and then waits for the card. On the first visit to Mars, one such picture took nine seconds. So `src/view/programs.ts` sends all programs that a planet can need as soon as the planet is there, a few at a time, and those of the first picture first. `Stage.firstPrograms` and `Stage.allPrograms` list them, and a new material that draws the scene goes in there.
