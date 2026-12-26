@@ -21,6 +21,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A sketch in a minute decided the design.** Plates, ridges, and craters were drawn on an empty plain from five heights with the real shaders, before anything was wired into the page. Six rounds took one hour. One picture of the town takes four to ten minutes when the machine is shared.
 - **Silence is not success.** The script that compiles the shaders had its good lines filtered out. Under load it ran out of its time and printed nothing, which looked the same. So a ground that did not compile on any world with a sea was handed over as checked. A check now ends with a line that says it passed, and only that line counts.
+- **What a map needs once, a pixel must not search for.** The forms were computed for the map of heights, and the same function was called again for the color of each pixel. It read well and took 47 ms of a picture. Only the owner's laptop showed it, because the machine that draws our pictures says nothing about time. A test now forbids the search in the ground's own program.
+- **A message ran ahead of its check.** A commit said that the tests pass while their run had been cut off by its time limit. Run again, they did pass. Write the message after reading the last line of the run.
 - **A dotted line is a jump.** Three times, a crack or a ledge broke up into dots. Each time, the two sides computed a different height for the same line. Both sides now use the mean of both plates.
 
 ## 2026-12-25: What stands on the ground
