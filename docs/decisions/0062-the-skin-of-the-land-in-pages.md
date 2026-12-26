@@ -1,4 +1,4 @@
-# 0037: The skin of the land in pages
+# 0062: The skin of the land in pages
 
 - **Status:** programs that hold only what a planet has, and the map of cloud shade: accepted. Pages: behind a switch (`?land=pages`) until a graphics card has measured them.
 - **Date:** 2026-12-26

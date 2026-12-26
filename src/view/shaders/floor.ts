@@ -366,12 +366,13 @@ void main() {
   } else if (snow > 0.0 && snow < 0.98) {
     // The wind has dug long hollows and leaves snow in them, up to one level. So its edge follows
     // the relief: first it fills the troughs between the ripples, and farther in it covers them.
+    // A trace of snow covers the floor of a crater, but does not fill it.
     // Its tongues are read without what is finer than a step, or they would crumple the ground.
     float tongue = (textureLod(uNoise, vec3(along / vec2(27.0, 5.5), 0.13), 2.5).r - 0.5) * 0.9
       + (textureLod(uNoise, vec3(along / vec2(9.0, 1.7), 0.57), 3.5).g - 0.5) * 0.35 * shows(0.8);
     float there = smoothstep(0.0, 0.1, snow);
     float dug = 0.09 * tongue - 0.16 * deep;
-    float fill = mix(-0.055, 0.12, snow) - 0.06 * (1.0 - there) + 0.09 * region + 0.4 * sag - dug - 0.85 * height
+    float fill = mix(-0.055, 0.12, snow) - 0.06 * (1.0 - there) + 0.09 * region + 0.4 * sag - dug - 0.85 * clamp(height, -0.1, 0.4)
       + 0.03 * laid + 0.5 * max(-shape.lift, 0.0) - 0.15 * max(worn, shape.damp);
     // Where this map is too coarse for ripples, the edge shows the share between them.
     float between = 0.12 * uWindFeel.y * (1.0 - shows(uWindFeel.y)) + 0.03 * uTexel;

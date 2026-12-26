@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { climateAt } from '../../src/view/look.ts';
 import { NearGround } from '../../src/view/near-ground.ts';
+import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from '../../src/view/shaders/open-sea.ts';
 import { buildWorld } from '../../src/view/world.ts';
 
 const SEAS = PRESETS.filter(({ id }) => ['maren', 'trappist-1e'].includes(id));
@@ -77,5 +78,16 @@ describe('the finer ground around the eye', () => {
       expect(until).toBe(geometry.index!.count);
     }
     expect([...used].sort()).toEqual([0, 1, 2]);
+  });
+});
+
+describe('the light on open water', () => {
+  it('is never continued beyond the edge of a triangle, where it could fall below zero', () => {
+    for (const name of ['vBeam', 'vSky', 'vNight', 'vWater']) {
+      expect(OPEN_SEA_VERTEX).toContain(`centroid out vec3 ${name};`);
+      expect(OPEN_SEA_FRAGMENT).toContain(`centroid in vec3 ${name};`);
+    }
+    for (const name of ['vBeam', 'vSky', 'vNight'])
+      expect(OPEN_SEA_FRAGMENT).toContain(`max(${name}, 0.0)`);
   });
 });

@@ -266,11 +266,6 @@ export interface Split {
 
 /** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
 const NEAR_MESH = 25 / 32;
-/**
- * With longer steps than this, there is no finer mesh, in meters. Its triangles would be a few pixels
- * wide by then, and a card shades every pixel at an edge twice. The light still knows all forms.
- */
-const COARSEST_NEAR_STEP = 0.46;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -795,6 +790,7 @@ export class Stage {
       uTread: value(new Vector4()),
       uBodies: value(new Vector3()),
       uNearGround: value(new Vector4(0, 0, 1, 0)),
+      uNearRelief: value(0),
       uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
       uCloudMap: value<Texture | null>(null),
       uCloudShade: value<Texture | null>(null),
@@ -2053,18 +2049,18 @@ export class Stage {
   }
 
   /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
-  private layNearGround({ x, z, half }: NearPatch, isNear: boolean): void {
+  private layNearGround({ x, z, half, relief }: NearPatch, isNear: boolean): void {
     const { nearGround } = this;
     const area = this.shared.uNearGround!.value as Vector4;
     const [wide, step] = [half * NEAR_MESH, (half / NEAR_HALF) * this.quality.nearStep];
-    const isFiner = isNear && step < COARSEST_NEAR_STEP;
-    if (!isFiner || this.world!.look.cloudWorld || !nearGround.reaches(x, z, wide)) {
+    if (!isNear || relief <= 0 || this.world!.look.cloudWorld || !nearGround.reaches(x, z, wide)) {
       nearGround.hide();
       area.w = 0;
       return;
     }
     nearGround.show(x, z, wide);
     area.set(x, z, wide, step);
+    this.shared.uNearRelief!.value = relief;
     const fits = `${x} ${z} ${wide}`;
     if (this.nearFits === fits) return;
     this.nearFits = fits;

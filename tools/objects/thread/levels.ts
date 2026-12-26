@@ -159,11 +159,51 @@ function reducedLight(
   poses: readonly (readonly Matrix4[])[],
 ): RawMesh {
   const width = widthOf(light);
+  const strips = width < error / 2 ? crossed(light) : null;
+  if (strips && strips.indices.length < light.indices.length) return strips;
   for (const share of LIGHT_SHARES) {
     const left = reduced(light, Math.min(error, width * share), poses, false);
     if (areaOf(left) >= LEAST_LEFT * areaOf(light)) return left;
   }
   return light;
+}
+
+/** Whatever fills a box up to this share of its sides is one, and no ring or slanted tube. */
+const BOX_SHARE = 0.7;
+
+/** Two strips along the middle of a lamp that is a box or a tube, or null for other shapes. */
+function crossed(light: RawMesh): RawMesh | null {
+  const { corners } = light;
+  const sides = sidesOf(light);
+  const [a, b, c] = sides as [number, number, number];
+  if (areaOf(light) < BOX_SHARE * 2 * (a * b + b * c + c * a)) return null;
+  const long = sides.indexOf(Math.max(...sides));
+  const low = [0, 1, 2].map((k) => {
+    let least = Infinity;
+    for (let i = k; i < corners.length; i += STRIDE) least = Math.min(least, corners[i]!);
+    return least;
+  });
+  const out: number[] = [];
+  for (const wide of [0, 1, 2].filter((k) => k !== long)) {
+    const thin = 3 - long - wide;
+    for (const [along, across] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      const at = out.length;
+      out.push(...corners.subarray(0, STRIDE));
+      out[at + long] = low[long]! + along * sides[long]!;
+      out[at + wide] = low[wide]! + across * sides[wide]!;
+      out[at + thin] = low[thin]! + 0.5 * sides[thin]!;
+      for (let k = 0; k < 3; k += 1) out[at + AT.facing + k] = k === thin ? 1 : 0;
+    }
+  }
+  return {
+    corners: Float32Array.from(out),
+    indices: Uint32Array.from([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]),
+  };
 }
 
 /** A wall out of many bright blocks, once nobody can tell one block from the next. */

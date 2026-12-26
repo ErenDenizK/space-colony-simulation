@@ -30,10 +30,8 @@ import { POSE, writePose, type Movement } from './objects/motions.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
-/** The same for greenhouses. With plainer leaves behind it, their film turns from green to brown. */
-const FILMED_PIXELS = 0.75;
-/** Share of film in a mesh from which on it counts as a greenhouse. Windows have far less. */
-const FILMED = 0.05;
+/** Largest error of a mesh in a map of shadows, in points of the map. */
+const CAST_TEXELS = 0.8;
 /** A program that can leave holes comes later, so that whatever is whole can hide things from it. */
 const AFTER_WHOLE = 1;
 /** What `rests` holds for a copy that stands still. */
@@ -355,15 +353,18 @@ export class Copies {
     return shown;
   }
 
-  /** The mesh to draw for a wish: the plainest good one, or the closest to it that is there. */
-  private available({ model }: Batch, error: number, ask: boolean): number {
+  /**
+   * The mesh to draw for a wish: the plainest good one, or the closest to it that is there. A shadow
+   * asks only for meshes that are plainer than one that is there, and never for the finest ones.
+   */
+  private available({ model }: Batch, error: number, isShadow: boolean): number {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
     if (joints && REST in joints.motions && joints.address === null) return -1;
     let wanted = 0;
     while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
     if (levels[wanted]!.mesh) return wanted;
-    if (ask) levels[wanted]!.request();
+    if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) levels[wanted]!.request();
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
     for (let i = wanted - 1; i >= 0; i -= 1) if (levels[i]!.mesh) return i;
     return -1;
@@ -382,14 +383,13 @@ export class Copies {
       this.settle(batch);
       let changed = batch.stale;
       const nearest = model.levels.map(() => Infinity);
-      const pixels = isFilmed(model) ? FILMED_PIXELS : ERROR_PIXELS;
       for (let i = 0; i < batch.count; i += 1) {
         sphere.center.fromArray(spheres, i * 4);
         sphere.radius = spheres[i * 4 + 3]!;
         const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
         const level = this.frustum.intersectsSphere(sphere)
-          ? this.available(batch, (pixels * away) / (perRadian * scales[i]!), true)
+          ? this.available(batch, (ERROR_PIXELS * away) / (perRadian * scales[i]!), false)
           : -1;
         if (level >= 0)
           nearest[level] = Math.min(nearest[level]!, Math.max(middle - sphere.radius, 0));
@@ -413,11 +413,21 @@ export class Copies {
 
   private fill(batch: Batch): void {
     const { last, count, model } = batch;
-    model.levels.forEach((_, level) => {
-      const rows: number[] = [];
-      for (let i = 0; i < count; i += 1) if (last[i] === level) rows.push(i);
+    const rowsAt: number[][] = model.levels.map(() => []);
+    for (let i = 0; i < count; i += 1) rowsAt[last[i]!]?.push(i);
+    rowsAt.forEach((rows, level) => {
       const shown = batch.levels[level] ?? (rows.length > 0 ? this.shownAt(batch, level) : null);
       if (!shown) return;
+      // A copy that changes its mesh concerns two of them. The others keep what they have.
+      const { shows } = shown;
+      if (
+        !batch.stale &&
+        rows.length === shows.length &&
+        rows.every((row, i) => row === shows[i])
+      ) {
+        if (batch.posesChanged) gatherPoses(batch, rows, shown.rows);
+        return;
+      }
       for (const mesh of shown.seen) show(mesh, rows.length);
       shown.shows = rows;
       shown.isTorn = rows.some((row) => {
@@ -445,7 +455,7 @@ export class Copies {
           sphere.radius = batch.spheres[i * 4 + 3]!;
           if (beam.intersectsSphere(sphere)) rows.push(i);
         }
-      const level = rows.length > 0 ? this.available(batch, texel * 0.7, false) : -1;
+      const level = rows.length > 0 ? this.available(batch, texel * CAST_TEXELS, true) : -1;
       const shown = level >= 0 ? this.shownAt(batch, level) : null;
       if (shown) {
         gather(batch, rows, shown.casters);
@@ -462,13 +472,6 @@ function isWanted(which: Casters, rests: number): boolean {
   if (which === 'all') return true;
   if (which === 'rested') return rests === RESTED;
   return which === 'still' ? rests >= RESTED : rests < RESTED;
-}
-
-/** Whether much of a model is clear film. Any mesh of it can tell. */
-function isFilmed({ levels }: ObjectModel): boolean {
-  const geometry = levels.find(({ mesh }) => mesh)?.mesh?.geometry;
-  const film = geometry?.groups.find(({ materialIndex }) => materialIndex === 2)?.count ?? 0;
-  return film > FILMED * (geometry?.index?.count ?? 0);
 }
 
 /** Radius of the thickest bar of a mesh, in meters. */

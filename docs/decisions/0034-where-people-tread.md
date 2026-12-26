@@ -15,7 +15,7 @@ Strangers looked at gray pictures and asked why one surface ended where another 
 - **A gate has wheels.** Two lines swing out of a hall toward its way. A turbine and a mast get one worn line for whoever looks after them.
 - **Traffic decides how wide a way is.** Walkers spread to the side by habit, and rovers leave two ruts. The middle becomes hard and pale, the sides stay loose and dark, and dust closes what few use.
 - **People keep their windows free.** Whatever lies against a wall ends 0.4 m below every sill, and what was dug out lies beside it. No ground rises above a floor inside. These limits come last, after all that adds to the ground (`src/view/sills.ts`).
-- **The eye decides what is drawn finely, not its height.** The finer map lies where the middle of the picture meets the ground, as wide as the picture is there. The finer mesh goes with it up to about 45 m. Above that, its triangles would be a few pixels wide, and the light alone shows the forms.
+- **The eye decides what is drawn finely, not its height.** The finer map lies where the middle of the picture meets the ground, as wide as the picture is there. The finer mesh goes with it and flattens on the way up, until it ends about 50 m above the ground. Its triangles would be a few pixels wide there, and the light alone shows the forms.
 - **`Footing` is the only cause of a difference between worlds.** Snow is packed, wet ground turns to mud, dust loses its pale top, and bare rock keeps no form.
 
 ## Reasons for the details

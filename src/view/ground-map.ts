@@ -31,6 +31,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
+import { smoothstep } from '../core/math.ts';
 import { ContactImages } from './contact.ts';
 import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
@@ -451,7 +452,7 @@ export class GroundMap {
   }
 
   /** Brings the map up to date for an eye that needs a part of the ground in more detail. */
-  prepare({ x, z, half }: NearPatch): void {
+  prepare({ x, z, half }: Pick<NearPatch, 'x' | 'z' | 'half'>): void {
     const { uSettledNear: near, uSettledTown: town } = this.uniforms;
     const isUseful = town.w > 0 && half < WIDEST_NEAR * town.z;
     if (!isUseful) near.w = 0;
@@ -528,6 +529,11 @@ export interface NearPatch {
   x: number;
   z: number;
   half: number;
+  /**
+   * How much of the forms the finer mesh shows, from 0 to 1. From high above, its triangles would be
+   * a few pixels wide, and a card shades every pixel at an edge twice. The light still knows them.
+   */
+  relief: number;
 }
 
 /**
@@ -551,7 +557,13 @@ export function nearPatch(
   const step = half / 8;
   const on = (value: number): number => Math.round(value / step) * step;
   const share = far / (Math.hypot(to.x, to.z) || 1);
-  return { x: on(eye.position.x + to.x * share), z: on(eye.position.z + to.z * share), half };
+  return {
+    x: on(eye.position.x + to.x * share),
+    z: on(eye.position.z + to.z * share),
+    half,
+    // It has faded out before the mesh would have to grow a second time.
+    relief: 1 - smoothstep(1, 1.4, wide / NEAR_HALF),
+  };
 }
 
 /** How far away the middle of the picture meets level ground, along it and in meters. */

@@ -279,6 +279,51 @@ describe('an eye that moves', () => {
     }
   });
 
+  it('brings the town back into the middle, however large it is and whatever the screen', () => {
+    // Homes on one side of the landing place, as on Mars, with two huts far out in the fields.
+    const town = (homes: number): Vector3[] => [
+      ...Array.from({ length: homes }, (_, i) => {
+        const [ring, turn] = [30 + 14 * Math.sqrt(i * 7), i * 2.4];
+        return new Vector3(180 + ring * Math.cos(turn), 1, -90 + 0.5 * ring * Math.sin(turn));
+      }),
+      ...(homes > 100 ? [new Vector3(-900, 0, 700), new Vector3(1200, 0, 40)] : []),
+    ];
+    for (const homes of [1, 10, 60, 200])
+      for (const aspect of [0.46, 1, 1.6, 2.2])
+        for (const heading of [0, 70, 200]) {
+          const among = town(homes);
+          const { camera } = over({
+            whereIs: () => ({ position: new Vector3(), size: 60, among }),
+          });
+          camera.place(3000, 2000, 9000, heading);
+          camera.pose(aspect);
+          expect(camera.goTo('town')).toBe(true);
+          pass(camera, 12);
+          const pose = camera.pose(aspect)!;
+          const seen = among.map((place) => {
+            const { x, y } = seenAt(pose, place);
+            return { x: 0.5 + ((x - 0.5) * ASPECT) / aspect, y };
+          });
+          const inside = seen.filter(({ x, y }) => x > 0.02 && x < 0.98 && y > 0.02 && y < 0.98);
+          expect(inside.length / seen.length).toBeGreaterThanOrEqual(0.9);
+          const mean = (of: (at: { x: number; y: number }) => number): number =>
+            inside.reduce((sum, at) => sum + of(at), 0) / inside.length;
+          expect(Math.abs(mean(({ x }) => x) - 0.5)).toBeLessThan(0.12);
+          expect(Math.abs(mean(({ y }) => y) - 0.5)).toBeLessThan(0.15);
+          // It is not lost in empty land either.
+          if (homes > 1) {
+            const wide = (of: (at: { x: number; y: number }) => number): number =>
+              Math.max(...inside.map(of)) - Math.min(...inside.map(of));
+            expect(
+              Math.max(
+                wide(({ x }) => x),
+                wide(({ y }) => y),
+              ),
+            ).toBeGreaterThan(0.5);
+          }
+        }
+  });
+
   it('stays with somebody who walks, while a visitor turns', () => {
     const walker = new Vector3(20, 1, 10);
     const { camera } = over({ whereIs: () => ({ position: walker.clone(), size: 9 }) });

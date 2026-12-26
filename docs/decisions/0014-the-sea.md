@@ -16,7 +16,7 @@ The sea was a flat color with a mirrored sky, and it looked matte from every hei
 - **Up to 24 lamps lie on the water.** The town groups its windows by distance from the shore. Each group is a small light over rough water, by the same formula as the star.
 - **Lamps are brighter on the water than the window that casts them.** The picture shows the night far brighter than it is against a lamp. Without a gain, the paths would drown in that night. It is off by day.
 - **Seas of methane.** Where methane is liquid and the air holds enough of it, the basins fill with it. Until now such a planet had bare ground there. A sea of acid is not possible: a sea needs less than 390 K, and our acid clouds need more than 450 K.
-- **The shader for the sea is a build of its own.** Planets without a sea do not carry it.
+- **The shader for the sea is a build of its own.** Planets without a sea do not carry it. Since 2026-12-26 a planet with a sea has several, see below.
 
 ### At the shore
 
@@ -29,6 +29,14 @@ Until now, the long waves faded out where the water got shallow, and lines of no
 - **Triangles are small only in the surf.** The front of a breaker is a meter or two wide. The mesh around the town cuts its triangles in half there, and nowhere else.
 - **Spray is a cloud of soft, flat pieces, and its places are fixed.** The vertex shader works out alone when a wave breaks at each of them, or at one of the twelve stones that look largest. The program sends nothing per frame but the wind and those stones.
 - **A storm does not reach a floor.** Each corner of a building lies at least 0.5 m above the highest climb of the worst storm by the law, or of the ice where the sea is frozen. Before that, people looked only at the middle of a place, and greenhouses hung down the beach into the water. Where no such place is left, a wet one is still taken, so no building is missing.
+
+### What a pixel of the sea may cost
+
+On 2026-12-26, a picture with a sea took 168 ms on an M1 Pro, and 44 without the ground and the water. One program could draw everything from a dune to the deep, and each pixel paid for all of it.
+
+- **Each kind of place has a program of its own.** `open-sea.ts` sorts the triangles when the world is built: dry land that no wave reaches, the shore, water whose bed nobody sees, and water that is too deep for any storm to feel the ground. The borders follow from the worst storm. All of them share their corners, so no gap opens. The finer mesh around the eye is sorted the same way, in tiles.
+- **What is large is worked out at the corners.** On open water, the light of the day and the gusts change over hundreds of meters. They are read inside of each triangle (`centroid`), because light that is continued beyond an edge can fall below zero.
+- **Water mirrors the sky from a table.** The sum along a mirrored ray depends on three numbers. The table is drawn anew only when the air changes. Clouds are still read at each pixel.
 
 ## Consequences
 
