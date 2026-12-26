@@ -59,32 +59,47 @@ function markTrouble(node: Element, now: Measure | null): void {
 const CLOSE = /^[%°]/;
 /** What is left of a unit where the name of the reading says the rest: "%", "of 290", "days". */
 const BRIEF = /^(?:%|of \d+(?!,)|mSv|[^\s]+$)/;
+/** Beside another future, a number stands alone where its unit only counts what there is. */
+const ALONE = /^of /;
 
 const briefly = (unit: string): string => (unit === 'tonnes' ? 't' : (BRIEF.exec(unit)?.[0] ?? ''));
 
-/** A number with its unit, and the number of another future behind a line like that between both. */
+const spaced = (unit: string): string => unit && (CLOSE.test(unit) ? unit : ` ${unit}`);
+
+/** A number with its unit, and that of another future behind a line between both. */
 export class Value {
   readonly node: HTMLElement;
   private readonly number = make('b');
   private readonly unit = make('span', { class: 'unit' });
-  private readonly otherNumber = make('b', { class: 'other' });
+  private readonly other = make('span', { class: 'other' });
+  private readonly otherNumber = make('b');
+  private readonly otherUnit = make('span', { class: 'unit' });
   private readonly isBrief: boolean;
   /** Room that is kept for digits, so that nothing beside them moves while they change. */
   private room = 0;
 
   constructor(isBrief: boolean) {
     this.isBrief = isBrief;
-    this.node = make('span', { class: 'value' }, this.number, this.otherNumber, this.unit);
+    this.other.append(this.otherNumber, this.otherUnit);
+    this.node = make('span', { class: 'value' }, this.number, this.unit, this.other);
   }
 
   write(now: Words, other: Words | null): void {
     // Where both futures agree, there is nothing to compare.
     const isTwo = other !== null && (other.value !== now.value || other.unit !== now.unit);
+    const unitOf = ({ unit }: Words): string => {
+      const brief = briefly(unit);
+      if (isTwo) return ALONE.test(brief) ? '' : brief;
+      return this.isBrief ? brief : unit;
+    };
     say(this.number, now.value);
-    say(this.otherNumber, isTwo ? other.value : '');
-    show(this.otherNumber, isTwo);
-    const unit = this.isBrief ? briefly(now.unit) : now.unit;
-    say(this.unit, unit && (CLOSE.test(unit) ? unit : ` ${unit}`));
+    show(this.other, isTwo);
+    // A unit that both share is said once.
+    say(this.unit, isTwo && unitOf(other) === unitOf(now) ? '' : spaced(unitOf(now)));
+    if (isTwo) {
+      say(this.otherNumber, other.value);
+      say(this.otherUnit, spaced(unitOf(other)));
+    }
     this.keepRoom(now.value);
   }
 

@@ -58,14 +58,14 @@ export class Detail {
   /** Which of its things was shown last. */
   private turn = 0;
   private shown: Shown | null = null;
+  private width = 0;
   private meant: number | null = null;
 
-  /** `width` is that of its line. */
+  /** `width` is that of its glass. */
   constructor(room: Room, width: number, reach: Reach) {
     this.room = room;
     this.reach = reach;
     this.plot = new PastPlot({
-      width,
       height: PLOT_HEIGHT,
       mean: (day) => {
         this.meant = day;
@@ -90,7 +90,15 @@ export class Detail {
       this.plot.node,
       this.foot,
     );
-    this.node.style.width = `${width + 2 * ROOM}px`;
+    this.fit(width);
+  }
+
+  /** Takes another width, before it writes again. */
+  fit(width: number): void {
+    if (width === this.width) return;
+    this.width = width;
+    this.node.style.width = `${width}px`;
+    this.plot.fit(width - 2 * ROOM);
   }
 
   /** Writes a reading. `flows` lets it take the place of another one before the eyes of somebody. */

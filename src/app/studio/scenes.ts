@@ -141,6 +141,18 @@ const DOINGS: readonly Place[] = [
     backdrop: 'starless-dying',
     steps: [...ON_THE_HILL, { click: '[data-open="readings"]' }, { wait: 1000 }],
   },
+  ...(['people', 'needs', 'machines', 'outside'] as const).map((field) => ({
+    name: `readings-${field}`,
+    query: town('mars', 3, 88),
+    backdrop: 'mars-large',
+    steps: [
+      ...ON_THE_HILL,
+      { click: '[data-open="readings"]' },
+      { wait: 800 },
+      { click: `[data-field="${field}"]` },
+      { wait: 1000 },
+    ],
+  })),
   {
     name: 'point-at-year',
     query: YOUNG,
@@ -185,6 +197,40 @@ const FILMS: readonly Place[] = [
         { at: 26, step: { press: 'Escape' } },
       ],
       frames: 36,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-reading',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Opens the past of one reading, goes on to the next, points at a year, and closes it.
+      acts: [
+        { at: 1, step: { click: '[data-reading="food"]' } },
+        { at: 13, step: { click: '[data-reading="power"]' } },
+        { at: 25, step: { over: '.flyout .past-plot', at: 0.3 } },
+        { at: 36, step: { press: 'Escape' } },
+      ],
+      frames: 46,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-readings',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Opens all readings, goes to another question, chooses a reading there, and closes them.
+      acts: [
+        { at: 1, step: { click: '[data-open="readings"]' } },
+        { at: 14, step: { click: '[data-field="machines"]' } },
+        { at: 27, step: { click: '[data-cell="parts"]' } },
+        { at: 39, step: { press: 'Escape' } },
+      ],
+      frames: 49,
       every: 34,
     },
   },

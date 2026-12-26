@@ -18,7 +18,6 @@ const TO_POINTER: Feel = { seconds: 0.14, damping: 1 };
 const BACK: Feel = { seconds: 0.4, damping: 1 };
 
 export interface PlotLook {
-  readonly width: number;
   readonly height: number;
   /** Somebody points at a day, or at none any more. */
   readonly mean: (day: number | null) => void;
@@ -30,6 +29,8 @@ export class PastPlot {
   private readonly look: PlotLook;
   private readonly own = new Curve();
   private readonly other = new Curve();
+  private readonly picture = svg('svg', { class: 'past' });
+  private width = 0;
   private readonly aim = svg('rect', { class: 'past-aim', y: 0, width: 1 });
   /** Cuts off the bright line behind the point. */
   private readonly lived = svg('svg', {});
@@ -43,8 +44,8 @@ export class PastPlot {
 
   constructor(look: PlotLook) {
     this.look = look;
-    const { width, height } = look;
-    const { own, other, lived, aim } = this;
+    const { height } = look;
+    const { own, other, lived, aim, picture } = this;
     aim.setAttribute('height', String(height));
     lived.setAttribute('height', String(height));
     for (const path of [other.faint, other.bright]) path.classList.add('other');
@@ -52,7 +53,7 @@ export class PastPlot {
     lived.append(own.ground, own.bright, other.bright);
     const faint = svg('g', { class: 'past-rest' });
     faint.append(own.faint, other.faint);
-    const picture = svg('svg', { class: 'past', width, height, viewBox: `0 0 ${width} ${height}` });
+    picture.setAttribute('height', String(height));
     picture.append(faint, aim, lived, other.point, own.point);
     this.node = make(
       'div',
@@ -60,6 +61,13 @@ export class PastPlot {
       picture as unknown as HTMLElement,
     );
     this.takePointer();
+  }
+
+  /** Takes another width, for the next past that it shows. */
+  fit(width: number): void {
+    this.width = width;
+    this.picture.setAttribute('width', String(width));
+    this.past = [];
   }
 
   /** Shows a past, and its place on the shown day. `flows` bends the old line into the new one. */
@@ -70,7 +78,7 @@ export class PastPlot {
       this.past = past;
       this.otherPast = other;
       const range = rangeOf([past, other], least);
-      const size = { width: this.look.width, height: this.look.height, room: ROOM };
+      const size = { width: this.width, height: this.look.height, room: ROOM };
       const isOnItsWay = !this.way.rests;
       this.own.aim(heightsOf(past, this.last, range, size), flows, isOnItsWay);
       this.other.aim(heightsOf(other, this.last, range, size), flows, isOnItsWay);
@@ -93,7 +101,7 @@ export class PastPlot {
   }
 
   private placeOf(day: number): number {
-    return clamp(day / this.last, 0, 1) * this.look.width;
+    return clamp(day / this.last, 0, 1) * this.width;
   }
 
   private bend(): void {
@@ -112,7 +120,7 @@ export class PastPlot {
     const { node, look } = this;
     const dayAt = ({ clientX }: MouseEvent): number => {
       const x = clientX - node.getBoundingClientRect().left;
-      return clamp(x / look.width, 0, 1) * this.last;
+      return clamp(x / this.width, 0, 1) * this.last;
     };
     node.addEventListener('pointermove', (event) => {
       this.meant = dayAt(event);

@@ -75,6 +75,8 @@ export class PastLine {
     this.look = look;
     const { width, height } = look;
     this.node = svg('svg', { class: 'past', width, height, viewBox: `0 0 ${width} ${height}` });
+    // The style may stretch it.
+    this.node.setAttribute('preserveAspectRatio', 'none');
     this.node.setAttribute('aria-hidden', 'true');
     this.node.append(this.ground, this.line, this.other, this.end);
   }

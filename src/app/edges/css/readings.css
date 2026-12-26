@@ -121,10 +121,6 @@
   --radius: 13px;
 }
 
-.readings {
-  width: 300px;
-}
-
 /* Only a phone that lies on its side is lower than this window. */
 @media (max-height: 460px) {
   .readings {
@@ -133,11 +129,6 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
-}
-
-/* Two futures need room for two numbers. */
-.readings.double {
-  width: 360px;
 }
 
 .readings.pulled,
@@ -240,9 +231,11 @@
   position: absolute;
   left: 8px;
   bottom: 1px;
+  width: calc(100% - 16px);
 }
 
 .reading-cell .past-line {
+  vector-effect: non-scaling-stroke;
   stroke-width: 1;
   opacity: 0.46;
 }

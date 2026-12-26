@@ -49,9 +49,9 @@ const finely =
   (value) => ({ value: spoken(Number(value.toFixed(1))), unit });
 export const inWind = finely('m/s');
 export const inMeters = finely('m');
-/** Kilowatts as a short number with its unit. */
+/** Kilowatts as a short number with its unit, which stays the same while a town grows. */
 export const inWatts: Saying = (kilowatts) =>
-  kilowatts < 1000
+  kilowatts < 100
     ? { value: spoken(kilowatts), unit: 'kW' }
     : { value: spoken(kilowatts / 1000), unit: 'MW' };
 export const inMegawattHours = finely('MWh');

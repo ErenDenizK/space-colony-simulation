@@ -19,8 +19,8 @@ import { EDGE, underTop, type Room } from './room.ts';
 
 /** Parts of a day after which the light on the small planet is drawn anew. */
 const HOURS = 48;
-/** Width of the line of the past under a reading, in pixels. */
-const LINE_WIDTH = 196;
+/** Width of the glass with one reading in full, in pixels. */
+const DETAIL_WIDTH = 220;
 
 export class State {
   readonly pane: Pane;
@@ -62,7 +62,7 @@ export class State {
       act: (own) => this.toggleAll(own),
     });
     this.glance = new Glance(room, this.allKey, (own) => this.toggle(own));
-    this.detail = new Detail(room, LINE_WIDTH, reach);
+    this.detail = new Detail(room, DETAIL_WIDTH, reach);
     this.past = new Flyout(room, 'below', (box) => {
       const left = Math.max(EDGE, box.left);
       return { left, top: underTop(), x: 0, y: 0 };

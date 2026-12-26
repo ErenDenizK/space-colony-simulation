@@ -28,8 +28,9 @@ const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }
 };
 const ALL_FIELDS = Object.keys(QUESTIONS) as Field[];
 
-/** Width of the line of the past in full, in pixels. */
-const LINE_WIDTH = 276;
+/** Width of the window, in pixels, and the one that two numbers for each reading need. */
+const WIDTH = 300;
+const DOUBLE_WIDTH = 360;
 /** How far a page comes from the side of its key, in pixels. */
 const SLIDE = 12;
 /** How far a pointer has to go before it pulls the window and no longer means a key. */
@@ -152,7 +153,7 @@ export class Readings {
       make('div', { class: 'reading-tabs' }, this.tabs.node, ...pages.map(({ tab }) => tab)),
       key({ class: 'small', sign: 'close', name: 'Close', act: () => this.close() }),
     );
-    this.detail = new Detail(room, LINE_WIDTH, reach);
+    this.detail = new Detail(room, WIDTH, reach);
     this.room = make('div', { class: 'reading-pages' }, ...pages.map(({ node }) => node));
     this.content = make('section', { class: 'readings' }, this.head, this.room, this.detail.node);
     this.pane.fill(this.content);
@@ -190,10 +191,7 @@ export class Readings {
       if (isOther) page.clear();
       page.write(this.readings, (name) => this.choose(name));
     }
-    this.content.classList.toggle(
-      'double',
-      readings.some(({ other }) => other !== null),
-    );
+    this.fit(readings.some(({ other }) => other !== null) ? DOUBLE_WIDTH : WIDTH);
     if (!this.field || this.pages[this.field].tab.disabled) this.show(this.mostTelling());
     else this.showChosen(false);
     this.keepInside();
@@ -208,6 +206,13 @@ export class Readings {
     ).now;
     if (!isTrouble(worst)) return 'people';
     return ALL_FIELDS.find((field) => this.pages[field].cells.has(worst.name)) ?? 'people';
+  }
+
+  private fit(width: number): void {
+    // A phone held upright has no room for more.
+    const free = Math.min(width, innerWidth - 2 * EDGE);
+    this.content.style.width = `${free}px`;
+    this.detail.fit(free);
   }
 
   /** Shows one reading in full, wherever it stands. */

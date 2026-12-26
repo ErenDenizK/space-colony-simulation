@@ -88,7 +88,7 @@ export class Curve {
   bend(way: number): void {
     const { from, to } = this;
     const between = (a: readonly number[], b: readonly number[]): number[] =>
-      b.map((goal, i) => a[i]! + (goal - a[i]!) * way);
+      b.map((goal, i) => goal + ((a[i] ?? goal) - goal) * (1 - way));
     const line = between(from.line, to.line);
     const upper = between(from.upper, to.upper);
     const lower = between(from.lower, to.lower);
