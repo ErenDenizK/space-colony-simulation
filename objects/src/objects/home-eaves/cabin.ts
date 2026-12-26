@@ -27,6 +27,7 @@ import { addCasings, addIceCoat, addQuiltStraps, quiltTone } from './coat';
 import { hungPressureDoor } from './door';
 import { byWeight, DEEP, type Form, type House, type Opening, type Span } from './form';
 import type { LitParts } from './lit';
+import { addLoft, QUILT } from './loft';
 import { addLockRoom } from './lock-room';
 import { cane, type Hole, holeOf, ticks } from './shapes';
 import { at } from './things';
@@ -72,6 +73,7 @@ export function addCabin(house: House, lit: { screens: LitParts; ice: LitParts }
   for (const x of form.second ? [-1.2, 4.15] : [-1.7, 2.3])
     addBackPort(house, lit.screens, at(x, form.floor + 1.5, BACK));
   if (!form.wishes.isFrigid) addWash(house);
+  addLoft(house, form.floor + HIGH);
   if (form.second) addHammock(house, { from: form.right, to: form.second.from });
 }
 
@@ -177,14 +179,21 @@ function addBody(house: House, { from: left, to: right, windows }: Hull): void {
   ] as const) {
     const rim = section.map((p) => lay(x, p));
     const center = at(x, (top + bottom) / 2, (wallZ + back) / 2);
-    const rings = [0, 0.35, 0.7, 1].map((share) =>
+    // A pressed plateau inside a soft rim, so that the end of a cabin is not a flat lid.
+    const rings = [
+      [0, 0.05],
+      [0.9, 0.05],
+      [0.93, 0.03],
+      [0.955, 0.004],
+      [1, 0],
+    ].map(([share, out]) =>
       rim.map((p) => {
-        const q = center.clone().lerp(p, share);
-        q.x += (flip ? -1 : 1) * 0.07 * (1 - share ** 2);
+        const q = center.clone().lerp(p, share!);
+        q.x += (flip ? -1 : 1) * out!;
         return q;
       }),
     );
-    parts.add('hard', gridSurface(rings, { closed: true, flip: !flip }), SAGE);
+    parts.add('hard', gridSurface(rings, { closed: true, flip }), wishes.isFrigid ? QUILT : SAGE);
   }
   if (wishes.isFrigid) {
     addQuiltStraps(house, hoops.length ? hoops : [left + 0.55, right - 0.55], section);
@@ -296,8 +305,15 @@ function addLock(house: House): void {
   parts.add(
     'hard',
     softBox([b - a, 2.0, 1.5], [(a + b) / 2, floor + 1.08, -0.1], 0.12, [0, 0, 0], 2),
-    PALETTE.shellDark,
+    PALETTE.webbing,
   );
+  // Hoops keep the sleeve open where no wall does.
+  for (const share of [0.36, 0.6])
+    parts.add(
+      'hard',
+      softBox([0.07, 2.08, 1.58], [lerp(a, b, share), floor + 1.08, -0.1], 0.03),
+      PALETTE.shellDark,
+    );
   if (!wishes.isFrigid) return;
   // A hood of quilt over a frame: the wind stops here, and cold air stays at the feet.
   const [w, h, d] = [1.66, 2.35, 1.1];

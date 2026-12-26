@@ -27,6 +27,7 @@ import { tunnel } from './reveals';
 import { addBag } from './sacks';
 import { addShed } from './shed';
 import { DEPTH } from './wall';
+import { addKeeping } from './winch';
 
 /** The crate that is now the porch: it stands through the wall, and the bank leans on it. */
 const CRATE = { width: 2.02, depth: 1.9, ahead: 0.5, recess: 0.56 };
@@ -91,6 +92,7 @@ export function addLandedHouse(
   addHeld(parts, form);
   addSkylight(parts, form, bank);
   addVentPipe(parts, form, bank);
+  addKeeping(parts, form, bank);
   const lantern = addCabin(parts, form, random);
   const denLamp = addStores(
     parts,

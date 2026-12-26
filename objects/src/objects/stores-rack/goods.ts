@@ -1,0 +1,301 @@
+import { type BufferGeometry, type Color, Vector3 } from 'three';
+import { band, slab } from '../house/plain';
+import { blend, PALETTE, shade } from '../../kit/palette';
+import { loftLoops, type PartBin } from '../../kit/shapes';
+import { pressed, steppedBox } from '../../kit/yard';
+import { columnAt, CRATES, PLACE, RACK } from './form';
+
+/**
+ * What a town keeps, so that a leak or a broken pump is a bad day and not the last one. Each kind
+ * has an outline of its own, and shows it from both sides of the shelf.
+ */
+
+const at3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+const [X, Y] = [at3(1, 0, 0), at3(0, 1, 0)];
+const GREEN = blend(PALETTE.shell, PALETTE.canvas, 0.14);
+const ASH = blend(PALETTE.wood, PALETTE.linen, 0.3);
+const CLOTH = blend(PALETTE.ballast, PALETTE.canvas, 0.3);
+
+type Outline = readonly (readonly [radius: number, along: number])[];
+
+/** Something round that lies along z, with its ends toward both sides of the shelf. */
+function lying(at: Vector3, outline: Outline, sides: number): BufferGeometry {
+  const loops = outline.map(([radius, along]) =>
+    Array.from({ length: sides }, (_, i) => {
+      const angle = ((i + 0.5) / sides) * Math.PI * 2;
+      return at.clone().add(at3(Math.cos(angle) * radius, Math.sin(angle) * radius, along));
+    }),
+  );
+  return loftLoops(loops, { capStart: true, capEnd: true });
+}
+
+/** The step of an outline that a corner of `loftLoops` belongs to. */
+const stepAt = (index: number, sides: number): number => Math.floor(index / (sides * 2));
+
+/** Something round that stands. */
+function standing(at: Vector3, outline: Outline, sides: number): BufferGeometry {
+  const loops = outline.map(([radius, up]) =>
+    Array.from({ length: sides }, (_, i) => {
+      const angle = (i / sides) * Math.PI * 2;
+      return at.clone().add(at3(Math.cos(angle) * radius, up, Math.sin(angle) * radius));
+    }),
+  );
+  return loftLoops(loops, { capEnd: true });
+}
+
+interface CrateLook {
+  size: readonly [width: number, height: number, depth: number];
+  paint: Color;
+  lid: Color;
+  label: Color;
+}
+
+/**
+ * The small sister of the crates that houses came in: drawn in at its foot, a thick rim that takes
+ * the lashing, a lid that is a little crowned, and pressed fields to stiffen its sides.
+ */
+function addCrate(parts: PartBin, at: Vector3, { size, paint, lid, label }: CrateLook): void {
+  const [width, height, depth] = size;
+  const rim = height - 0.17;
+  const profile = [
+    [-0.05, 0],
+    [-0.02, 0.03],
+    [-0.02, rim],
+    [0, rim + 0.012],
+    [0, rim + 0.055],
+    [-0.012, rim + 0.062],
+    [-0.012, height - 0.045],
+    [-0.05, height],
+  ] as const;
+  const edge = shade(lid, 0.62);
+  const { geometry, stepOf } = steppedBox(at, [width, depth, 0.075], profile);
+  parts.add('hard', geometry, (_point, _normal, index) => {
+    const step = stepOf(index);
+    if (step < 2) return paint;
+    return step < 5 ? edge : lid;
+  });
+  const fields = width > 0.9 ? [-0.31, 0.31] : [0];
+  const wide = width > 0.9 ? 0.5 : width - 0.14;
+  for (const side of [1, -1]) {
+    const face = (dx: number, y: number): Vector3 =>
+      at.clone().add(at3(dx, y, side * (depth / 2 - 0.02)));
+    for (const dx of fields)
+      parts.add(
+        'hard',
+        pressed(face(dx * side, rim * 0.5), X.clone().multiplyScalar(side), Y, [wide, rim - 0.1]),
+        shade(paint, 1.06),
+      );
+    // A latch that a glove finds, over the rim.
+    parts.add(
+      'hard',
+      slab([0.16, 0.1, 0.03], face(0, rim + 0.03).add(at3(0, 0, side * 0.028)), {
+        hidden: [side > 0 ? 'back' : 'front', 'bottom'],
+      }),
+      label,
+    );
+  }
+}
+
+const crate =
+  (paint: Color, lid: Color, label: Color = PALETTE.shellDark) =>
+  (parts: PartBin, at: Vector3): void =>
+    addCrate(parts, at, { size: [PLACE.width, PLACE.height, PLACE.depth], paint, lid, label });
+
+/** Two of the smaller size, one color each. */
+function addPair(parts: PartBin, at: Vector3): void {
+  const looks: [number, number, Color, Color][] = [
+    [-0.32, 0.5, PALETTE.linen, PALETTE.accent],
+    [0.31, 0.42, GREEN, PALETTE.linen],
+  ];
+  for (const [dx, height, paint, lid] of looks)
+    addCrate(parts, at.clone().add(at3(dx, 0, 0.02 * Math.sign(dx))), {
+      size: [0.58, height, 0.86],
+      paint,
+      lid,
+      label: PALETTE.shellDark,
+    });
+}
+
+/** Air for bad days, in two layers. */
+function addBottles(parts: PartBin, at: Vector3): void {
+  const r = 0.146;
+  const places = [
+    ...[-1.5, -0.5, 0.5, 1.5].map((k) => [k * 0.3, r] as const),
+    ...[-1, 0, 1].map((k) => [k * 0.3, r + 0.256] as const),
+  ];
+  for (const [i, [dx, y]] of places.entries()) {
+    const body = i % 3 === 2 ? GREEN : PALETTE.linen;
+    parts.add(
+      'hard',
+      lying(
+        at.clone().add(at3(dx, y, 0.03 * Math.sin(i * 2.4))),
+        [
+          [0.05, -0.45],
+          [r - 0.03, -0.4],
+          [r, -0.31],
+          [r, 0.29],
+          [r - 0.05, 0.4],
+          [0.045, 0.42],
+          [0.045, 0.49],
+        ],
+        8,
+      ),
+      (_point, _normal, index) =>
+        // Only the shoulder is painted, and the valve stays bare.
+        [body, body, body, PALETTE.accent, PALETTE.fitting, PALETTE.fitting][stepAt(index, 8)] ??
+        body,
+    );
+  }
+  // A board on each side keeps them from rolling.
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      slab([0.05, 0.2, 0.8], at.clone().add(at3(side * 0.63, 0.1, 0)), { hidden: ['bottom'] }),
+      PALETTE.woodDark,
+    );
+}
+
+/** Skin for a whole house, rolled up. Turn over turn shows at both ends. */
+function addRolls(parts: PartBin, at: Vector3, seed: number): void {
+  const rolls: [number, number, number, Color][] = [
+    [-0.39, 0.2, 0.2, PALETTE.canvas],
+    [0.03, 0.2, 0.2, CLOTH],
+    [0.42, 0.18, 0.18, PALETTE.canvas],
+    [-0.19, 0.53, 0.18, seed % 2 ? blend(PALETTE.accent, PALETTE.canvas, 0.35) : GREEN],
+  ];
+  for (const [i, [dx, y, r, paint]] of rolls.entries()) {
+    const half = 0.46 + 0.05 * Math.sin(i * 3.1 + seed);
+    const middle = at.clone().add(at3(dx, y, 0.04 * Math.cos(i * 2 + seed)));
+    parts.add(
+      'canvas',
+      lying(
+        middle,
+        [
+          [r * 0.42, -half - 0.015],
+          [r * 0.9, -half + 0.02],
+          [r, -half + 0.05],
+          [r, half - 0.05],
+          [r * 0.9, half - 0.02],
+          [r * 0.42, half + 0.015],
+        ],
+        10,
+      ),
+      (p) => {
+        const out = Math.hypot(p.x - middle.x, p.y - middle.y) / r;
+        return shade(paint, out < 0.5 ? 0.42 : 1);
+      },
+    );
+  }
+}
+
+/** Cable, on two reels. */
+function addReels(parts: PartBin, at: Vector3): void {
+  for (const [dx, cable, half] of [
+    [-0.31, PALETTE.rubber, 0.36],
+    [0.31, blend(PALETTE.clay, PALETTE.webbing, 0.35), 0.3],
+  ] as const) {
+    const middle = at.clone().add(at3(dx, 0.3, 0.02));
+    parts.add(
+      'hard',
+      lying(
+        middle,
+        [
+          [0.07, -half - 0.05],
+          [0.1, -half - 0.02],
+          [0.3, -half - 0.02],
+          [0.3, -half + 0.02],
+          [0.235, -half + 0.03],
+          [0.235, half - 0.03],
+          [0.3, half - 0.02],
+          [0.3, half + 0.02],
+          [0.1, half + 0.02],
+          [0.07, half + 0.05],
+        ],
+        14,
+      ),
+      (_point, _normal, index) => {
+        const step = stepAt(index, 14);
+        if (step === 0 || step > 7) return PALETTE.fitting;
+        return step === 4 ? cable : ASH;
+      },
+    );
+  }
+}
+
+/** Seed and dried food, in tins that no damp gets into. */
+function addTins(parts: PartBin, at: Vector3): void {
+  for (let i = 0; i < 6; i += 1) {
+    const [dx, dz] = [((i % 3) - 1) * 0.41, i < 3 ? 0.24 : -0.24];
+    const height = 0.52 - 0.07 * ((i * 2) % 3 === 1 ? 1 : 0);
+    const paint =
+      i % 3 === 1 ? blend(PALETTE.leaf, PALETTE.shellInside, 0.45) : PALETTE.shellInside;
+    const foot = at.clone().add(at3(dx, 0, dz));
+    parts.add(
+      'hard',
+      standing(
+        foot,
+        [
+          [0.19, 0],
+          [0.19, height - 0.07],
+          [0.203, height - 0.055],
+          [0.203, height - 0.01],
+          [0.17, height],
+          [0.16, height - 0.02],
+        ],
+        10,
+      ),
+      (_point, _normal, index) => (stepAt(index, 10) > 0 ? shade(paint, 0.62) : paint),
+    );
+  }
+}
+
+type Builder = (parts: PartBin, at: Vector3) => void;
+
+/**
+ * Heavy things lie below, what is asked for daily lies at the height of the hands, and cloth above.
+ * Three to a column, from the lowest shelf up. The last column is the first to be empty.
+ */
+const KEPT: readonly Builder[] = [
+  addBottles,
+  crate(PALETTE.linen, PALETTE.accent),
+  (parts, at) => addRolls(parts, at, 1),
+  addTins,
+  crate(PALETTE.linen, GREEN, PALETTE.accent),
+  crate(GREEN, PALETTE.shell, PALETTE.accent),
+  crate(PALETTE.linen, PALETTE.linen),
+  addReels,
+  addPair,
+  crate(GREEN, PALETTE.linen),
+  crate(PALETTE.linen, PALETTE.shell, PALETTE.accent),
+  (parts, at) => addRolls(parts, at, 2),
+];
+
+const placeOf = (i: number): Vector3 =>
+  at3(
+    columnAt(Math.floor(i / RACK.shelves.length)) + 0.03 * Math.sin(i * 7.3),
+    RACK.shelves[i % RACK.shelves.length]! + 0.025,
+    0.03 * Math.cos(i * 4.1),
+  );
+
+/** Of what was here, `count` are left. */
+export function addGoods(parts: PartBin, count: number): void {
+  KEPT.slice(0, count).forEach((add, i) => add(parts, placeOf(i)));
+  for (let i = count; i < CRATES; i += 1) addLoose(parts, placeOf(i), i);
+}
+
+/** Where nothing is left, the lashing that held it hangs down in front and behind. */
+function addLoose(parts: PartBin, at: Vector3, seed: number): void {
+  for (const side of [1, -1]) {
+    const dx = 0.3 * Math.sin(seed * 2.6 + side);
+    const long = 0.24 + 0.07 * Math.sin(seed * 5);
+    const z = side * (RACK.depth / 2 + 0.012);
+    const path = [
+      at3(at.x + dx, at.y + 0.004, z - side * 0.5),
+      at3(at.x + dx, at.y + 0.004, z),
+      at3(at.x + dx + 0.02, at.y - long * 0.6, z + side * 0.015),
+      at3(at.x + dx + 0.05, at.y - long, z + side * 0.03),
+    ];
+    const normals = [Y, at3(0, 0.7, side * 0.7), at3(0, 0, side), at3(0, 0, side)];
+    parts.add('canvas', band(path, normals, 0.06), shade(PALETTE.webbing, 1.15));
+  }
+}

@@ -114,6 +114,71 @@ function addPanels(parts: PartBin, form: LandedForm, shell: Shell, rings: readon
   });
 }
 
+/**
+ * The side that fell first is still black with tiles. The field narrows toward the tip, as the fire
+ * did. Some tiles came off on the way down, and two were replaced before anybody trusted it again.
+ */
+function addHeatTiles(
+  parts: PartBin,
+  form: LandedForm,
+  shell: Shell,
+  rings: readonly number[],
+): void {
+  const isClosed = (turn: number, y: number): boolean => {
+    const row = rings.findIndex((_, r) => y >= rings[r]! - 0.001 && y <= rings[r + 1]! + 0.001);
+    const span = Math.floor(((turn - LAST) / (FIRST - LAST)) * SPANS);
+    return form.build.panels[row]?.[Math.min(SPANS - 1, Math.max(0, span))] === 'x';
+  };
+  const courses = 9;
+  const [low, high] = [NOSE_FOOT + 0.1, form.noseEnd - (form.build.sawn ? 0.16 : 0.75)];
+  const lost = new Set(['0-1', '2-5', '3-5', '3-4', '5-0', '6-3']);
+  const replaced = new Set(['1-3', '4-2']);
+  for (let c = 0; c < courses; c += 1) {
+    const [y0, y1] = [
+      lerp(low, high, c / courses) + 0.012,
+      lerp(low, high, (c + 1) / courses) - 0.012,
+    ];
+    const count = Math.max(2, 7 - Math.round(c * 0.62));
+    const half = lerp(1.02, 0.42, (c / courses) ** 1.4);
+    for (let k = 0; k < count; k += 1) {
+      const name = `${c}-${k}`;
+      if (lost.has(name)) continue;
+      const turns = [k, k + 1].map(
+        (n, i) =>
+          Math.PI / 2 + lerp(-half, half, (n + (c % 2 ? 0.22 : 0)) / count) + (i ? -0.007 : 0.007),
+      );
+      const [t0, t1] = turns as [number, number];
+      if (![t0, t1].every((t) => isClosed(t, y0) && isClosed(t, y1))) continue;
+      const rows = (
+        [
+          [0, 0],
+          [0.05, 0.035],
+          [0.95, 0.035],
+          [1, 0],
+        ] as const
+      ).map(([v, up]) =>
+        [0, 0.05, 0.5, 0.95, 1].map((u) =>
+          shell.point(
+            lerp(t0, t1, u),
+            lerp(y0, y1, v),
+            -Math.min(up, u > 0 && u < 1 ? 0.035 : 0) - 0.002,
+          ),
+        ),
+      );
+      parts.add(
+        'hard',
+        gridSurface(rows, { flip: true }),
+        replaced.has(name)
+          ? WHITE_OLD
+          : shade(
+              blend(PALETTE.ink, PALETTE.fitting, 0.55),
+              0.85 + 0.3 * ((c * 5 + k * 3) % 4) * 0.33,
+            ),
+      );
+    }
+  }
+}
+
 /** One bar along the edges of the shell: here the two halves of the nose held together. */
 function addEdge(parts: PartBin, form: LandedForm, shell: Shell): void {
   const end = form.noseEnd;
@@ -214,6 +279,7 @@ function addNose(ground: PartBin, porch: PartBin, form: LandedForm): void {
     ? [NOSE_FOOT, 1.6, NOSE.bend, end]
     : [NOSE_FOOT, 1.6, NOSE.bend, lerp(NOSE.bend, end, 0.38), lerp(NOSE.bend, end, 0.7), end];
   addPanels(porch, form, shell, rings);
+  addHeatTiles(porch, form, shell, rings);
   addEdge(porch, form, shell);
 
   // Hoops and stringers stay everywhere, because they are what holds.

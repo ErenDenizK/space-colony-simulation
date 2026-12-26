@@ -1,8 +1,8 @@
 /** Three tied balls, and the window behind which water becomes bubbles. */
 
-import { CELL_LAMPS } from '../../../../buildings/oxygen-plant/cells';
-import { DOOR, FRONT, WINDOW } from '../../../../buildings/oxygen-plant/form';
-import { definition } from '../../../../buildings/oxygen-plant/index';
+import { CELL_LAMPS } from '../../../../objects/src/objects/oxygen-plant/cells';
+import { DOOR, FRONT, WINDOW } from '../../../../objects/src/objects/oxygen-plant/form';
+import { definition } from '../../../../objects/src/objects/oxygen-plant/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 

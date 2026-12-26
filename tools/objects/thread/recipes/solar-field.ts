@@ -1,7 +1,7 @@
 /** Rows of a field of solar sails. `src/view/settlement.ts` puts a dozen of them side by side. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { definition } from '../../../../buildings/solar-field/index';
+import { definition } from '../../../../objects/src/objects/solar-field/index';
 import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps }: ColonyObject): Description {

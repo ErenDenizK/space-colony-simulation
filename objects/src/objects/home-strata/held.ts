@@ -1,6 +1,7 @@
 import { SphereGeometry } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, profileRing, rod, turned } from '../../kit/shapes';
+import { type PartBin, rod, turned } from '../../kit/shapes';
+import { pressed } from '../../kit/yard';
 import { type Bank, holdOf } from './bank';
 import type { LandedForm } from './form';
 import { from, Furnisher } from './furniture';
@@ -16,7 +17,8 @@ export function addHeld(parts: PartBin, form: LandedForm): void {
   const kit = new Furnisher(parts, from(0, 0, hold.z), 'hard');
   const count = 5;
   const wide = (hold.to - hold.from) / count;
-  const paints = [PALETTE.shell, PALETTE.canvas, PALETTE.shellDark, PALETTE.canvas, PALETTE.shell];
+  const paints = [PALETTE.shell, PALETTE.shell, PALETTE.canvas, PALETTE.shellDark, PALETTE.shell];
+  const fields = [1, 3, 2, 1, 2];
   for (let i = 0; i < count; i += 1) {
     const x = hold.from + wide * (i + 0.5);
     const low = i === (form.about.plan === 0 ? 3 : 1) ? 0.5 : i % 2 ? 0.24 : 0;
@@ -30,30 +32,35 @@ export function addHeld(parts: PartBin, form: LandedForm): void {
       paint,
       0.09,
       [0, turn, 0],
-      3,
+      2,
     );
-    // The field that is pressed into each side of a crate, and its two hoops.
-    const [w, h] = [wide - 0.42, high - 0.34];
+    // A lid laps over the rim, and each crate was pressed by another tool: one field, two, or three.
+    kit.box(
+      [wide - 0.03, 0.13, 0.94],
+      [x, high - 0.045, z],
+      blend(paint, PALETTE.shellInside, 0.45),
+      0.045,
+      [0, turn, 0],
+      2,
+    );
+    const count = fields[i]!;
+    const [w, h] = [(wide - 0.34) / count, high - 0.36];
+    const right = from(-Math.cos(turn), 0, Math.sin(turn));
+    const out = from(-Math.sin(turn), 0, -Math.cos(turn));
     if (h > 0.2)
-      kit.add(
-        profileRing(
-          { width: w, height: h, radius: 0.1, cornerSteps: 5 },
-          [
-            [0.02, 0],
-            [0.012, 0.012],
-            [-0.006, 0.008],
-            [-0.03, -0.008],
-          ],
-          (px, py, pz) =>
-            from(
-              x - px * Math.cos(turn) - (0.43 + pz) * Math.sin(turn),
-              high / 2 + 0.06 + py,
-              z - (0.43 + pz) * Math.cos(turn) + px * Math.sin(turn),
-            ),
-          { capEnd: true, orient: false },
-        ),
-        shade(paint, 0.88),
-      );
+      for (let k = 0; k < count; k += 1)
+        kit.add(
+          pressed(
+            from(x, high / 2, z)
+              .addScaledVector(out, 0.428)
+              .addScaledVector(right, (k - (count - 1) / 2) * w),
+            right,
+            from(0, 1, 0),
+            [w - 0.06, h],
+            0.035,
+          ),
+          shade(paint, 0.86),
+        );
     for (const side of [-1, 1])
       kit.box(
         [0.07, high - DEPTH + 0.02, 0.9],
