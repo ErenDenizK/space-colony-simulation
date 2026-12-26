@@ -101,6 +101,28 @@ async function waitUntilReady(page: Page): Promise<void> {
   throw new Error('The page was not ready within two minutes.');
 }
 
+/**
+ * Lets the page draw until every mesh that this view asks for is there. The page shows a coarser one
+ * meanwhile, and a visitor sees it for a moment, but a picture would keep it for good.
+ */
+async function waitForMeshes(page: Page): Promise<void> {
+  for (let i = 0; i < 40; i += 1) {
+    const isDone = await page.evaluate(async (step) => {
+      const library = '/src/view/objects/library.ts';
+      const { allArrived, meshesArrived } = (await import(
+        library
+      )) as typeof import('../../view/objects/library.ts');
+      const before = meshesArrived();
+      (window as never as { tick(a: number, b: number): void }).tick(step, step);
+      await allArrived();
+      // Whatever came while this picture was drawn is only seen in the next one.
+      return meshesArrived() === before;
+    }, STEP);
+    if (isDone) return;
+  }
+  console.log('Some meshes are still on their way, so parts of this picture may be too coarse.');
+}
+
 /** Clicks once or twice on the largest thing of a kind near the middle of the picture. */
 async function pick(
   page: Page,
@@ -282,6 +304,7 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
   // Fades that run on the real clock have to be over, as they would be for somebody who looks.
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 900));
   await settle();
+  if (isReal) await waitForMeshes(page);
   if (takesBackdrops) await page.screenshot({ path: backdrop, timeout: 120_000 });
   else if (scene.film) {
     const { acts, frames, every } = scene.film;
