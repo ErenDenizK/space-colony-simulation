@@ -14,7 +14,7 @@
 import { cellAt, neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
-import { findSpot, type Spot } from './deck-layout.ts';
+import { findSpot, findSpotBeside, type Size, type Spot } from './deck-layout.ts';
 import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
 import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
@@ -153,6 +153,45 @@ export interface Overlook {
 /** A tower would cut the view of the visitor in two, so it stands at the side. */
 const isTall = ({ kind }: Structure): boolean => kind === 'wind-turbine';
 
+/** The largest hall and a greenhouse, which may still come to a raft with free places, in meters. */
+const HALL: Size = { width: 27.4, depth: 13.6 };
+const BEDS: Size = { width: 32.8, depth: 17.8 };
+/** Between two halls, a greenhouse has to be this much smaller. */
+const FEW_BEDS: Size = { width: 0.85 * BEDS.width, depth: 0.85 * BEDS.depth };
+/**
+ * By the number of free places, what a new building leaves room for, best first. Each entry names
+ * things that come alone or in pairs, and has to suit all of them.
+ */
+const LEAVING: readonly (readonly (readonly (readonly Size[])[])[])[] = [
+  [[]],
+  [[[HALL]], []],
+  [[[BEDS]], [[FEW_BEDS]], [[HALL]], []],
+  [[[BEDS], [FEW_BEDS, HALL]], [[BEDS]], [[HALL]], []],
+];
+/** Where a raft is full, people build smaller. */
+const SHRINKS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
+
+/**
+ * A place for a building on its deck, and the scale at which it fits there. The rules count places
+ * and know no lengths, so a raft may get more than it holds.
+ */
+function roomFor(
+  { width, depth }: Size,
+  wish: Pick<Spot, 'right' | 'ahead' | 'turn'>,
+  others: readonly Spot[],
+  left: number,
+): readonly [Spot, number] {
+  // Room for what comes later is a wish. Room for the building itself is not.
+  for (const kept of LEAVING[left]!)
+    for (const shrunk of kept.length > 0 ? [1] : SHRINKS) {
+      const size = { width: width * shrunk, depth: depth * shrunk };
+      const spot = findSpotBeside(size, wish, others, kept);
+      if (spot) return [spot, shrunk];
+    }
+  const least = SHRINKS.at(-1)!;
+  return [findSpot({ width: width * least, depth: depth * least }, wish, others), least];
+}
+
 /** The ground that waits for a home on a raft, or null. */
 function keptOn(cell: number, corner: Steps): Kept | null {
   if (cell === cellAt(corner[0] + 1, corner[1])) return { slot: NEXT_HOME, spot: null };
@@ -190,6 +229,8 @@ export function planAtSea(
     structure: Structure,
     at: { x: number; z: number; heading: number },
     y: number,
+    /** Below 1 where it has to be built a little smaller. */
+    shrunk: number,
   ) => Placement[],
   level: (x: number, z: number) => number,
   /** Width and depth of a structure on its deck, in meters. */
@@ -236,7 +277,6 @@ export function planAtSea(
       (a, b) =>
         a.builtDay - b.builtDay ||
         Number(isTall(b)) - Number(isTall(a)) ||
-        slotsOf(b.kind) - slotsOf(a.kind) ||
         areaOf(b) - areaOf(a) ||
         a.id - b.id,
     );
@@ -252,6 +292,8 @@ export function planAtSea(
   // The bench stands there from the first day on.
   for (const { id, cell } of rafts.values())
     if (cell === cellAt(...corner)) stands.set(id, [{ spot: { ...BENCH }, until: Infinity }]);
+  /** Rafts on which more than homes stand. */
+  const works = new Set<number>();
   const homes = structures.filter(({ kind }) => kind === 'house');
   const [usual] = homes.map(roomOf);
   for (const structure of inOrder) {
@@ -299,7 +341,11 @@ export function planAtSea(
     // Nothing else comes too close to the ground that waits for a home.
     if (kept?.spot && !takesKept && isEmpty(kept.slot) && usual) others.push(kept.spot(usual));
     const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
-    const spot = exact ?? findSpot(roomOf(structure), wish, others);
+    const left = until.filter((day) => day <= structure.builtDay).length;
+    const [spot, shrunk] = exact
+      ? [exact, 1]
+      : roomFor(roomOf(structure), wish, others, isHome && !works.has(raft.id) ? 0 : left);
+    if (!isHome) works.add(raft.id);
     there.push({ spot, until: structure.clearedDay ?? Infinity });
     const at = turned(front, spot.right, spot.ahead);
     placements.push(
@@ -307,6 +353,7 @@ export function planAtSea(
         structure,
         { x: raft.x + at.x, z: raft.z + at.z, heading: front + spot.turn },
         level(raft.x, raft.z) + DECK_HEIGHT,
+        shrunk,
       ),
     );
   }

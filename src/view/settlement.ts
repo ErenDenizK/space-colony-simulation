@@ -983,11 +983,14 @@ const TOWER_FOOT = 7;
 /** Tunnels of beds are cut a little shorter at sea, so that two greenhouses fit on one deck. */
 const scaleOnDeck = (kind: ObjectKind): number => (kind === 'greenhouse' ? 0.94 : 1);
 
-/** Room that a structure takes on the deck of a raft, in meters. */
-export function roomOnDeck(kind: ObjectKind, version: number): { width: number; depth: number } {
-  if (kind === 'wind-turbine') return { width: TOWER_FOOT, depth: TOWER_FOOT };
+/** Room that a structure takes on the deck of a raft, in meters. Where it is crowded, `scale` is less. */
+export function roomOnDeck(
+  kind: ObjectKind,
+  version: number,
+  scale = scaleOnDeck(kind),
+): { width: number; depth: number } {
+  if (kind === 'wind-turbine') return { width: TOWER_FOOT * scale, depth: TOWER_FOOT * scale };
   const { width, depth } = footprint(kind, version);
-  const scale = scaleOnDeck(kind);
   return { width: width * scale, depth: depth * scale };
 }
 
@@ -1003,14 +1006,14 @@ function planOnRafts(
   const { placements, fleet, stands } = planAtSea(
     structures,
     front,
-    (structure, at, y) =>
+    (structure, at, y, shrunk) =>
       unitsOf(
         structure,
         versionOf(structure, homes),
         at,
         () => y,
         Infinity,
-        scaleOnDeck(structure.kind),
+        scaleOnDeck(structure.kind) * shrunk,
       ),
     level,
     (structure) => roomOnDeck(structure.kind, versionOf(structure, homes)),

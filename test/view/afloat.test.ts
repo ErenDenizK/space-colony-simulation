@@ -62,30 +62,11 @@ function buildings({ structures }: ColonyState, placements: readonly Placement[]
         x: mean(({ x }) => x),
         z: mean(({ z }) => z),
         heading: parts[0]!.heading,
-        ...roomOnDeck(structure.kind, parts[0]!.variant),
+        ...roomOnDeck(structure.kind, parts[0]!.variant, parts[0]!.scale),
       },
     ];
   });
 }
-
-/**
- * Rafts on which more works stand than fit. The first ship puts both workshops, the foundry, and the
- * clinic on one raft, and two of them are longer than the raft is wide.
- */
-const overfull = (all: ReturnType<typeof buildings>): ReadonlySet<number | null> =>
-  new Set(
-    all
-      .map(({ structure: { raft } }) => raft)
-      .filter((raft) => {
-        const works = all.filter((one) => one.structure.raft === raft && one.width > 22);
-        return works.filter(({ structure: { kind } }) => kind !== 'greenhouse').length > 3;
-      }),
-  );
-
-const roomy = (all: ReturnType<typeof buildings>): ReturnType<typeof buildings> => {
-  const full = overfull(all);
-  return all.filter(({ structure }) => !full.has(structure.raft));
-};
 
 /** Whether two things ever stand on one raft at the same time. */
 const meet = (a: Structure, b: Structure): boolean =>
@@ -114,7 +95,7 @@ describe('a town at sea', () => {
 
   it('lets no building reach over the edge of its raft', () => {
     for (const { state, plan } of towns)
-      for (const b of roomy(buildings(state, plan.placements))) {
+      for (const b of buildings(state, plan.placements)) {
         const [s, c] = [Math.sin(b.heading), Math.cos(b.heading)];
         for (const [u, v] of [
           [-1, -1],
@@ -132,7 +113,7 @@ describe('a town at sea', () => {
 
   it('lets no building stand in another one', () => {
     for (const { state, plan } of towns) {
-      const all = roomy(buildings(state, plan.placements));
+      const all = buildings(state, plan.placements);
       for (const a of all) {
         const others = all.filter((b) => b !== a && meet(a.structure, b.structure));
         const [s, c] = [Math.sin(a.heading), Math.cos(a.heading)];
@@ -257,7 +238,7 @@ describe('a town at sea', () => {
 
   it('leads everybody over decks and bridges, and around walls', () => {
     for (const { state, plan } of towns) {
-      const walls = roomy(buildings(state, plan.placements));
+      const walls = buildings(state, plan.placements);
       let [steps, wet, low, within] = [0, 0, 0, 0];
       for (const { placement, points } of plan.paths) {
         const own = plan.placements[placement]!.structure;
