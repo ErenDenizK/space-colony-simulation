@@ -134,7 +134,7 @@ export const LOVED: readonly LovedFrame[] = [
     name: 'night-round-window',
   },
   // He saw a home that came folded in a ship. Another kind of home stands in its place today.
-  chosen('neral-window-night', { like: 'house-', nth: -1 }),
+  chosen('neral-window-night', { kind: 'house', like: 'house-', nth: -1 }),
   chosen('trappist-1e-town-dusk'),
   { name: 'volcano-morning', load: MAREN, shot: { year: 30, clock: 0.27, rest: true } },
   { name: 'volcano-noon', load: MAREN, shot: { year: 30, clock: 0.5, rest: true } },
