@@ -12,7 +12,8 @@
  * - `dock.ts`, lower middle: before a landing the worlds and the landing, later three tools.
  *   Without it a visitor only watches. Every mode says here what it is and how to leave it.
  * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
- *   the system. The way home went into the sign of the town.
+ *   the system. The way home went into the sign of the town. A needle joins it once somebody has
+ *   turned the eye, and `first-steps.ts` tells a first visitor that the eye is theirs.
  * - `news.ts`, upper right: what has just happened. Without it a death would be a smaller number
  *   and nothing else. Once it is read, only the sign of the story is left.
  *

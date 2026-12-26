@@ -10,7 +10,7 @@
   padding-top: 29px;
 }
 
-.scales .north {
+.scales .key.north {
   position: absolute;
   bottom: 100%;
   left: 0;

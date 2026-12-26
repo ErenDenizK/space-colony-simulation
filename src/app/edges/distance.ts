@@ -17,7 +17,7 @@ import { cardOf, type Thing } from '../play/things.ts';
 import type { OfferName, Visit } from '../visit.ts';
 import { FirstSteps } from './first-steps.ts';
 import { key, mark, originOf, say, show } from './parts.ts';
-import { BAR, EDGE, GAP, type Room } from './room.ts';
+import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
 
 /** From far away to close by, as from above to below. */
 const ORDER = [...SCALES].reverse();
@@ -141,7 +141,9 @@ export class Distance {
 
   /** Beside a key of the column. The column stands still, so nothing has to be measured. */
   private beside(scale: Scale): Place {
-    const fromBelow = EDGE + 1 + STEP * (SCALES.indexOf(scale) + 0.5);
+    // In a narrow window, the line of years takes the lowest row.
+    const row = Math.max(SCALES.indexOf(scale), isNarrow() ? 1 : 0);
+    const fromBelow = EDGE + 1 + STEP * (row + 0.5);
     return {
       left: innerWidth - EDGE - BAR - GAP,
       top: innerHeight - fromBelow,
@@ -260,7 +262,9 @@ export class Distance {
       this.turnOn(heading, seconds);
       // On a flight, nobody has turned the eye by hand.
       if (this.untouched === null || this.play.eye.isTravelling) this.untouched = heading;
-      const isNorth = Math.abs(signed(heading)) < NORTH;
+      // Whoever turns all the way around only passes the north.
+      const { isAtRest } = this.visit.view.camera;
+      const isNorth = isAtRest && Math.abs(signed(heading)) < NORTH;
       if (isNorth) [this.isTurned, this.untouched] = [false, heading];
       else if (Math.abs(signed(heading - this.untouched)) > TURNED) this.isTurned = true;
       const at = `${-Math.round(heading * 2) / 2}deg`;
@@ -299,9 +303,10 @@ export class Distance {
       const goesDown = place > upper.goal;
       upper.aim(place, goesDown ? BEHIND : AHEAD);
       lower.aim(place + STEP, goesDown ? AHEAD : BEHIND);
-    }
-    const moved = [upper, lower].map((spring) => spring.advance(seconds, 0.05)).includes(true);
-    if (!moved) return;
+    } else if (upper.rests && lower.rests) return;
+    for (const spring of [upper, lower])
+      if (this.visit.view.calm) spring.jump(spring.goal);
+      else spring.advance(seconds, 0.05);
     light.style.transform = `translateY(${upper.value.toFixed(1)}px)`;
     light.style.height = `${Math.max(8, lower.value - upper.value).toFixed(1)}px`;
   }

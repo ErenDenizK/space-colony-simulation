@@ -92,12 +92,9 @@ export class Pane {
     if (old) {
       this.watch.unobserve(old);
       old.inert = true;
-      const fade = new Fade(old, true);
-      fade.go(() => {
-        old.remove();
-        this.leaving.delete(old);
-      });
-      this.leaving.set(old, fade);
+      // With less motion the glass has its new size at once, which may be too small for old words.
+      if (this.calm) old.remove();
+      else this.leaving.set(old, this.fadeOut(old));
     }
     // What was on its way out can be called back.
     this.leaving.delete(content);
@@ -112,6 +109,15 @@ export class Pane {
     this.watch.observe(content, { box: 'border-box' });
     this.measure();
     this.drawWords();
+  }
+
+  private fadeOut(old: HTMLElement): Fade {
+    const fade = new Fade(old, true);
+    fade.go(() => {
+      old.remove();
+      this.leaving.delete(old);
+    });
+    return fade;
   }
 
   /**
@@ -169,15 +175,16 @@ export class Pane {
     if (!this.isOpen) return;
     this.origin = origin;
     this.isOpen = false;
-    this.grows = true;
     this.node.inert = true;
     this.node.classList.remove('open');
+    this.shown.aim(0, HIDING);
+    if (this.calm) return;
+    this.grows = true;
     const { x, y, width = 0, height = 0 } = origin;
     this.x.aim(x, CLOSING);
     this.y.aim(y, CLOSING);
     this.width.aim(width, CLOSING);
     this.height.aim(height, CLOSING);
-    this.shown.aim(0, HIDING);
   }
 
   /** Makes room for another pane, so that two of them never darken the same land for long. */
@@ -248,6 +255,8 @@ export class Pane {
     this.height.aim(this.size.height, feel);
     if (!this.calm) return;
     for (const spring of [this.x, this.y, this.width, this.height]) spring.jump(spring.goal);
+    // Springs that rest draw nothing by themselves.
+    this.draw();
   }
 
   /** Lets time pass. Returns whether it still moves, so that the picture behind it is drawn. */
@@ -281,7 +290,8 @@ export class Pane {
       : 1;
     const { style } = content;
     style.opacity = (fits * smoothstep(0.3, 1, arrived.value)).toFixed(3);
-    style.transform = arrived.rests ? '' : `translateY(${((1 - arrived.value) * 4).toFixed(1)}px)`;
+    style.transform =
+      arrived.rests || this.calm ? '' : `translateY(${((1 - arrived.value) * 4).toFixed(1)}px)`;
   }
 
   private draw(): void {
