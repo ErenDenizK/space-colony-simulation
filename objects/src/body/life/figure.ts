@@ -35,7 +35,7 @@ export const signOf = (side: Side): 1 | -1 => (side === 'L' ? 1 : -1);
 
 export type Doing = 'watering' | 'working' | 'cup' | 'book' | 'talking' | 'cold';
 
-/** Lengths in meters, as in `buildings/resident/body.ts`. */
+/** Lengths in meters, as in `src/objects/resident/body.ts`. */
 export interface Sizes {
   hipHalf: number;
   waistUp: number;
@@ -171,6 +171,17 @@ export interface LifePose {
   /** Turn and size of a loose part of the thing: a page, leaves, the ears of a rabbit. */
   partTurn: Turn;
   partSize: number;
+  /** Set for whoever neither stands nor sits on a seat. */
+  free?: FreePose;
+}
+
+/** What a pose needs besides once no floor and no seat holds the body the usual way up. */
+export interface FreePose {
+  /** Where the space of the pose lies in the space of the figure. */
+  root: Frame;
+  /** Which way each knee points, and the turn of each foot, in the space of the pose. */
+  knees: Record<Side, V3>;
+  soles: Record<Side, Turn>;
 }
 
 /** The sculpted pose. */
@@ -316,12 +327,16 @@ export const shoulderOf = (
     -0.006 + round,
   ]);
 
+const kneeWay = ({ legs }: LifeFigure, { free }: LifePose, side: Side): V3 =>
+  free?.knees[side] ?? legs[side].pole;
+
 /** Hip and knee of a leg whose foot is where the pose says. */
 export function legOf(figure: LifeFigure, pose: LifePose, side: Side): { hip: V3; knee: V3 } {
-  const { sizes, legs } = figure;
+  const { sizes } = figure;
   const pelvis = { p: pose.pelvis, q: turnOf(...pose.pelvisTurn) };
   const hip = outOf(pelvis, [signOf(side) * sizes.hipHalf, 0, 0]);
-  return { hip, knee: bend(hip, pose.ankles[side], sizes.thigh, sizes.shin, legs[side].pole) };
+  const pole = kneeWay(figure, pose, side);
+  return { hip, knee: bend(hip, pose.ankles[side], sizes.thigh, sizes.shin, pole) };
 }
 
 /** The axis of the hinge in the middle of a limb. Both of its bones share it, so none can twist. */
@@ -440,14 +455,14 @@ function solveLife(figure: LifeFigure, pose: LifePose, rest?: Skeleton): Skeleto
 
     const ankle = pose.ankles[side];
     const { hip, knee } = legOf(figure, pose, side);
-    const axis = hingeOf(hip, ankle, figure.legs[side].pole);
+    const axis = hingeOf(hip, ankle, kneeWay(figure, pose, side));
     skeleton[`thigh${side}`] = { p: hip, q: along(hip, knee, axis) };
     skeleton[`shin${side}`] = { p: knee, q: along(knee, ankle, axis) };
     const [yaw, pitch, bent] = pose.feet[side];
     // The foot ends the leg, also when the leg is too short for its place.
     const calf = sub(ankle, knee);
     const foot = add(knee, scale(calf, sizes.shin / (length(calf) || 1)));
-    const frame = { p: foot, q: turnOf(-pitch, yaw, 0) };
+    const frame = { p: foot, q: pose.free?.soles[side] ?? turnOf(-pitch, yaw, 0) };
     skeleton[`foot${side}`] = frame;
     skeleton[`toes${side}`] = within(frame, { p: ballOf(sizes), q: turnOf(-bent, 0, 0) });
   }
@@ -466,6 +481,9 @@ function solveLife(figure: LifeFigure, pose: LifePose, rest?: Skeleton): Skeleto
     const joint = within(skeleton.thing, { p: scale(at, first?.size ?? 1), q: turn });
     skeleton.part = { p: joint.p, q: after(joint.q, pose.partTurn) };
   }
+  if (pose.free)
+    for (const name of BONES)
+      if (name !== 'floor') skeleton[name] = within(pose.free.root, skeleton[name]);
   return skeleton;
 }
 

@@ -19,6 +19,8 @@ export interface Bond {
   on: Side;
   /** How far apart the two shoulders are, in meters, when both keep still. */
   gap: number;
+  /** Set for an arm around a child that sleeps there. It stays. */
+  nest?: boolean;
 }
 
 export interface Touch {
@@ -50,6 +52,8 @@ export function bondsIn(present: readonly Present[]): Bond[] {
   present.forEach((one, giver) =>
     present.forEach((other, receiver) => {
       if (giver === receiver) return;
+      // Those who watch, sleep, or avoid each other have their own reasons to touch, or none.
+      if (one.lodger.act || other.lodger.act) return;
       const { figure, scale, heading } = one.lodger;
       // Both arms around a rabbit leave none for anybody else.
       const hands = figure.build === 'small child' ? [] : FREE[figure.doing];
@@ -80,6 +84,21 @@ export function bondsIn(present: readonly Present[]): Bond[] {
   return bonds;
 }
 
+/** The arm around a child that has fallen asleep against somebody, or null. */
+function nestIn(present: readonly Present[]): Touch | null {
+  for (const [receiver, { lodger }] of present.entries()) {
+    const { act } = lodger;
+    if (act?.kind !== 'nestled') continue;
+    const { figure, ...one } = present[act.against]!.lodger;
+    const near: Side = seenBy({ figure, ...one }, lodger.at)[0] > 0 ? 'L' : 'R';
+    // Whoever has that hand full lets the child lean, and that is all.
+    if (one.act || !FREE[figure.doing].includes(near)) continue;
+    const on: Side = seenBy(lodger, one.at)[0] > 0 ? 'R' : 'L';
+    return { bond: { giver: act.against, receiver, side: near, on, gap: 0, nest: true }, share: 1 };
+  }
+  return null;
+}
+
 /** What it takes to reach for somebody: the worse the times, the less. */
 const needOf = ({ temper }: Present): number =>
   clamp(0.6 * temper.sink + 0.5 * temper.low + 0.4 * temper.chill, 0, 1);
@@ -90,6 +109,8 @@ export function touchAt(
   bonds: readonly Bond[],
   time: number,
 ): Touch | null {
+  const nest = nestIn(present);
+  if (nest) return nest;
   if (bonds.length === 0) return null;
   const slot = slotAt(time, 13, room.seed ^ 0x7c1);
   const bond = bonds[Math.floor(chance(room.seed ^ 0x7c2, slot.index) * bonds.length)]!;
@@ -112,6 +133,8 @@ export function leanTogether(
   draft: Draft,
 ): void {
   if (who !== bond.giver && who !== bond.receiver) return;
+  // A child that sleeps leans by itself.
+  if (bond.nest && who === bond.receiver) return;
   const { lodger } = company.present[who]!;
   const other = company.present[who === bond.giver ? bond.receiver : bond.giver]!.lodger;
   const [x, , z] = seenBy(lodger, other.at);
@@ -124,7 +147,7 @@ export function leanTogether(
     head = 0.34;
     draft.lids += 0.25 * share;
     draft.free *= 1 - 0.55 * share;
-  } else if (who === bond.giver) {
+  } else if (who === bond.giver && !bond.nest) {
     draft.chestTurn[1] += 0.14 * Math.atan2(x, Math.max(0.1, z)) * share;
     draft.chestTurn[0] += 0.14 * Math.max(0, z) * share;
   }
@@ -168,12 +191,15 @@ export function handOnShoulder(
       add(way, [0, -0.28, 0]),
       add([0, 1, 0], [way[0] * 0.3, 0, way[2] * 0.3]),
     ),
-    // The closer the shoulder, the higher the elbow, for a wrist only bends so far.
-    pole: mix3(
-      [signOf(side), -0.15, -0.3],
-      [signOf(side) * 0.5, -0.9, -0.35],
-      ease((reach - 0.16) / 0.2),
-    ),
+    // The closer the shoulder, the higher the elbow, for a wrist only bends so far. Around somebody
+    // the arm goes behind their back.
+    pole: bond.nest
+      ? [signOf(side) * 0.5, -0.3, -1]
+      : mix3(
+          [signOf(side), -0.15, -0.3],
+          [signOf(side) * 0.5, -0.9, -0.35],
+          ease((reach - 0.16) / 0.2),
+        ),
     fingers: 0.3,
   };
 }

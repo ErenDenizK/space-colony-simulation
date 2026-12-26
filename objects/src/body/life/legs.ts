@@ -203,12 +203,14 @@ function tiptoeAt({ temper, time, seed }: Moment): number {
 type Seating = Record<Side, Step>;
 
 /** One way to put the feet while sitting. `k` is the length of the legs next to a woman's. */
-function seatingIn({ temper, seed, figure }: Moment, index: number): Seating {
+function seatingIn(moment: Moment, index: number): Seating {
+  const { temper, seed, figure } = moment;
   const k = (figure.sizes.thigh + figure.sizes.shin) / 0.8;
   const roll = (question: number): number => chance(seed ^ (0x5a0 + question), index);
   const wide = 0.02 * temper.old + 0.02 * Math.min(1, temper.load) + 0.03 * temper.sink;
   const stiff = temper.old + 0.4 * Math.min(1, temper.load);
-  const kind = roll(1);
+  // Those who avoid each other keep their feet to themselves.
+  const kind = roll(1) * (moment.aloof ? 0.44 : 1);
   const [near, far]: [Side, Side] = roll(2) < 0.5 ? ['L', 'R'] : ['R', 'L'];
   const put = (side: Side, x: number, z: number, more: Partial<Step> = {}): Step =>
     stepOf({ at: [signOf(side) * (x + wide) * k, 0, z * k], ...more });
