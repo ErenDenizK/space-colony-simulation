@@ -191,6 +191,12 @@ export const lab = {
       this.shoot(shot);
     } while (meshesOnTheWay() > 0);
   },
+  /** Draws a picture as soon as all of its meshes are there, and gives null while some are not. */
+  async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
+    await allArrived();
+    const info = this.shoot(shot);
+    return meshesOnTheWay() > 0 ? null : info;
+  },
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);

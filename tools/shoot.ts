@@ -74,18 +74,16 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
   );
   console.log(JSON.stringify(loaded));
   for (const { name, ...shot } of job.shots) {
-    await page.evaluate(
-      (request) =>
-        (window as never as { lab: { prepare(r: unknown): unknown } }).lab.prepare(request),
-      shot,
-    );
-    // Shoot and read inside one task, so that the browser cannot clear the canvas in between.
-    const result = await page.evaluate((request) => {
-      const lab = (window as never as { lab: { shoot(r: unknown): Record<string, unknown> } }).lab;
-      const info = lab.shoot(request);
-      const url = document.querySelector('canvas')!.toDataURL('image/png');
-      return { info, url };
-    }, shot);
+    let result: { info: Record<string, unknown>; url: string } | null = null;
+    // The first tries ask for meshes. Drawing is slow without a graphics card, so the first picture
+    // that has all of them is the one that is kept.
+    while (!result)
+      result = await page.evaluate(async (request) => {
+        type Lab = { tryToShoot(r: unknown): Promise<Record<string, unknown> | null> };
+        const info = await (window as never as { lab: Lab }).lab.tryToShoot(request);
+        // Read in the same task, so that the browser cannot clear the canvas in between.
+        return info && { info, url: document.querySelector('canvas')!.toDataURL('image/png') };
+      }, shot);
     writeFileSync(`${folder}/${name}.png`, Buffer.from(result.url.split(',')[1]!, 'base64'));
     console.log(name, JSON.stringify(result.info));
     said[name] = result.info;
