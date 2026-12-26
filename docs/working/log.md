@@ -13,6 +13,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The flash of night in the film was an eclipse.** For three pictures in the middle of a morning, it was dark. It looked like a fault of the light, and it was the giant that covers the star over Maren every day for almost two hours. True in the world and wrong in the film, where a hundred mornings share one light. Ask what it is before you repair it: whoever watches live still gets the eclipse.
 - **Two families built on, and nobody wrote it down.** The film shows how one house gets a porch and another a new roof, better than any line of the log. But the log has no such line, because the view alone decides when a house grows. What is worth watching belongs into the record.
 
+- **An ant farm without ants.** The film was judged by its light and its houses, and five people were outside at noon in a town of a hundred. Nobody had counted. Whatever a scene is about, count it in the scene.
+- **A sum from memory was wrong.** The text of the pull request said that eight of nine lost pieces were back. Counted one by one, five were, and the others only stood on a list. Count from the list before a number goes out.
+
 ## 2026-12-26: One session gathers what six had made
 
 - **The other session had already solved it, and nobody had read that far.** The lead was about to build a closed wall that stands in for coils in the distance. The recipes of the 3D session had one, under the name `far`, and only the tool that bakes did not read it. Look into the newest state of a branch before you repair what an older one lacked.
