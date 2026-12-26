@@ -48,6 +48,18 @@ function firstLine(summary: string): string {
   return first.length < 20 ? `${first} ${second}` : first;
 }
 
+/** Words in lines of equal length leave room beside them, which their glass should not cover. */
+function fitWords(told: HTMLElement): void {
+  const { paddingLeft, paddingRight } = getComputedStyle(told);
+  const widths = [...told.children].map((one) => {
+    const range = document.createRange();
+    range.selectNodeContents(one);
+    return range.getBoundingClientRect().width;
+  });
+  const room = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
+  told.style.width = `${Math.ceil(Math.max(...widths) + room) + 1}px`;
+}
+
 /** One place in the row: a world, or the sign for all that nobody has seen. */
 interface Place {
   readonly key: HTMLButtonElement;
@@ -224,9 +236,15 @@ export class WorldRow {
     const { name, line } = planet
       ? { name: planet.name, line: firstLine(planet.summary) }
       : UNKNOWN;
-    words.fill(
-      make('div', { class: 'told' }, make('b', { text: name }), make('p', { text: line })),
+    const told = make(
+      'div',
+      { class: 'told' },
+      make('b', { text: name }),
+      make('p', { text: line }),
     );
+    words.fill(told);
+    fitWords(told);
+    words.measure();
     const { left, top, width } = place.key.getBoundingClientRect();
     const at = {
       left: left + width / 2,

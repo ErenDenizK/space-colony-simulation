@@ -36,8 +36,7 @@
   overflow: visible;
 }
 
-.rising {
-  position: relative;
+.choosing > .pane-content {
   z-index: 2;
 }
 
