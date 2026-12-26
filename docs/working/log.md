@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: A window that stays open
+
+- **Nobody builds the town.** The first film of two days in the colony showed the same houses from beginning to end. A count of the days on which they were built gave the reason: 47 of 57 stand on the day of the landing. For months, everybody had looked at decades and never at the first week. Ask of each new way to watch what it will find in the numbers, before it is drawn.
+- **One pixel said how high the whole beach was.** For a free eye, the air took the height of whatever a pixel sees for the height of all the ground before it. Toward a mountain, that put the whole way below the ground, and a flat lilac wall of mist stood in the bay. The film never looks at mountains from above, so no picture had shown it.
+- **A page that opens close to the houses shows what the way down hides.** The eye usually waits high in the air until the card has made its programs. The small window begins at the town, and for some moments its lamps shone on an empty beach.
+
 ## 2026-12-26: One session gathers what six had made
 
 - **The other session had already solved it, and nobody had read that far.** The lead was about to build a closed wall that stands in for coils in the distance. The recipes of the 3D session had one, under the name `far`, and only the tool that bakes did not read it. Look into the newest state of a branch before you repair what an older one lacked.

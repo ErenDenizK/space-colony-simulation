@@ -36,6 +36,7 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 | The same | `npm run measure -- --pages --only mars-from-the-hill` | The land from pages had a fixed price of 10 ms. Four of them, a search in the processor, are gone. If the rest is still there, set `pages: 768` to 256 in `src/view/stage.ts` and measure again: then memory is the reason |
 | The same | `npm run measure -- --change` | The wait and the stutter when another world is chosen. This has never run anywhere |
 | The same | `npm run measure -- --only hill --passes` | Which pass of the picture costs what |
+| The newest | `?ui=window` in a small window beside other work for an hour. Then point at it and press the key | Whether the fan starts, what the activity monitor says about the browser, and whether the eye drifts to it by itself |
 | The same | `?ui=edges`, `?ui=island`, `?ui=near`, with a mouse and with a trackpad | The three layouts of the new interface. Eren chooses |
 
 
@@ -100,8 +101,8 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 In this order. Each step is small, somebody looks at the result, and only then the next one grows.
 
 1. **Gather what the sessions made.** The objects are merged, and [kept work](kept-work.md) lists the branches that are not. The table below says what is built and still out of reach.
-2. **The quiet colony in a small window**, scene 1: one week in an hour on Maren, no words, one place to stand, and the last two days as a film. The rules stay as they are.
-3. **Days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. See decision 0063 for what a trial has shown.
+2. **The quiet colony in a small window**, scene 1: one week in an hour on Maren, no words, one place to stand, and the last two days as a film. The rules stay as they are. Built as `?ui=window` ([decision 0064](../decisions/0064-a-small-window-beside-the-work.md)), and waiting for a real computer and for Eren's verdict.
+3. **Days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. See decision 0063 for what a trial has shown. The founding belongs here too: today, 47 of the first 57 buildings on Maren stand on the day of the landing, so nobody ever sees a town begin.
 4. **The storm**, scene 3: one wind that everything answers to, with people who struggle against it.
 5. **The planet in its system**, scene 5: what its place causes, and moving the orbit before the colony is founded.
 
@@ -179,7 +180,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. The next free one is 0064.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. The next free one is 0065.
 
 ## For Eren
 
