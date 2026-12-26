@@ -129,6 +129,8 @@ export class Detail {
   /** Room for the reason. Nothing takes it back while years pass, so nothing moves with them. */
   private whyHeight = 0;
   private whyNeeds = 0;
+  /** Whether another reading has come whose reason does not stand here yet. */
+  private isTurning = false;
   private day = 0;
   private stillFor = 0;
   private things: readonly Thing[] = [];
@@ -167,7 +169,12 @@ export class Detail {
         if (thing) reach.choose(thing);
       },
     });
-    this.why = new OneLine(room, () => this.measure());
+    this.why = new OneLine(room, () => {
+      // The reason of another reading needs its own room, and not that of the one before it.
+      if (this.isTurning) this.whyHeight = 0;
+      this.isTurning = false;
+      this.measure();
+    });
     this.whyRoom = make('div', { class: 'why' }, this.why.node);
     this.node = make(
       'section',
@@ -213,6 +220,7 @@ export class Detail {
     if (isOther) {
       this.meant = null;
       this.whyHeight = 0;
+      this.isTurning = true;
       this.turn = 0;
       if (this.page) {
         this.page.node.classList.add('leaving');
