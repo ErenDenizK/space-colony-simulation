@@ -205,7 +205,7 @@ describe('the commands at a thing', () => {
     const wordsAt = (structure: number): string[] =>
       commandsAt({ kind: 'structure', structure }).map(({ words }) => words);
     expect(wordsAt(idOf('house'))).toEqual(['Tear open', 'Strike']);
-    expect(wordsAt(idOf('workshop'))).toEqual(expect.arrayContaining(['Break', 'Renew']));
+    expect(wordsAt(idOf('workshop'))).toEqual(['Break', 'Tear open', 'Strike']);
   });
 
   it('never tell somebody what to do', () => {

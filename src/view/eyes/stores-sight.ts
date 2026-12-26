@@ -317,7 +317,7 @@ export class StoresSight implements Sight {
         (i) => [places[i]!.depth, places[i]!.tone],
         [
           [loadOf(store), this.crate],
-          [traceOf(store), this.trace],
+          [traceOf(store, yards.ropes.length > 0), this.trace],
         ],
       );
       const ropes = yards.ropes.filter((rope) => rope.store === store);

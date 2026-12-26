@@ -75,12 +75,18 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 | `src/app/lab.ts` | `sight`, `opened`, and `free` |
 | `src/app/main.ts` | `bindGestures` and `view.camera.onChange` |
 
+## What a command changes
+
+Four worlds, year 20 to 100, with and without each command: `docs/working/commands-20.md`.
+
 ## The balance of all worlds
 
 Done under rules 18: [what the sweep found](balance-18.md), with ten rules to change, the largest effect first. For "Many runs" in `docs/plan.md`: "Under rules 18, 63% of the colonies on the known worlds live for a hundred years, from 90% on TRAPPIST-1e to 27% on the starless planet, and 39% on 40 drawn worlds."
 
 ## Half done
 
+- **The eyes were not judged to the end.** The heat eye had its strangers but no independent judge, and the last repairs of the stores and ground eyes (03:13 UTC) have only been compiled, tested and drawn, not shown to anyone.
+- **One test fails:** `test/view/craters.test.ts`, "count the same cells". It looks for `const float SIDES` in the shader, which is gone. It fails on `claude/clever-keller-fah63r` too, and nothing of the eyes touches it.
 - **No eye has a button on the page.** Whoever builds one should add a line of words: the ground eye shows the world as it was found, blue is ice, red is bare rock, and gray is dust. A stranger who saw the picture alone was not sure that anything had been revealed.
 - **The stores are dark and small from above.** At more than about 500 m the crates are patches of color. At sea they cannot be seen from the watch, and below decks in the air hardly at all.
 - **Masts.** The camera knows houses and envelopes, but no masts. At Venus, 12 m, heading 0, one hides a third of the picture.

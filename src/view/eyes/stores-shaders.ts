@@ -64,7 +64,7 @@ void main() {
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   float across = 1.0 - abs(dot(n, normalize(cameraPosition - vPosition)));
   float moon = 0.5 + 0.5 * dot(n, normalize(vec3(0.6, 0.55, -0.6)));
-  float form = 0.42 * moon * moon + 0.12 * uHome * max(n.y, 0.0) + 0.6 * across * across * across * (1.0 - abs(n.y));
+  float form = 0.27 * moon * moon + 0.1 * uHome * max(n.y, 0.0) + 0.45 * across * across * across * (1.0 - abs(n.y));
   outColor = vec4(0.0, form, 0.0, shows);
 }
 `
@@ -118,7 +118,7 @@ layout(location = 0) out vec4 outColor;
 const vec3 STRAW = vec3(0.74, 0.64, 0.45);
 const vec3 COPPER = vec3(0.58, 0.345, 0.255);
 const vec3 WATER = vec3(0.48, 0.75, 1.0);
-const vec3 HEMP = vec3(0.17, 0.21, 0.27);
+const vec3 HEMP = vec3(0.30, 0.36, 0.44);
 vec3 paint() {
   return vCrate.x < 0.5 ? STRAW : vCrate.x < 1.5 ? COPPER : vCrate.x < 2.5 ? WATER : HEMP;
 }
@@ -171,17 +171,21 @@ void main() {
     outColor = vec4(paint(), ${CRATE});
     return;
   }
-  if (vNormal.y < 0.5) discard;
+  if (vNormal.y < -0.5) discard;
   vec3 size = uHalf[int(vCrate.x + 0.5)];
   vec2 rim = size.xz - abs(vAt.xz);
   bool isRound = vCrate.x > 1.5;
   float edge = isRound ? size.x - length(vAt.xz) : min(rim.x, rim.y);
-  if (edge < 0.0) discard;
+  if (edge < 0.0 && vNormal.y > 0.5) discard;
   float pixel = max(length(fwidth(vAt.xz)) * 0.7, 1e-4);
   // An outline that is thinner than a pixel becomes a dull floor of the same color.
   float drawn = line(abs(edge - 0.07), 0.07, pixel);
   float cover = clamp(0.95 * drawn + 0.16 + 0.22 * smoothstep(0.1, 0.5, pixel), 0.0, 1.0);
-  vec3 color = paint() * vec3(0.62, 0.55, 0.52) * (0.85 + 0.3 * vCrate.z) * reaching(vCrate.y);
+  // So dark, straw would look like copper, and water like the ice around it.
+  vec3 worn = vCrate.x < 0.5 ? vec3(0.56, 0.60, 0.72) : vCrate.x < 1.5 ? vec3(0.66, 0.55, 0.50) : vec3(0.7);
+  vec3 color = paint() * worn * (0.85 + 0.3 * vCrate.z) * reaching(vCrate.y);
+  // Only the floors of nets are thick enough to be seen from the side.
+  if (vNormal.y < 0.5) cover = 1.0;
   outColor = vec4(color * cover, ${CRATE} * cover);
 }
 `;
@@ -352,7 +356,7 @@ void main() {
 
   // The surface stays as a thin film with its stones and tracks, and the night sky lies on it.
   float flatness = pow(clamp(1.0 + ray.y, 0.0, 1.0), 5.0);
-  vec3 ground = mix(ink, CLEAR + ink * 0.2 + MOON * 0.22 * flatness, clear);
+  vec3 ground = mix(ink, CLEAR + ink * 0.2 + MOON * 0.14 * flatness, clear);
   if (clear > 0.01) {
     ground += scatteredLight() * 0.55 * shows * clear * (1.0 - hides);
     if (uGives.x > 0.0) ground += ICE * uGives.x * iceBelow(at, ray) * clear * air * (1.0 - hides);

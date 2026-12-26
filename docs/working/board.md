@@ -91,7 +91,7 @@ Written on 26 December 2026 at 03:30 UTC, when everybody stopped. The most valua
 | 7 | **The new interface.** Eren opens `?ui=edges`, `?ui=island`, and `?ui=near` and chooses. Then the other two go, and the chosen one gets the hour of the day, the eclipse, the copied link, the shared colony, and a phone layout. [Handover](handover-interface.md) | A game instead of a page with a sheet | medium | Eren | 1 |
 | 8 | **Sound**: a button, then tune the levels after somebody has listened. [Decision 0038](../decisions/0038-sound-from-the-numbers.md) | Waves, wind, a town that hums, a window with music | small | 7, Eren's ears | 1 |
 | 9 | **Land far from the town.** Pages have to cover it. What they have to solve stands in [the handover of the eyes](handover-eyes.md) | A free eye that can go down anywhere on the planet | large | 4 | 1 |
-| 10 | **How rich the lives are.** Ten rules that the balance asks to change, largest first, and the table of what each command does. [Balance](balance-18.md) | Worlds that are neither safe nor hopeless: today, 43 % of the colonies live for a century on Titan, 27 % on the starless planet, and 39 % on worlds by lot | medium | New rules need a new version and new recorded runs | 1 |
+| 10 | **How rich the lives are.** Ten rules that the balance asks to change, largest first, and [the table of what each command does](commands-20.md): most single blows cannot be measured after eighty years, only the end of the ships, an outbreak, and a lost ship can. [Balance](balance-18.md) | Worlds that are neither safe nor hopeless: today, 43 % of the colonies live for a century on Titan, 27 % on the starless planet, and 39 % on worlds by lot | medium | New rules need a new version and new recorded runs | 1 |
 | 11 | **Building sites**: a staked plot, stacked parts, and scaffolds, with the 3D session's stages for each triangle | Houses that are built and do not only rise. Now the roof hangs in the openings like a curtain | medium | 1 | 1 |
 | 12 | **Sitting down, getting up, and walking to the bench at sea and in the air** | People no longer appear at the bench of a raft | small, and a motion from the 3D session | 1 | 1 |
 | 13 | **A storm that can be felt at the shore**, foam from close by, ice at cliffs, seas of methane. [List](remaining-shore.md) | A sea that is wild when it should be | medium | 4 | 1 |
@@ -111,6 +111,7 @@ Known faults that are small enough to mend in passing:
 - From orbit, the edge of the globe is a polygon on a world without air.
 - The lower half of a burned room is black.
 - The drum before the round back window of a grown house on a world of soil is full of soil.
+- `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 
 ## How sessions work together
