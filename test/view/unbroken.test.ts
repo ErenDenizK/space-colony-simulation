@@ -20,6 +20,9 @@ const KNOWN: readonly string[] = [
   'landing-ship',
 ];
 
+/** A century has thousands of moments. On a busy machine, the one on Mars takes over a minute. */
+const PATIENCE_MILLISECONDS = 240_000;
+
 /** Whoever came with the ship and lived there for the longest time. */
 function eldest({ people, clock }: ColonyState): number {
   const years = ({ arrivedDay, end }: Person): number => (end?.day ?? clock.day) - arrivedDay;
@@ -27,14 +30,18 @@ function eldest({ people, clock }: ColonyState): number {
 }
 
 describe('a life behind one window', () => {
-  it('passes without a break on mars', () => {
-    const planet = findPreset('mars');
-    const { state } = runColony(createExperiment(planet, 924, {}, 100));
-    const jumps = filmYears(planet, state, eldest(state));
-    const file = process.env['JUMPS'];
-    if (file) appendFileSync(file, `window\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
-    expect(worstOf(jumps, IN_ROOM)).toEqual([]);
-  });
+  it(
+    'passes without a break on mars',
+    () => {
+      const planet = findPreset('mars');
+      const { state } = runColony(createExperiment(planet, 924, {}, 100));
+      const jumps = filmYears(planet, state, eldest(state));
+      const file = process.env['JUMPS'];
+      if (file) appendFileSync(file, `window\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
+      expect(worstOf(jumps, IN_ROOM)).toEqual([]);
+    },
+    PATIENCE_MILLISECONDS,
+  );
 });
 
 describe('a century as it is told', () => {
@@ -43,13 +50,17 @@ describe('a century as it is told', () => {
     ['mars', 924],
     ['trappist-1e', 3],
     ['undine', 5],
-  ] as const)('passes without a break on %s', (id, seed) => {
-    const planet = findPreset(id);
-    const { state } = runColony(createExperiment(planet, seed, {}, 100));
-    const jumps = filmYears(planet, state);
-    const file = process.env['JUMPS'];
-    if (file) appendFileSync(file, `${id}\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
-    const unknown = jumps.filter(({ what }) => !KNOWN.includes(what));
-    expect(worstOf(unknown, LARGEST)).toEqual([]);
-  });
+  ] as const)(
+    'passes without a break on %s',
+    (id, seed) => {
+      const planet = findPreset(id);
+      const { state } = runColony(createExperiment(planet, seed, {}, 100));
+      const jumps = filmYears(planet, state);
+      const file = process.env['JUMPS'];
+      if (file) appendFileSync(file, `${id}\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
+      const unknown = jumps.filter(({ what }) => !KNOWN.includes(what));
+      expect(worstOf(unknown, LARGEST)).toEqual([]);
+    },
+    PATIENCE_MILLISECONDS,
+  );
 });
