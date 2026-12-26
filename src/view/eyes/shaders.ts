@@ -55,11 +55,11 @@ export const warmTerrainFragment = (): string =>
 ${WRITE}
 void main() {
   float watts = groundAtWork(vPosition.xz);
-  if (uVents > 0) {
-    // Molten rock gives off tens of thousands of watts.
-    float glows = molten(onPlanet(vPosition), length(cameraPosition - vPosition)).y;
-    watts = max(watts, 60000.0 * pow(glows, 4.0));
-  }
+#ifdef VENTS
+  // Molten rock gives off tens of thousands of watts.
+  float glows = molten(onPlanet(vPosition), length(cameraPosition - vPosition)).y;
+  watts = max(watts, 60000.0 * pow(glows, 4.0));
+#endif
   outColor = written(watts, GROUND_FORM, 1.0);
 }
 `,
