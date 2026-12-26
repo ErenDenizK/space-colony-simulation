@@ -559,7 +559,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     }
     vec3 sent = film * fresnel * mirrored;
     result = mix(result, result * 0.92, film) + sent;
-    imaged = skin.film * skin.film * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+    imaged = smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
   }
   return result;
 }
@@ -626,7 +626,11 @@ vec2 molten(vec3 planet, float away) {
       if (along < 0.0 || along > 1.1) continue;
       float reach = radius * mix(0.01, 0.034, along) * (0.8 + 0.5 * middle.b);
       float body = smoothstep(reach + foot, reach * 0.8, side) * smoothstep(1.06, 0.98, along + (side * side) / (reach * reach) * 0.05);
-      black = max(black, body);
+      // Older flows lie to both sides of the young one. Dust has made them pale, and their edge is ragged.
+      float ragged = reach * (1.35 + 2.2 * (middle.g - 0.5) + 1.2 * (small.b - 0.5));
+      float old = smoothstep(ragged + foot, ragged * 0.45, side) * smoothstep(1.1, 0.9, along);
+      float young = smoothstep(reach * 0.95, reach * 0.3, side + reach * 0.9 * (small.a - 0.5)) * body;
+      black = max(black, max(old * (0.22 + 0.4 * small.g), young));
       // The middle still runs. Its skin breaks where the slope is steep, and at the front.
       float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
       float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);

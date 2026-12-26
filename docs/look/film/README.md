@@ -30,3 +30,23 @@ A corner of the quiet window at 2160 x 1350, enlarged four times. Left: 64 small
 moment. Middle: pictures with a quarter of the pixels, twelve a second, as they added up before.
 Right: as they add up now. People are followed along their way, and thin things keep what has been
 gathered. A faint trace behind people and light beads on the thinnest posts are left.
+
+## Four repairs
+
+In each picture, before is on the left and after on the right.
+
+![Puddles by night and at dusk](puddles.jpg)
+
+Puddles mirror the mountain and no longer the sky behind it.
+
+![A cloud at noon and in the afternoon](cloud.jpg)
+
+A cloud near the horizon has lumps, a lit side, and a torn rim.
+
+![Lava at noon and in the afternoon](lava-by-day.jpg)
+
+By day, old and dusty flows lie on both sides of the young lava.
+
+![The quiet window at dawn, noon, and night](frame.jpg)
+
+The window looks down the oldest street of the town, where nothing is ever built.
