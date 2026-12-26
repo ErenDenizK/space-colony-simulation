@@ -332,12 +332,8 @@
     inset: -9px;
   }
 
-  .about .key.small {
+  .about .back {
     position: relative;
-  }
-
-  .about .let-go {
-    position: absolute;
   }
 
   .name,

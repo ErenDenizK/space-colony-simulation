@@ -81,7 +81,7 @@ export class ThingLine {
 }
 
 /** Gaps that can be seen, and none so close to the next one or to an end that a crumb is left. */
-function joined(gaps: readonly Span[], [begin, end]: Span): Span[] {
+export function joined(gaps: readonly Span[], [begin, end]: Span): Span[] {
   const all: Span[] = [];
   const wide = gaps.map(([from, to]): Span => {
     const more = Math.max(0, LEAST - (to - from)) / 2;
@@ -98,7 +98,7 @@ function joined(gaps: readonly Span[], [begin, end]: Span): Span[] {
 }
 
 /** What is left of a line between its gaps. */
-function between(gaps: readonly Span[], [begin, end]: Span): Span[] {
+export function between(gaps: readonly Span[], [begin, end]: Span): Span[] {
   const pieces: Span[] = [];
   let x = begin;
   for (const [from, to] of gaps) {

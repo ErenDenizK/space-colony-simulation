@@ -57,7 +57,7 @@ export function cameOf(state: ColonyState, { intervention }: Question, day: numb
     if (waiting > 0) return `Now ${countOf(waiting, 'machine waits', 'machines wait')} for parts.`;
   }
   if (!own) return '';
-  const last = followersOf(own, since).findLast(({ weight }) => weight > 0);
+  const last = followersOf(own, since).findLast((one) => one.day > from && one.weight > 0);
   if (last) return last.text.split(/(?<=\.) /)[0]!;
   return TOLD.has(kind) ? '' : firstWords(own);
 }

@@ -20,7 +20,7 @@ export interface Box {
 export const isInWindow = ({ left, top, right, bottom }: Box, spare = 0): boolean =>
   right > spare && left < innerWidth - spare && bottom > spare && top < innerHeight - spare;
 
-/** Smallest size of a box, so that somebody far away can still be seen in it, in pixels. */
+/** Smallest size of a box, so that what is far away can still be seen in it, in pixels. */
 const LEAST = 14;
 const UP = new Vector3(0, 1, 0);
 /** A building hardly ever fills the box around it from side to side. */
@@ -105,6 +105,15 @@ export class Outline {
         }
     if (left === Infinity) return null;
     const empty = ((right - left) * (1 - FILLED)) / 2;
-    return { left: left + empty, top, right: right - empty, bottom };
+    // From space, a building is smaller than the corners around it.
+    const [wide, high] = [right - left - 2 * empty, bottom - top].map(
+      (size) => Math.max(0, LEAST - size) / 2,
+    ) as [number, number];
+    return {
+      left: left + empty - wide,
+      top: top - high,
+      right: right - empty + wide,
+      bottom: bottom + high,
+    };
   }
 }

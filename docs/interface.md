@@ -52,11 +52,14 @@ Each piece has one line here that says why it is there, what would be lost witho
 
 ## The card beside a thing
 
+- **One piece of glass, one name.** What the mouse rests on says its name beside itself. A click lets that same name grow into the card, and closing folds the card back into it. While the thing is out of the picture, the name is left at the edge with an arrow.
 - **From above to below:** the name and the verdict, one sentence, the small past of the thing as a line, everybody who belongs to it, and what can be done. What is empty is left out, and nothing stands there twice.
-- **The line of the past** has a point where something came and a gap where something broke or somebody was lost. It is the same line for a machine, a person, and the sky.
-- **Every name leads on,** inside the same card, with one key back.
+- **The line of the past** has a point where something came and a gap where something broke or somebody was lost. It is thinner than the line of years and has no end to pull at. Where nothing has happened, there is no line.
+- **One kind of tie on each line,** the closest three first, and the others behind one word.
+- **Every name leads on,** inside the same card, with one key back. The touched name travels to the place of the title. What stays the same does not blink (`edges/turning.ts`).
+- **No word is seen half.** It comes once the glass reaches around it, and it is gone before the glass shrinks.
 - **What nobody can make good has to be held.** The key fills for 0.8 seconds. A light deed is a click. Nothing asks "Are you sure?".
-- **What was done stands at its thing** for three years, with "See it without" and "Take it back". Once the card is closed, both stand beside the tools.
+- **What was done stands at its thing** for three years, with what came of it so far (`play/came-of.ts`), "If you had not", and "Take it back". Once the card is closed, both keys stand beside the tools.
 
 Holding a key to see the consequence in advance was considered and left out. Another future takes seconds to work out, and the comparison shows it better, on the whole picture and for as long as somebody likes.
 
@@ -73,6 +76,7 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `play/things.ts` | What there is to say about a thing |
 | `play/close-by.ts` | Who and what belongs to a person or a house |
 | `play/past-of.ts` | The small past of one thing |
+| `play/came-of.ts` | What came of a deed up to a day, out of the record |
 | `play/commands.ts` | What can be done to a thing. The one place where the commands of the core are plugged in |
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
 | `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. The readings of each field, their alarms, and their reasons are in `play/measuring/` |
