@@ -55,7 +55,7 @@ import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
-import { SHADOW_HALVES, ShadowAreas } from './shadow-areas.ts';
+import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
@@ -1085,25 +1085,10 @@ export class Town {
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
     const size = this.tools.shadowSize;
-    const { center, half, isHeld } = this.areas.all[i]!;
+    const area = this.areas.all[i]!;
+    const { half } = area;
     const texel = (2 * half) / size;
-    const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
-    const back = Math.min(half * 3 + relief, half * 3 + 2600);
-    camera.position.copy(center).addScaledVector(this.star, back);
-    camera.up.set(0, Math.abs(this.star.y) > 0.95 ? 0 : 1, Math.abs(this.star.y) > 0.95 ? 1 : 0);
-    camera.lookAt(center);
-    if (isHeld) {
-      // Wherever a map lies, its texels meet the ground at the same places. Else edges would crawl.
-      camera.updateMatrixWorld();
-      const [right, up] = [new Vector3(), new Vector3()];
-      camera.matrixWorld.extractBasis(right, up, new Vector3());
-      for (const axis of [right, up])
-        camera.position.addScaledVector(axis, -(center.dot(axis) % texel));
-    }
-    camera.near = 0;
-    camera.far = back * 2;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    const camera = starCamera(area, this.star, relief, texel);
     this.own.uShadowMatrix[i]!.copy(bias)
       .multiply(camera.projectionMatrix)
       .multiply(camera.matrixWorldInverse);
