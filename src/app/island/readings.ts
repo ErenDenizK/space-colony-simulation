@@ -7,7 +7,7 @@ import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { make, spoken, svg } from '../dom.ts';
 import { yearOf } from '../entries.ts';
 import { givesWay } from '../frost/press.ts';
-import type { Field, Measure, MeasureName } from '../play/measures.ts';
+import { FIELDS, type Field, type Measure, type MeasureName } from '../play/measures.ts';
 import { key, naming } from './keys.ts';
 import { expand, hold, mark, say } from './write.ts';
 
@@ -196,12 +196,14 @@ const SPARK = { width: 38, height: 18 };
 export const BOARD = 452;
 
 /** What the rows of the board are called, in the order in which they stand there. */
-const FIELDS: readonly (readonly [Field, string])[] = [
-  ['town', 'Town'],
-  ['stores', 'Stores'],
-  ['works', 'Works'],
-  ['sky', 'Sky'],
+const HEADINGS: readonly (readonly [Field, string])[] = [
+  ['people', 'Life'],
+  ['needs', 'Needs'],
+  ['machines', 'Machines'],
+  ['outside', 'World'],
 ];
+const isAbout = (field: Field, { name }: Measure): boolean =>
+  (FIELDS[field] as readonly MeasureName[]).includes(name);
 
 interface Cell {
   readonly reading: Reading;
@@ -219,7 +221,7 @@ export class Board {
 
   constructor(open: (reading: Reading) => void) {
     this.open = open;
-    const rows = FIELDS.map(([field, name]) => {
+    const rows = HEADINGS.map(([field, name]) => {
       const group = make('div', { class: 'board-cells' });
       this.groups.set(field, group);
       return make('div', { class: 'board-row' }, make('h3', { text: name }), group);
@@ -230,7 +232,7 @@ export class Board {
   show(measures: readonly Measure[], rows: readonly (readonly [string, string])[]): void {
     for (const [field, group] of this.groups) {
       const nodes = measures
-        .filter((measure) => measure.field === field)
+        .filter((measure) => isAbout(field, measure))
         .map((measure) => {
           const { reading, spark } = this.cellOf(measure.name);
           reading.show(measure, false);

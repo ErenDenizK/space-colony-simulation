@@ -1,40 +1,83 @@
 /* Time */
 
-.years-rise {
+.years {
+  touch-action: none;
+}
+
+.years > .keys {
   position: absolute;
-  right: 0;
-  bottom: 30px;
-  left: 0;
-  padding-top: 10px;
-}
-
-.years-rise .told {
-  padding: 0 14px 8px;
-}
-
-/* The curve stands right over the line, year over year. */
-.years-rise > div {
+  bottom: 1px;
+  left: 1px;
   display: flex;
-  justify-content: space-between;
-  padding: 0 10px 0 14px;
 }
 
-.years-rise b {
+/* On a narrow window, it unfolds over the keys beside it. */
+.piece:has(> .years.open) {
+  z-index: 4;
+}
+
+/* One row of words beside the keys. It says the day that is shown, or the one that is pointed at. */
+.years > .year,
+.years > .told {
+  position: absolute;
+  bottom: 0;
+  height: 30px;
+  line-height: 30px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.years > .year {
+  left: 98px;
+  color: var(--quiet);
+}
+
+.year b,
+.years .who {
   font-weight: 640;
+  color: var(--text);
 }
 
-.play > svg:last-of-type,
-.playing .play > svg:first-of-type {
+.years > .told {
+  left: 158px;
+  width: calc(var(--open-width) - 158px - 14px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 14px;
+  white-space: normal;
+  text-wrap: balance;
+  color: var(--text);
+}
+
+.years > .told.long {
+  translate: 0 -2px;
+}
+
+.years .who {
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Keys */
+
+/* One key, and the sign of what it does next: go on, stop, or begin once more. */
+.play > svg {
   display: none;
 }
 
-.playing .play > svg:last-of-type {
+.years:not(.playing, .at-end) .play > svg:nth-of-type(1),
+.playing .play > svg:nth-of-type(2),
+.at-end .play > svg:nth-of-type(3) {
   display: block;
-  stroke-width: 2.2;
 }
 
-.play > svg:first-of-type {
+.play > svg:nth-of-type(1) {
   fill: currentColor;
+}
+
+.play > svg:nth-of-type(2) {
+  stroke-width: 2.2;
 }
 
 .play {
@@ -49,81 +92,106 @@
   min-width: 11px;
   width: 11px;
   border-radius: 6px;
-  color: rgb(255 255 255 / 0.3);
+  color: rgb(255 255 255 / 0.28);
 }
 
 .key.speed svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .key.speed.on {
-  color: var(--quiet);
+  color: var(--text);
 }
 
 .key.speed:hover {
   color: var(--text);
 }
 
-.year {
-  width: 62px;
-  padding-left: 8px;
-  color: var(--quiet);
+.key.watch svg {
+  stroke-width: 1.4;
 }
 
-.year b {
-  font-weight: 640;
-  color: var(--text);
-}
-
-.years-line {
-  position: relative;
-  height: 28px;
-  margin-right: 6px;
-}
-
-.years-line svg {
-  display: block;
-}
-
-.edges .years-line input {
+/* The line is drawn by strip.ts. This is only for the keyboard and for whoever listens. */
+.edges .years input {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  right: 14px;
+  bottom: 0;
+  width: 116px;
+  height: 30px;
   margin: 0;
   opacity: 0;
-  cursor: pointer;
-  touch-action: none;
+  pointer-events: none;
 }
 
-.years-line:focus-within:has(input:focus-visible) {
-  outline: 1.5px solid var(--lit);
-  outline-offset: -4px;
-  border-radius: 10px;
+.years:has(input:focus-visible) .point {
+  fill: var(--lit);
 }
 
-.century {
+/* ---------------------------------------------------------------------------------------------- */
+/* The line and its lights */
+
+.strip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.strip > canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  transform-origin: 0 100%;
+}
+
+.strip > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.strip > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.strip rect {
+  rx: 1px;
+}
+
+/* Once the lights are there, the line under them steps back. */
+.strip > svg > rect:not(.aim) {
+  opacity: calc(1 - 0.5 * var(--bloom));
+}
+
+.strip .future {
   fill: rgb(255 255 255 / 0.24);
-  rx: 1px;
 }
 
-.lived {
-  fill: #fff;
-  rx: 1px;
+.strip .known {
+  fill: rgb(255 255 255 / 0.5);
 }
 
-.marks {
+.strip :is(.lived, .marks, .point) {
   fill: #fff;
 }
 
-.point {
-  fill: #fff;
+.strip .aim {
+  fill: rgb(255 255 255 / 0.5);
 }
 
-.aim {
-  fill: rgb(255 255 255 / 0.6);
+.strip .ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.2;
 }

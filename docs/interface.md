@@ -52,7 +52,7 @@ Each piece has one line here that says why it is there, what would be lost witho
 
 ## Keys
 
-Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key of the page shows its letter when the pointer rests on it.
+Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home. Escape lets go. Each key of the page shows its letter when the pointer rests on it.
 
 ## What every playable face shares
 

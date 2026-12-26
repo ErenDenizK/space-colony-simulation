@@ -8,7 +8,7 @@ import { icon } from '../frost/icons.ts';
 import { Pane, type Origin } from './pane.ts';
 import { givesWay } from '../frost/press.ts';
 import { make, svg } from '../dom.ts';
-import type { Field, Measure } from '../play/measures.ts';
+import { FIELDS, type Field, type Measure, type MeasureName } from '../play/measures.ts';
 import { fadesAtEdges } from './edge.ts';
 import type { Page } from './pages.ts';
 
@@ -172,12 +172,14 @@ export class RecordWindow {
   }
 }
 
-const FIELDS: readonly (readonly [Field, string])[] = [
-  ['town', 'Town'],
-  ['stores', 'Stores'],
-  ['works', 'Works'],
-  ['sky', 'Sky'],
+const HEADINGS: readonly (readonly [Field, string])[] = [
+  ['people', 'Life'],
+  ['needs', 'Needs'],
+  ['machines', 'Machines'],
+  ['outside', 'World'],
 ];
+const isAbout = (field: Field, { name }: Measure): boolean =>
+  (FIELDS[field] as readonly MeasureName[]).includes(name);
 /** Size of the small line that shows the past of a reading, in pixels. */
 const SPARK = { width: 52, height: 16 };
 
@@ -276,8 +278,8 @@ export function readingsPage(
         ),
       );
       node.replaceChildren(
-        ...FIELDS.flatMap(([field, words]) => {
-          const own = measures.filter((measure) => measure.field === field);
+        ...HEADINGS.flatMap(([field, words]) => {
+          const own = measures.filter((measure) => isAbout(field, measure));
           return own.length === 0
             ? []
             : [

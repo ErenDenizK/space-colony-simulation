@@ -1,0 +1,157 @@
+/* The film: the land, and the lights. See film.ts. */
+
+.film {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The land grows darker toward the lower edge, so slowly that nobody sees where it begins. */
+.film-shade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 300px;
+  background: linear-gradient(
+    to top,
+    rgb(5 7 12 / 0.86),
+    rgb(5 7 12 / 0.8) 16%,
+    rgb(5 7 12 / 0.62) 36%,
+    rgb(5 7 12 / 0.3) 60%,
+    rgb(5 7 12 / 0.09) 82%,
+    transparent
+  );
+}
+
+.film-strip {
+  position: absolute;
+  inset: auto 0 0;
+  height: 210px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.filmed .film-strip {
+  pointer-events: auto;
+}
+
+/* The year leaves the row of the time control and comes to stand under the first day. */
+.film-year,
+.film-words {
+  position: absolute;
+  bottom: 20px;
+  left: 40px;
+  color: var(--quiet);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Here the line is only a thread that joins the lights to their years. */
+.film .strip > svg > rect:not(.aim) {
+  opacity: calc(1 - 0.72 * var(--bloom));
+}
+
+.film .strip .marks {
+  opacity: calc(1 - 0.4 * var(--bloom));
+}
+
+.film-year {
+  --back: calc(1 - var(--along));
+  translate: calc(var(--back) * 72px) calc(var(--back) * -1px);
+}
+
+.film-year b,
+.film .who {
+  font-weight: 640;
+  color: var(--text);
+}
+
+.film-words {
+  left: 104px;
+  color: var(--text);
+}
+
+.film .who {
+  margin-left: 8px;
+}
+
+.key.leave-film {
+  position: absolute;
+  right: 30px;
+  bottom: 14px;
+  color: var(--quiet);
+}
+
+.filmed .key.leave-film:not([inert]) {
+  pointer-events: auto;
+}
+
+.leave-film kbd {
+  font: inherit;
+  color: var(--faint);
+}
+
+/* The glass leaves over the nearest edge of the window, and comes back from there. */
+.filming .pane {
+  translate: calc(var(--away) * var(--out-x, 0px)) calc(var(--away) * var(--out-y, 0px));
+  pointer-events: none;
+}
+
+.filming .far {
+  filter: opacity(calc(1 - var(--away)));
+  pointer-events: none;
+}
+
+/* Two futures lie side by side in the film as well. Only a thread is left between them. */
+.filming .border {
+  filter: opacity(calc(1 - 0.7 * var(--away)));
+  pointer-events: none;
+}
+
+.filming .border > span,
+.filming .border::after {
+  opacity: calc(1 - var(--away));
+}
+
+/* The film has taken the line and the year with it. */
+.filming .years > :is(.strip, .year, .told) {
+  visibility: hidden;
+}
+
+/* What nobody sees costs nothing. */
+.filmed :is(.pane, .far) {
+  visibility: hidden !important;
+}
+
+.unattended,
+.unattended * {
+  cursor: none !important;
+}
+
+@media (width < 760px) {
+  .film-year {
+    bottom: 36px;
+    left: 20px;
+  }
+
+  /* Two lines fit under the lights. The first one stands beside the year. */
+  .film-words {
+    top: calc(100% - 52px);
+    right: 20px;
+    left: 84px;
+    white-space: normal;
+  }
+
+  .key.leave-film {
+    top: 14px;
+    right: 10px;
+    bottom: auto;
+  }
+}
+
+@media (hover: none) {
+  .leave-film kbd {
+    display: none;
+  }
+}

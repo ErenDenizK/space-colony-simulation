@@ -7,8 +7,9 @@
  * - `state.ts`, upper left: the planet, how many people, and the two readings that count now.
  *   Without it nobody knows how the town is doing. The name, the hour, and the world went into the
  *   small planet, and all readings into the key beside them.
- * - `years.ts`, lower left: play, three speeds, the year, and the century as one line. Without it
- *   nobody could touch time. The chart of the people and the list of moments went into the line.
+ * - `years.ts`, lower left: play, three speeds, the film, the year, and the century as one line.
+ *   Without it nobody could touch time. The chart of the people and the list of moments went into
+ *   the line, which unfolds under a hand into one light for everybody who ever lived here.
  * - `dock.ts`, lower middle: before a landing the worlds and the landing, later three tools.
  *   Without it a visitor only watches. Every mode says here what it is and how to leave it.
  * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
@@ -25,7 +26,8 @@
  * - The story, out of its sign.
  * - `tip.ts`: the name of a key or of a thing in the land, so that no key needs words.
  *
- * Whoever only watches gets the land alone: `quiet.ts`.
+ * Whoever only watches gets the land alone: `quiet.ts`. The film goes further: no glass is left,
+ * and the line of the years grows over the whole width: `film.ts`.
  *
  * Dropped as too weak: a bar with the name of the colony, a key for home, a clock for the hour, a
  * legend for each way of seeing, a panel for the end, and a table of facts beside each thing.
@@ -47,6 +49,7 @@ import './css/readings.css';
 import './css/world.css';
 import './css/story.css';
 import './css/over.css';
+import './css/film.css';
 import { PlayFace } from '../play/play-face.ts';
 import { atAGlance } from '../play/measures.ts';
 import type { Visit } from '../visit.ts';
@@ -116,7 +119,7 @@ export class Edges extends PlayFace {
     this.state = new State(this.room, this.readings, reach, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play);
-    this.time = new Years(this.room, visit);
+    this.time = new Years(this.room, visit, play);
     this.distance = new Distance(this.room, visit, play);
     this.tip = new Tip(this.room);
     this.pointing = new Pointing(visit, play, marks, this.tip);
@@ -220,6 +223,7 @@ export class Edges extends PlayFace {
     const seconds = this.room.advance(now);
     this.state.advance(seconds);
     this.readings.advance(seconds);
+    this.time.advance(now, seconds);
     this.beside.place(seconds);
     this.distance.look();
     this.distance.advance(seconds);
@@ -247,7 +251,7 @@ export class Edges extends PlayFace {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { key, target } = event;
     if (key === 'Escape') {
-      this.letGoOfOne();
+      if (!this.time.film.leave()) this.letGoOfOne();
       return;
     }
     if (key === ' ') {
@@ -258,7 +262,8 @@ export class Edges extends PlayFace {
       if (!event.repeat) this.visit.togglePlay();
     } else if (key === '1' || key === '2' || key === '3') {
       if (this.visit.run) this.time.go(Number(key) - 1);
-    } else if (key === 'h' || key === 'H') this.distance.goHome();
+    } else if (key === 'c' || key === 'C') this.time.film.toggle();
+    else if (key === 'h' || key === 'H') this.distance.goHome();
   }
 
   /** Lets go of one thing at a time, the lightest first. */

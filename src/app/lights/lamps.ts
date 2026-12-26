@@ -36,8 +36,9 @@ const NARROW_WIDTH = 700;
  */
 const FULL_SIZE_GAP = NARROW_GAP;
 const LEAST_CORE = 0.7;
-/** Room before the first day, and the most there is after the last one. */
-const BEFORE = 10;
+/** Room before the first day, for the founders around it, and the least and most after the last. */
+const BEFORE = 16;
+const LEAST_AFTER = 10;
 const MOST_AFTER = 34;
 
 /** Seconds for a light to come on, and to go out. A life ends more slowly than it begins. */
@@ -64,6 +65,14 @@ export interface Span {
   readonly day?: number;
   /** The latest day that has been seen. Whoever came until then is known, and never dark. */
   readonly seen?: number;
+}
+
+/**
+ * Room on a strip before its first day and after its last one, for lights that stray from their day.
+ * A light strays less in a low strip, so that one needs less room at the end.
+ */
+export function sidesOf(height: number): { before: number; after: number } {
+  return { before: BEFORE, after: Math.min(MOST_AFTER, LEAST_AFTER + height / 5) };
 }
 
 /** People by number, in the order of a day of theirs. */
@@ -341,9 +350,8 @@ export class Lamps {
   }
 
   private get pixelsPerDay(): number {
-    // A light strays less from its day in a low strip, so that one needs less room at the end.
-    const after = Math.min(MOST_AFTER, BEFORE + this.height / 5);
-    return Math.max(1, this.width - BEFORE - after) / this.lastDay;
+    const { before, after } = sidesOf(this.height);
+    return Math.max(1, this.width - before - after) / this.lastDay;
   }
 
   /** Where a day is, and which day is at a place. */
