@@ -65,11 +65,20 @@ function shipOn({ ship }: ColonyState, day: number): string[] {
   ];
 }
 
-/** The day on which people saw something. A building is finished in the middle of a step. */
-function seenOn(state: ColonyState, { kind, day, structures }: ColonyEvent): number {
-  const [built] = structures;
-  return kind === 'built' && built !== undefined ? state.structures[built]!.doneDay : day;
+/** Why no site is open, for a day on which people wait for wall panels. */
+function waitOn({ ship }: ColonyState, day: number): string[] {
+  const halt = ship?.halts.find(({ from, until }) => from <= day && day < (until ?? Infinity));
+  if (!halt) return [];
+  const why = {
+    'no foundry': 'there is no foundry yet',
+    slow: 'the foundry casts more slowly than they build',
+    broken: 'the foundry is broken',
+  }[halt.why];
+  return [`Nobody can build, because the wall panels are gone and ${why}`];
 }
+
+/** The day on which people saw something, which can lie in the middle of a step. */
+const seenOn = ({ day, trueDay }: ColonyEvent): number => trueDay ?? day;
 
 const life = new SharedLife(plan);
 const lines: string[] = [];
@@ -78,11 +87,15 @@ const states: { day: number; ship: string[]; sites: string[] }[] = [];
 for (let hour = 0; hour <= realHours; hour += 1) {
   const day = (hour * daysPerDay!) / 24;
   const shown = withWorkUnderWay(life.on(day));
-  states.push({ day, ship: shipOn(shown, day), sites: sitesOn(shown, day) });
+  states.push({
+    day,
+    ship: shipOn(shown, day),
+    sites: [...waitOn(shown, day), ...sitesOn(shown, day)],
+  });
 }
 const { state } = life.on((realHours * daysPerDay!) / 24);
 for (const event of state.log) {
-  const day = seenOn(state, event);
+  const day = seenOn(event);
   const hour = Math.floor((day * 24) / daysPerDay!);
   news.set(hour, [...(news.get(hour) ?? []), { day, event }]);
 }
