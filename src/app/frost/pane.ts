@@ -45,6 +45,8 @@ export class Pane {
   private readonly height = new Spring(0);
   private readonly shown = new Spring(0);
   private content: HTMLElement | null = null;
+  /** Words that something else has replaced, as long as they fade. */
+  private readonly leaving = new Map<HTMLElement, Animation>();
   private place: Place = { left: 0, top: 0, x: 0.5, y: 0.5 };
   private origin: Origin = { x: 0, y: 0 };
   private readonly watch: ResizeObserver;
@@ -70,9 +72,20 @@ export class Pane {
     if (old) {
       this.watch.unobserve(old);
       old.inert = true;
-      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: 'forwards' });
-      setTimeout(() => old.remove(), FADE + 40);
+      const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: FADE,
+        fill: 'forwards',
+      });
+      this.leaving.set(old, fade);
+      fade.onfinish = () => {
+        old.remove();
+        this.leaving.delete(old);
+        fade.cancel();
+      };
     }
+    // What was on its way out can be called back.
+    this.leaving.get(content)?.cancel();
+    this.leaving.delete(content);
     this.content = content;
     content.classList.add('pane-content');
     content.inert = false;
@@ -85,14 +98,18 @@ export class Pane {
           { opacity: 0, transform: 'translateY(4px)' },
           { opacity: 1, transform: 'none' },
         ],
-        { duration: 220, delay: 60, fill: 'backwards', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+        { duration: 220, delay: 40, fill: 'backwards', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
       );
     // Room that words keep around them counts as well.
     this.watch.observe(content, { box: 'border-box' });
     this.measure();
   }
 
-  private measure(): void {
+  /**
+   * Takes the size of its words. It finds out by itself when they have changed, but whoever changes
+   * them can say so, and then not even one picture passes in between.
+   */
+  measure(): void {
     if (!this.content) return;
     const { offsetWidth: width, offsetHeight: height } = this.content;
     if (width === this.size.width && height === this.size.height) return;

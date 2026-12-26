@@ -14,7 +14,7 @@ import { Flyout } from './flyout.ts';
 import { key, mark, say, show } from './parts.ts';
 import { ReadingKey, ReadingPast, type Shown } from './reading.ts';
 import type { Readings } from './readings.ts';
-import { EDGE, GAP, type Room } from './room.ts';
+import { EDGE, underTop, type Room } from './room.ts';
 
 /** Parts of a day after which the light on the small planet is drawn anew. */
 const HOURS = 48;
@@ -61,7 +61,7 @@ export class State {
     });
     this.past = new Flyout(room, 'below', (box) => {
       const left = Math.max(EDGE, box.left);
-      return { left, top: box.bottom + GAP + 1, x: 0, y: 0 };
+      return { left, top: underTop(), x: 0, y: 0 };
     });
     this.past.onClose = () => (this.open = null);
     const row = make('div', { class: 'bar state' }, this.worldKey, this.place, this.allKey);
@@ -122,6 +122,7 @@ export class State {
     });
     show(this.place, glance.length > 0);
     show(this.allKey, hasMore);
+    this.pane.measure();
     if (this.open) this.pastWords.write(this.open.shown, day);
     this.day = day;
   }

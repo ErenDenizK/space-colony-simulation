@@ -10,7 +10,7 @@ import type { Field, MeasureName } from '../play/measures.ts';
 import { key, mark, originOf, say } from './parts.ts';
 import { ReadingLine, type Shown } from './reading.ts';
 import type { Room } from './room.ts';
-import { EDGE, INSET } from './room.ts';
+import { EDGE, underTop } from './room.ts';
 
 /** The groups of the window, each with what it holds. */
 const GROUPS: readonly { readonly words: string; readonly fields: readonly Field[] }[] = [
@@ -35,7 +35,7 @@ export class Readings {
   private origin: HTMLElement | null = null;
   /** Where its upper left corner stands. */
   private left = EDGE;
-  private top = INSET;
+  private top = underTop();
   /** Whether somebody has pulled it to a place of its own. */
   isMoved = false;
 

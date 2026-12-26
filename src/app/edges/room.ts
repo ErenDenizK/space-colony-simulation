@@ -15,6 +15,13 @@ export const GAP = 6;
 /** What the pieces at the edges take away from the middle. */
 export const INSET = EDGE + BAR + GAP;
 
+/** Whether the pieces of one edge do not fit beside each other, as on a phone held upright. */
+export const isNarrow = (): boolean => innerWidth < 760;
+/** Where the news stands in a narrow window: under the state of the world. */
+export const NEWS_ROW = INSET;
+/** Where a pane begins that opens from the upper edge. */
+export const underTop = (): number => INSET + 1 + (isNarrow() ? BAR + 4 * GAP : 0);
+
 export class Room {
   private readonly panes: Pane[] = [];
   private readonly calm: boolean;

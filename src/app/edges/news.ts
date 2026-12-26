@@ -11,7 +11,7 @@ import type { Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
 import { key } from './parts.ts';
-import { EDGE, INSET, type Room } from './room.ts';
+import { EDGE, NEWS_ROW, isNarrow, underTop, type Room } from './room.ts';
 
 export class News {
   readonly pane: Pane;
@@ -46,7 +46,7 @@ export class News {
     this.pane.fill(this.drawer.node);
     this.story = new Flyout(room, 'story-pane', () => ({
       left: innerWidth - EDGE,
-      top: INSET + 1,
+      top: underTop(),
       x: 1,
       y: 0,
     }));
@@ -58,7 +58,7 @@ export class News {
   }
 
   private get place(): { left: number; top: number; x: number; y: number } {
-    return { left: innerWidth - EDGE, top: EDGE, x: 1, y: 0 };
+    return { left: innerWidth - EDGE, top: isNarrow() ? NEWS_ROW : EDGE, x: 1, y: 0 };
   }
 
   private toggleStory(): void {
@@ -106,6 +106,7 @@ export class News {
       else drawer.hold(null);
     }
     drawer.fit();
+    this.pane.measure();
   }
 
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
@@ -130,7 +131,11 @@ export class News {
       make(
         'div',
         { class: 'deeds' },
-        key({ words: 'Why', name: 'How it came to this', act: () => this.toggleStory() }),
+        key({
+          words: visit.run?.report.outcome === 'alive' ? 'The story' : 'Why',
+          name: 'How it came to this',
+          act: () => this.toggleStory(),
+        }),
         offer('other luck', 'Other luck'),
         offer('new planet', 'New planet'),
       ),

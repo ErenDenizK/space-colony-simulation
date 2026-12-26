@@ -36,7 +36,7 @@ import { News } from './news.ts';
 import { pointerWith } from './pointer.ts';
 import type { Shown } from './reading.ts';
 import { Readings } from './readings.ts';
-import { Room } from './room.ts';
+import { EDGE, INSET, Room, isNarrow } from './room.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
 import { World } from './world.ts';
@@ -82,6 +82,11 @@ export class Edges extends PlayFace {
     this.distance = new Distance(this.room, visit, play);
     this.tip = new Tip(this.room);
     addEventListener('resize', () => this.settle());
+    // Whoever reaches into the land is done with the small panes of the keys.
+    visit.canvas.addEventListener('pointerdown', () => {
+      this.dock.closeTray();
+      this.state.closeOne();
+    });
     addEventListener('keydown', (event) => this.press(event));
     this.settle();
   }
@@ -133,7 +138,7 @@ export class Edges extends PlayFace {
     const glance = new Set(
       atAGlance(
         shown.map(({ now }) => now),
-        innerWidth < 760 ? NARROW_GLANCE : GLANCE,
+        isNarrow() ? NARROW_GLANCE : GLANCE,
       ),
     );
     state.showReadings(
@@ -178,6 +183,17 @@ export class Edges extends PlayFace {
     this.distance.look();
     this.distance.advance(seconds);
     this.tip.advance(now);
+  }
+
+  /** The border between two futures ends over the tools, and words over the system keep off. */
+  override drawOver(): void {
+    const room = {
+      left: EDGE * 2,
+      right: innerWidth - EDGE * 2,
+      top: INSET + EDGE,
+      bottom: innerHeight - INSET - EDGE,
+    };
+    this.over.draw(room, `${INSET}px`);
   }
 
   // -------------------------------------------------------------------------

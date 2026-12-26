@@ -5,7 +5,8 @@
  * The keys never move. Whatever is in the hand stands beside them, with the way to put it back.
  */
 
-import { yearAsked } from '../../core/colony/questions.ts';
+import { yearAsked, type Question } from '../../core/colony/questions.ts';
+import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { make } from '../dom.ts';
 import { icon, type IconName } from '../frost/icons.ts';
 import type { Pane } from '../frost/pane.ts';
@@ -15,7 +16,7 @@ import type { Offer, OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
 import { key, mark, say, show } from './parts.ts';
-import { EDGE, GAP, type Room } from './room.ts';
+import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
 import { WorldRow } from './worlds.ts';
 
 export const TOOL_SIGNS: Record<DeedName, IconName> = {
@@ -29,6 +30,9 @@ export const TOOL_SIGNS: Record<DeedName, IconName> = {
   'no ships': 'noShip',
   'all ships': 'ship',
 };
+
+/** Days for which a deed stands beside the keys with the way to undo it. */
+const FRESH_DAYS = 3 * DAYS_PER_YEAR;
 
 /** Half of the width of the three keys, with the edge of the glass. */
 const HALF = 43;
@@ -83,9 +87,9 @@ export class Dock {
     this.pane.node.setAttribute('role', 'toolbar');
     this.pane.node.setAttribute('aria-label', 'What can be done here');
     this.tray = new Flyout(room, 'tray', (box) => ({
-      left: Math.round(box.left + box.width / 2),
+      left: isNarrow() ? EDGE : Math.round(box.left + box.width / 2),
       top: box.top - GAP - 1,
-      x: 0.5,
+      x: isNarrow() ? 0 : 0.5,
       y: 1,
     }));
     this.tray.onClose = () => {
@@ -97,8 +101,9 @@ export class Dock {
   private get place(): { left: number; top: number; x: number; y: number } {
     const { run } = this.visit;
     const middle = Math.round(innerWidth / 2);
+    const top = innerHeight - EDGE;
     // A narrow window has no room beside the line of years.
-    const top = innerHeight - EDGE - (innerWidth < 900 && run ? 36 : 0);
+    if (isNarrow()) return { left: EDGE, top: run ? top - BAR - GAP : top, x: 0, y: 1 };
     return run ? { left: middle - HALF, top, x: 0, y: 1 } : { left: middle, top, x: 0.5, y: 1 };
   }
 
@@ -150,6 +155,7 @@ export class Dock {
     if (this.open) this.fillTray();
     this.stand(this.drawer.node);
     this.drawer.fit();
+    this.pane.measure();
   }
 
   /** A key in use takes the one color, and the sign of what is in use. */
@@ -173,11 +179,14 @@ export class Dock {
     const { visit, play, drawer } = this;
     const tool = DEED_TOOLS.find(({ name }) => name === play.tool);
     const sight = SIGHTS.find(({ eye }) => eye !== null && eye === play.sight);
+    const deed = this.justDone;
     const holds = visit.running
       ? 'running'
       : visit.other
         ? `other ${visit.other.question.label}`
-        : (tool?.name ?? sight?.eye ?? '');
+        : (tool?.name ??
+          sight?.eye ??
+          (deed ? `done ${visit.run?.deeds.length} ${deed.label}` : ''));
     if (holds === this.drawerHolds) return;
     this.drawerHolds = holds;
     const putBack = (name: string, act: () => void): HTMLElement =>
@@ -195,7 +204,7 @@ export class Dock {
             name: `Go on in the future “${visit.other.question.label}”`,
             act: () => this.offer('live on')?.act(),
           }),
-          key({ words: 'Leave', name: 'Keep it as it was', act: () => visit.letGo() }),
+          key({ words: 'Leave it as it was', act: () => visit.letGo() }),
         ),
       );
     else if (tool)
@@ -217,6 +226,24 @@ export class Dock {
           putBack('Back to daylight', () => play.see(null)),
         ),
       );
+    else if (deed)
+      drawer.hold(
+        make(
+          'div',
+          { class: 'done' },
+          make('span', { text: deed.label }),
+          key({ words: 'Take it back', act: () => this.offer('take back')?.act() }),
+          key({ words: 'See it without', act: () => this.offer('see without')?.act() }),
+        ),
+      );
+  }
+
+  /** What the visitor did a short time ago. Later, the trays still know of it. */
+  private get justDone(): Question | undefined {
+    const { run, day, followed } = this.visit;
+    const deed = run?.deeds.at(-1);
+    const isFresh = deed && !followed && day >= deed.day && day < deed.day + FRESH_DAYS;
+    return isFresh && this.offer('take back') ? deed : undefined;
   }
 
   // -------------------------------------------------------------------------
@@ -255,6 +282,7 @@ export class Dock {
       open === 'hands' && play.tools.map(({ name }) => name).join(),
       open === 'compare' && visit.questions.map(({ text }) => text).join(),
       visit.run?.deeds.length,
+      this.justDone !== undefined,
     ].join('|');
     if (holds !== this.trayHolds || !this.trayContent) {
       this.trayHolds = holds;
@@ -302,7 +330,8 @@ export class Dock {
           else play.use(name, null);
         },
       });
-    const last = this.offer('take back');
+    // As long as the deed is fresh, the way back stands beside the keys.
+    const last = this.justDone ? undefined : this.offer('take back');
     const deed = visit.run?.deeds.at(-1);
     return make(
       'div',
@@ -312,7 +341,8 @@ export class Dock {
         key({
           class: 'line last',
           sign: 'undo',
-          words: `Take back “${deed.label}”`,
+          words: 'Take it back',
+          name: `What you did last: ${deed.label.toLowerCase()}`,
           act: () => {
             this.closeTray();
             last.act();
@@ -325,8 +355,7 @@ export class Dock {
   private questions(): HTMLElement {
     const { visit } = this;
     const { questions } = visit;
-    const without = this.offer('see without');
-    const deed = visit.run?.deeds.at(-1);
+    const without = this.justDone ? undefined : this.offer('see without');
     const row = (words: string, act: () => void): HTMLElement =>
       key({
         class: 'line',
@@ -345,7 +374,7 @@ export class Dock {
           ? `What if, in year ${yearAsked(questions.at(-1)!)},`
           : 'Nobody is left to ask about.',
       }),
-      without && deed && row(`you had never done this: ${deed.label}?`, without.act),
+      without && row('you had not stepped in?', without.act),
       ...questions.map((question) => row(question.text, () => void visit.ask(question))),
     );
   }

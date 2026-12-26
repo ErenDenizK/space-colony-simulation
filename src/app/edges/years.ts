@@ -252,7 +252,9 @@ export class Years {
   private lift(isUp: boolean): void {
     this.bar.classList.toggle('risen', isUp);
     const height = isUp ? `${this.rise.offsetHeight}px` : '0px';
-    if (this.bar.style.paddingTop !== height) this.bar.style.paddingTop = height;
+    if (this.bar.style.paddingTop === height) return;
+    this.bar.style.paddingTop = height;
+    this.pane.measure();
   }
 
   /** What is known of the year that the pointer means. */

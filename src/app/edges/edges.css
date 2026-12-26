@@ -347,8 +347,8 @@
 }
 
 .year {
-  width: 58px;
-  padding-left: 9px;
+  width: 62px;
+  padding-left: 8px;
   color: var(--quiet);
 }
 
@@ -450,6 +450,7 @@
 
 .held,
 .futures,
+.done,
 p.running {
   display: flex;
   align-items: center;
@@ -468,6 +469,15 @@ p.running {
 .futures {
   gap: 0;
   padding: 0 1px 0 3px;
+}
+
+.done {
+  gap: 0;
+  padding-right: 1px;
+}
+
+.done span:first-child {
+  margin-right: 4px;
 }
 
 p.running {
@@ -561,11 +571,8 @@ p.running {
 }
 
 .moment .when {
+  margin-right: 3px;
   color: var(--quiet);
-}
-
-.moment .when::after {
-  content: ' ';
 }
 
 .news .deeds {
@@ -762,7 +769,7 @@ p.running {
   border: solid var(--lit);
   border-width: 1.5px 0 0 1.5px;
   border-top-left-radius: 3px;
-  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.5));
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.75));
 }
 
 .finder .b {

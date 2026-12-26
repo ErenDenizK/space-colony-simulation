@@ -7,7 +7,7 @@ import { make } from '../dom.ts';
 import type { OfferName, Visit } from '../visit.ts';
 import { Flyout } from './flyout.ts';
 import { key, say, show } from './parts.ts';
-import { EDGE, INSET, type Room } from './room.ts';
+import { EDGE, underTop, type Room } from './room.ts';
 import { WorldRow } from './worlds.ts';
 
 /** Ready parts that the face lends to this pane. */
@@ -60,7 +60,7 @@ export class World {
     );
     this.flyout = new Flyout(room, 'world-pane', () => ({
       left: EDGE,
-      top: INSET + 1,
+      top: underTop(),
       x: 0,
       y: 0,
     }));
