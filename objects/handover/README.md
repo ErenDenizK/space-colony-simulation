@@ -15,6 +15,8 @@ with the school, a workshop, and a greenhouse from behind. Other worlds and the 
 | A child has its own body | `walkers.ts`, `traffic.ts`, `people.ts`, `catalog.ts`, `recipes/person.ts` |
 | Houses from the ship grow | `homes.ts`, `objects/homes.ts`, `shown.ts`, `settling.ts`, `town.ts`, `recipes/grown-crate.ts` |
 
+- The green slab before greenhouses far away was a card of `glow.ts`, which takes the film for a window. A recipe can
+  name such windows now (`clear`).
 - `manifest.ts` has a new line, so every object is baked again once.
 - Additions to houses are left out of towns at sea, because only what carries the number of a structure
   sways with a raft.

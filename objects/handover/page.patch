@@ -844,6 +844,23 @@ index fa866cc..5547deb 100644
  });
  
  describe('ways', () => {
+diff --git a/tools/objects/thread/bake.ts b/tools/objects/thread/bake.ts
+index 1be76df..92c33fd 100644
+--- a/tools/objects/thread/bake.ts
++++ b/tools/objects/thread/bake.ts
+@@ -164,7 +164,11 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
+     );
+     const drawn = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
+     if (i === 0) {
+-      relit = relighter(drawn, about.lamps, about.windows ?? []);
++      relit = relighter(
++        drawn,
++        about.lamps,
++        (about.windows ?? []).filter((_, i) => !about.clear?.includes(i)),
++      );
+       lights = lightsIn(drawn);
+     }
+     const level = i === 0 ? drawn : relit(drawn, error);
 diff --git a/tools/objects/thread/homes.ts b/tools/objects/thread/homes.ts
 index 7b8064c..01d7fd5 100644
 --- a/tools/objects/thread/homes.ts
@@ -940,6 +957,22 @@ index 7b8064c..01d7fd5 100644
          };
        },
      }),
+diff --git a/tools/objects/thread/recipe.ts b/tools/objects/thread/recipe.ts
+index 05992cd..f8a319a 100644
+--- a/tools/objects/thread/recipe.ts
++++ b/tools/objects/thread/recipe.ts
+@@ -26,6 +26,11 @@ export interface Description {
+   earth?: Record<string, number>;
+   /** Groups that the picture draws in its own way or not at all. */
+   skip?: string[];
++  /**
++   * Windows, by number, that are a whole wall of clear film. No card may stand for them from afar,
++   * because it would hide what grows behind them.
++   */
++  clear?: number[];
+   /** Lamps of the design that shine on the outside, and the room that they belong to. */
+   outside?: { room: number; lamps: number[] };
+   /** Where people walk in and out, if the design can open there. */
 diff --git a/tools/objects/thread/recipes/clinic.ts b/tools/objects/thread/recipes/clinic.ts
 index 11fc3d9..8be4150 100644
 --- a/tools/objects/thread/recipes/clinic.ts
@@ -989,7 +1022,7 @@ index c92fc26..e0bc1f4 100644
  import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
  
 diff --git a/tools/objects/thread/recipes/greenhouse.ts b/tools/objects/thread/recipes/greenhouse.ts
-index cb807c8..2c561f6 100644
+index cb807c8..78d75ea 100644
 --- a/tools/objects/thread/recipes/greenhouse.ts
 +++ b/tools/objects/thread/recipes/greenhouse.ts
 @@ -1,10 +1,19 @@
@@ -1021,11 +1054,12 @@ index cb807c8..2c561f6 100644
        { at: pointOf(door), room: 1 },
      ],
      windows: [
-@@ -22,8 +32,9 @@ function describe({ lamps }: ColonyObject): Description {
+@@ -22,8 +32,10 @@ function describe({ lamps }: ColonyObject): Description {
        { center: [middle, 1.5, -2.4], heading: Math.PI, width: 2 * reach, height: 1, room: 0 },
        { center: [door.x + 0.3, 1.5, door.z], heading: Math.PI / 2, width: 1.5, height: 2, room: 1 },
      ],
 -    rooms: { room: 0, plants: 0, porch: 1, 'film inner': 0, 'film outer': 0 },
++    clear: [0, 1],
 +    rooms: { room: 0, plants: 0, porch: 1, lock: 2, 'inner-left': 2, 'inner-right': 2, 'film inner': 0, 'film outer': 0 },
      shining: { glow: 0 },
 +    door: greenhouseDoorway(hull),
