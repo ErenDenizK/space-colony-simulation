@@ -132,12 +132,15 @@ export class Film {
     // Whatever is in the hand would keep the years waiting.
     play.hold(null);
     play.letGo();
-    if (way.value === 0) this.from = this.home();
+    // On the way back from a film, the pieces know already where they go.
+    if (way.value === 0) {
+      this.from = this.home();
+      sendAway();
+    }
     this.go(1, GOING_IN);
     this.node.hidden = false;
     this.told = null;
     this.touched = -Infinity;
-    sendAway();
     this.settle();
     this.write(visit.day, Math.max(this.seen, visit.day));
     this.fly();
@@ -157,6 +160,7 @@ export class Film {
     return true;
   }
 
+  /** Begins the passage. Whoever does not want to see things move is there at once. */
   private go(goal: 0 | 1, feel: Feel): void {
     const { way, visit } = this;
     way.aim(goal, feel);

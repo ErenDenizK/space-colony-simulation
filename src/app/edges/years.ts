@@ -223,8 +223,8 @@ export class Years {
     const { content } = this;
     if (!content) return;
     this.seen = Math.max(this.seen, day);
-    if (this.film.isOn) this.film.write(day, this.seen);
-    else this.strip.write(day, this.seen);
+    this.film.write(day, this.seen);
+    if (!this.film.isOn) this.strip.write(day, this.seen);
     const years = Math.floor(day / DAYS_PER_YEAR);
     if (!this.tells) say(this.year, String(years));
     if (this.slider.value === String(years)) return;

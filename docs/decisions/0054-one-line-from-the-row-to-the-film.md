@@ -5,7 +5,7 @@
 
 ## Context
 
-The time control had a line for the century, and a small curve of the people rose over it. The lights of [0040](0040-one-light-for-every-person.md) had no place yet, and the owner asked for a state that he calls cinematic: the land, the lights, and hardly a word.
+The time control had a line for the century, and a small curve of the people rose over it. The lights of [0040](0040-one-light-per-person.md) had no place yet, and the owner asked for a state that he calls cinematic: the land, the lights, and hardly a word.
 
 ## Decision
 
