@@ -185,13 +185,11 @@ function watchStore(context: ColonyContext, upkeep: number): void {
 
 /** Spare parts that the ships would have brought, had they kept coming, in kilograms. */
 function missedCargo(state: ColonyState): number {
-  const cut = state.log.findLast((event) =>
-    ['support-changed', 'ship-lost', 'ship-missed'].includes(event.kind),
-  );
-  if (!cut) return 0;
+  const { trouble } = state.supply;
+  if (trouble === null) return 0;
+  const { day } = state.log[trouble]!;
   const brought = state.flows['ship cargo']?.parts ?? 0;
-  const perDay = brought / Math.max(1, cut.day);
-  return perDay * (state.clock.day - cut.day);
+  return (brought / Math.max(1, day)) * (state.clock.day - day);
 }
 
 /** Why there are no spares, by what each reason cost in kilograms. */

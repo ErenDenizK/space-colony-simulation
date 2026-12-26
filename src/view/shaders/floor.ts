@@ -205,11 +205,15 @@ ${SOLE}
  */
 vec2 churned(vec2 at, float much) {
   float keep = shows(0.3);
+  vec4 lumps = cut(at, 1.9);
+  // Toward the side of a way, prints lie in groups with open ground between them, down to single
+  // ones. So nothing there ends in a line, also where a print is too small for this map.
+  float groups = (lumps.g - 0.5) * 0.8 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
+  much = clamp(much + groups * 3.0 * much * (1.0 - much), 0.0, 1.0);
   vec2 all = vec2(-0.5 * much, much);
   if (keep <= 0.0) return all;
   // Dry sand runs back in from all sides, and what sticks together keeps its edges.
   float soft = max(mix(0.045, 0.024, uSnowFeel.z), 0.8 * uTexel);
-  vec4 lumps = cut(at, 1.9);
   vec2 sum = vec2(0.0);
   for (int layer = 0; layer < 4; layer++) {
     float cell = 0.24 + 0.03 * float(layer);

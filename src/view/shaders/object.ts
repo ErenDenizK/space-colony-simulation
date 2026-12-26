@@ -274,6 +274,7 @@ uniform vec3 uForward;
 #endif
 ${LAMPS}
 ${RIDING}
+uniform float uPixelsPerRadian;
 uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
 uniform vec4 uRun;
 uniform vec4 uSpray;
@@ -561,7 +562,7 @@ vec3 shaded() {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
-      skin = skinOf(vPosition, up, n, snowAt(color), worn, color, n, soilOpen);
+      skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, color, n, soilOpen);
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
@@ -613,7 +614,7 @@ vec3 shaded() {
     }
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
     float crack = crackOf(vState.w);
-    if (finish == 0 && crack > 0.5 && !isTakenApart(vState.w)) color = cracked(color, crack, away / 900.0);
+    if (finish == 0 && crack > 0.5 && !isTakenApart(vState.w)) color = cracked(color, crack, away / uPixelsPerRadian);
 #endif
     color = mix(color, fadedPaint(color, grime), neglect * 0.72);
     if (finish == 3) color = mix(color, grime * 0.55, neglect * 0.85);
@@ -758,7 +759,7 @@ vec4 filmed() {
   float splits = 0.0;
   if (glass && (wreck > 0.0 || burned)) {
 #ifndef HOSTED
-    vec2 broken = brokenAt(burned ? 1.6 : smoothstep(0.1, 0.8, wreck), length(cameraPosition - vPosition) / 900.0);
+    vec2 broken = brokenAt(burned ? 1.6 : smoothstep(0.1, 0.8, wreck), length(cameraPosition - vPosition) / uPixelsPerRadian);
     if (broken.x > 0.5) discard;
     splits = broken.y;
 #endif

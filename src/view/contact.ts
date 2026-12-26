@@ -32,8 +32,8 @@ export interface Contact {
   awayLow: Float32Array;
   wideLow: Float32Array;
   /**
-   * The distance to what its walls enclose at the height of its floor, below 0 inside. A round hull
-   * leans out over the ground, and what lies below its belly is still outside.
+   * The distance to the room that its walls enclose, below 0 inside. A round hull leans out over the
+   * ground, and what lies below its belly is still outside. So is the soil below a slope of earth.
    */
   awayInside: Float32Array;
 }
@@ -64,6 +64,9 @@ const TOUCHES = 0.07;
  * low floor and not on it. So a floor counts as a wall up to this height.
  */
 const CLOSES = 0.45;
+/** Between these heights over its floor, a second outline tells how far a wall leans in, in meters. */
+const KNEE = 0.4;
+const HIP = 0.9;
 /** Finest cells in which the outline is found, in meters, and how many there may be along a side. */
 const CELL = 0.05;
 const MOST_CELLS = 256;
@@ -173,10 +176,13 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   const touches = new Uint8Array(nx * nz);
   const hangs = new Uint8Array(nx * nz);
   const walls = new Uint8Array(nx * nz);
-  eachBelow(floor, geometry, 0.7 * cell, (x, y, z) => {
+  const higher = new Uint8Array(nx * nz);
+  eachBelow(floor + HIP, geometry, 0.7 * cell, (x, y, z) => {
     const i = Math.floor((x - middle[0] + half[0]) / cell);
     const k = Math.floor((z - middle[1] + half[1]) / cell);
     if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    if (y > floor + KNEE) higher[k * nx + i] = 1;
+    if (y > floor) return;
     walls[k * nx + i] = 1;
     if (y > CLOSES) return;
     hangs[k * nx + i] = 1;
@@ -184,7 +190,11 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   });
   const [away, wide] = distances(touches, nx, nz, cell);
   const [awayLow, wideLow] = distances(hangs, nx, nz, cell);
-  const [awayInside] = distances(insideOf(walls, nx, nz), nx, nz, cell);
+  // A hull leans out over its feet, and a slope of earth leans in. What both outlines enclose is
+  // the room. Between them, the ground lies in front of the hull or below the slope.
+  const above = insideOf(higher, nx, nz);
+  const inside = insideOf(walls, nx, nz).map((is, i) => is & above[i]!);
+  const awayInside = awayFrom(inside, nearestOf(inside, nx, nz, 1), nx, nz, cell);
   return { middle, half, away, wide, awayLow, wideLow, awayInside };
 }
 
@@ -210,6 +220,40 @@ function insideOf(walls: Uint8Array, nx: number, nz: number): Uint8Array {
   return outside.map((is) => 1 - is);
 }
 
+/** An image with one value for each texel, read from the cell that it lies in. */
+function imageOf(nx: number, nz: number, of: (cell: number) => number): Float32Array {
+  const image = new Float32Array(CONTACT_SIZE * CONTACT_SIZE);
+  for (let v = 0; v < CONTACT_SIZE; v += 1) {
+    const k = Math.min(nz - 1, Math.floor(((v + 0.5) / CONTACT_SIZE) * nz));
+    for (let u = 0; u < CONTACT_SIZE; u += 1) {
+      const i = Math.min(nx - 1, Math.floor(((u + 0.5) / CONTACT_SIZE) * nx));
+      image[v * CONTACT_SIZE + u] = of(k * nx + i);
+    }
+  }
+  return image;
+}
+
+/** For each texel, how far the nearest marked cell is, below 0 under it. */
+function awayFrom(
+  marked: Uint8Array,
+  toMarked: Int32Array,
+  nx: number,
+  nz: number,
+  cell: number,
+): Float32Array {
+  const toOpen = nearestOf(marked, nx, nz, 0);
+  const meters = (from: number, to: number): number =>
+    to < 0
+      ? 9
+      : cell * Math.hypot((from % nx) - (to % nx), Math.floor(from / nx) - Math.floor(to / nx));
+  // The edge runs between two cells, half a cell from the middle of each.
+  return imageOf(nx, nz, (from) =>
+    marked[from]
+      ? cell / 2 - meters(from, toOpen[from]!)
+      : meters(from, toMarked[from]!) - cell / 2,
+  );
+}
+
 /** For each texel, how far the nearest marked cell is, and half the width of what it belongs to. */
 function distances(
   touches: Uint8Array,
@@ -218,27 +262,11 @@ function distances(
   cell: number,
 ): [away: Float32Array, wide: Float32Array] {
   const toFoot = nearestOf(touches, nx, nz, 1);
-  const toOpen = nearestOf(touches, nx, nz, 0);
   const widths = widthsOf(touches, nx, nz);
-
-  const away = new Float32Array(CONTACT_SIZE * CONTACT_SIZE);
-  const wide = new Float32Array(CONTACT_SIZE * CONTACT_SIZE);
-  const meters = (from: number, to: number): number =>
-    to < 0
-      ? 9
-      : cell * Math.hypot((from % nx) - (to % nx), Math.floor(from / nx) - Math.floor(to / nx));
-  for (let v = 0; v < CONTACT_SIZE; v += 1)
-    for (let u = 0; u < CONTACT_SIZE; u += 1) {
-      const i = Math.min(nx - 1, Math.floor(((u + 0.5) / CONTACT_SIZE) * nx));
-      const k = Math.min(nz - 1, Math.floor(((v + 0.5) / CONTACT_SIZE) * nz));
-      const from = k * nx + i;
-      const texel = v * CONTACT_SIZE + u;
-      // The edge runs between two cells, half a cell from the middle of each.
-      away[texel] = touches[from]
-        ? cell / 2 - meters(from, toOpen[from]!)
-        : meters(from, toFoot[from]!) - cell / 2;
-      wide[texel] = Math.min(cell * (widths[touches[from] ? from : toFoot[from]!] ?? 0), WIDEST);
-    }
+  const away = awayFrom(touches, toFoot, nx, nz, cell);
+  const wide = imageOf(nx, nz, (from) =>
+    Math.min(cell * (widths[touches[from] ? from : toFoot[from]!] ?? 0), WIDEST),
+  );
   // Halfway between a peg and a wall, the nearest thing changes at once, and every drift that asks
   // for its width would break off there. Only right at a thing does its own width count alone.
   const even = blurred(wide);
@@ -251,55 +279,75 @@ function distances(
 
 /** An image without its sharp borders: twice the mean of nine texels in a row, along both sides. */
 function blurred(image: Float32Array): Float32Array {
+  const last = CONTACT_SIZE - 1;
   let now = image;
-  for (const next of [1, CONTACT_SIZE, 1, CONTACT_SIZE]) {
+  for (const [next, line] of [
+    [1, CONTACT_SIZE],
+    [CONTACT_SIZE, 1],
+    [1, CONTACT_SIZE],
+    [CONTACT_SIZE, 1],
+  ] as const) {
     const before = now;
-    now = before.map((_, i) => {
-      const at = next === 1 ? i % CONTACT_SIZE : Math.floor(i / CONTACT_SIZE);
+    now = new Float32Array(before.length);
+    for (let row = 0; row <= last; row += 1) {
+      const at = (i: number): number => before[row * line + clamp(i, 0, last) * next]!;
       let sum = 0;
-      for (let k = -4; k <= 4; k += 1)
-        sum += before[i + next * (clamp(at + k, 0, CONTACT_SIZE - 1) - at)]!;
-      return sum / 9;
-    });
+      for (let k = -4; k <= 4; k += 1) sum += at(k);
+      for (let i = 0; i <= last; i += 1) {
+        now[row * line + i * next] = sum / 9;
+        sum += at(i + 5) - at(i - 4);
+      }
+    }
   }
   return now;
 }
 
 /**
- * For each cell, the number of the nearest one that holds `wanted`, or -1. Sweeps there and back
- * and hands the nearest one on from neighbor to neighbor (Danielsson 1980,
- * https://doi.org/10.1016/0146-664X(80)90054-4), which is off by a small part of a cell at most.
+ * For each cell, the number of the nearest one that holds `wanted`, or -1. First the nearest one in
+ * its column, then the nearest of those along its row, which are the lowest of a row of parabolas
+ * (Felzenszwalb and Huttenlocher 2012, https://doi.org/10.4086/toc.2012.v008a019).
  */
 function nearestOf(cells: Uint8Array, nx: number, nz: number, wanted: 0 | 1): Int32Array {
-  const nearest = new Int32Array(cells.length).fill(-1);
-  const least = new Float64Array(cells.length).fill(Infinity);
-  cells.forEach((value, i) => {
-    if (value !== wanted) return;
-    nearest[i] = i;
-    least[i] = 0;
-  });
-  const ask = (i: number, k: number, di: number, dk: number): void => {
-    if (i + di < 0 || i + di >= nx || k + dk < 0 || k + dk >= nz) return;
-    const one = nearest[(k + dk) * nx + i + di]!;
-    if (one < 0) return;
-    const [dx, dz] = [i - (one % nx), k - Math.floor(one / nx)];
-    const square = dx * dx + dz * dz;
-    const here = k * nx + i;
-    if (square < least[here]!) {
-      least[here] = square;
-      nearest[here] = one;
+  /** For each cell, the row of the nearest wanted one in its column, or -1. */
+  const rows = new Int32Array(cells.length).fill(-1);
+  for (let i = 0; i < nx; i += 1) {
+    for (let k = 0, last = -1; k < nz; k += 1) {
+      if (cells[k * nx + i] === wanted) last = k;
+      rows[k * nx + i] = last;
     }
-  };
-  for (const way of [1, -1]) {
-    for (let row = 0; row < nz; row += 1) {
-      const k = way > 0 ? row : nz - 1 - row;
-      for (let i = 0; i < nx; i += 1) {
-        ask(i, k, 0, -way);
-        ask(i, k, -1, -way);
-        ask(i, k, 1, -way);
-        ask(i, k, -1, 0);
+    for (let k = nz - 1, last = -1; k >= 0; k -= 1) {
+      const cell = k * nx + i;
+      if (cells[cell] === wanted) last = k;
+      const above = rows[cell]!;
+      if (last >= 0 && (above < 0 || last - k < k - above)) rows[cell] = last;
+    }
+  }
+  const nearest = new Int32Array(cells.length).fill(-1);
+  /** Columns whose parabola is the lowest somewhere, and where each of them begins to be. */
+  const lowest = new Int32Array(nx);
+  const begins = new Float64Array(nx);
+  for (let k = 0; k < nz; k += 1) {
+    let count = 0;
+    const heightOf = (i: number): number => (rows[k * nx + i]! - k) ** 2 + i * i;
+    for (let i = 0; i < nx; i += 1) {
+      if (rows[k * nx + i]! < 0) continue;
+      let from = -Infinity;
+      while (count > 0) {
+        const before = lowest[count - 1]!;
+        from = (heightOf(i) - heightOf(before)) / (2 * (i - before));
+        if (from > begins[count - 1]!) break;
+        count -= 1;
+        from = -Infinity;
       }
-      for (let i = nx - 1; i >= 0; i -= 1) ask(i, k, 1, 0);
+      lowest[count] = i;
+      begins[count] = from;
+      count += 1;
+    }
+    if (count === 0) continue;
+    for (let i = 0, one = 0; i < nx; i += 1) {
+      while (one + 1 < count && begins[one + 1]! < i) one += 1;
+      const column = lowest[one]!;
+      nearest[k * nx + i] = rows[k * nx + column]! * nx + column;
     }
   }
   return nearest;

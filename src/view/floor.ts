@@ -34,6 +34,7 @@ import {
 } from 'three';
 import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import { lookedAt } from './ground-map.ts';
 import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
 import {
@@ -52,6 +53,8 @@ const HALVES = [12, 62, 325] as const;
 const PRINTED = 2;
 /** A print is lost in texels wider than this, in meters. */
 const PRINT_TEXEL = 0.12;
+/** From more than so many texels of a map above the ground, nobody sees them any more. */
+const SHARP_FROM = 3800;
 /** Above this height nobody sees the skin of the ground. */
 const SEEN_FROM = 420;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -219,23 +222,26 @@ export class Floor {
     const level = Math.hypot(ahead.x, ahead.z) || 1;
     // From high above, a pixel is wider, and the maps grow with it.
     const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
-    // Where the middle of the picture meets the ground.
-    const down = eye.y - target.y;
-    const hits = down > 0.05 * level ? (height * level) / down : Infinity;
+    const looked = lookedAt(eye, target, height);
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
-      // The lower edge of a picture shows ground about three times as far away as the eye is high.
+      const texel = (2 * half) / this.size;
+      // From high above, a pixel holds so many texels that the next map says the same.
+      if (layer + 1 < HALVES.length && height > SHARP_FROM * texel) {
+        tile.z = 0;
+        return;
+      }
+      // The lower edge of a picture shows ground about three times as far away as the eye is high,
+      // unless it looks down.
       const far = Math.min(
-        Math.max(half * 0.55, height * 3.2),
+        Math.max(half * 0.55, Math.min(height * 3.2, looked)),
         half * 0.55 + height * 2.6,
-        Math.max(hits, half * 0.55),
       );
       const x = eye.x + (ahead.x / level) * far;
       const z = eye.z + (ahead.z / level) * far;
       if (!this.stale && tile.z === half && Math.hypot(tile.x - x, tile.y - z) < half * 0.22)
         return;
-      const texel = (2 * half) / this.size;
       tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
       this.draw(renderer, layer, texel);
     });
