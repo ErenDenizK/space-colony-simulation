@@ -182,6 +182,10 @@ A closed cloud deck has no mesh. The pass that draws the air marches through it,
 
 During the film, shadow maps are fixed to the settlement and not to the camera, so shadows do not crawl. For a free eye, the two finest lie around the place that it looks at and grow with the picture (`shadow-areas.ts`). They move in whole texels, so shadows do not crawl then either, and at most one of them moves in each picture. Once the town is a small part of the picture, the finest map covers just the town. In small pictures, the one lamp that throws shadows is that of the lit window nearest to what the eye looks at. What stands still is drawn into them once and kept (`kept-depths.ts`), until the star or the settlement changes. When a walker, a rotor, or a door moves, a copy of what was kept comes back, and only what moves is drawn over it.
 
+Other clouds are marched through as well, in a few long steps. Between two samples, the border, base, and top of a cloud count as straight lines, so the part of a step that lies inside is known exactly and no slices show. `cloudSpot` first asks with two reads whether a step can hold a cloud at all. Only then does `cloudSides` read its shape. The number that it compares must never be lower than the real one, or clouds would lose pieces.
+
+After sunset, most of the light that is left comes from a wide, low band above the star (`duskOver` in `shaders/air.ts`, `Stage.sideTheSky`). Slopes that face it glow and the others go blue, so the land keeps its shape without shadows. Level ground is meant to stay as bright as without the band.
+
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker.
 
 ### The sea
