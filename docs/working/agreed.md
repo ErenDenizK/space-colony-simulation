@@ -52,7 +52,7 @@ Until 26 December, these stood on no page, or no step held them. A line moves to
 | **A guess at the start,** such as why this town will end | Idea | The lead would drop it: a colony that one comes back to is not about its end |
 | **No new physics for now.** Physics builds the world, and the human side stays simple | Agreed | Holds from here on |
 | **Settlements under the ground, a colony that changes its planet, a mild or ideal world.** He named them early | Idea | [Raised and not worked out](../opportunities.md#raised-and-not-worked-out-yet). None is promised |
-| **The design of two towns under one star** exists only outside the repository | Open | Bring a short version into `docs/`. In small trials, a large town saved its neighbor and stayed smaller, and a small one died with it |
+| **The design of two towns under one star** | Open | Kept in [two towns](two-towns.md). In small trials, a large town saved its neighbor and stayed smaller, and a small one died with it |
 
 ## A colony of one's own
 
@@ -112,14 +112,14 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 | Nine of ten views hold | In work | [10 of 48](../look/lots-1226.md) did. After the repairs, the same 48 again, judged blind |
 | The ground lacks depth at some distances. Far views look coarse and blurred, and show the computer first | In work | One study: the causes, the share of each, how much comes from reduced test settings, and the price of real relief. Eren sees before and after, or hears that it failed. C19 waits for it |
 | From 1 to 24 km up it is ugly | In work | Night and ground cover a part. Forms of 10 to 300 m, shade of hills, and haze with depth belong to the study |
-| Black, flat nights. Light only from what that world really has, and no invented moon | In work | `work/night`. Then correct repair 3 in the 48 views, which still asks for a moon. Lava that lights the ground (repair 6) is in no branch yet |
+| Black, flat nights. Light only from what that world really has, and no invented moon | In work | `work/night`. Lava that lights the ground (repair 6) is in no branch yet |
 | Snow like wallpaper, spots on ice, craters like flowers, a torn cloud over the town | In work | `work/relief` has the snow and the ice. Craters and cloud (repairs 4 and 5) were in neither branch when we looked, so check before the merge |
 | Craters are real holes, and one can guess their depth under a low star and under a high one | Partly | [0022](../decisions/0022-craters-are-holes.md). Good under a low star. Under a high one they still look painted on (row 5 of the board), and Eren liked none of the pictures of the Moon at noon that he saw on 25 December |
 | Noon and other flat hours impress as well. No false low star, no haze without air | In work | C9 on the board |
 | The planet from space looks flat and empty | Planned | [Design](../look/planet-from-space.md), C16. Three of eight steps, then before and after for Eren. Whether it will succeed is open |
 | Flat surfaces that answer to light as if they had depth | Partly | The ground has it. Cloth and metal are a small trial, C18. Shifting depth by the angle of view (parallax) is left out for now: it costs more and shows at edges |
 | Mars from above has texture | Partly | [0061](../decisions/0061-the-land-between-grain-and-hill.md). Still flat in the evening and under a high star |
-| Waves reach the shore and break, and the sea is good | Partly | [What remains](remaining-shore.md): a sharp corner in the coast, and a storm that is hardly felt at the shore. That page also calls the darker sea from orbit a fault. This no longer holds: Eren found it unlike a sea, and C16 makes it darker still |
+| Waves reach the shore and break, and the sea is good | Partly | [What remains](remaining-shore.md): a sharp corner in the coast, and a storm that is hardly felt at the shore. |
 | The same place agrees from the ground, from above, and from space | Partly | Land and coast still change on the way: steps 6 and 7 of the planet from space |
 | The loved frames survive every merge | Partly | `tools/look/loved.ts`. Some have become worse: row 2 of the board, after night and ground |
 | Beauty first, then sixty pictures a second on a MacBook | Partly | Rows 3 and 4 of the board. It is four to six times too slow |
