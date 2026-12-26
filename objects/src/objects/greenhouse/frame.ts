@@ -13,6 +13,7 @@ import {
   softBox,
   sweepInPlane,
   turned,
+  stage,
 } from '../../kit/shapes';
 import {
   boxLoop,
@@ -536,12 +537,12 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
 }
 
 export function addFrame(parts: PartBin, film: FilmBin, hull: Hull, footing: Footing): void {
-  addSpine(parts, hull);
-  addHoop(parts, hull, footing);
-  addEndWall(parts, film, hull);
-  addStay(parts, hull, footing);
-  addStraps(parts, hull, footing);
-  addRidge(parts, hull);
-  addNeck(parts, hull);
-  addRails(parts, hull, footing);
+  stage('spine', () => addSpine(parts, hull));
+  stage('hoop', () => addHoop(parts, hull, footing));
+  stage('end wall', () => addEndWall(parts, film, hull));
+  stage('stay', () => addStay(parts, hull, footing));
+  stage('straps', () => addStraps(parts, hull, footing));
+  stage('ridge', () => addRidge(parts, hull));
+  stage('neck', () => addNeck(parts, hull));
+  stage('rails', () => addRails(parts, hull, footing));
 }

@@ -1,6 +1,15 @@
 import type { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { clamp01, gridSurface, lerp, rod, rope, smoothstep, softBox } from '../../kit/shapes';
+import {
+  clamp01,
+  gridSurface,
+  lerp,
+  rod,
+  rope,
+  smoothstep,
+  softBox,
+  stage,
+} from '../../kit/shapes';
 import { contactShade, boxLoop } from '../../kit/soft-parts';
 import {
   bamboo,
@@ -102,7 +111,8 @@ function buildFly(site: Site): void {
     -1, -0.97, -0.85, -0.7, -0.52, -0.34, -0.16, -0.05, 0, 0.05, 0.16, 0.34, 0.52, 0.7, 0.85, 0.97,
     1,
   ];
-  strips.forEach(({ from, to }, i) => {
+  strips.forEach((strip, i) => stage('fly', () => addStrip(strip, i)));
+  function addStrip({ from, to }: { from: number; to: number }, i: number): void {
     const tint = PIECES[(first + i * (i % 2 === 0 ? 1 : 2)) % PIECES.length]!;
     const lift = (i % 2) * 0.02;
     const xs = range(
@@ -131,7 +141,7 @@ function buildFly(site: Site): void {
         ),
         PALETTE.webbing,
       );
-  });
+  }
   // Sheet metal where the cloth has torn out: panels from the hold, tied down through their holes.
   for (const [x, v0, v1, tint] of [
     [left + width * 0.3, -0.72, -0.34, PALETTE.shell],
@@ -707,8 +717,8 @@ function buildRoof(site: Site): void {
     back: { z: -3.0, y: 2.84 },
   };
   const at = roofSurface(site, plan);
-  addTiles(site, plan, at);
-  addRoofFrame(site, plan, at);
+  stage('tiles', () => addTiles(site, plan, at));
+  stage('frame', () => addRoofFrame(site, plan, at));
   addGutter(site, plan);
   addLeanTo(site);
   addScreens(site, plan);
@@ -732,5 +742,5 @@ function buildRoof(site: Site): void {
 export function buildRoofed(site: Site): void {
   if (site.stage === 2) buildRoof(site);
   else buildFly(site);
-  addPatches(site, site.stage === 1 ? 3 : 5);
+  stage('patches', () => addPatches(site, site.stage === 1 ? 3 : 5));
 }

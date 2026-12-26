@@ -8,6 +8,7 @@ import { HouseForm } from '../house/form';
 import { buildAfloat } from './afloat';
 import { buildBuried } from './buried';
 import { buildRoofed } from './roofed';
+import { grownMaking } from './making';
 import { DOORWAY, createSite, shiftOf, WORLD } from './site';
 
 /** Every group of parts, and how its surface takes the light. */
@@ -71,7 +72,7 @@ export const definition: ObjectDefinition = {
       if (filled.includes(name)) root.add(parts.mesh(name, material, name !== 'film'));
     if (filled.includes('ground')) root.add(parts.mesh('ground', surfaces.ground));
     if (filled.includes('contact')) root.add(contactMesh(parts));
-    return { root };
+    return { root, making: grownMaking(site, world) };
   },
 };
 

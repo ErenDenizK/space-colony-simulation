@@ -22,6 +22,7 @@ import {
   smoothstep,
   turned,
   webbing,
+  stage,
 } from '../../kit/shapes';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { band, slab } from './plain';
@@ -1243,21 +1244,23 @@ function addWallRail(house: House, right: number, left: number): void {
 
 export function addRoom(house: House, plan: RoomPlan): void {
   const { parts, form, traits } = house;
-  addLining(house);
+  stage('lining', () => addLining(house));
   const start = form.shiftAlong(form.fromCrate(0.395), 0);
   const length = start - form.shiftAlong(form.fromEnd(0.71), 0);
-  for (let plank = 0; plank < 7; plank += 1)
-    parts.add(
-      'room',
-      slab(
-        [length, 0.05, 0.45],
-        [start - length / 2, FLOOR_METERS - 0.025, -1.37 + plank * 0.456],
-        {
-          hidden: ['bottom', 'front', 'back', 'left', 'right'],
-        },
-      ),
-      shade(BIRCH, 0.6 + 0.08 * Math.sin(plank * 2.7)),
-    );
+  stage('floor', () => {
+    for (let plank = 0; plank < 7; plank += 1)
+      parts.add(
+        'room',
+        slab(
+          [length, 0.05, 0.45],
+          [start - length / 2, FLOOR_METERS - 0.025, -1.37 + plank * 0.456],
+          {
+            hidden: ['bottom', 'front', 'back', 'left', 'right'],
+          },
+        ),
+        shade(BIRCH, 0.6 + 0.08 * Math.sin(plank * 2.7)),
+      );
+  });
   addEndWall(house, form.fromCrate(0.395));
   addLanternFittings(house, plan);
   const living = new MovedBin(parts, plan.living);
