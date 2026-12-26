@@ -1,6 +1,15 @@
 import type { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { clamp01, gridSurface, lerp, rod, rope, smoothstep, softBox } from '../../kit/shapes';
+import {
+  clamp01,
+  gridSurface,
+  lerp,
+  rod,
+  rope,
+  smoothstep,
+  softBox,
+  stage,
+} from '../../kit/shapes';
 import { contactShade, boxLoop } from '../../kit/soft-parts';
 import {
   bamboo,
@@ -102,7 +111,8 @@ function buildFly(site: Site): void {
     -1, -0.97, -0.85, -0.7, -0.52, -0.34, -0.16, -0.05, 0, 0.05, 0.16, 0.34, 0.52, 0.7, 0.85, 0.97,
     1,
   ];
-  strips.forEach(({ from, to }, i) => {
+  strips.forEach((strip, i) => stage('fly', () => addStrip(strip, i)));
+  function addStrip({ from, to }: { from: number; to: number }, i: number): void {
     const tint = PIECES[(first + i * (i % 2 === 0 ? 1 : 2)) % PIECES.length]!;
     const lift = (i % 2) * 0.02;
     const xs = range(
@@ -131,7 +141,7 @@ function buildFly(site: Site): void {
         ),
         PALETTE.webbing,
       );
-  });
+  }
   // Sheet metal where the cloth has torn out: panels from the hold, tied down through their holes.
   for (const [x, v0, v1, tint] of [
     [left + width * 0.3, -0.72, -0.34, PALETTE.shell],
@@ -349,7 +359,7 @@ function addTiles(site: Site, plan: RoofPlan, at: RoofAt): void {
 
 /** Posts, beams, and rafters of bamboo, tied and not nailed, so that the frame gives in a gust. */
 function addRoofFrame(site: Site, plan: RoofPlan, at: RoofAt): void {
-  const { parts, endX } = site;
+  const { parts } = site;
   const share = 0.955;
   for (const side of [1, -1] as const) {
     const edge = side === 1 ? plan.front : plan.back;
@@ -386,8 +396,10 @@ function addRoofFrame(site: Site, plan: RoofPlan, at: RoofAt): void {
       const x = lerp(plan.left + 0.06, plan.right - 0.06, i / count);
       const end = x > plan.step ? 8 / 12 : 1;
       const p = (s: number): Vector3 => at(x, s, side).add(v3(0, -0.085, 0));
-      bamboo(parts, p(end * 0.5), p(end + 0.012), 0.036, { tint: TINT.bambooOld });
-      parts.add('hard', rod(p(0), p(end * 0.5), 0.034, 5), TINT.bambooOld);
+      stage('rafters', () => {
+        bamboo(parts, p(end * 0.5), p(end + 0.012), 0.036, { tint: TINT.bambooOld });
+        parts.add('hard', rod(p(0), p(end * 0.5), 0.034, 5), TINT.bambooOld);
+      });
     }
     // Seen from below: a mat of reeds on the rafters.
     const mat = (from: number, to: number, end: number): void => {
@@ -401,9 +413,16 @@ function addRoofFrame(site: Site, plan: RoofPlan, at: RoofAt): void {
         (p) => shade(TINT.reedDark, 0.9 + 0.12 * Math.sin(p.x * 9)),
       );
     };
-    mat(plan.left + 0.02, plan.step, 0.985);
-    mat(plan.step, plan.right - 0.02, 8 / 12 - 0.01);
+    stage('mat', () => {
+      mat(plan.left + 0.02, plan.step, 0.985);
+      mat(plan.step, plan.right - 0.02, 8 / 12 - 0.01);
+    });
   }
+  stage('ridge', () => addRidge(site, plan, at));
+}
+
+/** The pole under the ridge, and what carries it. It stands before any rafter is tied to it. */
+function addRidge({ parts, endX }: Site, plan: RoofPlan, at: RoofAt): void {
   const ridge = [plan.left - 0.08, plan.right + 0.02].map((x) => at(x, 0, 1).add(v3(0, -0.13, 0)));
   bamboo(parts, ridge[0]!, ridge[1]!, 0.055, { tint: TINT.bambooOld });
   // What carries the ridge: a tall post at the end, and a short one on the roof of the crate.
@@ -697,40 +716,51 @@ function addScreens(site: Site, plan: RoofPlan): void {
   );
 }
 
+const roofPlan = ({ endX }: Site): RoofPlan => ({
+  left: endX - 1.72,
+  right: RIGHT + 0.22,
+  step: 3.04,
+  front: { z: 3.08, y: 3.02 },
+  back: { z: -3.0, y: 2.84 },
+});
+
+/** Where the ridge pole lies, for those who tie rafters to it. */
+export function ridgeOf(site: Site): { left: number; right: number; y: (x: number) => number } {
+  const plan = roofPlan(site);
+  const at = roofSurface(site, plan);
+  return { left: plan.left, right: plan.right, y: (x) => at(x, 0, 1).y - 0.09 };
+}
+
 function buildRoof(site: Site): void {
   const { endX } = site;
-  const plan: RoofPlan = {
-    left: endX - 1.72,
-    right: RIGHT + 0.22,
-    step: 3.04,
-    front: { z: 3.08, y: 3.02 },
-    back: { z: -3.0, y: 2.84 },
-  };
+  const plan = roofPlan(site);
   const at = roofSurface(site, plan);
-  addTiles(site, plan, at);
-  addRoofFrame(site, plan, at);
-  addGutter(site, plan);
-  addLeanTo(site);
-  addScreens(site, plan);
+  stage('tiles', () => addTiles(site, plan, at));
+  stage('posts', () => addRoofFrame(site, plan, at));
+  stage('gutter', () => addGutter(site, plan));
+  stage('kitchen', () => addLeanTo(site));
+  stage('screens', () => addScreens(site, plan));
   // Flat stones from the door to the kitchen, laid when somebody was tired of the mud.
   const { parts, random, between } = site;
-  for (let x = 2.5; x > endX - 0.1; x -= between(0.52, 0.66)) {
-    const size = between(0.36, 0.5);
-    parts.add(
-      'earth',
-      stone(
-        [size, 0.09, size * 0.78],
-        v3(x, 0.005, 3.62 + 0.12 * Math.sin(x * 2.3)),
-        facing(v3(1, 0, between(-0.5, 0.5))),
-        random,
-      ),
-      vary(TINT.stone, random),
-    );
-  }
+  stage('path', () => {
+    for (let x = 2.5; x > endX - 0.1; x -= between(0.52, 0.66)) {
+      const size = between(0.36, 0.5);
+      parts.add(
+        'earth',
+        stone(
+          [size, 0.09, size * 0.78],
+          v3(x, 0.005, 3.62 + 0.12 * Math.sin(x * 2.3)),
+          facing(v3(1, 0, between(-0.5, 0.5))),
+          random,
+        ),
+        vary(TINT.stone, random),
+      );
+    }
+  });
 }
 
 export function buildRoofed(site: Site): void {
   if (site.stage === 2) buildRoof(site);
   else buildFly(site);
-  addPatches(site, site.stage === 1 ? 3 : 5);
+  stage('patches', () => addPatches(site, site.stage === 1 ? 3 : 5));
 }

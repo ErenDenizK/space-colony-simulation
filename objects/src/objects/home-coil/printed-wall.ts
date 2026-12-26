@@ -535,6 +535,10 @@ function writeCourse(
     `${name} ${face} ${course}`,
     `${name} ${face} ${course + 1}`,
   ];
+  /** Tells the writer which columns follow, for whoever winds the wall once more. */
+  const laying = (columns: readonly Station[]): void =>
+    void (writer.laying = { wall: name, course, along: columns.map(({ s }) => s) });
+  laying(stations);
   writer.strip(outerRows, shades, outwardSide === -1, glows, clear, jointsOf('outer'));
   const innerSide = -outwardSide as 1 | -1;
   const innerRows = profile.map((step) =>
@@ -543,7 +547,8 @@ function writeCourse(
   // The inner face only exists where it can be seen: beside openings, on the arm, at the rim.
   let run: number[] = [];
   const flush = (): void => {
-    if (run.length > 1)
+    if (run.length > 1) {
+      laying(run.map((i) => stations[i]!));
       writer.strip(
         innerRows.map((row) => run.map((i) => row[i] as Point3)),
         shades,
@@ -552,6 +557,7 @@ function writeCourse(
         clear,
         jointsOf('inner'),
       );
+    }
     run = [];
   };
   stations.forEach((station, index) => {
@@ -568,7 +574,8 @@ function writeCourse(
   });
   flush();
 
-  writeCaps(writer, wall, course, stations, outerRows, innerRows, tone, outwardSide);
+  writeCaps(writer, wall, course, stations, outerRows, innerRows, tone, outwardSide, laying);
+  writer.laying = undefined;
 }
 
 /** How far along the line the next stretch covered by the neighboring course is, up to 0.4 m. */
@@ -589,6 +596,7 @@ function writeCaps(
   innerRows: readonly Point3[][],
   tone: number,
   outwardSide: 1 | -1,
+  laying: (columns: readonly Station[]) => void,
 ): void {
   const isOpen = (neighbor: number, s: number): boolean =>
     [-0.36, -0.18, 0, 0.18, 0.36].some((shift) => {
@@ -633,6 +641,7 @@ function writeCaps(
         );
         // Undersides see only the bright ground; a cooler tone keeps them from turning orange.
         if (side === 'bottom' && !wall.glow) writer.tint = [0.74, 0.88, 1.06];
+        laying(run.map((i) => stations[i]!));
         writer.strip(
           across,
           shares.map((_, row) => tone * (row % 3 === 0 ? 0.82 : 0.97)),

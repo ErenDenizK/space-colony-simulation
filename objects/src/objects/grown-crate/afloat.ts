@@ -1,6 +1,15 @@
 import type { Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, rod, rope, smoothstep, softBox, webbing } from '../../kit/shapes';
+import {
+  gridSurface,
+  lerp,
+  rod,
+  rope,
+  smoothstep,
+  softBox,
+  stage,
+  webbing,
+} from '../../kit/shapes';
 import { boxLoop, contactShade } from '../../kit/soft-parts';
 import { EAVE, type Side } from '../house/form';
 import { bamboo, cord, jar, lash, slack, TINT, uneven, v3, vary } from './make';
@@ -697,8 +706,8 @@ function addLaundry(site: Site, from: Vector3, to: Vector3): void {
 
 function buildFrame(site: Site): void {
   const { parts, endX, windowX } = site;
-  addSkin(site);
-  addNet(site);
+  stage('skin', () => addSkin(site));
+  stage('net', () => addNet(site));
   addGarden(site, addAwning(site));
   const outer = endX - 2.02;
   // Around the tall end, and before the front as far as the window leaves it free.
@@ -737,9 +746,9 @@ function buildFrame(site: Site): void {
 export function buildAfloat(site: Site): void {
   if (site.stage === 2) buildFrame(site);
   else {
-    addSkin(site);
-    addNet(site);
+    stage('skin', () => addSkin(site));
+    stage('net', () => addNet(site));
     addFlaps(site);
   }
-  addPatches(site, site.stage === 1 ? 2 : 5);
+  stage('patches', () => addPatches(site, site.stage === 1 ? 2 : 5));
 }

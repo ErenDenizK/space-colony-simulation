@@ -2,7 +2,8 @@ import { Color, DoubleSide, Group, Vector3 } from 'three';
 import type { BuildContext, ColonyObject, Lamp, ParameterValues } from '../../contract';
 import type { HomeDescription, Point } from '../../homes/description';
 import { PALETTE } from '../../kit/palette';
-import { PartBin } from '../../kit/shapes';
+import { Site } from '../../kit/making-site';
+import { PartBin, stage } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { createLitCloth } from '../house/glow';
 import type { WeightClass } from './born-form';
@@ -14,6 +15,7 @@ import { addHold, HOLD_LAMP, HOLD_STOOL, holdShade } from './landed-hold';
 import { addLandedHull } from './landed-hull';
 import { addLandedPorch, DOOR_PIN } from './landed-porch';
 import { addLandedRoom, lampShade, STOOL } from './landed-room';
+import { addPassing, addTools, hullMaking, passingOf } from './making';
 import { createLitSkin } from './lit-skin';
 
 const WARM = new Color(1, 0.66, 0.36);
@@ -42,8 +44,8 @@ export function buildLanded(
   const parts = new PartBin();
   addLandedHull(parts, form);
   addLandedPorch(parts, form);
-  if (form.isLong) addLandedRoom(parts, form);
-  else addHold(parts, form);
+  stage('room', () => (form.isLong ? addLandedRoom(parts, form) : addHold(parts, form)));
+  addPassing(parts, form);
   const mainLamp = form.up(form.isLong ? MAIN_LAMP : HOLD_LAMP);
 
   // The house is drawn around its main room, and the whole around the middle of its place.
@@ -115,6 +117,14 @@ export function buildLanded(
   );
   root.add(node);
 
+  const tools = new Site();
+  addTools(tools, form);
+  const { temporary, steps } = tools.finish(surfaces);
+  const making = hullMaking(
+    form,
+    [...passingOf(form).map((name) => parts.mesh(name, hard)), ...temporary],
+    steps,
+  );
   const { lantern, porthole, shift } = form;
   const lamps: Lamp[] =
     lit > 0
@@ -154,7 +164,7 @@ export function buildLanded(
     lamp.target = lamp.target.clone().add(shift);
   }
   return {
-    built: { root: new Group().add(root), lamps, motions: { door: motion } },
+    built: { root: new Group().add(root), lamps, motions: { door: motion }, making },
     description: form.isLong ? describeLong(form) : describeHold(form),
   };
 }
