@@ -12,6 +12,7 @@
 import {
   BEND,
   BULGE,
+  CROWDS,
   FINER,
   LARGEST,
   LAYERS,
@@ -25,8 +26,10 @@ import {
   ROCK_ALL,
   ROCK_FROM,
   SHAPE,
+  SMALL_TO_LARGE,
   TOWN_FILLS,
   WALKED,
+  WORN_LEAST,
 } from '../craters.ts';
 
 const number = (value: number): string => {
@@ -105,6 +108,23 @@ vec2 bent(vec2 w) {
 
 ${CRATER_PROFILE}
 
+/** 0 for a crater that wears away in a short time, 1 for one that outlasts small impacts. */
+float largeness(float radius) { return smoothstep(${number(SMALL_TO_LARGE[0])}, ${number(SMALL_TO_LARGE[1])}, radius); }
+
+/** How much more or less likely a crater is in this part of the ground. See crowdAt in craters.ts. */
+float crowdAt(vec2 cell, uint z, uint lots) {
+  vec2 moved = vec2(float((lots >> 16u) & 255u), float(lots >> 24u)) / 256.0;
+  float crowd = 1.0;
+${CROWDS.map(
+  (
+    { cells, least, most },
+    i,
+  ) => `  crowd *= mix(${number(least)}, ${number(most)}, float(scramble(uvec3(uvec2(
+    floor((cell + moved * ${number(cells)}) / ${number(cells)})) + uvec2(uCraterSeed.xy), z + ${1024 * (i + 1)}u)).x & 65535u) / 65536.0);`,
+).join('\n')}
+  return crowd;
+}
+
 /**
  * All craters at a place on the planet, in meters from its center. The vector eye points to the eye and
  * star to the star, both along the planet's axes, and so does land, the normal of the ground without
@@ -159,8 +179,12 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     if (most < foot * 1.2 || most < uCraters.z * 0.8) break;
     float share = mix(uCraters.y, uCraters.x, smoothstep(40.0, 400.0, most)) * smoothstep(uCraters.z * 0.8, uCraters.z * 1.6, most);
     vec2 cell = min(floor(w * cells), cells - 1.0);
-    highp uvec3 h = scramble(uvec3(uvec2(cell) + uvec2(uCraterSeed.xy), face + 6u * uint(layer)));
-    if (float(h.z & 65535u) / 65536.0 >= share) continue;
+    uint sheet = face + 6u * uint(layer);
+    highp uvec3 h = scramble(uvec3(uvec2(cell) + uvec2(uCraterSeed.xy), sheet));
+    float lot = float(h.z & 65535u) / 65536.0;
+    float large = largeness(most);
+    if (large < 1.0) share *= mix(crowdAt(cell, sheet, h.z), 1.0, large);
+    if (lot >= share) continue;
     float radius = most / sqrt(1.0 + float(h.y & 65535u) / 65536.0 * 1.25);
 
     // Where in its cell it lies: anywhere, as long as it does not reach over the border.
@@ -175,7 +199,8 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     float away = length(v);
     if (away > ${number(REACH * BULGE)} * radius) continue;
 
-    float age = float(h.y >> 16u) / 65536.0;
+    large = largeness(radius);
+    float age = pow(float(h.y >> 16u) / 65536.0, mix(0.5, 1.0, large));
     // People have filled the small ones around their town.
     float clear_ = length(center - town) * uRadius - 1.3 * radius;
     float filled = 1.05 * (1.0 - smoothstep(${number(TOWN_FILLS[0])}, ${number(TOWN_FILLS[1])}, clear_));
@@ -196,7 +221,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     float turn = float(h.z >> 24u) / 256.0 * 2.0 * PI;
     float deep = ${number(SHAPE.floor)} * (1.0 - uCraters.w) * min(1.0, pow(uCraterSeed.z / radius, 0.7));
     float young = 1.0 - age;
-    float tall = (0.2 + 0.8 * young * sqrt(young)) * left;
+    float tall = mix(mix(${number(WORN_LEAST[0])}, ${number(WORN_LEAST[1])}, large), 1.0, young * sqrt(young)) * left;
     float inMesh = smoothstep(${number(MESH_FROM)}, ${number(MESH_ALL)}, radius / step_);
 
     // What the triangles leave out, the line of sight goes down into: to the wall of a bowl.
@@ -275,12 +300,14 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     all.fresh = max(all.fresh, covered * left * smoothstep(0.25, 0.0, age));
     // A small one only stirs dust. A larger one reaches rock and breaks it into blocks.
     float reached = new_ * smoothstep(${number(ROCK_FROM)}, ${number(ROCK_ALL)}, radius);
-    float wall = smoothstep(0.25, 0.5, here.y / max(tall, 0.05)) * left;
+    // Loose ground slides where it lies steeper than about 20 degrees, on walls that are high enough. The
+    // tongues are some 25 meters wide. On a small wall, they would look like the petals of a flower.
+    float wall = smoothstep(0.2, 0.45, here.y) * smoothstep(40.0, 120.0, radius);
     if (wall > 0.0 || reached > 0.0) {
-      float fine = 0.35 + 0.1 * log2(radius / 10.0 + 1.0);
+      float fine = clamp(radius / 100.0, 0.8, 8.0);
       float coarser = log2(max(64.0 * fine * near / max(away, 0.1 * radius), 1.0));
-      float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.12 * r), coarser).r - 0.5;
-      all.runs = mix(all.runs, streams, wall * (1.0 - 0.6 * age));
+      float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.3 * r), coarser).r - 0.5;
+      all.runs = mix(all.runs, streams, wall * smoothstep(-0.05, 0.04, bulge));
       // Only a deep one cuts through the dust into solid rock. In others it would be patches without
       // a reason. Seen from farther away, rock and stones are only dust in the eye.
       all.rocky = max(all.rocky, smoothstep(9.0, 3.0, foot) * new_ * smoothstep(120.0, 300.0, radius) * smoothstep(0.7, 0.86, r) * smoothstep(1.03, 0.97, r) * (0.8 + 1.2 * streams));

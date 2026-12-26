@@ -6,6 +6,7 @@ import { settle } from '../../src/core/planet/neighbors.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import {
+  ageOf,
   BULGE,
   Craters,
   craterNumbers,
@@ -158,6 +159,34 @@ describe('where craters are', () => {
     expect(shares[2]).toBe(100);
   });
 
+  it('crowds small ones in some places and leaves others nearly bare', () => {
+    const [layer, side, box] = [11, SIDES[11]!, 9];
+    const counts: number[] = [];
+    let [old, seen] = [0, 0];
+    for (let i = 0; i < 196; i += 1) {
+      let count = 0;
+      for (let k = 0; k < box * box; k += 1) {
+        const column = Math.floor(side / 3) + (i % 14) * box + (k % box);
+        const row = Math.floor(side / 3) + Math.floor(i / 14) * box + Math.floor(k / box);
+        const crater = craters.at(layer, 2, column, row);
+        if (!crater) continue;
+        count += 1;
+        if (crater.age > 0.5) old += 1;
+      }
+      counts.push(count);
+      seen += count;
+    }
+    const mean = seen / counts.length;
+    const spread = counts.reduce((sum, count) => sum + (count - mean) ** 2, 0) / counts.length;
+    // Drops of rain would give 1, and a grid 0.
+    expect(spread / mean).toBeGreaterThan(1.5);
+    // Most of them have worn down, because small impacts never stop.
+    expect(old / seen).toBeGreaterThan(0.65);
+    // Large ones outlast that, so all ages are alike among them.
+    expect(ageOf(0.3, 3000)).toBeCloseTo(0.3, 6);
+    expect(ageOf(0.3, 50)).toBeGreaterThan(0.5);
+  });
+
   it('lets a town lie on level ground, with holes beginning around it', () => {
     const large = [...all(craters, LAYERS - 8)]
       .map(({ crater }) => crater)
@@ -258,6 +287,14 @@ describe('the ground and its shader', () => {
       expect(height).toBeCloseTo(profile(r, floor, round, wide, lump), 5);
       expect(slope).toBeCloseTo(profileSlope(), 4);
     }
+  });
+
+  it('let only high walls slide, and never paint petals into a small crater', () => {
+    const [, from, to] = /float wall = .* smoothstep\(([\d.]+), ([\d.]+), radius\);/.exec(CRATERS)!;
+    expect(Number(from)).toBeGreaterThanOrEqual(40);
+    expect(Number(to)).toBeGreaterThan(Number(from));
+    // One tongue is as wide on every wall, so a large one has many of them.
+    expect(CRATERS).toContain('float fine = clamp(radius / 100.0, 0.8, 8.0);');
   });
 
   it('draw the same numbers from a cell', () => {
