@@ -7,7 +7,7 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
-import { Listening, type Score } from '../../src/sound/listening.ts';
+import { Listening, playsStrings, type Score } from '../../src/sound/listening.ts';
 import type { Moment } from '../../src/sound/moment.ts';
 import { inFrame } from '../../src/view/aloft.ts';
 import { Hearing, type TownNow } from '../../src/view/heard.ts';
@@ -39,6 +39,8 @@ export interface SceneWish {
   /** Which one of them, counted from 0. */
   nth?: number;
   meters?: number;
+  /** Only a home where somebody practices an instrument. */
+  strings?: boolean;
   up?: number;
   /** Turns the ear away from what it stands at. */
   turned?: number;
@@ -168,7 +170,10 @@ export function sceneOf(wish: SceneWish): Scene {
     const lit = (p: Placement): boolean =>
       p.kind !== 'house' ||
       town.lights[town.placements.indexOf(p) * (town.lights.length / town.placements.length)]! > 0;
-    const those = town.placements.filter((p) => p.kind === at && p.structure !== null);
+    const those = town.placements.filter(
+      ({ kind, structure }) =>
+        kind === at && structure !== null && (!wish.strings || playsStrings(structure)),
+    );
     const awake = those.filter(lit);
     const all = awake.length > 0 ? awake : those;
     const place = all[Math.min(nth, all.length - 1)];

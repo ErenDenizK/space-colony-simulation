@@ -107,7 +107,7 @@ export function ropeSong(
 }
 
 /** Grains against a helmet or a wall in a wind that just throws many, in decibels (estimate). */
-const GRAIN_LEVEL = 34;
+const GRAIN_LEVEL = 26;
 
 /**
  * Share of the wind that lifts grains which is enough to keep them flying, because their landing

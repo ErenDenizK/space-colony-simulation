@@ -278,8 +278,8 @@ const LOOPS: Record<LoopName, () => Sample> = {
         // Most grains are small. A few are heard one by one.
         const share = 0.12 + chance() ** 5;
         const last = Math.min(out.length, at + Math.round(between(chance, 25, 90)));
-        for (let i = at; i < last; i += 1) out[i]! += share * noise() * Math.exp((at - i) / 22);
-        ping(out, at, between(chance, 1_800, 5_200), 0.0016, share * 0.7);
+        for (let i = at; i < last; i += 1) out[i]! += share * noise() * Math.exp((at - i) / 30);
+        ping(out, at, between(chance, 1_300, 4_200), 0.0016, share * 0.7);
       }).map((value) => Math.tanh(value * 1.6)),
     ]),
   rain: () =>
@@ -299,8 +299,10 @@ const LOOPS: Record<LoopName, () => Sample> = {
         [118.25, 0.8],
         [235, 0.4],
         [164.5, 0.5],
-        [329, 0.16],
-        [49.25, 0.35],
+        [329, 0.26],
+        [470, 0.16],
+        [705, 0.08],
+        [49.25, 0.3],
       ]),
     ]),
   pumps: () => {
@@ -310,8 +312,10 @@ const LOOPS: Record<LoopName, () => Sample> = {
       [97, 1],
       [98, 0.6],
       [145.5, 0.5],
-      [194, 0.3],
-      [291, 0.12],
+      [194, 0.4],
+      [291, 0.26],
+      [388, 0.12],
+      [582, 0.05],
     ]);
     // A piston, twice in a second.
     const beats = 15;

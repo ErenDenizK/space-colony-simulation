@@ -32,7 +32,7 @@ const voice = (choir: Choir | null, decibels = 0, underfoot = 0, busy = false): 
 
 export const VOICES: Record<StructureKind, Voice> = {
   // One small fan changes the air of a home.
-  house: voice('fans', 38, 30),
+  house: voice('fans', 38, 22),
   // Large slow fans, behind nothing but film.
   greenhouse: voice('fans', 54, 28),
   // Only its converters hum.

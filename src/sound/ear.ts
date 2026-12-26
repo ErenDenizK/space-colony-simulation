@@ -12,10 +12,10 @@ import { clamp, smoothstep } from '../core/math.ts';
 /** Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. */
 const LOUD = { scene: 85, played: -17 };
 /** Decibels played for each one of a scene, and for each one between two things in it (invented). */
-const BETWEEN_SCENES = 0.34;
+const BETWEEN_SCENES = 0.2;
 const WITHIN_SCENE = 0.75;
 /** Below the first level nobody hears anything, and above the second one all of it (invented). */
-const FADES = [-12, 6] as const;
+const FADES = [-18, 4] as const;
 /** Seconds in which an ear takes on a louder scene, and in which it opens again to a quiet one. */
 const CLOSES_SECONDS = 4;
 const OPENS_SECONDS = 9;
