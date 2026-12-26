@@ -41,13 +41,13 @@ vec4 sideOf(vec2 way) {
  */
 export const RIDING = /* glsl */ `
 ${CELLS}
-uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it
+uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it, below 0 for a thing that holds back none
 vec4 planeAt(vec2 steps) {
   vec2 inside = clamp(steps, ${(-RIDE_RINGS).toFixed(1)}, ${RIDE_RINGS.toFixed(1)}) + ${RIDE_RINGS.toFixed(1)};
   return uRide[int(inside.x * ${RIDE_SIDE.toFixed(1)} + inside.y + 0.5)];
 }
 /** How much of the waves of the open sea arrives at the raft that carries a place, from 0 to 1. */
-float exposureAt(vec2 at) { return max(planeAt(cellAt(at).xy).w - 1.0, 0.0); }
+float exposureAt(vec2 at) { return max(abs(planeAt(cellAt(at).xy).w) - 1.0, 0.0); }
 vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
   return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
 }

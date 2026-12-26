@@ -401,7 +401,7 @@ export class Traffic {
       if ('structure' in to && kind !== 'repair' && !isUsed(to.structure)) continue;
       const home = this.places.of({ structure: house }, people[0]!);
       const goal = this.places.of(to, people[0]!, kind === 'repair');
-      if (!home || !goal) continue;
+      if (!home || !goal || (goal.rafts && !goal.rafts.some(stands))) continue;
       const away = Math.min(...[home, goal].map(({ path }) => farFrom(near, path)));
       wanted.push({ errand, home, goal, ages: people.map(ageOf), away });
     }

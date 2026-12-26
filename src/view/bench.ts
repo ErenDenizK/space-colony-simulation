@@ -7,6 +7,7 @@
 
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
+import type { Bench } from './afloat.ts';
 import { inFrame, ON_WATCH, type Watch } from './aloft.ts';
 import { placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
 import type { Movement } from './objects/motions.ts';
@@ -182,4 +183,10 @@ export function benchAloft({ deck }: Watch, { sitters, pennant, wind }: Company)
     ...bench(at(ON_WATCH.bench), deck.heading + Math.PI, 2, sitters, thing),
     { ...thing, ...at(ON_WATCH.pennant), heading: wind, kind: 'pennant', ...pennant },
   ];
+}
+
+/** The same on a raft, at the edge of the open sea. Nothing there needs a pennant: the waves tell. */
+export function benchAfloat(at: Bench, { sitters }: Pick<Company, 'sitters'>): Placement[] {
+  const { x, y, z, heading } = at;
+  return bench({ x, y, z }, heading, 2, sitters, { structure: null, scale: 1 });
 }

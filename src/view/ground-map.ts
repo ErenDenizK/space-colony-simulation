@@ -342,10 +342,10 @@ export class GroundMap {
     this.lay(
       this.ways,
       null,
-      stretches.map(({ from, to, half, load }) => [
+      stretches.map(({ from, to, half, load, loads, meets }) => [
         ...[from[0], from[1], to[0], to[1]],
-        ...[half, load, 0, 0.37],
-        ...[0, 0, 0, 0],
+        ...[half, load, loads, 0.37],
+        ...[...meets, 0, 0],
       ]),
     );
     this.measure();

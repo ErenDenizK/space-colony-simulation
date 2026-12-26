@@ -28,6 +28,9 @@ const AROUND: readonly Steps[] = [0, ...neighbors(0)].map(placeOf);
 /** Depth of the plates around a raft below the water, in meters. */
 const SKIRT = 2.5;
 
+/** Half the width of a buoy, in meters. */
+const BUOY_HALF = 1;
+
 /** The motion of one cell: how much it is lifted, and how it leans. */
 export interface Plane {
   /** Above its place in still water, in meters. */
@@ -44,8 +47,8 @@ export function through(number: number): number {
 }
 
 /**
- * How a raft lies on the long waves: the plane that fits them best over its width. `rows` is the
- * number of rafts, or a part of one, that broke them before.
+ * How a raft lies on the long waves: the plane that fits them best over its width, of which `half`
+ * is a half. `rows` is the number of rafts, or a part of one, that broke them before.
  */
 export function planeOf(
   { swell }: Pick<SeaState, 'swell'>,
@@ -53,13 +56,14 @@ export function planeOf(
   z: number,
   seconds: number,
   rows: number,
+  half = RAFT_HALF,
 ): Plane {
   const plane: Plane = { height: 0, slopeX: 0, slopeZ: 0 };
   for (const wave of swell) {
     const number = Math.hypot(wave.x, wave.z);
     const amplitude = wave.amplitude * through(number) ** rows;
     if (amplitude < 1e-5) continue;
-    const across = number * RAFT_HALF;
+    const across = number * half;
     const [sine, cosine] = [Math.sin(across), Math.cos(across)];
     const angle = wave.x * x + wave.z * z + phaseAt(wave, seconds);
     plane.height += ((amplitude * sine) / across) * Math.cos(angle);
@@ -87,8 +91,10 @@ export interface Rider {
   /** Day on which it goes down, or infinity, and the way to its free side. */
   until: number;
   free: readonly [x: number, z: number];
-  /** Share of the motion of a raft that it makes. Without it, all. */
+  /** Share of the motion of a raft that it makes, for what is no raft and holds back no waves. */
   follows?: number;
+  /** Set for a small thing, which rides on every wave and holds back none. */
+  isSmall?: boolean;
 }
 
 /** Directions, against the wind, from which waves come, and how much each brings. */
@@ -188,9 +194,9 @@ export function ride(
   sea: { state: Pick<SeaState, 'swell'>; seconds: number } | null,
 ): void {
   planes.fill(0);
-  for (const { cell, x, z, rows, until, free, follows = 1 } of riders) {
+  for (const { cell, x, z, rows, until, free, follows = 1, isSmall = false } of riders) {
     const plane = sea
-      ? planeOf(sea.state, x, z, sea.seconds, rows)
+      ? planeOf(sea.state, x, z, sea.seconds, rows, isSmall ? BUOY_HALF : RAFT_HALF)
       : { height: 0, slopeX: 0, slopeZ: 0 };
     plane.height *= follows;
     plane.slopeX *= follows;
@@ -202,7 +208,8 @@ export function ride(
     const steps = placeOf(cell);
     const middle = placeOfCell(steps, front);
     const height = plane.height - depth + slopeX * (middle.x - x) + slopeZ * (middle.z - z);
-    planes.set([height, slopeX, slopeZ, 1 + USUAL_SHARE ** rows], indexOf(steps) * 4);
+    const arrives = (follows < 1 || isSmall ? -1 : 1) * (1 + USUAL_SHARE ** rows);
+    planes.set([height, slopeX, slopeZ, arrives], indexOf(steps) * 4);
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
 import { SHORE_STONES } from '../shore-stones.ts';
+import { MIRRORED_SKY } from './mirrored-sky.ts';
 
 /** Number of lamps on the shore that lie on the water. `Town` picks them. */
 export const SEA_LAMPS = 24;
@@ -185,8 +186,31 @@ uniform vec4 uStone[${SHORE_STONES}]; // x, z, radius in meters, strength from 0
 uniform int uStones;
 `;
 
-/** Everything that makes the look of the water. Needs `AIR`, `LIGHT`, and `COVER`. */
+/** Where the wind roughens the water. Needs `AIR`. */
+export const GUSTS = /* glsl */ `
+uniform vec2 uSeaWind; // direction in which the wind blows
+
+/** Noise without any detail smaller than \`foot\`, a share of its width. */
+vec4 noiseAt(vec3 q, float foot) { return textureLod(uNoise, q, log2(max(foot * 64.0, 1.0))); }
+
+/** A place along the wind and across it. */
+vec2 leeOf(vec2 at) { return vec2(dot(at, uSeaWind), dot(at, vec2(-uSeaWind.y, uSeaWind.x))); }
+
+/**
+ * Gusts roughen the sea in patches. Seen from high above, they are all that is left of the waves. The
+ * vector planet is the place along the planet's own axes, and \`middle\` the width of a pixel there.
+ */
+float gustAt(vec2 at, vec3 planet, float middle) {
+  vec2 lee = leeOf(at);
+  float gust = noiseAt(vec3(lee.x / 2600.0, 0.31, lee.y / 900.0), middle / 900.0).r * 0.6 + noiseAt(planet / 9300.0, middle / 9300.0).g * 0.4;
+  return mix(0.55, 1.45, gust);
+}
+`;
+
+/** Everything that makes the look of the water. Needs `AIR` and `LIGHT`. */
 export const WATER = /* glsl */ `
+${MIRRORED_SKY}
+${GUSTS}
 #define CHOPS ${CHOP_LAYERS}
 #define LAYERS ${CHOP_LAYERS + FAR_LAYERS} // with the two that stand for the long waves far away
 #define SEA_LAMPS ${SEA_LAMPS}
@@ -195,7 +219,6 @@ uniform vec4 uChopPlace[LAYERS]; // axis along the wind over the width of a tile
 uniform vec4 uChopSlope; // mean square slope of each layer
 uniform vec4 uRipple; // mean square slope of the smallest waves, share mirrored from above, foam streaks, how high the last storm climbed the beach in meters
 uniform vec4 uCaps; // where whitecaps begin, in deviations; their share; how well the liquid foams, 1 for sea water; time, as a share of a long while
-uniform vec2 uSeaWind; // direction in which the wind blows
 uniform vec2 uFoamDrift; // how far it has pushed the foam on the beach, in meters
 uniform vec3 uSwallow; // light that the water swallows per meter
 uniform vec4 uSeaLamp[SEA_LAMPS]; // place, area
@@ -204,83 +227,6 @@ uniform int uSeaLamps;
 uniform float uSeaLampGain;
 uniform float uPixelsPerRadian;
 
-/** Noise without any detail smaller than \`foot\`, a share of its width. */
-vec4 noiseAt(vec3 q, float foot) { return textureLod(uNoise, q, log2(max(foot * 64.0, 1.0))); }
-
-/** Cloud cover as in \`cloudField\`, over a wider place. */
-float cloudBlurred(vec3 onSphere, float level) {
-  float edge = 1.0 - uCloud.x;
-  float n = textureLod(uCloudMap, cloudPlace(onSphere), level).r;
-  float soft = 0.05 * level;
-  return smoothstep(edge - 0.06 - soft, edge + 0.4 + soft * 0.5, n);
-}
-
-/** Light of the sky from one direction, seen from the ground. The same sum as in the air pass, in few steps. */
-vec3 skyToward(vec3 from, vec3 ray, float spread) {
-  const int STEPS = 3;
-  float top = uRadius + uAirTop;
-  float r0 = length(from);
-  float b = dot(from, ray);
-  float reach = -b + sqrt(max(b * b - r0 * r0 + top * top, 0.0));
-  float cosine = dot(ray, uStarDirection) * (1.0 - min(4.0 * spread * spread, 0.3));
-  vec3 phaseHaze = hazePhase(cosine);
-  float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
-  // Light under thick smog has met many of its grains and taken on their color.
-  vec3 filtered = pow(uHazeAlbedo, vec3(0.45 * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight)));
-
-  // Clouds count as one thin sheet.
-  float cloudAt = 1e9;
-  vec3 cloudLight = vec3(0.0);
-  float cloudKept = 1.0;
-  if (uCloud.x > 0.0) {
-    float height = mix(uCloud.z, uCloud.w, 0.35);
-    float shell = uRadius + height;
-    cloudAt = -b + sqrt(max(b * b - r0 * r0 + shell * shell, 0.0));
-    vec3 q = from + ray * cloudAt;
-    vec3 up = q / length(q);
-    float sine = dot(up, uStarDirection);
-    // Waves blur what they mirror, and most of all a low, distant cloud.
-    float texel = 6.283 * uRadius / float(textureSize(uCloudMap, 0).x);
-    float cover = cloudBlurred(up * uRadius, log2(max(cloudAt * (0.06 + 2.5 * spread) / texel, 1.0)));
-    float depth = uCloud.y * (uCloud.w - uCloud.z);
-    cloudKept = 1.0 - cover * (1.0 - exp(-depth * 0.8));
-    // Thin edges in front of the star burn, and thick bellies are gray.
-    float through = exp(-cover * depth * 0.4);
-    vec3 direct = starlightAt(uCloud.w, sine) * (0.055 + through * 0.5 * lobe(0.6, cosine));
-    cloudLight = uCloudColor * (uStarLight * (direct + skyAt(height, sine) / PI * 0.75) + uNight * 0.7) * (1.0 - cloudKept);
-  }
-
-  vec3 light = vec3(0.0);
-  vec3 kept = vec3(1.0);
-  float before = 0.0;
-  for (int i = 0; i < STEPS; i++) {
-    float share = float(i + 1) / float(STEPS);
-    float after = reach * share * share;
-    float dt = after - before;
-    vec3 p = from + ray * (before + 0.5 * dt);
-    before = after;
-    float r = length(p);
-    float height = max(r - uRadius, 0.0);
-    float sine = dot(p, uStarDirection) / r;
-    vec3 gas = uGas * exp(-height / uGasHeight);
-    vec3 haze = uHaze * exp(-height / uHazeHeight);
-    vec3 lost = max(gas + haze, vec3(1e-9));
-    vec3 dust = haze * uHazeAlbedo;
-    vec3 straight = dust * 0.75 * uHazeForward;
-    vec3 source = uStarLight * (starlightAt(height, sine) * (gas * phaseGas + dust * phaseHaze)
-      + scatteredAt(height, sine) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
-    source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
-    vec3 stay = exp(-lost * dt);
-    if (cloudAt < after) {
-      light += kept * cloudLight;
-      kept *= cloudKept;
-      cloudAt = 1e9;
-    }
-    light += kept * source * (1.0 - stay) / lost;
-    kept *= stay;
-  }
-  return light;
-}
 
 /** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
 float mirrorShare(float cosine, float spread) {
@@ -442,7 +388,7 @@ struct Shore {
  * \`depth\` is the depth of the water in meters, \`bed\` the color of the ground below it, and
  * \`level\` the light that falls on level water. \`shore\` is what the edge of the land adds.
  */
-vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light level, Shore shore) {
+vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light level, Shore shore) {
   float depth = shore.depth;
   // Two directions on the level sea. Near the settlement they are x and z.
   vec3 east = normalize(vec3(1.0, 0.0, 0.0) - up * up.x);
@@ -454,11 +400,8 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
   vec2 across = vec2(-toward.y, toward.x) * foot;
   vec2 along = toward * foot / steepness;
 
-  // Gusts roughen the sea in patches. Seen from high above, they are all that is left of the waves.
   float middle = foot / sqrt(steepness);
-  vec2 lee = vec2(dot(p.xz, uSeaWind), dot(p.xz, vec2(-uSeaWind.y, uSeaWind.x)));
-  float gust = noiseAt(vec3(lee.x / 2600.0, 0.31, lee.y / 900.0), middle / 900.0).r * 0.6 + noiseAt(planet / 9300.0, middle / 9300.0).g * 0.4;
-  gust = mix(0.55, 1.45, gust);
+  vec2 lee = leeOf(p.xz);
   Waves waves = wavesAt(p.xz, across, along, away, depth, shore.free, gust);
   waves.slope += shore.slope;
   waves.lost += shore.lost;
@@ -477,7 +420,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, vec3 planet, Light
   float climb = dot(mirrored, up);
   mirrored = normalize(mirrored + up * (max(climb, 0.0) + 0.02 - climb));
   float share = mirrorShare(ahead, spread);
-  vec3 sky = skyToward(p - uCenter, mirrored, spread);
+  vec3 sky = skyMirrored(p - uCenter, up, mirrored, spread);
   // The night sky is brighter on one side, as it is for the ground.
   float side = 0.5 + 0.5 * dot(mirrored, uNightSide);
   sky += uNight * (0.05 + 0.4 * side * side * side);
@@ -695,6 +638,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   return shore;
 }
 
+`;
+
+/** What the waves have made of the beach. Belongs to the ground, behind `WATER` and `COVER`. */
+export const BEACH = /* glsl */ `
 /** A bell around 0 with a width of about 1. */
 float bellOf(float x) { return exp(-x * x); }
 
@@ -825,7 +772,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
 vec3 filmLight(vec3 p, vec3 up, vec3 eye, Light level) {
   float ahead = clamp(dot(up, eye), 0.02, 1.0);
   vec3 mirrored = reflect(-eye, up);
-  vec3 light = skyToward(p - uCenter, mirrored, 0.03) * mirrorShare(ahead, 0.05);
+  vec3 light = skyMirrored(p - uCenter, up, mirrored, 0.03) * mirrorShare(ahead, 0.05);
   float sine = dot(up, uStarDirection);
   if (sine > 0.002) light += level.star / max(sine, 0.004) * glitter(up, eye, uStarDirection, 0.0016, ahead);
   return light;

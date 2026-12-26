@@ -293,6 +293,183 @@ export function deckLamp(): ObjectModel {
   return { ...plain, levels };
 }
 
+/** Height of the light on a buoy above the water, in meters. */
+const BUOY_LIGHT = 3.05;
+
+/**
+ * A buoy over a raft that went down, so that no skiff runs into what still hangs there. The origin
+ * is the still water.
+ */
+export function wreckBuoy(): ObjectModel {
+  const y = BUOY_LIGHT;
+  const build = (fine: boolean): ObjectMesh => {
+    const shape = new Shape();
+    const around = fine ? 28 : 10;
+    const thin = fine ? 7 : 4;
+    // Weed grows where the water always reaches, and above it the paint has faded.
+    shape.use({ color: toned(WEED, 1.4), gloss: 0.3 });
+    shape.lathe(
+      [
+        [0.2, -1.1],
+        [0.62, -0.62],
+        [0.92, -0.12],
+        [0.945, 0.14],
+      ],
+      around,
+    );
+    shape.use({ color: toned(PAINTS[0]!, 0.9), gloss: 0.2 });
+    shape.lathe(
+      [
+        [0.945, 0.14],
+        [0.95, 0.34],
+        [0.9, 0.44],
+        [0.3, 0.62],
+        [0.02, 0.64],
+      ],
+      around,
+    );
+    shape.use({ color: toned(STEEL, 0.9), gloss: 0.26 });
+    const ring = (radius: number, high: number, thick: number): void => {
+      const count = fine ? 18 : 6;
+      shape.cord(
+        Array.from({ length: count + 1 }, (_, i): Point => {
+          const angle = (i / count) * Math.PI * 2;
+          return [Math.sin(angle) * radius, high, Math.cos(angle) * radius];
+        }),
+        thick,
+        thin,
+      );
+    };
+    ring(0.96, 0.36, 0.035);
+    for (let i = 0; i < 4; i += 1) {
+      const angle = (i * Math.PI) / 2 + 0.4;
+      const [s, c] = [Math.sin(angle), Math.cos(angle)];
+      shape.bar([s * 0.66, 0.5, c * 0.66], [s * 0.16, y + 0.2, c * 0.16], 0.03, thin);
+    }
+    ring(0.4, 1.75, 0.022);
+    shape.lathe(
+      [
+        [0.24, y + 0.16],
+        [0.23, y + 0.2],
+        [0.05, y + 0.34],
+        [0.02, y + 0.42],
+      ],
+      around,
+    );
+    shape.lathe(
+      [
+        [0.02, y - 0.2],
+        [0.17, y - 0.2],
+        [0.17, y - 0.16],
+        [0.02, y - 0.15],
+      ],
+      around,
+    );
+    shape.use({ color: [1, 0.72, 0.38], gloss: 0.5, finish: FINISH.lamp, slot: 0 });
+    shape.lathe(
+      [
+        [0.09, y - 0.15],
+        [0.115, y - 0.05],
+        [0.115, y + 0.08],
+        [0.09, y + 0.16],
+      ],
+      fine ? 14 : 6,
+    );
+    return shape.build();
+  };
+  const levels = [
+    { error: 0, mesh: build(true), request: () => {} },
+    { error: 0.05, mesh: build(false), request: () => {} },
+  ];
+  const glow = { lamp: [0, y, 0], center: [0, y, 0], width: 1.5, height: 1.5 } as const;
+  const plain = modelOf({
+    width: 2,
+    depth: 2,
+    height: y + 0.42,
+    mesh: levels[0]!.mesh,
+    windows: [
+      { ...glow, heading: 0 },
+      { ...glow, heading: Math.PI },
+    ],
+  });
+  return { ...plain, levels };
+}
+
+export const FLOTSAM_VARIANTS = 4;
+
+/**
+ * What is left on the water where a raft went down: a drum, a crate, boards, or a piece of wall. The
+ * origin is the still water, and each piece lies as deep in it as its weight makes it.
+ */
+export function flotsam(variant: number): ObjectModel {
+  const build = (fine: boolean): ObjectMesh => {
+    const random = new RandomStream('flotsam', variant);
+    const shape = new Shape();
+    const thin = fine ? 6 : 4;
+    /** A board that lies in the water, with one end a little deeper than the other. */
+    const board = (x: number, z: number, turn: number, half: number, wide: number, dips: number) => {
+      const [s, c] = [Math.sin(turn), Math.cos(turn)];
+      const at = (along: number, across: number, up: number): Point => [
+        x + along * s + across * c,
+        up + (dips * along) / half,
+        z + along * c - across * s,
+      ];
+      const [low, high] = [-0.06, 0.012];
+      const rim = [
+        [-half, -wide],
+        [half, -wide],
+        [half * 0.94, wide],
+        [-half, wide],
+      ] as const;
+      shape.face(rim.map(([a, b]) => at(a, b, high)).reverse());
+      shape.face(rim.map(([a, b]) => at(a, b, low)));
+      rim.forEach(([a, b], i) => {
+        const [d, e] = rim[(i + 1) % 4]!;
+        shape.face([at(a, b, low), at(a, b, high), at(d, e, high), at(d, e, low)]);
+      });
+    };
+    if (variant % 4 === 0) {
+      // A drum with some air in it lies on its side. Its ribs and lids show above the water.
+      const along = (t: number): Point => [0.44 * t, -0.17 + 0.08 * t, 0.06 * t];
+      shape.use({ color: toned(STEEL, 1.15), gloss: 0.26 });
+      shape.bar(along(-1), along(1), 0.285, fine ? 22 : 8);
+      // Its paint has held between the ribs, where nothing rubs.
+      shape.use({ color: toned(PAINTS[1]!, 0.95), gloss: 0.3 });
+      for (const t of [-0.65, 0, 0.66])
+        shape.bar(along(t - 0.24), along(t + 0.24), 0.288, fine ? 22 : 8);
+      shape.use({ color: toned(STEEL, 1.4), gloss: 0.3 });
+      for (const t of [-0.97, -0.34, 0.34, 0.97])
+        shape.bar(along(t - 0.03), along(t + 0.03), 0.3, fine ? 22 : 8);
+      shape.use({ color: ROPE, gloss: 0.02 });
+      shape.cord(hanging([0.44, 0, 0.1], [1.5, -0.03, 0.7], 0.02, 12), 0.014, thin);
+    } else if (variant % 4 === 1) {
+      shape.use({ color: toned(BOARD, 1.5), gloss: 0.06 });
+      shape.box([0, -0.09, 0], [0.78, 0.46, 0.58], fine ? 0.02 : 0);
+      shape.use({ color: toned(BOARD, 1.1), gloss: 0.06 });
+      for (const x of [-0.34, 0.34]) shape.box([x, -0.09, 0], [0.09, 0.5, 0.62], 0);
+      board(0.9, 0.5, 1.9, 0.42, 0.29, 0.03);
+    } else if (variant % 4 === 2) {
+      for (let i = 0; i < 4; i += 1) {
+        shape.use({ color: toned(BOARD, random.between(0.8, 1.6)), gloss: 0.12 });
+        const turn = 0.5 * random.normal();
+        const [x, z] = [0.5 * (i - 1.5) + random.between(-0.1, 0.1), random.between(-0.5, 0.5)];
+        board(x, z, turn, random.between(0.8, 1.7), 0.1, random.between(-0.05, 0.05));
+      }
+      shape.use({ color: ROPE, gloss: 0.02 });
+      shape.cord(hanging([-0.7, 0.05, 0.1], [0.8, 0.05, 0.3], 0.02, 10), 0.014, thin);
+    } else {
+      // Walls are light, because air in them keeps the homes warm. So they float highest.
+      shape.use({ color: toned(PALE, 1.15), gloss: 0.16 });
+      shape.box([0, 0.03, 0], [1.9, 0.16, 1.2], fine ? 0.03 : 0);
+      shape.use({ color: toned(STEEL, 0.9), gloss: 0.26 });
+      shape.bar([-0.95, 0.03, -0.62], [0.95, 0.05, -0.62], 0.04, thin);
+      shape.bar([0.98, 0.04, -0.6], [1.03, 0.02, 0.75], 0.035, thin);
+    }
+    return shape.build();
+  };
+  return withLevels(build, { width: 2, depth: 2, height: 0.35 });
+}
+
 function withLevels(
   build: (fine: boolean) => ObjectMesh,
   size: { width: number; depth: number; height: number },

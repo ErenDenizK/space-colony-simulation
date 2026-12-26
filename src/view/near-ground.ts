@@ -10,7 +10,11 @@
 
 import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type Material } from 'three';
 import { ringsOf, triangleAt } from './drawn-ground.ts';
+import { LAND, SURF } from './open-sea.ts';
 import type { TerrainMeshData } from './terrain-mesh.ts';
+
+/** Cells along each side of a tile. All triangles of a tile go to one program. */
+const TILE = 8;
 
 /** Beyond this distance from the middle of the town, the mesh of the planet is all there is. */
 const FARTHEST = 900;
@@ -22,6 +26,10 @@ export class NearGround {
   private readonly side: number;
   private source: { mesh: TerrainMeshData; rings: Float64Array } | null = null;
   private readonly corners;
+  /** The triangles tile by tile, and where each tile begins. */
+  private readonly tiles: { indices: Uint32Array; starts: number[] };
+  /** What each tile belongs to, as in `open-sea.ts`. */
+  private order: string | null = null;
 
   /** `half` is half the width of the patch and `step` the distance between two corners, in meters. */
   constructor(half: number, step: number) {
@@ -42,11 +50,12 @@ export class NearGround {
       geometry.setAttribute(name, attribute);
     const index = new Uint32Array((side - 1) * (side - 1) * 6);
     let at = 0;
-    for (let row = 0; row + 1 < side; row += 1)
-      for (let i = 0; i + 1 < side; i += 1) {
-        const a = row * side + i;
+    const starts: number[] = [];
+    this.eachTile((cells) => {
+      starts.push(at);
+      for (const a of cells) {
         // The diagonals alternate, so that a ridge has no preferred direction.
-        const flip = (row + i) % 2 === 1;
+        const flip = (Math.floor(a / side) + (a % side)) % 2 === 1;
         index.set(
           flip
             ? [a, a + side, a + 1, a + 1, a + side, a + side + 1]
@@ -55,6 +64,8 @@ export class NearGround {
         );
         at += 6;
       }
+    });
+    this.tiles = { indices: index.slice(), starts: [...starts, at] };
     geometry.setIndex(new BufferAttribute(index, 1));
     geometry.boundingSphere = new Sphere(new Vector3(), half * 1.6 + 20);
     this.mesh = new Mesh(geometry);
@@ -63,9 +74,28 @@ export class NearGround {
     this.mesh.visible = false;
   }
 
-  /** Takes the ground of another planet. */
-  setGround(mesh: TerrainMeshData, material: Material): void {
+  /** Tells the first corner of every cell of each tile. */
+  private eachTile(tell: (cells: number[]) => void): void {
+    const cells = this.side - 1;
+    for (let row = 0; row < cells; row += TILE)
+      for (let i = 0; i < cells; i += TILE) {
+        const own: number[] = [];
+        for (let r = row; r < Math.min(row + TILE, cells); r += 1)
+          for (let k = i; k < Math.min(i + TILE, cells); k += 1) own.push(r * this.side + k);
+        tell(own);
+      }
+  }
+
+  /**
+   * Takes the ground of another planet. At a sea there are three materials: for dry land, for the
+   * shore, and for open water.
+   */
+  setGround(mesh: TerrainMeshData, material: Material | Material[]): void {
     this.mesh.material = material;
+    this.order = null;
+    const { geometry } = this.mesh;
+    geometry.clearGroups();
+    if (Array.isArray(material)) geometry.addGroup(0, Infinity, 1);
     this.source = { mesh, rings: ringsOf(mesh, FARTHEST * 1.2) };
     this.middle = null;
     this.mesh.visible = false;
@@ -113,12 +143,19 @@ export class NearGround {
     const step = (2 * half) / (side - 1);
     let lowest = Infinity;
     let highest = -Infinity;
+    const kinds = Array.isArray(this.mesh.material) ? mesh.kinds : undefined;
+    const least = new Uint8Array(kinds ? side * side : 0);
+    const most = new Uint8Array(kinds ? side * side : 0);
     for (let row = 0; row < side; row += 1)
       for (let i = 0; i < side; i += 1) {
         const px = x - half + i * step;
         const pz = z - half + row * step;
         const at = row * side + i;
         const [a, b, c, u, v, w] = triangleAt(px, pz, mesh.segments, rings);
+        if (kinds) {
+          least[at] = Math.min(kinds[a]!, kinds[b]!, kinds[c]!);
+          most[at] = Math.max(kinds[a]!, kinds[b]!, kinds[c]!);
+        }
         for (let k = 0; k < sizes.length; k += 1) {
           const [source, goal, size, scale] = [from[k]!, to[k]!, sizes[k]!, scales[k]!];
           for (let n = 0; n < size; n += 1)
@@ -133,8 +170,43 @@ export class NearGround {
         if (y > highest) highest = y;
       }
     for (const attribute of Object.values(this.corners)) attribute.needsUpdate = true;
+    if (kinds) this.sort(least, most);
     const ball = this.mesh.geometry.boundingSphere!;
     ball.center.set(x, (lowest + highest) / 2, z);
     ball.radius = half * 1.5 + (highest - lowest) / 2 + 8;
+  }
+
+  /** Gives each tile to the smallest program that can draw all of it. */
+  private sort(least: Uint8Array, most: Uint8Array): void {
+    const { side } = this;
+    const uses: number[] = [];
+    this.eachTile((cells) => {
+      let [low, high] = [Infinity, 0];
+      for (const cell of cells)
+        for (const at of [cell, cell + 1, cell + side, cell + side + 1]) {
+          low = Math.min(low, least[at]!);
+          high = Math.max(high, most[at]!);
+        }
+      uses.push(high === LAND ? 0 : low >= SURF ? 2 : 1);
+    });
+    const order = uses.join('');
+    if (order === this.order) return;
+    this.order = order;
+    const { geometry } = this.mesh;
+    const index = geometry.index!;
+    const { indices, starts } = this.tiles;
+    geometry.clearGroups();
+    let to = 0;
+    for (let use = 0; use < 3; use += 1) {
+      const from = to;
+      for (const [tile, own] of uses.entries()) {
+        if (own !== use) continue;
+        const part = indices.subarray(starts[tile], starts[tile + 1]);
+        (index.array as Uint32Array).set(part, to);
+        to += part.length;
+      }
+      if (to > from) geometry.addGroup(from, to - from, use);
+    }
+    index.needsUpdate = true;
   }
 }

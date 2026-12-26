@@ -16,7 +16,7 @@ import { DECK, DECK_STEP, Rafts, type Watch } from './aloft.ts';
 import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
 import { keptOnDecks } from './deck-life.ts';
-import { planDeckWays } from './deck-ways.ts';
+import { planDeckWays, type AtRail } from './deck-ways.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { layLines } from './moorings.ts';
@@ -68,6 +68,10 @@ export interface SettlementPlan {
   fleet?: Fleet;
   /** Where somebody stands who looks at a town that has no ground. */
   watch?: Overlook;
+  /** Where its people stand in the evening, and where they think of their dead. */
+  rail?: readonly AtRail[];
+  /** By row, the cells of all rafts over which the way from there to the first one leads. */
+  crossed?: ReadonlyMap<number, readonly number[]>;
   /** The same place on a town in the air, with everything that hangs around it. */
   aloft?: Watch;
 }
@@ -979,11 +983,14 @@ const TOWER_FOOT = 7;
 /** Tunnels of beds are cut a little shorter at sea, so that two greenhouses fit on one deck. */
 const scaleOnDeck = (kind: ObjectKind): number => (kind === 'greenhouse' ? 0.94 : 1);
 
-/** Room that a structure takes on the deck of a raft, in meters. */
-export function roomOnDeck(kind: ObjectKind, version: number): { width: number; depth: number } {
-  if (kind === 'wind-turbine') return { width: TOWER_FOOT, depth: TOWER_FOOT };
+/** Room that a structure takes on the deck of a raft, in meters. Where it is crowded, `scale` is less. */
+export function roomOnDeck(
+  kind: ObjectKind,
+  version: number,
+  scale = scaleOnDeck(kind),
+): { width: number; depth: number } {
+  if (kind === 'wind-turbine') return { width: TOWER_FOOT * scale, depth: TOWER_FOOT * scale };
   const { width, depth } = footprint(kind, version);
-  const scale = scaleOnDeck(kind);
   return { width: width * scale, depth: depth * scale };
 }
 
@@ -999,25 +1006,34 @@ function planOnRafts(
   const { placements, fleet, stands } = planAtSea(
     structures,
     front,
-    (structure, at, y) =>
+    (structure, at, y, shrunk) =>
       unitsOf(
         structure,
         versionOf(structure, homes),
         at,
         () => y,
         Infinity,
-        scaleOnDeck(structure.kind),
+        scaleOnDeck(structure.kind) * shrunk,
       ),
     level,
     (structure) => roomOnDeck(structure.kind, versionOf(structure, homes)),
   );
-  placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
+  placements.push(...keptOnDecks(structures, fleet, level));
   const days = names.map(({ day }) => day);
   placements.push(...namesOnRail(days, front, fleet.corner, level));
-  const paths = planDeckWays(placements, structures, fleet.rafts, stands, front);
+  const { paths, rail, crossed } = planDeckWays(
+    placements,
+    structures,
+    fleet.rafts,
+    stands,
+    front,
+    fleet.corner,
+  );
   return {
     placements,
     paths,
+    rail,
+    crossed,
     front,
     lookout: null,
     fleet,
