@@ -38,6 +38,8 @@ const WINDOW = 1.2;
 /** Width of a way, in meters. */
 const WAY = 1.4;
 
+/** Light of a lamp below which nobody sees what is in a room. */
+const DARK = 0.12;
 /** Nobody walks farther from one moment to the next, in meters. */
 const WALKED = 0.25;
 /** This close to a door, somebody may come out of it, in meters. */
@@ -122,6 +124,24 @@ class NotingTown {
   act(): void {}
   windowPosition(): Vector3 {
     return new Vector3();
+  }
+
+  /** The people in the room behind the lit window of a house, by where they are. */
+  room(row: number | null): Map<string, Thing> {
+    const things = new Map<string, Thing>();
+    if (row === null) return things;
+    const light = this.lights[row * MAX_LAMPS]!;
+    // In the dark, nobody sees who comes or goes.
+    if (light < DARK) return things;
+    for (const p of this.placements) {
+      if (p.host !== row) continue;
+      const height = objectModel(p.kind, p.variant).height * p.scale;
+      things.set(`${p.x.toFixed(1)}/${p.z.toFixed(1)}`, {
+        ...{ name: 'somebody at home', x: p.x, y: p.y, z: p.z, height },
+        ...{ shape: `${p.kind}/${p.variant}`, wreck: 0, lamps: [light], isAtDoor: false },
+      });
+    }
+    return things;
   }
 
   /** Everything that stands in the picture now, by a name that it keeps. */
@@ -265,6 +285,11 @@ function compare(
     if (!now.has(key) && !old.isAtDoor) note(old.name, 'goes', old.height * was(old).scale);
 }
 
+/** Where nothing is to be seen from. */
+const [FAR, NOWHERE] = [new Vector3(0, 60, 200), new Vector3()];
+/** Distance of the eye from a window, in meters. */
+const BEFORE_WINDOW = 4;
+
 /** Seconds of the story at which the visitor stops the years, and for how long. */
 const STOPS = [22, 48];
 const STOP_SECONDS = 9;
@@ -273,13 +298,19 @@ const STOP_SECONDS = 9;
  * Every change from one picture to the next while the whole story of a colony is told. Twice, the
  * visitor stops the years for a while and lets them go on.
  */
-export function filmYears(planet: Planet, state: ColonyState, clock = 0.85): Jump[] {
+export function filmYears(
+  planet: Planet,
+  state: ColonyState,
+  follow: number | null = null,
+  clock = 0.8,
+): Jump[] {
   const facts = derivePlanet(planet.parameters);
   const world = buildWorld(planet, 120);
   const town = new NotingTown();
   const place = { planet, facts, world, terrain: terrainOf(world) };
   const colony = new ShownColony(place, town as unknown as Town, state);
   const telling = new Telling([state], chooseBeats(state));
+  colony.follow(follow);
   const jumps: Jump[] = [];
   let before: readonly [ReadonlyMap<string, Thing>, Lens] | null = null;
   let told = 0;
@@ -291,16 +322,40 @@ export function filmYears(planet: Planet, state: ColonyState, clock = 0.85): Jum
     if (isPlaying) told += STEP_SECONDS;
     const day = telling.dayAt(told);
     colony.moveTo(day, clock, at, isPlaying);
-    colony.appear(false, { walked: at, seen: true, playing: isPlaying, calm: false });
-    const stand = colony.lookout() ?? { eye: new Vector3(0, 60, 200), target: new Vector3() };
-    const now = [town.things(), lens(stand.eye, stand.target)] as const;
-    if (before)
+    const house = follow === null ? null : colony.followedHouse;
+    const row = house === null ? null : colony.rowOf(house);
+    const isElsewhere = (row ?? undefined) !== colony.target?.placement;
+    if (follow !== null) colony.target = row === null ? null : { placement: row, slot: 0 };
+    colony.appear(follow !== null, { walked: at, seen: true, playing: isPlaying, calm: false });
+    const stand = (follow === null ? colony.lookout() : beforeWindow(colony)) ?? {
+      eye: FAR,
+      target: NOWHERE,
+    };
+    const things = follow === null ? town.things() : town.room(row);
+    const now = [things, lens(stand.eye, stand.target)] as const;
+    // The eye takes its time to another house, and sees nothing of this one then.
+    if (before && (follow === null || !isElsewhere))
       compare(before, now, (what, change, pixels) => {
         if (pixels > 0.5) jumps.push({ what, change, pixels, at, day });
       });
     before = now;
     if (day >= lastDayOf(state)) return jumps;
   }
+}
+
+/** An eye some meters in front of the window that the descent ends at. */
+function beforeWindow({ target, plan }: ShownColony): { eye: Vector3; target: Vector3 } | null {
+  if (!target) return null;
+  const { x, y, z, heading, kind, variant } = plan.placements[target.placement]!;
+  const { windows, lamps } = objectModel(kind, variant);
+  const { center, heading: turned } = windows.find(({ room }) => room === lamps[0]!.room)!;
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const at = (ahead: number): Vector3 => {
+    const right = center[0] + Math.sin(turned) * ahead;
+    const front = center[2] + Math.cos(turned) * ahead;
+    return new Vector3(x + cos * right + sin * front, y + center[1], z - sin * right + cos * front);
+  };
+  return { eye: at(BEFORE_WINDOW), target: at(0) };
 }
 
 /** The jumps above a size, gathered by what they are, the largest first, one line for each. */

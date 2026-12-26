@@ -75,6 +75,7 @@ import { NearStones } from './near-stones.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
 import { isExact } from './contact.ts';
 import { Places } from './places.ts';
+import { Rooms, type Inside } from './rooms.ts';
 import { stretchesOf, waysOf } from './ways.ts';
 import {
   BUILDING_SECONDS,
@@ -167,14 +168,6 @@ export interface Watch {
   playing: boolean;
   /** Whether the visitor asked for less movement. Then nobody walks. */
   calm: boolean;
-}
-
-/** Something that stands in a lit or dark room. */
-interface Inside {
-  key: string;
-  /** Row of the house. */
-  house: number;
-  placement: Placement;
 }
 
 /** A smaller stone gathers no sand that one could see, in meters. */
@@ -283,7 +276,12 @@ export class ShownColony {
   private readonly windward: number;
   /** Size of the heap of soil on any day. */
   private readonly growth: (day: number) => number;
+  /** How bright each lamp is, and how bright it should be on this day. */
   private lights: Float32Array = new Float32Array(0);
+  private due: Float32Array = new Float32Array(0);
+  private readonly rooms = new Rooms();
+  /** Seconds for which somebody has been looking. */
+  private passed = 0;
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
   /** Height of the open ground as its mesh has it, which rounds small humps off. */
@@ -479,9 +477,15 @@ export class ShownColony {
 
   /** Whether something in the picture is still on its way to the day that is shown. */
   get isUnfolding(): boolean {
-    return [this.away, this.risen, this.fallen, this.burning, this.stores, this.heaped].some(
-      ({ isSettled }) => !isSettled,
-    );
+    return [
+      this.away,
+      this.risen,
+      this.fallen,
+      this.burning,
+      this.stores,
+      this.heaped,
+      this.rooms,
+    ].some(({ isSettled }) => !isSettled);
   }
 
   /** The house that the descent ends at. */
@@ -591,6 +595,7 @@ export class ShownColony {
     const { state, plan } = this;
     this.day = day;
     this.clock = clock;
+    this.passed = passed;
     const moved = this.pace.moveTo(day, passed, playing);
     // For a tool, no time passes from one picture to the next.
     const seconds = this.isExact || (moved === 0 && !playing && passed === 0) ? null : moved;
@@ -614,13 +619,23 @@ export class ShownColony {
       (sum, p, row) => sum + (p.kind === 'house' && lights[row * MAX_LAMPS]! > 0 ? 1 : 0),
       0,
     );
-    this.lights = Float32Array.from(this.burning.follow(lights, seconds, () => LAMP_SECONDS));
+    this.due = lights;
+    const wanted = lights.slice();
+    plan.placements.forEach((_, row) => {
+      if (this.rooms.isWaiting(row)) wanted.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
+    });
+    this.lights = Float32Array.from(this.burning.follow(wanted, seconds, () => LAMP_SECONDS));
   }
 
   /** Puts everything into the picture. With `closeUp`, people stand in the rooms near the target. */
   appear(closeUp: boolean, watch: Watch): void {
     const { state, plan, lights } = this;
-    const inside = closeUp ? this.households() : [];
+    const inside = this.rooms.fit(
+      closeUp ? this.households() : [],
+      this.passed,
+      (house) => lights[house * MAX_LAMPS]!,
+      { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
+    );
     const flying = this.shipHeight();
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
@@ -1095,7 +1110,7 @@ export class ShownColony {
 
   /** Stands those who are awake in the rooms around the target window. */
   private households(): Inside[] {
-    const { state, plan, target, lights } = this;
+    const { state, plan, target, due } = this;
     if (!target) return [];
     const center = plan.placements[target.placement]!;
     const homes = new Map<number, { row: number; away: number; stays: Stay[]; last?: Stay }>();
@@ -1116,7 +1131,7 @@ export class ShownColony {
     const outside = new Set(this.traffic.people);
     for (const { person } of this.sittersNow) outside.add(person);
     for (const { row, away, stays, last } of homes.values()) {
-      const lit = (stay: Stay): boolean => lights[row * MAX_LAMPS + stay.slot]! > 0;
+      const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
       const resident = stays.find((stay) => stay.slot === 0);
       const owner = state.people[(resident ?? last)?.person ?? -1];
       if (!owner) continue;
@@ -1184,7 +1199,7 @@ export class ShownColony {
     visited: ReadonlySet<number>,
     suits: (structure: number) => boolean = () => true,
   ): TargetWindow | null {
-    const { plan, lights } = this;
+    const { plan, due: lights } = this;
     const { planet, facts } = this.place;
     const stands = (row: number): boolean => this.growthOf(row) >= 1;
     const star = facts.star

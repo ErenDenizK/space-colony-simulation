@@ -1137,8 +1137,8 @@ export class Stage {
     this.spray.visible = places !== null && places.count > 0;
   }
 
-  /** What an object writes into the shadow maps. `uHigh` is how high it is. */
-  private objectDepth(uHigh: IUniform<number>): RawShaderMaterial {
+  /** What an object writes into the shadow maps. `uSize` is its size. */
+  private objectDepth(uSize: IUniform<Vector3>): RawShaderMaterial {
     const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
       .shared as Record<string, IUniform>;
     return still(
@@ -1147,7 +1147,7 @@ export class Stage {
         vertexShader: OBJECT_DEPTH_VERTEX,
         // What lies on the ground follows it in the shadow maps too.
         uniforms: {
-          ...{ uHigh, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
+          ...{ uSize, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
           ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
           uTread: uTread!,
         },
@@ -1159,10 +1159,10 @@ export class Stage {
 
   /** The lamps of an object are its own, so each object needs its own materials. */
   private objectMaterials(model: ObjectModel): ModelMaterials {
-    const uHigh = { value: model.height };
+    const uSize = { value: new Vector3(model.width, model.height, model.depth) };
     const uniforms = {
       ...this.shared,
-      uHigh,
+      uSize,
       ...(!model.hosted && lampUniforms(model)),
     };
     const material = (
@@ -1193,7 +1193,7 @@ export class Stage {
       bars: material({ BAR: 'NEAR', TORN: 1 }),
       lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
       films: material({ FILM: 1, TORN: 1 }, over),
-      depth: this.objectDepth(uHigh),
+      depth: this.objectDepth(uSize),
       hidden: this.materials.hidden,
     };
   }

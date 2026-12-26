@@ -70,17 +70,21 @@ float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - 
 float slidIn(float high, float left) {
   return high < left ? high : max(left - 2.0 * (high - left), -1.0);
 }
-uniform float uHigh; // height of the whole object, in meters
+uniform vec3 uSize; // width, height, and depth of the whole object, in meters
 /**
  * Where a corner is while a building goes up. The walls rise to their full height first. What lies
- * flat, as a roof does, lies on the floor between them, and is lifted into its place at the end.
- * Nothing jumps on the way, and no pixel has to be thrown away.
+ * flat between them, as a roof does, waits on the floor and is lifted into its place at the end.
+ * People heap soil on it last of all. Nothing jumps on the way, and no pixel has to be thrown away.
  */
-vec3 goingUp(vec3 p, float flatness, float built) {
-  float walls = uHigh * min(1.0, built / 0.7);
+vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
+  float lift = smoothstep(0.7, 1.0, built);
+  if (isSoil) return vec3(p.x, p.y * lift, p.z);
+  float walls = uSize.y * min(1.0, built / 0.7);
+  vec2 out4 = pow(abs(p.xz) / max(uSize.xz * 0.5, vec2(0.1)), vec2(4.0));
+  // The layers of a printed wall are flat on top as well, but they stand along the edge.
+  float inside = 1.0 - smoothstep(0.7, 0.84, pow(out4.x + out4.y, 0.25));
   float lies = min(p.y, min(walls, 0.2 + 0.02 * p.y));
-  float lifted = mix(lies, p.y, smoothstep(0.7, 1.0, built));
-  p.y = mix(min(p.y, walls), lifted, smoothstep(0.45, 0.6, flatness));
+  p.y = mix(min(p.y, walls), mix(lies, p.y, lift), smoothstep(0.45, 0.6, flatness) * inside);
   return p;
 }
 `;
@@ -217,9 +221,9 @@ void main() {
 #ifndef HOSTED
   float built = builtOf(state.w);
 #ifdef BAR
-  if (built < 1.0) at = goingUp(at, 0.0, built);
+  if (built < 1.0) at = goingUp(at, 0.0, false, built);
 #else
-  if (built < 1.0) at = goingUp(at, abs(n.y), built);
+  if (built < 1.0) at = goingUp(at, abs(n.y), finish == 1, built);
 #endif
 #endif
 #ifdef BAR
@@ -904,7 +908,7 @@ void main() {
     else if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
   }
   float built = builtOf(state.w);
-  if (built < 1.0) at = goingUp(at, abs(normal.y) / max(length(normal.xyz), 1e-4), built);
+  if (built < 1.0) at = goingUp(at, abs(normal.y) / max(length(normal.xyz), 1e-4), finishOf() == 1, built);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
   float lies = instanceMatrix[3].y;

@@ -2,6 +2,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { ColonyState, Person } from '../../src/core/colony/types.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -16,6 +17,23 @@ const KNOWN: readonly string[] = [
   // It comes down from 2,600 meters in a few seconds.
   'landing-ship',
 ];
+
+/** Whoever came with the ship and lived there for the longest time. */
+function eldest({ people, clock }: ColonyState): number {
+  const years = ({ arrivedDay, end }: Person): number => (end?.day ?? clock.day) - arrivedDay;
+  return people.reduce((a, b) => (b.arrivedDay === 0 && years(b) > years(a) ? b : a)).id;
+}
+
+describe('a life behind one window', () => {
+  it('passes without a break on mars', () => {
+    const planet = findPreset('mars');
+    const { state } = runColony(createExperiment(planet, 924, {}, 100));
+    const jumps = filmYears(planet, state, eldest(state));
+    const file = process.env['JUMPS'];
+    if (file) appendFileSync(file, `window\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
+    expect(worstOf(jumps, 1000)).toEqual([]);
+  });
+});
 
 describe('a century as it is told', () => {
   // With `JUMPS=<file>`, the whole list goes there.
