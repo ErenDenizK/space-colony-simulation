@@ -150,7 +150,12 @@ describe('a town at sea', () => {
       const view = Math.atan2(target[0] - eye[0], target[2] - eye[2]);
       for (const p of plan.placements) {
         if (p.kind === 'watch-spar' || p.kind === 'spar-walk' || p.kind === 'name-plate') continue;
-        const { width, depth } = objectModel(p.kind, p.variant);
+        const { width, depth, height } = objectModel(p.kind, p.variant);
+        // It lies on the water like a line, and the sea is seen over it.
+        if (p.kind === 'breakwater') {
+          expect(height).toBeLessThan(1.5);
+          continue;
+        }
         const corners =
           p.kind === 'raft'
             ? [0, 1, 2, 3, 4, 5].map((i) => [
@@ -166,8 +171,10 @@ describe('a town at sea', () => {
           ];
           const turn = Math.atan2(x, z) - view;
           const left = Math.atan2(Math.sin(turn), Math.cos(turn));
-          // The rim lies in the middle of the picture. On its left half, there is only water.
-          if (Math.abs(left) < 1.2) expect(left, p.kind).toBeLessThan(0.07);
+          // The rim lies in the middle of the picture. On its left half, there is only water, and
+          // the arm of a lantern that hangs over it.
+          const most = p.kind === 'deck-lamp' ? 0.09 : 0.07;
+          if (Math.abs(left) < 1.2) expect(left, p.kind).toBeLessThan(most);
         }
       }
     }
