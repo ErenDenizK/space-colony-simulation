@@ -98,7 +98,7 @@ export class Raising {
       long = Math.max(long, Math.hypot(at[0] - root[0], at[1] - root[1], at[2] - root[2]));
     }
     const { begins, takes } =
-      typeof when === 'number' ? { begins: when, takes: Math.max(LEAST, long) } : when;
+      typeof when === 'number' ? { begins: Math.max(0, when), takes: Math.max(LEAST, long) } : when;
     const part = { from, to, origin, begins, takes, long };
     this.parts.push(part);
     return part;

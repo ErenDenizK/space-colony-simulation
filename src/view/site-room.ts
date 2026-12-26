@@ -37,6 +37,13 @@ interface Lane {
   half: number;
 }
 
+/** A lane of the town, with its middle and half of its length. */
+interface NearLane extends Lane {
+  x: number;
+  z: number;
+  reach: number;
+}
+
 const farFrom = ({ from, to }: Lane, x: number, z: number): number => {
   const [bx, bz] = [to[0] - from[0], to[1] - from[1]];
   const [dx, dz] = [x - from[0], z - from[1]];
@@ -82,7 +89,7 @@ class Taken {
 export class SiteRoom {
   private readonly plan: SettlementPlan;
   private readonly height: (x: number, z: number) => number;
-  private lanes: readonly Lane[] | null = null;
+  private lanes: readonly NearLane[] | null = null;
 
   constructor(plan: SettlementPlan, height: (x: number, z: number) => number) {
     this.plan = plan;
@@ -90,10 +97,10 @@ export class SiteRoom {
   }
 
   /** The ways of a town, and the last steps from there to each door. */
-  private allLanes(): readonly Lane[] {
+  private allLanes(): readonly NearLane[] {
     const { placements, paths } = this.plan;
     const ways = paths.length > 0 ? waysOf(placements, paths) : [];
-    return [
+    const lanes = [
       ...ways.flatMap(({ points, half }) =>
         points.slice(1).map((to, i): Lane => ({
           ...{ from: points[i]!, to },
@@ -107,6 +114,15 @@ export class SiteRoom {
         return [{ from: out!, to: sill!, half: FEET }];
       }),
     ];
+    return lanes.map((lane) => {
+      const { from, to } = lane;
+      return {
+        ...lane,
+        x: (from[0] + to[0]) / 2,
+        z: (from[1] + to[1]) / 2,
+        reach: Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + lane.half,
+      };
+    });
   }
 
   /**
@@ -158,7 +174,7 @@ export class SiteRoom {
     });
     this.lanes ??= this.allLanes();
     for (const lane of this.lanes) {
-      if (farFrom(lane, at.x, at.z) > reach + lane.half) continue;
+      if (!isClose(lane.x, lane.z, reach + lane.reach)) continue;
       const near = { ...lane, from: inSite(...lane.from), to: inSite(...lane.to) };
       const [[ax, az], [bx, bz]] = [near.from, near.to];
       const half = Math.max(Math.abs(ax - bx), Math.abs(az - bz)) / 2 + lane.half;

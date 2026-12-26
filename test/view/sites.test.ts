@@ -156,6 +156,23 @@ describe('a scaffold', () => {
   });
 });
 
+describe('the parts of a scaffold', () => {
+  it('have a turn of their own, also those outside of its corners', () => {
+    const bulk = bulkOf(objectModel('house', 0));
+    const variant = scaffoldAround({ blocks: [{ bulk, scale: 1, half: [6, 3] }] });
+    for (const kind of ['scaffold', 'site-cloth'] as const)
+      for (const level of objectModel(kind, variant).levels) {
+        level.request();
+        // Without a number below zero, the shader raises a corner as if it belonged to a wall.
+        const origin = level.mesh!.geometry.getAttribute('origin');
+        const wrong = Array.from({ length: origin.count }, (_, i) => origin.getW(i)).filter(
+          (turn) => !(turn < 0),
+        );
+        expect(wrong).toEqual([]);
+      }
+  });
+});
+
 describe('what goes up in the open', () => {
   it('raises a turbine that lies on the ground, and squashes nothing', () => {
     expect(standing('wind-turbine', 0.3)).toEqual({ tall: 1, built: 1, lean: Math.PI / 2 });
