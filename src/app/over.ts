@@ -5,6 +5,9 @@ import { make } from './dom.ts';
 import { remarks, type Remark } from './far.ts';
 import type { Visit } from './visit.ts';
 
+/** Share of the picture that is too narrow for the name of a future. */
+const NARROW = 0.1;
+
 export class Over {
   /** The line between two futures. It can be moved, so that either can be seen whole. */
   readonly border: HTMLElement;
@@ -62,6 +65,9 @@ export class Over {
       border.style.left = `${view.split * 100}%`;
       border.style.bottom = borderBottom;
       border.setAttribute('aria-valuenow', String(Math.round(visit.border * 100)));
+      // A name has no room once its future is only a narrow strip.
+      border.classList.toggle('at-left', visit.border < NARROW);
+      border.classList.toggle('at-right', visit.border > 1 - NARROW);
     }
     const seen = view.chart(innerWidth / innerHeight);
     // A planet that slides out of the picture takes its own words along.

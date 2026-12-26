@@ -130,6 +130,18 @@ const DOINGS: readonly Place[] = [
     steps: [{ wait: 1000 }, { click: '[data-open="world"]' }, { wait: 1000 }],
   },
   {
+    name: 'point-at-world',
+    query: 'planet=mars&seed=3',
+    backdrop: 'mars-new',
+    steps: [{ wait: 1000 }, { over: '.landing .globe-key:nth-child(4)', at: 0.5 }, { wait: 1000 }],
+  },
+  {
+    name: 'end-story',
+    query: town('starless', 1, 56),
+    backdrop: 'starless-dying',
+    steps: [...ON_THE_HILL, { click: '[data-open="story"]' }, { wait: 1000 }],
+  },
+  {
     name: 'one-reading',
     query: town('starless', 1, 54.7),
     backdrop: 'starless-dying',
@@ -172,6 +184,29 @@ const FILMS: readonly Place[] = [
       frames: 38,
       every: 34,
     },
+  },
+  {
+    name: 'film-worlds',
+    query: 'planet=mars&seed=3',
+    backdrop: 'mars-new',
+    steps: [{ wait: 1000 }],
+    film: {
+      // Rests on a world, chooses another one, and imagines a third before that one has come.
+      acts: [
+        { at: 1, step: { over: '.landing .globe-key:nth-child(2)', at: 0.5 } },
+        { at: 10, step: { click: '.landing .globe-key:nth-child(4)' } },
+        { at: 34, step: { click: '.landing .globe-key:last-child' } },
+      ],
+      frames: 60,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-landing',
+    query: 'planet=mars&seed=3',
+    backdrop: 'mars-new',
+    steps: [{ wait: 1000 }],
+    film: { acts: [{ at: 1, step: { click: '.key.main' } }], frames: 60, every: 34 },
   },
   {
     name: 'film-tools',

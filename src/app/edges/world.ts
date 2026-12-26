@@ -74,7 +74,7 @@ export class World {
     this.shelves = GROUPS.map((group) => ({
       group,
       dials: null,
-      key: key({ class: 'tab', words: group.name, act: () => this.turnTo(group) }),
+      key: key({ class: 'tab', words: group.name, act: () => this.leafTo(group) }),
     }));
     this.shelf = this.shelves[0]!;
     this.locked = make('input', {
@@ -156,6 +156,20 @@ export class World {
   // -------------------------------------------------------------------------
   // The lines
 
+  /** Turns to another group. Its lines come from the side on which its key lies. */
+  private leafTo(group: Group): void {
+    const side = Math.sign(GROUPS.indexOf(group) - GROUPS.indexOf(this.shelf.group));
+    this.turnTo(group);
+    if (side === 0 || this.visit.view.calm) return;
+    this.list.animate(
+      [
+        { opacity: 0, transform: `translateX(${side * 10}px)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' },
+    );
+  }
+
   private turnTo(group: Group): void {
     this.shelf = this.shelves.find((one) => one.group === group)!;
     const { shelf, visit } = this;
@@ -220,7 +234,8 @@ export class World {
     if (this.facts.childElementCount !== 2 * names.length)
       this.facts.replaceChildren(...names.flatMap(() => [make('dt'), make('dd')]));
     names.forEach((name, i) => {
-      say(this.facts.children[2 * i]!, name);
+      // Two lines below stands the air at the ground, and a town that floats has less of it.
+      say(this.facts.children[2 * i]!, name === 'Air pressure' ? 'Air at the town' : name);
       // Beside the planet there is no room for a sentence.
       const words = rows.get(name)!.replace(' times as wide as our Moon', ' Moons wide');
       say(this.facts.children[2 * i + 1]!, words);
@@ -243,14 +258,15 @@ export class World {
     this.writeIssues(this.warnings, [...blamed.keys()]);
   }
 
+  /** One at a time, the gravest. Whoever has dealt with it finds the next. */
   private writeIssues(place: HTMLElement, issues: readonly PlanetIssue[]): void {
-    const words = issues.map(({ message }) => message).join(' ');
-    say(place, words);
-    show(place, words !== '');
-    place.classList.toggle(
-      'impossible',
-      issues.some(({ severity }) => severity === 'impossible'),
-    );
+    const gravest =
+      issues.findLast(({ severity }) => severity === 'impossible') ??
+      issues.findLast(({ severity }) => severity === 'unlikely') ??
+      issues.at(-1);
+    say(place, gravest?.message ?? '');
+    show(place, gravest !== undefined);
+    place.classList.toggle('impossible', gravest?.severity === 'impossible');
   }
 
   /** Whether an issue goes away as soon as a line goes back to its notch. */
