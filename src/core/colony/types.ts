@@ -158,7 +158,8 @@ export interface Growth {
 
 /**
  * A place where something is built, from the stakes to the finished building, which keeps all of
- * it. Only for the picture and the account, so forgetting any of it changes no rule.
+ * it. It is for the picture and the account. Only one rule reads any of it, and only while people
+ * sleep in the ship: whoever worked longest on a house moves in first.
  */
 export interface Site {
   kind: StructureKind;
