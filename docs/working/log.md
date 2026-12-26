@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Sound that nobody could hear
+
+- **A guard against loud moments made everything louder.** The compressor of the browser adds gain by itself, about 5 dB with our settings, and two scenes clipped behind it. Rendering scenes to files and measuring them showed it at once. Code that can only be judged by ear needs a tool that writes numbers first.
+- **An ear that gets used to everything hears no storm.** Playing all worlds equally loud also made a storm as loud as a calm day. A test that compared both failed, and it was right.
+- **The first sample had almost nothing for a phone.** Hums and quakes live below 400 Hz. Loudness above 400 Hz is now measured on its own.
+
 ## 2026-12-26: The price of a sea
 
 - **A black ball hung over the sea, and two good views had hidden it.** Light worked out at the corners of triangles fell below zero in one pixel at the horizon, and the glow spread it. The view from the hill looked right, and only a line in the log of the storm view warned of it. It was published before the view from above was drawn. A change of the ground is seen only when it has been seen from the hill and from above, and a warning about a broken pixel stops everything.

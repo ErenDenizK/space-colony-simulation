@@ -31,6 +31,7 @@ import {
   type Sitter,
 } from './bench.ts';
 import { BenchVisit } from './bench-visit.ts';
+import type { TownNow } from './heard.ts';
 import { heapAt, heapGrowth, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
@@ -414,6 +415,25 @@ export class ShownColony {
         ? null
         : new WarmthRecord(state, facts, this.plan.placements, this.neglect, this.signs);
     this.touchdowns = touchdownsOf(state);
+  }
+
+  /** Everything about this moment that gives something to hear. */
+  heard(walked: number): TownNow {
+    const { state, plan, day, hour, stays, signs, lights, rotors } = this;
+    return {
+      state,
+      placements: plan.placements,
+      day,
+      hour,
+      stays,
+      signs,
+      lights,
+      rotors,
+      populated: day < this.neglect.endedDay,
+      walked,
+      doors: this.traffic.doorsAt(walked),
+      stands: (placement) => this.wantedOf(placement) >= 1,
+    };
   }
 
   private shipHeight(): number | null {

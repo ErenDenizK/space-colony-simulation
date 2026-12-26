@@ -305,6 +305,10 @@ Between orbit and the window there is one place to stand: the heap of soil that 
 - `objects/motions.ts` keeps the motions of all objects in one texture, and `shaders/motion.ts` plays them. The first rows of that texture are written anew in every frame, for bodies that are posed one by one. See "Objects that move" in [objects.md](objects.md).
 - The picture has the focus of a real lens. It is wide open by night and narrow by day, so near things blur against the town only when the light is low. `Stage` reads the distance from the pose of the eye and leaves the pass out where nothing would blur.
 
+### Sound
+
+`ColonyView.heard()` gives a `Moment` in plain numbers: air, wind, where the ear is, what runs, who is awake, the next waves. `Hearing` in `src/view/heard.ts` writes it from the same records that light windows and turn rotors. `Listening` in `src/sound/listening.ts` turns it into a score, and `Player` plays that with Web Audio. `Sound` in `src/sound/sound.ts` is the only thing that the page needs. `node tools/listen.ts <folder> <json>` writes scenes to files. Record [0038](decisions/0038-sound-from-the-numbers.md) tells why.
+
 ### Limits of a graphics card
 
 WebGL 2 promises 16 textures for each program, and a real card may allow no more. Software drawing allows 32, so pictures from a machine without a card hide a mistake. `test/view/shaders.test.ts` counts the textures of every version of every program.

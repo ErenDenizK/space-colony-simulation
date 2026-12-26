@@ -1,0 +1,73 @@
+[
+  {
+    "name": "f1-maren-shore",
+    "planet": "maren",
+    "at": "shore",
+    "meters": 12,
+    "hour": 0.6,
+    "seconds": 14,
+    "storm": 0
+  },
+  {
+    "name": "f2-mars-storm",
+    "planet": "mars",
+    "seed": 3,
+    "years": 25,
+    "at": "house",
+    "meters": 9,
+    "hour": 0.5,
+    "seconds": 12,
+    "storm": 1
+  },
+  {
+    "name": "f3-titan",
+    "planet": "titan",
+    "years": 25,
+    "at": "house",
+    "strings": true,
+    "meters": 2,
+    "hour": 0.83,
+    "seconds": 14,
+    "storm": 0,
+    "turned": 0.6
+  },
+  {
+    "name": "f4-airless",
+    "planet": 27,
+    "years": 25,
+    "at": "oxygen-plant",
+    "meters": 1,
+    "hour": 0.5,
+    "seconds": 13,
+    "storm": 0,
+    "happens": [
+      {
+        "kind": "quake",
+        "at": 3
+      }
+    ]
+  },
+  {
+    "name": "f5-neral-window",
+    "planet": "starless",
+    "seed": 3,
+    "years": 25,
+    "at": "house",
+    "strings": true,
+    "meters": 0.5,
+    "seconds": 13,
+    "storm": 0
+  },
+  {
+    "name": "f6-power",
+    "planet": "mars",
+    "seed": 3,
+    "years": 25,
+    "at": "oxygen-plant",
+    "meters": 2,
+    "hour": 0.9,
+    "seconds": 15,
+    "storm": 0,
+    "fails": 4
+  }
+]

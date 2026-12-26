@@ -11,7 +11,7 @@ import {
   waterShown,
   type GroundMakeup,
 } from '../../src/view/eyes/ground.ts';
-import { GROUND_OVER, groundFragment, PALETTE } from '../../src/view/eyes/ground-shaders.ts';
+import { GROUND_OVER_FRAGMENT, groundFragment, PALETTE } from '../../src/view/eyes/ground-shaders.ts';
 import { createLook } from '../../src/view/look.ts';
 
 function madeOf(planet: Planet): GroundMakeup {
@@ -194,7 +194,7 @@ describe('the few colors', () => {
 
 describe('shaders of the eye for the ground', () => {
   it('stay within the textures that every graphics card offers', () => {
-    for (const shader of [groundFragment(), GROUND_OVER]) {
+    for (const shader of [groundFragment(), GROUND_OVER_FRAGMENT]) {
       const textures = shader.match(/uniform\s+(?:highp\s+)?sampler\w+/g) ?? [];
       expect(textures.length).toBeLessThanOrEqual(16);
       expect(shader.match(/void main\(\)/g)).toHaveLength(1);

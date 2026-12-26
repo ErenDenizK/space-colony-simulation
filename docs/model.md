@@ -498,6 +498,29 @@ up as towns that are alive at year 100 with a third of their people.
 Historical settlements such as [Jamestown][jamestown] failed through a similar mix of late ships,
 hunger, and disease. No number here was fitted to them.
 
+### What there is to hear
+
+Sound changes nothing in a colony. It follows from the same facts, in `src/sound/`. Levels of machines and people are estimates, and how loud a scene is played is a choice. Papers were read in search excerpts.
+
+| What                                        | Model                                                                                                                                | How sure                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| Speed of sound                              | From the gas, its warmth, and how many vibrations keep up. On Mars 233 m/s for low tones and 238 m/s for high ones                   | derived                 |
+| The same on Mars, by Perseverance           | About 240 and 250 m/s, with the step near 240 Hz ([Maurice and others 2022][mars-sound])                                             | measured                |
+| Tones that air swallows                     | Friction, and vibrations that lag behind. The step on Mars is set to 240 Hz                                                          | theoretical, one fitted |
+| High tones on Mars                          | 41 dB lost at 8 kHz over 8 m, spreading included. Measured: about 40 dB ([Physics Today][mars-tones])                                | derived, compared       |
+| A wall that shakes in thin air              | Its sound falls with density times speed of sound: 41 dB weaker on Mars than on Earth. A source of equal power is 21 dB weaker       | derived                 |
+| Wind at an ear                              | Pressure goes with density and the square of the speed ([Stott and others 2023][mars-wind]), 55 dB in 5 m/s on Earth                 | theoretical, fitted     |
+| Spectrum of wind                            | Power falls with the 5/3 power of the frequency, as in whirling air                                                                  | theoretical             |
+| Ropes that sing                             | 0.2 times wind over width in hertz, power with the sixth power of the wind. None below a Reynolds number of about 50                 | theoretical             |
+| Grains that tick                            | Where wind throws them. Once they fly, weaker wind is enough, far weaker on Mars (Kok 2010, from memory)                             | derived, level invented |
+| Breaking waves                              | Level with the height of the wave. Flat from 100 to 1,600 Hz, then 5 to 6 dB less per octave ([surf in Nova Scotia][surf-sound])     | measured shape          |
+| Rain                                        | Level and pitch from the speed and size of its drops                                                                                 | derived, level estimate |
+| Through the ground                          | Mostly low tones, weaker by 0.35 dB on each meter of soil and 0.05 dB on a deck                                                        | invented                |
+| In a suit                                   | Its fan and pump, and what comes through hard parts, as astronauts tell ([Reisman][suit-one], [Jones][suit-two])                     | reported                |
+| How loud a quiet world is played            | Almost as loud as others, down to 24 dB. Below that, 0.9 dB less for each decibel                                                    | invented                |
+
+Titan has the best air for sound of all worlds here, as [Petculescu and Lueptow 2007][titan-sound] found for real ones. Its wind blows at 0.6 m/s, and the sound of that is too deep to hear.
+
 ## What the model leaves out
 
 We checked each item against the code.
@@ -666,3 +689,10 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [widows]: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3157386/
 [ties]: https://pmc.ncbi.nlm.nih.gov/articles/PMC2910600
 [emigrants]: https://ideas.repec.org/a/taf/rpstxx/v74y2020i1p103-118.html
+[mars-sound]: https://doi.org/10.1038/s41586-022-04679-0
+[mars-tones]: https://physicstoday.aip.org/news/listening-to-the-martian-soundscape
+[mars-wind]: https://doi.org/10.1029/2022JE007547
+[surf-sound]: https://jcaa.caa-aca.ca
+[suit-one]: https://www.forbes.com/sites/quora/2017/04/14/what-sounds-do-astronauts-hear-during-a-spacewalk/
+[suit-two]: https://astronauttomjones.com/2011/06/23/the-sound-of-a-spacewalk/
+[titan-sound]: https://www.sciencenews.org/article/music-alien-ears
