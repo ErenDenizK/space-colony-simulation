@@ -171,7 +171,9 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
 | Depth of a way | Up to 3.5 times the depth of one step, at most 30 cm, and 12 cm where sand flies | Invented |
 | How trodden a way is | Walks / (walks + 13), counted since the wind last wiped out prints, over at most 30 days. Ten walks a day lead from a house to the square | Invented |
+| How wide a way is | Walkers spread to both sides by 0.38 m plus 0.13 m times the root of the traffic, at most 1.1 m, as a normal distribution. A rover leaves two ruts 1.9 m apart and presses as much as six walkers | Invented |
 | How heavy things sink | Four times as deep as a boot in loose ground, at most 13 cm for the bank at the foot. The thing itself goes down by 0.6 of that, and by no more than 6% of its height | Invented. That feet press harder than boots is estimated |
+| Windows and floors | What lies against a wall ends 0.4 m below every sill, 0.1 m where nobody lives any more, and rises from there by at most 0.8 m per meter. Inside, it stays 0.4 m below the floor | Invented |
 | Rovers at a gate | One to three a day at halls and plants, so that their lines are deeper than prints | Invented |
 | Once nobody comes any more | Single prints go with the next wind. Half of a way is gone after 30 times the life of a print, at least 4 years, and a bowl before a step in a third of that | Invented |
 | Stones around the eye | Around a block, in patches where the wind has dug, and small ones around large ones. Between them lies none. A stone sits 0.12 to 0.3 of its size deep | Form from memory of deserts and beaches, numbers invented |

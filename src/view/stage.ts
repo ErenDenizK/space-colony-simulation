@@ -255,8 +255,11 @@ export interface Split {
 
 /** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
 const NEAR_MESH = 25 / 32;
-/** With longer steps than this, it would be no finer than the mesh of the planet, in meters. */
-const COARSEST_NEAR_STEP = 1.6;
+/**
+ * With longer steps than this, there is no finer mesh, in meters. Its triangles would be a few pixels
+ * wide by then, and a card shades every pixel at an edge twice. The light still knows all forms.
+ */
+const COARSEST_NEAR_STEP = 0.46;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -781,6 +784,9 @@ export class Stage {
     this.materials = this.createMaterials();
     this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
+
+    // Drawn first, it hides the coarse mesh below it, which then costs nothing.
+    this.nearGround.mesh.renderOrder = -1;
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);

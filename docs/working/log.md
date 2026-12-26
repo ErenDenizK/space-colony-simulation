@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Where people tread
+
+- **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
+- **A picture drawn by lot found a room full of snow.** No view for comparison showed that window. A test now buries every home on the worlds with the most wind, snow, and weight.
+- **A dark line was a trench, and a test for the wrong side had let it through.** The first test only asked that no ground comes in, so holding down too much was free. Whoever sets a limit also has to test what must stay.
+
 ## 2026-12-25: Towns above the clouds
 
 - **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
