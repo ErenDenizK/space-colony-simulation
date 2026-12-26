@@ -170,6 +170,18 @@ p.running {
   padding-right: 14px;
 }
 
+/* The ways back count more than the name of the deed, and the column of distances needs its room. */
+@media (width < 900px) {
+  .done > span:first-child {
+    display: none;
+  }
+
+  .done .key.worded,
+  .futures .key.worded {
+    padding: 0 7px;
+  }
+}
+
 /* The only thing that moves by itself: a century that is being worked out is time that passes. */
 .running {
   -webkit-mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.45) 50%, #000 60%) 100% 0 / 300%

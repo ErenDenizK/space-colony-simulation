@@ -159,6 +159,12 @@ export class Chart {
     this.node.hidden = true;
   }
 
+  /** While years pass, the remarks change every second. A screen reader reads them once time stands. */
+  hush(isHushed: boolean): void {
+    const live = isHushed ? 'off' : 'polite';
+    if (this.words.ariaLive !== live) this.words.ariaLive = live;
+  }
+
   /** Shows a picture of the system, or nothing in orbit and below. Sizes are in pixels. */
   show(
     chart: SystemChart | null,

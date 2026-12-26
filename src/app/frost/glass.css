@@ -152,8 +152,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /*
+   * Not even a short time for transitions: it would count for every value that a script writes, so
+   * glass and words would always lag one step behind their place.
+   */
   .with-glass * {
-    /* A duration alone would let the browser fade whatever a style changes. */
     transition: none !important;
     animation-duration: 0.01s !important;
   }
