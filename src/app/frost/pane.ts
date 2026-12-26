@@ -223,6 +223,7 @@ export class Pane {
     this.height.aim(this.size.height, feel);
     if (!this.calm) return;
     for (const spring of [this.x, this.y, this.width, this.height]) spring.jump(spring.goal);
+    this.draw();
   }
 
   /** Lets time pass. Returns whether it still moves, so that the picture behind it is drawn. */

@@ -79,6 +79,8 @@ export class Years {
   private readonly unfolding = new Spring(0, OPENING);
   /** Width that it has when it is open. It is chosen on the way, and then no year moves any more. */
   private openWidth = NARROWEST;
+  /** Height of the lights for which the glass has its size. */
+  private rise = 0;
   /** Whether it should be open, and since when. */
   private wish = { isOpen: false, since: 0 };
 
@@ -236,7 +238,7 @@ export class Years {
     const years = yearOf(day);
     this.sentence.show(years);
     // A crowd that has grown needs a higher glass.
-    if (this.isOpen) this.takeSize();
+    if (this.isOpen && this.strip.rise !== this.rise) this.takeSize();
     if (this.slider.value === String(years)) return;
     this.slider.value = String(years);
     mark(this.slider, 'aria-valuetext', `Year ${years}, ${peopleInWords(content.state, day)}`);
@@ -252,8 +254,10 @@ export class Years {
     if (unfolding.advance(seconds, 0.002) || this.bloom !== this.strip.placed.bloom) this.unroll();
     // Whoever pulls the short line goes on with it. Another year would jump under the hand.
     const isAsked = this.meant !== null && (this.isOpen || !this.hand.pulls);
-    if (isAsked !== wish.isOpen) this.wish = { isOpen: isAsked, since: now };
-    else if (now - wish.since > (isAsked ? COMING : LEAVING)) this.unfold(isAsked);
+    if (isAsked !== wish.isOpen) {
+      this.wish = { isOpen: isAsked, since: now };
+      if (isAsked) this.prepare();
+    } else if (now - wish.since > (isAsked ? COMING : LEAVING)) this.unfold(isAsked);
     this.tell();
     sentence.advance();
     this.strip.advance(seconds);
@@ -283,11 +287,19 @@ export class Years {
     return this.unfolding.goal === 1;
   }
 
+  /**
+   * Gives everybody a place while nothing moves yet. For a large town that takes longer than one
+   * picture. A glass that is called back on its way keeps its width.
+   */
+  private prepare(): void {
+    if (this.unfolding.value > 0) return;
+    this.openWidth = this.width;
+    this.strip.lay(this.open, this.height);
+  }
+
   private unfold(isOpen: boolean): void {
     if (isOpen === this.isOpen) return;
     const { unfolding, visit } = this;
-    // One that is called back on its way keeps its width.
-    if (isOpen && unfolding.value < 0.1) this.openWidth = this.width;
     if (visit.view.calm) unfolding.jump(isOpen ? 1 : 0);
     else unfolding.aim(isOpen ? 1 : 0);
     this.bar.classList.toggle('open', isOpen);
@@ -299,6 +311,7 @@ export class Years {
   private takeSize(): void {
     const { bar, strip, openWidth, isOpen } = this;
     if (isOpen) strip.lay(this.open, this.height);
+    this.rise = strip.rise;
     const { style } = bar;
     style.width = `${isOpen ? openWidth : WIDTH}px`;
     style.height = `${isOpen ? LINE + strip.rise + OVER_THE_LIGHTS : BAR}px`;

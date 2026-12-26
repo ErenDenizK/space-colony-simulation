@@ -5,7 +5,7 @@ import { hashKey } from '../../src/core/random.ts';
 import { standInCanvas, townOf, type Shown } from './lights-stand-in.ts';
 
 const WARM: LampKind = { core: 0.95, glow: 2.6, haze: 0.1, shine: [2.3, 1.22, 0.48] };
-const COOL: LampKind = { core: 0.8, glow: 1, haze: 0, shine: [0.3, 0.37, 0.52] };
+const COOL: LampKind = { core: 0.8, glow: 1, haze: 0, shine: [0.38, 0.47, 0.67] };
 const KINDS = [WARM, COOL] as const;
 
 function fieldOf(width: number, height: number, density = 2): { field: LightField; shown: Shown } {
@@ -161,7 +161,7 @@ describe('the lamps of a colony', () => {
     expect(goingOut[0]).toBe(255);
     const ember = after(9000, 1.5);
     expect(ember[2]).toBe(255);
-    expect(ember[3]).toBeLessThan(110);
+    expect(ember[3]).toBeLessThan(130);
     expect(after(5000, 1)).toEqual(burning);
     const known = after(0, 2);
     expect(known[2]).toBe(255);

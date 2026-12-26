@@ -34,10 +34,10 @@ const COMING_BACK: Feel = { seconds: 0.8, damping: 1 };
 const SIDE = 40;
 const NARROW_SIDE = 20;
 const LINE = 46;
-const NARROW_LINE = 60;
+const NARROW_LINE = 76;
 /** Height of the middle of the words over the lower edge. On a wide window, it is that of the row. */
 const WORDS = EDGE + BAR / 2;
-const NARROW_WORDS = 44;
+const NARROW_WORDS = 60;
 /** Where the year begins in the row of the time control, in pixels of the window. */
 const YEAR_IN_ROW = EDGE + 98;
 /** Size of the words in the row, as a share of theirs in the film. */

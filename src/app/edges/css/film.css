@@ -155,9 +155,9 @@
 }
 
 @media (width < 760px) {
-  /* Two lines fit under the lights. The first one stands beside the year. */
+  /* Three lines fit under the lights. The first one stands beside the year. */
   .film-strip > .told {
-    top: calc(100% - 52px);
+    top: calc(100% - 68px);
     right: 20px;
     left: 84px;
     white-space: normal;
