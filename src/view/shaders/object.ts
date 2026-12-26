@@ -10,6 +10,7 @@ import { MAX_VENTS } from '../vents.ts';
 import { DECK_FINISH } from '../objects/shape.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
+import { RAY_TURN } from './night-light.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
@@ -574,7 +575,7 @@ vec3 shaded() {
     // only the finest shadow map can tell where, so far from a window it does not count.
     starFrom = vTrait.z > 0.02 ? 0.0 : 2.0;
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
-    light.star *= smoothstep(0.02, 0.12, vTrait.z);
+    light.star *= smoothstep(0.02, 0.12, vTrait.z) * (light.pale > 0.0 ? uNightBeam.w : 1.0);
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
     vec3 lamps = lampsOf(room, vPosition, n, free);
@@ -766,8 +767,8 @@ vec3 shaded() {
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
     sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
-    float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;
-    float facing = max(dot(n, uStarDirection), 0.0);
+    float shine = pow(max(dot(normalize(eye + keyAt(sine)), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp(sine);
+    float facing = max(dot(n, keyAt(sine)), 0.0);
     vec3 star = facing > 0.0 ? light.star / max(facing, 0.05) * 0.04 * shine : vec3(0.0);
     result += gloss * (fresnel * sky * open + star);
   }
@@ -842,8 +843,8 @@ vec4 filmed() {
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);
   vec3 seen = mix(below, above, smoothstep(-0.05, 0.08, dot(mirrored, up)));
   float power = glass ? 900.0 : 160.0;
-  float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;
-  float facing = max(dot(n, uStarDirection), 0.0);
+  float shine = pow(max(dot(normalize(eye + keyAt(sine)), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp(sine);
+  float facing = max(dot(n, keyAt(sine)), 0.0);
   vec3 star = facing > 0.0 ? light.star / max(facing, 0.05) * 0.04 * shine : vec3(0.0);
   // Dust lies on what faces up, and rain or wind has drawn it down in streaks.
   float fine = texture(uNoise, vPosition / 1.3).g * 0.6 + texture(uNoise, vPosition * vec3(1.7, 0.35, 1.7)).r * 0.4;
@@ -873,6 +874,7 @@ vec4 filmed() {
 #endif
 
 void main() {
+  ${RAY_TURN}
   vec3 coat = coatOf(vState.y);
   aging = vec4(wearOf(vState.y), coat.xy);
   hoar = coat.z;

@@ -192,8 +192,8 @@ vec2 settledSlope(vec2 at, float foot) {
 }
 
 /** A drift throws a shadow of its own, finer than any map of shadows. */
-float settledShade(vec2 at, float lift, float sine, float foot) {
-  vec2 toward = uStarDirection.xz;
+float settledShade(vec2 at, vec3 from, float lift, float sine, float foot) {
+  vec2 toward = from.xz;
   float flat_ = length(toward);
   if (flat_ < 0.05 || sine <= 0.0 || sine > 0.75) return 1.0;
   toward /= flat_;

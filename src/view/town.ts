@@ -291,6 +291,8 @@ export class Town {
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
   private shadowsStale = true;
+  /** Whether the maps of shadows show what the lamp of the night sees, and not what the star does. */
+  shadesNight = false;
   /** Whether the maps of shadows have been drawn at least once. */
   private hasShadows = false;
   /** Something small has moved close to the settlement. */
@@ -433,8 +435,12 @@ export class Town {
     return [...this.settled.programs, ...this.floor.programs];
   }
 
-  /** Points the star. The shadow maps are redrawn only when it has moved. */
+  /**
+   * Points the star, or what throws the shadows of the night. The shadow maps are redrawn only when it
+   * has moved.
+   */
   setStar(direction: Vector3): void {
+    if (direction.equals(this.star)) return;
     this.star.copy(direction);
     this.shadowsStale = true;
   }
@@ -1086,10 +1092,13 @@ export class Town {
    * free eye `isBusy` with a new lamp, the maps of the star stay where they are.
    */
   private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
-    const hasStar = world.look.star !== null;
+    const { shared } = this.tools;
+    const isNight = (shared.uNightBeam!.value as Vector4).w > 0;
+    const hasStar = isNight || world.look.star !== null;
     const isLit = this.lightLamp();
-    // By night the maps wait for the star to come back, and nobody sees where they lie.
-    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
+    // At dusk the maps wait for what lights the night, or for the star to come back, and nobody sees
+    // where they lie.
+    const isDark = !isNight && (shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
     const starStale = hasStar && this.shadowsStale && !(isDark && this.hasShadows);
     const lampStale = isLit && this.lampStale;
     const isDay = hasStar && this.star.y > 0;
@@ -1110,6 +1119,7 @@ export class Town {
       this.renderShadows(world, [...SHADOW_HALVES.keys()], () => null);
       this.shadowsStale = false;
       this.hasShadows = true;
+      this.shadesNight = isNight;
     } else if (isDay) {
       const maps = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || i === moved);
       this.renderShadows(world, maps, (i) => (i === moved ? null : changes));

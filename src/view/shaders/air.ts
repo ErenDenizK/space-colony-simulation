@@ -1,6 +1,7 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
 import { AIR_TABLES } from '../air.ts';
+import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 
 /** Size of a table, and the first row that belongs to it. */
 const place = (name: keyof typeof AIR_TABLES.places): string => {
@@ -33,6 +34,9 @@ uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
 uniform vec3 uNightSide; // the side of the night sky that is brighter than the rest
+uniform vec4 uNightTo; // direction to what throws the shadows of the night, and the sine of half its width
+uniform vec4 uNightBeam; // its light on a surface that faces it, and share of its shadows that the maps know, or 0 while they are those of the star
+uniform vec2 uNightFrom; // height of the star, as a sine, below which that lamp counts, and share of the night's light that still comes from everywhere
 uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
@@ -340,9 +344,10 @@ vec3 nightOver(vec3 n, float dome) {
   float side = 0.5 + 0.5 * dot(n, uNightSide);
   return uNight * PI * (0.3 + 0.7 * dome) * (0.55 + 2.25 * side * side * side);
 }
+${NIGHT}
 `;
 
-/** Everything that lights a surface: star, sky, night, and the colony itself. */
+/** Everything that lights a surface: star, sky, night, and the colony itself. See `night-light.ts`. */
 export const LIGHT = /* glsl */ `
 ${WEATHER}
 ${STAR_SHADOW}
@@ -409,12 +414,14 @@ vec3 filled = vec3(0.0);
  */
 float starFrom = -1.0;
 
-/** Share of direct starlight at a point. Maps lie on a fixed grid of texels, so no shadow crawls as the eye moves. */
-float starShadow(vec3 p, vec3 n) {
-  if (uShadowOn < 0.5) return 1.0;
+/**
+ * Share of a sharp light that reaches a point from the direction that the maps look from. They lie on
+ * a fixed grid of texels, so no shadow crawls as the eye moves.
+ */
+float mapShadow(vec3 p, vec3 n, vec3 from) {
   float lit = 0.0;
   float open = 1.0;
-  float facing = clamp(dot(n, uStarDirection), 0.0, 1.0);
+  float facing = clamp(dot(n, from), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
   // From close up a texel is wider than a pixel. Where the map has grown with the picture, it is not.
   bool isClose = uShadowTexel[0] < 31.0 * uShadowStep;
@@ -434,6 +441,12 @@ float starShadow(vec3 p, vec3 n) {
   // Beyond all maps, nothing is known to stand in the way.
   return lit + open;
 }
+
+/** Share of direct starlight at a point. Deep in the night the maps serve another lamp. */
+float starShadow(vec3 p, vec3 n) {
+  return uShadowOn < 0.5 || uNightBeam.w > 0.0 ? 1.0 : mapShadow(p, n, uStarDirection);
+}
+${NIGHT_SHADOW}
 
 /** Share of the target room's lamp that reaches a place inside the room. */
 float lampInside(vec3 p, vec3 n) {
@@ -481,20 +494,23 @@ float lampReach(vec3 p, vec3 n) {
 }
 
 struct Light {
-  vec3 star;
-  vec3 beam; // the star's light before it meets the surface at an angle, or 0 for less than starFrom
+  vec3 star; // or, deep in the night, light of what throws its shadows
+  vec3 beam; // the same before it meets the surface at an angle, or 0 for less than starFrom
   vec3 sky; // with the light of the night
   vec3 night; // the part of it that comes from the night
   vec3 colony;
+  vec3 level; // light of the night's lamp on level ground, or 0 while the star counts
+  float pale; // share of their color that things lose in the light of the first two
 };
 
 /** Light that a dull surface sends to the eye. Eyes see little color at night, and mostly blue. */
 vec3 reflected(vec3 color, Light light) {
   float gray = dot(color, vec3(0.25, 0.5, 0.25));
-  return (color * (light.star + max(light.sky - light.night, 0.0) + light.colony)
-    + mix(color, vec3(gray), 0.72) * light.night) / PI;
+  return (mix(color, vec3(gray), light.pale) * light.star + color * (max(light.sky - light.night, 0.0) + light.colony)
+    + mix(color, vec3(gray), NIGHT_PALE) * light.night) / PI;
 }
 
+${BY_NIGHT}
 /** Light from the windows and lamps of the colony. */
 vec3 colonyAt(vec3 p, vec3 n, float upward) {
   vec3 light = vec3(0.0);
@@ -512,17 +528,23 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   vec3 up = normalize(p - uCenter);
   float sine = dot(up, uStarDirection);
   Light light;
-  float facing = max(dot(n, uStarDirection), 0.0);
-  float shade = sine > -0.3 && facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
-  light.beam = uStarLight * weather.direct * shade;
-  light.star = light.beam * facing;
+  light.level = vec3(0.0);
+  light.pale = 0.0;
+  if (sine > uNightFrom.x) {
+    float facing = max(dot(n, uStarDirection), 0.0);
+    float shade = facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
+    light.beam = uStarLight * weather.direct * shade;
+    light.star = light.beam * facing;
+  } else byNight(light, p, n, up, sine, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
   vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection)) * last;
   float upward = dot(n, up);
   float dome = domeOver(n, up, sine, weather.overcast);
   vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
-  light.night = nightOver(n, dome) * last * mix(open, 1.0, 0.1);
+  light.night = nightOver(n, dome) * evenShare(sine) * last * mix(open, 1.0, 0.1);
+  // Snow and pale dust send some of the night back up.
+  light.night += (light.level + uNight * PI * evenShare(sine) * nightLit(sine)) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
   light.colony = colonyAt(p, n, upward);
   return light;

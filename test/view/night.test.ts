@@ -1,6 +1,8 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { dayInSight } from '../../src/view/night.ts';
+import type { ShownBody } from '../../src/view/bodies.ts';
+import { bandOver, dayInSight, heldWay, nightLamp, type NightAir } from '../../src/view/night.ts';
+import { GALAXY_FRAGMENT } from '../../src/view/shaders/passes.ts';
 
 const RADIUS = 40_000;
 const degrees = (angle: number): number => (angle * Math.PI) / 180;
@@ -90,5 +92,101 @@ describe('the day that an eye above a planet has in sight', () => {
     const deep = { ...at, position: new Vector3(0, RADIUS - 50, 0) };
     expect(dayInSight(deep, new Vector3(0, 1, 0), RADIUS)).toBe(1);
     expect(dayInSight(deep, new Vector3(0, -1, 0), RADIUS)).toBe(0);
+  });
+});
+
+const UP = new Vector3(0, 1, 0);
+const TURN = new Matrix4();
+const CLEAR: NightAir = { straight: () => 1, glows: 0 };
+/** Below the horizon, far away. */
+const STAR = new Vector3(-0.3, -0.9, 0.2).multiplyScalar(RADIUS * 20_000);
+
+/** A body so high over the horizon, in degrees, with half its width in the sky as a sine. */
+function bodyAt(height: number, wide: number, kind: ShownBody['kind'] = 'giant'): ShownBody {
+  const distance = RADIUS * 60;
+  const way = new Vector3(Math.cos(degrees(height)), Math.sin(degrees(height)), 0);
+  return {
+    kind,
+    position: way.multiplyScalar(distance).addScaledVector(UP, RADIUS),
+    radius: wide * distance,
+    bright: [0.6, 0.5, 0.4],
+    dark: [0.3, 0.3, 0.3],
+    light: 0.5,
+    pole: UP,
+    turn: 0,
+    rings: 0,
+  };
+}
+
+const lampWith = (bodies: ShownBody[], air = CLEAR, turn = TURN) =>
+  nightLamp({ bodies, star: STAR, turn }, UP, RADIUS, air);
+
+describe('what throws the shadows of a night', () => {
+  it('is a giant for its moon, as wide as it stands in the sky', () => {
+    const lamp = lampWith([bodyAt(20, 0.1), bodyAt(50, 0.0001, 'planet')]);
+    expect(lamp.to.y).toBeCloseTo(Math.sin(degrees(20)), 3);
+    expect(lamp.wide).toBeCloseTo(0.1, 6);
+    // Its light is tens of thousands of times that of the stars, so nearly all comes from there.
+    expect(lamp.beam).toBeGreaterThan(5 * lamp.dome);
+  });
+
+  it('is the band of stars where nothing else is, and never something below the horizon', () => {
+    const band = lampWith([]);
+    expect(band.wide).toBeGreaterThan(0.3);
+    expect(band.to.y).toBeGreaterThan(0);
+    expect(band.to.distanceTo(bandOver(TURN, UP).toward.normalize())).toBeLessThan(1e-9);
+    expect(lampWith([bodyAt(-1, 0.1)])).toEqual(band);
+    // The star itself has set. It lights the others and is not one of them.
+    expect(lampWith([bodyAt(40, 0.01, 'star')])).toEqual(band);
+  });
+
+  it('is the band that the sky shows', () => {
+    const drawn = (name: string): Vector3 => {
+      const [, numbers] = new RegExp(`${name} = vec3\\(([^)]*)\\)`).exec(GALAXY_FRAGMENT)!;
+      return new Vector3(...numbers!.split(',').map(Number));
+    };
+    const { sum, toward } = bandOver(TURN, drawn('CORE'));
+    expect(sum).toBeGreaterThan(0.8);
+    expect(toward.normalize().dot(drawn('CORE'))).toBeGreaterThan(0.95);
+    // Seen from its pole, all of it lies on the horizon, and no side is brighter than the core's.
+    expect(bandOver(TURN, drawn('POLE')).sum).toBeLessThan(0.4);
+  });
+
+  it('shares out the light of level ground and adds none', () => {
+    for (const height of [3, 8, 25, 60])
+      for (const wide of [0.0002, 0.03, 0.15])
+        for (const straight of [0, 0.4, 1]) {
+          const { to, beam, dome } = lampWith([bodyAt(height, wide)], {
+            straight: () => straight,
+            glows: 1,
+          });
+          expect(beam * to.y + dome).toBeLessThanOrEqual(1 + 1e-9);
+          expect(beam * Math.max(to.y, 0.35) + dome).toBeCloseTo(1, 9);
+          // No shadow is black. Lit ground sends some light into each.
+          expect(dome).toBeGreaterThan(0.1 * beam * to.y);
+          if (straight === 0) expect(beam).toBe(0);
+        }
+  });
+
+  it('never jumps from one lamp to another', () => {
+    const giant = (height: number) => bodyAt(height, 3e-4);
+    const seen = new Set<string>();
+    let last: Vector3 | null = null;
+    for (let height = -5; height < 60; height += 0.02) {
+      const lamp = lampWith([giant(height)]);
+      seen.add(lamp.wide > 0.3 ? 'band' : 'giant');
+      const now = lamp.to.clone().multiplyScalar(lamp.beam);
+      if (last) expect(now.distanceTo(last)).toBeLessThan(0.03);
+      last = now;
+    }
+    expect([...seen]).toEqual(['band', 'giant']);
+  });
+
+  it('turns its shadows in steps, larger ones where they are softer', () => {
+    const turned = (angle: number) => new Vector3(Math.sin(angle), Math.cos(angle), 0);
+    expect(heldWay(UP, turned(0.003), 0.004)).toBe(UP);
+    expect(heldWay(UP, turned(0.01), 0.004)).not.toBe(UP);
+    expect(heldWay(UP, turned(0.01), 0.5)).toBe(UP);
+    expect(heldWay(UP, turned(0.04), 0.5)).not.toBe(UP);
   });
 });

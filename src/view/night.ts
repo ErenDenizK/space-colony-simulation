@@ -1,11 +1,15 @@
 /**
- * What an eye makes of the night: how far it opens for it.
+ * The night in numbers: how far an eye opens for it, and what lights it.
  *
- * Nothing here draws. It says in numbers what `Stage.adapt` tells the shaders.
+ * Nothing here draws. `Stage` tells the shaders what this says.
  */
 
-import type { Vector3 } from 'three';
+import { Vector3, type Matrix4 } from 'three';
 import { smoothstep } from '../core/math.ts';
+
+import type { Rgb } from './look.ts';
+import type { Company } from './stage.ts';
+import { phaseLight } from './system.ts';
 
 /** Sine of the star's height over a piece of land, from below which it is night to above which it is day. */
 const DAY_SHOWS = { from: -0.1, to: 0.1 };
@@ -72,4 +76,163 @@ export function dayInSight(
     best = Math.max(best, lit(place) * seen);
   }
   return best;
+}
+
+/**
+ * What lights the night. All of it is there: other bodies in the sky, the band of stars as
+ * `GALAXY_FRAGMENT` draws it, the single stars, and air that glows by itself. Strengths count the
+ * light on a square meter that faces it, where 1 is sunlight at Earth.
+ */
+
+/** Light of all single stars on level ground. With the band, a clear dark night on Earth has twice that. */
+const STARS = 0.8e-9;
+/** What the whole band would send if all of it stood in one place. */
+const BAND = 0.8e-9;
+/**
+ * The band counts for so many times its light. This is chosen for the picture: by its own light it
+ * would throw shadows that only a camera sees after minutes, and land would lie there without a shape.
+ */
+const BAND_SHOWN = 8;
+/** Light of air that glows by itself, on level ground. It needs only a little air, as over Earth's highest layers. */
+const AIRGLOW = 2e-9;
+/**
+ * A shadow keeps at least this share of the light around it. Lit ground sends that much back into
+ * it, and an eye that is wide open sees it.
+ */
+const IN_SHADOW = 0.13;
+/** Sine of half the width of the band's light. */
+const BAND_WIDE = 0.5;
+/** A body gives no sharper shadow than this, as a sine. Stones and dust are rounder than any edge. */
+const LEAST_WIDE = 0.004;
+/** The lamp fades between these heights over the horizon, as sines. */
+const RISES = { from: 0, to: 0.13 };
+/** What stands lower than this, as a sine, lights walls no brighter than if it stood here. */
+const LOW = 0.35;
+/** Gray that the eye gives to the light of the stars, before the air takes its share. */
+const SILVER: Rgb = [0.94, 0.99, 1.1];
+
+/** The disc of the galaxy, along the axes of the sky. Matches `GALAXY_FRAGMENT`. */
+const POLE = new Vector3(-0.657, 0.5026, 0.5619).normalize();
+const CORE = new Vector3(-0.628, 0.05, -0.777).normalize();
+
+/** Places along the band, and the share of its light that comes from each. */
+const ALONG_BAND: readonly { way: Vector3; light: number }[] = (() => {
+  const count = 48;
+  const ahead = CORE.clone().addScaledVector(POLE, -CORE.dot(POLE)).normalize();
+  const aside = new Vector3().crossVectors(POLE, ahead);
+  const parts = Array.from({ length: count }, (_, i) => {
+    const turn = (i / count) * 2 * Math.PI;
+    const way = ahead.clone().multiplyScalar(Math.cos(turn)).addScaledVector(aside, Math.sin(turn));
+    const toCore = (0.5 + 0.5 * way.dot(CORE)) ** 2;
+    return { way, light: Math.sqrt(0.012 + 0.038 * toCore) * (0.35 + 1.5 * toCore) };
+  });
+  const all = parts.reduce((sum, { light }) => sum + light, 0);
+  return parts.map(({ way, light }) => ({ way, light: light / all }));
+})();
+
+/** The light of the band as it stands over a place: its sum, and the way that most of it comes from. */
+export function bandOver(turn: Matrix4, up: Vector3): { sum: number; toward: Vector3 } {
+  // The same place, along the axes of the sky.
+  const place = up.clone().transformDirection(turn.clone().transpose());
+  const toward = new Vector3();
+  let sum = 0;
+  for (const { way, light } of ALONG_BAND) {
+    const seen = light * smoothstep(-0.05, RISES.to, way.dot(place));
+    sum += seen;
+    toward.addScaledVector(way, seen);
+  }
+  return { sum, toward: toward.applyMatrix4(turn) };
+}
+
+/** What throws the shadows of a night. */
+export interface NightLamp {
+  /** Direction to it. */
+  to: Vector3;
+  /** Sine of half its width in the sky, which is how soft its shadows are. */
+  wide: number;
+  /** Its color, as bright as white. */
+  tint: Rgb;
+  /** Light on a surface that faces it, and light from everywhere else, as shares of what level ground gets. */
+  beam: number;
+  dome: number;
+}
+
+/** What the lamp has to come through. */
+export interface NightAir {
+  /** Share of the light from a height, given as a sine, that arrives from there and is not scattered. */
+  straight: (sine: number) => number;
+  /** How far the air glows by itself, from 0 to 1. */
+  glows: number;
+}
+
+const luminanceOf = ([r, g, b]: Rgb): number => r * 0.2126 + g * 0.7152 + b * 0.0722;
+
+/** A color with the brightness of white. By night, an eye sees half of it at best. */
+function paled(color: Rgb): Rgb {
+  const light = Math.max(luminanceOf(color), 1e-6);
+  return color.map((c) => 0.5 + (0.5 * c) / light) as unknown as Rgb;
+}
+
+/**
+ * Finds what throws the shadows over a place by night: the brightest thing in its sky, which is a
+ * giant for its moon, and the band of stars where nothing else is. Only what it has more than the
+ * second brightest counts, so while two of them change places, no shadow turns.
+ */
+export function nightLamp(
+  { bodies, star, turn }: Pick<Company, 'bodies' | 'star' | 'turn'>,
+  up: Vector3,
+  radius: number,
+  air: NightAir,
+): NightLamp {
+  const band = bandOver(turn, up);
+  const sent = BAND * BAND_SHOWN;
+  const found = [
+    {
+      to: band.toward.clone().normalize(),
+      wide: BAND_WIDE,
+      tint: SILVER,
+      light: sent * band.toward.length(),
+    },
+  ];
+  for (const { kind, position, radius: size, bright, light } of bodies) {
+    if (kind === 'star' || !star) continue;
+    const way = position.clone().addScaledVector(up, -radius);
+    const away = way.length();
+    way.divideScalar(away);
+    const lit = phaseLight(star.clone().sub(position).angleTo(way.clone().negate()));
+    const wide = Math.min(size / away, 0.5);
+    const above = smoothstep(RISES.from, RISES.to, way.dot(up));
+    found.push({
+      to: way,
+      wide: Math.max(wide, LEAST_WIDE),
+      tint: paled(bright),
+      light: light * luminanceOf(bright) * (2 / 3) * wide * wide * lit * above,
+    });
+  }
+  found.sort((a, b) => b.light - a.light);
+  const [first, second] = found;
+  const { to, wide, tint } = first!;
+  const height = Math.max(to.dot(up), LOW);
+  const through = air.straight(Math.max(to.dot(up), 0));
+  const lead = first!.light - (second?.light ?? 0);
+  const even =
+    STARS +
+    AIRGLOW * air.glows +
+    0.5 * sent * (band.sum - band.toward.length()) +
+    found.reduce((sum, { light }) => sum + light, -lead) * height;
+  const beam = lead * through;
+  const dome = Math.max(even + lead * (1 - through) * height, IN_SHADOW * beam * height);
+  const all = beam * height + dome;
+  return { to, wide, tint, beam: beam / all, dome: dome / all };
+}
+
+/** How far a lamp turns before its shadows follow, in radians: half a degree, and more for a wide one. */
+const STEP = { least: 0.004, wide: 0.04 };
+
+/**
+ * The direction that shadows are drawn for. The sky turns all night, so they follow in steps that nobody
+ * sees, and in between nothing has to be drawn again.
+ */
+export function heldWay(held: Vector3, now: Vector3, wide: number): Vector3 {
+  return held.angleTo(now) < STEP.least + STEP.wide * wide ? held : now;
 }

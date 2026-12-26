@@ -149,7 +149,7 @@ float hazePattern(vec3 p, float height, float share) {
 }
 
 float farShadow(vec3 p) {
-  if (uShadowOn < 0.5) return 1.0;
+  if (uShadowOn < 0.5 || uNightBeam.w > 0.0) return 1.0;
   vec3 at = (uShadowMatrix[3] * vec4(p, 1.0)).xyz;
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
@@ -499,7 +499,7 @@ ${CLOUD_DECK}
 
 /** Whether the star is seen from a place near the town, past houses and hills. */
 float nearShadow(vec3 p) {
-  if (uShadowOn < 0.5) return 1.0;
+  if (uShadowOn < 0.5 || uNightBeam.w > 0.0) return 1.0;
   for (int i = 1; i < 3; i++) {
     vec3 at = (uShadowMatrix[i] * vec4(p, 1.0)).xyz;
     if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.47 || at.z <= 0.0 || at.z >= 1.0) continue;

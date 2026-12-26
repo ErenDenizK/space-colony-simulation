@@ -7,6 +7,7 @@ import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
 import { MIDDLE_GROUND } from './middle.ts';
+import { RAY_TURN } from './night-light.ts';
 import { ROCK } from './rock.ts';
 import { ON_SKETCH } from './pages.ts';
 import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
@@ -474,13 +475,14 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float thrown = skinned * (1.0 - smoothstep(0.15, 0.4, skin.foot));
   float sharp = skinned * (1.0 - smoothstep(0.02, 0.09, skin.foot));
   if (thrown > 0.0) {
-    float sine = dot(up, uStarDirection);
+    vec3 key = keyAt(dot(up, uStarDirection));
+    float sine = dot(up, key);
     // Seen at a flat angle, a pixel is long, and a shadow does not have to be sharper than that.
     float broad = min(sqrt(skin.foot * wide), 4.0 * skin.foot);
     // What faces away from the star has no light to lose.
-    if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85 && dot(n, uStarDirection) > 0.0) {
+    if (keyIsSharp(dot(up, uStarDirection)) && sine > 0.0 && sine < 0.85 && dot(n, key) > 0.0) {
       float reach = max(clamp(0.085 / max(sine, 0.05), 0.1, 1.1), min(0.3 / max(sine, 0.1), 3.5 * skin.foot));
-      skin.lit = mix(1.0, shadedFrom(at, here.x, uStarDirection, reach, broad), thrown);
+      skin.lit = mix(1.0, shadedFrom(at, here.x, key, reach, broad), thrown);
     }
     if (sharp > 0.0) {
       vec3 to = uLampPosition.xyz - p;
@@ -506,18 +508,21 @@ vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
  */
 float imaged = 0.0; // share of the light that answered() returned which is a mirror image
 vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
-  float back = max(dot(eye, uStarDirection), 0.0);
+  vec3 key = keyAt(dot(up, uStarDirection));
+  // Where the light is wide, no place lies right in front of it.
+  float sharp = nightSharp(dot(up, uStarDirection));
+  float back = max(dot(eye, key), 0.0) * sharp;
   light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
   // Between coarse grains lie shadows. Whoever looks away from the star sees none of them, and
   // whoever looks toward it sees them all, so a plain has a bright side and a dark one.
-  light.star *= 1.0 + (0.3 * dot(eye, uStarDirection) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
+  light.star *= 1.0 + (0.3 * dot(eye, key) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
   light.colony *= skin.lamp;
   vec3 result = reflected(color, light);
-  float facing = dot(n, uStarDirection);
+  float facing = dot(n, key);
   if (skin.snow > 0.0) {
     // Light that went in comes out again some way off, and has lost its red.
     float wrap = max((facing + 0.55) / 1.55, 0.0) - max(facing, 0.0) * skin.lit;
-    wrap *= skin.day * smoothstep(-0.02, 0.06, dot(up, uStarDirection));
+    wrap *= skin.day * smoothstep(-0.02, 0.06, dot(up, key));
     result += skin.snow * color * vec3(0.5, 0.78, 1.0) * light.beam * max(wrap, 0.0) * 0.42 / PI;
     // Some crystals lie just so that they mirror the star or the lamp into the eye.
     float size = max(0.011, skin.foot * 2.4);
@@ -526,17 +531,17 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     vec2 to = fract(p.xz / level) - 0.5;
     float spot = smoothstep(0.42, 0.1, length(to));
     vec3 tilted = normalize(n + (h - 0.5) * 1.1);
-    float glint = pow(max(dot(tilted, normalize(eye + uStarDirection)), 0.0), 340.0);
+    float glint = pow(max(dot(tilted, normalize(eye + key)), 0.0), 340.0) * sharp;
     vec3 lampWay = normalize(uLampPosition.xyz - p);
     float spark = pow(max(dot(tilted, normalize(eye + lampWay)), 0.0), 340.0);
     float seen = (1.0 - smoothstep(0.012, 0.06, skin.foot)) * spot * skin.snow;
     // Good crystals are rare, and those that mirror the star lie where one looks toward it.
     seen *= step(0.72, fract(dot(h, vec3(7.1, 13.7, 3.3))));
-    float ahead = smoothstep(0.15, 0.85, -dot(eye, uStarDirection));
+    float ahead = smoothstep(0.15, 0.85, -dot(eye, key));
     result += seen * (light.beam * skin.lit * glint * 2.6 * ahead + light.colony * spark * 2.2);
   }
   if (skin.crust > 0.0) {
-    float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), 46.0);
+    float shine = pow(max(dot(normalize(eye + key), n), 0.0), 46.0) * sharp;
     float graze = pow(clamp(1.0 - dot(eye, n), 0.0, 1.0), 4.0);
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
@@ -549,7 +554,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     vec3 way = reflect(-eye, calm);
     vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
     float power = mix(26.0, 900.0, skin.film);
-    float shine = pow(max(dot(normalize(eye + uStarDirection), calm), 0.0), power) * (power + 8.0) / 60.0;
+    float shine = pow(max(dot(normalize(eye + key), calm), 0.0), power) * (power + 8.0) / 60.0 * sharp;
     mirrored += light.beam * skin.lit * shine * 0.6;
     vec3 to = uLampPosition.xyz - p;
     if (uLampPosition.w > 0.0) {
@@ -731,6 +736,7 @@ float horizonAt(vec2 at, vec2 way, float lift) {
 #endif
 
 void main() {
+  ${RAY_TURN}
   vec3 fromCenter = vPosition - uCenter;
   float r = length(fromCenter);
   vec3 up = fromCenter / r;
@@ -763,7 +769,8 @@ void main() {
   float pixel = away / uPixelsPerRadian;
 #endif
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), pixel);
+  starWide = keyWide(dot(up, uStarDirection));
+  Craters craters = cratersAt(planet, turned(eye), turned(keyAt(dot(up, uStarDirection))), turned(block ? up : n), pixel);
 #else
   Craters craters = NO_CRATERS;
 #endif
@@ -916,7 +923,7 @@ void main() {
   if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
 #endif
   vec3 flat_ = leveled(n, up);
-  vec3 toward = uShadeFrom.w > 0.5 ? uShadeFrom.xyz - vPosition : leveled(uStarDirection, up);
+  vec3 toward = uShadeFrom.w > 0.5 ? uShadeFrom.xyz - vPosition : leveled(keyAt(dot(up, uStarDirection)), up);
   float far = length(toward.xz);
   float horizon = far > 0.05 * abs(toward.y) ? horizonAt(vMap, toward.xz / far, settled.lift) : -0.5;
   // Eight bits show steps in a smooth plain, unless chance decides where one ends.
@@ -943,8 +950,10 @@ void main() {
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
-  if (settledShare(uSettledNear, vPosition.xz) > 0.0)
-    light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);
+  if (settledShare(uSettledNear, vPosition.xz) > 0.0 && keyWide(dot(up, uStarDirection)) < WIDE_LAMP) {
+    vec3 key = keyAt(dot(up, uStarDirection));
+    light.star *= settledShade(vPosition.xz, key, settled.lift, dot(up, key), foot);
+  }
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS

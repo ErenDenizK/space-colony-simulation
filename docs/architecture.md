@@ -176,7 +176,7 @@ Details below the size of a triangle come from the shader: ripples, cracks in fr
 
 ### Light and air
 
-`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects. The lamp in the room at the end has two shadow maps of its own, one toward the window and one toward the back wall.
+`air.ts` computes how light travels through the planet's air once per planet, into small tables. The shaders read them for the sky, the light on the ground, and the haze between. The star, the glow of the night, and the colony's lamps all pass through the same function `lightAt`, outdoors and on objects. Deep in the night, `night.ts` finds the brightest thing in the sky, and that takes the star's place in the same function and in the same maps of shadows. The lamp in the room at the end has two shadow maps of its own, one toward the window and one toward the back wall.
 
 A closed cloud deck has no mesh. The pass that draws the air marches through it, in a program of its own (`shaders/cloud-deck.ts`), so planets with ground pay nothing for it. One function gives its shape at every distance. `cloud-deck.ts` says what its droplets do to the light, and `aloft.ts` where the tallest clouds near the town rise. Above such a deck, the eye adapts to the bright cloud instead of the dim ground. [Decision 0031](decisions/0031-a-cloud-is-not-a-hill.md) has the reasons.
 
@@ -337,7 +337,7 @@ A floating town hangs in the way itself. There, `bendAround` looks for a detour 
 
 `system.ts` places the star, the neighbors, home, a giant, and the ships around the settled world, in radii of that world. `company.ts` turns those places into bodies with a size, a color, and light. `bodies.ts` draws all of them in one call. A body is a square that faces the eye, and its shader cuts a lit ball out of it. The bodies are drawn after the fixed stars and as far away as anything can be, so hills and roofs cover them and the air lies in front of them. A body never gets smaller than a point, and no size exists at which a disc turns into one.
 
-A giant that covers the star takes away its light everywhere at once, because its shadow is far larger than the moon. By night it is the brighter side of the sky, and the light on walls comes from there.
+A giant that covers the star takes away its light everywhere at once, because its shadow is far larger than the moon. By night it throws the shadows, and where no giant shines, the band of stars does. [Decision 0070](decisions/0070-light-of-the-night.md) says what of that light is measured and what is chosen.
 
 A real sky would whirl while years go by. The bodies wait at their places instead, and find the new ones within a second when time stops.
 
