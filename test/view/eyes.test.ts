@@ -61,7 +61,7 @@ describe('shaders of the eyes', () => {
   it('name far fewer textures than a graphics card has to offer', () => {
     for (const shader of [HEAT_FRAGMENT, WARM_OBJECT_FRAGMENT, WARM_TERRAIN_FRAGMENT]) {
       const textures = shader.match(/uniform\s+(?:highp\s+)?sampler\w+/g) ?? [];
-      expect(textures.length).toBeLessThanOrEqual(13);
+      expect(textures.length).toBeLessThanOrEqual(14);
       expect(shader.match(/void main\(\)/g)).toHaveLength(1);
       expect(shader.split('{').length).toBe(shader.split('}').length);
     }

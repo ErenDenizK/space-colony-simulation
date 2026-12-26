@@ -229,8 +229,15 @@ export class Eyes {
     const hidden: Mesh[] = [];
     const inside = (material: Material): RawShaderMaterial | null => {
       let other = materials.get(material);
+      const { defines } = material as RawShaderMaterial;
+      // Another planet may have built other things into the program that this one goes with.
+      if (other && other.userData.fits !== defines) {
+        other.dispose();
+        other = undefined;
+      }
       if (other === undefined) {
         other = sight.materialFor(material as RawShaderMaterial);
+        if (other) other.userData.fits = defines;
         materials.set(material, other);
       }
       return other;
