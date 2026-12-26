@@ -329,9 +329,12 @@ void middleGround(vec2 at, float texel, vec4 here, vec3 rock, inout vec3 color, 
   color = mix(color, mix(uPatch, color, 0.4) * 1.12, m.sand * open);
   color *= 1.0 + 0.45 * m.fresh * open;
   // Dust lies as a film on level rock.
+  // Dust of the land has stained it, so it differs from the ground more in light than in color.
+  const vec3 LIGHT = vec3(0.21, 0.72, 0.07);
+  vec3 tinted = mix(rock, color * dot(rock, LIGHT) / max(dot(color, LIGHT), 1e-4), 0.65);
   vec4 thinly = texture(uNoise, vec3(at, dot(at, vec2(-0.52, 0.37))) / 3.9);
   float dusty = mix(0.45, mix(0.3, 0.65, smoothstep(0.2, 0.8, thinly.g * 0.6 + rough.r * 0.4)), resolves(0.8, texel));
-  color = mix(color, mix(rock * (0.86 + 0.28 * thinly.a), color, dusty) * (1.0 + 0.42 * m.tone), m.rock * open);
+  color = mix(color, mix(tinted * (0.86 + 0.28 * thinly.a), color, dusty) * (1.0 + 0.42 * m.tone), m.rock * open);
   loose *= 1.0 - m.rock * open;
 }
 `;

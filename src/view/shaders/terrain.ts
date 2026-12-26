@@ -441,17 +441,25 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, ino
 
   skin.lit = 1.0;
   skin.lamp = 1.0;
-  float sharp = covered * (1.0 - skin.film) * (1.0 - smoothstep(0.02, 0.09, skin.foot));
-  if (sharp > 0.0) {
+  // From a hill, ledges and blocks still throw a shadow at their foot. Without it, they would not stand
+  // on the ground. A wide pixel needs few steps, because it asks only for what is as high as a step.
+  float skinned = covered * (1.0 - skin.film);
+  float thrown = skinned * (1.0 - smoothstep(0.3, 0.8, skin.foot));
+  float sharp = skinned * (1.0 - smoothstep(0.02, 0.09, skin.foot));
+  if (thrown > 0.0) {
     float sine = dot(up, uStarDirection);
     // Seen at a flat angle, a pixel is long, and a shadow does not have to be sharper than that.
     float broad = min(sqrt(skin.foot * wide), 4.0 * skin.foot);
     // What faces away from the star has no light to lose.
-    if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85 && dot(n, uStarDirection) > 0.0)
-      skin.lit = mix(1.0, shadedFrom(at, here.x, uStarDirection, clamp(0.085 / max(sine, 0.05), 0.1, 1.1), broad), sharp);
-    vec3 to = uLampPosition.xyz - p;
-    if (uLampPosition.w > 0.0 && dot(to, to) < 700.0 && isBeforeLamp(p))
-      skin.lamp = mix(1.0, shadedFrom(at, here.x, to, 0.8, broad), sharp);
+    if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85 && dot(n, uStarDirection) > 0.0) {
+      float reach = max(clamp(0.085 / max(sine, 0.05), 0.1, 1.1), min(0.3 / max(sine, 0.1), 3.5 * skin.foot));
+      skin.lit = mix(1.0, shadedFrom(at, here.x, uStarDirection, reach, broad), thrown);
+    }
+    if (sharp > 0.0) {
+      vec3 to = uLampPosition.xyz - p;
+      if (uLampPosition.w > 0.0 && dot(to, to) < 700.0 && isBeforeLamp(p))
+        skin.lamp = mix(1.0, shadedFrom(at, here.x, to, 0.8, broad), sharp);
+    }
   }
   return skin;
 }
