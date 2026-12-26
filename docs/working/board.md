@@ -25,10 +25,10 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 
 | Session | Branch | Owns | Now |
 |---|---|---|---|
-| Lead | `claude/clever-keller-fah63r` | Everything that is not listed below, all merging, the rules in `src/core/`, the picture in `src/view/` | Sixty pictures a second, land and sea that cost little, processes without cuts, ways to step in |
-| Objects | `claude/youthful-sagan-fspb3n` | `objects/` | Stages of building, roofs and backs for a free camera, things for towns at sea |
-| Interface | `claude/interface` | `src/app/` and `index.html` | A new interface beside the old one |
-| Eyes | `claude/eyes` | `src/view/camera/`, `src/view/eyes/`, `tools/sweep.ts` and its results | The free camera. Then ways of seeing |
+| Lead | `claude/clever-keller-fah63r` | Everything that is not listed below, all merging, the rules in `src/core/`, the picture in `src/view/` | Stopped. The next work stands under [what remains](#what-remains) |
+| Objects | `claude/youthful-sagan-fspb3n` | `objects/` | Stopped at `6e3d56d`. `objects/HANDOVER.md` there says what is done and seen |
+| Interface | `claude/interface` | `src/app/` and `index.html` | Stopped at `a1d2a9a`, merged. Three layouts wait for Eren |
+| Eyes | `claude/eyes` | `src/view/camera/`, `src/view/eyes/`, `tools/sweep.ts` and its results | Stopped at `0708f8a`, merged. The last repairs of the eyes have had no judge |
 
 ## Measure on the Mac
 

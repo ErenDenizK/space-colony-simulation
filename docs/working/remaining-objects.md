@@ -2,6 +2,8 @@
 
 On 26 December, the 3D session's objects (`0795015` on `claude/youthful-sagan-fspb3n`) were merged once on the local branch `work/big` and taken out of the evening again, because the bake would not have ended in time. They bring backs for halls and homes, doors that open, locks with an inner door, children with bodies of their own, and additions to the houses from the ship. This page says how to repeat the merge, and what does not fit yet. Everything under "What does not fit yet" was read in the code. Nobody has seen it in a picture.
 
+The branch went on after `0795015` and ended the night at `6e3d56d`. It then also held people who sleep, are ill, sit at a bedside, or are silent at a table, and a second version of the town at sea with a newer `handover/sea-page.patch`, still made on `f4a2d86`. Six of its tests fail until `page.patch` is applied, because figure 20 is missing in `people.ts`.
+
 ## How to repeat it
 
 1. Merge `claude/youthful-sagan-fspb3n` into the newest state, then run `git apply --3way objects/handover/page.patch` from the root. `objects/handover/README.md` says what the patch is for. `sea-page.patch` is something else and does not fit the newest page.
