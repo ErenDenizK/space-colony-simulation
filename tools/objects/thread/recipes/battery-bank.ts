@@ -1,7 +1,7 @@
 /** Crates of cells that carry a settlement through the night. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { definition } from '../../../../buildings/battery-bank/index';
+import { definition } from '../../../../objects/src/objects/battery-bank/index';
 import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps }: ColonyObject): Description {
