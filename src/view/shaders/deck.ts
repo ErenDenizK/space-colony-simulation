@@ -125,15 +125,16 @@ void surged(vec3 p, float level, float stands, inout vec3 color, inout float glo
   float since = fract(wave);
   float force = 0.4 + 0.6 * fract(sin(floor(wave) * 12.99 + 40.0 * luck) * 4375.85);
   float rises = smoothstep(0.0, 0.14, since) * pow(max(1.0 - since, 0.0), 1.5);
-  float torn = texture(uNoise, vec3(along / 2.9, stands / 5.3 - 0.4 * since, luck + 0.21 * floor(wave))).g;
-  float fine = texture(uNoise, vec3(along / 0.8, stands / 1.1 + since, luck)).r;
+  // The noise is cut at a slant along the side. Straight cuts would repeat after one length each.
+  float torn = texture(uNoise, vec3(along / 2.9, stands / 5.3 - 0.4 * since, luck + 0.21 * floor(wave) + along / 7.1)).g;
+  float fine = texture(uNoise, vec3(along / 0.8, stands / 1.1 + since, luck + along / 1.87)).r;
   // It has no edge above: the higher, the thinner it gets, until only drops are left.
   float top = meets * tall * force * (0.25 + 1.1 * rises * (0.7 + 0.6 * torn));
   float body = clamp(1.0 - stands / max(top, 0.05), 0.0, 1.0);
   float white = body * (0.45 + 0.75 * fine) * smoothstep(0.05, 0.5, top);
   // What ran down leaves threads of foam behind.
   float high = meets * tall * force * 1.1;
-  float threads = smoothstep(0.45, 0.85, texture(uNoise, vec3(along / 0.45, stands / 6.0, luck)).b);
+  float threads = smoothstep(0.45, 0.85, texture(uNoise, vec3(along / 0.45, stands / 6.0, luck + along / 1.03)).b);
   white = max(white, 0.32 * threads * clamp(1.0 - stands / max(high, 0.05), 0.0, 1.0) * smoothstep(0.95, 0.4, since));
   color = mix(color, vec3(0.74, 0.78, 0.79), min(0.9 * white, 0.9));
   gloss = mix(gloss, 0.12, white);

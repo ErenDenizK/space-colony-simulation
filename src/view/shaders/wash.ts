@@ -29,25 +29,27 @@ vec3 edgeOf(vec2 way) {
   float far = length(vec2(off, past));
   return vec3((ahead * off + along * past) / max(far, 1e-4), far);
 }
-/** Way to the side of the nearest raft, and how far that is in meters. Below 0, a raft lies above. */
-vec3 nearestSide(vec2 at) {
+/**
+ * Finds the edges of all rafts around a place, each with the way to it and how far that is. Returns
+ * the distance to the nearest one in meters. Below 0, a raft lies above.
+ */
+float edgesAt(vec2 at, out vec3 edges[7]) {
   vec4 cell = cellAt(at);
   vec2 way = at - cell.zw;
-  vec3 best = vec3(0.0, 1.0, 1e3);
-  if (isRaft(cell.xy)) {
-    best = edgeOf(way);
-    if (best.z < 0.0) return best;
-  }
+  for (int i = 0; i < 7; i++) edges[i] = vec3(0.0, 1.0, 1e3);
+  if (isRaft(cell.xy)) edges[6] = edgeOf(way);
+  float least = edges[6].z;
+  if (least < 0.0) return least;
   for (int i = 0; i < 6; i++) {
     vec2 steps = i % 3 == 0 ? vec2(1.0, 0.0) : i % 3 == 1 ? vec2(0.0, 1.0) : vec2(-1.0, 1.0);
     if (i > 2) steps = -steps;
     if (!isRaft(cell.xy + steps)) continue;
     vec2 middle = vec2(steps.y * 0.8660254, steps.x + 0.5 * steps.y) * ${PITCH.toFixed(1)};
     vec2 there = way - vec2(middle.x * uAfloat.y + middle.y * uAfloat.x, middle.y * uAfloat.y - middle.x * uAfloat.x);
-    vec3 edge = edgeOf(there);
-    if (edge.z < best.z) best = edge;
+    edges[i] = edgeOf(there);
+    least = min(least, edges[i].z);
   }
-  return best;
+  return least;
 }
 /**
  * Foam along the sides of the rafts: a broad, torn band where the waves arrive, which grows with each
@@ -62,18 +64,24 @@ float washed(vec2 at, float lift, float foot, inout Shore shore) {
     float air = uSinking.z * smoothstep(36.0, 13.0, sunk + 20.0 * (boils - 0.5));
     shore.foam = max(shore.foam, 0.9 * netOf(at, air * mix(0.45, 1.0, smoothstep(0.35, 0.65, boils)), 1.1, 0.71, foot));
   }
-  vec3 side = nearestSide(at);
-  float off = side.z + 0.25;
+  vec3 edges[7];
+  float off = edgesAt(at, edges) + 0.25;
   if (off > 24.0) return 1.0;
-  float meets = smoothstep(-0.25, 0.9, -dot(side.xy, uSeaWind));
   float tall = uTrain.y * shore.free;
   float beats = smoothstep(-0.45, 0.6, lift / max(tall, 0.05) + 0.25 * (noiseAt(vec3(at.x / 11.0, uCaps.w * 8.0, at.y / 11.0), foot / 11.0).r - 0.5));
-  float wide = 0.45 + 2.6 * tall * meets * (0.4 + 0.9 * beats);
-  float power = smoothstep(0.1, 1.5, tall) * meets * (0.35 + 0.65 * beats);
-  float share = max(0.42 * exp(-max(off, 0.0) / 0.22), 0.95 * power * exp(-max(off, 0.0) / wide));
   // What the waves have torn off drifts away in patches.
-  float drift = noiseAt(vec3(at.x / 17.0, uCaps.w * 2.0, at.y / 17.0), foot / 17.0).g;
-  share = max(share, 0.6 * smoothstep(0.3, 1.8, tall) * meets * smoothstep(0.5, 0.75, drift) * exp(-max(off, 0.0) / (3.0 * wide)));
+  float drift = smoothstep(0.5, 0.75, noiseAt(vec3(at.x / 17.0, uCaps.w * 2.0, at.y / 17.0), foot / 17.0).g);
+  float share = 0.42 * exp(-max(off, 0.0) / 0.22);
+  // Each raft throws up foam of its own. That of the nearest one alone would end at a straight line.
+  for (int i = 0; i < 7; i++) {
+    float away = max(edges[i].z + 0.25, 0.0);
+    if (away > 24.0) continue;
+    float meets = smoothstep(-0.25, 0.9, -dot(edges[i].xy, uSeaWind));
+    float wide = 0.45 + 2.6 * tall * meets * (0.4 + 0.9 * beats);
+    float power = smoothstep(0.1, 1.5, tall) * meets * (0.35 + 0.65 * beats);
+    share = max(share, 0.95 * power * exp(-away / wide));
+    share = max(share, 0.6 * smoothstep(0.3, 1.8, tall) * meets * drift * exp(-away / (3.0 * wide)));
+  }
   shore.foam = max(shore.foam, 0.9 * netOf(at, share, 0.8, 0.33, foot) * smoothstep(-0.9, 0.0, off));
   // Under a deck it is dark, and between two of them half of the sky is hidden.
   return mix(0.1, 1.0, smoothstep(-${DECK_HEIGHT.toFixed(1)}, 0.1, off)) * mix(0.62, 1.0, smoothstep(0.0, 4.5, off));
