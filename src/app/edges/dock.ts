@@ -17,6 +17,7 @@ import type { Play } from '../play/play.ts';
 import type { Offer, OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
+import { isHeldIn } from './held-key.ts';
 import { inHand } from './in-hand.ts';
 import { remember, remembered } from './memory.ts';
 import { key, mark, say, show } from './parts.ts';
@@ -302,7 +303,8 @@ export class Dock {
       visit.run?.deeds.length,
       isFresh,
     ].join('|');
-    if (holds === this.trayHolds && this.trayContent) return this.trayContent;
+    const { trayContent } = this;
+    if (trayContent && (holds === this.trayHolds || isHeldIn(trayContent))) return trayContent;
     this.trayHolds = holds;
     this.trayContent = trayOf(open, visit, play, {
       // As long as a deed is fresh, both stand beside the keys.
