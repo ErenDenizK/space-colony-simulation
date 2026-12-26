@@ -15,21 +15,15 @@ One page: what stands, what comes next, and what could go wrong. The [board](wor
 - **Descent**: one number moves the eye from space to a lit window, and outward again to the whole system.
 - **Page** (`src/app`): choose, imagine, or edit a planet, settle it, watch a hundred years pass, read why, follow one life, go down, ask what would have happened otherwise, and share all of it as a link.
 - **The shared colony** that lives by the real calendar is built and rehearsed. It has no beginning yet: Eren chooses the day.
-- **Many runs** (`tools/sweep.ts`): the last full sweep used older rules. Its numbers no longer hold and are being measured again.
+- **Many runs** (`tools/sweep.ts`): under rules 18, 63% of the colonies on the known worlds live for a hundred years, from 90% on TRAPPIST-1e to 27% on the starless planet, and 39% on 40 drawn worlds. [The balance](working/balance-18.md) names ten rules to change.
+- **A free camera** ([how to use it](camera.md)), and three more ways of seeing: a thermal camera, what the town has left, and what the ground is made of. They have keys only in the new interface.
+- **Stepping in:** a visitor can send a ship or strike the town, and the log names what came of it. It is played in the new interface, which waits for Eren's choice (`?ui=edges`, `?ui=island`, `?ui=near`).
+- **Nothing pops:** houses rise, lamps fade, and people change rooms in the dark. A test fails when anything jumps by more than 25 pixels.
+- **Sound** from the numbers of the world (`src/sound`) is built and silent. It has no button, and nobody has listened to it yet.
 
 ## What comes next
 
-It becomes a simulation game: one moves freely, looks into things, and steps in. The [board](working/board.md#where-this-is-going) quotes the decision.
-
-1. A free camera, from the star system to a small window, and sixty pictures a second on a MacBook.
-2. The new interface, beside the old one until Eren chooses.
-3. Land that is beautiful from above and from every side, and the four places where one thing meets another, judged once more in gray.
-4. Stepping in: change something in the town, and see what came of it and why.
-5. Processes without cuts: homes that are built in stages, and nothing that pops up.
-6. Ways of seeing: where a colony loses its heat, and what it has left.
-7. The balance of all worlds under the present rules.
-8. Sound from the numbers of the world.
-9. The [drill](opportunities.md#x-the-drill): somebody who knows nothing adds a world, a structure, and an event from the documents alone.
+It becomes a simulation game: one moves freely, looks into things, and steps in. The [board](working/board.md#where-this-is-going) quotes the decision, and [its list](working/board.md#what-remains) holds the work that remains, the most valuable first.
 
 ## Risks
 

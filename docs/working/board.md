@@ -106,6 +106,8 @@ Written on 26 December 2026 at 03:30 UTC, when everybody stopped. The most valua
 Known faults that are small enough to mend in passing:
 
 - A short row of steps beside the landing pad on Mars, from 38 m.
+- The ripples before the wind turbine are gone under a low star, and the way there has become wider and lumpier than in the frame that Eren loved (`wind-low-sun`). Part of row 2.
+- Titan and TRAPPIST-1e have not been looked at from 14 to 95 m since the land between grain and hill was made.
 - Snow lies on the sea ice of Neral in even patches.
 - By day, a town glows from afar as if it were night.
 - From orbit, the edge of the globe is a polygon on a world without air.
