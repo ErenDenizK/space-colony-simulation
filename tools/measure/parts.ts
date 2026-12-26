@@ -123,8 +123,9 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
 /** The same for everything that people have built, and for the people. */
 export const OBJECT_PARTS: Readonly<Record<string, Part>> = {
   'none at all': { hides: 'all' },
-  // Every corner is worked out, but lies outside of the picture.
-  'corners alone': {
+  // Every corner lies outside of the picture. So this gains the price of pixels, and what is missing
+  // to 'none at all' is the price of corners.
+  'all pixels, with corners still worked out': {
     corners: [
       [
         '  gl_Position = projectionMatrix * modelViewMatrix * world;',

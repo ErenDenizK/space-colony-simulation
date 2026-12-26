@@ -64,6 +64,10 @@ bool isBurned(float packed) { return markOf(packed, ${mark('burned')}) > 0.5; }
 float crackOf(float packed) { return markOf(packed, ${mark('crack')}); }
 /** People take a building apart from the top down. This high it still stands, in meters. */
 float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - wreck)); }
+/** Soil that lay on a roof has nothing below it any more. It slides in behind the low walls, and below the floor. */
+float slidIn(float high, float left) {
+  return high < left ? high : max(left - 2.0 * (high - left), -1.0);
+}
 `;
 
 const LAMPS = /* glsl */ `
@@ -175,11 +179,18 @@ void main() {
     // There is no soil on a deck.
     at = vec3(0.0);
   } else if (finish == 1) {
-    // Wind heaps soil higher against walls that nobody clears.
+    // Wind heaps soil higher against walls that nobody clears. A roof of soil stays on its walls.
     float lee = 0.5 + 0.5 * sin(here.x * 0.45 + here.z * 0.6 + state.z * 40.0);
-    float heap = 1.0 + wear.x * (0.1 + 0.25 * lee);
+    float heap = 1.0 + wear.x * (0.1 + 0.25 * lee) * (1.0 - smoothstep(1.0, 2.5, here.y));
     at.y *= heap;
     n.y /= heap;
+    if (wear.y > 0.0 && takenApart) {
+      float left = leftOf(wear.y);
+      if (at.y > left) n = normalize(vec3(-2.0, 1.0, -2.0) * n);
+      at.y = slidIn(at.y, left);
+    } else if (wear.y > 0.0) {
+      at = slumped(at, wear.y, state.z);
+    }
   } else if (wear.y > 0.0 && !takenApart) {
     vec3 a = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 b = cross(n, a);
@@ -863,7 +874,7 @@ ${MOTION}
 ${SETTLED_MAP}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
-  float wreck = finishOf() == 1 ? 0.0 : wearOf(state.y).y;
+  float wreck = wearOf(state.y).y;
   vec3 here = position;
   vec3 n = vec3(0.0, 1.0, 0.0);
   moved(here, n);
@@ -872,7 +883,8 @@ void main() {
     // Walls end where the picture cuts them, and the roof throws no shadow on the floor any more.
     float left = leftOf(wreck);
     at = here;
-    if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
+    if (finishOf() == 1) at.y = slidIn(here.y, left);
+    else if (here.y > left) at.y = abs(normal.y) > 0.4 * length(normal.xyz) ? 0.0 : left;
   }
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
