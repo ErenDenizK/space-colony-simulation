@@ -538,6 +538,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     // stands below sees little of that, or a brown ceiling would take the place of the blue night.
     vec3 gap = p - townAt;
     vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost * mix(0.12, 1.0, high)) / (dot(gap, gap) + 250000.0);
+    // From orbit the eye gets used to a bright town, as it does with the glow in the air.
+    below /= 1.0 + uFar * dot(below, vec3(0.333)) * uExposure / GLOW_LIMIT.y;
     vec3 gained = uCloudColor * (lit + around + below) * (1.0 - kept) * cloud.kept;
     cloud.light += gained;
     sum += t * cloud.kept * (1.0 - kept);
