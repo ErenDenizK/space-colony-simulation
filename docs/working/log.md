@@ -30,6 +30,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
 - **A picture drawn by lot found a room full of snow.** No view for comparison showed that window. A test now buries every home on the worlds with the most wind, snow, and weight.
 - **A dark line was a trench, and a test for the wrong side had let it through.** The first test only asked that no ground comes in, so holding down too much was free. Whoever sets a limit also has to test what must stay.
+- **The curb around the houses got two wrong names.** It was taken for a bank and then for the rim of a trodden ring, and each repair cost a round of pictures. Drawing every layer of the map alone took two minutes and showed it at once: the ground had piled up against parts of the model that lie flat or buried.
+- **More detail from above cost 33 ms, and no count of texture reads showed it.** The likely cause was a mesh with triangles of a few pixels. Whatever grows with the picture needs a limit in pixels.
 
 ## 2026-12-25: Towns above the clouds
 
@@ -41,6 +43,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 ## 2026-12-26: The land between grain and hill
 
 - **A sketch in a minute decided the design.** Plates, ridges, and craters were drawn on an empty plain from five heights with the real shaders, before anything was wired into the page. Six rounds took one hour. One picture of the town takes four to ten minutes when the machine is shared.
+- **Silence is not success.** The script that compiles the shaders had its good lines filtered out. Under load it ran out of its time and printed nothing, which looked the same. So a ground that did not compile on any world with a sea was handed over as checked. A check now ends with a line that says it passed, and only that line counts.
 - **A dotted line is a jump.** Three times, a crack or a ledge broke up into dots. Each time, the two sides computed a different height for the same line. Both sides now use the mean of both plates.
 
 ## 2026-12-25: What stands on the ground
@@ -52,6 +55,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
+## 2026-12-26: A camera for heat
+
+- **Three strangers read it as heat, and it was still wrong.** The first heat eye painted warm things red, and everybody understood it at once. The owner saw a made-up camera. Asking whether a picture is understood does not ask whether it is true. Set it beside a real one of its kind before showing it.
+- **Shapes came from the physics, not from tricks.** Factors for angle, height, and folds had made round things look round. Solving one balance of heat for each pixel, with a cold sky above, did all of that better and took the factors away.
+- **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
+- **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
 
 ## 2026-12-26: The strip of lights at any size
 

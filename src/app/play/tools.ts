@@ -2,20 +2,24 @@
 
 import { questionsAt, readQuestion, type Question } from '../../core/colony/questions.ts';
 import type { ColonyState, Experiment, Intervention } from '../../core/colony/types.ts';
-import type { EyeKind } from '../../view/eyes/eyes.ts';
 import { statusAt } from '../../view/windows.ts';
 import type { Thing } from './things.ts';
 
+/** The eyes that have a key. Each of them has more than one look, and this is the plain one. */
+export type SightKind = 'heat' | 'stores' | 'ground';
+
 /** A way of seeing the same land. */
 export interface Sight {
-  readonly eye: EyeKind | null;
+  readonly eye: SightKind | null;
   readonly name: string;
   readonly words: string;
 }
 
 export const SIGHTS: readonly Sight[] = [
   { eye: null, name: 'Daylight', words: 'As a person would see it.' },
-  { eye: 'heat', name: 'Heat', words: 'What each wall and each window loses into the cold.' },
+  { eye: 'heat', name: 'Heat', words: 'How warm each wall, window, and person is.' },
+  { eye: 'stores', name: 'Stores', words: 'What is left of food, spare parts, and water.' },
+  { eye: 'ground', name: 'Ground', words: 'What the ground is made of.' },
 ];
 
 export type DeedName =

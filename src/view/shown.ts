@@ -422,7 +422,9 @@ export class ShownColony {
   /** Whether people have taken something apart, or begun to carry its wreck away. */
   private isTakenApart(structure: number | null): boolean {
     if (this.marks.endOf(structure, this.day)?.ending === 'taken apart') return true;
-    return structure !== null && leftOfWreck(this.state.structures[structure]!, this.day) < 1;
+    // Two futures ask each other, and one of them may never build what stands in the other.
+    const own = structure === null ? undefined : this.state.structures[structure];
+    return own !== undefined && leftOfWreck(own, this.day) < 1;
   }
 
   /** Whether people have taken the house apart that the descent ends at. */

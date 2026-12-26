@@ -77,7 +77,7 @@ const DARK_BELOW = -0.08;
 /** Texels along each side of what that lamp sees. */
 const LAMP_MAP = 1024;
 /** Ground on which nobody has ever walked. */
-const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 };
+const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0, pressing: 0 };
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
@@ -243,7 +243,7 @@ export class Town {
   private readonly shadowMap: KeptDepths;
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
-  private readonly floor: Floor;
+  readonly floor: Floor;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);

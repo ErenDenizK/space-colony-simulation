@@ -2,10 +2,9 @@
 
 import type { Question } from '../../core/colony/questions.ts';
 import { yearAsked } from '../../core/colony/questions.ts';
-import type { EyeKind } from '../../view/eyes/eyes.ts';
 import { make } from '../dom.ts';
 import type { IconName } from '../frost/icons.ts';
-import { SIGHTS, type DeedName, type DeedTool } from '../play/tools.ts';
+import { SIGHTS, type DeedName, type DeedTool, type SightKind } from '../play/tools.ts';
 import { key } from './keys.ts';
 import { actsOf, type Act } from './told.ts';
 import { hold, press, say } from './write.ts';
@@ -48,7 +47,7 @@ export class Eyes {
   private readonly keys: HTMLButtonElement[];
   private readonly explained = new Explained();
 
-  constructor(see: (eye: EyeKind | null) => void) {
+  constructor(see: (eye: SightKind | null) => void) {
     this.keys = SIGHTS.map(({ eye, name, words }) => {
       const node = key({
         name,
@@ -69,7 +68,7 @@ export class Eyes {
     );
   }
 
-  show(sight: EyeKind | null): void {
+  show(sight: SightKind | null): void {
     this.keys.forEach((node, i) => press(node, SIGHTS[i]!.eye === sight));
     this.explained.rest = SIGHTS.find(({ eye }) => eye === sight)!.words;
   }

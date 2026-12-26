@@ -6,7 +6,7 @@
 
 import { countOf } from '../../core/colony/colony.ts';
 import type { Question } from '../../core/colony/questions.ts';
-import { YOURS } from '../../core/colony/systems/interventions.ts';
+import { isYours } from '../../core/colony/events.ts';
 import type { ColonyEvent, ColonyState, Intervention } from '../../core/colony/types.ts';
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -51,10 +51,7 @@ const firstWords = ({ text }: ColonyEvent): string =>
 export function cameOf(state: ColonyState, { intervention }: Question, day: number): string {
   const { day: from, kind } = intervention;
   const since = state.log.filter((event) => event.day >= from && event.day <= day);
-  const own = since.find(
-    (event) =>
-      event.day === from && event.causes.some((one) => 'fact' in one && one.fact === YOURS),
-  );
+  const own = since.find((event) => event.day === from && isYours(event));
   if (kind === 'burn-stores') {
     const waiting = waitingSince(state, from, day);
     if (waiting > 0) return `Now ${countOf(waiting, 'machine waits', 'machines wait')} for parts.`;

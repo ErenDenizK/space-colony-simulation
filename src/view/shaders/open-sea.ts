@@ -7,7 +7,7 @@
  * the edge of the sea is left out as well.
  */
 
-import { AIR, LAY, LIGHT, WEATHER } from './air.ts';
+import { AIR, CLOUDS, LAY, LIGHT, WEATHER } from './air.ts';
 import { ICE } from './ice.ts';
 import { GUSTS, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED_VERTEX } from './settled.ts';
@@ -34,10 +34,11 @@ ${GUSTS}
 out vec3 vPosition; // on the still sea
 out float vLift;
 out float vSea;
-out vec3 vBeam; // light of the star before a shadow falls on it
-out vec3 vSky;
-out vec3 vNight;
-out vec3 vWater; // share of the waves of the open sea, gusts, openness to the sky
+// Beyond the edge of a triangle, light would fall below 0.
+centroid out vec3 vBeam; // light of the star before a shadow falls on it
+centroid out vec3 vSky;
+centroid out vec3 vNight;
+centroid out vec3 vWater; // share of the waves of the open sea, gusts, openness to the sky
 invariant gl_Position;
 void main() {
   vPosition = position;
@@ -81,15 +82,16 @@ ${SURF}
 ${ICE}
 ${SWELL}
 ${STONES}
+${CLOUDS}
 ${WATER}
 ${WASH}
 in vec3 vPosition;
 in float vLift;
 in float vSea;
-in vec3 vBeam;
-in vec3 vSky;
-in vec3 vNight;
-in vec3 vWater;
+centroid in vec3 vBeam;
+centroid in vec3 vSky;
+centroid in vec3 vNight;
+centroid in vec3 vWater;
 layout(location = 0) out vec4 outColor;
 
 void main() {

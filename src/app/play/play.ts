@@ -8,12 +8,11 @@ import { Vector3 } from 'three';
 import type { Question } from '../../core/colony/questions.ts';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Answering, Asked, Pointer } from '../../view/asking.ts';
-import type { EyeKind } from '../../view/eyes/eyes.ts';
 import type { Visit } from '../visit.ts';
 import { cameOf } from './came-of.ts';
 import { commandsAt, recipientOf, type Command } from './commands.ts';
 import { Eye } from './eye.ts';
-import { DEED_TOOLS, deedOf, type DeedName, type DeedTool } from './tools.ts';
+import { DEED_TOOLS, deedOf, type DeedName, type DeedTool, type SightKind } from './tools.ts';
 import { cardOf, isSame, thingOf, type Card, type Thing } from './things.ts';
 
 /** A place on the screen, in pixels. */
@@ -60,7 +59,7 @@ export class Play {
   /** What was done last, and to what. */
   private last: { question: Question; thing: Thing | null; did: string } | null = null;
   tool: DeedName | null = null;
-  sight: EyeKind | null = null;
+  sight: SightKind | null = null;
   /** Whether the years stand still only because somebody looks at a thing. */
   private holds = false;
   /** Where the chosen thing stands in the world: its foot, and its height. */
@@ -270,7 +269,7 @@ export class Play {
     return { question, text: `${did} ${cameOf(run.state, question, day)}`.trim() };
   }
 
-  see(eye: EyeKind | null): void {
+  see(eye: SightKind | null): void {
     this.sight = eye;
     this.visit.view.setEye(eye);
     this.visit.redraw();

@@ -2,6 +2,7 @@
 
 import { chanceWithin } from '../../random.ts';
 import { clamp, exp, log, smoothstep } from '../../math.ts';
+import type { PlanetParameters } from '../../planet/parameters.ts';
 import { lightOnPanels, type PlanetFacts } from '../../planet/physics.ts';
 import {
   HOURS_OUTSIDE,
@@ -15,10 +16,10 @@ import { seasonOn } from '../../planet/seasons.ts';
 import {
   countOf,
   currentHome,
-  isDue,
   isSpared,
   living,
   luck,
+  ordered,
   record,
   recordDeaths,
   structureName,
@@ -26,6 +27,7 @@ import {
   eventsOf,
 } from '../colony.ts';
 import { stormWind, waveMeters } from '../afloat.ts';
+import { YOURS } from '../events.ts';
 import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
@@ -126,6 +128,22 @@ function gustForce(facts: PlanetFacts): number {
   return clamp((0.5 * facts.site.airDensity * speed * speed) / 1_000, 0, 2);
 }
 
+/**
+ * What a visitor sends is as strong as one in forty of its kind, so that something may come of it
+ * (invented). 1 is an ordinary storm, flare, or quake.
+ */
+const YOUR_STORM = 2.4;
+const YOUR_FLARE = 8;
+const YOUR_QUAKE = 4;
+
+const isLit = ({ star, site }: PlanetFacts): boolean => star !== null && site.panelLight > 2;
+
+/** Without light to lose and without wind to fear, a storm is only weather. */
+export function stormsMatter(facts: PlanetFacts, strength = YOUR_STORM): boolean {
+  if (facts.site.kind === 'floating' || isLit(facts)) return true;
+  return strength * gustForce(facts) > 0.1;
+}
+
 function runStorms(context: ColonyContext): void {
   const { state, facts } = context;
   const { environment } = state;
@@ -140,30 +158,28 @@ function runStorms(context: ColonyContext): void {
   }
   if (environment.storm) return;
 
-  const ordered = context.experiment.interventions.some(
-    (item) => item.kind === 'start-storm' && isDue(context, item.day),
-  );
+  const yours = ordered(context, 'start-storm') !== undefined;
   const random = luck(context, 'storm');
   const rate = facts.stormsPerYear * environment.dustFactor;
   const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context);
-  if (!ordered && !comes) return;
+  if (!yours && !comes) return;
 
   // Most storms are small. A rare one hides the sky for a season.
-  const strength = clamp(exp(random.normal(-0.15, 0.5)), 0.4, 2.8);
+  const drawn = clamp(exp(random.normal(-0.15, 0.5)), 0.4, 2.8);
+  const strength = yours ? YOUR_STORM : drawn;
   const floating = facts.site.kind === 'floating';
   const atSea = facts.site.kind === 'sea';
   // Dust stays in the air for a season. Wind over a sea blows itself out.
   const longest = floating ? 40 : atSea ? 30 : 160;
-  const days = random.logBetween(10, longest);
+  const days = yours ? longest : random.logBetween(10, longest);
   const depth = facts.stormOpticalDepth * strength;
   const force = floating ? 0 : strength * gustForce(facts);
-  // Without light to lose and without wind to fear, a storm is only weather.
-  const lit = facts.star !== null && facts.site.panelLight > 2;
-  const matters = floating || lit || force > 0.1;
+  const lit = isLit(facts);
+  const matters = stormsMatter(facts, strength);
   const heavy = matters && (strength > 1.4 || days > 110);
   const waves = atSea ? describeWaves(context, strength) : null;
   const event = record(state, {
-    kind: ordered ? 'intervention' : 'storm',
+    kind: 'storm',
     weight: waves ? waves.weight : heavy ? 2 : matters && days > 30 ? 1 : 0,
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
@@ -180,9 +196,7 @@ function runStorms(context: ColonyContext): void {
             : 'A storm rises.',
     causes: [
       {
-        fact: ordered
-          ? 'You started this storm.'
-          : `Storms come about ${describeRate(facts.stormsPerYear)} here.`,
+        fact: yours ? YOURS : `Storms come about ${describeRate(facts.stormsPerYear)} here.`,
       },
     ],
   });
@@ -237,24 +251,49 @@ export function describeRate(perYear: number): string {
   return `once in ${Math.max(2, Math.round(1 / Math.max(perYear, 1e-3)))} years`;
 }
 
+/** What a flare does here: the dose inside and outside in millisieverts, and to cables. */
+function flareHere(
+  facts: PlanetFacts,
+  { orbitAu, magneticField }: PlanetParameters,
+  strength: number,
+): { indoors: number; outside: number; surge: number } {
+  const column = (facts.site.pressureBar * 100_000) / facts.gravity / 10;
+  const magnetic = clamp(magneticField, 0, 1);
+  const reach = strength * (facts.star?.flareReach ?? 0);
+  const { cutoffGigavolts, kind } = facts.site;
+  return {
+    indoors: flareDose(reach, column + shelterGrams(coverAt(kind)), cutoffGigavolts),
+    // Whoever is outside sees the warning, and runs. How far they get is a matter of distance.
+    outside: flareDose(reach, column, cutoffGigavolts) * caughtShare(orbitAu),
+    // Air stops the particles, but the shaken magnetic field still drives currents through cables.
+    surge: reach * (0.2 + 0.8 * exp(-column / 200)) * (1 - 0.5 * magnetic),
+  };
+}
+
+/** Whether anybody would notice a great flare of this star. */
+export function flaresMatter(
+  facts: PlanetFacts,
+  parameters: PlanetParameters,
+  strength = YOUR_FLARE,
+): boolean {
+  if (!facts.star) return false;
+  const { outside, surge } = flareHere(facts, parameters, strength);
+  return outside >= 8 || surge >= 1.5;
+}
+
 function runFlares(context: ColonyContext): void {
   const { state, facts } = context;
   if (!facts.star) return;
+  const { parameters } = context.experiment.planet;
+  const yours = ordered(context, 'start-flare') !== undefined;
   const random = luck(context, 'flare');
-  if (isSpared(context) || !random.chance(chanceWithin(facts.star.strongFlaresPerYear, STEP_DAYS)))
-    return;
-  const strength = exp(random.normal(0, 1.1));
-  const column = (facts.site.pressureBar * 100_000) / facts.gravity / 10;
-  const magnetic = clamp(context.experiment.planet.parameters.magneticField, 0, 1);
-  const reach = strength * facts.star.flareReach;
-  const { cutoffGigavolts, kind } = facts.site;
-  const { orbitAu } = context.experiment.planet.parameters;
-  const indoors = flareDose(reach, column + shelterGrams(coverAt(kind)), cutoffGigavolts);
-  // Whoever is outside sees the warning, and runs. How far they get is a matter of distance.
-  const outside = flareDose(reach, column, cutoffGigavolts) * caughtShare(orbitAu);
-  // Air stops the particles, but the shaken magnetic field still drives currents through cables.
-  const surge = reach * (0.2 + 0.8 * exp(-column / 200)) * (1 - 0.5 * magnetic);
-  if (outside < 8 && surge < 1.5) return;
+  const comes =
+    random.chance(chanceWithin(facts.star.strongFlaresPerYear, STEP_DAYS)) && !isSpared(context);
+  if (!yours && !comes) return;
+  const drawn = exp(random.normal(0, 1.1));
+  const strength = yours ? YOUR_FLARE : drawn;
+  if (!flaresMatter(facts, parameters, strength)) return;
+  const { indoors, outside, surge } = flareHere(facts, parameters, strength);
   const burnedOut = state.structures.filter(
     (structure) =>
       structure.status === 'working' &&
@@ -295,7 +334,9 @@ function runFlares(context: ColonyContext): void {
                 : 'The star flares. Lights dim, and machines behave strangely.',
     causes: [
       {
-        fact: `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
+        fact: yours
+          ? YOURS
+          : `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
       },
     ],
   });
@@ -343,9 +384,12 @@ function runQuakes(context: ColonyContext): void {
   const { state, facts } = context;
   // In the air and on a deep sea, nobody feels the ground shake.
   if (facts.site.kind !== 'ground') return;
+  const yours = ordered(context, 'shake-ground') !== undefined;
   const random = luck(context, 'quake');
-  if (isSpared(context) || !random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS))) return;
-  const strength = exp(random.normal(-0.6, 0.9));
+  const comes = random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS)) && !isSpared(context);
+  if (!yours && !comes) return;
+  const drawn = exp(random.normal(-0.6, 0.9));
+  const strength = yours ? YOUR_QUAKE : drawn;
   if (strength < 0.7) return;
   const cracked = state.structures.filter((structure) => {
     if (structure.status !== 'working') return false;
@@ -359,12 +403,14 @@ function runQuakes(context: ColonyContext): void {
     text: `${strength > 2 ? 'A violent quake shakes the settlement' : 'The ground shakes'}${
       cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
     }${cracked.length === 1 ? 's' : ''}.`,
-    causes: [
-      ...kneading(facts),
-      {
-        fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.39)}.`,
-      },
-    ],
+    causes: yours
+      ? [{ fact: YOURS }]
+      : [
+          ...kneading(facts),
+          {
+            fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.39)}.`,
+          },
+        ],
   });
   for (const structure of cracked) {
     const text = `The quake cracks ${structureName(structure)}.`;
@@ -372,18 +418,27 @@ function runQuakes(context: ColonyContext): void {
   }
 }
 
+/** Whether small stones from the sky reach the ground at all, once in 100,000 years at least. */
+export const stonesFall = ({ impactsPerYear }: PlanetFacts): boolean => impactsPerYear > 1e-5;
+
 function runImpacts(context: ColonyContext): void {
   const { state, facts } = context;
+  const yours = ordered(context, 'strike');
   const random = luck(context, 'impact');
-  if (isSpared(context) || !random.chance(chanceWithin(facts.impactsPerYear, STEP_DAYS))) return;
+  const comes = random.chance(chanceWithin(facts.impactsPerYear, STEP_DAYS)) && !isSpared(context);
+  if (!yours && !comes) return;
   const targets = state.structures.filter((structure) => structure.status === 'working');
   if (targets.length === 0) return;
-  const target = random.pick(targets);
+  const target = yours ? state.structures[yours.structure] : random.pick(targets);
+  if (!target || target.status === 'ruined' || !stonesFall(facts)) return;
   const event = ruinStructure(
     context,
     target,
     'struck',
-    [{ fact: 'The air is too thin to burn up small meteoroids.' }],
+    [
+      ...(yours ? [{ fact: YOURS }] : []),
+      { fact: 'The air is too thin to burn up small meteoroids.' },
+    ],
     `A meteorite destroys ${structureName(target)}.`,
     'impact',
     2,

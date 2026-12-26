@@ -40,12 +40,6 @@ const LIGHTS: Readonly<Record<string, Part>> = {
       ['float lampReach(vec3 p, vec3 n) {', 'return 0.0;'],
     ],
   },
-  'without the shade of clouds': {
-    pixels: [
-      ['vec2 cloudField(vec3 onSphere) {', 'return vec2(0.0);'],
-      ['float veilAt(vec3 onSphere) {', 'return 0.0;'],
-    ],
-  },
 };
 
 /** Each of these ends a function before it does its work, with a result that changes little. */
@@ -55,12 +49,7 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
   },
   ...LIGHTS,
   'without craters': {
-    pixels: [
-      [
-        '  Craters all = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);',
-        'return all;',
-      ],
-    ],
+    pixels: [['  Craters all = NO_CRATERS;', 'return all;']],
   },
   'without rock and stones': {
     pixels: [
