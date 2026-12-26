@@ -14,7 +14,7 @@ export const PALETTE = {
   ICE: [0.31, 0.52, 0.6],
   /** Snow, and ice on a sea. */
   RIME: [0.6, 0.76, 0.82],
-  AIR_ICE: [0.86, 0.77, 0.6],
+  AIR_ICE: [0.86, 0.745, 0.565],
   /** Bare rock. */
   WINE: [0.138, 0.032, 0.048],
   LOOSE_ON_ROCK: [0.225, 0.183, 0.147],
@@ -264,7 +264,7 @@ void main() {
   sun *= raised;
   vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.18, 0.187, 0.2) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
   float side = max(dot(n, moon), 0.0);
-  vec3 byNight = vec3(0.74, 0.9, 1.12) * (0.07 * sky + 0.34 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+  vec3 byNight = vec3(0.96, 0.99, 1.04) * (0.14 * sky + 0.78 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   vec3 light = mix(byNight, byDay, dayTime);
   color *= light;
   if (shine > 0.0) {
@@ -319,17 +319,20 @@ void main() {
 
   // Lamps are warm, stand before the sky, and have no thick air before them. Twilight is only warm.
   // Under an orange sky everything is warm, so what counts is how much warmer it is than its surroundings.
-  float around = 1.0;
+  // Empty space says nothing, or the whole edge of a red world would be a lamp.
+  float around = 9.0;
   float ratio = float(textureSize(uImage, 0).y) / float(textureSize(uImage, 0).x);
   for (int i = 0; i < 12; i++) {
     float angle = float(i) * 2.4;
-    vec3 there = texture(uImage, vUv + vec2(cos(angle) * ratio, sin(angle)) * (0.03 + 0.012 * float(i))).rgb;
+    vec2 at = vUv + vec2(cos(angle) * ratio, sin(angle)) * (0.03 + 0.012 * float(i));
+    if (texture(uDepth, at).r >= 1.0) continue;
+    vec3 there = texture(uImage, at).rgb;
     around = min(around, max(there.r - there.b, 0.0));
   }
-  float warmth = seen.r - seen.b - 1.3 * around;
+  float warmth = seen.r - seen.b - (around > 1.0 ? 0.0 : 1.3 * around);
   float solid = 1.0 - step(1.0, texture(uDepth, vUv).r);
   float lamp = smoothstep(0.06, 0.28, warmth) * smoothstep(0.2, 0.55, light) * solid * smoothstep(0.12, 0.5, kept);
-  lamp *= mix(0.7, 1.0, night);
+  lamp *= night;
 
   // What is not ground keeps its light and its shape and gives its color away.
   vec3 gray = vec3(light) * mix(vec3(1.0), vec3(0.96, 0.99, 1.05), night);
