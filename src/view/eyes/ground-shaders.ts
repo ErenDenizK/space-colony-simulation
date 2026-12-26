@@ -263,9 +263,9 @@ void main() {
 
     // Around a town, a pixel is smaller than what is known of the land. Drawn as strongly there, chance would
     // drown out houses and ways. From orbit it would look like fur, and basins and craters carry the picture.
-    float calm = mix(0.4, 1.1, smoothstep(0.5, 7.0, foot)) * mix(1.0, 0.4, smoothstep(35.0, 100.0, foot));
+    float calm = mix(0.4, 1.1, smoothstep(0.5, 7.0, foot)) * mix(1.0, 0.34, smoothstep(35.0, 100.0, foot));
     // Borders stay ragged down to the pixel, also where the relief is calm.
-    float torn = mix(0.62, 1.0, smoothstep(3.0, 14.0, foot)) * mix(1.0, 0.75, smoothstep(35.0, 100.0, foot));
+    float torn = mix(0.62, 1.0, smoothstep(3.0, 14.0, foot)) * mix(1.0, 0.5, smoothstep(35.0, 100.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
@@ -321,7 +321,8 @@ void main() {
     snowed = smoothstep(0.35, 0.65, snowed + 0.9 * broad.x + 0.5 * fine.x - 0.2) * smoothstep(0.0, 0.2, snowed);
     vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.9 * snowed) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
-    vec3 liquid = uLiquid.rgb * mix(0.8, 2.6, pow(smoothstep(-30.0, 0.0, sea), 2.0) * uLiquid.a) * (1.0 + 0.5 * broad.y);
+    float shallow = smoothstep(-22.0, 0.0, sea);
+    vec3 liquid = uLiquid.rgb * mix(vec3(0.75), vec3(2.6, 2.9, 2.3), pow(shallow, 3.0) * uLiquid.a) * (1.0 + 0.7 * broad.y);
     color = mix(color, mix(liquid, sheet, frozen), wet);
     dug = 1.0 - wet;
     n = normalize(mix(n, up, wet));
