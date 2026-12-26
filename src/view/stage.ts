@@ -63,6 +63,7 @@ import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { feelUniforms } from './floor.ts';
+import { middleUniforms } from './middle.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
@@ -682,6 +683,8 @@ export class Stage {
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
+      uMiddle: value(new Vector4()),
+      uMiddleSize: value(new Vector4()),
       uWind: value(new Vector2()),
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
@@ -1036,6 +1039,9 @@ export class Stage {
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
+    const [middle, middleSize] = middleUniforms(footing, look.surfaceBar);
+    set('uMiddle', middle);
+    set('uMiddleSize', middleSize);
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
