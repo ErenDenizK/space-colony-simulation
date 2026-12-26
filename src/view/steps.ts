@@ -18,7 +18,7 @@ import {
   type Side,
   type Triple,
 } from '../../objects/src/body/skeleton.ts';
-import type { Tread } from '../../objects/src/body/walk.ts';
+import { trunkBetween, type Tread } from '../../objects/src/body/walk.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 
 const SIDES = ['L', 'R'] as const;
@@ -71,25 +71,9 @@ function rolled(pitch: number): { ahead: number; up: number } {
   return { ahead: over - (SIZE.ankle * s + over * c), up: SIZE.ankle * c - over * s };
 }
 
-const mixed = (a: Triple, b: Triple, t: number): Triple => [
-  lerp(a[0], b[0], t),
-  lerp(a[1], b[1], t),
-  lerp(a[2], b[2], t),
-];
-const mixedArm = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
-  wrist: mixed(a.wrist, b.wrist, t),
-  pole: mixed(a.pole, b.pole, t),
-  fingers: mixed(a.fingers, b.fingers, t),
-  back: mixed(a.back, b.back, t),
-});
-/** Everything but the legs. */
+/** The trunk and the arms between two poses, on the legs of the first one. */
 const mixedTrunk = (a: Pose, b: Pose, t: number): Pose => ({
-  pelvis: mixed(a.pelvis, b.pelvis, t),
-  pelvisTurn: mixed(a.pelvisTurn, b.pelvisTurn, t),
-  chestTurn: mixed(a.chestTurn, b.chestTurn, t),
-  headTurn: mixed(a.headTurn, b.headTurn, t),
-  breath: lerp(a.breath, b.breath, t),
-  arms: { L: mixedArm(a.arms.L, b.arms.L, t), R: mixedArm(a.arms.R, b.arms.R, t) },
+  ...trunkBetween(a, b, t),
   legs: a.legs,
 });
 

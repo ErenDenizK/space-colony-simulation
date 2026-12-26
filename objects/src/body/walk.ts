@@ -242,18 +242,8 @@ export function waitOf(self: BodySelf, world: BodyWorld, rests = false, seconds 
   };
 }
 
-/** A pose between two others whose feet stand in the same place. */
-function mingled(a: Pose, b: Pose, t: number): Pose {
-  const leg = (side: Side): LegPose => {
-    const [from, to] = [a.legs[side], b.legs[side]];
-    return {
-      ankle: mixed(from.ankle, to.ankle, t),
-      pole: mixed(from.pole, to.pole, t),
-      yaw: lerp(from.yaw, to.yaw, t),
-      pitch: lerp(from.pitch, to.pitch, t),
-      toe: lerp(from.toe ?? 0, to.toe ?? 0, t),
-    };
-  };
+/** Everything but the legs, between two poses. */
+export function trunkBetween(a: Pose, b: Pose, t: number): Omit<Pose, 'legs'> {
   return {
     pelvis: mixed(a.pelvis, b.pelvis, t),
     pelvisTurn: mixed(a.pelvisTurn, b.pelvisTurn, t),
@@ -269,8 +259,22 @@ function mingled(a: Pose, b: Pose, t: number): Pose {
     },
     ...(a.ribbon && b.ribbon && { ribbon: a.ribbon.map((one, i) => mixed(one, b.ribbon![i]!, t)) }),
     arms: { L: between(a.arms.L, t, b.arms.L), R: between(a.arms.R, t, b.arms.R) },
-    legs: { L: leg('L'), R: leg('R') },
   };
+}
+
+/** A pose between two others whose feet stand in the same place. */
+function mingled(a: Pose, b: Pose, t: number): Pose {
+  const leg = (side: Side): LegPose => {
+    const [from, to] = [a.legs[side], b.legs[side]];
+    return {
+      ankle: mixed(from.ankle, to.ankle, t),
+      pole: mixed(from.pole, to.pole, t),
+      yaw: lerp(from.yaw, to.yaw, t),
+      pitch: lerp(from.pitch, to.pitch, t),
+      toe: lerp(from.toe ?? 0, to.toe ?? 0, t),
+    };
+  };
+  return { ...trunkBetween(a, b, t), legs: { L: leg('L'), R: leg('R') } };
 }
 
 function shifted(pose: Pose, dx: number, dz: number): Pose {
