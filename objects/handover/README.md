@@ -1,7 +1,7 @@
 # What the page needs from this branch
 
 `page.patch` holds every change outside `objects/` that belongs to the state of 2026-12-26. It was made on
-`30907bc` of `claude/clever-keller-fah63r` with this branch merged in. Merge first, then run
+`c1d9211` of `claude/clever-keller-fah63r` with this branch merged in. Merge first, then run
 `git apply --3way objects/handover/page.patch` from the root. Without it, the page does not compile, because
 `describeHome().door` is a `HomeDoorway` now and no longer a point.
 
