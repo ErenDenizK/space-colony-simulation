@@ -4,12 +4,7 @@
  */
 
 import { countOf, spokenDays, structureName, typeOf } from '../../core/colony/colony.ts';
-import {
-  DAYS_PER_YEAR,
-  type ColonyState,
-  type Person,
-  type Structure,
-} from '../../core/colony/types.ts';
+import { type ColonyState, type Person, type Structure } from '../../core/colony/types.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
 import type { Asked } from '../../view/asking.ts';
 import { statusAt } from '../../view/windows.ts';
@@ -59,7 +54,6 @@ export function isSame(a: Thing | null, b: Thing | null): boolean {
   return a.kind === 'sky' || a.person === (b as typeof a).person;
 }
 
-const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 // ---------------------------------------------------------------------------
@@ -88,7 +82,8 @@ function stateOfStructure(state: ColonyState, structure: Structure, day: number)
 function stateOfPerson(person: Person, day: number): string {
   if (isHere(person, day)) return ageAndTrade(person, day);
   const { kind, day: gone } = person.end!;
-  return `${kind === 'left' ? 'Went home' : 'Died'} at ${ageOn(person, gone)}`;
+  const age = ageOn(person, gone);
+  return kind === 'left' ? `Went home at ${age}` : `Lived ${countOf(age, 'year')}`;
 }
 
 /** The name of a thing and its verdict, or null while it is not there. Quick enough for a mouse. */
@@ -173,17 +168,12 @@ function aboutErrand(state: ColonyState, person: Person, asked: Asked, day: numb
   return capital(said.join(', ').trim());
 }
 
-/** How somebody died, and who still knew them. */
+/** How somebody died, and who still knows them. The line of their past says in which year. */
 function aboutGone(state: ColonyState, person: Person, day: number): string {
-  const { kind, cause, day: gone } = person.end!;
-  const fate =
-    kind === 'left'
-      ? `By ship in year ${yearOf(gone)}.`
-      : `${capital(HOW_ONE_DIES[cause!])}, in year ${yearOf(gone)}.`;
-  const memory = knownLine(state, person, day).replace(
-    /^[^.]*\b(?:died|went home) in [^.]*\. ?/,
-    '',
-  );
+  const { kind, cause } = person.end!;
+  const fate = kind === 'left' ? '' : `Died ${HOW_ONE_DIES[cause!]}.`;
+  // While it is news, the memory begins with the end that stands here already.
+  const memory = knownLine(state, person, day).replace(/^\S+ (died|went home) in [^.]*\. ?/, '');
   return `${fate} ${memory}`.trim();
 }
 

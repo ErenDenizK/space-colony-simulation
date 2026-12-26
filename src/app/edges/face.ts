@@ -95,7 +95,8 @@ export class Edges extends PlayFace {
     const { play } = this;
     this.room = new Room(visit.view.calm);
     const marks = new Marks();
-    this.beside = new Beside(this.room, visit, play, marks);
+    this.tip = new Tip(this.room);
+    this.beside = new Beside(this.room, visit, play, marks, this.tip);
     this.readings = new Readings(this.room, () => {
       this.world.close();
       this.writeReadings();
@@ -111,7 +112,6 @@ export class Edges extends PlayFace {
     this.dock = new Dock(this.room, visit, play);
     this.time = new Years(this.room, visit);
     this.distance = new Distance(this.room, visit, play);
-    this.tip = new Tip(this.room);
     this.pointing = new Pointing(visit, play, marks, this.tip);
     addEventListener('resize', () => this.settle());
     // Whoever reaches into the land is done with the small panes of the keys.

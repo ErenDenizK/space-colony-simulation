@@ -5,8 +5,9 @@
  */
 
 import { make } from '../dom.ts';
-import type { Pane, Place } from '../frost/pane.ts';
+import type { Origin, Pane, Place } from '../frost/pane.ts';
 import type { Box } from './outline.ts';
+import { originOf } from './parts.ts';
 import { EDGE, INSET, type Room } from './room.ts';
 
 /** Milliseconds that somebody rests on a key before its name comes, and before it goes. */
@@ -97,6 +98,17 @@ export class Tip {
       if (this.said?.of === next.of) this.said = next;
       if (this.pane.isOpen && this.said === next) this.pane.follow(place);
     }
+  }
+
+  /** Where the name of a thing stands now. The card about the thing grows out of it. */
+  handOver(): Origin | null {
+    const { pane, said } = this;
+    if (!pane.isOpen || !said?.isInLand) return null;
+    const origin = originOf(pane.node);
+    this.wanted = null;
+    this.said = null;
+    pane.vanish();
+    return origin;
   }
 
   private want(next: Named | null): void {

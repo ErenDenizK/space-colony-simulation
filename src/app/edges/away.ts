@@ -11,7 +11,6 @@ import { BAR, EDGE, GAP, INSET } from './room.ts';
 export class Away {
   readonly node: HTMLButtonElement;
   private readonly arrow = icon('onward', 14);
-  private turned = '';
 
   constructor(title: string, goThere: () => void) {
     this.node = key({
@@ -24,14 +23,10 @@ export class Away {
   }
 
   /** Points along a direction on the screen. Returns where at the edge of the window it stands. */
-  point({ x, y }: { x: number; y: number }): Place {
+  point({ x, y }: { readonly x: number; readonly y: number }): Place {
     const { node, arrow } = this;
-    const turned = `${Math.round((Math.atan2(y, x) * 180) / Math.PI)}deg`;
-    if (turned !== this.turned) {
-      this.turned = turned;
-      arrow.style.rotate = turned;
-      node.classList.toggle('to-the-right', x > 0);
-    }
+    arrow.style.rotate = `${Math.round((Math.atan2(y, x) * 180) / Math.PI)}deg`;
+    node.classList.toggle('to-the-right', x > 0);
     // The distance of the eye stands at the right edge, so the arrow stays beside it.
     const [left, right] = [EDGE, innerWidth - EDGE - BAR - GAP];
     const [top, bottom] = [INSET, innerHeight - INSET];

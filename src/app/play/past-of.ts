@@ -1,7 +1,7 @@
 /**
  * The small past of one thing: when it began, what it gained, and when it was broken or lost
  * something. A machine is built, breaks, and is mended. A person arrives, has children, and buries
- * somebody. The sky has its storms and its ships. All of them fit on the same small line.
+ * somebody. The sky has its storms. All of them fit on the same small line.
  */
 
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../../core/colony/types.ts';
@@ -133,19 +133,12 @@ function pastOfSky(state: ColonyState, day: number): ThingPast {
       until: Math.min(endDay, day),
       words: `A storm of ${spokenDays(endDay - startDay)} ${inYear(startDay)}`,
     }));
-  const ships = state.log
-    .filter((event) => event.kind === 'ship-arrived' && event.day > from && event.day <= day)
-    .map((event): PastMark => ({
-      day: event.day,
-      kind: 'gain',
-      words: `A ship landed ${inYear(event.day)}`,
-    }));
   return {
     from,
     until: day,
     isOver: false,
     start: from === 0 ? 'The landing' : `The last ${SKY_YEARS} years`,
-    marks: [...storms, ...ships],
+    marks: storms,
   };
 }
 

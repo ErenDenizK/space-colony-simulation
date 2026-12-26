@@ -4,7 +4,7 @@
  */
 
 import { make } from '../dom.ts';
-import type { Near } from '../play/close-by.ts';
+import { inGroups, type Near } from '../play/close-by.ts';
 import type { Command } from '../play/commands.ts';
 import type { Play } from '../play/play.ts';
 import { isSame, nameOf, type Card } from '../play/things.ts';
@@ -27,12 +27,15 @@ export class CardPage {
   private readonly near = make('div', { class: 'near' });
   private readonly deeds = make('div', { class: 'deeds' });
   private readonly back: HTMLButtonElement;
+  /** Whether the thing has not been in the picture since somebody came to it. */
+  private isUnseen: boolean;
   private written = '';
   private hasAll = false;
 
-  constructor(visit: Visit, play: Play) {
+  constructor(visit: Visit, play: Play, isUnseen: boolean) {
     this.visit = visit;
     this.play = play;
+    this.isUnseen = isUnseen;
     this.line = new ThingLine((day) => visit.jumpTo(day));
     this.back = key({ class: 'small', sign: 'back', name: 'Back', act: () => play.goBack() });
     show(this.back, play.before !== null);
@@ -62,6 +65,13 @@ export class CardPage {
     this.node.classList.toggle('has-back', play.before !== null);
   }
 
+  /** The thing has come into the picture, so nobody has to go there any more. */
+  hasSeen(): void {
+    if (!this.isUnseen) return;
+    this.isUnseen = false;
+    this.play.refresh();
+  }
+
   write(card: Card): void {
     const { play, visit } = this;
     const { done, doing, commands, thing } = play;
@@ -82,6 +92,7 @@ export class CardPage {
       visit.followed?.life.person,
       visit.running,
       isWith,
+      this.isUnseen,
     ]);
     if (written === this.written) return;
     this.written = written;
@@ -94,28 +105,30 @@ export class CardPage {
   // Whoever belongs to it
 
   private writeNear(near: readonly Near[]): void {
-    const { play } = this;
     const hidden = this.hasAll || near.length <= MOST_NAMES + 1 ? 0 : near.length - MOST_NAMES;
-    const nodes = near.slice(0, near.length - hidden).map((one) => this.nameOf(one));
-    if (hidden > 0)
-      nodes.push(
-        make('button', {
-          class: 'name more',
-          text: `${hidden} more`,
-          attributes: { type: 'button' },
-          on: {
-            click: () => {
-              this.hasAll = true;
-              play.refresh();
-            },
-          },
-        }),
-      );
-    this.near.replaceChildren(...nodes);
+    const nodes = inGroups(near.slice(0, near.length - hidden)).flatMap(({ word, members }) => [
+      word && make('span', { class: 'kin', text: word }),
+      ...members.map((one) => this.nameOf(one)),
+    ]);
+    const more = make('button', {
+      class: 'name',
+      text: `${hidden} more`,
+      attributes: { type: 'button' },
+      on: {
+        click: () => {
+          this.hasAll = true;
+          this.play.refresh();
+        },
+      },
+    });
+    this.near.replaceChildren(
+      ...nodes.filter((node) => node !== ''),
+      ...(hidden > 0 ? [more] : []),
+    );
     show(this.near, near.length > 0);
   }
 
-  private nameOf({ thing, word, name, note, isGone, hint }: Near): HTMLElement {
+  private nameOf({ thing, name, note, isGone, hint }: Near): HTMLElement {
     return make(
       'button',
       {
@@ -123,7 +136,6 @@ export class CardPage {
         attributes: { type: 'button', 'data-tip': hint },
         on: { click: () => this.play.goOn(thing) },
       },
-      word && `${word} `,
       make('b', { text: name }),
       note && ` ${note}`,
     );
@@ -137,7 +149,10 @@ export class CardPage {
     if (play.done) return this.waysBack();
     const { thing } = play;
     if (thing?.kind === 'person') return this.waysToGoAlong(thing.person, isWith);
-    return play.commands.map((command) => this.commandKey(command));
+    const commands = play.commands.map((command) => this.commandKey(command));
+    if (!this.isUnseen || !play.wayTo()) return commands;
+    const goThere = key({ words: 'Go there', act: () => play.goThere() });
+    return [goThere, ...commands];
   }
 
   private commandKey(command: Command): HTMLElement {

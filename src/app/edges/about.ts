@@ -16,6 +16,7 @@ import type { Marks } from './marks.ts';
 import { Outline, isInWindow, type Box } from './outline.ts';
 import { mark } from './parts.ts';
 import { EDGE, INSET, type Room } from './room.ts';
+import type { Tip } from './tip.ts';
 
 /** Distance between the pane and the corners around the thing, in pixels. */
 const AWAY = 15;
@@ -31,6 +32,7 @@ export class Beside {
   private readonly play: Play;
   private readonly outline: Outline;
   private readonly marks: Marks;
+  private readonly tip: Tip;
   private page: CardPage | null = null;
   /** Stands in place of the page while the thing is not in the picture. */
   private away: Away | null = null;
@@ -40,11 +42,14 @@ export class Beside {
   /** Size of the words when the pane was put beside the thing. */
   private height = 0;
   private hadDone = false;
+  /** Whether somebody came to a thing that has not been in the picture since. */
+  private isUnseen = false;
 
-  constructor(room: Room, visit: Visit, play: Play, marks: Marks) {
+  constructor(room: Room, visit: Visit, play: Play, marks: Marks, tip: Tip) {
     this.visit = visit;
     this.play = play;
     this.marks = marks;
+    this.tip = tip;
     this.outline = new Outline(visit);
     this.pane = room.pane('beside');
     mark(this.pane.node, 'role', 'group');
@@ -64,14 +69,19 @@ export class Beside {
       return;
     }
     if (thing !== this.thing) {
-      this.page = new CardPage(visit, play);
-      this.page.write(card);
       this.away = null;
       this.thing = thing;
+      const box = this.boxNow();
+      this.page = new CardPage(visit, play, box === null);
+      this.page.write(card);
       pane.fill(this.page.node);
-      this.box = this.boxNow() ?? this.box ?? somewhere();
-      this.side = this.sideFor(this.box, null);
-      pane.open(middleOf(this.box), this.placeAt(this.box, this.side));
+      // From a card to a thing that is not in the picture, the card stays where it is.
+      this.isUnseen = box === null;
+      const isHere = pane.isOpen && !box;
+      this.box = box ?? this.box ?? somewhere();
+      this.side = this.sideFor(this.box, isHere ? this.side : null);
+      const origin = this.tip.handOver() ?? middleOf(this.box);
+      pane.open(origin, this.placeAt(this.box, this.side));
     } else this.page!.write(card);
     if (done && !this.hadDone) this.marks.answer();
     this.hadDone = done !== null;
@@ -92,7 +102,11 @@ export class Beside {
     marks.advance(seconds);
     advanceHeld(seconds);
     if (!thing) return;
-    if (box) this.stayBeside(box);
+    if (box) {
+      this.isUnseen = false;
+      this.page!.hasSeen();
+      this.stayBeside(box);
+    } else if (this.isUnseen) this.stayBeside(this.box!);
     else this.pointBack();
   }
 

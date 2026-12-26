@@ -14,7 +14,7 @@ import type { Thing } from './things.ts';
 /** Something that belongs to a thing, and that a touch leads to. */
 export interface Near {
   readonly thing: Thing;
-  /** What it is to the thing, in one word before its name, such as "daughter". */
+  /** What it is to the thing, in one word, such as "daughter". Empty where that is plain. */
   readonly word: string;
   readonly name: string;
   /** What stands after the name, such as an age. */
@@ -111,4 +111,29 @@ export function closeTo(state: ColonyState, person: Person, day: number): Near[]
       };
     }),
   ];
+}
+
+/** Words that share another one as soon as there are several of them. */
+const TOGETHER: Readonly<Record<string, string>> = {
+  son: 'children',
+  daughter: 'children',
+  mother: 'parents',
+  father: 'parents',
+  brother: 'siblings',
+  sister: 'siblings',
+};
+
+/** Those who are the same to somebody stand together, so that the word is said only once. */
+export function inGroups(near: readonly Near[]): { word: string; members: Near[] }[] {
+  const groups = new Map<string, Near[]>();
+  for (const one of near) {
+    const kind = TOGETHER[one.word] ?? one.word;
+    groups.set(kind, [...(groups.get(kind) ?? []), one]);
+  }
+  return [...groups].map(([kind, members]) => {
+    const [{ word }] = members as [Near];
+    if (members.length === 1 || word === '') return { word, members };
+    const isOneWord = members.every((one) => one.word === word);
+    return { word: isOneWord ? `${word}s` : kind, members };
+  });
 }
