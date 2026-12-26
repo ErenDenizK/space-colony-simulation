@@ -24,11 +24,11 @@ Stepping in exists to understand why a colony holds on or perishes. It is not a 
 
 | Thing | Button | Can be given | In the log | Later entries that name it |
 |---|---|---|---|---|
-| `'sky'` | Send a great storm | where storms blow and take light or work, and none is blowing | "A great dust storm rises and hides the sky." | dark homes, broken masts, the end of the storm |
-| `'star'` | Let it flare | where a great flare is felt on the ground | "The star flares, and currents in the cables burn out 4 machines." | each machine, each person who was outside |
+| `'sky'` | Send a great storm | where storms blow and take light or work, and none is blowing | "A great dust storm rises and hides the sky." | the lack of power, what the wind breaks, the end of the storm |
+| `'star'` | Let it flare | where a great flare is felt on the ground | "The star flares, and currents in the cables burn out 4 machines." | each machine that burns out, each death from the rays |
 | `'ground'` | Shake the ground | on solid ground | "A violent quake shakes the settlement, and 9 buildings crack." | each crack |
-| `'people'` | Send an illness that no medicine stops | from 8 people, while no other illness goes around | "A sleeping sickness spreads, of a kind that nobody here has ever seen." | each death, the closed doors |
-| `'pad'` | Send a ship with N people | always; N is a quarter of the town, 6 at least | "A ship lands with 17 people and nothing else." | houses and greenhouses for them |
+| `'people'` | Send an illness that no medicine stops | from 8 people, while no other illness goes around | "A sleeping sickness spreads, of a kind that nobody here has ever seen." | each death, the end of the illness |
+| `'pad'` | Send a ship with N people | always; N is a quarter of the town, 6 at least | "A ship lands with 17 people and nothing else." | houses, greenhouses, wells, and oxygen plants for them |
 | `'pad'` | Send a ship with 40 tonnes of spare parts | always | "A ship lands with 40 tonnes of spare parts and electronics." | what could not have been built without it |
 | `'pad'` | Send a ship with 2 reactors | always | "A ship lands with 2 reactors." | the reactor that is set up |
 | `'pad'` | Take the next ship away | while ships come | "The next ship burns at home before it can leave.", or "The ship that is on its way falls silent. It will never land." | what the town then lacks |
@@ -37,7 +37,7 @@ Stepping in exists to understand why a colony holds on or perishes. It is not a 
 | a number | Tear a wall open | a building with air that works, where air rushes out | "A wall tears open. All the air of House 1 is lost." | each death, the repair |
 | a number | Let a stone from the sky hit it | where the air is too thin to burn up small stones | "A meteorite destroys House 1." | each death, the new building |
 
-The words in the log depend on the world: at sea, a storm raises waves. A button that is not offered does nothing either: the core checks the same conditions again.
+The words in the log depend on the world: at sea, a storm raises waves. Where the planet makes a command impossible, an address that asks for it changes nothing: the core checks that part again.
 
 ## Reasons for the details
 

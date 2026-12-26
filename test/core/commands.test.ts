@@ -13,7 +13,12 @@ import {
   readQuestion,
   writeQuestion,
 } from '../../src/core/colony/questions.ts';
-import { DAYS_PER_YEAR, type ColonyState, type Experiment } from '../../src/core/colony/types.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyState,
+  type Experiment,
+  type Intervention,
+} from '../../src/core/colony/types.ts';
 import { createExperiment, isShared } from '../../src/core/experiment.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
@@ -150,6 +155,28 @@ describe('what can be commanded', () => {
       if (stormsPerYear === 0) expect(kindsOf(planet.id, 'sky')).toEqual([]);
     }
     expect(kindsOf('titan', 0)).not.toContain('strike');
+  });
+
+  it('does nothing where it is not offered, even if an address asks for it', () => {
+    const asked = [
+      ['sky', 'start-storm'],
+      ['star', 'start-flare'],
+      ['ground', 'shake-ground'],
+      [0, 'strike'],
+      [0, 'tear-wall'],
+    ] as const;
+    for (const [thing, kind] of asked) {
+      const other = PRESETS.map(({ id }) => createExperiment(findPreset(id), 1, {}, 1)).find(
+        (one) => {
+          const { state } = runColonyUntil(one, 100);
+          return commandsAt(state, one, 100, thing).every((c) => c.intervention.kind !== kind);
+        },
+      );
+      if (!other) continue;
+      const intervention = { day: 110, kind, structure: 0 } as Intervention;
+      const { state } = runColony({ ...other, interventions: [intervention] });
+      expect(state.log.filter(isYours), `${kind} on ${other.planet.name}`).toEqual([]);
+    }
   });
 
   it('is nothing before a thing is built, after it is gone, and where nobody is left', () => {

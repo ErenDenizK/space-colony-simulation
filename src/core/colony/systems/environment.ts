@@ -158,7 +158,8 @@ function runStorms(context: ColonyContext): void {
   }
   if (environment.storm) return;
 
-  const yours = ordered(context, 'start-storm') !== undefined;
+  const isPossible = facts.stormsPerYear > 0 && stormsMatter(facts);
+  const yours = isPossible && ordered(context, 'start-storm') !== undefined;
   const random = luck(context, 'storm');
   const rate = facts.stormsPerYear * environment.dustFactor;
   const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context);
