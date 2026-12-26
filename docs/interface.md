@@ -66,10 +66,11 @@ Measured in Chromium without a graphics card on a busy machine of 4 cores, so an
 | While | Script and style for a picture |
 |---|---|
 | Nothing happens | Nothing: no style is written, and nothing is laid out |
-| Years pass in a town of its 65th to 88th year | 0.5 to 0.9 ms on average. Every sixth picture writes the new day and takes 2 to 3 ms |
-| All readings stand open while years pass | 2 to 4 ms on average, with peaks over 10 ms. This is still too much |
-| The eye turns beside an open card | 0.8 to 1 ms |
-| A pane opens | 0.2 to 0.6 ms. The first picture takes up to 9 ms, because it writes the words |
+| Years pass in a large town, from its 63rd year to its 88th | 0.2 to 0.9 ms on average. Every sixth picture writes the new day and takes 1 to 3 ms |
+| All readings stand open while years pass | 1.6 to 4 ms on average, with peaks over 10 ms. This is still too much |
+| The eye turns beside an open card | 0.7 to 1 ms |
+| A pane opens | 0.1 to 0.6 ms. The first picture takes 1 to 9 ms, because it writes the words |
+| The mouse moves over 5,500 things of a town | 0.7 ms for each look at what lies under it, and there are about 23 of them in a second. It was 5.8 ms |
 
 The glass blurs 3% of a window of 1280 by 800 at rest, and 25% with everything open. A closed pane blurs nothing and has no layer of its own. What the blur costs on a real card is not known.
 
