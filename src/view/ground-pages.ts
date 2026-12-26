@@ -180,7 +180,9 @@ export class GroundPages {
     this.patches = patches.map((geometry) => {
       const low: Corner = [Infinity, Infinity];
       const high: Corner = [-Infinity, -Infinity];
-      const { start, count } = geometry.drawRange;
+      const { start } = geometry.drawRange;
+      const count = withoutFarSide(mesh, geometry.drawRange, corners, radius);
+      geometry.setDrawRange(start, count);
       for (let i = start; i < start + count; i += 1)
         for (const axis of [0, 1] as const) {
           const value = corners[indices[i]! * 2 + axis]!;
@@ -397,6 +399,26 @@ export function cornersOnMap(
       i * 2,
     );
   return corners;
+}
+
+/**
+ * The point opposite the town has no place on the map: it is the whole rim. The triangles around it
+ * would cover all pages. They come last in their patch. Returns how many indices there are without.
+ */
+export function withoutFarSide(
+  { indices }: Pick<TerrainMeshData, 'indices'>,
+  { start, count }: { start: number; count: number },
+  corners: Float32Array,
+  radius: number,
+): number {
+  let end = start + count;
+  const isAcross = (from: number): boolean =>
+    [0, 1, 2].some((k) => {
+      const [a, b] = [indices[from + k]! * 2, indices[from + ((k + 1) % 3)]! * 2];
+      return Math.hypot(corners[a]! - corners[b]!, corners[a + 1]! - corners[b + 1]!) > radius;
+    });
+  while (end > start && isAcross(end - 3)) end -= 3;
+  return end - start;
 }
 
 /** Tells whether a square of the map holds any land that no wave reaches. */
