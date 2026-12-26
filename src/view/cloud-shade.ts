@@ -20,7 +20,7 @@ const SIDE = 1024;
 /** While the weather changes slowly, each picture draws one of so many strips. */
 const STRIPS = 8;
 /** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
-const JUMP = { cover: 0.004, meters: 25 };
+const JUMP = { cover: 0.004, meters: 25, left: 0.2 };
 
 /** What the map was drawn for. */
 interface Weather {
@@ -28,6 +28,8 @@ interface Weather {
   layer: Vector4;
   drift: Vector3;
   fair: number;
+  /** Share of the small clouds that is left for an eye as high as this one. */
+  fairLeft: number;
   veil: number;
 }
 
@@ -62,6 +64,7 @@ export class CloudShade {
       layer: layer.clone(),
       drift: (shared.uDrift!.value as Vector3).clone(),
       fair: shared.uFairClouds!.value as number,
+      fairLeft: shared.uFairLeft!.value as number,
       veil: (shared.uVeil!.value as Vector2).x,
     };
     const { target, strips } = this;
@@ -91,6 +94,7 @@ function hasJumped(before: Weather, now: Weather): boolean {
     before.veil !== now.veil ||
     Math.abs(before.layer.x - now.layer.x) > JUMP.cover ||
     Math.abs(before.fair - now.fair) > JUMP.cover ||
+    Math.abs(before.fairLeft - now.fairLeft) > JUMP.left ||
     (now.fair > 0 && before.drift.distanceTo(now.drift) > JUMP.meters)
   );
 }
@@ -99,6 +103,7 @@ function isSame(before: Weather, now: Weather): boolean {
   return (
     before.layer.x === now.layer.x &&
     before.fair === now.fair &&
+    before.fairLeft === now.fairLeft &&
     (now.fair <= 0 || before.drift.equals(now.drift))
   );
 }

@@ -211,7 +211,7 @@ Spot cloudSpot(vec3 from, float grain) {
   float n = spot.weather + (fine - 6.6 < NOISE_FLAT ? 0.084 : 0.0) + (fine - 5.1 < NOISE_FLAT ? 0.052 : 0.0);
   float edge = 1.0 - uCloud.x;
   float border = (n - edge + 0.06) / 0.46;
-  if (uFairClouds > 0.0) border = max(border, 0.72 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
+  if (uFairClouds * uFairLeft > 0.0) border = max(border, uFairLeft - 0.28 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
   if (uCloud.x > 0.98) border = 1.0;
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 1.0, over);

@@ -45,6 +45,7 @@ uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform float uFairClouds; // share of the ground near the town that small clouds shade, on a fair day
+uniform float uFairLeft; // how much is left of them for an eye high above, where they would lie in the gap as a round patch
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
@@ -175,11 +176,11 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
   float fair = -1.0;
-  if (uFairClouds > 0.0 && free < 1.0) {
+  if (uFairClouds * uFairLeft > 0.0 && free < 1.0) {
     // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
     vec3 adrift = q + uDrift * 1.3;
     float puffs = noiseLevel(adrift / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(adrift / 1150.0, fine - 4.2).g * 0.35;
-    fair = min((puffs - 0.63 + 0.15 * uFairClouds) / 0.13, 0.72) - free * 2.0;
+    fair = min((puffs - 0.63 + 0.15 * uFairClouds) / 0.13, 0.72) - free * 2.0 - (1.0 - uFairLeft);
   }
   if (free > 0.0) {
     vec4 swirl = noiseLevel(q / 13700.0, fine - 7.7);
