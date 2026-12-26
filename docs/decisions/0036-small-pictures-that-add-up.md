@@ -1,6 +1,6 @@
 # 0036: Small pictures that add up
 
-- **Status:** accepted for looking at it with `?pace` in the address. The numbers are open to tuning.
+- **Status:** accepted for looking at it with `?pace` in the address. The numbers are open to tuning. It becomes the rule for everybody once pictures of the page itself show that nothing crawls while the eye turns.
 - **Date:** 2026-12-26
 
 ## Context
