@@ -24,7 +24,6 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   'plumb-line',
   'pulpit',
   'stores-rack',
-  'deck-lamp',
   'wreck-buoy',
 ]);
 
@@ -218,6 +217,9 @@ export function windowLights(inputs: LightInputs): Float32Array {
       else if (placement.kind === 'mast') level = 1.4;
       // Whoever comes to the watch in the evening lights its lantern.
       else if (placement.kind === 'pulpit') level = working ? 0 : 0.65;
+      // The cell of a lantern is carried there by hand, so nobody lets it burn by day.
+      else if (placement.kind === 'deck-lamp')
+        level = clock !== null && working ? 0 : 0.65 * (0.4 + 0.6 * power.lifeSupport);
       else if (placement.kind === 'landing-ship') level = 0.5;
       else if (row === evening && !working)
         level = 0.65 * lit.get(row)! * smoothstep(...EVENING_SHIFT, power.industry);

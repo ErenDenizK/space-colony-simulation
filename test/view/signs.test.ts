@@ -80,6 +80,25 @@ describe('lamps that go out in an order', () => {
     }
   });
 
+  it('burn in the lanterns on a deck only once the work is done', () => {
+    const { state, signs } = real(0);
+    const lantern = { kind: 'deck-lamp', structure: null } as Placement;
+    const at = (clock: number | null): number =>
+      windowLights({
+        placements: [lantern],
+        structures: state.structures,
+        stays: [],
+        signs,
+        populated: true,
+        day: 3000,
+        clock,
+      })[0]!;
+    expect(at(0.5)).toBe(0);
+    expect(at(0.85)).toBeGreaterThan(0.2);
+    // Where the star never sets, no hour of the day tells anybody to put them out.
+    expect(at(null)).toBe(at(0.85));
+  });
+
   it('take the works first, then the greenhouses, and the homes last', () => {
     const { state, placements } = real(0);
     const day = 3000;
