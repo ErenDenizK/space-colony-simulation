@@ -4,7 +4,7 @@ Branch `claude/eyes`. The session owns `src/view/camera/`, `src/view/eyes/`, `to
 
 ## Done
 
-- **Heat eye** ([decision 0050](../decisions/0050-warmth-that-leaves.md)). `heat.ts` has the physics, `heat-sight.ts` the tables, `shaders.ts` the colors, `eyes.ts` the opening and shutting, and `prune.ts` takes out of a borrowed shader what the eye never calls.
+- **Heat eye** ([decision 0050](../decisions/0050-warmth-that-leaves.md)), now a real thermal camera. `heat.ts` has the watts, `thermal.ts` the balance of a point and the day in the ground, `lining.ts` how deep the warm room lies in each wall, `range.ts` which temperature gets which gray, `heat-sight.ts` brings all of it to the card, and `shaders.ts` draws. `eyes.ts` opens and shuts, and `prune.ts` takes out of a borrowed shader what the eye never calls.
 
 - **Free camera** ([decision 0053](../decisions/0053-a-hand-on-the-ground.md), [how to use it](../camera.md)). Drag, wheel, and keys have been tried on the live page, without a graphics card.
 
@@ -30,6 +30,11 @@ Branch `claude/eyes`. The session owns `src/view/camera/`, `src/view/eyes/`, `to
 ```ts
 view.setEye('heat'); // or null for the ordinary picture; `view.advance` lets it open
 view.setEye('heat', true); // at once
+view.setEye('heat:iron'); // the colors of real cameras; 'heat:loss' lays the watts over the grays
+view.setEye('stores'); // what is left of food, spare parts, and water (decision 0051)
+view.setEye('ground'); // what the ground is made of (decision 0052)
+view.setEye('heat:iron'); // the same in the colors of real cameras
+view.setEye('heat:loss'); // with the watts that leave each surface laid over it
 ```
 
 For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` for a moment of the change.
@@ -46,10 +51,13 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 | `src/app/lab.ts` | `sight`, `opened`, and `free` |
 | `src/app/main.ts` | `bindGestures` and `view.camera.onChange` |
 
+## The balance of all worlds
+
+Done under rules 18: [what the sweep found](balance-18.md), with ten rules to change, the largest effect first. For "Many runs" in `docs/plan.md`: "Under rules 18, 63% of the colonies on the known worlds live for a hundred years, from 90% on TRAPPIST-1e to 27% on the starless planet, and 39% on 40 drawn worlds."
+
 ## Half done
 
-- `stores`, an eye for what is left (decision 0051): being built on `work/eye-stores`, in a worktree of this session.
-- `ground`, false color (decision 0052): being built on `work/eye-ground`, the same way.
+- `heat`, `stores`, and `ground` are in and work. The second round of judging and repairing runs on `work/eye-heat`, `work/eye-stores`, and `work/eye-ground`.
 - No eye has a key or an address on the page yet. That comes with the other two, as one line in `src/app/main.ts`.
 
 ## Next
@@ -58,7 +66,8 @@ For tools: `"sight": "heat"` in a shot of `tools/shoot.ts`, and `"opened": 0.5` 
 
 ## Surprises
 
-- **A thermal camera would be blind on Titan.** Its walls lose the most and are the least warm. The loss is the story, not the temperature.
+- **A thermal camera made for Earth would be blind on Titan.** Its walls lose the most and are the least warm. The loss is the story there, so `heat:loss` still tells it.
+- **The cold sky does most of the work.** Gradients in a wall, dark roofs, and bright eaves came at once when each point began to see how much of the sky is above it. No gradient was painted.
 - **The greenhouses are the leak, not the homes.** Their lamps end as heat, and there are six tunnels for each.
 - **Leaking air carries almost no heat.** A plan that wanted to see glowing joints had no number behind it.
 - **Nobody could see a frost.** The record holds means over a hundred days, and the lamps smooth over four hundred. People froze in warm, lit houses. Whatever shows a short blow has to take its days from the log. `supplyOf` in `heat.ts` does.

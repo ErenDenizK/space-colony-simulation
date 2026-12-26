@@ -34,6 +34,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
+## 2026-12-26: A camera for heat
+
+- **Three strangers read it as heat, and it was still wrong.** The first heat eye painted warm things red, and everybody understood it at once. The owner saw a made-up camera. Asking whether a picture is understood does not ask whether it is true. Set it beside a real one of its kind before showing it.
+- **Shapes came from the physics, not from tricks.** Factors for angle, height, and folds had made round things look round. Solving one balance of heat for each pixel, with a cold sky above, did all of that better and took the factors away.
+- **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
+- **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
 
 ## 2026-12-25: A colony that lives by the calendar
 
