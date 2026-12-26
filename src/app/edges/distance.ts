@@ -311,6 +311,8 @@ export class Distance {
   private isQuietOver({ scale }: Stand): boolean {
     const { play, room, visit } = this;
     if (!visit.run || visit.isOver || scale !== 'town') return false;
+    // Beside another future, "Drag" would seem to be about the border between the two.
+    if (visit.other) return false;
     return !play.tool && !play.thing && !room.isAsked && !play.eye.isTravelling;
   }
 
