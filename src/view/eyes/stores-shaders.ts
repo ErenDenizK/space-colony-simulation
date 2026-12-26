@@ -356,7 +356,10 @@ void main() {
 
   // The surface stays as a thin film with its stones and tracks, and the night sky lies on it.
   float flatness = pow(1.0 - clamp(-ray.y, 0.0, 1.0), 5.0);
-  vec3 ground = mix(ink, CLEAR + ink * 0.2 + MOON * 0.14 * flatness, clear);
+  // Where there is hardly any ice, the ground is dark, but not a hole.
+  float bare = 1.0 - smoothstep(0.0, 0.14, uGives.x);
+  vec3 glass = CLEAR * (1.0 + 1.4 * bare) + ink * (0.2 + 0.24 * bare) + MOON * 0.14 * flatness;
+  vec3 ground = mix(ink, glass, clear);
   if (clear > 0.01) {
     ground += scatteredLight() * 0.55 * shows * clear * (1.0 - hides);
     if (uGives.x > 0.0) ground += ICE * uGives.x * iceBelow(at, ray) * clear * air * (1.0 - hides);
