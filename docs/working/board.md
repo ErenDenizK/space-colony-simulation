@@ -36,7 +36,9 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| Next push after `6a58b62` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
+| Next push after `84f1d7c` | Mars 924, year 40, clock 0.62, from 14, 38, 95, and 200 m, as in the pictures that showed the empty ground | Heaps, hollows, and ways now stay at every height, because the fine patch lies where the eye looks. What does it cost at 95 m? The land between the ways is still missing its features of half a meter to ten meters; they come next |
+| The same | Any view of Undine or Maren with clouds | The combs at the edges of clouds are gone. Does the sky cost less or more than before? |
+| `82f5ca2` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
 | The same | `npm run measure -- --passes --only from-the-hill` | What each pass takes. Also: which number of triangles stands behind "scene:"? Here it is 1.7 million from the hill, and an older table said 6.6 |
 | `6a58b62` | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
 | The same | `npm run measure -- --only mars` | The first number to compare with. The meshes are new, and ways, heaps, and clouds have been added |
