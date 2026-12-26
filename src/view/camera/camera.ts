@@ -221,9 +221,7 @@ export class ViewCamera {
 
   private get height(): number {
     const { world } = this;
-    return world
-      ? this.eye(this.aspect).position.distanceTo(world.center) - this.floor
-      : 0;
+    return world ? this.eye(this.aspect).position.distanceTo(world.center) - this.floor : 0;
   }
 
   /** The place on the ground that the eye looks at, or null while it belongs to the film. */
