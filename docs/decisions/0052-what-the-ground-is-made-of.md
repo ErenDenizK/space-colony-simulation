@@ -33,13 +33,29 @@ An eye for the ground. Its model is the enhanced-color photograph of a probe: a 
 
 - The functions that paint the ground get shares instead of colors: red is bedrock, green is loose ground, blue is frost. So every border lies where the ordinary picture has it. What those functions multiply in, such as grain and drifts, is left over as the sum of the three and is the brightness of the photograph.
 - One pass draws the ground, and one the screen. Buildings and people are not drawn again. The ground reads how far away the finished picture is and leaves out what stands behind something.
-- Rock and ice break through the dust along a field that has shapes of all sizes, from 7 km to 1 m, so at every distance the smallest ones are a few pixels wide. This is a choice of display. It replaces smooth areas, which look painted.
-- The light is white, with the real direction and shadows of the star. A low star is exposed as a photographer would. By night the brighter side of the sky lights the land, about as much as a full moon would, or the colors could not be told apart on a phone.
+- Dust slides off steep ground and lies on level ground, and young craters throw out what is below. So rock and ice show most on slopes, rims, and rays.
+- **What is chosen for display:** which small patches lie bare, and the finest relief. Both come from one field with shapes of all sizes, whose smallest ones are a few pixels wide at every distance. High spots are bare and hollows hold dust, and both throw light and shade. Without this relief, all colors looked like paint. Around a town and from orbit it is weaker, because there it would drown out houses, craters, and basins.
+- The light is white, with the real direction and shadows of the star. A low star is exposed as a photographer would. Under a high star, a part of the shading is done as if the light came lower from the same side, because maps are photographed that way. By night the brighter side of the sky lights the land far more than it really does, or the colors could not be told apart on a phone.
 - From far away a wall is a line around a hill and would look like a contour on a map, so there most of it gives way to the ground behind it.
 - Cracks between plates of ice are ice.
 - In the clouds, the deck takes on some blue where droplets are the water supply, by the same scale. Otherwise it stays graphite.
 - A little noise lies over the ground, as in every stretched photograph.
+- Smog before the sky is darkened. This eye sees through it to the ground, and it would shine like a lamp around it.
 - The picture first fades to a gray photograph. Then its light goes over, and the colors rise.
+
+## What did not work
+
+- **Patches cut out of noise at a threshold** read as camouflage, from orbit and above the town.
+- **Filled basins with sharp shores** in the design made ice look like an ocean and rock like a map of treasure.
+- **Finding lamps by their hue** made Titan's whole heap a lamp, because under an orange sky everything is warm. What counts now is how much warmer a place is than its surroundings.
+
+## Consequences
+
+- While the eye is open, the ground is drawn a second time, and one more pass over the picture follows. Shut, it costs nothing.
+- The ground program reads 10 textures and the last pass 5. A pixel of open ground reads up to 24 more texels than the ordinary ground, for the field and its relief. How smoothly this runs on a real graphics card has not been measured.
+- `Sight.look` is new, so that this eye also works where nobody lives.
+- A colony changes little here: its ways, and the ground that reactors keep free of frozen air.
+- `ground.ts` repeats three rules of `look.ts` that are private there: frost of water, frost of air, and rock in the basins. Tests compare the first two with the ordinary picture.
 
 ## Sources
 

@@ -19,7 +19,7 @@ import { groundFragment, GROUND_OVER } from './ground-shaders.ts';
 import { likeness, subjectOf, type Moment, type Sight } from './sight.ts';
 
 /** Open water, deep and dark, in the same family as ice. Methane is as dark and has no hue. */
-const WATER = new Vector4(0.007, 0.034, 0.055, 1);
+const WATER = new Vector4(0.005, 0.024, 0.041, 1);
 const METHANE = new Vector4(0.013, 0.013, 0.014, 0);
 
 function makeupTexture({ ice, frozenAir }: GroundMakeup): DataTexture {

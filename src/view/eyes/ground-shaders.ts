@@ -58,7 +58,7 @@ float small = 0.0;
  * field is also a height, so light from the direction way shows its shapes.
  */
 vec4 fieldsAt(vec3 planet, vec3 way, float foot) {
-  vec3 stretched = vec3(1.0, 1.0 + 0.9 * uGrain.x, 1.0);
+  vec3 stretched = vec3(1.0, 1.0 + 0.4 * uGrain.x, 1.0);
   vec4 sum = vec4(0.0);
   vec2 weight = vec2(0.0);
   float size = 33000.0;
@@ -236,7 +236,7 @@ void main() {
     float clean = clamp(0.6 + 1.1 * broad.x + 0.7 * fine.x, 0.0, 1.0);
     vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.72 * climateAt(planet).r * makeup.y) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
-    vec3 liquid = uLiquid.rgb * mix(1.0, 3.2, smoothstep(-14.0, 0.0, sea) * uLiquid.a);
+    vec3 liquid = uLiquid.rgb * mix(1.0, 2.6, smoothstep(-9.0, 0.0, sea) * uLiquid.a);
     color = mix(color, mix(liquid, sheet, frozen), wet);
     dug = 1.0 - wet;
     n = normalize(mix(n, up, wet));
