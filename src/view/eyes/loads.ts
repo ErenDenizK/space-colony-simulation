@@ -152,13 +152,13 @@ const LOADS: Record<Store, () => BufferGeometry> = {
 };
 export const loadOf = (store: Store): BufferGeometry => LOADS[store]();
 
-/** The floor that a load has stood on, a little inside of its rim. */
-export function traceOf(store: Store): BufferGeometry {
+/** The floor that a load has stood on. In a net it is a board, or nobody could see it from the side. */
+export function traceOf(store: Store, isHung = false): BufferGeometry {
   const [across, up, along] = CRATE[store];
-  const floor = new BoxGeometry(across, 0.001, along).translate(0, -up / 2, 0);
+  const floor = new BoxGeometry(across, isHung ? 0.16 : 0.001, along).translate(0, -up / 2, 0);
   return joined([[floor, PART.foot]]);
 }
 
 /** A rope a meter long that hangs down from where it is fixed. */
 export const ropeOf = (): BufferGeometry =>
-  joined([[new BoxGeometry(0.07, 1, 0.07).translate(0, -0.5, 0), PART.foot]]);
+  joined([[new BoxGeometry(0.1, 1, 0.1).translate(0, -0.5, 0), PART.foot]]);
