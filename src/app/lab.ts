@@ -8,6 +8,7 @@ import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
+import type { CameraTarget } from '../view/camera/camera.ts';
 import type { ErrandKind } from '../view/errands.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
@@ -30,6 +31,8 @@ interface LabRequest {
   years?: number;
   crew?: number;
   quality?: Quality['name'];
+  /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
+  land?: 'pages' | 'pixels';
   /**
    * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
    * picture is whole and complete by itself.
@@ -99,6 +102,8 @@ export interface LabShot {
   free?: { x?: number; z?: number; size: number; heading?: number; lean?: number };
   /** A visitor takes hold of the eye where the film has it, some seconds ago. */
   taken?: number;
+  /** Where a free eye goes before the picture, as with the key that brings it home to the town. */
+  goes?: CameraTarget;
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
@@ -180,6 +185,8 @@ export const lab = {
     canvas.style.height = `${size.height}px`;
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
+    // A picture that is compared with another one waits for all of its pages.
+    view.stage.keepLand(request.land === 'pages', true);
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
@@ -240,6 +247,11 @@ export const lab = {
       view.pose(size.width / size.height);
       view.camera.take();
       for (let passed = 0; passed < shot.taken; passed += 0.1) view.camera.advance(0.1);
+    }
+    if (shot.goes) {
+      view.pose(size.width / size.height);
+      view.camera.goTo(shot.goes);
+      for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
@@ -311,6 +323,7 @@ export const lab = {
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
       textures,
+      ...(view.stage.pageCount && { pages: view.stage.pageCount }),
     };
   },
   /**

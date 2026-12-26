@@ -97,6 +97,15 @@ const PLAN_SECONDS = 0.25;
 const JUMP_DAYS = 100;
 /** When more days than this pass from plan to plan, nobody can follow a single errand. */
 const FAST_DAYS = 15;
+/** Homes and works: what makes a town, for whoever wants to see it. */
+const LIVED_IN: ReadonlySet<string> = new Set([
+  'house',
+  'workshop',
+  'foundry',
+  'electronics-works',
+  'clinic',
+  'school',
+]);
 /** How far from what is looked at people are drawn in their rooms, in meters. */
 const SIGHT = 100;
 /** Within this distance, families are drawn together, in meters. */
@@ -470,6 +479,13 @@ export class ShownColony {
     const middle = new Vector3();
     for (const { x, y, z } of homes) middle.add(new Vector3(x, y, z));
     return middle.divideScalar(Math.max(1, homes.length));
+  }
+
+  /** Where people live and work on the shown day. Fields, wells, and power stand outside of it. */
+  livedIn(): Vector3[] {
+    return this.plan.placements
+      .filter((p) => LIVED_IN.has(p.kind) && this.growthOf(p) > 0.3)
+      .map(({ x, y, z }) => new Vector3(x, y, z));
   }
 
   /** Takes over the window and whoever is followed from an earlier state of the same colony. */
