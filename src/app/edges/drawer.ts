@@ -50,6 +50,12 @@ export class Drawer {
     this.fit();
   }
 
+  /** Forgets what it held, because nobody sees it. */
+  empty(): void {
+    this.words.replaceChildren();
+    this.content = null;
+  }
+
   /** Shows again what it held last. */
   reopen(): void {
     if (this.content) this.hold(this.content);

@@ -81,13 +81,17 @@
   z-index: 2;
 }
 
+.tag .drawer-words {
+  top: 1px;
+}
+
 .tag .who {
-  padding: 0 11px;
+  padding: 0 6px 0 11px;
   font-weight: 600;
 }
 
-.tag .who:not(:last-child) {
-  padding-right: 6px;
+.tag .who.alone {
+  padding-right: 9px;
 }
 
 /* ---------------------------------------------------------------------------------------------- */

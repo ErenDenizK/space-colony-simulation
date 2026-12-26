@@ -1,7 +1,7 @@
 /**
  * The lower right corner: where the eye is, and how it gets back. Four distances, from a window to
- * the whole system, and a light behind them that flows along while a hand comes nearer or goes
- * away. The sign of the town is home, from everywhere.
+ * the whole system, and a light behind the one where the eye is. It stretches to the next one as
+ * soon as somebody goes there. The sign of the town is home, from everywhere.
  *
  * Two things join it only while they are needed: a needle over the column once somebody has turned
  * the eye, and beside it the name of whoever lives at this window, or whom the eye goes along with.
@@ -15,8 +15,9 @@ import { SCALES, SCALE_WORDS, type Scale, type Stand } from '../play/eye.ts';
 import type { Play } from '../play/play.ts';
 import { cardOf, type Thing } from '../play/things.ts';
 import type { OfferName, Visit } from '../visit.ts';
+import { Drawer } from './drawer.ts';
 import { FirstSteps } from './first-steps.ts';
-import { key, mark, originOf, say, show } from './parts.ts';
+import { key, mark, originOf, show } from './parts.ts';
 import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
 
 /** From far away to close by, as from above to below. */
@@ -66,10 +67,13 @@ export class Distance {
   private needleAt = '';
 
   private readonly tag: Pane;
-  private readonly who: HTMLButtonElement;
+  private readonly tagDrawer: Drawer;
   private readonly next: HTMLButtonElement;
   private readonly leave: HTMLButtonElement;
   private company: Company | null = null;
+  private named = '';
+  /** The key that the name belongs to. It goes back into it, even if the eye has gone elsewhere. */
+  private tagOf: Scale = 'window';
 
   private readonly firstSteps: FirstSteps;
 
@@ -114,12 +118,6 @@ export class Distance {
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'Where the eye is');
     this.pane.fill(this.column);
-    this.who = key({
-      class: 'who',
-      words: 'Somebody',
-      name: 'Who this is',
-      act: () => this.company?.thing && play.choose(this.company.thing),
-    });
     this.next = key({
       sign: 'onward',
       name: 'Another window',
@@ -127,7 +125,13 @@ export class Distance {
     });
     this.leave = key({ sign: 'close', name: 'Let go', act: () => this.company?.leave?.() });
     this.tag = room.pane('piece beside-eye');
-    this.tag.fill(make('div', { class: 'bar tag' }, this.who, this.next, this.leave));
+    this.tagDrawer = new Drawer(
+      room,
+      'tag',
+      'left',
+      make('div', { class: 'bar' }, this.next, this.leave),
+    );
+    this.tag.fill(this.tagDrawer.node);
     this.firstSteps = new FirstSteps(room, visit.canvas);
   }
 
@@ -137,7 +141,7 @@ export class Distance {
 
   settle(): void {
     this.pane.stand({ left: innerWidth - EDGE, top: innerHeight - EDGE, x: 1, y: 1 });
-    if (this.tag.isOpen) this.tag.follow(this.beside(this.play.eye.scale));
+    if (this.tag.isOpen) this.tag.follow(this.beside(this.tagOf));
     this.firstSteps.settle();
   }
 
@@ -207,19 +211,39 @@ export class Distance {
   }
 
   private updateTag(now: Stand): void {
-    const { tag, keys } = this;
+    const { tag, tagDrawer, keys } = this;
     const company = this.companyAt(now);
     this.company = company;
     if (!company) {
-      if (tag.isOpen) tag.close(originOf(keys[now.scale]));
+      if (tag.isOpen) tag.close(originOf(keys[this.tagOf]));
       return;
     }
-    say(this.who.querySelector('span')!, company.name);
+    this.tagOf = now.scale;
     show(this.next, company.hasNext);
     show(this.leave, company.leave !== null);
+    const isAlone = !company.hasNext && !company.leave;
+    const named = `${company.name} ${isAlone}`;
+    if (named !== this.named) {
+      this.named = named;
+      // Nobody is seen while the glass opens for somebody else.
+      if (!tag.isOpen) tagDrawer.empty();
+      tagDrawer.hold(this.nameOf(company, isAlone));
+    } else tagDrawer.fit();
     const place = this.beside(now.scale);
     if (!tag.isOpen) tag.open(originOf(keys[now.scale]), place);
-    else tag.glide(place);
+    else {
+      tag.measure();
+      tag.glide(place);
+    }
+  }
+
+  private nameOf({ name }: Company, isAlone: boolean): HTMLButtonElement {
+    return key({
+      class: isAlone ? 'who alone' : 'who',
+      words: name,
+      name: 'Who this is',
+      act: () => this.company?.thing && this.play.choose(this.company.thing),
+    });
   }
 
   /** Goes home, from wherever the eye is. */
@@ -303,7 +327,7 @@ export class Distance {
     }
     this.watchNeedle(stand, seconds);
     this.firstSteps.advance(now, this.isQuietOver(stand));
-    const place = (SCALES.length - 1 - stand.depth) * STEP;
+    const place = ORDER.indexOf(stand.scale) * STEP;
     if (place !== upper.goal) {
       const goesDown = place > upper.goal;
       upper.aim(place, goesDown ? BEHIND : AHEAD);

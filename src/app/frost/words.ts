@@ -33,8 +33,8 @@ const ROOM = 8;
 const LAST_PART = 6;
 /** Seconds that a word takes at least, however fast the glass goes over it. */
 const LEAST = 0.09;
-/** From this width on, words are a sentence. */
-const SENTENCE = 110;
+/** From this width on, words are a sentence and not one word, in pixels. */
+const SENTENCE = 60;
 /** Way over which a sentence dissolves toward an edge that goes over it, in pixels. */
 const SOFT = 28;
 
@@ -258,9 +258,11 @@ function dissolved({ left, top, right, bottom }: Edges, room: number): string {
   return `${along('to right', left, right)} intersect, ${along('to bottom', top, bottom)}`;
 }
 
-/** Whole pixels of the screen, on which edges and words are sharp and never shimmer. */
-export const snap = (pixels: number): number =>
-  Math.round(pixels * devicePixelRatio) / devicePixelRatio;
+/**
+ * Whole pixels, on which words are sharp. Half of one would do on a fine screen, but there the
+ * browser rounds the glass and its words apart, and the words tremble.
+ */
+export const snap = Math.round;
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
