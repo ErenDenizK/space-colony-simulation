@@ -9,13 +9,12 @@ import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { ErrandKind } from '../view/errands.ts';
-import type { ObjectKind } from '../view/objects/catalog.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
-import { ColonyView } from '../view/view.ts';
+import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -72,12 +71,7 @@ export interface LabShot {
       at: [x: number, z: number];
     })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
-  near?: {
-    kind?: ObjectKind;
-    /** Which one of that kind, from 0. Negative numbers count from the last one. */
-    nth?: number;
-    /** For houses: a part of the name of its version, such as `born`. */
-    like?: string;
+  near?: Wanted & {
     /** Instead of a thing, somebody who is outside for this. */
     errand?: ErrandKind;
     from: [number, number, number];
@@ -190,7 +184,7 @@ export const lab = {
     const t0 = performance.now();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
-    const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth, shot.near.like);
+    const host = shot.near && view.placeOf(shot.near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
     view.showBeside(
       (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
@@ -242,8 +236,8 @@ export const lab = {
       };
     }
     if (shot.near) {
-      const { kind, nth, like, errand, byStar } = shot.near;
-      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth, like);
+      const { kind, errand, byStar } = shot.near;
+      const place = errand ? view.outsideFor(errand) : view.placeOf(shot.near);
       if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
       const star = starDirection(planet.parameters, facts, clock);
       const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;

@@ -8,7 +8,14 @@ import { footOf, wallEndsOf } from '../../src/view/foot.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { FINISH, type ObjectModel } from '../../src/view/objects/model.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { driftAfter, padLift, settlingOf, stoneInWind, treadOf } from '../../src/view/settling.ts';
+import {
+  driftAfter,
+  padLift,
+  settlingOf,
+  stoneInWind,
+  tracesAfter,
+  treadOf,
+} from '../../src/view/settling.ts';
 
 const footings = [...PRESETS, ...Array.from({ length: 200 }, (_, i) => generatePlanet(i + 1))].map(
   ({ id, parameters }) => ({ id, footing: deriveFooting(parameters, derivePlanet(parameters)) }),
@@ -58,6 +65,38 @@ describe('what settles around things', () => {
     }
   });
 
+  it('is trodden more where prints last longer', () => {
+    const { footing } = footings[0]!;
+    const walks = [0.05, 0.5, 5, 50, 5000].map(
+      (printDays) => treadOf({ ...footing, printDays }).walks,
+    );
+    expect(walks).toEqual([...walks].sort((a, b) => a - b));
+    // After that, new feet wipe out old prints, however calm the world is.
+    expect(walks[3]).toBe(walks[4]);
+  });
+
+  it('loses prints first, then the bowls before the steps, and then the ways', () => {
+    for (const { id, footing } of footings) {
+      let before = tracesAfter(-5, footing);
+      expect(before, id).toEqual({ prints: 1, bowl: 1, way: 1 });
+      for (let years = 0.25; years < 200; years += 0.25) {
+        const now = tracesAfter(years, footing);
+        expect(now.bowl, id).toBeLessThanOrEqual(now.way);
+        // Nothing jumps from one time to the next at which the ground is drawn.
+        for (const what of ['bowl', 'way'] as const) {
+          expect(now[what], id).toBeLessThanOrEqual(before[what]);
+          expect(before[what] - now[what], id).toBeLessThan(0.15);
+        }
+        before = now;
+      }
+    }
+    // Where a print outlasts a century, so does the town's net of ways.
+    const calm = footings.filter(({ footing }) => footing.printDays > 1e6);
+    expect(calm.length).toBeGreaterThan(0);
+    for (const { id, footing } of calm)
+      expect(tracesAfter(100, footing).bowl, id).toBeGreaterThan(0.95);
+  });
+
   it('knows every door, and how much people still use it', () => {
     const { footing } = footings[0]!;
     expect(settled(footing, 0).doorsteps.map(({ used }) => used)).toEqual([1]);
@@ -66,9 +105,13 @@ describe('what settles around things', () => {
 
   it('puts a thing on a slope on level ground that ends in a bank', () => {
     const { pads } = settled(footings[0]!.footing, 0);
-    // The ground rises by 0.1 along x, so all below the house comes to the height of its middle.
-    expect(padLift(pads, home.x + 3, home.z)).toBeCloseTo(-0.3, 5);
-    expect(padLift(pads, home.x - 3, home.z)).toBeCloseTo(0.3, 5);
+    // The ground rises by 0.1 along x, so all below the house comes to the height of its middle, and
+    // the house has sunk into that a little.
+    const sunk = padLift(pads, home.x, home.z);
+    expect(sunk).toBeGreaterThan(0.01);
+    expect(sunk).toBeLessThan(0.15);
+    expect(padLift(pads, home.x + 3, home.z)).toBeCloseTo(sunk - 0.3, 5);
+    expect(padLift(pads, home.x - 3, home.z)).toBeCloseTo(sunk + 0.3, 5);
     expect(padLift(pads, home.x + 25, home.z)).toBe(0);
   });
 });

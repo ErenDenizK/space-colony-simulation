@@ -57,6 +57,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import type { CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
@@ -100,6 +101,7 @@ import {
 } from './shaders/terrain.ts';
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
+import { CLEAR_AIR, clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { NEAR_HALF, nearMiddle } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
@@ -111,6 +113,7 @@ import { Water } from './water.ts';
 import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
@@ -126,6 +129,8 @@ export interface Quality {
   airScale: number;
   airSteps: number;
   cloudSteps: number;
+  /** The same through the deck of clouds below a town that floats. */
+  deckSteps: number;
   shadowSize: number;
   /** Width of the maps that hold the skin of the ground. */
   floorSize: number;
@@ -146,6 +151,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airScale: 0.34,
     airSteps: 14,
     cloudSteps: 6,
+    deckSteps: 18,
     shadowSize: 1024,
     floorSize: 768,
     terrainSegments: 360,
@@ -160,6 +166,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airScale: 0.5,
     airSteps: 22,
     cloudSteps: 9,
+    deckSteps: 26,
     shadowSize: 2048,
     floorSize: 1536,
     terrainSegments: 560,
@@ -174,6 +181,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     airScale: 0.5,
     airSteps: 32,
     cloudSteps: 14,
+    deckSteps: 36,
     shadowSize: 2048,
     floorSize: 2048,
     terrainSegments: 768,
@@ -525,6 +533,8 @@ export class Stage {
   private readonly screenScene = new Scene();
   private readonly screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private airMaterial: RawShaderMaterial;
+  /** The same air over a closed deck of clouds. */
+  private deckMaterial: RawShaderMaterial;
   private readonly composeMaterial: RawShaderMaterial;
   private readonly downMaterial: RawShaderMaterial;
   private readonly upMaterial: RawShaderMaterial;
@@ -692,6 +702,11 @@ export class Stage {
       uLayHalf: value(0),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),
+      uDroplet: value(new Vector4()),
+      uAirFoot: value(0),
+      uStarWidth: value(0),
+      uClearShare: value(1),
+      uTowers: value(Array.from({ length: 3 }, () => new Vector4())),
       uSettled: value<Texture | null>(null),
       uSettledTown: value(new Vector4(0, 0, 1, 0)),
       uSettledNear: value(new Vector4(0, 0, 1, 0)),
@@ -718,6 +733,7 @@ export class Stage {
       uAirLight: value<Texture | null>(null),
       uAirKept: value<Texture | null>(null),
       uAirSize: value(new Vector2()),
+      uNearLoss: value(new Vector3()),
       uPixelsPerRadian: value(1000),
       uLens: value(new Vector3()),
       uSkyTurn: value(new Matrix4()),
@@ -759,6 +775,7 @@ export class Stage {
     this.screen.frustumCulled = false;
     this.screenScene.add(this.screen);
     this.airMaterial = this.createAirMaterial();
+    this.deckMaterial = this.createAirMaterial({ CLOUD_DECK: 1 });
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
       uAway: value(0),
@@ -883,14 +900,15 @@ export class Stage {
     });
   }
 
-  private createAirMaterial(): RawShaderMaterial {
-    return this.pass(
-      AIR_FRAGMENT.replaceAll('__STEPS__', String(this.quality.airSteps)).replaceAll(
-        '__CLOUD_STEPS__',
-        String(this.quality.cloudSteps),
-      ),
+  private createAirMaterial(defines: Record<string, number> = {}): RawShaderMaterial {
+    const material = this.pass(
+      AIR_FRAGMENT.replaceAll('__STEPS__', String(this.quality.airSteps))
+        .replaceAll('__CLOUD_STEPS__', String(this.quality.cloudSteps))
+        .replaceAll('__DECK_STEPS__', String(this.quality.deckSteps)),
       {},
     );
+    material.defines = defines;
+    return material;
   }
 
   private createStars(): Points {
@@ -1024,6 +1042,13 @@ export class Stage {
     const lean = Math.min(1.2, windMetersPerSecond / 6);
     set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
+    set('uDroplet', new Vector4(...gloryOf(look.droplets)));
+    set('uStarWidth', look.star?.angularRadius ?? 0);
+    towersAround(world.front).forEach(({ x, z, rise }, i) => {
+      const [east, up, south] = directionFromSite(frame, x, 0, z);
+      const r = look.radius;
+      (this.shared.uTowers!.value as Vector4[])[i]!.set(east * r, up * r, south * r, rise);
+    });
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     const craters = new Craters(look);
     const { shares, filled, seed, flatter } = craters.numbers;
@@ -1065,7 +1090,8 @@ export class Stage {
       hole: new BufferAttribute(mesh.holes, 1),
     };
     const index = new BufferAttribute(mesh.indices, 1);
-    for (const { start, count, center, radius } of mesh.patches) {
+    // A deck of clouds is no surface. The pass that draws the air draws it.
+    for (const { start, count, center, radius } of look.cloudWorld ? [] : mesh.patches) {
       const geometry = new BufferGeometry();
       for (const [name, attribute] of Object.entries(corners))
         geometry.setAttribute(name, attribute);
@@ -1084,10 +1110,11 @@ export class Stage {
       }
     }
     this.buildSpray(world);
-    this.nearGround.setGround(
-      mesh,
-      world.sea ? this.materials.nearShore : this.materials.nearTerrain,
-    );
+    if (!look.cloudWorld)
+      this.nearGround.setGround(
+        mesh,
+        world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+      );
     for (const town of this.towns) town.forget();
   }
 
@@ -1513,7 +1540,10 @@ export class Stage {
     // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
     // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
     const { gas, haze } = look;
-    const layer = haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight;
+    // Below a floating town lie bright clouds and no land, through air that is clearer than elsewhere.
+    const layer =
+      (haze.extinction[1] * haze.scaleHeight + gas.extinction[1] * gas.scaleHeight) *
+      (look.cloudWorld ? CLEAR_AIR.share : 1);
     const veil =
       this.daylight *
       Math.min(
@@ -1671,6 +1701,8 @@ export class Stage {
     this.shared.uAirTables!.value = texture;
     this.shared.uHazeHeight!.value = haze.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
+    const calm = this.world!.look.haze.extinction[1];
+    this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
   }
@@ -1865,7 +1897,21 @@ export class Stage {
 
     shared.uDepth!.value = this.sceneTarget.depthTexture;
     // Where the world is a point, its air is thinner than a pixel.
-    if (near) each(this.airTarget!, () => this.draw(this.airMaterial, this.airTarget));
+    const air = look.cloudWorld ? this.deckMaterial : this.airMaterial;
+    shared.uAirFoot!.value = 1 / (perRadian * this.quality.airScale);
+    // The haze of this day, which a storm may have made thicker.
+    const { gas } = look;
+    const aloft = Math.max(0, camera.position.distanceTo(center) - look.radius);
+    const clear = clearnessAt(camera.position.length(), shared.uClearShare!.value as number);
+    const thinGas = look.cloudWorld ? Math.exp(-aloft / gas.scaleHeight) : 0;
+    const thinHaze = look.cloudWorld
+      ? clear * Math.exp(-aloft / (shared.uHazeHeight!.value as number))
+      : 0;
+    (shared.uNearLoss!.value as Vector3)
+      .copy(shared.uHaze!.value as Vector3)
+      .multiplyScalar(thinHaze)
+      .add(vector(gas.extinction, thinGas));
+    if (near) each(this.airTarget!, () => this.draw(air, this.airTarget));
     this.composeMaterial.uniforms.uAway!.value = near ? 0 : 1;
 
     const compose = this.composeMaterial.uniforms;

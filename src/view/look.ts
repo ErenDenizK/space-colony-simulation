@@ -17,6 +17,7 @@ import {
   groundKelvinAt,
   type PlanetFacts,
 } from '../core/planet/physics.ts';
+import { dropletMicrometers } from './cloud-deck.ts';
 import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
 
@@ -174,6 +175,8 @@ export interface Look {
   landless: boolean;
   /** Height of the settlement above that surface, for floating settlements. */
   floatHeight: number;
+  /** Radius of the droplets on top of that deck, in micrometers, or 0. */
+  droplets: number;
   /** Belts of cloud from pole to pole. A fast spin splits the winds into more of them. */
   belts: { count: number; contrast: number };
   gas: Medium;
@@ -425,6 +428,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     cloudWorld: floating,
     landless: facts.landless,
     floatHeight: floating ? 900 : 0,
+    droplets: floating ? dropletMicrometers(facts) : 0,
     belts: {
       count: clamp(2.2 * power(240 / Math.max(parameters.rotationHours, 5), 0.42), 1.2, 9),
       contrast: 0.45 + 0.55 * smoothstep(1000, 30, parameters.rotationHours),

@@ -192,6 +192,11 @@ export interface HomeChange {
   house: number | null;
 }
 
+export interface TradeChange {
+  day: number;
+  occupation: Occupation;
+}
+
 export interface Partnership {
   /** The other person. */
   id: number;
@@ -216,7 +221,10 @@ export interface Person {
   /** Every partnership, the oldest first, so that the past of a person can be told. */
   partners: Partnership[];
   children: number[];
+  /** The trade now, or null for a child. */
   occupation: Occupation | null;
+  /** Every trade with its first day, the oldest first. Nobody has one before growing up. */
+  trades: TradeChange[];
   /** 0 is untrained, 1 is a specialist. */
   skill: number;
   /** 0 is dying, 1 is well. */
@@ -639,6 +647,11 @@ export interface Sample {
    * grows back, not even when a ship lands. Null where there is rock.
    */
   metalShare: number | null;
+  /**
+   * Warmth outside the walls on this day, in kelvin, with the season and the slow drift. Null in
+   * samples from before rules 18.
+   */
+  outsideKelvin: number | null;
 }
 
 /** Sums of `PowerState` since the last sample. */

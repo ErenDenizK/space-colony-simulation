@@ -10,6 +10,7 @@ import { deriveFooting, type Footing } from '../core/planet/footing.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { windAtSea } from './afloat.ts';
+import { windwardAloft } from './aloft.ts';
 import type { Site } from './site.ts';
 
 export interface Surface {
@@ -30,11 +31,14 @@ export function surfaceOf(
   return {
     footing: deriveFooting(planet.parameters, facts),
     // By the water, the wind of the day comes from the sea. Elsewhere, homes turn their backs to it.
+    // In the air, whole towns turn, until all envelopes point into it.
     wind: facts.landless
       ? windAtSea(front)
-      : against === 'shore'
-        ? front + Math.PI + 0.35
-        : front + 0.5,
+      : facts.site.kind === 'floating'
+        ? windwardAloft(front) + Math.PI
+        : against === 'shore'
+          ? front + Math.PI + 0.35
+          : front + 0.5,
     windMetersPerSecond: facts.site.windMetersPerSecond,
   };
 }

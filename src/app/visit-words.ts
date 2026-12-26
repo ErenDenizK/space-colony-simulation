@@ -6,7 +6,7 @@
  * speaks of people first, says at most four things, and says nothing about what is still to come.
  */
 
-import { listOf } from '../core/colony/colony.ts';
+import { listOf, tradeOn } from '../core/colony/colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -207,8 +207,9 @@ function changeFor(absence: Absence, person: Person): string | null {
     return `${known} has moved to another house.`;
 
   const age = ageOn(person, to);
-  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && person.occupation)
-    return `${known} is grown up now, and works as ${person.occupation === 'engineer' ? 'an' : 'a'} ${person.occupation}.`;
+  const trade = tradeOn(person, to);
+  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && trade)
+    return `${known} is grown up now, and works as ${trade === 'engineer' ? 'an' : 'a'} ${trade}.`;
   return null;
 }
 

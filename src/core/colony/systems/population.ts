@@ -13,6 +13,7 @@ import {
   record,
   standing,
   structuresOf,
+  takeUpTrade,
 } from '../colony.ts';
 import { FIRST_NAMES_FEMALE, FIRST_NAMES_MALE, HOUSE_CAPACITY, LAST_NAMES } from '../content.ts';
 import { updateShortage } from '../trouble.ts';
@@ -56,7 +57,8 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     parents: draft.parents ? [draft.parents[0].id, draft.parents[1].id] : null,
     partner: null,
     children: [],
-    occupation: draft.occupation,
+    occupation: null,
+    trades: [],
     skill: draft.skill,
     health: 0.95,
     morale: 0.65,
@@ -72,6 +74,7 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     partners: [],
     end: null,
   };
+  if (draft.occupation) takeUpTrade(state, person, draft.occupation);
   state.people.push(person);
   return person;
 }
@@ -236,7 +239,7 @@ function growUp(context: ColonyContext, people: readonly Person[]): void {
     const age = ageYears(state, person);
     if (person.occupation === null) {
       if (age < WORKING_AGE) continue;
-      person.occupation = scarcestTrade(context);
+      takeUpTrade(state, person, scarcestTrade(context));
       person.skill = 0.15 + 0.5 * teaching;
     } else {
       // Practice makes a specialist, but only as far as someone can teach the rest.
@@ -271,7 +274,7 @@ function retrain(context: ColonyContext, people: readonly Person[]): void {
   for (let i = 0; i < wanted; i += 1) {
     const person = candidates[candidates.length - 1 - i];
     if (!person) return;
-    person.occupation = target;
+    takeUpTrade(state, person, target);
     person.skill *= 0.6;
   }
 }

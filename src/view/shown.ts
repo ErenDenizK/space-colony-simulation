@@ -2,12 +2,15 @@
 
 import { Vector3, Vector4 } from 'three';
 import { smoothstep } from '../core/math.ts';
+import { tradeOn } from '../core/colony/colony.ts';
 import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { homesOf } from './homes.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
+import { blockedBy, inFrame } from './aloft.ts';
+import { bendAround, type Bend } from './descent.ts';
 import { fitPattern, highestReach } from './look.ts';
 import { Leaning, standAmong } from './graves.ts';
 import { risenAt, SINKING_DAYS } from './afloat.ts';
@@ -15,14 +18,22 @@ import type { Answering, Asked } from './asking.ts';
 import { shipAt } from './berth.ts';
 import { deckAt } from './deck-ways.ts';
 import { ErrandRecord } from './errands.ts';
-import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn, type Sitter } from './bench.ts';
+import {
+  benchAloft,
+  benchOn,
+  feelLikeSitting,
+  isEvening,
+  pennantAt,
+  sittersOn,
+  type Sitter,
+} from './bench.ts';
 import { heapAt, heapGrowth, standOn, stonesOn, type Stand } from './lookout.ts';
 import { Flotilla } from './flotilla.ts';
 import { MarkRecord } from './marks.ts';
-import { NeglectRecord, neglectAfter, packAge, packNeglect, type Beds } from './neglect.ts';
+import { NeglectRecord, leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
-import { MAX_LAMPS } from './objects/model.ts';
+import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { rotorOf, turned, type Rotor } from './rotors.ts';
 import {
@@ -44,10 +55,12 @@ import {
   SETTLES_FROM,
   settlingOf,
   stoneInWind,
+  tracesAfter,
   treadOf,
   type Pad,
 } from './settling.ts';
 import { shipHeightOn, touchdownsOf } from './pad.ts';
+import type { OpenGround } from './sills.ts';
 import { SignRecord, outdoorsOn } from './signs.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
 import type { TargetWindow, Town } from './town.ts';
@@ -58,6 +71,7 @@ import { WarmthRecord } from './warmth.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { NearStones } from './near-stones.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
+import { isExact } from './contact.ts';
 import { Places } from './places.ts';
 import { stretchesOf, waysOf } from './ways.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
@@ -231,18 +245,25 @@ export class ShownColony {
   /** Those who sit there just now, as last drawn. */
   private seated: Placement[] = [];
   /** Where the wind comes from, as an angle around y. */
+  /** Ways from the watch to houses that were looked for already. */
+  private readonly bends = new Map<number, Bend | null>();
   private readonly windward: number;
   /** Size of the heap of soil on any day. */
   private readonly growth: (day: number) => number;
   private lights: Float32Array = new Float32Array(0);
   private shownKey = '';
   private readonly slopes = new Map<Placement, readonly [number, number]>();
+  /** Height of the open ground as its mesh has it, which rounds small humps off. */
+  private openGround: OpenGround = (x, z) => groundAt(this.place.world, this.place.terrain, x, z);
   private pads: readonly Pad[] = [];
   /** Null where no ground is. */
   private readonly nearStones: NearStones | null = null;
   private settledKey = '';
   /** How many meshes had arrived when the foot of something was only a guess, or null. */
   private guessedAt: number | null = null;
+  /** Whether the foot of something is only a guess, and models that are not known exactly yet. */
+  private isGuessed = false;
+  private vague: readonly ObjectModel[] = [];
   private day = 0;
   private clock = 0.8;
   private lastStand: Stand | null | undefined;
@@ -318,6 +339,7 @@ export class ShownColony {
     );
     if (firm) {
       const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
+      this.openGround = drawn;
       for (const block of this.plan.placements)
         if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
           block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
@@ -359,6 +381,7 @@ export class ShownColony {
     // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
     const end = this.marks.endOf(structure.id, this.day);
     if (end?.ending === 'cut loose') risen *= smoothstep(RISE_DAYS, 0, this.day - end.day);
+    risen *= leftOfWreck(structure, this.day);
     if (placement.until === undefined) return risen;
     // The wreck is gone before the new walls rise.
     return risen * smoothstep(-RISE_DAYS, -2 * RISE_DAYS, this.day - placement.until);
@@ -369,12 +392,12 @@ export class ShownColony {
     const { day } = this;
     if (day >= until) return 0;
     if (structure === null) return risenAt(from, day);
-    const { builtDay, sunkDay, clearedDay, raft } = this.state.structures[structure]!;
+    const one = this.state.structures[structure]!;
+    const { builtDay, sunkDay, raft } = one;
     const carrier = this.plan.fleet!.rafts.find(({ id }) => id === (raft ?? structure));
     if (sunkDay !== null && day >= sunkDay + SINKING_DAYS) return 0;
     // Waves and salt take the last of a wreck, and nobody has to clear it away.
-    const left = clearedDay === null ? 1 : smoothstep(clearedDay, clearedDay - DAYS_PER_YEAR, day);
-    return risenAt(Math.max(builtDay, carrier?.from ?? 0, from), day) * left;
+    return risenAt(Math.max(builtDay, carrier?.from ?? 0, from), day) * leftOfWreck(one, day);
   }
 
   /** The house that the descent ends at. */
@@ -382,13 +405,42 @@ export class ShownColony {
     return this.target && this.plan.placements[this.target.placement]!.structure;
   }
 
+  /** Whether people have taken something apart, or begun to carry its wreck away. */
   private isTakenApart(structure: number | null): boolean {
-    return this.marks.endOf(structure, this.day)?.ending === 'taken apart';
+    if (this.marks.endOf(structure, this.day)?.ending === 'taken apart') return true;
+    return structure !== null && leftOfWreck(this.state.structures[structure]!, this.day) < 1;
   }
 
   /** Whether people have taken the house apart that the descent ends at. */
   get hasLostTarget(): boolean {
     return this.isTakenApart(this.house);
+  }
+
+  /**
+   * How the eye gets from the watch of a floating town to a house without going through a deck or an
+   * envelope. Null where it cannot, or on the ground.
+   */
+  bendTo(row: number): Bend | null {
+    const { aloft: watch, placements } = this.plan;
+    if (!watch) return null;
+    const known = this.bends.get(row);
+    if (known !== undefined) return known;
+    const { x, y, z, heading } = placements[row]!;
+    const glass = inFrame(heading, 0, 5);
+    const { look } = this.place.world;
+    const path = {
+      window: new Vector3(x + glass.x, y + 2, z + glass.z),
+      heading,
+      orbitHeading: heading,
+      radius: look.radius,
+      airTop: look.airTop,
+      floating: true,
+      ground: () => -look.floatHeight,
+      stand: { eye: new Vector3(...watch.eye), target: new Vector3(...watch.target) },
+    };
+    const bend = bendAround(path, blockedBy(watch, { x, z }));
+    this.bends.set(row, bend);
+    return bend;
   }
 
   /** The place of a house in the plan, or null if it does not stand there now. */
@@ -640,13 +692,17 @@ export class ShownColony {
       },
       footing,
       this.traces?.on(day),
+      this.openGround,
     );
-    const gone = neglectAfter((day - neglect.endedDay) / DAYS_PER_YEAR);
-    const { depth, rim } = treadOf(footing);
-    const tread = new Vector4(depth, rim, 1 - gone, driftAfter(Infinity, footing));
-    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing));
+    const { way } = tracesAfter((day - neglect.endedDay) / DAYS_PER_YEAR, footing);
+    const treading = treadOf(footing);
+    const { depth, rim } = treading;
+    const tread = new Vector4(depth, rim, way, driftAfter(Infinity, footing));
+    this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing), treading);
     this.pads = settling.pads;
-    this.guessedAt = settling.isRough ? meshesArrived() : null;
+    this.vague = settling.vague;
+    this.guessedAt = settling.isRough || this.vague.length > 0 ? meshesArrived() : null;
+    this.isGuessed = settling.isRough;
   }
 
   /** How steeply the open ground rises below a thing along x and z. */
@@ -669,6 +725,9 @@ export class ShownColony {
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
     if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
+    this.guessedAt = meshesArrived();
+    // What is far away never needs a finer mesh, so only an arrival that says more counts.
+    if (!this.isGuessed && !this.vague.some(isExact)) return;
     this.settledKey = '';
     this.settleGround();
   }
@@ -704,7 +763,8 @@ export class ShownColony {
     const { isOutdated } = this;
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true });
     // Those who were outside when the eye last saw them have to leave, even if nobody follows.
-    if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !this.plan.lookout)
+    const { lookout, aloft } = this.plan;
+    if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !lookout && !aloft)
       return false;
     this.move(walked, shadows || isOutdated, isOutdated);
     return true;
@@ -712,6 +772,14 @@ export class ShownColony {
 
   private readonly ground = (x: number, z: number): number =>
     groundAt(this.place.world, this.place.terrain, x, z) + padLift(this.pads, x, z);
+
+  /**
+   * Where a live body stands before anything has changed the ground. The shader adds all that has,
+   * also the leveled ground around a building, which would count twice otherwise.
+   */
+  private openAt({ x, y, z }: { x: number; y: number; z: number }): number {
+    return y - padLift(this.pads, x, z);
+  }
 
   /** What people walk on: the ground, or the decks of a town at sea. */
   private readonly floor = (x: number, z: number): number =>
@@ -758,7 +826,7 @@ export class ShownColony {
   /** Moves everything outside to a moment. With `anew`, that may be far from the last one. */
   private move(walked: number, shadows: boolean, anew = false): void {
     this.walkedTo = walked;
-    const { lookout } = this.plan;
+    const { lookout, aloft } = this.plan;
     this.town.act(
       new Map([...this.traffic.doorsAt(walked), ...turned(this.rotors, walked)]),
       shadows,
@@ -769,14 +837,15 @@ export class ShownColony {
       this.walkers.pose(this.outside, this.eye, walked, this.floor, anew && this.isExact);
     const moving = this.outside.map((one, row): Placement => {
       const motion = moves?.get(row);
-      return motion ? { ...one, motion } : one;
+      return motion ? { ...one, y: this.openAt(one), motion } : one;
     });
     const ship = this.ship();
     if (ship) moving.push(ship);
     this.walkers.rehearseAnew();
     for (const { walks, ...thing } of this.beside) {
       const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
-      moving.push({ ...thing, ...body, y: this.floor(thing.x, thing.z) });
+      const y = this.floor(thing.x, thing.z);
+      moving.push({ ...thing, ...body, y: body ? this.openAt({ ...thing, y }) : y });
     }
     this.seated = [];
     const { heap } = this;
@@ -785,15 +854,20 @@ export class ShownColony {
       moving.push({ ...scenery, ...heapAt(lookout, heap, this.ground), kind: 'spoil-heap' });
       for (const stone of stonesOn(lookout, heap, this.ground))
         moving.push({ ...scenery, ...stone, kind: 'boulder' });
+    }
+    if (aloft || (lookout && heap > 0.05)) {
       const { facts } = this.place;
       const isDark = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
       const isLit = this.sitters.length > 0 && !isDark;
       const neglect = packNeglect(this.neglect.at(null, this.day));
-      const bench = benchOn(lookout, heap, this.ground, {
+      const company = {
         sitters: this.sittersNow.map(({ look }) => look),
         pennant: pennantAt(facts.site, facts.gravity, walked),
         wind: this.windward,
-      });
+      };
+      const bench = aloft
+        ? benchAloft(aloft, company)
+        : benchOn(lookout!, heap, this.ground, company);
       this.seated = bench.filter(({ kind }) => kind === 'sitter');
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isLit, neglect });
@@ -958,6 +1032,7 @@ export class ShownColony {
           },
           life,
           ageYears,
+          tradeOn(person, this.day),
         );
         const skin = skinOf(state.people, id);
         const looks = { key: id, skin, female: person.female, ageYears };
@@ -1003,8 +1078,7 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
-    let best: TargetWindow | null = null;
-    let bestScore = -Infinity;
+    const rated: { row: number; score: number }[] = [];
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
       if (this.isTakenApart(p.structure)) return;
@@ -1045,12 +1119,15 @@ export class ShownColony {
         facing * 2 +
         shade * 1.5 -
         Math.hypot(p.x, p.z) * 0.002;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { placement: row, slot: 0 };
-      }
+      rated.push({ row, score });
     });
-    return best;
+    rated.sort((a, b) => b.score - a.score);
+    // Of the best ones, the eye takes the first that it can reach. On the ground, it always can.
+    const reached = plan.aloft
+      ? rated.slice(0, 12).find(({ row }) => this.bendTo(row) !== null)
+      : undefined;
+    const best = reached ?? rated[0];
+    return best ? { placement: best.row, slot: 0 } : null;
   }
 
   /** Person who lives behind the window that the descent ends at. */

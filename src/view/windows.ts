@@ -21,6 +21,8 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   ...kindsWhere(({ openAtNight }) => openAtNight),
   'landing-pad',
   'gangway',
+  'plumb-line',
+  'pulpit',
   'stores-rack',
   'deck-lamp',
 ]);
@@ -213,6 +215,8 @@ export function windowLights(inputs: LightInputs): Float32Array {
       // Lamps of machines tell that they run, and nobody turns them off.
       else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power.whole);
       else if (placement.kind === 'mast') level = 1.4;
+      // Whoever comes to the watch in the evening lights its lantern.
+      else if (placement.kind === 'pulpit') level = working ? 0 : 0.65;
       else if (placement.kind === 'landing-ship') level = 0.5;
       else if (row === evening && !working)
         level = 0.65 * lit.get(row)! * smoothstep(...EVENING_SHIFT, power.industry);

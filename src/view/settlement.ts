@@ -12,12 +12,14 @@ import type { Structure, StructureKind } from '../core/colony/types.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { namesOnRail, overlook, planAtSea, type Fleet, type Overlook } from './afloat.ts';
+import { DECK, DECK_STEP, Rafts, type Watch } from './aloft.ts';
 import { scatterBlocks } from './blocks.ts';
 import { layStones, type Remembered } from './graves.ts';
 import { keptOnDecks } from './deck-life.ts';
 import { planDeckWays } from './deck-ways.ts';
 import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
+import { layLines } from './moorings.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES, dugDepth } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
@@ -62,9 +64,12 @@ export interface SettlementPlan {
   front: number;
   /** Where people go to look at their town. Null where nobody digs. */
   lookout: Lookout | null;
-  /** The rafts of a town at sea, and where somebody stands who looks at it. */
+  /** The rafts of a town at sea. */
   fleet?: Fleet;
+  /** Where somebody stands who looks at a town that has no ground. */
   watch?: Overlook;
+  /** The same place on a town in the air, with everything that hangs around it. */
+  aloft?: Watch;
 }
 
 /** What the town needs to know about its heap of soil before it is laid out. */
@@ -199,6 +204,7 @@ function unitsOf(
   { x, z, heading }: { x: number; z: number; heading: number },
   heightAt: (x: number, z: number) => number,
   depth = Infinity,
+  scale = 1,
 ): Placement[] {
   const model = objectModel(kind, version);
   // Homes stand on ground that has been leveled through their middle, see `Pad`. A slope cancels out
@@ -220,7 +226,7 @@ function unitsOf(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
   return fitting.map((unit, i) => {
-    const at = ahead(heading, unit.right, unit.ahead);
+    const at = ahead(heading, unit.right * scale, unit.ahead * scale);
     // The doorstep meets the ground. The back digs into a slope or stands on its footing.
     const step = ahead(heading, 0, model.depth * 0.4);
     const y =
@@ -235,7 +241,7 @@ function unitsOf(
       y,
       z: z + at.z,
       heading: heading + (unit.turn ?? 0),
-      scale: 1,
+      scale,
     };
   });
 }
@@ -967,6 +973,20 @@ function layTown(
   return { placements, taken, fixed, found };
 }
 
+/** Width of the foot of a tower, in meters. People walk below everything else of it. */
+const TOWER_FOOT = 7;
+
+/** Tunnels of beds are cut a little shorter at sea, so that two greenhouses fit on one deck. */
+const scaleOnDeck = (kind: ObjectKind): number => (kind === 'greenhouse' ? 0.94 : 1);
+
+/** Room that a structure takes on the deck of a raft, in meters. */
+export function roomOnDeck(kind: ObjectKind, version: number): { width: number; depth: number } {
+  if (kind === 'wind-turbine') return { width: TOWER_FOOT, depth: TOWER_FOOT };
+  const { width, depth } = footprint(kind, version);
+  const scale = scaleOnDeck(kind);
+  return { width: width * scale, depth: depth * scale };
+}
+
 /** A town on a sea without a shore. See `afloat.ts`. */
 function planOnRafts(
   structures: readonly Structure[],
@@ -976,65 +996,47 @@ function planOnRafts(
   /** The dead, whose names hang at the rail. */
   names: HeapPlan['stones'],
 ): SettlementPlan {
-  const { placements, fleet } = planAtSea(
+  const { placements, fleet, stands } = planAtSea(
     structures,
     front,
-    (structure, at, y) => unitsOf(structure, versionOf(structure, homes), at, () => y),
+    (structure, at, y) =>
+      unitsOf(
+        structure,
+        versionOf(structure, homes),
+        at,
+        () => y,
+        Infinity,
+        scaleOnDeck(structure.kind),
+      ),
     level,
+    (structure) => roomOnDeck(structure.kind, versionOf(structure, homes)),
   );
-  placements.push(...keptOnDecks(structures, fleet.rafts, front, level));
+  placements.push(...keptOnDecks(structures, fleet.rafts, front, fleet.corner, level));
   const days = names.map(({ day }) => day);
-  placements.push(...namesOnRail(days, front, level));
-  const paths = planDeckWays(placements, structures, fleet.rafts, front);
-  return { placements, paths, front, lookout: null, fleet, watch: overlook(front) };
+  placements.push(...namesOnRail(days, front, fleet.corner, level));
+  const paths = planDeckWays(placements, structures, fleet.rafts, stands, front);
+  return {
+    placements,
+    paths,
+    front,
+    lookout: null,
+    fleet,
+    watch: overlook(front, fleet.corner, level),
+  };
 }
 
-/** Length and depth of a deck, in meters. Its envelope hangs above it. */
-const DECK = { length: 34, depth: 15 };
-/** Decks of a raft lie one behind the other, this far from middle to middle. */
-const DECK_STEP = 27;
 /** Where the gate of a deck is, to the right of its middle, in meters. */
 const GATE = 14.7;
-const RAFT_DECKS = 3;
-/** Rafts keep their distance, so that no envelope ever touches another. */
-const RAFT_STEP = 67;
+/** What weighs so much that it gets decks of its own. */
+const HEAVY: ReadonlySet<StructureKind> = new Set([
+  'reactor',
+  'battery-bank',
+  'water-plant',
+  'oxygen-plant',
+  'foundry',
+]);
 
-interface Deck {
-  x: number;
-  y: number;
-  z: number;
-  heading: number;
-  /** Day on which something first stands on it. Until then, it is not there. */
-  from: number;
-  /** Middles of its free places, in meters to the right of its own middle. */
-  places: number[];
-}
-
-/** Rafts of three moored decks, in loose bows. The first one looks ahead with nothing before it. */
-function raftSpots(front: number, random: RandomStream): Omit<Deck, 'from' | 'places'>[] {
-  const rafts: { x: number; y: number; z: number; heading: number; cost: number }[] = [];
-  for (let row = 0; row < 14; row += 1)
-    for (let i = -9; i <= 9; i += 1) {
-      const loose = row === 0 && i === 0 ? 0 : 1;
-      const right = (i + (row % 2) * 0.5) * RAFT_STEP + loose * random.between(-4, 4);
-      const behind = row * (DECK_STEP * RAFT_DECKS + 34) + 0.0016 * right * right;
-      rafts.push({
-        ...ahead(front, right, -behind - loose * random.between(0, 14)),
-        y: loose * (random.between(-15, 15) + 11 * row),
-        heading: front + loose * random.between(-0.06, 0.06) - right * 0.0011,
-        cost: Math.hypot(right, behind * 0.8) + loose * random.between(0, 24),
-      });
-    }
-  rafts.sort((a, b) => a.cost - b.cost);
-  return rafts.flatMap(({ x, y, z, heading }) =>
-    Array.from({ length: RAFT_DECKS }, (_, k) => {
-      const at = ahead(heading, 0, -k * DECK_STEP);
-      return { x: x + at.x, y, z: z + at.z, heading };
-    }),
-  );
-}
-
-/** Decks that hang below their own envelopes. New ones join behind and beside the others. */
+/** Decks that hang below their own envelopes. See `aloft.ts` for where they hang. */
 function planFloating(
   structures: readonly Structure[],
   front: number,
@@ -1042,62 +1044,56 @@ function planFloating(
   homes: Homes,
 ): SettlementPlan {
   const placements: Placement[] = [];
-  const random = new RandomStream(key, 'decks');
-  const spots = raftSpots(front, random);
-  const decks: Deck[] = [];
-  const addDeck = (): Deck | null => {
-    const spot = spots[decks.length];
-    if (!spot) return null;
-    const deck = { ...spot, from: Infinity, places: [-8.4, 8.4] };
-    decks.push(deck);
-    return deck;
-  };
-
+  const rafts = new Rafts(front, key);
+  /** Day on which something first stands on each deck. Until then, it is not there. */
+  const from: number[] = [];
+  /** The same for the first water plant on each. */
+  const waters = new Map<number, number>();
   for (const structure of structures) {
+    const { kind, builtDay } = structure;
     // Every deck hangs below an envelope of its own, and thin panels cover the tops of these.
-    if (structure.kind === 'lifting-envelope' || structure.kind === 'solar-field') continue;
+    if (kind === 'lifting-envelope' || kind === 'solar-field') continue;
     const version = versionOf(structure, homes);
-    const whole = footprint(structure.kind, version).width > DECK.length / 2 - 0.5;
-    // Homes take the front of a raft, where the view is open. The rest goes behind them.
-    const wanted = (deck: Deck, d: number): boolean =>
-      whole
-        ? deck.places.length === 2
-        : deck.places.length > 0 && (structure.kind === 'house') === (d % RAFT_DECKS === 0);
-    let deck = decks.find(wanted) ?? null;
-    while (!deck) {
-      const next = addDeck();
-      if (!next) break;
-      if (wanted(next, decks.length - 1)) deck = next;
-    }
-    if (!deck) continue;
-    const right = whole ? 0 : deck.places[0]!;
-    deck.places = whole ? [] : deck.places.slice(1);
-    deck.from = Math.min(deck.from, structure.builtDay);
-    const at = ahead(deck.heading, right, 0);
+    const place = rafts.place({
+      home: kind === 'house',
+      heavy: HEAVY.has(kind),
+      whole: footprint(kind, version).width > DECK.length / 2 - 0.5,
+    });
+    if (!place) continue;
+    const { x, y, z, heading } = rafts.decks[place.deck]!;
+    from[place.deck] = Math.min(from[place.deck] ?? Infinity, builtDay);
+    if (kind === 'water-plant' && !waters.has(place.deck)) waters.set(place.deck, builtDay);
+    const at = ahead(heading, place.right, 0);
     placements.push(
-      ...unitsOf(
-        structure,
-        version,
-        { x: deck.x + at.x, z: deck.z + at.z, heading: deck.heading },
-        () => deck.y,
-        DECK.depth,
-      ),
+      ...unitsOf(structure, version, { x: x + at.x, z: z + at.z, heading }, () => y, DECK.depth),
     );
   }
-  for (const [d, { x, y, z, heading, from }] of decks.entries()) {
-    if (from === Infinity) continue;
+  for (const [d, { x, y, z, heading, row }] of rafts.decks.entries()) {
+    const day = from[d];
+    if (day === undefined) continue;
     const scenery = { structure: null, variant: 0, scale: 1, y, heading };
-    placements.push({ ...scenery, kind: 'platform', x, z, from });
-    const before = d % RAFT_DECKS > 0 ? decks[d - 1]!.from : Infinity;
-    if (before === Infinity) continue;
+    placements.push({ ...scenery, kind: 'platform', x, z, from: day });
+    const before = row > 0 ? from[d - 1] : undefined;
+    if (before === undefined) continue;
     const at = ahead(heading, GATE, DECK_STEP / 2);
     placements.push({
       ...scenery,
       kind: 'gangway',
       x: x + at.x,
       z: z + at.z,
-      from: Math.max(from, before),
+      from: Math.max(day, before),
     });
   }
-  return { placements, paths: [], front, lookout: null };
+  for (const line of layLines(rafts.decks, from, waters, rafts.rafts, front, key))
+    placements.push({ ...line, structure: null });
+  const first = Math.min(...from.filter((day) => day !== undefined));
+  const watch = first < Infinity ? rafts.watch() : null;
+  if (watch) {
+    const scenery = { structure: null, variant: 0, scale: 1, from: first };
+    placements.push(
+      { ...watch.deck, ...scenery, kind: 'platform' },
+      { ...watch.pulpit, ...scenery, kind: 'pulpit' },
+    );
+  }
+  return { placements, paths: [], front, lookout: null, ...(watch ? { watch, aloft: watch } : {}) };
 }

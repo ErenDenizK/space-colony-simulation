@@ -64,6 +64,17 @@ function checkRafts(state: ColonyState): void {
   for (const [raft, slots] of used) expect(slots, `raft ${raft}`).toBeLessThanOrEqual(SLOTS);
 }
 
+/** How many workshops, foundries, clinics, and schools each raft carries that has one. */
+function hallsByRaft(state: ColonyState): number[] {
+  const halls = new Map<number, number>();
+  for (const { kind, raft, clearedDay, sunkDay } of state.structures) {
+    if (!['workshop', 'foundry', 'clinic', 'school'].includes(kind)) continue;
+    if (raft === null || clearedDay !== null || sunkDay !== null) continue;
+    halls.set(raft, (halls.get(raft) ?? 0) + 1);
+  }
+  return [...halls.values()];
+}
+
 describe('a town at sea', () => {
   const landed = foundColony(createExperiment(UNDINE, 3)).state;
   const town = foundColony(createExperiment(UNDINE, 3));
@@ -73,7 +84,9 @@ describe('a town at sea', () => {
     checkRafts(landed);
     while (!state.outcome) {
       stepColony(town);
-      if (state.clock.step % 90 === 0) checkRafts(state);
+      if (state.clock.step % 90 !== 0) continue;
+      checkRafts(state);
+      expect(Math.max(0, ...hallsByRaft(state))).toBeLessThanOrEqual(2);
     }
     checkRafts(state);
     expect(state.structures.filter(({ kind }) => kind === 'raft').length).toBeGreaterThan(5);
@@ -84,6 +97,15 @@ describe('a town at sea', () => {
     expect(landed.structures[0]).toMatchObject({ kind: 'raft', cell: 0 });
     expect(landed.structures.find(({ kind }) => kind === 'house')!.raft).toBe(0);
     expect(landed.log[0]!.text).toContain('step onto the first raft');
+  });
+
+  it('lands its workshops, its foundry, and its clinic on different rafts', () => {
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const { state } = foundColony(createExperiment(UNDINE, seed, { crew: 60, cargoTonnes: 600 }));
+      const halls = hallsByRaft(state);
+      expect(halls.length).toBeGreaterThan(3);
+      expect(Math.max(...halls)).toBe(1);
+    }
   });
 
   it('loses a raft in a storm only after one of its joints has broken', () => {
@@ -139,8 +161,8 @@ describe('a town on land or in the air', () => {
 });
 
 describe('the log of a town at sea that died', () => {
-  // Here, 60 people die of thirst nine years after a raft took one of two water plants with it.
-  const { state } = runColony(createExperiment(UNDINE, 9));
+  // No town that landed with so little for so many has lived for a century yet.
+  const { state } = runColony(createExperiment(UNDINE, 4, { crew: 60, cargoTonnes: 240 }));
 
   it('leads back to a raft or to the metal', () => {
     expect(state.outcome!.kind).toBe('died-out');

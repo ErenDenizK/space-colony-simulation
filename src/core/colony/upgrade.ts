@@ -10,6 +10,7 @@ import { clamp } from '../math.ts';
 import { derivePlanet } from '../planet/physics.ts';
 import { RandomStream } from '../random.ts';
 import { hasOre, metalInStore } from './metal.ts';
+import { WORKING_AGE } from './systems/labor.ts';
 import {
   DAYS_PER_YEAR,
   type Blight,
@@ -39,6 +40,7 @@ export const UPGRADES: Ways = {
   14: knowFriends,
   15: countMetal,
   16: takeToSea,
+  17: noteTrades,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -163,6 +165,21 @@ function countMetal({ experiment, state }: Saved): void {
   const first = metalInStore(state);
   // The landing stands for the day on which people saw that there was no rock.
   state.metal = { told: 0, first, least: first, scarce: null, halted: null };
+}
+
+/**
+ * Rules 18 know since when somebody has had their trade. Before that, only the last trade was
+ * written down, so it counts from the landing or from the day on which they grew up. A shrinking
+ * town also decides in another way what it closes, and that needs nothing from the past.
+ */
+function noteTrades({ state }: Saved): void {
+  for (const person of state.people) {
+    const { occupation, bornHere, bornDay, arrivedDay } = person;
+    const day = bornHere ? bornDay + WORKING_AGE * DAYS_PER_YEAR : arrivedDay;
+    person.trades = occupation ? [{ day, occupation }] : [];
+  }
+  // Nor did anybody write down how warm it had been outside.
+  for (const sample of state.history) sample.outsideKelvin = null;
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */
