@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: One session gathers what six had made
+
+- **The other session had already solved it, and nobody had read that far.** The lead was about to build a closed wall that stands in for coils in the distance. The recipes of the 3D session had one, under the name `far`, and only the tool that bakes did not read it. Look into the newest state of a branch before you repair what an older one lacked.
+- **A new mesh lost the color of its planet.** The coil wall had become a mesh of its own, and the list of meshes that are made of the local soil did not know its name. Homes on Mars would have been gray, and no test would have said so. Now the wall stands in that list.
+- **What was dropped on the way made no error.** People had learned to load their packs, draw up their shoulders, and close their hands. The page mixed two poses field by field, with a list from before these fields. All of them were optional, so the types agreed. A function that passes a thing on belongs beside the type of that thing.
+- **A branch that nobody can merge still deserves a place.** `git merge -s ours` keeps its commits in the history without its changes, and [one table](kept-work.md) says what is in it and why it waits. Before that, six branches existed only on a machine that is thrown away.
+
 ## 2026-12-26: The last merge of the night
 
 - **A red test was called a stale pattern, and it had found a real fault.** The list of cells for craters had moved from a table into a sum, and a test failed because it searched for the table. Three sessions saw it and called it the test's fault. Once the test read the sum, it showed that `2 / 1.5` had been written with four digits: the third layer had 4 cells in the shader and 5 in the ground, so the card drew craters where the ground had none. Repair a failing test before you judge it.

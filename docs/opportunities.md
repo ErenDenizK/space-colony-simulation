@@ -43,7 +43,7 @@ Ranked on 2026-12-25 with these questions beside the list. Most of it is built n
 | G | [The ground under a town](#g-the-ground-under-a-town): rock, ore, and ice that decide its place and its fate | | Built: [metal needs rock](decisions/0030-metal-needs-rock.md) |
 | W | [Weather with two faces](#w-weather-with-two-faces): feathers of ice that stop the turbines, a sky that shines where the air holds the storm | C | Partly built: fog, storms, glow. Ice on masts is open |
 | T | [Ties between people](#t-ties-between-people): grief that falls on some and not on all, errands outside, one person to begin with | | Built: ties, errands, and one person to begin with |
-| V | Objects that move: doors, gates, bodies that walk by their own joints. Bodies and houses for each world come from the session that designs objects | | Built. Doors still stay shut |
+| V | Objects that move: doors, gates, bodies that walk by their own joints. Houses and bodies fit each world | | Built. Doors open for whoever goes in or out, and houses have backs and grow |
 | M | [Marks that events leave](#m-marks-that-events-leave) in the town | C, V | Built: [what disasters leave](decisions/0032-what-disasters-leave.md) |
 | X | [The drill](#x-the-drill): somebody who knows nothing adds a world, a structure, an event, and a system from the documents alone | first merges | One agent got through by reading the code. A second try is open |
 | A | [Any moment](#a-any-moment) drawn by lot | first merges | Eight lots drawn, and it goes on |
@@ -213,6 +213,16 @@ A link holds the planet and the luck, but it opens a menu. It should open the ye
 ## 10. Sound
 
 Wind after the density and speed of sound of each air, pumps that hum as long as there is power, and a warm room behind the glass. It stays off until asked for.
+
+## Raised and not worked out yet
+
+Eren named these in conversation. Nobody has designed them, and none of them is promised.
+
+| Idea | What it could show | What to find out first |
+|---|---|---|
+| An eye for the magnetic field | Why one world keeps its air and shields its people, and another does not | What of a field is near enough to a town to be seen, and not only drawn as lines around a globe |
+| Settlements under the ground | Shelter from radiation, cold, and storms, and what living without a window costs | How the town shows it from outside, because nobody wants to cut houses open |
+| A colony that changes its planet | Warmer air, a first cloud, lichen on a rock, after centuries and not after years | Whether any honest number lets a town of some hundred people do it at all |
 
 ## Left out, and why
 
