@@ -32,8 +32,10 @@ export class Fade {
   }
 
   go(whenGone: (() => void) | null = null, feel = GOING): void {
-    this.whenGone = whenGone;
     this.way.aim(0, feel);
+    // What nobody sees any more has no way to go.
+    if (this.way.rests) whenGone?.();
+    else this.whenGone = whenGone;
   }
 
   /** How much of it is seen now, from 0 to 1. */

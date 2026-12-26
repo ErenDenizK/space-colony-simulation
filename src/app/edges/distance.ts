@@ -258,7 +258,8 @@ export class Distance {
   turnNorth(): void {
     const { eye } = this.play;
     const { heading } = eye.now;
-    if (heading === null) return;
+    // To turn would end a flight halfway.
+    if (heading === null || eye.isTravelling) return;
     // Whatever still runs on from the last drag ends here.
     eye.turn(0);
     this.northward = new Spring(-signed(heading), TURNING);
@@ -268,8 +269,9 @@ export class Distance {
   private turnOn(heading: number, seconds: number): void {
     const { northward, play, visit } = this;
     if (!northward) return;
-    // A hand that turns the eye meanwhile has the last word.
-    if (Math.abs(signed(heading + northward.value)) > DISTURBED) {
+    // Whoever turns the eye meanwhile, or sends it somewhere, has the last word.
+    const isDisturbed = Math.abs(signed(heading + northward.value)) > DISTURBED;
+    if (isDisturbed || play.eye.isTravelling) {
       this.northward = null;
       return;
     }
