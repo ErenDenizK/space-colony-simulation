@@ -19,8 +19,20 @@ Before any rule changes, one question has to be answered: does somebody look up 
 
 ## What is not known
 
-- Whether the computer stays cool. There is no graphics card where this was built.
+- Whether the fan starts when it stands open for hours. Only single minutes were measured.
 - Whether the eye drifts to it. Only somebody who works beside it can say.
+
+## What it costs
+
+Measured on a MacBook with an M1 Pro on 26 December 2026, at medium quality, one minute each:
+
+| Window | Pictures | Canvas | One picture | Graphics card busy | Power of the card |
+|---|---|---|---|---|---|
+| 720 x 450 | whole | 900 x 562 | 18 ms | 65% | not told apart from the rest |
+| 1440 x 900 | whole | 2160 x 1350 | 102 ms | 100% | 12.3 W |
+| 1440 x 900 | small ones that add up (`scale=0.5`) | 2160 x 1350 | 43 ms | 54% | 5.7 W |
+
+With nothing open, the card draws no power that can be measured. The cost lies in the pixels and not in the town: about 35 ms for a million of them. So the window is to draw small pictures that add up, because its eye stands still. That waits for two repairs, which are C10 on the [board](../working/board.md#work-for-the-mac).
 
 ## What it has shown already
 

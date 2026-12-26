@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RULES_VERSION } from '../../src/core/colony/engine.ts';
 import { writeReport } from '../../src/core/colony/report.ts';
 import {
@@ -139,6 +139,8 @@ describe('a colony that only tries things out', () => {
 });
 
 describe('one visit', () => {
+  afterEach(() => void vi.unstubAllEnvs());
+
   it('never asks for a day that has not come', async () => {
     const { page, means } = pageAt(303.4);
     const colony = new SharedColony(rehearsal, means);
@@ -159,6 +161,7 @@ describe('one visit', () => {
   });
 
   it('tells a returning visitor of the person behind the last window', async () => {
+    vi.stubEnv('TZ', 'UTC');
     const { page, means } = pageAt(303.4);
     const first = new SharedColony(rehearsal, means);
     const { state } = (await first.catchUp())!;
@@ -185,6 +188,22 @@ describe('one visit', () => {
     const reloaded = new SharedColony(rehearsal, means);
     await reloaded.catchUp();
     expect(textOf(reloaded)).toBe(told);
+  });
+
+  it.each([
+    ['UTC', 'You were here today. Nothing has changed but the light.'],
+    // The half hour between the two visits holds a midnight there.
+    ['Europe/Istanbul', 'You were here yesterday. Nothing has changed but the light.'],
+  ])('counts days by the calendar of a visitor in %s', async (zone, opening) => {
+    vi.stubEnv('TZ', zone);
+    const { page, means } = pageAt(303.4);
+    const first = new SharedColony(rehearsal, means);
+    await first.catchUp();
+    first.remember(null);
+    page.day = 304;
+    const again = new SharedColony(rehearsal, means);
+    await again.catchUp();
+    expect(textOf(again)).toBe(opening);
   });
 
   it('greets whoever comes back to a page that was left open', async () => {
