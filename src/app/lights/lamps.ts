@@ -66,6 +66,14 @@ export interface Span {
   readonly seen?: number;
 }
 
+/**
+ * Room on a strip before its first day and after its last one, for lights that stray from their day.
+ * A light strays less in a low strip, so that one needs less room at the end.
+ */
+export function sidesOf(height: number): { before: number; after: number } {
+  return { before: BEFORE, after: Math.min(MOST_AFTER, BEFORE + height / 5) };
+}
+
 /** People by number, in the order of a day of theirs. */
 class Order {
   private readonly people: Uint32Array;
@@ -341,9 +349,8 @@ export class Lamps {
   }
 
   private get pixelsPerDay(): number {
-    // A light strays less from its day in a low strip, so that one needs less room at the end.
-    const after = Math.min(MOST_AFTER, BEFORE + this.height / 5);
-    return Math.max(1, this.width - BEFORE - after) / this.lastDay;
+    const { before, after } = sidesOf(this.height);
+    return Math.max(1, this.width - before - after) / this.lastDay;
   }
 
   /** Where a day is, and which day is at a place. */

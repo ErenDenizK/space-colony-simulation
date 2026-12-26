@@ -47,6 +47,7 @@ import './css/readings.css';
 import './css/world.css';
 import './css/story.css';
 import './css/over.css';
+import './css/film.css';
 import { PlayFace } from '../play/play-face.ts';
 import { atAGlance } from '../play/measures.ts';
 import type { Visit } from '../visit.ts';
@@ -109,7 +110,7 @@ export class Edges extends PlayFace {
     this.state = new State(this.room, this.readings, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play);
-    this.time = new Years(this.room, visit);
+    this.time = new Years(this.room, visit, play);
     this.distance = new Distance(this.room, visit, play);
     this.tip = new Tip(this.room);
     this.pointing = new Pointing(visit, play, marks, this.tip);
@@ -211,6 +212,7 @@ export class Edges extends PlayFace {
 
   protected place(now: number): void {
     const seconds = this.room.advance(now);
+    this.time.advance(now, seconds);
     this.beside.place(seconds);
     this.distance.look();
     this.distance.advance(seconds);
@@ -238,7 +240,7 @@ export class Edges extends PlayFace {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { key, target } = event;
     if (key === 'Escape') {
-      this.letGoOfOne();
+      if (!this.time.film.leave()) this.letGoOfOne();
       return;
     }
     if (key === ' ') {
@@ -249,7 +251,8 @@ export class Edges extends PlayFace {
       if (!event.repeat) this.visit.togglePlay();
     } else if (key === '1' || key === '2' || key === '3') {
       if (this.visit.run) this.time.go(Number(key) - 1);
-    } else if (key === 'h' || key === 'H') this.distance.goHome();
+    } else if (key === 'c' || key === 'C') this.time.film.toggle();
+    else if (key === 'h' || key === 'H') this.distance.goHome();
   }
 
   /** Lets go of one thing at a time, the lightest first. */
