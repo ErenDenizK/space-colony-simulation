@@ -192,7 +192,7 @@ No wave is drawn that is smaller than a pixel. Its slope widens the reflections 
 
 Near the shore, one train of numbered waves takes over. `shore.ts` works out on the map around the town when each of them arrives, and how it rises, breaks, and climbs the beach. The block `SURF` in `shaders/sea.ts` holds the same formulas, and `shore.test.ts` runs both. `shore-mesh.ts` makes the triangles of the ground smaller in the surf, `spray.ts` and `shaders/spray.ts` draw the drops above it, `shore-stones.ts` picks the stones that foam, and `shaders/ice.ts` draws a frozen shore.
 
-The ground has two materials, and only planets with a sea get the one that can draw it. See [decision 0014](decisions/0014-the-sea.md).
+A planet with a sea has four programs for its surface: for dry land, for the shore, for open water that waves may break in, and for the deep. `open-sea.ts` sorts the triangles by what the sea can do to them. `shaders/terrain.ts` draws the first two and `shaders/open-sea.ts` the others. `mirrored-sky.ts` keeps the table of the sky that water mirrors. See [decision 0014](decisions/0014-the-sea.md).
 
 ### One frame
 
