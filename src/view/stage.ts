@@ -1,0 +1,2541 @@
+/**
+ * Draws a planet, its air, and its settlement.
+ *
+ * The origin is the settlement, so numbers stay small where the eye comes
+ * close. One frame is: solid things into a high-range image, a march through
+ * the air at half size, both joined, a soft glow, and the final tones.
+ */
+
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CustomBlending,
+  Data3DTexture,
+  DataTexture,
+  DataUtils,
+  DepthTexture,
+  DoubleSide,
+  FloatType,
+  GLSL3,
+  Group,
+  HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  LessEqualCompare,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  OneFactor,
+  OneMinusDstAlphaFactor,
+  OneMinusSrcAlphaFactor,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Points,
+  RawShaderMaterial,
+  RedFormat,
+  RGFormat,
+  RepeatWrapping,
+  RGBAFormat,
+  Scene,
+  type Object3D,
+  Sphere,
+  UnsignedByteType,
+  UnsignedIntType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  ZeroFactor,
+  type IUniform,
+  type Material,
+  type ShaderMaterialParameters,
+  type Texture,
+} from 'three';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
+import type { Unseen } from '../core/planet/unseen.ts';
+import { RandomStream } from '../core/random.ts';
+import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { Eyes } from './eyes/eyes.ts';
+import { towersAround } from './aloft.ts';
+import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
+import type { CloudMap } from './clouds.ts';
+import type { ModelMaterials } from './copies.ts';
+import { takeFirstCorner } from './first-corner.ts';
+import { CloudShade } from './cloud-shade.ts';
+import { Gathering, type Passerby } from './gathering.ts';
+import { feelUniforms } from './floor.ts';
+import { GroundPages } from './ground-pages.ts';
+import { showUnseen, unseenUniforms } from './unseen.ts';
+import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
+import { LAND_FRAGMENT } from './shaders/land.ts';
+import { PAGE_VERTEX } from './shaders/pages.ts';
+import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
+import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
+import { onArrival } from './objects/library.ts';
+import { MOTIONS } from './objects/motions.ts';
+import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
+import { Town, NO_ROOM } from './town.ts';
+import {
+  OBJECT_DEPTH_VERTEX,
+  OBJECT_FRAGMENT,
+  OBJECT_VERTEX,
+  POOL_FRAGMENT,
+  POOL_VERTEX,
+  SPARK_FRAGMENT,
+  SPARK_VERTEX,
+  STAR_FRAGMENT,
+  STAR_VERTEX,
+} from './shaders/object.ts';
+import {
+  AIR_FRAGMENT,
+  COMPOSE_FRAGMENT,
+  DEVELOP_FRAGMENT,
+  DOWN_FRAGMENT,
+  FINISH_FRAGMENT,
+  GALAXY_FRAGMENT,
+  GALAXY_VERTEX,
+  LENS_FRAGMENT,
+  SCREEN_VERTEX,
+  UP_FRAGMENT,
+} from './shaders/passes.ts';
+import { GATHER_FRAGMENT, SHARPEN_FRAGMENT } from './shaders/gather.ts';
+import {
+  DEPTH_FRAGMENT,
+  TERRAIN_DEPTH_VERTEX,
+  TERRAIN_FRAGMENT,
+  TERRAIN_VERTEX,
+} from './shaders/terrain.ts';
+import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
+import { Craters, RAYS, craterNumbers } from './craters.ts';
+import { fieldOfViewFor } from './descent.ts';
+import { freeAir, type FreeAir } from './free-air.ts';
+import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
+import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
+import { NearGround } from './near-ground.ts';
+import { Programs } from './programs.ts';
+import { buildChop, SWELL_WAVES } from './sea.ts';
+import { SEA_LAMPS } from './shaders/sea.ts';
+import { MirroredSky } from './mirrored-sky.ts';
+import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
+import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
+import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
+import { SHORE_STONES, pickStones } from './shore-stones.ts';
+import { sprayPlaces } from './spray.ts';
+import { suitDyes, type SuitedModel } from './suits.ts';
+import { Water } from './water.ts';
+import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
+import { RIDE_CELLS } from './riding.ts';
+import { SURF_STEP } from './shore-mesh.ts';
+import { directionFromSite } from './terrain.ts';
+import { ventNumbers } from './vents.ts';
+import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
+
+/** How much work a frame may take. */
+export interface Quality {
+  name: 'low' | 'medium' | 'high';
+  /** Largest number of device pixels per CSS pixel. */
+  pixelRatio: number;
+  /** Most pixels in one picture, in millions, so that a huge screen does not become slow. */
+  megapixels: number;
+  samples: number;
+  /** Size of the air image relative to the screen. */
+  airScale: number;
+  airSteps: number;
+  cloudSteps: number;
+  /** The same through the deck of clouds below a town that floats. */
+  deckSteps: number;
+  shadowSize: number;
+  /** Width of the maps that hold the skin of the ground. */
+  floorSize: number;
+  /** Segments of the terrain mesh around the settlement. */
+  terrainSegments: number;
+  /** Texels along each half of the map of what has settled around things. */
+  settledSize: number;
+  /** Distance between two corners of the fine ground around the eye, in meters. */
+  nearStep: number;
+  /** Most pages of the land that are kept. */
+  pages: number;
+}
+
+export const QUALITIES: Record<Quality['name'], Quality> = {
+  low: {
+    name: 'low',
+    pixelRatio: 1.25,
+    megapixels: 1.6,
+    samples: 0,
+    airScale: 0.34,
+    airSteps: 14,
+    cloudSteps: 6,
+    deckSteps: 18,
+    shadowSize: 1024,
+    floorSize: 768,
+    terrainSegments: 360,
+    settledSize: 512,
+    nearStep: 0.5,
+    pages: 384,
+  },
+  medium: {
+    name: 'medium',
+    pixelRatio: 1.5,
+    megapixels: 3.6,
+    samples: 4,
+    airScale: 0.5,
+    airSteps: 22,
+    cloudSteps: 9,
+    deckSteps: 26,
+    shadowSize: 2048,
+    floorSize: 1536,
+    terrainSegments: 560,
+    settledSize: 1024,
+    nearStep: 0.3125,
+    pages: 768,
+  },
+  high: {
+    name: 'high',
+    pixelRatio: 2,
+    megapixels: 6,
+    samples: 4,
+    airScale: 0.5,
+    airSteps: 32,
+    cloudSteps: 14,
+    deckSteps: 36,
+    shadowSize: 2048,
+    floorSize: 2048,
+    terrainSegments: 768,
+    settledSize: 1024,
+    nearStep: 0.25,
+    pages: 1024,
+  },
+};
+
+/** Where the eye is, and how close it has come. */
+export interface EyePose {
+  position: Vector3;
+  target: Vector3;
+  up: Vector3;
+  /** Vertical field of view in degrees. */
+  fieldOfView: number;
+  /** Moves the picture on the screen, as a share of its size. */
+  shift: readonly [number, number];
+  /** Distance to the nearest thing that must stay visible, in meters. */
+  clearance: number;
+  /** Distance at which the picture is sharpest, in meters. */
+  focus: number;
+  /** 0 on the ground, 1 in orbit. It decides how the eye adapts to the light. */
+  height: number;
+  /** 0 in orbit and below, 1 where the whole system is in view. */
+  outside?: number;
+  /** Only for an eye that a visitor moves. The film stays above its town. */
+  hand?: HandPose;
+}
+
+/** What a free eye tells about itself, because its distance does not say how large things look. */
+export interface HandPose {
+  /** The place that it looks at, on the ground. */
+  focus: Vector3;
+  /** Which way is up there, of length one. */
+  up: Vector3;
+  /** Height of the picture there, in meters. */
+  size: number;
+  /** Height of the eye above the ground at that place, in meters. */
+  above: number;
+  /** How much closer things look than through the usual lens, from 0 to 1: 1 is the usual one. */
+  closer: number;
+  /** 0 where the film has just let go of the eye, 1 as soon as nothing of it is left. */
+  share?: number;
+}
+
+/** What stands in the sky at one moment, and what it does to the light. */
+export interface Company {
+  /** The star, the giant, home, neighbors, and a ship. */
+  bodies: readonly ShownBody[];
+  /** The settled world as the others see it. It takes over when the ground is too small to draw. */
+  own: ShownBody;
+  /** The star that lights them all, from the center of the world. Null without one. */
+  star: Vector3 | null;
+  /** Share of the star that nothing covers. */
+  starShare: number;
+  /** Light of a giant by night, where 1 is sunlight at Earth, and where it comes from. */
+  giant: { light: number; direction: Vector3 } | null;
+  /** How the sky of fixed stars has turned. */
+  turn: Matrix4;
+}
+
+/** Two towns in one picture: the second one begins at this share of its width. */
+export interface Split {
+  other: Town;
+  at: number;
+}
+
+/** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
+const NEAR_MESH = 25 / 32;
+const WARM: Rgb = [1, 0.62, 0.27];
+/** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
+const STORM_DIMMING = 0.42;
+/** Focal length of a lens with this field of view on 35 mm film, in meters. */
+const FOCAL_LENGTH = 0.037;
+/** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
+const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
+/** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
+const PASSAGE_LAMP = 0.1;
+/** Steam above molten rock, lit from below. */
+const HOT_STEAM: Rgb = [1, 0.16, 0.025];
+/**
+ * The picture shows the night far brighter than it is against a lamp, so that people can see
+ * something. The lamps get a part of that back on the water, or their paths would drown in it.
+ */
+const NIGHT_LAMP_GAIN = 28;
+
+/** The band above a star that has set is a little warmer than its light, for the eye has the night's blue beside it. */
+const DUSK_WARMTH: Rgb = [1.14, 1, 0.8];
+/** Light of a clear night without a moon, in the same unit as starlight on the ground. */
+const NIGHT_LIGHT = 0.0022;
+/** Brighter side of the night sky, where no giant shines. */
+const NIGHT_SIDE = new Vector3(-0.72, 0.12, -0.7).normalize();
+/** Light of a giant after the eye has lost most of its color. */
+const GIANT_WHITE: Rgb = [0.36, 0.42, 0.52];
+/** Radius of the world, in pixels of the page, below which a plain body replaces the ground. */
+const POINT = { from: 4, to: 2 };
+
+/** Tells a material what it reads for objects without joints: nothing moves. */
+function still(material: RawShaderMaterial): RawShaderMaterial {
+  Object.assign(material.defaultAttributeValues, {
+    joint: [0, 0, 255, 0],
+    pose: [0, 0, 0, 0],
+    other: [0, 0, 0, 0],
+  });
+  // Graphics cards are slow if the first attribute is one that has only such a value.
+  material.index0AttributeName = 'position';
+  return material;
+}
+
+/** A lamp over a door only shows the way in. The window is what the eye should find first. */
+function lampStrength(room: number, windows: ObjectModel['windows']): number {
+  return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
+}
+
+function lampUniforms(model: ObjectModel): {
+  uOutside: IUniform<number>;
+  uLamps: IUniform<Vector4[]>;
+  uLampShape: IUniform<Vector4[]>;
+  uVents: IUniform<Vector4[]>;
+} {
+  const { lamps, windows, outside } = model;
+  const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
+  return {
+    uOutside: { value: outside ?? -1 },
+    uLamps: {
+      value: list.map((lamp) =>
+        lamp ? new Vector4(...lamp.at, lamp.room) : new Vector4(0, 0, 0, NO_ROOM),
+      ),
+    },
+    uLampShape: {
+      value: list.map((lamp) => {
+        const [r, g, b] = lamp?.tint ?? [1, 1, 1];
+        const strength = lamp ? lampStrength(lamp.room, windows) : 0;
+        return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
+      }),
+    },
+    uVents: { value: ventNumbers(model).map((vent) => new Vector4(...vent)) },
+  };
+}
+
+function tablesTexture(tables: AirTables): DataTexture {
+  const { width, height } = AIR_TABLES;
+  const half = new Uint16Array(width * height * 4);
+  const texture = new DataTexture(half, width, height, RGBAFormat, HalfFloatType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  fillTables(texture, tables);
+  return texture;
+}
+
+function fillTables(texture: DataTexture, tables: AirTables): void {
+  const half = texture.image.data as Uint16Array;
+  for (const name of ['transmittance', 'scatter', 'sky'] as const) {
+    const { width, height, row } = AIR_TABLES.places[name];
+    const { data } = tables[name];
+    for (let y = 0; y < height; y += 1)
+      for (let x = 0; x < width * 4; x += 1)
+        half[(row + y) * AIR_TABLES.width * 4 + x] = DataUtils.toHalfFloat(
+          data[y * width * 4 + x]!,
+        );
+  }
+  texture.needsUpdate = true;
+}
+
+/** The air over one of the towns, as thick as its weather makes it. */
+interface ShownAir {
+  /** Optical depth of the storm. 0 in calm weather. */
+  depth: number;
+  tables: AirTables;
+  haze: Medium;
+  clouds: ReturnType<typeof cloudsIn>;
+  texture: DataTexture;
+  /** The sea below it, or null without one. */
+  water: Water | null;
+}
+
+function vector(color: Rgb, factor = 1): Vector3 {
+  return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
+}
+
+/** How much of the opposite of a light's color an eye sees in the shade beside it (invented). */
+const COLORED_SHADE = 0.4;
+
+/**
+ * Next to yellow light, gray shade looks blue: Goethe saw it, and painters use it. The stronger the
+ * color of a star, the more its shade leans the other way, at the same brightness.
+ */
+function shadeBeside(light: Rgb, share: number): Rgb {
+  const mean = luminance(light);
+  const other = light.map((c) => Math.pow(mean / Math.max(c, 0.05), COLORED_SHADE * share)) as [
+    number,
+    number,
+    number,
+  ];
+  const own = luminance(other);
+  return [other[0] / own, other[1] / own, other[2] / own];
+}
+
+function luminance(color: Rgb): number {
+  return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
+}
+
+/** Whether a number of 16 bits is infinite, not a number, or below about -0.001. */
+function isBrokenHalf(bits: number): boolean {
+  return (bits & 0x7c00) === 0x7c00 || bits > 0x9400;
+}
+
+function climateTexture(climate: ClimateLook): DataTexture {
+  const width = climate.snow.length;
+  const data = new Uint8Array(width * 2);
+  for (let i = 0; i < width; i += 1) {
+    data[i * 2] = Math.round(climate.snow[i]! * 255);
+    data[i * 2 + 1] = Math.round(climate.ice[i]! * 255);
+  }
+  const texture = new DataTexture(data, width, 1, RGFormat, UnsignedByteType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function layTexture(lay: WorldData['lay']): DataTexture {
+  const { values, size } = lay ?? { values: new Float32Array(4), size: 1 };
+  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function cloudTexture(clouds: CloudMap | null): DataTexture {
+  const { data, width, height } = clouds ?? { data: new Uint8Array(1), width: 1, height: 1 };
+  const texture = new DataTexture(data, width, height, RedFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  // Coarser copies tell the shader what lies around a place.
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The texture of short waves, half a megabyte. All seas share it. */
+function chopTexture(): DataTexture {
+  const levels = buildChop().map(({ size, data }) => ({
+    data: Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value)),
+    width: size,
+    height: size,
+  }));
+  const [{ data, width, height }] = levels as [(typeof levels)[number]];
+  const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType);
+  texture.mipmaps = levels as unknown as DataTexture['mipmaps'];
+  texture.generateMipmaps = false;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Color of rock that has fallen from all layers and lies mixed. */
+function rubbleColor(look: Look): Rgb {
+  const { strata } = look.ground;
+  const mean = (i: 0 | 1 | 2): number =>
+    strata.reduce((sum, color) => sum + color[i], 0) / strata.length;
+  return [mean(0), mean(1), mean(2)];
+}
+
+/** Builds the bands of rock as one repeating strip. The fourth value is how well a band holds. */
+function strataTexture(look: Look): DataTexture {
+  const size = 512;
+  const random = new RandomStream(look.key, 'strata');
+  const bands: { color: Rgb; end: number; hard: number }[] = [];
+  let total = 0;
+  const colors = look.ground.strata;
+  for (let i = 0; i < 19; i += 1) {
+    total += random.logBetween(0.35, 2.4);
+    bands.push({
+      color: colors[(i * 3 + random.integer(0, 2)) % colors.length]!,
+      end: total,
+      hard: 0,
+    });
+  }
+  // Drawn after all others, so that the bands themselves stay as they were. Soft and hard take turns.
+  for (const [i, band] of bands.entries())
+    band.hard = i % 2 === 0 ? random.between(0.6, 1) : random.between(0, 0.4);
+  const data = new Uint8Array(size * 4);
+  for (let i = 0; i < size; i += 1) {
+    const at = ((i + 0.5) / size) * total;
+    const index = bands.findIndex((band) => at <= band.end);
+    const band = bands[Math.max(index, 0)]!;
+    for (let c = 0; c < 3; c += 1)
+      data[i * 4 + c] = Math.round(255 * Math.sqrt(clamp(band.color[c]!, 0, 1)));
+    data[i * 4 + 3] = Math.round(255 * band.hard);
+  }
+  // Stored as linear light, because the shader mixes colors.
+  for (let i = 0; i < size * 4; i += 1)
+    if (i % 4 !== 3) data[i] = Math.round((data[i]! / 255) ** 2 * 255);
+  const texture = new DataTexture(data, size, 1, RGBAFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** What `uSpray` holds on a planet without a sea. */
+const NO_SEA = new Float32Array(4);
+/** What the shaders read of a town that stands on land. */
+const ASHORE = [0, 1, 0];
+const NO_DECKS = [-1e5, 0];
+
+/** One triangle that covers the whole picture. */
+function wholeScreen(): BufferGeometry {
+  const triangle = new BufferGeometry();
+  triangle.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+  );
+  return triangle;
+}
+
+/** Whether pages can hold the skin of a world. Clouds have none. */
+function isKeepable({ look }: WorldData): boolean {
+  return !look.cloudWorld && !look.landless;
+}
+
+/** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
+const FARTHEST_SMOOTH = 700;
+
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
+  private quality: Quality;
+  private readonly scene = new Scene();
+  private readonly shadowScene = new Scene();
+  private readonly shared: Record<string, IUniform>;
+  private readonly materials: ReturnType<Stage['createMaterials']>;
+  private readonly terrain = new Group();
+  private readonly mirroredSky: MirroredSky;
+  private readonly terrainDepth = new Group();
+  private readonly nearGround: NearGround;
+  private craters: Craters | null = null;
+  /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
+  private pages: GroundPages | null = null;
+  /** Whether the last picture lacked pages, so that another one of the same moment shows more. */
+  private waitsForPages = false;
+  /** The program of the fine mesh around the eye, as long as no pages are read. */
+  private nearMaterial: Material | Material[] | null = null;
+  /** The middle of the fine mesh for which it was chosen. */
+  private nearFits = '';
+  /** How clouds shade the ground of each town. */
+  private readonly shades = new Map<Town, CloudShade>();
+  /** The map of the land around the settlement. */
+  private layTexture: Texture | null = null;
+  private readonly barScene = new Scene();
+  private readonly solids = new Group();
+  private readonly depths = new Group();
+  private readonly lines = new Group();
+  private readonly modelMaterials = new Map<ObjectModel, ModelMaterials>();
+  /** Materials with every program that an object can need, in a town and as part of another one. */
+  private readonly samples: readonly RawShaderMaterial[];
+  /** The same for what an object writes into the shadow maps. */
+  private readonly depthSample: RawShaderMaterial;
+  /** Makes programs while the page goes on. */
+  readonly programs: Programs;
+  private foresees = false;
+  private readonly towns = new Set<Town>();
+  /** The settlement, and the only one unless two futures are compared. */
+  readonly town: Town;
+  private readonly stars: Points;
+  /** The disc of the galaxy, behind the stars. */
+  private readonly galaxy: Mesh;
+  private readonly bodies: Bodies;
+  /** The settled world from far away. */
+  private readonly point: Bodies;
+  /** Spray above the surf. */
+  private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
+  private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  private company: Company | null = null;
+  private world: WorldData | null = null;
+  private storms: StormAir = [];
+  private seaSeconds = 0;
+  private readonly airs = new Map<Town, ShownAir>();
+
+  private readonly screen: Mesh;
+  private readonly screenScene = new Scene();
+  private readonly screenCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private airMaterial: RawShaderMaterial;
+  /** The same air over a closed deck of clouds. */
+  private deckMaterial: RawShaderMaterial;
+  private readonly shadeMaterial: RawShaderMaterial;
+  private readonly composeMaterial: RawShaderMaterial;
+  private readonly downMaterial: RawShaderMaterial;
+  private readonly upMaterial: RawShaderMaterial;
+  /** Share of the light that each level of the glow takes from the wider ones. */
+  private glowSpread = 0.6;
+  private readonly lensMaterial: RawShaderMaterial;
+  /** Made when somebody first asks for it. */
+  private unseenMaterial: RawShaderMaterial | null = null;
+  private readonly developMaterial: RawShaderMaterial;
+  private readonly finishMaterial: RawShaderMaterial;
+  /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
+  private readonly gathering = new Gathering();
+  private gathers = false;
+  private readonly gatherMaterial: RawShaderMaterial;
+  private readonly sharpenMaterial: RawShaderMaterial;
+  /** Size of the canvas in device pixels, and how many of them make one pixel of the page. */
+  private readonly canvasSize = { width: 1, height: 1, ratio: 1 };
+  /** Width of a picture as a share of the width of the canvas. */
+  private scale = 1;
+
+  private sceneTarget: WebGLRenderTarget | null = null;
+  private airTarget: WebGLRenderTarget | null = null;
+  private composed: WebGLRenderTarget | null = null;
+  private lensed: WebGLRenderTarget | null = null;
+  private developed: WebGLRenderTarget | null = null;
+  private downs: WebGLRenderTarget[] = [];
+  private ups: WebGLRenderTarget[] = [];
+  private readonly starDirection = new Vector3(0, 1, 0);
+  private exposureNow = 1;
+  /** Share of the sea that is frozen where the eye looks. */
+  private seaIce = 0;
+  /** 0 by night, 1 in full daylight. */
+  private daylight = 0;
+  /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
+  unseen: Unseen | null = null;
+  /** Other ways of seeing the same scene. */
+  readonly eyes: Eyes;
+  /** Called when the picture would look different although nothing was asked of it. */
+  onChange: () => void = () => {};
+  /** Called when the graphics card refuses a program, so that something is missing in the picture. */
+  onRefusal: (reason: string) => void = () => {};
+
+  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+    this.quality = quality;
+    this.renderer = new WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    this.programs = new Programs(this.renderer);
+    this.programs.onReady = () => this.onChange();
+    this.programs.onRefusal = (reason) => this.onRefusal(reason);
+    takeFirstCorner(this.renderer.getContext());
+    this.renderer.autoClear = false;
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.info.autoReset = false;
+    // three.js only leaves out what cannot be drawn, and rooms without people look as if meant so.
+    this.renderer.debug.onShaderError = (gl, program, ...shaders) => {
+      const logs = [
+        gl.getProgramInfoLog(program),
+        ...shaders.map((one) => gl.getShaderInfoLog(one)),
+      ];
+      this.onRefusal(logs.filter(Boolean).join('\n') || 'The graphics card gives no reason.');
+    };
+    // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
+    canvas.addEventListener('webglcontextrestored', () => {
+      takeFirstCorner(this.renderer.getContext());
+      for (const town of this.towns) town.forget();
+      for (const shade of this.shades.values()) shade.forget();
+      MOTIONS.forget();
+      this.pages?.forget();
+      this.programs.forget();
+      if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
+    });
+
+    const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
+    noise.format = RGBAFormat;
+    noise.type = UnsignedByteType;
+    noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
+    noise.minFilter = LinearMipmapLinearFilter;
+    noise.magFilter = LinearFilter;
+    noise.generateMipmaps = true;
+    noise.unpackAlignment = 1;
+    noise.needsUpdate = true;
+
+    const value = <T>(initial: T): IUniform<T> => ({ value: initial });
+    this.shared = {
+      uCenter: value(new Vector3(0, -1, 0)),
+      uRadius: value(1),
+      uAirTop: value(1),
+      uGasHeight: value(1),
+      uHazeHeight: value(1),
+      uGas: value(new Vector3()),
+      uHaze: value(new Vector3()),
+      uHazeAlbedo: value(new Vector3()),
+      uHazeForward: value(new Vector3()),
+      uStarDirection: value(this.starDirection),
+      uStarLight: value(new Vector3()),
+      uNight: value(new Vector3()),
+      uNightSide: value(NIGHT_SIDE.clone()),
+      uAirTables: value<Texture | null>(null),
+      uMirrored: value<Texture | null>(null),
+      uNoise: value(noise),
+      uDrift: value(new Vector3()),
+      uLow: value(new Vector4()),
+      uFogBanks: value(0),
+      uSkySide: value(new Vector4(1, 1, 1, 0)),
+      uDusk: value(new Vector4(1, 1, 1, 0)),
+      uLowColor: value(new Vector3()),
+      uShells: value([new Vector3(), new Vector3()]),
+      uVeil: value(new Vector2()),
+      uCloud: value(new Vector4()),
+      uCloudColor: value(new Vector3()),
+      uCloudWorld: value(0),
+      uShadow: value<Texture | null>(null),
+      uShadowMatrix: value<Matrix4[]>([]),
+      uShadowTexel: value(new Vector4()),
+      uShadowOn: value(0),
+      uShadowStep: value(1 / quality.shadowSize),
+      uPools: value<Texture | null>(null),
+      uPoolArea: value(new Vector4()),
+      uWindowLight: value(new Vector3()),
+      uLampPosition: value(new Vector4()),
+      uLampMatrix: value(new Matrix4()),
+      uLampShadow: value<Texture | null>(null),
+      uLampBackMatrix: value(new Matrix4()),
+      uPlain: value(new Vector3()),
+      uDyes: value([new Vector3(), new Vector3()]),
+      uPatch: value(new Vector3()),
+      uLava: value(0),
+      uVents: value(0),
+      uVent: value(Array.from({ length: 14 }, () => new Vector4())),
+      uEmber: value(0),
+      uCrater: value(new Vector4()),
+      uCraterLean: value(new Vector3()),
+      uCraterLight: value(new Vector3()),
+      uFrostColor: value(new Vector3()),
+      uFrost: value(0),
+      uStrata: value<Texture | null>(null),
+      uRubble: value(new Vector3()),
+      uDamp: value(0),
+      uStrataHeight: value(1),
+      uTurn: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
+      uSeaColor: value(new Vector3()),
+      uChop: value<Texture | null>(null),
+      uWave: value(new Float32Array(SWELL_WAVES * 4)),
+      uSeaScale: value(new Float32Array(4)),
+      uChopPlace: value(new Float32Array(1)),
+      uChopSlope: value(new Float32Array(4)),
+      uRipple: value(new Float32Array(4)),
+      uCaps: value(new Float32Array(4)),
+      uTrain: value(new Float32Array(4)),
+      uRun: value(new Float32Array(4)),
+      uPlane: value(new Float32Array(4)),
+      uBeyond: value(new Float32Array(4)),
+      uSpray: value(new Float32Array(4)),
+      uSurfStep: value(new Float32Array(2)),
+      uIce: value(new Float32Array(4)),
+      uSheet: value(new Float32Array(2)),
+      uStone: value(new Float32Array(SHORE_STONES * 4)),
+      uStones: value(0),
+      uSeaWind: value(new Float32Array(2)),
+      uFoamDrift: value(new Float32Array(2)),
+      uSwallow: value(new Float32Array(3)),
+      uSeaLamp: value(new Float32Array(SEA_LAMPS * 4)),
+      uSeaLampLight: value(new Float32Array(SEA_LAMPS * 4)),
+      uSeaLamps: value(0),
+      uSeaLampGain: value(1),
+      uIceColor: value(new Vector3()),
+      uClimate: value<Texture | null>(null),
+      uFeel: value(new Vector4()),
+      uSnowFeel: value(new Vector4()),
+      uWindFeel: value(new Vector4()),
+      uMiddle: value(new Vector4()),
+      uMiddleSize: value(new Vector4()),
+      uWind: value(new Vector2()),
+      uFloor: value<Texture | null>(null),
+      uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
+      uGrain: value(new Vector3()),
+      uBelts: value(new Vector2()),
+      uDeckShade: value(new Vector4()),
+      uCraters: value(new Vector4()),
+      uFilled: value(0),
+      uCraterSeed: value(new Vector3()),
+      uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
+      uSeam: value(new Vector4()),
+      uDuneShade: value(0),
+      uSoil: value(new Vector3()),
+      uLay: value<Texture | null>(null),
+      uRide: value(new Float32Array(RIDE_CELLS * 4)),
+      uRafts: value(new Uint32Array(4)),
+      uSinking: value([0, 0, 0]),
+      uAfloat: value(ASHORE),
+      uDecks: value(NO_DECKS),
+      uLayHalf: value(0),
+      uDroplet: value(new Vector4()),
+      uAirFoot: value(0),
+      uStarWidth: value(0),
+      uClearShare: value(1),
+      uTowers: value(Array.from({ length: 3 }, () => new Vector4())),
+      uSettled: value<Texture | null>(null),
+      uSettledTown: value(new Vector4(0, 0, 1, 0)),
+      uSettledNear: value(new Vector4(0, 0, 1, 0)),
+      uTread: value(new Vector4()),
+      uBodies: value(new Vector3()),
+      uNearGround: value(new Vector4(0, 0, 1, 0)),
+      uNearRelief: value(0),
+      uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
+      uCloudMap: value<Texture | null>(null),
+      uCloudShade: value<Texture | null>(null),
+      uPageTable: value<Texture | null>(null),
+      uPageColor: value<Texture | null>(null),
+      uPageShape: value<Texture | null>(null),
+      uPageBias: value(0),
+      uShadeFrom: value(new Vector4()),
+      uCloudTurn: value(0),
+      uFairClouds: value(0),
+      uLit: value<Texture | null>(null),
+      uPlaces: value<Texture | null>(null),
+      uFirstGuest: value(0),
+      uOutside: value(-1),
+      uGlow: value<Vector4[]>([]),
+      uGlowLight: value<Vector3[]>([]),
+      uGlowBoost: value(1),
+      uEye: value(new Vector3()),
+      uRay: value(new Matrix4()),
+      uToClip: value(new Matrix4()),
+      uClip: value(new Vector2(0.1, 1000)),
+      uForward: value(new Vector3()),
+      uDepth: value<Texture | null>(null),
+      uAirLight: value<Texture | null>(null),
+      uAirKept: value<Texture | null>(null),
+      uAirSize: value(new Vector2()),
+      uNearLoss: value(new Vector3()),
+      uPixelsPerRadian: value(1000),
+      uLens: value(new Vector3()),
+      uFree: value(new Vector4(1, 0, 0, 0)),
+      uFreeUp: value(new Vector3(0, 1, 0)),
+      uOpening: value(new Vector4()),
+      uShadeKept: value(1),
+      uShadeBlurred: value(0),
+      uSkyTurn: value(new Matrix4()),
+      uPixelRatio: value(1),
+      uExposure: value(1),
+      uMotions: MOTIONS.uniform,
+    };
+    this.materials = this.createMaterials();
+    this.mirroredSky = new MirroredSky(this.shared);
+    this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
+    this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
+
+    // Drawn first, it hides the coarse mesh below it, which then costs nothing.
+    this.nearGround.mesh.renderOrder = -1;
+
+    this.stars = this.createStars();
+    this.bodies = new Bodies(this.shared.uNoise!);
+    this.point = new Bodies(this.shared.uNoise!);
+    // After the stars, which they hide, and before everything that is thin enough to see through.
+    this.bodies.mesh.renderOrder = 12;
+    this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
+    this.spray.frustumCulled = false;
+    this.spray.renderOrder = 15;
+    this.rimSpray = new Mesh(new InstancedBufferGeometry(), this.materials.rimSpray);
+    this.rimSpray.frustumCulled = false;
+    this.rimSpray.visible = false;
+    this.rimSpray.renderOrder = 15;
+    this.galaxy = this.createGalaxy();
+    this.scene.add(
+      this.galaxy,
+      this.stars,
+      this.bodies.mesh,
+      this.terrain,
+      this.nearGround.mesh,
+      this.solids,
+      this.spray,
+      this.rimSpray,
+    );
+    this.shadowScene.add(this.terrainDepth, this.depths);
+    this.barScene.add(this.lines, this.point.mesh);
+    this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) });
+    this.samples = [true, false].flatMap((hosted) => {
+      const { solid, torn, bars, lines, films } = this.objectMaterials({
+        ...{ hosted, width: 1, height: 1, depth: 1 },
+      });
+      return [solid, torn, bars, lines, films];
+    });
+    this.town = this.addTown();
+    onArrival(() => {
+      for (const town of this.towns) town.forget();
+      this.onChange();
+    });
+    this.scene.matrixWorldAutoUpdate = false;
+
+    this.screen = new Mesh(wholeScreen());
+    this.screen.frustumCulled = false;
+    this.screenScene.add(this.screen);
+    this.airMaterial = this.createAirMaterial();
+    this.deckMaterial = this.createAirMaterial({ CLOUD_DECK: 1 });
+    this.shadeMaterial = this.pass(CLOUD_SHADE_FRAGMENT, {});
+    this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
+      uScene: value<Texture | null>(null),
+      uAway: value(0),
+      uMist: value(new Vector2()),
+    });
+    this.downMaterial = this.pass(DOWN_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uTexel: value(new Vector2()),
+      uLimit: value(1e6),
+      uLamps: value(new Vector2()),
+    });
+    this.upMaterial = this.pass(UP_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uBelow: value<Texture | null>(null),
+      uTexel: value(new Vector2()),
+      uSpread: value(new Vector2()),
+    });
+    this.lensMaterial = this.pass(LENS_FRAGMENT, { uImage: value<Texture | null>(null) });
+    this.developMaterial = this.pass(DEVELOP_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uGlowImage: value<Texture | null>(null),
+      uGlowShare: value(0.1),
+      uContrast: value(1),
+      uColorfulness: value(1),
+      uPivot: value(0.2),
+      uHalo: value(new Vector3()),
+      uShade: value(new Vector3(1, 1, 1)),
+    });
+    this.finishMaterial = this.pass(FINISH_FRAGMENT, {
+      uImage: value<Texture | null>(null),
+      uTexel: value(new Vector2()),
+      uSmooth: value(1),
+    });
+    this.gatherMaterial = this.pass(GATHER_FRAGMENT, this.gathering.uniforms);
+    this.sharpenMaterial = this.pass(SHARPEN_FRAGMENT, this.gathering.sharpening);
+  }
+
+  /**
+   * How many pixels of the last scene have no light that can be: less than none, or not a number.
+   * The glow around bright spots spreads a single one of them over half of the picture.
+   */
+  brokenPixels(): number {
+    if (!this.sceneTarget) return 0;
+    const { width, height } = this.sceneTarget;
+    const halves = new Uint16Array(width * height * 4);
+    this.renderer.readRenderTargetPixels(this.sceneTarget, 0, 0, width, height, halves);
+    let broken = 0;
+    for (let i = 0; i < halves.length; i += 4)
+      if ([0, 1, 2].some((channel) => isBrokenHalf(halves[i + channel]!))) broken += 1;
+    return broken;
+  }
+
+  /** The most textures that one program really reads. Sixteen is all that every browser allows. */
+  mostTextures(): number {
+    const gl = this.renderer.getContext();
+    const kinds: number[] = [gl.INT, gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
+    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4);
+    const counts = (this.renderer.info.programs ?? []).map(({ program }) => {
+      const uniforms = gl.getProgramParameter(
+        program as WebGLProgram,
+        gl.ACTIVE_UNIFORMS,
+      ) as number;
+      return Array.from({ length: uniforms }, (_, i) =>
+        gl.getActiveUniform(program as WebGLProgram, i),
+      ).reduce((sum, one) => sum + (one && !kinds.includes(one.type) ? one.size : 0), 0);
+    });
+    return Math.max(0, ...counts);
+  }
+
+  /** Adds an empty settlement on the same ground. It is seen only where a `Split` shows it. */
+  addTown(): Town {
+    const town = new Town({
+      renderer: this.renderer,
+      shared: this.shared,
+      materials: this.materials,
+      materialsFor: (model) => this.materialsOf(model),
+      depthTarget: (width, height) => this.depthTarget(width, height),
+      shadowSize: this.quality.shadowSize,
+      floorSize: this.quality.floorSize,
+      settledSize: this.quality.settledSize,
+      shadows: this.shadowScene,
+      ground: this.terrainDepth,
+    });
+    this.solids.add(town.solids);
+    this.depths.add(town.depths);
+    this.lines.add(town.lines);
+    town.setStar(this.starDirection);
+    this.towns.add(town);
+    return town;
+  }
+
+  private materialsOf(model: ObjectModel): ModelMaterials {
+    const known = this.modelMaterials.get(model);
+    if (known) return known;
+    const made = this.objectMaterials(model);
+    this.modelMaterials.set(model, made);
+    return made;
+  }
+
+  private depthTarget(width: number, height: number): WebGLRenderTarget {
+    const depthTexture = new DepthTexture(width, height, UnsignedIntType);
+    depthTexture.compareFunction = LessEqualCompare;
+    depthTexture.minFilter = LinearFilter;
+    depthTexture.magFilter = LinearFilter;
+    return new WebGLRenderTarget(width, height, {
+      depthTexture,
+      format: RedFormat,
+      type: UnsignedByteType,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+  }
+
+  private pass(fragmentShader: string, own: Record<string, IUniform>): RawShaderMaterial {
+    return new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: SCREEN_VERTEX,
+      fragmentShader,
+      uniforms: { ...this.shared, ...own },
+      depthTest: false,
+      depthWrite: false,
+    });
+  }
+
+  private createAirMaterial(defines: Record<string, number> = {}): RawShaderMaterial {
+    const material = this.pass(
+      AIR_FRAGMENT.replaceAll('__STEPS__', String(this.quality.airSteps))
+        .replaceAll('__CLOUD_STEPS__', String(this.quality.cloudSteps))
+        .replaceAll('__DECK_STEPS__', String(this.quality.deckSteps)),
+      {},
+    );
+    material.defines = defines;
+    return material;
+  }
+
+  private createStars(): Points {
+    const count = 2600;
+    const random = new RandomStream('stars');
+    const positions = new Float32Array(count * 3);
+    const tints = new Float32Array(count * 4);
+    for (let i = 0; i < count; i += 1) {
+      const band = random.chance(0.45);
+      let y = random.between(-1, 1);
+      // Many stars crowd along one great circle, the disc of the galaxy.
+      if (band) y = clamp(random.normal(0, 0.11), -1, 1);
+      const angle = random.between(0, Math.PI * 2);
+      const flat = Math.sqrt(1 - y * y);
+      const p = new Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat);
+      p.applyAxisAngle(new Vector3(0.6, 0.1, 0.79).normalize(), 1.05);
+      positions.set([p.x, p.y, p.z], i * 3);
+      const bright = Math.min(1, 0.05 * Math.pow(1 - random.uniform(), -0.75));
+      const warm = random.between(-0.18, 0.2);
+      tints.set(
+        [bright * (1 + warm), bright, bright * (1 - warm), 2.1 + 1.5 * Math.sqrt(bright)],
+        i * 4,
+      );
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('tint', new BufferAttribute(tints, 4));
+    const material = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: STAR_VERTEX,
+      fragmentShader: STAR_FRAGMENT,
+      uniforms: {
+        uRotation: { value: new Matrix4() },
+        uPixelRatio: this.shared.uPixelRatio!,
+        uStars: { value: 1 },
+      },
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const stars = new Points(geometry, material);
+    stars.name = 'stars';
+    stars.frustumCulled = false;
+    stars.renderOrder = 10;
+    return stars;
+  }
+
+  /** It fills the sky before anything else does, and leaves free what solid things cover. */
+  private createGalaxy(): Mesh {
+    const material = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: GALAXY_VERTEX,
+      fragmentShader: GALAXY_FRAGMENT,
+      uniforms: this.shared,
+      blending: CustomBlending,
+      blendSrc: OneMinusDstAlphaFactor,
+      blendDst: OneFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
+      transparent: true,
+      depthWrite: false,
+    });
+    const galaxy = new Mesh(wholeScreen(), material);
+    galaxy.frustumCulled = false;
+    galaxy.renderOrder = 9;
+    return galaxy;
+  }
+
+  /** Shows another planet. */
+  setWorld(world: WorldData): void {
+    this.world = world;
+    const { look, frame, mesh } = world;
+    const set = (name: string, v: unknown): void => {
+      this.shared[name]!.value = v;
+    };
+    set('uCenter', new Vector3(0, -frame.distance, 0));
+    set('uRadius', look.radius);
+    set('uAirTop', look.airTop);
+    set('uGasHeight', look.gas.scaleHeight);
+    set('uGas', vector(look.gas.extinction));
+    (this.shared.uStrata!.value as Texture | null)?.dispose();
+    this.layTexture?.dispose();
+    this.storms = [];
+    for (const shown of this.airs.values()) shown.texture.dispose();
+    this.airs.clear();
+    this.seaIce = climateAt(look.climate.ice, frame.up[1]);
+    const { cloud, low } = look;
+    set('uLowColor', vector(low.color));
+    set(
+      'uShells',
+      [0, 1].map((i) => {
+        const shell = look.shells[i];
+        return new Vector3(shell?.height ?? 0, shell?.thickness ?? 1, shell?.depth ?? 0);
+      }),
+    );
+    set('uVeil', new Vector2(look.veil, cloud.top + 1.5 * look.gas.scaleHeight));
+    set('uCloudColor', vector(cloud.color));
+    set('uCloudWorld', look.cloudWorld ? 1 : 0);
+    (this.shared.uCloudMap!.value as Texture | null)?.dispose();
+    set('uCloudMap', cloudTexture(world.clouds));
+    set('uCloudTurn', world.clouds?.turn ?? 0);
+    set('uPlain', vector(look.ground.plain));
+    set(
+      'uDyes',
+      suitDyes(look).map((dye) => vector(dye)),
+    );
+    set('uPatch', vector(look.ground.patch));
+    set('uLava', look.ground.lava);
+    set('uVents', world.vents.length);
+    world.vents.forEach(({ direction, radius }, i) =>
+      (this.shared.uVent!.value as Vector4[])[i]!.set(...direction, radius),
+    );
+    (this.shared.uCrater!.value as Vector4).set(
+      ...(world.crater?.at ?? [0, 0, 0]),
+      world.crater?.radius ?? 0,
+    );
+    set('uFrostColor', vector(look.ground.frostColor));
+    set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
+    set('uStrata', strataTexture(look));
+    set('uRubble', vector(rubbleColor(look)));
+    set('uDamp', world.surface.footing.wet);
+    set('uStrataHeight', 240);
+    set('uSeaColor', vector(look.sea.color));
+    set('uIceColor', vector(look.sea.iceColor));
+    if (world.sea) this.shared.uChop!.value ??= chopTexture();
+    const { footing, wind, windMetersPerSecond, middle } = world.surface;
+    const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
+    set('uFeel', feel);
+    set('uSnowFeel', snowFeel);
+    set('uWindFeel', windFeel);
+    const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
+    set('uMiddle', new Vector4(rock, ridges, nets, pits));
+    set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
+    set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
+    // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
+    const lean = Math.min(1.2, windMetersPerSecond / 6);
+    set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
+    set('uDroplet', new Vector4(...gloryOf(look.droplets)));
+    set('uStarWidth', look.star?.angularRadius ?? 0);
+    towersAround(world.front).forEach(({ x, z, rise }, i) => {
+      const [east, up, south] = directionFromSite(frame, x, 0, z);
+      const r = look.radius;
+      (this.shared.uTowers!.value as Vector4[])[i]!.set(east * r, up * r, south * r, rise);
+    });
+    set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
+    const craters = new Craters(look);
+    craters.settle(frame.up);
+    this.craters = craters;
+    this.nearFits = '';
+    this.fitGround(world);
+    const { shares, filled, seed, flatter } = craters.numbers;
+    set('uCraters', new Vector4(...shares, filled));
+    set('uCraterSeed', new Vector3(...seed, flatter));
+    const young = craters.withRays();
+    set(
+      'uRays',
+      Array.from({ length: RAYS }, (_, i) =>
+        young[i] ? new Vector4(...young[i].direction, young[i].radius) : new Vector4(),
+      ),
+    );
+    set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
+    set('uDuneShade', look.duneShade);
+    set('uSoil', new Vector3(...world.soil));
+    this.layTexture = layTexture(world.lay);
+    set('uLay', this.layTexture);
+    set('uLayHalf', world.lay?.half ?? 0);
+    // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
+    this.renderer.initTexture(this.shared.uLay!.value as Texture);
+    (this.shared.uClimate!.value as Texture | null)?.dispose();
+    set('uClimate', climateTexture(look.climate));
+    set('uTurn', [
+      new Vector3(...frame.east),
+      new Vector3(...frame.up),
+      new Vector3(...frame.south),
+    ]);
+    set('uShadowOn', look.star ? 1 : 0);
+
+    for (const patch of [...this.terrain.children, ...this.terrainDepth.children])
+      (patch as Mesh).geometry.dispose();
+    this.terrain.clear();
+    this.terrainDepth.clear();
+    const corners = {
+      position: new BufferAttribute(mesh.positions, 3),
+      normal: new BufferAttribute(mesh.normals, 3, true),
+      ground: new BufferAttribute(mesh.ground, 4, true),
+      cover: new BufferAttribute(mesh.cover, 4, true),
+      sea: new BufferAttribute(mesh.sea, 1),
+      hole: new BufferAttribute(mesh.holes, 1),
+    };
+    const index = new BufferAttribute(mesh.indices, 1);
+    // A deck of clouds is no surface. The pass that draws the air draws it.
+    const { terrain, smooth, blocks, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
+    for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
+      const isBlocks = i >= GROUND_PATCHES;
+      const [x, , z] = patch.center;
+      const dry = world.sea ? dryLand : this.isCratered(x, z, patch.radius) ? terrain : smooth;
+      const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
+      const ball = new Sphere(new Vector3(...patch.center), patch.radius);
+      const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
+        if (count === 0) return;
+        const geometry = new BufferGeometry();
+        for (const [attribute, values] of Object.entries(corners))
+          geometry.setAttribute(attribute, values);
+        geometry.setIndex(index);
+        geometry.setDrawRange(patch.start + from, count);
+        // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
+        geometry.boundingSphere = ball;
+        const part = new Mesh(geometry, material);
+        part.matrixAutoUpdate = false;
+        part.name = name;
+        part.userData.own = material;
+        to.add(part);
+      };
+      draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
+      draw(this.terrain, 'ground', isBlocks ? blocks : shore, land, edge);
+      draw(this.terrain, 'open sea', surf, land + edge, near);
+      draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
+      // Level water throws no shadow that anybody could see.
+      draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
+    }
+    this.layPages(world);
+    this.buildSpray(world);
+    if (!look.cloudWorld)
+      this.nearGround.setGround(
+        mesh,
+        world.sea
+          ? [this.materials.nearDryLand, this.materials.nearShore, this.materials.nearSea]
+          : this.materials.nearTerrain,
+      );
+    for (const town of this.towns) town.forget();
+    if (this.foresees) this.programs.prepare(this.allPrograms(world));
+  }
+
+  /**
+   * From now on, the page never waits for a program. All that a planet can need is made as soon as
+   * it is there, and until then pictures leave out what the card cannot draw. Tools do not ask for
+   * this, because each of their pictures has to be whole.
+   */
+  foresee(): void {
+    this.foresees = true;
+    // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
+    // the card is done.
+    this.renderer.debug.checkShaderErrors = false;
+  }
+
+  /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
+  async ready(): Promise<void> {
+    if (this.foresees && this.world) await this.programs.whenReady(this.firstPrograms(this.world));
+  }
+
+  /** Whether nothing on the way down to a window has to be left out any more. */
+  get isComplete(): boolean {
+    return (
+      !this.world ||
+      !this.foresees ||
+      this.allPrograms(this.world).every((one) => this.canDraw(one))
+    );
+  }
+
+  /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */
+  private canDraw(material: Material): boolean {
+    if (!this.foresees || this.programs.isReady(material)) return true;
+    this.programs.catchUp([material]);
+    return false;
+  }
+
+  /** What every picture needs, and what the maps of a town are drawn with. */
+  private firstPrograms({ look, sea }: WorldData): Material[] {
+    const { materials: own, town } = this;
+    const dry = [own.terrain, own.smooth];
+    return [
+      ...(look.cloudWorld ? [] : sea ? [own.shore, own.dryLand, own.surf, own.openSea] : dry),
+      ...(look.cloudWorld ? [] : [own.blocks]),
+      look.cloudWorld ? this.deckMaterial : this.airMaterial,
+      ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
+      ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
+      this.sharpenMaterial,
+      ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
+      ...(sea ? [this.mirroredSky.material] : []),
+      ...[own.terrainDepth, this.depthSample, own.pools],
+      ...town.programs,
+    ];
+  }
+
+  /** What draws the finer ground around the eye. */
+  private nearPrograms({ sea }: WorldData): Material[] {
+    const { nearShore, nearDryLand, nearSea, nearTerrain, nearSmooth } = this.materials;
+    return sea ? [nearShore, nearDryLand, nearSea] : [nearTerrain, nearSmooth];
+  }
+
+  /** The same and all else that this planet can need, in the order in which the eye comes to it. */
+  private allPrograms(world: WorldData): Material[] {
+    const { materials: own, pages } = this;
+    const { look, sea } = world;
+    const isPaged = pages !== null && isKeepable(world);
+    const { land, smoothLand, nearLand, nearSmoothLand } = own;
+    return [
+      ...this.firstPrograms(world),
+      ...this.samples,
+      ...(look.cloudWorld ? [] : this.nearPrograms(world)),
+      ...(sea ? [own.spray, own.rimSpray] : []),
+      own.sparks,
+      ...(isPaged ? [...Object.values(pages.materials), land, smoothLand] : []),
+      ...(isPaged ? [nearLand, nearSmoothLand] : []),
+    ];
+  }
+
+  /** Hides what the card cannot draw yet, asks for its programs, and tells what it has hidden. */
+  private leaveOut(scene: Scene): Object3D[] {
+    if (!this.foresees) return [];
+    const wanted = new Set<Material>();
+    const late: Object3D[] = [];
+    scene.traverseVisible((one) => {
+      const { material } = one as Partial<Pick<Mesh, 'material'>>;
+      if (!material) return;
+      const missing = [material].flat().filter((own) => own.visible && !this.programs.isReady(own));
+      if (missing.length === 0) return;
+      late.push(one);
+      for (const own of missing) wanted.add(own);
+    });
+    for (const one of late) one.visible = false;
+    if (wanted.size > 0) this.programs.catchUp([...wanted]);
+    return late;
+  }
+
+  /**
+   * Keeps the skin of the land in pages, or lets each pixel work it out as before. With `isPatient`,
+   * every picture waits for all of its pages.
+   */
+  keepLand(isKept: boolean, isPatient = false): void {
+    if (!isKept) this.pages = null;
+    else {
+      this.pages ??= new GroundPages(this.renderer, this.shared, this.quality.pages);
+      this.pages.isPatient = isPatient;
+    }
+    if (!this.world) return;
+    this.fitGround(this.world);
+    this.layPages(this.world);
+  }
+
+  /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
+  get pageCount(): { kept: number; drawn: number } | null {
+    return this.pages && { kept: this.pages.kept, drawn: this.pages.drawn };
+  }
+
+  /** Gives the pages the ground that they show. */
+  private layPages(world: WorldData): void {
+    if (!this.pages || !isKeepable(world)) return;
+    const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
+    const geometry = new BufferGeometry();
+    geometry.attributes = attributes;
+    geometry.setIndex(index);
+    const { look, frame, mesh } = world;
+    this.pages.setGround(mesh, { radius: look.radius, distance: frame.distance }, geometry);
+  }
+
+  /** Lets the ground read its pages, or work everything out for each pixel. */
+  private readPages(isPaged: boolean): void {
+    const { materials, nearGround } = this;
+    const kept = new Map<unknown, Material>([
+      [materials.terrain, materials.land],
+      [materials.smooth, materials.smoothLand],
+      [materials.nearTerrain, materials.nearLand],
+      [materials.nearSmooth, materials.nearSmoothLand],
+      [materials.dryLand, materials.land],
+      [materials.nearDryLand, materials.nearLand],
+    ]);
+    const choose = (own: Material): Material => {
+      const paged = isPaged ? kept.get(own) : undefined;
+      return paged && this.canDraw(paged) ? paged : own;
+    };
+    for (const patch of this.terrain.children as Mesh[])
+      patch.material = choose((patch.userData as { own: Material }).own);
+    const { nearMaterial: near } = this;
+    if (near) nearGround.mesh.material = Array.isArray(near) ? near.map(choose) : choose(near);
+  }
+
+  /**
+   * Builds into the programs of the ground only what this planet has. What is never used costs time
+   * as well: the graphics card keeps room for it at every pixel.
+   */
+  private fitGround({ look, vents }: WorldData): void {
+    const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
+    const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
+    const all = [...Object.values(this.materials), ...Object.values(this.pages?.materials ?? {})];
+    for (const material of all) {
+      if (![TERRAIN_VERTEX, PAGE_VERTEX].includes(material.vertexShader)) continue;
+      const defines = { ...(material.defines as Record<string, number>) };
+      delete defines.CRATERS;
+      delete defines.VENTS;
+      if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
+      if (vents.length > 0) defines.VENTS = 1;
+      if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
+      material.defines = defines;
+      // three.js keeps the program of every planet that has been here.
+      material.needsUpdate = true;
+    }
+  }
+
+  /** Whether a crater may reach the ground within so many meters of a place. */
+  private isCratered(x: number, z: number, meters: number): boolean {
+    // Far out, there is always one, and looking for it would take long.
+    if (meters > FARTHEST_SMOOTH || Math.hypot(x, z) > FARTHEST_SMOOTH) return true;
+    return this.craters!.reaches(directionFromSite(this.world!.frame, x, 0, z), meters);
+  }
+
+  /** Lays out where spray can fly up. */
+  private buildSpray({ lay, sea }: WorldData): void {
+    this.spray.geometry.dispose();
+    const geometry = new InstancedBufferGeometry();
+    const places = sea && lay ? sprayPlaces(lay) : null;
+    if (places) {
+      const corners = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
+      geometry.setAttribute('corner', new BufferAttribute(corners, 2));
+      geometry.setIndex([0, 1, 2, 0, 2, 3]);
+      geometry.setAttribute('place', new InstancedBufferAttribute(places.place, 4));
+      geometry.setAttribute('chance', new InstancedBufferAttribute(places.chance, 4));
+      geometry.instanceCount = places.count;
+    }
+    this.spray.geometry = geometry;
+    this.spray.visible = places !== null && places.count > 0;
+  }
+
+  /** What an object writes into the shadow maps. `uSize` is its size. */
+  private objectDepth(uSize: IUniform<Vector3>): RawShaderMaterial {
+    const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
+      .shared as Record<string, IUniform>;
+    return still(
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: OBJECT_DEPTH_VERTEX,
+        // What lies on the ground follows it in the shadow maps too.
+        uniforms: {
+          ...{ uSize, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
+          ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
+          uTread: uTread!,
+        },
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+    );
+  }
+
+  /** The lamps of an object are its own, so each object needs its own materials. */
+  private objectMaterials(
+    model: Pick<ObjectModel, 'hosted' | 'width' | 'height' | 'depth'> | ObjectModel | SuitedModel,
+  ): ModelMaterials {
+    const uSize = { value: new Vector3(model.width, model.height, model.depth) };
+    const uniforms = {
+      ...this.shared,
+      uSize,
+      uSuited: { value: 'suited' in model ? 1 : 0 },
+      ...(!model.hosted && 'levels' in model && lampUniforms(model)),
+    };
+    const material = (
+      defines: Record<string, string | number>,
+      more: ShaderMaterialParameters = {},
+    ): RawShaderMaterial =>
+      still(
+        new RawShaderMaterial({
+          glslVersion: GLSL3,
+          vertexShader: OBJECT_VERTEX,
+          fragmentShader: OBJECT_FRAGMENT,
+          uniforms,
+          defines: model.hosted ? { ...defines, HOSTED: 1 } : defines,
+          side: DoubleSide,
+          ...more,
+        }),
+      );
+    const over = {
+      transparent: true,
+      depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+    } as const;
+    return {
+      solid: material({}),
+      torn: material({ TORN: 1 }),
+      bars: material({ BAR: 'NEAR', TORN: 1 }),
+      lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
+      films: material({ FILM: 1, TORN: 1 }, over),
+      depth: this.objectDepth(uSize),
+      hidden: this.materials.hidden,
+    };
+  }
+
+  private landMaterial(defines: Record<string, number>): RawShaderMaterial {
+    return new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: TERRAIN_VERTEX,
+      fragmentShader: LAND_FRAGMENT,
+      uniforms: this.shared,
+      defines,
+    });
+  }
+
+  /** Made once. three.js never forgets a material that is dropped without being disposed. */
+  private createMaterials() {
+    const glslVersion = GLSL3;
+    const puffs = (vertexShader: string): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion,
+        vertexShader,
+        fragmentShader: SPRAY_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+      });
+    return {
+      terrain: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      /** Ground that no crater reaches, on a planet that has some. */
+      smooth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      nearSmooth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      /** The four from above, as they read their skin from pages. */
+      land: this.landMaterial({}),
+      smoothLand: this.landMaterial({}),
+      nearLand: this.landMaterial({ FINE: 1 }),
+      nearSmoothLand: this.landMaterial({ FINE: 1 }),
+      /** Fallen blocks, far from the eye. */
+      blocks: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { BLOCK: 1 },
+      }),
+      /** Land at a sea that no wave reaches. */
+      dryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1 },
+      }),
+      /** Water that never shows its bed. `open-sea.ts` says what belongs to it. */
+      surf: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+      }),
+      /** Water in which no wave feels the ground. */
+      openSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DEEP: 1 },
+      }),
+      /** Ground with a sea. Worlds without one do not pay for it. */
+      shore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1 },
+      }),
+      /** The same, for the finer mesh around the eye. */
+      nearTerrain: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearDryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1, FINE: 1 },
+      }),
+      nearSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearShore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1, FINE: 1 },
+      }),
+      terrainDepth: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_DEPTH_VERTEX,
+        uniforms: this.shared,
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+      sparks: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: SPARK_VERTEX,
+        fragmentShader: SPARK_FRAGMENT,
+        uniforms: this.shared,
+        transparent: true,
+        depthWrite: false,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: ZeroFactor,
+        blendDstAlpha: OneFactor,
+      }),
+      pools: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: POOL_VERTEX,
+        fragmentShader: POOL_FRAGMENT,
+        uniforms: { uPoolArea: this.shared.uPoolArea! },
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: OneFactor,
+        blendDstAlpha: OneFactor,
+        side: DoubleSide,
+      }),
+      spray: puffs(SPRAY_VERTEX),
+      rimSpray: puffs(RIM_SPRAY_VERTEX),
+      hidden: new RawShaderMaterial({ visible: false }),
+    };
+  }
+
+  /** Points the star. The shadow maps are redrawn only when it has moved, and `shadows` asks for it. */
+  setStar(direction: Vector3, shadows = true): void {
+    if (direction.distanceTo(this.starDirection) < 1e-5) return;
+    const now = direction.clone().normalize();
+    if (now.equals(this.starDirection)) return;
+    this.starDirection.copy(now);
+    if (shadows) for (const town of this.towns) town.setStar(now);
+  }
+
+  /** Sets what stands in the sky. */
+  setCompany(company: Company): void {
+    this.company = company;
+  }
+
+  /** Sets the air that storms bring. Until it is there, every day looks calm. */
+  setStormAir(storms: StormAir): void {
+    this.storms = storms;
+  }
+
+  /** The air over a town. Each has its own, because two futures have different weather. */
+  private airOver(town: Town): ShownAir {
+    const known = this.airs.get(town);
+    if (known) return known;
+    const { look, air, sea } = this.world!;
+    const shown: ShownAir = {
+      depth: 0,
+      tables: air,
+      haze: look.haze,
+      clouds: look.cloud,
+      texture: tablesTexture(air),
+      water: sea
+        ? new Water(
+            sea,
+            this.world!.lay!,
+            this.world!.seaRadius,
+            this.seaIce,
+            {
+              ratio: (Math.PI * 2) / this.quality.terrainSegments,
+              least: LEAST_STEP,
+            },
+            this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
+            look.grain.pits,
+          )
+        : null,
+    };
+    shown.water?.setTime(this.seaSeconds);
+    this.airs.set(town, shown);
+    return shown;
+  }
+
+  /** Lets a storm of some optical depth hang over a town. 0 is calm weather. */
+  setStorm(town: Town, depth: number): void {
+    if (!this.world) return;
+    const shown = this.airOver(town);
+    const wanted = this.storms.length > 0 ? depth : 0;
+    if (Math.abs(shown.depth - wanted) < 0.004 && (wanted > 0 || shown.depth === 0)) return;
+    const { look, air } = this.world;
+    shown.depth = wanted;
+    shown.tables = airIn(air, this.storms, wanted);
+    shown.haze = hazeIn(look, wanted);
+    shown.clouds = cloudsIn(look, wanted);
+    shown.water?.setStorm(wanted);
+    fillTables(shown.texture, shown.tables);
+  }
+
+  /** Moves the sea to a moment, in seconds. */
+  setSeaTime(seconds: number): void {
+    if (seconds === this.seaSeconds) return;
+    this.seaSeconds = seconds;
+    for (const { water } of this.airs.values()) water?.setTime(seconds);
+  }
+
+  /** Whether there is water in the picture that moves. */
+  get heaves(): boolean {
+    return !!this.world?.sea && this.seaIce < 0.9;
+  }
+
+  /** The sea freezes and heaves as it does where the eye looks, and not as at the town. */
+  private freezeSea({ hand }: EyePose): void {
+    const { look, frame, sea } = this.world!;
+    if (!sea) return;
+    const { x, y, z } = hand?.up ?? new Vector3(0, 1, 0);
+    const along = frame.east[1] * x + frame.up[1] * y + frame.south[1] * z;
+    const ice = climateAt(look.climate.ice, along);
+    // Whoever only looks around near the town changes nothing, and no wave has to be worked out.
+    if (Math.abs(ice - this.seaIce) < (hand ? 0.02 : 1e-6)) return;
+    this.seaIce = ice;
+    for (const { water } of this.airs.values()) water?.freeze(ice);
+  }
+
+  /**
+   * Height of the open water near the settlement right now, in the settlement's own frame, or null
+   * where there is no sea. The water as it is drawn, with its long waves and the curve of the planet.
+   */
+  waterLevel(x: number, z: number, town: Town = this.town): number | null {
+    const { world } = this;
+    if (!world?.sea) return null;
+    const still = Math.sqrt(world.seaRadius ** 2 - x * x - z * z) - world.frame.distance;
+    return still + this.airOver(town).water!.ride(x, z).height;
+  }
+
+  /** How far the shade of single clouds gives way to that of all of them. See `flying-star.ts`. */
+  setShadeBlurred(share: number): void {
+    this.shared.uShadeBlurred!.value = share;
+  }
+
+  /** Moves the haze and the clouds. */
+  setDrift(meters: Vector3): void {
+    (this.shared.uDrift!.value as Vector3).copy(meters);
+  }
+
+  resize(width: number, height: number, pixelRatio: number): void {
+    const most = Math.sqrt((this.quality.megapixels * 1e6) / Math.max(1, width * height));
+    const ratio = Math.min(pixelRatio, this.quality.pixelRatio, most);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    Object.assign(this.canvasSize, {
+      width: Math.max(1, Math.floor(width * ratio)),
+      height: Math.max(1, Math.floor(height * ratio)),
+      ratio,
+    });
+    this.makeRoom();
+  }
+
+  /**
+   * Draws pictures of this share of the canvas's width, and lets them add up to whole ones if it
+   * `gathers`. Without that, and at 1, every picture is complete by itself, as tools need it.
+   */
+  setScale(scale: number, gathers: boolean): void {
+    if (scale === this.scale && gathers === this.gathers) return;
+    this.scale = scale;
+    this.gathers = gathers;
+    if (!gathers) this.gathering.dispose();
+    this.makeRoom();
+  }
+
+  /** Says who walks outside, so that pictures that add up can follow them. */
+  setPeople(people: readonly Passerby[]): void {
+    this.gathering.people = people;
+  }
+
+  /** Whether more pictures of the same moment would still make it finer. See `render`. */
+  get isUnfinished(): boolean {
+    return this.waitsForPages || (this.gathers && this.gathering.isUnfinished);
+  }
+
+  /** Makes the images of all steps, as large as the pictures are now. */
+  private makeRoom(): void {
+    const { canvasSize, scale } = this;
+    if (this.gathers) this.gathering.resize(canvasSize.width, canvasSize.height);
+    const w = Math.max(1, Math.round(canvasSize.width * scale));
+    const h = Math.max(1, Math.round(canvasSize.height * scale));
+    if (this.sceneTarget?.width === w && this.sceneTarget.height === h) return;
+    for (const target of [
+      this.sceneTarget,
+      this.airTarget,
+      this.composed,
+      this.lensed,
+      this.developed,
+      ...this.downs,
+      ...this.ups,
+    ])
+      target?.dispose();
+    const depthTexture = new DepthTexture(w, h, FloatType);
+    this.sceneTarget = new WebGLRenderTarget(w, h, {
+      type: HalfFloatType,
+      samples: this.quality.samples,
+      depthTexture,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+    const aw = Math.max(1, Math.round(w * this.quality.airScale));
+    const ah = Math.max(1, Math.round(h * this.quality.airScale));
+    this.airTarget = new WebGLRenderTarget(aw, ah, {
+      count: 2,
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+    const plain = {
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+    } as const;
+    this.composed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
+    this.lensed = new WebGLRenderTarget(w, h, { ...plain, depthBuffer: true });
+    this.developed = new WebGLRenderTarget(w, h, plain);
+    this.downs = [];
+    this.ups = [];
+    let dw = w;
+    let dh = h;
+    for (let i = 0; i < 7 && Math.min(dw, dh) > 8; i += 1) {
+      dw = Math.max(1, Math.round(dw / 2));
+      dh = Math.max(1, Math.round(dh / 2));
+      this.downs.push(new WebGLRenderTarget(dw, dh, plain));
+      this.ups.push(new WebGLRenderTarget(dw, dh, plain));
+    }
+    this.shared.uPixelRatio!.value = (canvasSize.ratio * w) / canvasSize.width;
+    // `tools/cost.ts` and debuggers of graphics cards tell the passes apart by these names.
+    for (const [name, targets] of Object.entries({
+      scene: [this.sceneTarget],
+      air: [this.airTarget],
+      composed: [this.composed],
+      lens: [this.lensed],
+      glow: [...this.downs, ...this.ups],
+      developed: [this.developed],
+    }))
+      for (const { texture } of targets) texture.name = name;
+  }
+
+  /**
+   * Opens the lens as wide as the light asks for: wide by night, narrow by day. Near things need a
+   * smaller opening, or too little of them would be sharp. Returns whether anything is blurred.
+   */
+  private focusLens(eye: EyePose, perRadian: number): boolean {
+    const lens = this.shared.uLens!.value as Vector3;
+    if (this.quality.name === 'low' || eye.clearance > 400) {
+      lens.set(0, 0, 0);
+      return false;
+    }
+    const near = 1 - smoothstep(4, 30, eye.focus);
+    const stop = Math.max(2 * Math.pow(4, this.daylight), 4 * near);
+    const perDiopter = (FOCAL_LENGTH / stop / 2) * perRadian;
+    // Nothing in the picture is much nearer than this.
+    const nearest = Math.max(1.2, eye.clearance * 0.4);
+    const largest = perDiopter * Math.max(1 / nearest - 1 / eye.focus, 1 / eye.focus);
+    lens.set(
+      perDiopter,
+      1 / eye.focus,
+      Math.min(largest, 14 * (this.shared.uPixelRatio!.value as number)),
+    );
+    return lens.z > 0.7;
+  }
+
+  private draw(material: RawShaderMaterial, target: WebGLRenderTarget | null): void {
+    this.screen.material = material;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.screenScene, this.screenCamera);
+  }
+
+  /**
+   * Chooses how bright the picture is, as an eye would. It depends on the light
+   * at the place that it looks at, on the height of the eye, and on how far it is turned toward
+   * the star, never on the picture itself, so nothing can make it flicker.
+   */
+  private adapt(
+    height: number,
+    { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
+    airs: readonly ShownAir[],
+  ): void {
+    const { look } = this.world!;
+    const { star } = look;
+    const share = this.company?.starShare ?? 1;
+    const sine = this.starDirection.dot(up);
+    let arriving = 0;
+    let calm = 0;
+    if (star) {
+      // Walls and slopes face a low star, so the eye never adapts to level ground alone.
+      const steep = Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine));
+      // With two futures in one picture, the eye settles between their skies.
+      const under = (air: AirTables, coverage: number): number => {
+        const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
+        const facing = steep * (1 - coverage * 0.55 * shade);
+        return (
+          star.irradiance *
+          share *
+          luminance([
+            (direct[0] * facing + sky[0]) * star.color[0],
+            (direct[1] * facing + sky[1]) * star.color[1],
+            (direct[2] * facing + sky[2]) * star.color[2],
+          ])
+        );
+      };
+      for (const { tables, clouds } of airs)
+        arriving += under(tables, clouds.coverage) / airs.length;
+      calm = under(this.world!.air, look.cloud.coverage);
+    }
+    // Under a far, faint star the eye settles for less, so a day there still looks like a day.
+    // Under smog as on Titan, a sixth of that light is all that a day ever has.
+    const smogLets = lerp(1, 0.16, look.smog);
+    const faint = star ? Math.pow(clamp((star.irradiance * smogLets) / 0.2, 0.002, 1), 0.8) : 1;
+    const dark = NIGHT_LIGHT * faint;
+    const giant = this.company?.giant ?? null;
+    const giantLight = giant
+      ? giant.light * smogLets * smoothstep(-0.02, 0.15, giant.direction.dot(up))
+      : 0;
+    const night = dark + giantLight;
+    const total = arriving + night;
+    // Dark scenes stay darker than bright ones, though far less than they really are.
+    this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
+    // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
+    // Houses then stand dark in front of the glow, and their windows shine.
+    const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
+    const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
+    // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
+    // and the land lies dark below it.
+    const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
+    const key = lerp(0.05, wide * lowStar * lerp(1, 0.6, look.smog), this.daylight);
+    // Clouds should look white, so the eye does not adapt to them as it does to pale ground.
+    const pale = look.cloudWorld ? 0.32 : 0.5;
+    const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
+    // Above a closed deck, the clouds are the ground: far brighter than the land under them.
+    const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
+    const above = deck * aboveClouds;
+    const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
+    // A storm darkens the day, and the eye follows only part of the way.
+    const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
+    const near = (key * dimmed * Math.PI) / (white * total);
+    // From orbit the lit side is in view, so the eye settles for it.
+    const orbit = star
+      ? lerp(4.0, 6.0, smoothstep(0, 0.05, look.surfaceBar)) /
+        Math.pow(star.irradiance * (0.35 + lerp(ground, 0.78, deck)), 0.85) /
+        // A deck under a high star is the brightest thing there is.
+        (1 + 0.8 * (look.cloudWorld ? 1 : deck) * smoothstep(0.35, 0.85, sine))
+      : near;
+    // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
+    // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
+    const { haze } = look;
+    const veil =
+      this.daylight *
+      Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
+      (1 - smoothstep(0.55, 0.95, height));
+    const exposure =
+      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
+    this.exposureNow = exposure;
+    const develop = this.developMaterial.uniforms;
+    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
+    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const smog = Math.max(thick, 2.4 * look.smog);
+    const dusk = 0.8 * (1 - lowStar) * this.daylight;
+    develop.uContrast!.value = lerp(
+      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
+      star ? 1.34 : 1.2,
+      height,
+    );
+    develop.uContrast!.value += 2.7 * veil;
+    // Contrast draws color out as well, except where a low star or smog has already given it enough.
+    const contrast = develop.uContrast!.value as number;
+    develop.uColorfulness!.value =
+      1 + (contrast - 1 - 2.4 * veil) * 0.8 - (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
+    // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
+    // star it closes further than it adapts, so that all of the land sinks below the lights in it.
+    const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, 0.22, height) * (1 - 1.1 * veil);
+    this.shared.uExposure!.value = exposure;
+    this.sideTheSky(airs, sine, height);
+    // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
+    // thicker the air, the wider and the softer the light around everything bright.
+    const hazy =
+      airs.reduce((sum, { haze: { extinction } }) => sum + extinction[1], 0) / airs.length +
+      0.3 * look.low.spray;
+    const mist = hazy * Math.exp(-Math.max(altitude, 0) / haze.scaleHeight) * (1 - height);
+    const thickness = airs.reduce((sum, one) => sum + one.haze.scaleHeight, 0) / airs.length;
+    (this.composeMaterial.uniforms.uMist!.value as Vector2).set(mist, 1 / thickness);
+    // By day fog is brighter than any lamp in it, and by night each lamp stands in a ball of light.
+    const byDay = smoothstep(0, 0.6, this.daylight);
+    (develop.uHalo!.value as Vector3).copy(
+      vector(
+        WARM.map((c, i) => lerp(c, star?.color[i] ?? c, byDay)) as unknown as Rgb,
+        lerp(60, 3, byDay),
+      ),
+    );
+    this.glowSpread = lerp(0.74, 0.6, Math.exp(-900 * mist));
+    (develop.uShade!.value as Vector3).copy(
+      star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
+    );
+    // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
+    const ember = Math.min(0.05, 3.2 / exposure);
+    this.shared.uEmber!.value = ember;
+    (this.shared.uCraterLight!.value as Vector3).copy(vector(HOT_STEAM, ember));
+    // Lamps and the night sky are drawn relative to the adapted eye.
+    const open = 260 / exposure;
+    // The light of the stars and of a giant has to come down through the same air as that of the day.
+    const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
+    // By day under smog, the light of the night sky would drown the orange.
+    const nightShare = lerp(1, night / total, look.smog);
+    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    const nightly = NIGHT_BLUE.map(
+      (blue, i) =>
+        (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
+        Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) *
+        (1 - 0.45 * look.cloud.coverage),
+    ) as [number, number, number];
+    (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow));
+    const side = (this.shared.uNightSide!.value as Vector3).copy(NIGHT_SIDE);
+    if (giant) side.lerp(giant.direction, giantLight / night).normalize();
+    (this.shared.uWindowLight!.value as Vector3).copy(
+      vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
+    );
+    this.shared.uGlowBoost!.value = lerp(1.5, 150, height);
+    if (star) {
+      // From orbit nobody lives under that air, and the eye knows the star's own light.
+      const { adapted, adaptedInSpace } = this.world!;
+      const seen = star.color.map(
+        (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, height),
+      ) as unknown as Rgb;
+      (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
+    } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
+    // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
+    // sky at dawn, and by day none of them is left.
+    (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
+      (7 / exposure) * Math.min(1.15, (2 * dark) / total);
+  }
+
+  /** Tells the shaders where in the air a free eye looks, and what it looks past. */
+  private airOf(eye: EyePose): FreeAir {
+    const { shared, starDirection, camera } = this;
+    const { look, frame } = this.world!;
+    const media = [look.gas, this.airOver(this.town).haze];
+    const usual = fieldOfViewFor(camera.aspect);
+    const air = freeAir(eye, starDirection, look, media, frame.distance, usual);
+    (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
+    (shared.uFreeUp!.value as Vector3).copy(air.up);
+    shared.uShadeKept!.value = air.shade;
+    const opening = shared.uOpening!.value as Vector4;
+    if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
+    else opening.w = 0;
+    return air;
+  }
+
+  /**
+   * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
+   * color that the long way has left, and away from it lies the color that got lost on that way.
+   */
+  private sideTheSky(airs: readonly ShownAir[], sine: number, height: number): void {
+    const { look } = this.world!;
+    const low = smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
+    const share = low * (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
+    const tone = [0, 1, 2].map((c) => {
+      let sum = 0;
+      for (const { tables } of airs)
+        sum += lightAtSite(look, tables, look.floatHeight, Math.max(sine, 0.06)).direct[c]!;
+      return sum / airs.length;
+    }) as [number, number, number];
+    const whole = Math.max(luminance(tone), 1e-6);
+    const side = tone.map((value) => Math.pow(clamp(value / whole, 0.2, 3), 0.55 * share));
+    (this.shared.uSkySide!.value as Vector4).set(side[0]!, side[1]!, side[2]!, 0.5 * share);
+    // The deeper the star has sunk, the more of what is left comes from its side, until night falls.
+    const band = tone.map((value, i) =>
+      clamp(Math.pow(value / whole, 0.4) * DUSK_WARMTH[i]!, 0.6, 1.25),
+    );
+    const last = smoothstep(0.12, -0.04, sine) * smoothstep(-0.5, -0.3, sine);
+    const clear = (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
+    (this.shared.uDusk!.value as Vector4).set(band[0]!, band[1]!, band[2]!, 0.75 * last * clear);
+  }
+
+  /** Lets a town at sea ride on the waves of the moment, or stand still if it has none. */
+  private float(town: Town): void {
+    const { shared } = this;
+    const { flotilla } = town;
+    shared.uAfloat!.value = flotilla?.turn ?? ASHORE;
+    shared.uDecks!.value = flotilla?.decks ?? NO_DECKS;
+    shared.uLay!.value = flotilla?.shelter.texture ?? this.layTexture;
+    this.rimSpray.visible = flotilla !== null;
+    if (!flotilla) return;
+    this.rimSpray.geometry = flotilla.spray.geometry;
+    flotilla.ride(this.airOver(town).water?.moment ?? null);
+    shared.uRide!.value = flotilla.planes;
+    shared.uRafts!.value = flotilla.cells;
+    shared.uSinking!.value = flotilla.sinking;
+    this.renderer.initTexture(flotilla.shelter.texture);
+  }
+
+  /** An eye on a raft rises and falls with it. It never leans, because nobody likes that for long. */
+  private aboard(eye: EyePose): EyePose {
+    const { flotilla } = this.town;
+    if (!flotilla || !this.world) return eye;
+    flotilla.ride(this.airOver(this.town).water?.moment ?? null);
+    const position = flotilla.aboard(eye);
+    return { ...eye, position, target: eye.target.clone().add(position).sub(eye.position) };
+  }
+
+  /** Puts the air over a town into the shaders. */
+  private breathe(town: Town): void {
+    const { texture, haze, water, clouds, depth } = this.airOver(town);
+    const { cloud, low } = this.world!.look;
+    const wet = wetStorm(this.world!.look, depth);
+    // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
+    // that they look like boards, so they rise with the place where the town stands.
+    const ground =
+      this.world!.look.floatHeight > 0
+        ? 0
+        : -this.shared.uCenter!.value.y - this.shared.uRadius!.value;
+    const lift = Math.max(0, ground - 0.25 * cloud.base);
+    (this.shared.uCloud!.value as Vector4).set(
+      clouds.coverage,
+      clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
+      cloud.base + lift,
+      cloud.top + lift,
+    );
+    this.shared.uFairClouds!.value = clouds.fair;
+    (this.shared.uLow!.value as Vector4).set(
+      low.extinction * (1 + 0.8 * wet),
+      low.scaleHeight,
+      low.forward,
+      low.spray * (1 + 1.6 * wet),
+    );
+    this.shared.uFogBanks!.value = wet;
+    if (water)
+      for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
+    // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
+    else this.shared.uSpray!.value = NO_SEA;
+    this.shared.uAirTables!.value = texture;
+    this.shared.uHazeHeight!.value = haze.scaleHeight;
+    (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
+    const calm = this.world!.look.haze.extinction[1];
+    this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
+    (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
+    (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
+  /** Tells the shaders around which stones the surf foams. */
+  private findShoreStones(town: Town, { position, hand }: EyePose): void {
+    const { lay, sea } = this.world!;
+    const { uStone, uStones } = this.shared;
+    // From farther away, that foam is narrower than a pixel.
+    const near =
+      sea && lay && (hand ? hand.size / this.sceneTarget!.height < 0.55 : position.length() < 1500);
+    // A free eye stands far beside the stones that it looks at.
+    const from = hand ? { x: hand.focus.x, y: hand.size / 2, z: hand.focus.z } : position;
+    uStones!.value = near
+      ? pickStones(town.shoreStones(lay), from, uStone!.value as Float32Array)
+      : 0;
+  }
+
+  /** Height of the ground below a place near the settlement, or of its middle farther out. */
+  private heightBelow({ x, z }: Vector3): number {
+    const { lay } = this.world!;
+    if (!lay || Math.max(Math.abs(x), Math.abs(z)) >= lay.half) return 0;
+    const on = (value: number): number =>
+      Math.min(Math.floor((value / lay.half) * 0.5 * lay.size + 0.5 * lay.size), lay.size - 1);
+    return lay.values[(on(z) * lay.size + on(x)) * 4]!;
+  }
+
+  /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
+  private layNearGround({ x, z, half, relief }: NearPatch, isNear: boolean): void {
+    const { nearGround } = this;
+    const area = this.shared.uNearGround!.value as Vector4;
+    const wide = half * NEAR_MESH;
+    const isDrawable = this.nearPrograms(this.world!).every((one) => this.canDraw(one));
+    if (
+      !isNear ||
+      !isDrawable ||
+      relief <= 0 ||
+      this.world!.look.cloudWorld ||
+      !nearGround.reaches(x, z, wide)
+    ) {
+      nearGround.hide();
+      area.w = 0;
+      return;
+    }
+    const laid = nearGround.show(x, z, wide, !this.foresees);
+    // The last patch stays where it is until the next one is whole.
+    if (laid) area.set(...laid, (laid[2] / (NEAR_HALF * NEAR_MESH)) * this.quality.nearStep);
+    else area.w = 0;
+    if (nearGround.isLaying) this.onChange();
+    this.shared.uNearRelief!.value = relief;
+    const fits = `${x} ${z} ${wide}`;
+    if (this.nearFits === fits) return;
+    this.nearFits = fits;
+    const { nearDryLand, nearShore, nearSea, nearSmooth, nearTerrain } = this.materials;
+    if (this.world!.sea) this.nearMaterial = [nearDryLand, nearShore, nearSea];
+    else this.nearMaterial = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
+  }
+
+  /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
+  private shadeDeck({ reach }: Town, eye: EyePose): void {
+    const { shared } = this;
+    const { look } = this.world!;
+    const sine = this.starDirection.y;
+    const shade = shared.uDeckShade!.value as Vector4;
+    if (!look.cloudWorld || !look.star || reach <= 0 || sine <= 0.05) {
+      shade.w = 0;
+      return;
+    }
+    const fall = look.floatHeight / Math.max(sine, 0.2);
+    const foot = eye.position.length() / (shared.uPixelsPerRadian!.value as number);
+    const radius = Math.max(reach * 0.9, foot * 3.2 * (shared.uPixelRatio!.value as number));
+    shade.set(
+      this.starDirection.x * -fall,
+      this.starDirection.y * -fall,
+      this.starDirection.z * -fall,
+      radius * smoothstep(0.05, 0.2, sine),
+    );
+  }
+
+  /** Finds out where the clouds over a town shade the ground. Things below them read it. */
+  private shadeUnder(town: Town): void {
+    let shade = this.shades.get(town);
+    if (!shade) this.shades.set(town, (shade = new CloudShade()));
+    this.shared.uCloudShade!.value = shade.target.texture;
+    shade.update(this.shared, (target) => this.draw(this.shadeMaterial, target));
+  }
+
+  /**
+   * Draws a frame. With a split, the settlement stands on the left of the border and the other
+   * one on the right, on the same ground and under the same sky. `rests` says that nothing at all
+   * has changed since the last picture, so that this one only adds to it.
+   */
+  render(pose: EyePose, split: Split | null = null, rests = false): void {
+    if (!this.world || !this.sceneTarget) return;
+    // Until the first picture can be drawn, the last one stays.
+    if (!this.firstPrograms(this.world).every((one) => this.canDraw(one))) return;
+    const eye = this.aboard(pose);
+    const { renderer, camera, shared } = this;
+    const { look, frame } = this.world;
+    const outside = eye.outside ?? 0;
+    const { width, height } = this.sceneTarget;
+    const perRadian = height / 2 / Math.tan((eye.fieldOfView * Math.PI) / 360);
+    const pixelRatio = shared.uPixelRatio!.value as number;
+    const center = new Vector3(0, -frame.distance, 0);
+    const away = eye.position.distanceTo(center);
+    /** Radius of the settled world, in pixels of the page. */
+    const size = ((look.radius / away) * perRadian) / pixelRatio;
+    const near = size > POINT.to;
+    renderer.info.reset();
+    const parts = split
+      ? [
+          { town: this.town, from: 0, to: split.at },
+          { town: split.other, from: split.at, to: 1 },
+        ].filter(({ from, to }) => to > from)
+      : [{ town: this.town, from: 0, to: 1 }];
+    MOTIONS.upload(renderer);
+    const ground = this.heightBelow(eye.position);
+    for (const { town } of parts) {
+      town.hold();
+      this.float(town);
+      if (near) town.prepare(this.world, eye, ground);
+    }
+    this.layNearGround(nearPatch(eye, ground), near);
+    this.freezeSea(eye);
+    const free = this.airOf(eye);
+    this.adapt(
+      eye.height,
+      free,
+      parts.map(({ town }) => this.airOver(town)),
+    );
+
+    camera.position.copy(eye.position);
+    camera.up.copy(eye.up);
+    camera.lookAt(eye.target);
+    camera.fov = eye.fieldOfView;
+    // From far outside, the nearest thing is the world itself, and depth has to tell its hills apart.
+    // A free eye stands farther away from the same things, so it needs more of that depth.
+    camera.near = Math.max(
+      clamp(eye.clearance * (eye.hand ? 0.25 : 0.06), 0.06, 4000),
+      (away - 1.6 * look.radius) * 0.5,
+    );
+    camera.far = eye.position.length() + look.radius * 4;
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
+    camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
+    camera.updateMatrixWorld();
+    // Two towns on one ground would need two sets of pages.
+    const isPaged =
+      this.pages !== null &&
+      near &&
+      parts.length === 1 &&
+      isKeepable(this.world) &&
+      Object.values(this.pages.materials).every((one) => this.canDraw(one));
+    this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
+    this.readPages(isPaged);
+    const { gathering, gathers } = this;
+    const sight = {
+      toClip: new Matrix4()
+        .extractRotation(camera.matrixWorld)
+        .invert()
+        .premultiply(camera.projectionMatrix),
+      // On a raft, what is near rises and falls with the eye.
+      eye: (this.town.flotilla ? pose : eye).position,
+    };
+    if (gathers) {
+      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages);
+      camera.projectionMatrix.elements[8]! -= (2 * x) / width;
+      camera.projectionMatrix.elements[9]! -= (2 * y) / height;
+    }
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+    (shared.uEye!.value as Vector3).copy(camera.position);
+    const rotation = new Matrix4().extractRotation(camera.matrixWorld);
+    (shared.uRay!.value as Matrix4).copy(rotation).multiply(camera.projectionMatrixInverse);
+    (shared.uToClip!.value as Matrix4).copy(rotation).invert().premultiply(camera.projectionMatrix);
+    (shared.uClip!.value as Vector2).set(camera.near, camera.far);
+    camera.getWorldDirection(shared.uForward!.value as Vector3);
+    shared.uPixelsPerRadian!.value = perRadian;
+    // By day, no eye would find these paths.
+    const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
+    shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
+    if (this.world.sea && near)
+      for (const { town } of parts)
+        town.mirrorLamps(dark > 0, camera.position, perRadian, pixelRatio);
+    const sky = new Matrix4().copy(camera.projectionMatrix).multiply(rotation.invert());
+    const stars = (this.stars.material as RawShaderMaterial).uniforms;
+    stars.uStars!.value = lerp(stars.uStars!.value as number, 4.5 / this.exposureNow, outside);
+    (stars.uRotation!.value as Matrix4).copy(sky);
+    const { company } = this;
+    (shared.uSkyTurn!.value as Matrix4).identity();
+    if (company) {
+      (shared.uSkyTurn!.value as Matrix4).copy(company.turn);
+      (stars.uRotation!.value as Matrix4).multiply(company.turn);
+      const sight: BodySight = {
+        eye: eye.position.clone().sub(center),
+        perRadian,
+        pixelRatio,
+        exposure: this.exposureNow,
+        stars: stars.uStars!.value as number,
+        outside,
+        rotation: sky,
+        star: company.star,
+      };
+      this.bodies.show(company.bodies, sight);
+      this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
+    }
+    this.point.mesh.visible = company !== null && size < POINT.from;
+    this.terrain.visible = near;
+    // From far away, spray is part of the white line along the shore.
+    this.spray.visible =
+      this.spray.geometry.instanceCount > 0 &&
+      this.spray.geometry.instanceCount < Infinity &&
+      (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
+    this.solids.visible = near;
+    this.lines.visible = near;
+
+    // Two towns share every image, each in its own part. The later steps look a little over the
+    // border, so all parts of one image are finished before the next one begins.
+    const each = (target: WebGLRenderTarget, step: (town: Town) => void): void => {
+      for (const { town, from, to } of parts) {
+        const left = Math.round(from * target.width);
+        target.scissorTest = parts.length > 1;
+        target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
+        town.hold();
+        this.breathe(town);
+        if (this.world?.sea) this.mirroredSky.prepare(renderer);
+        this.float(town);
+        this.findShoreStones(town, eye);
+        this.shadeDeck(town, eye);
+        this.shadeUnder(town);
+        step(town);
+      }
+    };
+
+    each(this.sceneTarget, () => {
+      if (near)
+        for (const { town } of parts)
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
+      renderer.setRenderTarget(this.sceneTarget);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear(true, true, false);
+      const late = this.leaveOut(this.scene);
+      renderer.render(this.scene, camera);
+      for (const one of late) one.visible = true;
+    });
+    shared.uDepth!.value = this.sceneTarget.depthTexture;
+    // Where the world is a point, its air is thinner than a pixel.
+    const air = look.cloudWorld ? this.deckMaterial : this.airMaterial;
+    shared.uAirFoot!.value = 1 / (perRadian * this.quality.airScale);
+    // The haze of this day, which a storm may have made thicker.
+    const { gas } = look;
+    const aloft = Math.max(0, camera.position.distanceTo(center) - look.radius);
+    const clear = clearnessAt(camera.position.length(), shared.uClearShare!.value as number);
+    const thinGas = look.cloudWorld ? Math.exp(-aloft / gas.scaleHeight) : 0;
+    const thinHaze = look.cloudWorld
+      ? clear * Math.exp(-aloft / (shared.uHazeHeight!.value as number))
+      : 0;
+    (shared.uNearLoss!.value as Vector3)
+      .copy(shared.uHaze!.value as Vector3)
+      .multiplyScalar(thinHaze)
+      .add(vector(gas.extinction, thinGas));
+    if (near) each(this.airTarget!, () => this.draw(air, this.airTarget));
+    this.composeMaterial.uniforms.uAway!.value = near ? 0 : 1;
+
+    const compose = this.composeMaterial.uniforms;
+    compose.uScene!.value = this.sceneTarget.texture;
+    shared.uAirLight!.value = this.airTarget!.textures[0]!;
+    shared.uAirKept!.value = this.airTarget!.textures[1]!;
+    (shared.uAirSize!.value as Vector2).set(this.airTarget!.width, this.airTarget!.height);
+    each(this.composed!, () => this.draw(this.composeMaterial, this.composed));
+    let image = this.composed!;
+    if (this.focusLens(eye, perRadian)) {
+      this.lensMaterial.uniforms.uImage!.value = image.texture;
+      image = this.lensed!;
+      image.scissorTest = false;
+      this.draw(this.lensMaterial, image);
+    }
+    each(image, () => {
+      renderer.setRenderTarget(image);
+      renderer.clear(false, true, false);
+      const late = this.leaveOut(this.barScene);
+      renderer.render(this.barScene, camera);
+      for (const one of late) one.visible = true;
+    });
+
+    if (this.unseen) {
+      const other = image === this.composed ? this.lensed! : this.composed!;
+      other.scissorTest = false;
+      this.unseenMaterial ??= this.pass(UNSEEN_FRAGMENT, unseenUniforms());
+      showUnseen(this.unseenMaterial.uniforms, this.unseen, this.world.look);
+      this.unseenMaterial.uniforms.uImage!.value = image.texture;
+      this.draw(this.unseenMaterial, other);
+      image = other;
+    }
+
+    // Very bright spots are capped, so that a single pixel cannot flood the picture.
+    this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
+    let source = image;
+    for (const down of this.downs) {
+      const u = this.downMaterial.uniforms;
+      // Later passes find the lamps where the first one has put them.
+      const lamps = u.uLamps!.value as Vector2;
+      if (source === image) lamps.set(lerp(0.22, 1.1, this.daylight), 1.5);
+      else lamps.set(0, 0);
+      lamps.divideScalar(this.exposureNow);
+      u.uImage!.value = source.texture;
+      (u.uTexel!.value as Vector2).set(1 / source.width, 1 / source.height);
+      this.draw(this.downMaterial, down);
+      source = down;
+    }
+    let below = this.downs[this.downs.length - 1]!;
+    for (let i = this.downs.length - 2; i >= 0; i -= 1) {
+      const u = this.upMaterial.uniforms;
+      u.uImage!.value = this.downs[i]!.texture;
+      u.uBelow!.value = below.texture;
+      (u.uTexel!.value as Vector2).set(1 / below.width, 1 / below.height);
+      // The finest level of a small picture is coarser. It stands for those that are left out, or
+      // the glow would be wider than in a whole picture.
+      const levels = i === 0 ? 1 - Math.log2(this.scale) : 1;
+      (u.uSpread!.value as Vector2).set(this.glowSpread ** levels, 0.8 ** levels);
+      this.draw(this.upMaterial, this.ups[i]!);
+      below = this.ups[i]!;
+    }
+    this.developMaterial.uniforms.uImage!.value = image.texture;
+    this.developMaterial.uniforms.uGlowImage!.value = below.texture;
+    this.draw(this.developMaterial, this.developed);
+    const { eyes, scene } = this;
+    let seen = this.developed!.texture;
+    if (eyes.isOpen)
+      seen = eyes.draw({ scene, camera, image: seen, each }, (pass, to) => this.draw(pass, to));
+    if (gathers) {
+      this.draw(this.gatherMaterial, gathering.prepare(seen, sight, this.scale));
+      this.draw(this.sharpenMaterial, null);
+      return;
+    }
+    this.finishMaterial.uniforms.uImage!.value = seen;
+    (this.finishMaterial.uniforms.uTexel!.value as Vector2).set(1 / width, 1 / height);
+    this.draw(this.finishMaterial, null);
+  }
+}

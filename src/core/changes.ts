@@ -1,0 +1,82 @@
+/**
+ * Writes what someone changed about a planet and its colony as one short text, and reads it back.
+ *
+ * The text goes into the page's address, so it uses only characters that need no
+ * escape there: `massEarth_1.2*air_0.2_0.5_0.3_0_0*crew_40`.
+ */
+
+import type { ColonyParameters } from './colony/types.ts';
+import { clamp } from './math.ts';
+import { hasGiant, settle } from './planet/neighbors.ts';
+import { PARAMETER_DEFINITIONS, type PlanetParameters } from './planet/parameters.ts';
+import { GAS_NAMES } from './planet/physics.ts';
+
+/** Limits of everything that can be chosen about a colony. */
+export const COLONY_LIMITS = {
+  crew: { minimum: 4, maximum: 300 },
+  cargoTonnes: { minimum: 40, maximum: 4000 },
+  caution: { minimum: 0, maximum: 1 },
+  ambition: { minimum: 0, maximum: 1 },
+  training: { minimum: 0, maximum: 1 },
+} as const;
+
+type ColonyKey = keyof typeof COLONY_LIMITS;
+const COLONY_KEYS = Object.keys(COLONY_LIMITS) as ColonyKey[];
+
+export interface Choices {
+  parameters: PlanetParameters;
+  colony: ColonyParameters;
+}
+
+/** Everything in `now` that differs from `before`. Empty when nothing does. */
+export function writeChanges(before: Choices, now: Choices): string {
+  const parts: string[] = [];
+  for (const { key } of PARAMETER_DEFINITIONS) {
+    // The giant sets the day, so a link does not have to.
+    if (key === 'rotationHours' && hasGiant(now.parameters)) continue;
+    if (now.parameters[key] !== before.parameters[key]) parts.push(`${key}_${now.parameters[key]}`);
+  }
+  if (
+    now.parameters.tidallyLocked !== before.parameters.tidallyLocked &&
+    !hasGiant(now.parameters)
+  ) {
+    parts.push(`tidallyLocked_${now.parameters.tidallyLocked ? 1 : 0}`);
+  }
+  if (GAS_NAMES.some((gas) => now.parameters.air[gas] !== before.parameters.air[gas])) {
+    parts.push(`air_${GAS_NAMES.map((gas) => now.parameters.air[gas]).join('_')}`);
+  }
+  for (const key of COLONY_KEYS) {
+    if (now.colony[key] !== before.colony[key]) parts.push(`${key}_${now.colony[key]}`);
+  }
+  return parts.join('*');
+}
+
+/** Applies a text from `writeChanges`. Whatever makes no sense in it is left out. */
+export function readChanges(text: string, before: Choices): Choices {
+  const parameters = { ...before.parameters };
+  const colony = { ...before.colony };
+  for (const part of text.split('*')) {
+    const [key = '', ...words] = part.split('_');
+    const values = words.map((word) => (word === '' ? NaN : Number(word)));
+    const [value] = values;
+    if (value === undefined || !values.every(Number.isFinite)) continue;
+    const definition = PARAMETER_DEFINITIONS.find((entry) => entry.key === key);
+    const colonyKey = COLONY_KEYS.find((entry) => entry === key);
+    if (definition) {
+      parameters[definition.key] = clamp(value, definition.minimum, definition.maximum);
+    } else if (colonyKey) {
+      const { minimum, maximum } = COLONY_LIMITS[colonyKey];
+      const chosen = clamp(value, minimum, maximum);
+      colony[colonyKey] = colonyKey === 'crew' ? Math.round(chosen) : chosen;
+    } else if (key === 'tidallyLocked') {
+      parameters.tidallyLocked = value !== 0;
+    } else if (key === 'air' && values.length === GAS_NAMES.length) {
+      const air = { ...parameters.air };
+      GAS_NAMES.forEach((gas, index) => {
+        air[gas] = clamp(values[index]!, 0, 1);
+      });
+      parameters.air = air;
+    }
+  }
+  return { parameters: settle(parameters), colony };
+}

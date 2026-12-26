@@ -1,0 +1,342 @@
+/* Beside a thing: its name, the card that grows out of the name, and the arrow that is left. */
+
+.pane.beside {
+  --radius: 13px;
+}
+
+.beside.is-name {
+  pointer-events: none;
+}
+
+.about {
+  width: max-content;
+  padding: 6px 12px;
+}
+
+.about.is-card {
+  width: 220px;
+  padding-bottom: 11px;
+}
+
+.about header {
+  display: flex;
+  column-gap: 7px;
+  white-space: nowrap;
+}
+
+.about.is-card header {
+  flex-wrap: wrap;
+  padding-right: 16px;
+}
+
+/* No part is wider than its words, so each comes up as soon as the glass has room for it. */
+.about :is(.said, .near, .deeds) {
+  width: fit-content;
+}
+
+/* Folded away, it keeps its size and its place, and takes no room. */
+.about .more {
+  position: absolute;
+  width: 196px;
+}
+
+.about.is-card .more {
+  position: static;
+}
+
+.about .ghost {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.about .ghost:is(p, .near) {
+  white-space: normal;
+}
+
+.about .key.small {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.about .key.small:hover {
+  color: var(--text);
+}
+
+.about .let-go {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+
+.about .back {
+  margin: -3px -4px -3px -9px;
+}
+
+.about:not(.is-card) .back {
+  display: none;
+}
+
+.state-words {
+  color: var(--quiet);
+}
+
+.state-words.trouble {
+  color: var(--text);
+}
+
+.about .said {
+  margin-top: 3px;
+  color: var(--quiet);
+}
+
+/* What is left of it while its thing is not in the picture. The whole of it is a key. */
+
+.about.is-arrow header {
+  padding-right: 20px;
+}
+
+.about.is-arrow.to-the-left header {
+  padding: 0 0 0 20px;
+}
+
+.about.is-arrow .state-words {
+  display: none;
+}
+
+.go-there {
+  position: absolute;
+  inset: 0;
+  color: var(--quiet);
+}
+
+.about:not(.is-arrow) .go-there {
+  pointer-events: none;
+}
+
+.go-there:hover {
+  color: var(--text);
+}
+
+.go-there .arrow {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+}
+
+.to-the-left .go-there .arrow {
+  right: auto;
+  left: 10px;
+}
+
+.arrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The past of a thing, as small as a line of words, and quieter than the line of years. */
+
+.thing-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.thing-line svg {
+  flex: none;
+  overflow: visible;
+}
+
+.thing-line path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.thing-line .was {
+  opacity: 0.16;
+}
+
+.thing-line .lasts {
+  opacity: 0.62;
+}
+
+.thing-line circle {
+  fill: #fff;
+}
+
+.thing-line .own {
+  fill: var(--lit);
+}
+
+.thing-line rect {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.thing-line rect:hover {
+  fill: rgb(255 255 255 / 0.2);
+  rx: 3px;
+}
+
+/* Whoever belongs to it, one kind on each line. Each name leads on. */
+
+.near {
+  margin-top: 5px;
+}
+
+.near.in-lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 9px;
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -5px;
+}
+
+.kin {
+  line-height: 20px;
+  color: var(--quiet);
+}
+
+.name {
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 7px;
+  color: var(--quiet);
+  white-space: nowrap;
+  transition: background-color 0.16s;
+}
+
+.name b {
+  color: var(--text);
+  font-weight: inherit;
+}
+
+.name.gone b {
+  color: rgb(255 255 255 / 0.78);
+}
+
+.name.rest {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  grid-column: 2;
+  justify-self: start;
+  margin-left: -5px;
+}
+
+.name.rest svg {
+  rotate: 90deg;
+}
+
+.name:hover {
+  background: var(--fill);
+}
+
+.name:active {
+  background: var(--press);
+}
+
+/* What can be done with it. */
+
+.about .deeds {
+  margin: 8px 0 0;
+}
+
+.about .deeds .key {
+  padding: 0 10px;
+}
+
+.deeds .key.lit {
+  color: var(--lit);
+}
+
+.about .deeds .key:disabled {
+  opacity: 0.45;
+}
+
+.about .deeds .key.doing {
+  opacity: 1;
+  color: var(--text);
+}
+
+/* A key that has to be held fills meanwhile. Any key fills while its deed is worked out. */
+
+.held-key,
+.key.doing {
+  --held: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.held-key::before,
+.key.doing::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--lit);
+  opacity: 0.34;
+  transform: scaleX(var(--held));
+  transform-origin: left;
+}
+
+.key.doing::before {
+  --held: 1;
+  animation: doing 1.1s ease-in-out infinite alternate;
+}
+
+.held-key > *,
+.key.doing > * {
+  position: relative;
+}
+
+@keyframes doing {
+  to {
+    opacity: 0.16;
+  }
+}
+
+.facts {
+  display: grid;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.edges dt {
+  color: var(--quiet);
+}
+
+.edges dd {
+  text-align: right;
+}
+
+/* A finger needs more room than a mouse. The signs stay as small as they are. */
+@media (pointer: coarse) {
+  .about .key.small::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+
+  .about .back {
+    position: relative;
+  }
+
+  .name,
+  .kin {
+    height: 32px;
+    line-height: 32px;
+  }
+}

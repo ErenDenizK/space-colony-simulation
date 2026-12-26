@@ -1,0 +1,196 @@
+/** Which object stands for what. Swap an entry to replace a stand-in; nothing else changes. */
+
+import type { StructureKind } from '../../core/colony/types.ts';
+import { spoilHeap } from '../lookout.ts';
+import {
+  breakwater,
+  deckLamp,
+  flotsam,
+  FLOTSAM_VARIANTS,
+  RACK_VARIANTS,
+  raftEdge,
+  skiff,
+  SKIFF_VARIANTS,
+  weedRack,
+  wreckBuoy,
+} from './deck-things.ts';
+import { GROWN_IDS, HOUSES } from './homes.ts';
+import { designedModel, versionsOf } from './library.ts';
+import type { ObjectModel } from './model.ts';
+import { RACK_STEPS } from './racks.ts';
+import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { siteTent, tentSizes } from './site-tent.ts';
+import { sparWalk, watchSpar } from './watch-spar.ts';
+import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
+import { RESIDENTS } from './people.ts';
+import { pulpit } from './pulpit.ts';
+import { boulder, BOULDER_VARIANTS } from './rocks.ts';
+import * as ropes from './ropes.ts';
+import { modelOf, type StandIn } from './stand-in.ts';
+import * as standIns from './stand-ins.ts';
+import type { SuitedModel } from '../suits.ts';
+
+/** Things that belong to a settlement without being simulated structures. */
+export type SceneryKind =
+  | 'platform'
+  | 'gangway'
+  | 'pulpit'
+  | 'mooring'
+  | 'plumb-line'
+  | 'hanging'
+  | 'mast'
+  | 'staffed-electronics-works'
+  | 'landing-pad'
+  | 'landing-ship'
+  | 'person'
+  | 'walker'
+  | 'rover'
+  | 'boulder'
+  | 'spoil-heap'
+  | 'stone'
+  | 'bench'
+  | 'sitter'
+  | 'pennant'
+  | 'grown'
+  | 'stores-rack'
+  | 'raft-link'
+  | 'watch-spar'
+  | 'spar-walk'
+  | 'skiff'
+  | 'weed-rack'
+  | 'deck-lamp'
+  | 'wreck-buoy'
+  | 'flotsam'
+  | 'raft-edge'
+  | 'breakwater'
+  | 'ship-hull'
+  | 'name-plate'
+  | 'site-tent';
+export type ObjectKind = StructureKind | SceneryKind;
+
+export interface CatalogEntry {
+  /** Number of versions, so that repetition does not show. */
+  variants: number;
+  create: (variant: number) => ObjectModel;
+}
+
+const plain = (create: (variant: number) => StandIn, variants = 1): CatalogEntry => ({
+  variants,
+  create: (variant) => modelOf(create(variant)),
+});
+const shared = new Map<string, ObjectModel>();
+/** Name a version more than once to see it more often. All its copies share one model. */
+const designed = (...ids: string[]): CatalogEntry => ({
+  variants: ids.length,
+  create: (variant) => {
+    const id = ids[variant]!;
+    const model = shared.get(id) ?? designedModel(id);
+    shared.set(id, model);
+    return model;
+  },
+});
+/** People in suits. */
+const suited = (...ids: string[]): CatalogEntry => ({
+  variants: ids.length,
+  create: (variant): SuitedModel => ({ ...designedModel(ids[variant]!), suited: true }),
+});
+/** A design once it is made, called `name` and a number, and until then a plain version. */
+const designedOr = (name: string, plainly: CatalogEntry): CatalogEntry => {
+  const ids = versionsOf(name);
+  return ids.length > 0 ? designed(...ids) : plainly;
+};
+const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
+
+export const CATALOG: Record<ObjectKind, CatalogEntry> = {
+  // First the crates from the ship, then what people built here. `homes.ts` chooses.
+  house: designed(...HOUSES),
+  // What people added to a crate. It stands on the same spot. `homes.ts` chooses.
+  grown: designed(...GROWN_IDS),
+  greenhouse: designed('greenhouse-0', 'greenhouse-1'),
+  // One row in seven is half rolled up.
+  'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
+  reactor: designed('reactor'),
+  'heat-well': designed('heat-well'),
+  'wind-turbine': designed('wind-turbine-0', 'wind-turbine-1'),
+  // A plain housing stands in for the drum house until someone draws it with its rope.
+  'high-kite': designed('battery-bank-0', 'battery-bank-1'),
+  'battery-bank': designed('battery-bank-0', 'battery-bank-1'),
+  'water-plant': designed('water-plant-0', 'water-plant-1'),
+  'oxygen-plant': designed('oxygen-plant-0', 'oxygen-plant-1'),
+  foundry: designed('foundry-0', 'foundry-1'),
+  workshop: designed('workshop-0', 'workshop-1'),
+  'electronics-works': designed('electronics-works-0', 'electronics-works-1'),
+  // The same with people at the benches.
+  'staffed-electronics-works': designed(
+    'staffed-electronics-works-0',
+    'staffed-electronics-works-1',
+  ),
+  clinic: designed('clinic-0', 'clinic-1'),
+  school: designed('school-0', 'school-1'),
+  // An envelope and the deck that it carries are one design.
+  'lifting-envelope': designed('platform'),
+  platform: designed('platform'),
+  gangway: designed('gangway'),
+  pulpit: plain(pulpit),
+  mooring: plain(ropes.mooring, ropes.MOORING_VARIANTS),
+  'plumb-line': plain(ropes.plumbLine),
+  hanging: plain(ropes.hanging, ropes.HANGING.length),
+  mast: designed('antenna'),
+  'landing-pad': designed('landing-pad'),
+  'landing-ship': designed('ship'),
+  person: {
+    variants: RESIDENTS.length,
+    create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
+  },
+  // Grown, about five, and about ten years old, as in `STATURES`.
+  walker: suited('walker', 'walker-five', 'walker-ten'),
+  rover: designed('rover'),
+  boulder: { variants: BOULDER_VARIANTS, create: boulder },
+  'spoil-heap': plain(spoilHeap),
+  // One for each of the dead.
+  stone: plain(standIns.stone, standIns.STONE_VARIANTS),
+  // What a town at sea stands on.
+  raft: { variants: RAFT_VARIANTS, create: raft },
+  'raft-link': designedOr('raft-link', { variants: 3, create: raftLink }),
+  'watch-spar': { variants: 1, create: watchSpar },
+  'spar-walk': { variants: 1, create: sparWalk },
+  skiff: designedOr('skiff', { variants: SKIFF_VARIANTS, create: skiff }),
+  'weed-rack': designedOr('weed-rack', { variants: RACK_VARIANTS, create: weedRack }),
+  // The first one stands beside a bridge, and the second one in an outer corner of the town.
+  'deck-lamp': designedOr('lantern-mast', { variants: 1, create: deckLamp }),
+  'raft-edge': designedOr('raft-edge', { variants: 4, create: raftEdge }),
+  breakwater: designedOr('breakwater', { variants: 1, create: breakwater }),
+  'wreck-buoy': { variants: 1, create: wreckBuoy },
+  flotsam: { variants: FLOTSAM_VARIANTS, create: flotsam },
+  'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
+  'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
+  // One for each size that a site has asked for. `src/view/sites.ts` chooses.
+  'site-tent': {
+    get variants() {
+      return tentSizes().length;
+    },
+    create: (variant) => siteTent(tentSizes()[variant]!),
+  },
+  // On soil, on ice, and on a deck.
+  bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
+  // Leaning back, resting on the knees, turned to somebody, and a child.
+  sitter: suited('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
+  // One flies, and one hangs without wind.
+  pennant: designed('pennant', 'pennant-calm'),
+  // From empty to full.
+  'stores-rack': designed(...Array.from({ length: RACK_STEPS + 1 }, (_, i) => `stores-rack-${i}`)),
+};
+
+const models = new Map<string, ObjectModel>();
+
+export function objectModel(kind: ObjectKind, variant = 0): ObjectModel {
+  const entry = CATALOG[kind];
+  const version = variant % entry.variants;
+  const key = `${kind}/${version}`;
+  let model = models.get(key);
+  if (!model) {
+    model = entry.create(version);
+    models.set(key, model);
+  }
+  return model;
+}

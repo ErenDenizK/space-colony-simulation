@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Making the objects takes minutes. They change only with their sources.
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/colony-objects
+          key: objects-${{ hashFiles('objects/src/**', 'objects/recipes/**', 'buildings/**', 'tools/objects/**', 'src/view/objects/corners.ts') }}
+          restore-keys: objects-
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test
+      - run: npm run build
+
+  # The same experiment has to give the same result in every browser, and one of them draws it.
+  engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Making the objects takes minutes. They change only with their sources.
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/colony-objects
+          key: objects-${{ hashFiles('objects/src/**', 'objects/recipes/**', 'buildings/**', 'tools/objects/**', 'src/view/objects/corners.ts') }}
+          restore-keys: objects-
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run compare-engines
+      # Types, lint, and tests of the text let programs pass that a browser refuses.
+      - run: npm run shaders
+      # A program that a graphics card refuses leaves things out without a word, so draw a few.
+      - run: npm run draw
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: output/draw
+          if-no-files-found: ignore

@@ -1,6 +1,6 @@
 # Working guide
 
-For whoever writes a task for this project, and for the session that carries it out. It holds what is known about the models, how to brief and review, and what this project has taught us. It is meant to change: see [Learning as we go](#learning-as-we-go).
+For whoever writes a task for this project, and for the session that carries it out. The [board](board.md) shows who works on what right now and which older rules no longer hold. It holds what is known about the models, how to brief and review, and what this project has taught us. It is meant to change: see [Learning as we go](#learning-as-we-go).
 
 Statements are marked **official** (Anthropic), **measured** (independent test), **opinion**, or **ours** (seen in our own work).
 
@@ -28,6 +28,18 @@ What follows from this:
 
 No reliable user reports of whole-night runs with Opus 5.6 were found. Our own log will be the better source.
 
+What our helpers returned in batch 1 (**ours**):
+
+| Work | Model and effort | Result |
+|---|---|---|
+| Collecting planet data | Sonnet 5.6, medium | Good lists with links. Many values came from search excerpts, so they still need opening |
+| Describing the model from the code | Opus 5.6, medium | The best value of all: a usable document, and about 25 real errors on the way |
+| Using the page as a stranger | Opus 5.6, high | Five times, about 52 findings, nearly all right. The explanation of a finding was sometimes wrong. Send a new stranger each time: each one saw what the others had walked past |
+| Reviewing pictures | Opus 5.6, high | Few findings, nearly all worth fixing |
+| Breaking the simulation | Opus 5.6, high | 12 findings, all confirmed, each with a script. It moved one number in small steps and found cliffs that hundreds of random runs had hidden |
+| Checking the documents against the code | Opus 5.6, high | 10 findings in 11 minutes, all confirmed: labels that claimed too much, and limits that only one kind of settlement had |
+| Reviewing code | Opus 5.6, high | 15 findings, 14 of them right, each with a script that proves it. Ask for the scripts: they test the fixes as well |
+
 ## Writing a task
 
 For a batch, or for one helper:
@@ -37,6 +49,7 @@ For a batch, or for one helper:
 - Give a reason with a rule, so that the reader can judge cases the rule did not foresee.
 - Fewer rules work better. Before adding one, look for one to remove. (**opinion**, and **ours**)
 - Tell a helper what to return and how short. Ask it to separate what it ran from what it assumes.
+- For anything that stands or moves in the town, answer five questions before it is built: what is next to it, who walks there, what happens halfway, how it looks from afar and from close by, and what it costs. The first hall over building sites was looked at alone and closed. A count over a century then found that it cut into a neighbor at 16 of 53 sites and closed the door of a lived-in house at all 10 additions. That count takes half a minute and draws nothing. (**ours**)
 
 Habits of Opus 5.6 worth knowing, all **official** ([source](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)):
 
@@ -53,6 +66,21 @@ From Anthropic's own multi-hour experiments ([1](https://www.anthropic.com/engin
 - Finish one thing before the next. Mark it done only after running it the way a visitor would, in a browser. Never weaken a test to pass it.
 - Whoever builds a thing judges it too kindly. Let someone who did not build it review the running result.
 - Heavy process was later removed as models improved. Add a step only when something goes wrong without it.
+
+### Many at once
+
+Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
+
+- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The rule in `.claude/settings.json` did not stop the question in a cloud session that was already running. So the lead writes [work for the Mac](board.md#work-for-the-mac) on the board and pushes, the Mac session watches the branch, and it answers with messages. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
+- **One worktree, one branch, one builder.** Nobody writes into the folder of another, and one session merges, one branch at a time, with all tests after each. Give every worktree its own cache. Two that shared one deleted each other's results.
+- **Compile what was merged.** Run `npm run shaders` after every merge that touches `src/view/shaders` or `src/view/eyes`, and before every push. Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
+- **Let somebody look for what is missing.** Whoever merges sees what came in, and not what stayed behind. After a gathering, one helper searches only for losses: commits without files, imports of an older version, titles of tests that are gone, and requests in handover pages that nobody answered. A second one tries to refute each find. It cost less than any of the features that it brought back. (2026-12-26)
+- **Freeze what a slow tool reads.** A picture taken from a folder in which somebody types shows half of an idea. `tools/shoot.ts` does not reload, but it does read the files once at the start.
+- **Design, doubt, then build.** One designer for each question writes a specification with sources and small trials. Then two skeptics get the specification, not the discussion: one checks the physics, one plays the visitor. Only then does somebody build it.
+- **Nobody waits for a picture.** On 26 December, about half of the lead's time went into drawings, tests, and waiting, one after another. Drawing belongs to the session with a graphics card, long checks run in the background, and the lead goes on with something that does not need them.
+- **The processor is the limit, not the helpers.** Four cores carry about six builders. With twelve, tests failed only because they took too long. Let one lock guard everything that draws, pass `--maxWorkers=2` to the tests, and ask with 6 seeds before asking with 24.
+- **Tell each one what the others change right now,** and which files to touch only in single lines.
+- **Tests stand in one line.** Seven runs at once took forty minutes each, and some never began. The same runs one after another, with three workers and a high priority, took two. The full suite belongs to GitHub.
 
 ## Reviewing
 
@@ -84,6 +112,14 @@ A lesson about how to work may be changed freely. The owner's decisions and the 
 
 ### What this project has taught us
 
-- **A style cannot rescue weak objects.** Three visual styles over the same rough models all looked cheap up close. Improve the object first. (2026-12-25)
+- **Let someone describe it from the code.** A document that states every rule makes nonsense visible that tests never asked about. Do it before balancing, not after. (2026-12-25)
+- **Suspect the setup before the rules.** When many cases fail alike, first check what they share: a random key, a seed, an old result file. (2026-12-25)
+- **Move one number in small steps.** Random runs show averages. A slow walk along one parameter shows cliffs, and a cliff is nearly always a loop that feeds itself. (2026-12-25)
+- **Run every setting at both ends, on every kind of world.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. If a colony lives where none could, a limit is missing. Random runs hardly ever reach the ends. This holds for pictures as well: draw the extremes with `tools/extremes.ts`. (2026-12-25)
+- **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
+- **Hand the running page to a stranger early.** After a few hours, the builder no longer sees what cannot be understood. (2026-12-25)
+- **Our machine is kinder than a visitor's.** Software drawing allows twice the textures of a real card and hides slowness. Hold the code to what the specification promises, with a test, and let the picture tool fail loudly. (2026-12-25)
 - **Build the general system, not beautiful exceptions.** A scene tuned by hand for one planet is lost work when the next planet arrives. (2026-12-25)
-- **Look at the whole picture early.** Four small stills of each style settled the direction faster than any written description. (2026-12-25)
+- **A merge without a conflict can still break the page.** Seven times in one night, two branches fitted together as text and not as a program. Compile every program (`npm run shaders`), run the tests of what was touched, and look at it from the hill, from above, by day, and in the evening before a push. (2026-12-26)
+- **A red test is right until somebody has repaired it.** Three sessions took one for a stale pattern. It had found craters in the wrong place. (2026-12-26)
+- **Plan for the narrowest thing.** With a dozen agents, that was memory for browsers and the two hours of baking all objects, not ideas or code. Give each agent one browser, gather changes that bake everything, and ask for waiting messages in every round. (2026-12-26)

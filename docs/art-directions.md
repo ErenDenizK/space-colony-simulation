@@ -1,4 +1,6 @@
-# Art directions (stage 1)
+# Art directions (stage 1, finished)
+
+> **History.** Eren chose from the sketches that came out of this page. The [visual direction](visual-direction/README.md) now holds the look, and [batch 1](batches/01-foundation.md) replaced the plan of one world with its own art direction by one system for every planet. Nothing below is a task any more.
 
 Read the [brief](brief.md) first. Build ONE real-time scene that proves your assigned direction could look astonishing. This is a look test, not the product: no real simulation, but the colony must look plausibly mid-growth (roughly month 14) and be alive: light, weather, vehicles or people, machines at work.
 

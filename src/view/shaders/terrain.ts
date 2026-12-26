@@ -1,0 +1,1011 @@
+/** The ground: quiet open plains, layered rock walls, frost, and water. */
+
+import { RAYS } from '../craters.ts';
+import { AIR, CLOUDS, LAY, LIGHT } from './air.ts';
+import { ON_FLOOR } from './floor.ts';
+import { COVER } from './cover.ts';
+import { CRATERS } from './craters.ts';
+import { ICE, ICE_LOOK } from './ice.ts';
+import { MIDDLE_GROUND } from './middle.ts';
+import { ROCK } from './rock.ts';
+import { ON_SKETCH } from './pages.ts';
+import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
+import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
+import { WASH } from './wash.ts';
+
+export const TERRAIN_VERTEX = /* glsl */ `
+precision highp float;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+in vec3 position;
+in vec3 normal;
+in vec4 ground;
+in vec4 cover;
+in float sea;
+in float hole;
+${SETTLED_VERTEX}
+#ifdef SEA
+${LAY}
+${SURF}
+${ICE}
+${SWELL}
+out float vLift;
+#endif
+out vec3 vPosition; // on the still sea and the open plain
+out vec3 vNormal;
+// Beyond the edge of a triangle, these would be read far out of their range.
+centroid out vec4 vGround;
+centroid out vec4 vCover;
+out float vSea;
+centroid out float vHole;
+out float vRaise; // how far the ground there has been lifted, in meters
+uniform vec3 uBodies; // around which place blocks are bodies of their own, and within how many meters
+// Dry land, shore, and open water share corners, but not programs. No gap may open between them.
+invariant gl_Position;
+void main() {
+  vPosition = position;
+  vNormal = normal;
+  vGround = ground;
+  vCover = cover;
+  vSea = sea;
+  vHole = hole;
+  vec3 at = position;
+#ifdef SEA
+  vLift = 0.0;
+  float away = length(position.xz);
+  if (sea < 5.0 && away < 6000.0) {
+    vLift = seaLift(position.xz, sea, max(away * uSeaScale.y, uSeaScale.z)) * smoothstep(6000.0, 4000.0, away);
+    at.y += vLift;
+  }
+#endif
+  // What stands or walks there has changed the ground. The light knows of it from the same map.
+  bool isBlock = cover.w > 0.5;
+  vRaise = sea <= 0.0 ? 0.0 : isBlock ? settledLift(position.xz) : settledHeight(position.xz);
+  at.y += vRaise;
+  // Blocks lie on the finer mesh too, so they never sink with the coarse one.
+  // Near the eye, a finer body takes the place of each block. See near-stones.ts.
+  if (isBlock && distance(position.xz, uBodies.xy) < uBodies.z) at.y -= 40.0;
+  if (!isBlock) at.y -= sunken(position.xz);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
+}
+`;
+
+/** Colors of open ground and rock. Objects banked with soil use the same function. */
+export const GROUND = /* glsl */ `
+${SETTLED_MAP}
+uniform vec3 cameraPosition;
+uniform vec3 uPlain;
+uniform vec3 uPatch;
+uniform vec3 uFrostColor;
+uniform float uFrost; // at the settlement
+uniform sampler2D uClimate; // snow and sea ice along the planet's axis
+uniform sampler2D uStrata;
+uniform float uStrataHeight;
+uniform vec3 uGrain; // streaks, unused, nets
+uniform vec4 uSeam; // color of cracks between plates of ice, amount
+uniform float uDuneShade; // how much darker the sand of long dunes is than the plain, from 0 to 1
+uniform vec4 uRays[${RAYS}]; // young craters: where, along the planet's axes, and their radius
+#ifdef PAGE
+${ON_SKETCH}
+#else
+${ON_FLOOR}
+float floorShare(vec2 at) {
+  if (uFloorTiles[2].z <= 0.0) return 0.0;
+  return 1.0 - smoothstep(0.78, 0.97, max(abs(at.x - uFloorTiles[2].x), abs(at.y - uFloorTiles[2].y)) / uFloorTiles[2].z);
+}
+vec2 skinPlace(vec3 p) { return p.xz; }
+float farFrom(vec3 p) { return length(cameraPosition - p); }
+#endif
+${MIDDLE_GROUND}
+
+vec3 onPlanet(vec3 p) {
+  return turned(p - uCenter);
+}
+
+/** Snow and sea ice at a place. Weather and hills make their borders ragged. */
+vec2 climateAt(vec3 planet) {
+  float along = normalize(planet).y;
+  float ragged = (texture(uNoise, planet / 21000.0).r - 0.5) * 0.16 + (texture(uNoise, planet / 5200.0).g - 0.5) * 0.05;
+  return texture(uClimate, vec2((along + ragged) * 0.5 + 0.5, 0.5)).rg;
+}
+
+/** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
+float warmAt(vec3 p) {
+  if (uFrost <= 0.0) return 0.0;
+  float warm = settledAt(p.xz).damp;
+  if (warm <= 0.0) return 0.0;
+  // Its edge follows small hollows and stones.
+  float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
+  return smoothstep(0.36, 0.64, warm + (uneven - 0.5) * 0.36);
+}
+
+/** Color of the ground. \`walls\` is 1 on bare rock and 0 on open ground. */
+vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, float soft) {
+  // Dust drifts over old ground in wide sheets. Halfway down, this is what the eye reads.
+  vec4 wide = texture(uNoise, planet / 8800.0);
+  vec4 near = texture(uNoise, planet / vec3(2900.0, 2100.0, 2900.0));
+  float drift = smoothstep(0.26, 0.74, wide.g * 0.55 + near.r * 0.45);
+  // From orbit, all these sheets together would look like camouflage.
+  float far = farFrom(p);
+  drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, far) + 0.55 * smoothstep(5000.0, 30000.0, far));
+  vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
+  color *= mix(0.8, 1.1, drift);
+  if (uRays[0].w > 0.0) {
+    // Old ground without weather is never of one tone.
+    float old = texture(uNoise, planet / 24000.0).r * 0.6 + near.g * 0.4;
+    color *= 0.82 + 0.36 * old;
+  }
+  float warp = texture(uNoise, planet / 2300.0).g - 0.5;
+  float band = (altitude + warp * 26.0) / uStrataHeight;
+  vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
+  color = mix(color, rock, walls);
+  float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
+  // Around the town, more is known about the snow than its share in the climate.
+  float frost = climateAt(planet).r;
+  frost = mix(max(frost, smoothstep(0.35, 0.95, uFeel.w)), frost, smoothstep(600.0, 4200.0, length(p.xz)));
+  return mix(color, uFrostColor, frost * hold * mix(1.0, 0.9, soft) * (1.0 - warmAt(p)));
+}
+
+/** The layer of rock at a place, wherever it comes to light. */
+vec3 layerAt(vec3 p) {
+  float bend = (texture(uNoise, onPlanet(p) / 2300.0).g - 0.5) * 26.0;
+  return texture(uStrata, vec2((length(p - uCenter) - uRadius + bend) / uStrataHeight, 0.5)).rgb;
+}
+
+/** How much of a color of the ground is snow. */
+float snowAt(vec3 color) {
+  vec3 way = uFrostColor - uPlain;
+  return clamp(dot(color - uPlain, way) / max(dot(way, way), 1e-4) * 1.15, 0.0, 1.0);
+}
+
+/** Slow sway along a line, from 0 to 1. */
+float swayAt(float along) {
+  return texture(uNoise, vec3(along / 61.0, 0.13, 0.57)).r;
+}
+
+vec3 hash3(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+/** Twice the distance to the nearest line of an irregular net, as a share of its cells. */
+float net(vec2 p) {
+  vec2 home = floor(p);
+  vec2 toFirst = vec2(8.0);
+  vec2 toSecond = vec2(8.0);
+  float first = 64.0;
+  float second = 64.0;
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = home + vec2(x, y);
+      vec2 to = cell + 0.15 + 0.7 * hash3(cell).xy - p;
+      float d = dot(to, to);
+      if (d < first) {
+        second = first;
+        toSecond = toFirst;
+        first = d;
+        toFirst = to;
+      } else if (d < second) {
+        second = d;
+        toSecond = to;
+      }
+    }
+  return (second - first) / max(length(toSecond - toFirst), 1e-4);
+}
+
+/**
+ * Open ground between 10 and 300 meters: too small for the mesh and too large for ripples.
+ * Changes the normal and the shade, and returns how much of the second ground color shows.
+ */
+float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, inout float tone) {
+  // Beyond the site's own surroundings, none of this is wide enough to see.
+  float near = bare * (1.0 - smoothstep(7000.0, 12000.0, length(at)));
+  if (near <= 0.0) return 0.0;
+  float foot = max(length(dFdx(at)), length(dFdy(at)));
+  vec4 wide = texture(uNoise, planet / 910.0);
+  vec4 middle = texture(uNoise, planet / 260.0);
+  float soft = (wide.a - 0.5) * 0.9 + (middle.r - 0.5) * 0.7;
+  tone += near * ((middle.a - 0.5) * 0.13 + (wide.g - 0.5) * 0.1);
+
+  // Streaks lie along the wind, long and thin, and bend around hills.
+  if (uGrain.x > 0.0) {
+    vec2 bent = at + (wide.rg - 0.5) * 260.0;
+    vec2 along = vec2(dot(bent, uWind), dot(bent, vec2(-uWind.y, uWind.x)));
+    float long_ = texture(uNoise, vec3(along.x / 2600.0, along.y / 430.0, 0.37)).r;
+    float thin = texture(uNoise, vec3(along.x / 1100.0, along.y / 120.0, 0.71)).g;
+    float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
+    tone += near * uGrain.x * (streak - 0.42) * 0.24;
+    soft += uGrain.x * (streak - 0.42) * 0.8;
+  }
+  if (uGrain.z > 0.0) {
+    // Large nets split into smaller ones. What is narrower than a pixel is drawn wider and paler, or
+    // cracks far away would lie on the ground as dark bands.
+    vec2 bent = at + (middle.rg - 0.5) * 22.0;
+    float big = net(bent / 84.0) * 84.0;
+    float small = net(bent / 23.0 + 5.0) * 23.0;
+    float wideBig = max(3.0, fwidth(big) * 1.6);
+    float wideSmall = max(1.1, fwidth(small) * 1.6);
+    float seams = smoothstep(wideBig, 0.0, big) * 3.0 / wideBig * (1.0 - smoothstep(5.0, 16.0, foot))
+      + 0.55 * smoothstep(wideSmall, 0.0, small) * 1.1 / wideSmall * (1.0 - smoothstep(1.2, 4.5, foot));
+    seams *= near * uGrain.z * smoothstep(0.25, 0.7, wide.b);
+    tone -= seams * 0.17;
+    open *= 1.0 - 0.12 * seams;
+  }
+  return clamp(soft, -1.0, 1.0) * near;
+}
+
+/**
+ * Ground that people dug out and tipped in a heap: darker than what the wind has covered, full of
+ * clods, with a streak below the place where each load went over. The vector at is a place on the heap in
+ * meters, with the ramp along z.
+ */
+vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float away, inout vec3 n) {
+  float steep = 1.0 - smoothstep(0.82, 0.97, level);
+  // Loads differ, because they come from different depths. Each one runs down as a streak.
+  float load = texture(uNoise, vec3(at.x / 71.0, at.y / 260.0, at.z / 71.0)).r;
+  float rill = texture(uNoise, vec3(at.x / 26.0, at.y / 190.0, at.z / 26.0) + 0.37).g;
+  // Older parts lie under dust or snow again, first where the heap is flat.
+  float fresh = smoothstep(-34.0, 0.0, at.z + (load - 0.5) * 40.0);
+  float settled = level * mix(mix(1.0, 0.86, steep), 0.5, fresh);
+  vec3 color = groundColor(p, planet, altitude, settled, 0.0, load);
+  // Some of it is crushed rock, which has no layers left.
+  vec3 rock = (texture(uStrata, vec2(0.2, 0.5)).rgb + texture(uStrata, vec2(0.5)).rgb + texture(uStrata, vec2(0.8, 0.5)).rgb) / 3.0;
+  color = mix(color, rock, 0.3 * (1.0 - climateAt(planet).r * smoothstep(0.52, 0.8, settled)));
+  color *= mix(0.8, 1.0, smoothstep(0.3, 0.7, load)) * mix(1.0, mix(0.9, 1.06, smoothstep(0.35, 0.65, rill)), steep);
+  // Stones and clods, as large as a fist or a head, fade before they can shimmer.
+  float close = 1.0 - smoothstep(18.0, 90.0, away);
+  if (close > 0.0) {
+    // No flow in it, so three samples along different axes stand for one of finer grain.
+    vec4 clods = texture(uNoise, p / 3.7);
+    vec4 fine = texture(uNoise, p.zxy / 1.13);
+    vec4 dust = texture(uNoise, p.yzx / 0.41);
+    float near = 1.0 - smoothstep(6.0, 26.0, away);
+    vec3 bumps = (clods.rgb - 0.5) * 0.05 * close + (fine.gbr - 0.5) * 0.12 * close + (dust.brg - 0.5) * 0.22 * near;
+    // Light that only grazes the ground would cut it into dark and bright flecks, as on a uniform.
+    bumps *= clamp(uStarDirection.y * 3.5, 0.2, 1.0);
+    n = normalize(n + vec3(bumps.x, 0.0, bumps.z));
+    float lump = clods.g * 0.3 + fine.r * 0.4 + dust.g * 0.3 - 0.5;
+    color *= 1.0 + lump * 0.3 * close;
+  }
+  // Wheels keep the way up flat, in two tracks.
+  float track = smoothstep(0.42, 0.2, abs(abs(at.x + (swayAt(at.z) - 0.5) * 1.6) - 0.95)) * (1.0 - steep) * smoothstep(-1.0, -9.0, at.z);
+  color = mix(color, color * 0.78, track);
+  return color;
+}
+
+/** The ground with all that lies on it: grain, cracks in ice, and paths. */
+vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls, float bare,
+  float mixed, float dune, float worn, inout vec3 n, inout float open) {
+  float tone = 1.0;
+  float soft = grain(p.xz, planet, bare * (1.0 - 0.8 * worn), n, open, tone);
+  vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
+  color *= 1.0 - uDuneShade * dune;
+  return mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
+}
+
+#ifndef PAGE
+/**
+ * The height alone, for a place beside the pixel. It takes one plain read where floorAt takes
+ * up to eight, because nobody sees through a shadow how sharp the map is that throws it.
+ */
+float floorHeight(vec2 at, float foot) {
+  float sum = 0.0;
+  float open = 1.0;
+  float size = float(textureSize(uFloor, 0).x);
+  for (int i = 0; i < 3; i++) {
+    float half_ = uFloorTiles[i].z;
+    if (half_ <= 0.0) continue;
+    vec2 q = (at - uFloorTiles[i].xy) / half_;
+    float inside = 1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y)));
+    if (inside <= 0.0) continue;
+    sum += textureLod(uFloor, vec3(q * 0.5 + 0.5, float(i)), log2(foot * size / (2.0 * half_))).x * inside * open;
+    open *= 1.0 - inside;
+    if (open < 0.02) break;
+  }
+  return sum;
+}
+
+/** Share of light that passes over the ridges and stones toward a light in direction \`to\`. */
+float shadedFrom(vec2 at, float height, vec3 to, float reach, float foot) {
+  float flat_ = length(to.xz);
+  if (flat_ < 1e-3 || to.y <= 0.0) return 1.0;
+  vec2 way = to.xz / flat_;
+  float climb = to.y / flat_;
+  float lit = 1.0;
+  float texel = floorTexel(at);
+  // Between two texels the map is flat, and must not shade itself.
+  float spare = texel * 0.12;
+  // More steps than the map has texels on the way would read the same ones again.
+  float steps = clamp(ceil(1.6 * reach / max(texel, foot)), 2.0, 9.0);
+  for (float i = 0.7; i < steps; i++) {
+    float along = reach * pow(i / steps, 1.8);
+    float over = floorHeight(at + way * along, foot) - height - along * climb - spare;
+    // The light has a size, so shade softens on its way.
+    lit = min(lit, 1.0 - smoothstep(-0.15, 0.85, over / (0.0035 + along * 0.06)));
+    if (lit <= 0.0) break;
+  }
+  return lit;
+}
+#endif
+
+/**
+ * Whether the lamp behind the window can shine on a place at all. By day nobody could see it, and
+ * outside of its window there is only the soft light of all lamps together.
+ */
+bool isBeforeLamp(vec3 p) {
+  if (uStarDirection.y > 0.12 && uStarLight.g > 0.0) return false;
+  vec4 at = uLampMatrix * vec4(p, 1.0);
+  return at.w > 0.0 && min(at.x, at.y) > -0.1 * at.w && max(at.x, at.y) < 1.1 * at.w;
+}
+
+/** What the skin of the ground does to light at one place. */
+struct Skin {
+  float film; // water on top
+  float snow;
+  float powder; // dry flour that throws light back where it came from
+  float crust; // ice that shines a little
+  float lit; // share of the star's light that no ridge or stone holds back
+  float lamp; // the same for the lamp behind the window
+  float day; // whether the slope as a whole faces the star
+  float foot; // width of a pixel on the ground, in meters
+};
+
+/** Single grains show where they are coarse, and only close by. */
+float grainsAt(vec2 at, float foot, float snow) {
+  float close = 1.0 - smoothstep(0.004, 0.03, foot);
+  if (close <= 0.0) return 1.0;
+  vec4 grains = texture(uNoise, vec3(at, dot(at, vec2(0.618, 0.414))) / 0.31);
+  vec4 finer = texture(uNoise, vec3(at.yx, dot(at, vec2(-0.37, 0.71))) / 0.093);
+  float coarse = smoothstep(5e-5, 4e-4, uWindFeel.z) * (1.0 - snow);
+  return 1.0 + close * mix(0.1, 0.42, coarse) * ((grains.a - 0.5) * 0.5 + (finer.r - 0.5) * 0.7) * (1.0 - 0.8 * snow);
+}
+
+/**
+ * Presses the relief of the floor into a place: its slopes, its hollows, what lies in them, and
+ * what boots have brought up. The vector land is the normal of the ground without all of that. The
+ * number heaped is 1 on soil that people have piled up: there is no rock below it, and no crater in it.
+ */
+Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, float heaped, inout vec3 color, inout vec3 n, inout float open) {
+  Skin skin;
+  vec2 at = skinPlace(p);
+  vec2 dx = dFdx(at);
+  vec2 dy = dFdy(at);
+  skin.day = smoothstep(-0.02, 0.14, dot(n, uStarDirection));
+  skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
+  float wide = sqrt(max(dot(dx, dx), dot(dy, dy)));
+  float flat_ = smoothstep(0.75, 0.93, dot(n, up));
+  vec4 here = floorAt(at, dx, dy);
+  float e = max(floorTexel(at) * 0.75, skin.foot * 0.5);
+  // Three places around this one tell the slope as well as four.
+  const vec2 LEFT = vec2(-0.8660254, -0.5);
+  const vec2 RIGHT = vec2(0.8660254, -0.5);
+  vec2 slope = (LEFT * floorAt(at + LEFT * e, dx, dy).x + RIGHT * floorAt(at + RIGHT * e, dx, dy).x
+    + vec2(0.0, 1.0) * floorAt(at + vec2(0.0, e), dx, dy).x) / (1.5 * e);
+  float covered = floorShare(at) * flat_;
+  float beyond;
+  vec4 shades = mapAt(at, dx, dy, 3.0, beyond);
+  if (beyond > 0.02) shades += meanShades(at) * beyond;
+  // The map knows only the plain, and its cracks and ledges would go up a heap. A heap has its own grain.
+  slope *= 1.0 - heaped;
+  shades.xw *= 1.0 - heaped;
+  // Hollows see less of the sky than the ground around them.
+  float unpressed = open;
+  float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
+  open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered * (1.0 - heaped));
+#ifdef PAGE
+  n = normalize(n - unleveled(vec3(slope.x, 0.0, slope.y), up) * covered);
+#else
+  n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
+#endif
+
+  float pressed = mix(worn, here.y, covered);
+  float lying = here.z * covered;
+  float stone = max(here.w, 0.0) * covered * (1.0 - heaped);
+  // Below its widest part a stone lets no light in, so the ground is dark where the two meet.
+  float shaded = max(-here.w, 0.0) * covered * (1.0 - heaped);
+  open *= 1.0 - 0.75 * shaded;
+  color *= 1.0 - 0.45 * shaded;
+  float wet = uFeel.z;
+  float deep = smoothstep(0.03, 0.15, uSnowFeel.y);
+  skin.snow = cover * (1.0 - stone);
+#ifndef PAGE
+  color *= grainsAt(at, skin.foot, skin.snow);
+#endif
+  if (stone > 0.0) {
+    vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
+    color = mix(color, rock * mix(1.0, 0.62, wet), stone);
+  }
+  // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
+  // Packed snow is grayer than the powder around it, because its grains have grown together.
+  vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
+  // Where most go, grains are pressed into each other until the ground is smooth and pale again. What
+  // feet and wheels have loosened there lies dark and rough along the sides, and ends in prints.
+  float smooth_ = firm * mix(0.45, 0.2, cover);
+  // A pixel that holds many prints holds the light ground between them as well.
+  float shown = (1.0 - stone) * (1.0 - 0.35 * smoothstep(0.03, 0.16, skin.foot)) * (1.0 - smooth_);
+  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * shown);
+  color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * shown;
+  skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
+  // Damp soil is dark, and darkest where water stands.
+  color *= mix(1.0, 0.52, wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
+  float soaked = 0.0;
+  float pool = 0.0;
+  if (wet > 0.0) {
+    // Water stands only where it cannot run off: on level ground, and a little longer in a rut or a
+    // print. On a slope it leaves dark streaks.
+    float level = max(dot(land, up), 0.05);
+    vec2 rises = -land.xz / level;
+    float steep = length(rises);
+    float holds = mix(0.035, 0.1, here.y * covered);
+    float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
+    // Read as wide as a pixel is long, which is many times its width where one looks along the ground.
+    // Otherwise the small lumps at the edge of a puddle would become a row of steps.
+    pool = floorAt(at, vec2(wide, 0.0), vec2(0.0, wide)).z * covered * stands;
+    // The ground draws water up around it, over half a meter and more.
+    float drawn = max(wide, 0.6);
+    soaked = max(pool, floorAt(at, vec2(drawn, 0.0), vec2(0.0, drawn)).z * covered * stands);
+    if (stands < 1.0) soaked += (1.0 - stands) * 0.5 * covered * runnels(at, rises) * smoothstep(0.0, 0.4, wet);
+  }
+  // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
+  // share of each.
+  color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
+  float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
+  skin.film = smoothstep(0.6 - mixed, 0.76 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
+  // Below water, little light and shadow is left of the relief.
+  n = normalize(mix(n, land, 0.85 * skin.film));
+  open = mix(open, unpressed, 0.85 * skin.film);
+  float dusted = uFeel.z > 0.0 ? 0.0 : lying * (1.0 - cover);
+  color = mix(color, uFrostColor, dusted * 0.85);
+  skin.snow = max(skin.snow, dusted);
+  skin.powder = (1.0 - wet) * (1.0 - skin.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y);
+  skin.crust = skin.snow * uSnowFeel.x * (1.0 - pressed);
+
+  float loose = 1.0 - stone;
+  middleGround(shades, layerAt(p), color, skin.snow, skin.film, loose);
+  skin.powder *= loose;
+
+  skin.lit = 1.0;
+  skin.lamp = 1.0;
+#ifndef PAGE
+  // From a hill, ledges and blocks still throw a shadow at their foot. Without it, they would not stand
+  // on the ground. A wide pixel needs few steps, because it asks only for what is as high as a step.
+  float skinned = covered * (1.0 - skin.film) * (1.0 - heaped);
+  float thrown = skinned * (1.0 - smoothstep(0.15, 0.4, skin.foot));
+  float sharp = skinned * (1.0 - smoothstep(0.02, 0.09, skin.foot));
+  if (thrown > 0.0) {
+    float sine = dot(up, uStarDirection);
+    // Seen at a flat angle, a pixel is long, and a shadow does not have to be sharper than that.
+    float broad = min(sqrt(skin.foot * wide), 4.0 * skin.foot);
+    // What faces away from the star has no light to lose.
+    if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85 && dot(n, uStarDirection) > 0.0) {
+      float reach = max(clamp(0.085 / max(sine, 0.05), 0.1, 1.1), min(0.3 / max(sine, 0.1), 3.5 * skin.foot));
+      skin.lit = mix(1.0, shadedFrom(at, here.x, uStarDirection, reach, broad), thrown);
+    }
+    if (sharp > 0.0) {
+      vec3 to = uLampPosition.xyz - p;
+      if (uLampPosition.w > 0.0 && dot(to, to) < 700.0 && isBeforeLamp(p))
+        skin.lamp = mix(1.0, shadedFrom(at, here.x, to, 0.8, broad), sharp);
+    }
+  }
+#endif
+  return skin;
+}
+
+/** Sky that a wet place mirrors. It is brightest low above the horizon and toward the star. */
+vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
+  float low = pow(clamp(1.0 - dot(way, up), 0.0, 1.0), 3.0);
+  float near = max(dot(way, uStarDirection), 0.0);
+  return sky / PI * (0.8 + 0.9 * low + 2.2 * pow(near, 6.0));
+}
+
+/**
+ * Light that the ground sends to the eye. Each kind of ground does something else with it: flour
+ * throws it back at its source, snow lets it in and hands it out bluer and softer, crust shines,
+ * and water mirrors the sky at low angles.
+ */
+float imaged = 0.0; // share of the light that answered() returned which is a mirror image
+vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
+  float back = max(dot(eye, uStarDirection), 0.0);
+  light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
+  // Between coarse grains lie shadows. Whoever looks away from the star sees none of them, and
+  // whoever looks toward it sees them all, so a plain has a bright side and a dark one.
+  light.star *= 1.0 + (0.3 * dot(eye, uStarDirection) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
+  light.colony *= skin.lamp;
+  vec3 result = reflected(color, light);
+  float facing = dot(n, uStarDirection);
+  if (skin.snow > 0.0) {
+    // Light that went in comes out again some way off, and has lost its red.
+    float wrap = max((facing + 0.55) / 1.55, 0.0) - max(facing, 0.0) * skin.lit;
+    wrap *= skin.day * smoothstep(-0.02, 0.06, dot(up, uStarDirection));
+    result += skin.snow * color * vec3(0.5, 0.78, 1.0) * light.beam * max(wrap, 0.0) * 0.42 / PI;
+    // Some crystals lie just so that they mirror the star or the lamp into the eye.
+    float size = max(0.011, skin.foot * 2.4);
+    float level = exp2(ceil(log2(size)));
+    vec3 h = hash3(floor(p.xz / level) + level);
+    vec2 to = fract(p.xz / level) - 0.5;
+    float spot = smoothstep(0.42, 0.1, length(to));
+    vec3 tilted = normalize(n + (h - 0.5) * 1.1);
+    float glint = pow(max(dot(tilted, normalize(eye + uStarDirection)), 0.0), 340.0);
+    vec3 lampWay = normalize(uLampPosition.xyz - p);
+    float spark = pow(max(dot(tilted, normalize(eye + lampWay)), 0.0), 340.0);
+    float seen = (1.0 - smoothstep(0.012, 0.06, skin.foot)) * spot * skin.snow;
+    // Good crystals are rare, and those that mirror the star lie where one looks toward it.
+    seen *= step(0.72, fract(dot(h, vec3(7.1, 13.7, 3.3))));
+    float ahead = smoothstep(0.15, 0.85, -dot(eye, uStarDirection));
+    result += seen * (light.beam * skin.lit * glint * 2.6 * ahead + light.colony * spark * 2.2);
+  }
+  if (skin.crust > 0.0) {
+    float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), 46.0);
+    float graze = pow(clamp(1.0 - dot(eye, n), 0.0, 1.0), 4.0);
+    result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
+  }
+  float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
+  float film = max(skin.film, damp);
+  if (film > 0.01) {
+    // The share of a pixel that is water is already flat.
+    vec3 calm = normalize(mix(n, up, 0.95 * smoothstep(0.0, 0.3, skin.film)));
+    float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(calm, eye), 0.0, 1.0), 5.0);
+    vec3 way = reflect(-eye, calm);
+    vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
+    float power = mix(26.0, 900.0, skin.film);
+    float shine = pow(max(dot(normalize(eye + uStarDirection), calm), 0.0), power) * (power + 8.0) / 60.0;
+    mirrored += light.beam * skin.lit * shine * 0.6;
+    vec3 to = uLampPosition.xyz - p;
+    if (uLampPosition.w > 0.0) {
+      float at = max(dot(way, normalize(to)), 0.0);
+      float lamp = pow(at, mix(18.0, 170.0, skin.film)) * mix(0.25, 1.6, skin.film);
+      mirrored += uWindowLight * lamp * min(1.0, dot(light.colony, vec3(0.333)) / max(dot(uWindowLight, vec3(0.333)), 1e-6) * 14.0);
+    }
+    vec3 sent = film * fresnel * mirrored;
+    result = mix(result, result * 0.92, film) + sent;
+    imaged = smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+  }
+  return result;
+}
+`;
+
+/** Lava. Needs `GROUND` and the place `vPosition`. */
+export const MOLTEN = /* glsl */ `
+uniform float uLava; // how lively the volcanoes are, from 0 to 1
+uniform int uVents;
+uniform vec4 uVent[14]; // direction from the middle of the planet, and radius of the cone
+uniform float uEmber; // its light
+const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
+
+/**
+ * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
+ * how much of the ground is fresh black rock, and how hot the part is that still glows.
+ */
+vec2 molten(vec3 planet, float away) {
+  float foot = max(length(dFdx(planet)), length(dFdy(planet)));
+  vec3 out_ = normalize(planet);
+  float black = 0.0;
+  float heat = 0.0;
+  for (int i = 0; i < uVents; i++) {
+    vec3 axis = uVent[i].xyz;
+    float radius = uVent[i].w;
+    vec3 to = (out_ - axis) * length(planet);
+    float d = length(to);
+    if (d > radius) continue;
+    float r = d / radius;
+    vec3 east = normalize(cross(axis, vec3(0.31, 0.9, 0.2)));
+    float angle = atan(dot(to, cross(axis, east)), dot(to, east));
+    vec4 middle = texture(uNoise, planet / (radius * 0.21));
+    vec4 small = texture(uNoise, planet / (radius * 0.05));
+
+    // The lake has a crust of plates. They drift apart, and the seams glow.
+    float shore = r + (middle.r - 0.5) * 0.03;
+    float lake = smoothstep(0.104, 0.098, shore);
+    if (lake > 0.0) {
+      vec2 at = vec2(dot(to, east), dot(to, cross(axis, east))) + (small.rg - 0.5) * radius * 0.012;
+      float size = radius * 0.024;
+      float seam = net(at / size) * size;
+      float wideSeam = max(radius * 0.0016, foot * 0.7);
+      float glowing = smoothstep(wideSeam * 1.6, wideSeam * 0.3, seam) * min(1.0, radius * 0.0022 / wideSeam);
+      float rim = smoothstep(0.086, 0.1, shore);
+      black = max(black, lake);
+      heat = max(heat, lake * clamp(0.1 + 0.9 * glowing + 0.8 * rim * middle.g, 0.0, 1.0));
+    }
+
+    // Flows leave the edge, bend with the ground, and grow wide and cold on their way.
+    for (int k = 0; k < 6; k++) {
+      vec3 luck = hash3(vec2(float(i) * 7.0 + 3.0, float(k) * 13.0 + 1.0));
+      if (luck.x > 0.35 + 0.5 * uLava) continue;
+      // One path for each flow, so that it never breaks into crumbs. It swings wider as it slows.
+      vec3 swing = hash3(vec2(float(i) * 5.0 + 11.0, float(k) * 9.0 + 2.0)) * 2.0 * PI;
+      float down = smoothstep(0.08, 0.6, r);
+      float bend = down * (0.17 * sin(r * 9.0 + swing.x) + 0.07 * sin(r * 23.0 + swing.y) + 0.03 * sin(r * 61.0 + swing.z));
+      float turn = angle + bend + (small.a - 0.5) * 0.02 - (float(k) + 0.15 + 0.7 * luck.y) / 6.0 * 2.0 * PI;
+      turn -= 2.0 * PI * floor(turn / (2.0 * PI) + 0.5);
+      if (abs(turn) > 1.2) continue;
+      // Where a path runs across the slope, the way to its middle is shorter than the arc.
+      float across = r * down * (1.5 * cos(r * 9.0 + swing.x) + 1.6 * cos(r * 23.0 + swing.y) + 1.8 * cos(r * 61.0 + swing.z));
+      float side = abs(sin(turn)) * d / sqrt(1.0 + across * across);
+      float along = (r - 0.09) / (mix(0.3, 0.9, luck.z * luck.z) - 0.09);
+      if (along < 0.0 || along > 1.1) continue;
+      float reach = radius * mix(0.01, 0.034, along) * (0.8 + 0.5 * middle.b);
+      float body = smoothstep(reach + foot, reach * 0.8, side) * smoothstep(1.06, 0.98, along + (side * side) / (reach * reach) * 0.05);
+      // Older flows lie to both sides of the young one. Dust has made them pale, and their edge is ragged.
+      float ragged = reach * (1.35 + 2.2 * (middle.g - 0.5) + 1.2 * (small.b - 0.5));
+      float old = smoothstep(ragged + foot, ragged * 0.45, side) * smoothstep(1.1, 0.9, along);
+      float young = smoothstep(reach * 0.95, reach * 0.3, side + reach * 0.9 * (small.a - 0.5)) * body;
+      black = max(black, max(old * (0.22 + 0.4 * small.g), young));
+      // The middle still runs. Its skin breaks where the slope is steep, and at the front.
+      float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
+      float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);
+      float torn = smoothstep(0.3, 0.72, small.r * 0.6 + small.g * 0.4 + 0.3 * (1.0 - along));
+      float front = smoothstep(0.86, 1.0, along) * smoothstep(0.55, 0.8, small.b);
+      heat = max(heat, body * (run * torn * mix(1.0, 0.35, along) + 0.5 * front));
+    }
+  }
+  // Nobody would have landed beside a flow.
+  return vec2(black, heat) * smoothstep(900.0, 2600.0, length(vPosition));
+}
+
+/** Hot rock is orange, and what has begun to cool is red. */
+vec3 ember(float heat) {
+  return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
+}
+`;
+
+export const TERRAIN_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp sampler2DShadow;
+${AIR}
+${LIGHT}
+${GROUND}
+${COVER}
+${ROCK}
+${SETTLED}
+${CRATERS}
+uniform vec3 uSeaColor;
+uniform vec3 uIceColor;
+#ifdef SEA
+${SURF}
+${ICE}
+${SWELL}
+${STONES}
+${CLOUDS}
+${WATER}
+${BEACH}
+${WASH}
+${ICE_LOOK}
+in float vLift;
+#else
+uniform float uPixelsPerRadian;
+#endif
+#ifdef DRY
+uniform vec4 uCaps; // the third one: how well the liquid foams, 1 for sea water
+uniform vec4 uIce; // the first one: 1 where the sea at the town is frozen
+#endif
+in vec3 vPosition;
+in vec3 vNormal;
+centroid in vec4 vGround;
+centroid in vec4 vCover;
+in float vSea;
+centroid in float vHole; // meters that craters add to the ground, below 0 in them
+layout(location = 0) out vec4 outColor;
+
+#ifdef VENTS
+${MOLTEN}
+#endif
+/**
+ * Width of a pixel on the ground, in meters. Level ground is seen at a low angle, so a pixel is far
+ * longer than it is wide. A width taken from the triangles themselves would show every one of them.
+ */
+float widthOf(float away, vec3 eye, vec3 n) {
+#ifdef PAGE
+  return uPage.w;
+#else
+  return away / uPixelsPerRadian / sqrt(max(dot(eye, n), 0.03));
+#endif
+}
+
+#ifdef PAGE
+layout(location = 1) out vec4 outShape;
+/**
+ * How steeply one has to look up from a place on the map to see past the ground in a direction. The
+ * relief of this page counts for some centimeters, and what has settled for some meters.
+ */
+float horizonAt(vec2 at, vec2 way, float lift) {
+  float height = floorAt(at, vec2(0.0), vec2(0.0)).x;
+  float most = -0.5;
+  if (floorShare(at) > 0.0)
+    for (float i = 0.7; i < 9.0; i++) {
+      float along = 26.0 * uPage.w * pow(i / 9.0, 1.8);
+      vec2 there = way * along;
+      // Between two texels the map is flat, and must not shade itself.
+      float over = floorAt(at + there, vec2(0.25 * along, 0.0), vec2(0.0)).x - height - 0.12 * uPage.w - 0.002;
+      most = max(most, over * floorShare(at) / along);
+    }
+  if (max(settledShare(uSettledTown, at), settledShare(uSettledNear, at)) > 0.0) {
+    float far = max(0.22, 1.5 * uPage.w);
+    for (int i = 0; i < 6; i++) {
+      most = max(most, (settledLift(at + way * far) - lift - 0.01) / far);
+      far *= 1.75;
+    }
+  }
+  return most;
+}
+#endif
+
+void main() {
+  vec3 fromCenter = vPosition - uCenter;
+  float r = length(fromCenter);
+  vec3 up = fromCenter / r;
+  float altitude = r - uRadius;
+  vec3 planet = onPlanet(vPosition);
+  vec3 n = normalize(vNormal);
+  vec3 toEye = cameraPosition - vPosition;
+#ifdef SEA
+  toEye.y -= vLift;
+#endif
+#ifdef PAGE
+  // A page is seen from straight above, and from so far away that a texel looks like a pixel.
+  float away = farFrom(vPosition);
+  vec3 eye = up;
+#else
+  float away = length(toEye);
+  vec3 eye = toEye / away;
+  // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
+  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away)));
+#endif
+  // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
+#ifdef BLOCK
+  const bool block = true;
+#else
+  const bool block = false;
+#endif
+#ifdef PAGE
+  float pixel = uPage.w;
+#else
+  float pixel = away / uPixelsPerRadian;
+#endif
+#ifdef CRATERS
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), pixel);
+#else
+  Craters craters = NO_CRATERS;
+#endif
+  // Beside the town, a smooth map of the land hides the edges of the triangles.
+  float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
+  near *= 1.0 - craters.touched;
+  if (near > 0.0) {
+    const vec2 E = vec2(4.0, 0.0);
+    vec2 at = vPosition.xz;
+    vec2 fall = vec2(layAt(at + E.xy, vPosition.y) - layAt(at - E.xy, vPosition.y),
+      layAt(at + E.yx, vPosition.y) - layAt(at - E.yx, vPosition.y)) / (2.0 * E.x);
+    // What lies against a wall has a slope of its own on top of that.
+    vec3 lies = vSea > 500.0 ? vNormal - vec3(0.0, 1.0, 0.0) : vec3(0.0);
+    n = normalize(mix(n, normalize(vec3(-fall.x, 1.0, -fall.y) + lies * 1.4), near));
+  }
+  float open = vGround.a;
+#ifndef PAGE
+  open *= standingShade(vPosition);
+#endif
+  float level = dot(n, up);
+
+  float foot = widthOf(away, eye, up);
+  Settled settled = settledAt(vPosition.xz);
+  // From far away, single ways would break up into dots.
+  float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
+  // The triangles are too coarse to draw the water's edge beside a town.
+#ifdef SEA
+  vec4 coast = coastAt(vPosition.xz, vSea);
+  float sea = coast.x;
+  float edge = max(fwidth(sea), 0.02);
+  // The same holds for the light on the last steps down to the water.
+  n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
+  level = dot(n, up);
+  // The border of the ice breaks up into floes.
+  float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
+  float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
+  vec2 landward = fallOf(vPosition.xz, sea);
+#ifdef PAGE
+  // Only land that no wave reaches is read from pages.
+  Shore shore = Shore(sea, max(-sea, 0.0), 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+#else
+  Shore shore = shoreAt(vPosition.xz, vLift, coast, landward, edge, away, eye);
+#endif
+  Ice frozen = iceAt(vPosition.xz, sea, max(length(dFdx(vPosition.xz)), length(dFdy(vPosition.xz))));
+  sea = mix(shore.sea, sea - uIce.x * frozen.lift, ice);
+  float wet = smoothstep(edge, -edge, sea);
+#ifndef PAGE
+  if (wet >= 1.0 && ice <= 0.0 && sea < -4.0 * edge && shore.depth > 1.5) {
+    // Open water has nothing in common with the ground, and most of the picture may be water.
+    Light above = lightAt(vPosition, up, open, uPlain);
+    float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, gustAt(vPosition.xz, planet, foot), above, shore) * under, 1.0);
+    return;
+  }
+#endif
+#endif
+  // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
+#ifndef PAGE
+  float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+  if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+#endif
+  vec2 rises = settledSlope(vPosition.xz, foot);
+  if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
+
+  vec3 color;
+  float walls = 0.0;
+  Cover cover = Cover(1.0, 0.0, 0.0, 0.0);
+#ifdef SEA
+  // Stones on the ground shade the ground and not the water above them.
+  float openSea = open;
+#endif
+  Skin skin;
+  skin.film = skin.snow = skin.powder = skin.crust = 0.0;
+  skin.lit = skin.lamp = skin.day = 1.0;
+  skin.foot = 1.0;
+  walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
+  float bare = 1.0 - walls;
+#ifdef SEA
+  bare *= smoothstep(0.0, 4.0, sea);
+#endif
+  foot = widthOf(away, eye, n);
+  Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
+  // The wall of a young crater shows rock, and stones lie around it.
+  vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
+  vec4 lies = vCover;
+#ifdef SEA
+  lies.y *= unburied(coast);
+#endif
+  vec3 even = n;
+  if (block) cover.deep = 9.0;
+  else cover = coverAt(vPosition, planet, up, lies, thrown, walls, altitude, foot, n, open, land);
+  color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+  if (!block) settle(settled, even, n, cover, land, color);
+#ifdef SEA
+  float rinsed = washed(coast) * (1.0 - ice);
+  color = mix(color, uPlain * 0.92, rinsed * snowAt(color));
+#endif
+  vec3 smoothColor = color;
+  vec3 smoothNormal = n;
+  float smoothOpen = open;
+  skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, 0.0, color, n, open);
+  // What holds water is full of mud, so no rock looks out of a puddle.
+  cover.deep = mix(cover.deep, max(cover.deep, 3.0 * land.unsure), smoothstep(0.0, 0.5, skin.film));
+  // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
+  float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
+#ifdef SEA
+  own = max(own, rinsed);
+#endif
+  color = mix(color, smoothColor, own);
+  n = normalize(mix(n, smoothNormal, own));
+  open = mix(open, smoothOpen, own);
+  skin.film *= 1.0 - own;
+  skin.powder *= 1.0 - own;
+  skin.lit = mix(skin.lit, 1.0, own);
+  skin.lamp = mix(skin.lamp, 1.0, own);
+#ifdef SEA
+  if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
+#endif
+  color = coverColor(cover, land, planet, altitude, foot, color);
+  // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
+  if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
+  color = blackened(color, settled.dark);
+  skin.powder *= 1.0 - settled.dark;
+
+#ifdef SEA
+  float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
+  vec3 dry = color;
+  // Methane turns the ground to a dark mud, and what was dissolved in it stays behind as a pale crust.
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
+  color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
+  float cracks = 0.0;
+  float dust = 0.0;
+  if (ice * wet > 0.0) {
+    vec3 bent = n;
+    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust);
+    n = normalize(mix(n, bent, ice * wet));
+    // What stays behind from the ice is finer than the dust of the land, and grayer.
+    vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
+    color = mix(color, mix(mix(top, uSeaColor * 1.6, cracks), left, dust), wet);
+  }
+#endif
+
+#ifdef DRY
+  // Damp ground is as dark as beside the water, or a border would show where no wave has ever been.
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - uIce.x));
+#endif
+
+#ifdef PAGE
+#ifdef CRATERS
+  if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
+#endif
+  vec3 flat_ = leveled(n, up);
+  vec3 toward = uShadeFrom.w > 0.5 ? uShadeFrom.xyz - vPosition : leveled(uStarDirection, up);
+  float far = length(toward.xz);
+  float horizon = far > 0.05 * abs(toward.y) ? horizonAt(vMap, toward.xz / far, settled.lift) : -0.5;
+  // Eight bits show steps in a smooth plain, unless chance decides where one ends.
+  float chance = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  outColor = vec4(sqrt(clamp(color, 0.0, 1.0)), 0.5 + 0.5 * (skin.snow * (1.0 - skin.film) - skin.film)) + chance / 255.0;
+  outShape = vec4(-flat_.xz / max(flat_.y, 0.05), open, horizon);
+#else
+#ifdef VENTS
+  vec2 fresh = molten(planet, away);
+  color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
+#endif
+  float dug = 1.0;
+#ifdef CRATERS
+  if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
+#endif
+#ifdef SEA
+  // Small stones hit old ice as they hit the land.
+  dug = 1.0 - wet * (1.0 - ice * uSheet.y);
+#endif
+  if (block) {
+    craters.slope = vec3(0.0);
+    craters.runs = 0.0;
+  }
+  n = leaned(n, up, craters.slope * dug);
+  filled = -up * vHole;
+  Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+  if (settledShare(uSettledNear, vPosition.xz) > 0.0)
+    light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);
+  holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
+  vec3 result = answered(skin, color, vPosition, n, up, eye, light);
+#ifdef VENTS
+  result += ember(fresh.y);
+#endif
+
+#ifdef SEA
+  if (wet * ice > 0.0) {
+    // Ice mirrors a little, most of all where the sight line is low.
+    float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(up, eye), 0.0, 1.0), 5.0);
+    vec3 mirrored = reflect(-eye, up);
+    float sine = dot(up, uStarDirection);
+    float low = pow(clamp(1.0 - dot(mirrored, up), 0.0, 1.0), 3.0);
+    vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
+    float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
+    vec3 sent = wet * ice * (1.0 - dust) * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
+    result += sent;
+    imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
+  }
+  // A film of water is left on the beach for a moment and shines.
+  if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
+  if (wet * (1.0 - ice) > 0.0) {
+    Light above = lightAt(vPosition, up, openSea, uPlain);
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), above, shore);
+    result = mix(result, water, wet * (1.0 - ice));
+    imaged *= 1.0 - wet * (1.0 - ice);
+  }
+#endif
+  // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
+  outColor = vec4(result, 1.0 + imaged);
+#endif
+}
+`;
+
+/** Depth only, for shadow maps. */
+export const TERRAIN_DEPTH_VERTEX = /* glsl */ `
+precision highp float;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+uniform vec3 uCenter;
+uniform float uFilled; // 0 leaves craters as they are, 0.5 takes away their rims, 1 fills them
+${SETTLED_MAP}
+in vec3 position;
+in vec4 cover;
+in float hole;
+void main() {
+  // The widest map is too coarse for the rims of craters, whose shadows the ground works out alone.
+  float lower = uFilled > 0.75 ? hole : uFilled > 0.25 && cover.w < 0.5 ? max(hole, 0.0) : 0.0;
+  vec3 at = position - normalize(position - uCenter) * lower;
+  // This mesh is too coarse for drifts and hollows and would throw false shadows on them, so it
+  // keeps below both. They throw their own, see \`settledShade\`.
+  float share = settledShare(uSettledTown, at.xz);
+  if (share > 0.0) {
+    float lift = share * settledTile(uSettledTown, 0.0, at.xz).r;
+    at.y += min(lift, 0.0) - 0.35 * smoothstep(0.0, 0.05, abs(lift));
+  }
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
+}
+`;
+export const DEPTH_FRAGMENT = /* glsl */ `
+precision highp float;
+layout(location = 0) out vec4 outColor;
+void main() { outColor = vec4(1.0); }
+`;

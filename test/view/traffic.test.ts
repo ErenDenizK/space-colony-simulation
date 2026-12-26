@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import { runColony } from '../../src/core/colony/engine.ts';
+import { stonesOf } from '../../src/core/colony/stones.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
+import { ErrandRecord } from '../../src/view/errands.ts';
+import { planSettlement } from '../../src/view/settlement.ts';
+import { objectModel } from '../../src/view/objects/catalog.ts';
+import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts';
+import { Places } from '../../src/view/places.ts';
+import { statusAt } from '../../src/view/windows.ts';
+
+const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));
+const stones = stonesOf(state);
+const flat = (): number => 0;
+const plan = planSettlement(state.structures, () => ({ y: 0, steep: false }), 'lanes', 0, 'mars', {
+  glow: null,
+  giant: null,
+  scale: 1,
+  stones: stones.map(({ day }) => ({ day, size: 1 })),
+});
+const places = new Places(plan, stones, flat);
+const record = new ErrandRecord(state, stones);
+/** Every point inside a door, and on the stair of the ship. */
+const doors = [
+  ...plan.placements.flatMap((placement, row) => passageOf(placement, row, flat)?.points ?? []),
+  ...places.of({ place: 'pad' }, 0)!.passage!.points,
+];
+const fromDoor = ({ x, z }: Outsider): number =>
+  Math.min(...doors.map(([a, , b]) => Math.hypot(a - x, b - z)));
+
+function crowdOn(): {
+  traffic: Traffic;
+  goTo: (day: number, seconds: number, how: { anew?: boolean; fast?: boolean }) => number;
+} {
+  const traffic = new Traffic(plan, places, flat, () => 1.1);
+  return {
+    traffic,
+    goTo: (day, seconds, { anew = false, fast = false }) => {
+      const outings = record.on(day, 0.78);
+      traffic.plan(
+        {
+          ...{ outings, seconds, anew, fast },
+          near: { x: 0, z: 0 },
+          stands: (row) => {
+            const { structure, until } = plan.placements[row]!;
+            const works =
+              structure === null || statusAt(state.structures[structure]!, day) === 'working';
+            return works && (until === undefined || until > day);
+          },
+        },
+        (person) => (day - state.people[person]!.bornDay) / 365,
+      );
+      return outings.living;
+    },
+  };
+}
+const walkers = (traffic: Traffic, seconds: number): Outsider[] =>
+  traffic.at(seconds).filter(({ kind }) => kind === 'walker');
+
+describe('people outside', () => {
+  it('come and go at doors while forty years pass, and never jump', () => {
+    const { traffic, goTo } = crowdOn();
+    goTo(1500, 0, { anew: true });
+    let before = new Map<number, Outsider>();
+    for (let frame = 0; frame < 700; frame += 1) {
+      const seconds = frame / 20;
+      const day = 1500 + frame * 20;
+      const living = frame > 0 && frame % 5 === 0 ? goTo(day, seconds, { fast: true }) : Infinity;
+      const now = new Map(walkers(traffic, seconds).map((one) => [one.figure, one]));
+      expect(now.size).toBeLessThanOrEqual(MOST_WALKERS);
+      for (const [figure, one] of now) {
+        const old = before.get(figure);
+        if (old) expect(Math.hypot(one.x - old.x, one.z - old.z)).toBeLessThan(0.2);
+        else if (frame > 0) expect(fromDoor(one)).toBeLessThan(2);
+      }
+      if (living > before.size)
+        for (const [figure, old] of before)
+          if (!now.has(figure)) expect(fromDoor(old)).toBeLessThan(2);
+      before = now;
+    }
+    expect(before.size).toBeGreaterThan(4);
+  });
+
+  it('are somebody with a reason once the years stand still', () => {
+    const { traffic, goTo } = crowdOn();
+    goTo(9000, 0, { anew: true });
+    for (let i = 1; i < 40; i += 1) goTo(9000 + 60 * i, i / 4, { fast: true });
+    const day = 9000 + 60 * 40;
+    goTo(day, 10, {});
+    const seen = walkers(traffic, 10);
+    const known = seen.filter(({ errand }) => errand);
+    expect(known.length).toBeGreaterThan(4);
+    // Whoever was somebody else a moment ago still has to get in, and that door has to open first.
+    const between = seen.filter((one) => fromDoor(one) > 1.5);
+    const named = between.filter(({ errand }) => errand);
+    expect(named.length / between.length).toBeGreaterThan(0.85);
+    const people = known.map(({ person }) => person);
+    expect(new Set(people).size).toBe(people.length);
+    for (const id of people) {
+      const { arrivedDay, end } = state.people[id]!;
+      expect(arrivedDay <= day && (!end || end.day > day)).toBe(true);
+    }
+  });
+
+  it('do the same whenever a moment is drawn again', () => {
+    const { traffic, goTo } = crowdOn();
+    goTo(12_000, 0, { anew: true });
+    expect(traffic.at(77.7)).toEqual(traffic.at(77.7));
+    expect(traffic.doorsAt(77.7)).toEqual(traffic.doorsAt(77.7));
+    const { traffic: other, goTo: goThere } = crowdOn();
+    goThere(12_000, 0, { anew: true });
+    expect(other.at(77.7).map(({ x }) => x)).toEqual(traffic.at(77.7).map(({ x }) => x));
+  });
+
+  it('are gone when nobody is left', () => {
+    const { traffic, goTo } = crowdOn();
+    goTo(12_000, 0, { anew: true });
+    goTo(state.clock.day + 5000, 1, { fast: true });
+    const nobody = { ...state, people: [] };
+    traffic.plan(
+      {
+        outings: new ErrandRecord(nobody, []).on(12_000, 0.5),
+        ...{ seconds: 2, near: { x: 0, z: 0 }, anew: false, fast: true, stands: () => true },
+      },
+      () => 30,
+    );
+    expect(traffic.at(2)).toEqual([]);
+    expect(traffic.at(1e5)).toEqual([]);
+  });
+});
+
+describe('a way through doors', () => {
+  const trip: Trip = {
+    ...{ outMeters: 3.8, wayMeters: 60, inMeters: 3.8, speed: 1 },
+    ...{ outOpens: 1.4, inOpens: 1.4, moving: false, behind: 1.1, staySeconds: 60 },
+  };
+
+  it('leads through open doors, and hides people only behind closed ones', () => {
+    let last = 0;
+    for (let t = 0; t < tripSeconds(trip); t += 0.05) {
+      const { atMeters, hidden, inOpen, outOpen } = momentOf(trip, t);
+      expect(atMeters).toBeGreaterThanOrEqual(last);
+      expect(atMeters - last).toBeLessThan(0.06);
+      last = atMeters;
+      if (hidden) expect(Math.min(outOpen, inOpen)).toBe(0);
+      if (atMeters > 0.05 && atMeters < 3.7) expect(outOpen).toBe(1);
+      if (atMeters > 63.85 && atMeters < 67.5) expect(inOpen).toBe(1);
+    }
+    expect(last).toBeCloseTo(67.6, 5);
+    expect(momentOf(trip, tripSeconds(trip) - 1).hidden).toBe(true);
+  });
+
+  it('opens the inner door of a lock only while the outer one is shut, and once', () => {
+    const lock: Trip = { ...trip, innerOpens: 1.9 };
+    let most = 0;
+    let wasHidden = false;
+    for (let t = 30; t < tripSeconds(lock); t += 0.05) {
+      const { hidden, inOpen, innerOpen } = momentOf(lock, t);
+      expect(Math.min(inOpen, innerOpen)).toBe(0);
+      // They stand in the lock until they can leave it on the other side.
+      if (hidden && !wasHidden) expect(innerOpen).toBeGreaterThan(0.95);
+      wasHidden = hidden;
+      most = Math.max(most, innerOpen);
+    }
+    expect(most).toBe(1);
+    const last = momentOf(lock, tripSeconds(lock) - 1);
+    expect([last.hidden, last.inOpen, last.innerOpen]).toEqual([true, 0, 0]);
+  });
+
+  it('leads over the sill of a lock, and opens every door that has a motion', () => {
+    for (const kind of ['house', 'greenhouse'] as const) {
+      const { door, joints } = objectModel(kind, 0);
+      const building = { ...{ kind, variant: 0, structure: null }, ...{ x: 5, y: 1, z: 2 } };
+      const way = passageOf({ ...building, heading: 0.7, scale: 1 }, 3, () => 0)!;
+      expect(way.openSeconds).toBe(joints!.motions.door!.seconds);
+      expect(way.innerSeconds).toBe(joints!.motions.inner!.seconds);
+      const heights = way.points.map(([, y]) => y);
+      expect(heights[0]).toBe(0);
+      expect(heights[1]).toBeCloseTo(1 + door!.at[1], 6);
+      expect(heights.at(-1)).toBeCloseTo(1 + door!.at[1] + (door!.sillMeters ?? 0), 6);
+    }
+  });
+});
+
+describe('ways', () => {
+  it('lead from every door to the square', () => {
+    for (const { points } of plan.paths)
+      expect(Math.hypot(points.at(-2)!, points.at(-1)!)).toBeLessThan(6);
+  });
+
+  it('lead to the front of every stone and around all the others', () => {
+    const slabs = plan.placements.filter(({ kind }) => kind === 'stone');
+    expect(slabs.length).toBeGreaterThan(20);
+    slabs.forEach((slab, i) => {
+      const { path } = places.of({ stone: stones[i]!.person }, 0)!;
+      const away = Math.hypot(path[0]! - slab.x, path[1]! - slab.z);
+      expect(away).toBeGreaterThan(0.8);
+      expect(away).toBeLessThan(1);
+      let nearest = Infinity;
+      for (let k = 0; k + 3 < path.length; k += 2)
+        for (let t = 0; t <= 1; t += 0.1) {
+          const x = path[k]! + (path[k + 2]! - path[k]!) * t;
+          const z = path[k + 1]! + (path[k + 3]! - path[k + 1]!) * t;
+          for (const other of slabs)
+            if (other !== slab) nearest = Math.min(nearest, Math.hypot(other.x - x, other.z - z));
+        }
+      expect(nearest).toBeGreaterThan(0.55);
+    });
+  });
+});

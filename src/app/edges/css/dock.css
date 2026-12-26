@@ -1,0 +1,208 @@
+/* The lower middle */
+
+.landing {
+  padding-right: 3px;
+}
+
+.worlds {
+  display: flex;
+}
+
+/* A planet is drawn as large as it can become, so it stays sharp when it rises. */
+.globe-key {
+  position: relative;
+  width: var(--key);
+  min-width: 0;
+}
+
+.globe-key > * {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.globe-key[aria-pressed='true'] {
+  background: var(--press);
+}
+
+/* Its place is marked once it has grown. */
+.globe-key.being-born {
+  background: none;
+}
+
+/* The one under the mouse rises out of the glass, over its edge. */
+.pane.choosing {
+  overflow: visible;
+}
+
+.choosing > .pane-content {
+  z-index: 2;
+}
+
+.rising .globe-key:hover:not([aria-pressed='true']) {
+  background: none;
+}
+
+/* Its width stays the same from world to world, so that only the words change. */
+.pane.world-words {
+  --radius: 13px;
+}
+
+.world-words .told > * {
+  bottom: 0;
+  left: 0;
+  width: 222px;
+  padding: 7px 10px 8px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.world-words .told b {
+  font-weight: 640;
+}
+
+.world-words .told p {
+  color: rgb(255 255 255 / 0.9);
+}
+
+.flying {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* The corner tells of the old world until the new one is there. Then its name comes up. */
+.world-name {
+  transition: opacity 0.26s;
+}
+
+.here-soon .world-name {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+
+.here-soon .world-key .globe {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.arriving .welcome.on {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+/* A century is being lived through: the days of this very planet fly by. */
+.passing {
+  justify-content: center;
+  gap: 9px;
+  padding: 0 14px 0 6px;
+}
+
+.key.main {
+  height: 24px;
+  margin-left: 6px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #14161c;
+  font-weight: 640;
+}
+
+.key.main:hover {
+  background: rgb(255 255 255 / 0.88);
+}
+
+.key.main:disabled {
+  background: var(--fill);
+  color: var(--quiet);
+}
+
+.tools .drawer-words {
+  top: 0;
+  height: 30px;
+}
+
+.tools > .bar {
+  width: max-content;
+}
+
+.held,
+.futures,
+.done,
+p.running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 9px;
+  color: var(--quiet);
+  box-shadow: inset 1px 0 0 -0.5px var(--line);
+}
+
+.held b {
+  color: var(--lit);
+  font-weight: 640;
+}
+
+.futures {
+  gap: 2px;
+  padding: 0 1px 0 3px;
+}
+
+/* Of two futures, one is asked for. The other way leads out, and it does not call. */
+.futures .quiet:not(:hover) {
+  color: var(--quiet);
+}
+
+.done {
+  gap: 0;
+  padding-right: 1px;
+}
+
+.done span:first-child {
+  margin-right: 4px;
+}
+
+p.running {
+  padding-right: 14px;
+}
+
+/* The ways back count more than the name of the deed, and the column of distances needs its room. */
+@media (width < 900px) {
+  .done > span:first-child {
+    display: none;
+  }
+
+  .done .key.worded,
+  .futures .key.worded {
+    padding: 0 7px;
+  }
+}
+
+/* The only thing that moves by itself: a century that is being worked out is time that passes. */
+.running {
+  -webkit-mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.45) 50%, #000 60%) 100% 0 / 300%
+    100%;
+  mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.45) 50%, #000 60%) 100% 0 / 300% 100%;
+  animation: passing 1.6s linear infinite;
+}
+
+@keyframes passing {
+  to {
+    mask-position: 0 0;
+  }
+}
+
+/* The line of the years on one side and a name on the other leave no room for words in a small window. */
+@media (width < 1100px) {
+  .tools > .bar .key > span {
+    display: none;
+  }
+
+  .tools > .bar .key.worded {
+    padding: 0;
+  }
+}

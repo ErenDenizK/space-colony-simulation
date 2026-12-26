@@ -1,0 +1,207 @@
+# Board: what is done, and what comes next
+
+This page says where the work stands and what holds today where older pages say something else. Since 26 December, one session does nearly all of the work. A second one opens only when it is really needed, for example for 3D design, and then a row under "Sessions" says who owns which files.
+
+If the session breaks off, somebody else continues from this page and the branch. [What was agreed](agreed.md) keeps every wish and promise with its state, and [the plan](../plan.md#what-comes-next) says what comes now, next, and later.
+
+## Where this is going
+
+On 26 December, Eren and the lead session agreed on a direction. [Decision 0063](../decisions/0063-a-colony-that-lives-on.md) has the reasons, and [the five scenes](../scenes.md) have the measures.
+
+- **A colony that one comes back to.** It lives on by the real clock while its owner is away, and it can stay open beside other work like an ant farm. He returns, sees what happened and how people took it, and looks at a moment again.
+- **An experiment to observe, not a game to win.** The aim is to understand why. The word "game" is avoided so that nobody leaves out the care: like Kerbal Space Program, the simulation simplifies and does not cheat.
+- **Every kind of scene impresses, each by its own measure:** the quiet colony from afar, a street and a window, a storm or a quake, what is left afterwards, and the planet in its system.
+- **Record first.** What nobody wrote down cannot be shown later.
+
+What was decided earlier the same day still holds: a free camera from the star system down to a small window, sixty pictures a second on a MacBook as the goal while the eye moves, nothing that pops into the picture, stepping in, and sound from the numbers of the world. A mode in which the visitor decides for the colony comes later. Nobody builds it now, and nobody builds anything that stands in its way.
+
+The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." The frames named in [the choice of the look](../look/choice.md) are the floor, not the goal. Nine of ten views drawn by lot, from any height, direction, hour, and world, have to reach it. Somebody who did not build it judges.
+
+## Sessions
+
+| Session | Branch | Owns | Now |
+|---|---|---|---|
+| Lead | `claude/clever-keller-fah63r` | Everything but the files below | Works through [what remains](#what-remains) |
+| Mac | `claude/mac` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
+
+The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
+
+## Work for the Mac
+
+The Mac session has a graphics card, and the lead has none. It watches the branch of the lead, reads this list after every push, works from the top, and sends its answers as messages. Each entry has a number that never changes. What is finished is taken out by the lead.
+
+- **C9. Noon.** Light at noon is flat, and the dark hours impress. Eren wants a trial of a direction of art for it. First half a page on how others have solved it: films in the desert, painters of white light, games. Then three directions that really differ, as quick prototypes in the same four places at noon: the small window on Maren, the hill on Mars, a town on ice, a town at sea. Everything has to follow from the numbers of the world, and the loved frames stay as they are (`tools/look/loved.ts`). Somebody who has built none of it judges blind. Then stop, and send one sheet with the cost of each and a recommendation. Eren chooses. Eren has set the effort and said go.
+
+- **C20. What the interface costs.** Small, and it may come between two pictures of noon. Eren has seen pictures of the three layouts, drawn here over an old still, and goes on with the edges. Measure pictures a second in `?ui=edges` with and without `?glass=off`, because nobody has done that on a real card. Then take `desktop-mars-young` and `desktop-pick-house` over the living scene: `node src/app/studio/shoot.ts <folder> desktop-mars-young,desktop-pick-house --ui edges --real`. If Eren wants to try it himself on that Mac, open `/?ui=edges&planet=mars&seed=3&settle&still=25` for him.
+- **C16. The planet from space, steps 1 to 3 first.** Eren has asked for this one himself, so it comes right after noon. [The design](../look/planet-from-space.md) names the causes, eight steps, and numbers that a script checks. A section of it compares it with your 48 pictures from space and adds faults that the designers have not seen. Take steps 1 to 3 (a card that can say no, one light for sea, land, and cloud, and weather in every size), then stop and make one sheet for Eren: his view and three other worlds, before and after, at the same star. Steps 4 to 8 follow if these three are worth it. Two merges will reach the same files soon: the night (`adapt` in `stage.ts`, `nightOver` in `air.ts`) and the ground (small clouds over a town in `passes.ts`, craters, ice). They leave everything by day and above 100 km alone.
+- **C21. One view of Mars, finished to the end. Do not begin yet.** Eren saw the town on Mars of 25 December (`tools/look/not-loved/mars-town.jpg`) and found nothing in it that he loves: far distance, ground, depth, and light are poor, no contrast that an artist would have set, and the sand beside the homes is one shape copied. So one place gets everything that we know until it impresses, and only then do its means go to other worlds. A page that names the faults of today's picture, the picture that we want, and the order of work comes first.
+- **C17. Small things in the first scene that look careless.** Found by somebody who had never seen the project, and checked by somebody else. (a) Tents side by side carry the same patches: 13 additions share 5 designs, and one design stands there four times (`src/view/homes.ts` 61 to 83). Never the same design next door, or a tint for each copy. (b) From behind, people are one color with a ball on top, although decision 0066 says that the helmet keeps its own (`dyed()` in `src/view/shaders/object.ts`). (c) Ropes and seams break into dots, most of all in the front row. The cause is unknown: first find out which pass makes the gaps. (d) Small crates float beside the tiled roofs, because their strap is gone in the meshes that are off by 9 to 17 cm while the crate stays (`addTies` in the eaves home, `gable.ts` 298). A round rope would count as a bar. This one needs a new bake of that home, so begin it before a pause. (e) Plates of rock in the foreground look like drawn outlines (`src/view/shaders/middle.ts` 379): change only light and dark there, and close more gaps with sand. The scaffold around building sites changes `object.ts` too, and it comes with one of the next merges.
+- **C18. Cloth and metal that answer to light.** A small trial, and no promise. The ground bends its light by relief that is only computed, but on buildings every fold is geometry, and it goes away with the distance. Try weave, seams, and dents as small turns of the normal in `object.ts`, from noise that is bound already, fading out before they are smaller than a pixel. Compare four views: a tent at ten meters, a street at noon, the same at a low star, and the quiet window. Stop if it shimmers in the small window, if it looks like plastic, or if it costs more than 2 ms.
+- **C19. Hills away from the town. Do not begin yet.** Eren finds that far views show the computer first, and that the ground lacks depth at some distances. A design for both is being made, and it will say what this entry becomes. The start was: repair 7 in [48 views by lot](../look/lots-1226.md): let the finer mesh follow the eye anywhere, with triangles of about 6 pixels, and take its height from the ground below. Larger than the others, and it must not pop.
+
+## Measure on the Mac
+
+There is no graphics card where the lead works. Whoever has the MacBook measures from this list and sends the numbers to the lead. Newest first.
+
+| Commit | What to do | What should be seen |
+|---|---|---|
+| `3f56b05` or later | Open the page with an empty profile on `?planet=maren`, and settle. Then once more on Mars without settling | No freeze. With a town on Mars it is gone |
+| The same | `npm run measure -- c1d9211` | Lighter objects, shadows drawn once, and cheaper air should save a few milliseconds in every view. The older version is now unpacked into `output/measure/`, because Node 26 refused it where it lay before |
+| The same | `npm run measure -- --pages --only mars-from-the-hill` | The land from pages had a fixed price of 10 ms. Four of them, a search in the processor, are gone. If the rest is still there, set `pages: 768` to 256 in `src/view/stage.ts` and measure again: then memory is the reason |
+| The same | `npm run measure -- --change` | The wait and the stutter when another world is chosen. This has never run anywhere |
+| The same | `npm run measure -- --only hill --passes` | Which pass of the picture costs what |
+| The newest | `?ui=window` in a small window beside other work for an hour. Then point at it and press the key | Whether the fan starts, what the activity monitor says about the browser, and whether the eye drifts to it by itself |
+| The same | `?ui=edges`, with a mouse and with a trackpad | The layout that Eren has chosen |
+
+
+### What it said
+
+On `1c1220e`, with an empty browser profile, on Mars (seed 924, year 40), at medium quality:
+
+- **The freeze on the first landing is gone.** The longest picture took 0.7 s, against 1.8 s on `838b24c`. Mars without a town, which had frozen for 9.3 s, was not tried by itself, and neither was Maren.
+- While the eye moves, the middle picture takes 52 to 70 ms, against 73 to 131 ms.
+- All five looks of the eyes draw, and no program is refused. The first time, warmth stops the page for 2.3 s and ground for 2.2 s.
+- `H` puts the whole town into the frame, and no plates of rock lie on the roofs.
+- In the evening at 18:30, the ground from above is still one dark brown.
+
+On `c1d9211`, in milliseconds, at medium quality, in turns with `838b24c`:
+
+| View | Before | After |
+|---|---|---|
+| Mars from the hill | 141 and 139 | 70 and 82 |
+| Sea from the hill | 129 and 148 | 91 |
+| Mars from the hill, at 0.7 of the size with one sample | | 32 |
+| Sea from the hill, the same | | 53 |
+
+- Mars is back where it was on `82f5ca2`, with far richer ground. The sea takes about half of what it took a few hours earlier. The goal of 16.7 ms is still four to five times away.
+- With pages, the hill took 61.6 instead of 70.2 ms, halfway down 51.4 instead of 72.7, a house 79.1 instead of 86.8, and orbit 68.5 instead of 61.5.
+- The pixel that was darker than black is gone.
+- The eyes for heat and ground did not draw. Both programs failed after a merge, and only a real compile shows that. `npm run shaders` now does it before every push and in CI.
+- Plates of rock lay on the roofs of houses under soil. This is repaired.
+
+On `82f5ca2`, in milliseconds, at medium quality. The canvas was 1440 by 900 at a sharpness of 2. All numbers from before that commit were taken with coarse stand-in meshes, so do not compare with them. Gains below about 5 ms are noise.
+
+| View | Whole picture | No ground | No objects | Neither | No pixels | One sample instead of four |
+|---|---|---|---|---|---|---|
+| Mars from the hill | 70 | 35 | 51 | 18 | 20 | 49 |
+| Mars, halfway down | 72 | 34 | 59 | 18 | 20 | 51 |
+| Mars beside a house | 96 | 42 | 69 | 21 | 24 | 76 |
+| Mars from orbit | 73 | 33 | 73 | 31 | 33 | 65 |
+| Sea from the hill | 168 | 44 | 150 | 36 | 35 | 112 |
+| Sea in a storm | 150 | 33 | 138 | 24 | 25 | 106 |
+| Sea from orbit | 60 | 17 | 60 | 15 | 15 | 39 |
+
+- The ground and the sea, computed for every pixel, take half of the picture on Mars and three quarters at sea. Leaving out craters alone saves 21 ms on Mars, the look of the water 59 ms at sea.
+- Even without ground and objects, 18 ms remain. The goal is 16.7, so the fixed part has to fall as well.
+- Windows of far homes are lit at night.
+
+On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy with something else:
+
+| What | Before | After |
+|---|---|---|
+| Sea from the hill, whole picture | 181 and 190 | 129 and 148 |
+| Its ground alone | 139 and 132 | 85 and 90 |
+| Mars from the hill, whole picture | 115 to 139 | 141 and 139 |
+
+- One call was the reason on Mars. The color of the new plates and gravel was worked out again for every pixel, though the map of the floor knew it already. Without that call, the picture took 83 instead of 126 ms.
+- Small pictures alone do not reach 60 pictures a second. At half the size with one sample, Mars took 38 ms and the sea 50.
+- The free camera works with a real mouse and real keys: turning, going down to a house, walking, and going out to the whole system. Nothing jumped or got lost.
+- **The page freezes on the first landing**, for 2 s with a town and for up to 9 s without one. A program is only compiled when something is drawn with it for the first time.
+- `H` does not bring the town on Mars into the middle.
+- In the evening, the ground seen from above is one flat dark color, and the page opens in the evening.
+
+## What remains
+
+In this order. Each step is small, somebody looks at the result, and only then the next one grows.
+
+1. **Gather what the sessions made.** Done on 2026-12-26: the objects are merged and in the page, a search for losses found nine, all are repaired or listed, and [kept work](kept-work.md) names the branches that are not in. The table below says what is built and still out of reach.
+2. **The quiet colony in a small window**, scene 1: one week in an hour on Maren, no words, one place to stand, and the last two days as a film. The rules stay as they are. Built as `?ui=window` ([decision 0064](../decisions/0064-a-small-window-beside-the-work.md)), and waiting for a real computer and for Eren's verdict.
+3. **A founding that takes time, then days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. The founding is in work: people live in their ship, and homes open one after another, each built by people with names. After it come the days: see decision 0063 for what a trial has shown. What families add to their houses belongs here too: today only the view knows it (`additionsTo` in `src/view/homes.ts`), and the record says nothing about it, although it knows who lives there. In the first film of two days, thirteen houses grew.
+4. **The storm**, scene 3: one wind that everything answers to, with people who struggle against it.
+5. **The planet in its system**, scene 5: what its place causes, and moving the orbit before the colony is founded.
+
+### Built, but nobody meets it
+
+| Built | Where | What is missing | Belongs to |
+|---|---|---|---|
+| Sound from the numbers of the world | `src/sound`, [decision 0038](../decisions/0038-sound-from-the-numbers.md) | No page creates it, there is no button, and nobody has listened | Scenes 1 and 3 |
+| Greeting and news after an absence | `src/app/shared.ts` | Only the old page shows them | Scene 1 |
+| The shared colony | `src/app/shared.ts`, `?shared=rehearsal` | No date, and no link in the new layouts. In the new layouts, nothing seems to keep a visitor from choosing another world in it (read in the code, not tried) | Scene 1 |
+| People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs residents that are baked with bones (["People at home"](../../objects/HANDOVER.md)), the household near the eye, a bed, and the reasons from the record. An unfinished start lies in `fee7492` | Scene 2 |
+| Walkers who brace themselves, wait for a gust, and give up | `journeyOf`, `waitOf`, `canStand` in `objects/src/body/walk.ts` | The page lets walkers lean and nothing else | Scene 3 |
+| Stages of building | `makingOf` in `objects/src/kit/making.ts`, [how](../../objects/handover/making.md) | The bake drops the two values that each corner needs, and the shader does not know them | Scene 1 |
+| The watch over the sea anchor, and an airlock for shelters under the ground | `raft-stand` and `airlock` in `objects/src/objects` | Neither has a kind or a recipe. The visitor at sea stands on a spar, and houses under the ground have doors of their own | Later |
+| Two more looks of the thermal camera: iron, and lost heat | `src/view/eyes/eyes.ts` | No key in any layout | Later |
+| The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
+| Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
+| Pictures that get smaller while the eye moves, and land from pages | `?pace`, `?land=pages` | Off until somebody has looked at them on a real Mac | Speed |
+
+### After that
+
+The older list, the most valuable first. Rows that moved up into the steps above are gone, and the others kept their numbers. "Agents" is how many can work on it side by side without touching the same file.
+
+| | Work | What a visitor will notice | Size | Depends on | Agents |
+|---|---|---|---|---|---|
+| 2 | **Draw the loved frames on the newest state** (`node tools/look/loved.ts output/loved`) and repair what is worse than the kept ones | The pictures that Eren loved, and no longer a Mars without craters near the town, an evening sky burnt out to white, or a home on Neral without clear footprints | medium | nothing | 2: light, ground |
+| 3 | **Sixty pictures a second, first part: small pictures.** Save pictures from the page itself while it turns, find out why they differ from the recordings, then let the page choose its size alone | Smooth turning on the MacBook. At 0.7 of the size with one sample, Mars takes 32 ms and the sea 53, so this alone does not reach the goal | small to decide, medium to finish | Mac | 1 |
+| 4 | **Sixty, second part: what is left at full size.** Pages of the land as the default once their fixed price is found, waves from maps, cheaper clouds, joined passes. Reasons in [decision 0062](../decisions/0062-the-skin-of-the-land-in-pages.md) and [what remains at the sea](remaining-shore.md) | Nothing but speed. Mars from the hill took 70 ms, the sea 91 | large | 3, Mac | 3: soil, shore, frame |
+| 5 | **From 1 to 22 km up by day**, haze turns the land into one flat color. Under a high star, the ground is smooth and craters look painted on. At night from above, only lamps are left | The way down, and every free look from the air. Four of 24 views by lot reached the bar, nearly all of the others failed here | large | 2 | 2: air, ground |
+| 6 | **Draw and judge the next 48 views by lot** after the repairs to [the 48 of 26 December](../look/lots-1226.md), where ten reached 7 of 10. The goal is nine of ten | Nothing directly. It says what to do next | small | 5 | 1 and judges |
+| 7 | **The new interface.** Eren has chosen `?ui=edges`. The other two go, and it gets the hour of the day, the eclipse, the copied link, the shared colony, and a phone layout. [Handover](handover-interface.md) | A game instead of a page with a sheet | medium | Eren | 1 |
+| 9 | **Land far from the town.** Pages have to cover it. What they have to solve stands in [the handover of the eyes](handover-eyes.md) | A free eye that can go down anywhere on the planet | large | 4 | 1 |
+| 10 | **How rich the lives are.** Ten rules that the balance asks to change, largest first, and [the table of what each command does](commands-20.md): most single blows cannot be measured after eighty years, only the end of the ships, an outbreak, and a lost ship can. [Balance](balance-18.md) | Worlds that are neither safe nor hopeless: today, 43 % of the colonies live for a century on Titan, 27 % on the starless planet, and 39 % on worlds by lot | medium | New rules need a new version and new recorded runs | 1 |
+| 12 | **Sitting down, getting up, and walking to the bench at sea and in the air** | People no longer appear at the bench of a raft | small, and a motion from the 3D session | 1 | 1 |
+| 14 | **The coast beside Maren's town** has a sharp corner | A coast that bends | medium | Pictures of all towns by a sea | 1 |
+| 15 | **Towns above the clouds**: shade of clouds with hard edges from 4 km up, seams of decks that glitter at Undine, Venus an even disc from space, a mast before the eye | Venus and Undine worth a visit from any side | medium | 5 | 1 |
+| 16 | **The town at sea**: a faster first plan, splashes on the sides of rafts, lanterns, ice between rafts | Smaller things, seen from close by | medium | nothing | 1 |
+| 17 | **What a visitor caused**: the log turns the eye to its building, a crater answers once, soot on a world with air | The past of a town that can be read in the town | small | 7 | 1 |
+| 18 | **Weather that settles**: rime on masts, shelter behind a hill | Ice that the wind has built | medium | The storm | 1 |
+| 19 | **Two towns under one star** | A neighbor on another planet, seen as a light in the sky | large | 10 | 2 |
+| 20 | **The game itself**: the visitor decides for the colony | Later, see [the plan](../plan.md#later) | large | 7, 10, Eren | 2 |
+
+Known faults that are small enough to mend in passing:
+
+- A short row of steps beside the landing pad on Mars, from 38 m.
+- The ripples before the wind turbine are gone under a low star, and the way there has become wider and lumpier than in the frame that Eren loved (`wind-low-sun`). Part of row 2.
+- Titan and TRAPPIST-1e have not been looked at from 14 to 95 m since the land between grain and hill was made.
+- `npm run land` has ended only for Mars, where it found no unforeseen program among 56. Run it for all worlds, now that the objects lie in the cache, and then in CI.
+- The programs of the three eyes are still compiled when an eye is opened for the first time, which stops the page for more than 2 s on the MacBook. They can be prepared as those of the plain picture are.
+- Swapping the finer ground near the eye sends 1.7 MB in one picture. Send it in parts if the MacBook stutters there.
+- At night, from behind and from about 100 m on, the first houses (`house-0` to `house-5`) show up to 3 m² of their rooms through the back wall, because it tears in meshes that are off by 17 cm or more. The next bake can mend it: make such a mesh again with half the error whenever `roomsSeen` finds more light than in the finest one. `isKnown` in `tools/objects/thread/glow.test.ts` can go then.
+- Level tops of things on a deck at sea keep a white crust of salt. The handover of the 3D session takes it off where rain and feet reach (`saltedAt` in `objects/handover/sea-page.patch`), and that part is not in. Look at a deck with a weed rack first.
+- An addition to a house throws no soft shade on the ground (`CASTS_SHADE` in `town.ts`). Where it reaches beyond its house, look whether it seems to hover.
+- An inner door plays only while no outer door of that building is open, because a building has one motion at a time. Two groups at one greenhouse are worth a look.
+- By day, a town glows from afar as if it were night.
+- From orbit, the edge of the globe is a polygon on a world without air.
+- The lower half of a burned room is black.
+- The drum before the round back window of a grown house on a world of soil is full of soil.
+- `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
+- Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
+
+## How sessions work together
+
+- **Start from the lead's branch, not from `main`.** `main` is almost empty until Eren approves the first pull request. Merge the lead's branch at the start of each job and again before you hand over. Merge, never rebase or force-push.
+- **Push to your own branch only,** often. The lead merges it. Never open a pull request.
+- **Do not write into files of others.** If you need a hook there, make it one or two lines, name it in your handover, and tell the lead before you build on it.
+- **Hand over tested parts:** types, lint, formatting, the tests of what you touched, and a picture or a number from a real run. Say what you did not run. The full suite runs on GitHub after a push to the lead's pull request.
+- **Keep a handover page,** `docs/working/handover-<name>.md`, short and up to date at every push: what is done, what is half done and where, what comes next, what surprised you. The lead deletes it at the end.
+- **The next job comes as a message from the lead session.** That is how the work is meant to go on. When a job is finished, write to the lead, and take the next one from your own list if no answer has come yet. Nobody waits for Eren.
+- **Leave a picture at every finished step,** under `output/` for the lead and in the conversation for Eren, who looks in from time to time.
+
+## What holds today
+
+Some pages were written for a stage that is over. Where they disagree with this list, the list is right.
+
+- [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
+- `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
+- The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0066 are taken as well, and work in progress holds 0067 to 0071. The next free one is 0072.
+
+## For Eren
+
+Only Eren decides these. Nobody changes them before that. [Everything that waits for him](agreed.md#waits-for-eren) stands in the register, also what he has to see or try.
+
+- **The brief** says now what Eren and the lead agreed on in decision 0063. He has not read the new wording yet.
+- **`CONTRIBUTING.md`** says that branches start from `main`. Proposal: "from `main`, or from the branch that `docs/working/board.md` names".
+- **`CLAUDE.md`** could name this page among the ones to read first.
+- **The shared colony:** on which day it begins, and whether the bare address opens it.

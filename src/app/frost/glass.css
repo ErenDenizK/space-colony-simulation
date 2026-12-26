@@ -1,0 +1,163 @@
+/*
+ * One material for everything that can be touched: a small piece of frosted glass. It lets through
+ * what lies behind it as color and shape, never as detail, and takes away just enough light that
+ * white words can be read on it over snow, over dust, and at night. It is the same on every planet.
+ */
+
+.with-glass {
+  /*
+   * Light behind the glass: how much comes through, and how much the glass itself gives back. With
+   * these values, quiet words keep a contrast of 4.5 to 1 over the brightest sky that was measured.
+   */
+  --through: 0.48;
+  --frost: 11px;
+  --body: rgb(18 21 28 / 0.2);
+  --sheen: rgb(255 255 255 / 0.055);
+  --edge-light: rgb(255 255 255 / 0.2);
+  --edge-dim: rgb(255 255 255 / 0.07);
+
+  --text: #fff;
+  --quiet: rgb(255 255 255 / 0.86);
+  --faint: rgb(255 255 255 / 0.56);
+  /** The one color. It belongs to the thing that is chosen and to the tool in the hand. */
+  --lit: #ffd9a3;
+
+  --margin: 20px;
+  --radius: 16px;
+  color-scheme: dark;
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.42;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* These only take away what the browser adds. They weigh nothing, so any class of a face wins. */
+:where(.with-glass) * {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.with-glass [hidden] {
+  display: none !important;
+}
+
+.with-glass body {
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+}
+
+.with-glass #view,
+.with-glass .still {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.with-glass #view.answers {
+  cursor: pointer;
+}
+
+.with-glass .still {
+  opacity: 0;
+  pointer-events: none;
+}
+
+:where(.with-glass button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.with-glass :focus-visible {
+  outline: 1.5px solid var(--lit);
+  outline-offset: 2px;
+}
+
+.glass {
+  position: relative;
+  border-radius: var(--radius);
+  background: linear-gradient(var(--sheen), transparent 60%), var(--body);
+  -webkit-backdrop-filter: blur(var(--frost)) brightness(var(--through)) saturate(1.6);
+  backdrop-filter: blur(var(--frost)) brightness(var(--through)) saturate(1.6);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.16);
+}
+
+/* The cut edge of the glass: it catches light on top, and hardly any below. */
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(var(--edge-light), var(--edge-dim) 45%, var(--edge-dim));
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.pane {
+  position: fixed;
+  left: 0;
+  top: 0;
+  /* Unlike `hidden`, this cannot be scrolled by a key that gets the keyboard beyond the edge. */
+  overflow: clip;
+  /* What changes in one piece of glass is laid out there alone, and not in the whole page. */
+  contain: layout paint style;
+  will-change: transform;
+}
+
+/* A closed pane costs nothing: no blur, and no layer of its own. */
+.pane.away {
+  visibility: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  will-change: auto;
+}
+
+.pane:not(.open) {
+  pointer-events: none;
+}
+
+.pane-content {
+  position: absolute;
+  width: max-content;
+}
+
+/* Whoever asks the system for less glass gets none. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(24 27 34 / 0.94);
+  }
+}
+
+/* For measuring what the glass costs: `?glass=off` draws the same pieces without looking through. */
+.without-glass .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(24 27 34 / 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /*
+   * Not even a short time for transitions: it would count for every value that a script writes, so
+   * glass and words would always lag one step behind their place.
+   */
+  .with-glass * {
+    transition: none !important;
+    animation-duration: 0.01s !important;
+  }
+}
