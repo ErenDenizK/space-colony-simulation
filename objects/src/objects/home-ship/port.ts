@@ -90,13 +90,15 @@ export interface PortDress {
   paint?: Color;
   /** The lid that kept the pane safe on the way, raised by this many radians from closed. */
   lid?: number;
+  /** Whether a plate behind the cloth keeps the light of a lined room in, also from afar. */
+  isBacked?: boolean;
   detail?: number;
 }
 
 /** The sleeve with its deep reveal, the pane, and the curtain that people sewed behind it. */
 export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
   const { width, height, space, deep } = port;
-  const { room, veil, curtain, paint = PALETTE.shellDark, lid, detail = 1 } = dress;
+  const { room, veil, curtain, paint = PALETTE.shellDark, lid, isBacked, detail = 1 } = dress;
   const shape = {
     width,
     height,
@@ -115,8 +117,13 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
         [FRAME - 0.035, 0],
         [FRAME - 0.006, -0.012],
         [FRAME, -0.045],
-        [FRAME, -deep],
-      ],
+        ...(isBacked
+          ? [
+              [FRAME, 0.1 - deep],
+              [FRAME + 0.18, 0.1 - deep],
+            ]
+          : [[FRAME, -deep]]),
+      ] as [number, number][],
       space,
       { orient: false },
     ),
@@ -144,7 +151,7 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
       [
         [-0.02, -0.205],
         [0.0, -0.215],
-        [0.05, -0.16 - deep],
+        [0.01, -0.24 - deep],
       ],
       space,
       { orient: false },

@@ -8,6 +8,7 @@ Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#
 - **A small renderer without a browser changed how often one looks.** Ten helpers shared one browser, and a picture could wait for a quarter of an hour. Triangles drawn by the processor, with a sun and its shadow, took a minute and showed nearly every fault.
 - **A wall was gone for two hours and nobody missed it.** A careless edit had removed the wall around the doors. The hold was open, lit, and full, so every picture of it looked good. Compare with an earlier picture, not only with what you hope to see.
 - **Lines through things are easy to find by machine.** A script asked for every rod whether its middle line crosses a triangle of another part. It found a leg that went through the mast, crates in crates, and braces through a window. Eyes had found none of them.
+- **Close lining is a lamp from afar.** `glow.test.ts` found that coarse meshes of the ship let the light of its rooms out around the door and the windows. Cloth that ends inside a frame instead of at its edge, and a room that is clearly smaller than its crate, mended it.
 - **A thing with more windows than lamps wants to be several things.** Pieces that stand on each other gave each cabin a lamp of its own, and made the load and the years cheap as well.
 
 ## 2026-12-26: Every side, every stage, every door

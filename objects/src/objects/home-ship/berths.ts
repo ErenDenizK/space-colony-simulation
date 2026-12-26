@@ -204,6 +204,7 @@ export function addBerths(
     addPort(parts, veils, port, {
       room: common!.room,
       veil: common!.veil,
+      isBacked: true,
       ...(lid !== undefined && { lid }),
     });
     if (i === 0) addMullions(parts, port);

@@ -55,6 +55,7 @@ export function addCommon(parts: PartBin, veils: Veils, plan: CommonPlan): Commo
     addPort(parts, veils, port, {
       room,
       veil,
+      isBacked: true,
       detail: i === 0 ? 1.6 : 1,
       ...(lid !== undefined && { lid }),
     });
@@ -220,7 +221,7 @@ export function furnish(
   }
   const lamp = (angle: number): Vector3 => put(angle, reach * 0.9, height - 0.8);
   // Two stand at the large window, and the others sit at the tables and look out.
-  const near = shape.radius(floor + 1) - WALL_METERS - 0.55;
+  const near = shape.radius(floor + 1) - WALL_METERS - 0.75;
   const spots = [-0.6, 0.6].map((x) => ({
     at: put(sill + x / near, near, 0),
     heading: sill,

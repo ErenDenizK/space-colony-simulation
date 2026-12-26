@@ -77,6 +77,9 @@ const BLANKETS = [
   blend(PALETTE.ink, PALETTE.linen, 0.4),
 ] as const;
 
+/** Where that cloth hangs between the well and the wall: far enough in not to shine through it. */
+const LINED = 0.94;
+
 /** The cloth that lines the outer wall of a room for everybody, but for what stands in it. */
 export function addLining(
   parts: PartBin,
@@ -86,7 +89,7 @@ export function addLining(
 ): void {
   const at = placeIn(slice);
   const rows = [1, 0.5, 0].map((v) =>
-    Array.from({ length: 29 }, (_, i) => at(i / 28, 1, v * slice.height)),
+    Array.from({ length: 29 }, (_, i) => at(i / 28, LINED, v * slice.height)),
   );
   new TrimmingBin(parts, solids).add(slice.room, gridSurface(rows), color);
 }
