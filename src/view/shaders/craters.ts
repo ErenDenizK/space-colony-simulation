@@ -150,9 +150,10 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
   float reach = 1e5; // meters to the rim that hides the star
   float blur = 0.0;
   float edge = 0.6 * near * (0.3 + abs(rise));
-  float finer = ${number(2 / FINER)};
+  // Begins with a whole number, or a rounded one would give a layer other cells than craters.ts has.
+  float finer = 2.0;
   for (int layer = 0; layer < ${LAYERS}; layer++) {
-    finer *= ${number(FINER)};
+    if (layer > 0) finer *= ${number(FINER)};
     float cells = floor(finer + 0.5); // along a side of the cube
     float most = uRadius * ${number(LARGEST)} / cells;
     if (most < foot * 1.2 || most < uCraters.z * 0.8) break;

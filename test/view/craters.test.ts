@@ -279,8 +279,13 @@ describe('the ground and its shader', () => {
   });
 
   it('count the same cells', () => {
-    const list = /const float SIDES\[\d+\] = float\[\d+\]\(([^)]*)\)/.exec(CRATERS)![1]!;
-    expect(list.split(',').map(Number)).toEqual([...SIDES]);
+    // The shader works them out layer by layer, because a list would cost a card its registers.
+    const [, first] = /float finer = ([\d.]+);/.exec(CRATERS)!;
+    const [, times] = /if \(layer > 0\) finer \*= ([\d.]+);/.exec(CRATERS)!;
+    const cells = SIDES.map((_, layer) =>
+      Math.floor(Math.fround(Number(first) * Number(times) ** layer) + 0.5),
+    );
+    expect(cells).toEqual([...SIDES]);
     // The most by which the outline stands out is what the reach of a cell counts with.
     let most = 0;
     for (let i = 0; i < 360; i += 1)

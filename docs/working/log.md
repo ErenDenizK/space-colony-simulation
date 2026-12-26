@@ -4,6 +4,14 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: The last merge of the night
+
+- **A red test was called a stale pattern, and it had found a real fault.** The list of cells for craters had moved from a table into a sum, and a test failed because it searched for the table. Three sessions saw it and called it the test's fault. Once the test read the sum, it showed that `2 / 1.5` had been written with four digits: the third layer had 4 cells in the shader and 5 in the ground, so the card drew craters where the ground had none. Repair a failing test before you judge it.
+- **A tool that compiles every program paid for itself in one hour.** On the MacBook, two eyes had been black after a merge without a conflict. The same tool, run at the next merge, named the next fault of that kind in 18 seconds.
+- **Messages from other sessions waited for hours.** They arrive only when somebody asks for them. 43 had gathered, among them two that would have saved an hour of work. Whoever leads asks once in every round.
+- **Baking everything again takes two hours, and nobody had planned them.** A change to a shared file of the objects makes all of them anew. Gather such changes, and do one bake while nothing else runs.
+- **Memory was the limit, not the processor.** With a dozen browsers open, the machine ended some of them without a word, and the error only said that a page had crashed. One browser for each agent, and fewer agents that draw, would have been faster.
+
 ## 2026-12-26: Sound that nobody could hear
 
 - **A guard against loud moments made everything louder.** The compressor of the browser adds gain by itself, about 5 dB with our settings, and two scenes clipped behind it. Rendering scenes to files and measuring them showed it at once. Code that can only be judged by ear needs a tool that writes numbers first.
