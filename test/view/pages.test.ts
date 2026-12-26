@@ -9,8 +9,7 @@ import {
   widthOf,
   type Sight,
 } from '../../src/view/pages.ts';
-import { cornersOnMap, withoutFarSide } from '../../src/view/ground-pages.ts';
-import { GROUND_PATCHES } from '../../src/view/terrain-mesh.ts';
+import { cornersOnMap, piecesOf } from '../../src/view/ground-pages.ts';
 import { buildWorld } from '../../src/view/world.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { PAGE_LEVELS, TABLE_SIDE } from '../../src/view/shaders/pages.ts';
@@ -147,11 +146,12 @@ describe('the ground on the map of the pages', () => {
       64,
     );
     const corners = cornersOnMap(mesh, frame.distance);
+    const pieces = piecesOf(mesh, corners, look.radius);
     const covers = (x: number, z: number): number => {
       let found = 0;
-      for (const patch of mesh.patches.slice(0, GROUND_PATCHES)) {
-        const end = patch.start + withoutFarSide(mesh, patch, corners, look.radius);
-        for (let i = patch.start; i < end; i += 3) {
+      for (const { start, count, low, high } of pieces) {
+        if (x < low[0] || x > high[0] || z < low[1] || z > high[1]) continue;
+        for (let i = start; i < start + count; i += 3) {
           const [a, b, c] = [0, 1, 2].map((k) => mesh.indices[i + k]! * 2) as Triangle;
           const side = (from: number, to: number): number =>
             (corners[to]! - corners[from]!) * (z - corners[from + 1]!) -

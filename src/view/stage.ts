@@ -1259,20 +1259,12 @@ export class Stage {
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
     if (!this.pages || !isKeepable(world)) return;
-    // Whole patches, because a page may reach from the land into the water beside it.
     const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
-    const patches = world.mesh.patches.slice(0, GROUND_PATCHES).map(({ start, count }) => {
-      const whole = new BufferGeometry();
-      whole.attributes = attributes;
-      whole.setIndex(index);
-      whole.setDrawRange(start, count);
-      return whole;
-    });
-    this.pages.setGround(
-      world.mesh,
-      { radius: world.look.radius, distance: world.frame.distance },
-      patches,
-    );
+    const geometry = new BufferGeometry();
+    geometry.attributes = attributes;
+    geometry.setIndex(index);
+    const { look, frame, mesh } = world;
+    this.pages.setGround(mesh, { radius: look.radius, distance: frame.distance }, geometry);
   }
 
   /** Lets the ground read its pages, or work everything out for each pixel. */
