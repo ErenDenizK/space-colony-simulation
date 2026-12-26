@@ -124,6 +124,7 @@ import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
+import { suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { RIDE_CELLS } from './riding.ts';
@@ -732,6 +733,7 @@ export class Stage {
       uLampShadow: value<Texture | null>(null),
       uLampBackMatrix: value(new Matrix4()),
       uPlain: value(new Vector3()),
+      uDyes: value([new Vector3(), new Vector3()]),
       uPatch: value(new Vector3()),
       uLava: value(0),
       uVents: value(0),
@@ -1140,6 +1142,10 @@ export class Stage {
     set('uCloudMap', cloudTexture(world.clouds));
     set('uCloudTurn', world.clouds?.turn ?? 0);
     set('uPlain', vector(look.ground.plain));
+    set(
+      'uDyes',
+      suitDyes(look).map((dye) => vector(dye)),
+    );
     set('uPatch', vector(look.ground.patch));
     set('uLava', look.ground.lava);
     set('uVents', world.vents.length);
@@ -1480,12 +1486,13 @@ export class Stage {
 
   /** The lamps of an object are its own, so each object needs its own materials. */
   private objectMaterials(
-    model: Pick<ObjectModel, 'hosted' | 'width' | 'height' | 'depth'> | ObjectModel,
+    model: Pick<ObjectModel, 'hosted' | 'width' | 'height' | 'depth'> | ObjectModel | SuitedModel,
   ): ModelMaterials {
     const uSize = { value: new Vector3(model.width, model.height, model.depth) };
     const uniforms = {
       ...this.shared,
       uSize,
+      uSuited: { value: 'suited' in model ? 1 : 0 },
       ...(!model.hosted && 'levels' in model && lampUniforms(model)),
     };
     const material = (

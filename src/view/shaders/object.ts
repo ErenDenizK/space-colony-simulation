@@ -165,6 +165,8 @@ uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 uniform vec3 uPlain;
+uniform float uSuited; // 1 for people in suits
+uniform vec3 uDyes[2]; // of the suits here: the usual one, and the other
 ${WEAR}
 ${MARKS}
 ${LAY}
@@ -177,6 +179,18 @@ ${DYE}
 #define SOILED
 ${SETTLED_MAP}
 #endif
+/**
+ * The cloth of a suit in its dye. Canvas is the only thing on it that is light and a little yellow.
+ * \`luck\` tells who wears it: one in four prefers the other dye, and no two are equally faded.
+ */
+vec3 dyed(vec3 paint, float luck) {
+  float yellow = paint.b / max(paint.r, 1e-3);
+  float cloth = smoothstep(0.1, 0.22, paint.r) * smoothstep(0.36, 0.46, yellow) * smoothstep(0.84, 0.74, yellow);
+  float faded = fract(luck * 7.0);
+  vec3 dye = mix(luck > 0.75 ? uDyes[1] : uDyes[0], vec3(0.6, 0.5, 0.36), 0.05 + 0.2 * faded);
+  // Folds and seams keep the shade that the design gave them.
+  return mix(paint, dye * paint.r / 0.81, cloth);
+}
 void main() {
   vec2 wear = wearOf(state.y);
 #ifdef HOSTED
@@ -273,6 +287,7 @@ void main() {
     finish = ${FINISH.room};
   }
 #endif
+  if (uSuited > 0.5 && finish == 0) vColor = dyed(vColor, state.z);
   vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),

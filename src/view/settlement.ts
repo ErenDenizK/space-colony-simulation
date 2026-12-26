@@ -56,6 +56,8 @@ export interface Placement {
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
   dark?: boolean;
   neglect?: number;
+  /** Who it is, for people outside. It chooses their suit. */
+  person?: number;
   /** It stands on the heap of soil, so what is heaped around it has that color too. */
   dug?: boolean;
   /** Colors of a person indoors, as `figureOf` packs them. */

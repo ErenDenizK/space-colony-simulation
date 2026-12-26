@@ -19,6 +19,7 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+import { siteTent, tentSizes } from './site-tent.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
@@ -27,6 +28,7 @@ import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
 import * as standIns from './stand-ins.ts';
+import type { SuitedModel } from '../suits.ts';
 
 /** Things that belong to a settlement without being simulated structures. */
 export type SceneryKind =
@@ -62,7 +64,8 @@ export type SceneryKind =
   | 'raft-edge'
   | 'breakwater'
   | 'ship-hull'
-  | 'name-plate';
+  | 'name-plate'
+  | 'site-tent';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -85,6 +88,11 @@ const designed = (...ids: string[]): CatalogEntry => ({
     shared.set(id, model);
     return model;
   },
+});
+/** People in suits. */
+const suited = (...ids: string[]): CatalogEntry => ({
+  variants: ids.length,
+  create: (variant): SuitedModel => ({ ...designedModel(ids[variant]!), suited: true }),
 });
 /** A design once it is made, called `name` and a number, and until then a plain version. */
 const designedOr = (name: string, plainly: CatalogEntry): CatalogEntry => {
@@ -135,7 +143,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
   },
   // Grown, about five, and about ten years old, as in `STATURES`.
-  walker: designed('walker', 'walker-five', 'walker-ten'),
+  walker: suited('walker', 'walker-five', 'walker-ten'),
   rover: designed('rover'),
   boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),
@@ -156,10 +164,17 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   flotsam: { variants: FLOTSAM_VARIANTS, create: flotsam },
   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
   'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
+  // One for each size that a site has asked for. `src/view/sites.ts` chooses.
+  'site-tent': {
+    get variants() {
+      return tentSizes().length;
+    },
+    create: (variant) => siteTent(tentSizes()[variant]!),
+  },
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.
-  sitter: designed('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
+  sitter: suited('sitter-0', 'sitter-1', 'sitter-2', 'sitter-3'),
   // One flies, and one hangs without wind.
   pennant: designed('pennant', 'pennant-calm'),
   // From empty to full.

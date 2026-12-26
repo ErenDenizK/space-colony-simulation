@@ -36,7 +36,7 @@ import {
   type WebGLRenderer,
   Euler,
 } from 'three';
-import { clamp } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
@@ -45,7 +45,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
-import { isBuilt } from './unfolding.ts';
+import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES } from './objects/homes.ts';
@@ -195,17 +195,44 @@ function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
 }
 
+/** Tells people in suits apart. Everybody keeps the same one, whether they walk or sit. */
+const lucks = new Map<number, number>();
+function luckOf({ person }: Placement): number {
+  if (person === undefined || person < 0) return 0.5;
+  let luck = lucks.get(person);
+  if (luck === undefined) {
+    luck = new RandomStream('suit', person).uniform();
+    lucks.set(person, luck);
+  }
+  return luck;
+}
+
 /** Where a thing stands and how it is turned, for the graphics card. */
 function placed(
   { x, y, z, heading, roll = 0, scale }: Placement,
   turn: Quaternion,
   grown = 1,
+  lean = 0,
 ): Matrix4 {
   return new Matrix4().compose(
     new Vector3(x, y, z),
-    turn.setFromEuler(new Euler(0, heading, roll, 'YXZ')),
+    turn.setFromEuler(new Euler(0, heading, roll + lean, 'YXZ')),
     new Vector3(scale, scale * grown, scale),
   );
+}
+
+/** Share of its length that a folded hall of cloth takes, and when its hoops stand. */
+export const FOLDED = { long: 0.07, standing: 0.66 };
+
+/** A hall of cloth comes as a bundle of hoops. They stand up, and people draw them out. */
+function drawnOut(p: Placement, turn: Quaternion, cover: number): Matrix4 {
+  const { long: least, standing: stands } = FOLDED;
+  const long = least + (1 - least) * smoothstep(stands, 1, cover);
+  const { width } = objectModel(p.kind, p.variant);
+  const matrix = placed(p, turn, Math.min(1, cover / stands));
+  return matrix
+    .multiply(new Matrix4().makeTranslation(((long - 1) * width) / 2, 0, 0))
+    .multiply(new Matrix4().makeScale(long, 1, 1));
 }
 
 export class Town {
@@ -529,15 +556,14 @@ export class Town {
       // The heap grows every day, so it comes with what moves.
       if (this.grown[row]! <= 0 || p.kind === 'spoil-heap') return;
       const share = clamp(this.grown[row]!, 0.02, 1);
-      // Small things come up as a whole. Buildings are built.
-      const [grown, built] = isBuilt(p.kind) ? [1, share] : [share, 1];
+      const { tall, built, lean } = standing(p.kind, share);
       // What is built onto a house leans, cracks, and fades like that house.
       const lot = p.structure ?? (p.on === undefined ? null : this.placements[p.on]!.structure);
       const random = new RandomStream('tone', lot ?? row);
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),
-        matrix: placed(p, turn, grown),
+        matrix: p.kind === 'site-tent' ? drawnOut(p, turn, share) : placed(p, turn, tall, lean),
         state: [
           row,
           this.worn[row]!,
@@ -583,7 +609,7 @@ export class Town {
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: placed(p, turn),
-      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, 0.5, p.dug ? 2 : 1],
+      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, luckOf(p), p.dug ? 2 : 1],
       scale: p.scale,
       motion: p.motion,
     }));
@@ -723,7 +749,7 @@ export class Town {
     for (const { row, window, center, heading } of this.litWindows()) {
       const { kind, variant } = this.placements[row]!;
       // The whole of a greenhouse glows, and not one lamp in it.
-      if (kind === 'greenhouse') continue;
+      if (kind === 'greenhouse' || kind === 'site-tent') continue;
       const [dx, dz] = [eye.x - center.x, eye.z - center.z];
       const isFacing = Math.sin(heading) * dx + Math.cos(heading) * dz > 0;
       const isKept = this.lamp !== null && center.distanceTo(this.lamp.center) < 0.3;
