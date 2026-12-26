@@ -768,6 +768,8 @@ export class Stage {
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
       uGrain: value(new Vector3()),
+      uBelts: value(new Vector2()),
+      uDeckShade: value(new Vector4()),
       uCraters: value(new Vector4()),
       uFilled: value(0),
       uCraterSeed: value(new Vector3()),
@@ -1151,6 +1153,7 @@ export class Stage {
       (this.shared.uTowers!.value as Vector4[])[i]!.set(east * r, up * r, south * r, rise);
     });
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
+    set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     const craters = new Craters(look);
     craters.settle(frame.up);
     this.craters = craters;
@@ -2070,6 +2073,27 @@ export class Stage {
     else this.nearMaterial = this.isCratered(x, z, wide * Math.SQRT2) ? nearTerrain : nearSmooth;
   }
 
+  /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
+  private shadeDeck({ reach }: Town, eye: EyePose): void {
+    const { shared } = this;
+    const { look } = this.world!;
+    const sine = this.starDirection.y;
+    const shade = shared.uDeckShade!.value as Vector4;
+    if (!look.cloudWorld || !look.star || reach <= 0 || sine <= 0.05) {
+      shade.w = 0;
+      return;
+    }
+    const fall = look.floatHeight / Math.max(sine, 0.2);
+    const foot = eye.position.length() / (shared.uPixelsPerRadian!.value as number);
+    const radius = Math.max(reach * 0.9, foot * 3.2 * (shared.uPixelRatio!.value as number));
+    shade.set(
+      this.starDirection.x * -fall,
+      this.starDirection.y * -fall,
+      this.starDirection.z * -fall,
+      radius * smoothstep(0.05, 0.2, sine),
+    );
+  }
+
   /** Finds out where the clouds over a town shade the ground. Things below them read it. */
   private shadeUnder(town: Town): void {
     let shade = this.shades.get(town);
@@ -2213,6 +2237,7 @@ export class Stage {
         if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
         this.findShoreStones(town, eye);
+        this.shadeDeck(town, eye);
         this.shadeUnder(town);
         step(town);
       }
