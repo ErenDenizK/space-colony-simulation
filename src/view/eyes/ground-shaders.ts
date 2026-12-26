@@ -31,8 +31,8 @@ export const DECK_TINT = [0.7, 1.02, 1.13] as const;
  * How much stronger colors are by night: the first number for gray, less by the second for pure colors. And
  * how early bright ground is held back then.
  */
-export const NIGHT_CHROMA = [2, 1.2] as const;
-export const NIGHT_SHOULDER = 1.3;
+export const NIGHT_CHROMA = [2.1, 1.8] as const;
+export const NIGHT_SHOULDER = 1.25;
 
 const COLORS = Object.entries(PALETTE)
   .map(
@@ -302,7 +302,9 @@ void main() {
       cracks = drawn * smoothstep(wide, 0.0, net(at / 15.0)) * (1.0 - share.r);
     }
     // The more ice there is, the more ground shows it. A little of it shows only in the best places.
-    float bareIce = smoothstep(0.36, 0.64, 0.12 + 0.28 * makeup.x + 0.55 * swept + shaded + hollow + mix(0.95, 0.7, smoothstep(35.0, 100.0, foot)) * broad.y + 1.05 * torn * fine.y - 0.55 * cracks);
+    // From higher up, a pixel holds both ice and dust, so the borders are less sharp.
+    float mixed = mix(0.14, 0.25, smoothstep(2.0, 8.0, foot));
+    float bareIce = smoothstep(0.5 - mixed, 0.5 + mixed, 0.12 + 0.28 * makeup.x + 0.55 * swept + shaded + hollow + mix(0.95, 0.7, smoothstep(35.0, 100.0, foot)) * broad.y + 1.05 * torn * fine.y - 0.55 * cracks);
     float ice = smoothstep(0.0, 0.25, makeup.x) * mix(0.2 * makeup.x, mix(0.72, 0.92, makeup.x), bareIce);
     // Feet and wheels bring dust, so a way through a town is no strip of ice.
     ice *= 1.0 - 0.85 * worn;
@@ -331,7 +333,7 @@ void main() {
 // Frozen air lies on them in sheets of its own. Mixed, the two would only be gray.
     float snowed = climateAt(planet).r * makeup.y;
     snowed = smoothstep(0.35, 0.65, snowed + 0.9 * broad.x + 0.5 * fine.x - 0.2) * smoothstep(0.0, 0.2, snowed);
-    vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.9 * snowed) * (0.86 + 0.6 * fine.y);
+    vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, mix(0.4 * makeup.y, 0.95, snowed)) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
     float shallow = smoothstep(-22.0, 0.0, sea);
     vec3 liquid = uLiquid.rgb * mix(vec3(0.75), vec3(2.6, 2.9, 2.3), pow(shallow, 3.0) * uLiquid.a) * (1.0 + 0.7 * broad.y);
@@ -413,12 +415,14 @@ void main() {
     share = max(share, 0.0);
     float tone = share.r + share.g + share.b;
     share /= max(tone, 1e-4);
+    // Little frost lies on soil that is tipped again and again.
+    if (vTrait.x > 0.5) share = vec3(share.r, share.g + 0.65 * share.b, 0.35 * share.b);
     // Loads differ less than in the living picture, or their streaks would look like zebra hide.
     if (vTrait.x > 0.5) share.rg = (share.r + share.g) * vec2(0.3, 0.7) + 0.3 * (share.r - 0.3) * vec2(1.0, -1.0);
     vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.7 : WINE;
     vec3 color = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y) * share.g + below * share.r + mix(RIME, AIR_ICE, makeupAt(planet).y) * share.b;
-// A little above the heap, because the shadow map knows its slopes only in steps.
-    vec3 at = vPosition + up * (vTrait.x > 0.5 ? 1.5 : 0.0);
+// High above the heap, because the shadow map knows its slopes only in steps and would stripe them.
+    vec3 at = vPosition + up * (vTrait.x > 0.5 ? 12.0 : 0.0);
     outColor = vec4(shone(color * pow(clamp(tone, 0.2, 1.7), 1.6), at, lampAt(up), n, up, open, 1.0, 1.0), 1.0);
     return;
   }
