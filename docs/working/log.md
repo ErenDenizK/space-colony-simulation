@@ -22,6 +22,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 ## 2026-12-26: The land between grain and hill
 
 - **A sketch in a minute decided the design.** Plates, ridges, and craters were drawn on an empty plain from five heights with the real shaders, before anything was wired into the page. Six rounds took one hour. One picture of the town takes four to ten minutes when the machine is shared.
+- **Silence is not success.** The script that compiles the shaders had its good lines filtered out. Under load it ran out of its time and printed nothing, which looked the same. So a ground that did not compile on any world with a sea was handed over as checked. A check now ends with a line that says it passed, and only that line counts.
 - **A dotted line is a jump.** Three times, a crack or a ledge broke up into dots. Each time, the two sides computed a different height for the same line. Both sides now use the mean of both plates.
 
 ## 2026-12-25: What stands on the ground

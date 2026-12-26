@@ -1,4 +1,4 @@
-# 0035: The land between grain and hill
+# 0061: The land between grain and hill
 
 - **Status:** proposed
 - **Date:** 2026-12-26
@@ -24,8 +24,10 @@ At a door, the ground was rich. From 95 m, it looked sprayed. Fine detail has to
 
 ## Consequences
 
-- The function reads the noise about ten times and the map of the town seven times. That is little for a map that is kept, and much for every pixel of every picture. Until the skin of the ground is kept in pages, it runs per pixel.
-- Until then, the maps of the floor also grow with the height of the eye.
+- To find all of this takes about thirty reads. Done for the color of every pixel, it cost about 47 ms per picture on a laptop, so it is done once for each map. The maps of the floor have a second half that keeps four numbers: rock, gravel, sand, and how light a place is. A pixel reads them once.
+- Beyond the maps, a pixel gets only the mean shares, from two reads of noise.
+- The image of the maps is twice as large in memory: 6 layers of 1536² texels take about 150 MB at medium quality.
+- The maps grow with the height of the eye.
 - This relief only bends the light. A ledge has no body and throws no shadow of its own.
 - Proportions come from numbers in search results and from memory. We could not open pictures from drones or orbiters while making this.
 
