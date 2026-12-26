@@ -63,10 +63,9 @@ export interface Machine extends Spot {
   radius: number;
   /** Share of it that runs, from 0 for still or dead to 1. */
   runs: number;
-  /** Turns of its rotor so far. Only for turbines. */
-  turns?: number;
-  /** Turns per second. */
+  /** Turns per second of its rotor, and where in a turn it stood when `walked` was 0. */
   speed?: number;
+  offset?: number;
 }
 
 /** A room with a window where somebody is awake. */
@@ -116,6 +115,8 @@ export interface Moment {
   playing: boolean;
   /** How far a storm has come, from 0 to 1 for a usual one, and a little more. */
   storm: number;
+  /** Seconds on the clock by which rotors turn in the picture. */
+  walked: number;
   /** Whether people are at work. */
   atWork: boolean;
   machines: readonly Machine[];

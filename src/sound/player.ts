@@ -63,6 +63,9 @@ const IDLE_SECONDS = 4;
 /** Single sounds that may ring at once. A wave counts as one. */
 const MOST_STROKES = 24;
 
+/** Makes up for the tones that each part of a wave leaves out. */
+const WAVE_LIFT = 2;
+
 interface Playing {
   source: AudioBufferSourceNode;
   filters: BiquadFilterNode[];
@@ -258,9 +261,9 @@ export class Player {
         q: 0,
         share: 1,
         from: 0,
-        up: 0.05,
-        to: 0.13,
-        down: 0.1,
+        up: 0.025,
+        to: 0.09,
+        down: 0.06,
       },
       {
         type: 'bandpass',
@@ -268,19 +271,19 @@ export class Player {
         q: 0.35,
         share: 1.1,
         from: 0,
-        up: 0.07,
-        to: 0.16,
-        down: 0.17,
+        up: 0.035,
+        to: 0.11,
+        down: 0.1,
       },
       {
         type: 'highpass',
         hertz: 2_100,
         q: 0,
-        share: 0.5,
-        from: 0.1,
-        up: 0.13,
-        to: 0.42,
-        down: 0.24,
+        share: 0.45,
+        from: 0.07,
+        up: 0.08,
+        to: 0.27,
+        down: 0.15,
       },
     ] as const;
     for (const part of parts) {
@@ -299,7 +302,7 @@ export class Player {
       const level = context.createGain();
       const start = at + part.from * long;
       level.gain.setValueAtTime(0, start);
-      level.gain.setTargetAtTime((gain * part.share) / USUAL, start, part.up * long);
+      level.gain.setTargetAtTime((gain * part.share * WAVE_LIFT) / USUAL, start, part.up * long);
       level.gain.setTargetAtTime(0, at + part.to * long * (0.9 + 0.2 * random()), part.down * long);
       source.connect(filter).connect(dull).connect(level).connect(place);
       if (part === parts[0]) this.count(source, place);

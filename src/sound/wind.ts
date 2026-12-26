@@ -109,16 +109,23 @@ export function ropeSong(
 /** Grains against a helmet or a wall in a wind that just throws many, in decibels (estimate). */
 const GRAIN_LEVEL = 34;
 
-/** Once grains fly, their landing kicks up others, so half of the wind that lifts them is enough. */
-const KEEPS_FLYING = 0.5;
+/**
+ * Share of the wind that lifts grains which is enough to keep them flying, because their landing
+ * kicks up others: 0.8 on Earth and about a tenth to a fifth on Mars (Kok 2010).
+ */
+const keepsFlying = (density: number): number =>
+  clamp(0.8 * Math.pow(density / 1.2, 0.35), 0.15, 0.8);
 
 /**
- * Level of the grains that the wind throws. `reach` compares the wind of this very moment with the
- * one that lifts them. They hit just as hard where the air is too thin to be heard itself.
+ * Level of the grains that the wind throws. `usual` compares the mean wind with the one that lifts
+ * them, and `gust` the wind of this moment with the mean. They hit just as hard where the air is too
+ * thin to be heard itself.
  */
-export function grainLevel(reach: number, snow: number): number {
-  const over = reach / KEEPS_FLYING;
-  if (over <= 1) return -Infinity;
+export function grainLevel(usual: number, gust: number, density: number, snow: number): number {
+  // Somewhere upwind, a strong gust of twice the mean has to lift the first ones.
+  const begun = smoothstep(0.2, 0.36, usual);
+  const over = (usual * gust) / keepsFlying(density);
+  if (over <= 1 || begun <= 0) return -Infinity;
   const carried = Math.min(over, 4) ** 3 * (1 - 1 / over);
-  return GRAIN_LEVEL + 10 * Math.log10(carried) - 9 * snow;
+  return GRAIN_LEVEL + 10 * Math.log10(carried * begun) - 9 * snow;
 }

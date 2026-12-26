@@ -23,6 +23,7 @@ import { VOICES } from '../sound/town.ts';
 import { dropsOf } from '../sound/water.ts';
 import { inFrame } from './aloft.ts';
 import { MAX_LAMPS } from './objects/model.ts';
+import type { Movement } from './objects/motions.ts';
 import type { Rotor } from './rotors.ts';
 import { seaScale, seaState, surfPeriod, type SeaScale, type SeaState } from './sea.ts';
 import { footprint, type Placement } from './settlement.ts';
@@ -49,7 +50,7 @@ export interface TownNow {
   /** Seconds that people have walked, and with them the rotors. */
   walked: number;
   /** How far doors stand open, by the row of their building. */
-  doors: ReadonlyMap<number, { share?: number }>;
+  doors: ReadonlyMap<number, Movement>;
   /** Whether something stands there already, and still. */
   stands: (placement: Placement) => boolean;
 }
@@ -70,6 +71,10 @@ const RECENT_DAYS = 45;
 /** Places on the shore that are heard one by one, and how far away the last of them may be. */
 const MOST_BREAKERS = 4;
 const SHORE_METERS = 700;
+/** Looks at a moment after which machines are counted again while years pass. */
+const RECOUNTS = 5;
+/** Meters that an ear moves until it hears other places of the shore. */
+const MOVED = 4;
 /** Height of a window above the floor, and how far a house reaches in front of its middle. */
 const WINDOW = { up: 2, ahead: 5 };
 
@@ -91,7 +96,15 @@ export class Hearing {
   private readonly sea: { scale: SeaScale; period: number; calm: SeaState } | null;
   private state: { storm: number; state: SeaState } | null = null;
   private shore: Spot[] | null = null;
-  private lit: { signs: SignRecord; day: number; levels: Map<number, number> } | null = null;
+  private known: {
+    signs: SignRecord;
+    day: number;
+    populated: boolean;
+    machines: readonly Machine[];
+    asked: number;
+  } | null = null;
+  /** Places on the shore that were heard last, and where the ear was then. */
+  private chosen: { x: number; z: number; spots: readonly Spot[] } | null = null;
 
   constructor(facts: PlanetFacts, world: WorldData, terrain: Terrain) {
     this.facts = facts;
@@ -120,6 +133,7 @@ export class Hearing {
       hour: town?.hour ?? null,
       playing,
       storm,
+      walked: town?.walked ?? 0,
       atWork: town !== null && town.populated && atWork(town.hour),
       machines: runs,
       rooms: town ? roomsOf(town) : [],
@@ -167,11 +181,21 @@ export class Hearing {
     return this.state.state;
   }
 
-  private machinesOf(town: TownNow): Machine[] {
-    const { state, placements, day, signs, populated, walked, stands } = town;
-    if (this.lit?.signs !== signs || this.lit.day !== day)
-      this.lit = { signs, day, levels: signs.lit(day) };
-    const { levels } = this.lit;
+  /** What stands in the town and how much of it runs. While a day stands still, so does the list. */
+  private machinesOf(town: TownNow): readonly Machine[] {
+    const { signs, day, populated } = town;
+    const known = this.known;
+    if (known?.signs === signs && known.populated === populated) {
+      // Years pass so fast that nobody hears whether a machine stops a moment later.
+      if (known.day === day || (known.asked += 1) < RECOUNTS) return known.machines;
+    }
+    const machines = this.count(town);
+    this.known = { signs, day, populated, machines, asked: 0 };
+    return machines;
+  }
+
+  private count({ state, placements, day, signs, populated, stands, ...town }: TownNow): Machine[] {
+    const levels = signs.lit(day);
     const { lifeSupport, whole } = signs.power(day);
     const rotors = new Map(town.rotors.map((rotor) => [rotor.row, rotor]));
     const machines: Machine[] = [];
@@ -180,18 +204,17 @@ export class Hearing {
       if (structure === null || !isVoice(kind) || !stands(placement)) return;
       const works = populated && statusAt(state.structures[structure]!, day) === 'working';
       const { width, depth } = footprint(kind, variant);
-      const rotor = rotors.get(row);
+      // Power stations run whatever the others lack. The rest gets what it is served.
+      const served = levels.get(row) ?? (kind === 'house' ? lifeSupport : Math.max(whole, 0.2));
+      const { speed, offset } = rotors.get(row) ?? {};
       machines.push({
         kind,
         x,
         y,
         z,
         radius: ((width + depth) / 4) * scale,
-        // Power stations run whatever the others lack. The rest gets what it is served.
-        runs: works
-          ? (levels.get(row) ?? (kind === 'house' ? lifeSupport : Math.max(whole, 0.2)))
-          : 0,
-        ...(rotor && { speed: rotor.speed, turns: rotor.offset + rotor.speed * walked }),
+        runs: works ? served : 0,
+        ...(speed !== undefined && offset !== undefined && { speed, offset }),
       });
     });
     return machines;
@@ -248,22 +271,29 @@ export class Hearing {
     return found.map((spot) => ({ ...spot, y: down ?? 0 }));
   }
 
-  /** A few places on the shore near the ear, not too close to each other, and their next waves. */
-  private breakersNear(ear: Ear, state: SeaState, seaSeconds: number): Breaker[] {
-    const { lay, sea } = this.world;
+  /** A few places on the shore near the ear, not too close to each other. */
+  private spotsNear(ear: Ear): readonly Spot[] {
+    const last = this.chosen;
+    if (last && Math.hypot(last.x - ear.x, last.z - ear.z) < MOVED) return last.spots;
     this.shore ??= this.shoreOf();
-    const away = (one: Spot): number => Math.hypot(one.x - ear.x, one.y - ear.y, one.z - ear.z);
     const near = this.shore
-      .map((spot) => ({ spot, meters: away(spot) }))
+      .map((spot) => ({ spot, meters: Math.hypot(spot.x - ear.x, spot.z - ear.z) }))
       .filter(({ meters }) => meters < SHORE_METERS)
       .sort((a, b) => a.meters - b.meters);
-    const chosen: Spot[] = [];
+    const spots: Spot[] = [];
     for (const { spot, meters } of near) {
-      if (chosen.length >= MOST_BREAKERS) break;
+      if (spots.length >= MOST_BREAKERS) break;
       const apart = Math.max(25, meters * 0.6);
-      if (chosen.every((one) => Math.hypot(one.x - spot.x, one.z - spot.z) > apart))
-        chosen.push(spot);
+      if (spots.every((one) => Math.hypot(one.x - spot.x, one.z - spot.z) > apart))
+        spots.push(spot);
     }
+    this.chosen = { x: ear.x, z: ear.z, spots };
+    return spots;
+  }
+
+  /** The next wave at each of those places. */
+  private breakersNear(ear: Ear, state: SeaState, seaSeconds: number): Breaker[] {
+    const { lay, sea } = this.world;
     const { period } = this.sea!;
     const surf = surfOf(
       { gravity: sea!.gravity, period },
@@ -272,7 +302,7 @@ export class Hearing {
       this.sea!.calm.heightMeters * this.sea!.calm.lengthMeters,
       lay!,
     );
-    return chosen.map((spot) => {
+    return this.spotsNear(ear).map((spot) => {
       const { arrival, reach } = coastAt(lay!, spot.x, spot.z)!;
       const wave = Math.ceil(seaSeconds / period - arrival);
       return {
@@ -338,7 +368,7 @@ function roomsOf({ placements, stays, lights, day, hour }: TownNow): Room[] {
 }
 
 const doorsOf = ({ placements, doors }: TownNow): (Spot & { key: number; open: number })[] =>
-  [...doors].map(([row, { share = 0 }]) => {
+  [...doors].map(([row, moved]) => {
     const { x, y, z } = placements[row]!;
-    return { key: row, open: share, x, y: y + 1, z };
+    return { key: row, open: 'share' in moved ? moved.share : 0, x, y: y + 1, z };
   });

@@ -17,8 +17,8 @@ const WITHIN_SCENE = 0.75;
 /** Below the first level nobody hears anything, and above the second one all of it (invented). */
 const FADES = [-12, 6] as const;
 /** Seconds in which an ear takes on a louder scene, and in which it opens again to a quiet one. */
-const CLOSES_SECONDS = 0.5;
-const OPENS_SECONDS = 5;
+const CLOSES_SECONDS = 4;
+const OPENS_SECONDS = 9;
 
 /** How loud a whole scene is played. */
 export function playedAt(decibels: number): number {

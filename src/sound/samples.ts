@@ -36,29 +36,30 @@ const between = (chance: () => number, from: number, to: number): number =>
 
 /**
  * Noise whose power falls with a power of the frequency: 1 for pink noise, 5/3 for the pressure of
- * air that whirls (Kolmogorov 1941). It adds up slow and quick noise, one part for each octave.
+ * air that whirls (Kolmogorov 1941). In each octave, one filter bends the spectrum down by two
+ * powers, and another one bends it back after a part of the octave, so the mean slope is right.
  */
-function slopedNoise(count: number, power: number, seed: number, lowest = 30): Float32Array {
+function slopedNoise(count: number, power: number, seed: number, lowest = 20): Float32Array {
   const noise = noiseSource(seed);
   const out = new Float32Array(count);
-  const octaves = Math.floor(Math.log2(16_000 / lowest)) + 1;
-  const keep = new Float64Array(octaves);
-  const weight = new Float64Array(octaves);
-  const held = new Float64Array(octaves);
-  for (let k = 0; k < octaves; k += 1) {
-    const hertz = lowest * 2 ** k;
-    keep[k] = Math.exp((-2 * Math.PI * hertz) / RATE);
-    weight[k] = hertz ** (-power / 2) * (1 - keep[k]!);
-  }
+  const octaves = Math.floor(Math.log2(20_000 / lowest));
+  const keepAt = (hertz: number): number => Math.exp((-2 * Math.PI * hertz) / RATE);
+  const down = Float64Array.from({ length: octaves }, (_, k) => keepAt(lowest * 2 ** k));
+  const up = Float64Array.from({ length: octaves }, (_, k) =>
+    keepAt(lowest * 2 ** (k + power / 2)),
+  );
+  const held = new Float64Array(octaves + 1);
   // The slow parts need some time until they swing as they will.
   for (let i = -RATE / 5; i < count; i += 1) {
-    const white = noise();
-    let sum = 0;
+    let value = noise();
     for (let k = 0; k < octaves; k += 1) {
-      held[k] = held[k]! * keep[k]! + white * weight[k]!;
-      sum += held[k]!;
+      const before = held[k]!;
+      held[k] = value;
+      // What this filter held is what the next one took in.
+      value = value - up[k]! * before + down[k]! * held[k + 1]!;
     }
-    if (i >= 0) out[i] = sum;
+    held[octaves] = value;
+    if (i >= 0) out[i] = value;
   }
   return withoutRumble(out, 28, RATE);
 }
@@ -279,7 +280,7 @@ const LOOPS: Record<LoopName, () => Sample> = {
         const last = Math.min(out.length, at + Math.round(between(chance, 25, 90)));
         for (let i = at; i < last; i += 1) out[i]! += share * noise() * Math.exp((at - i) / 22);
         ping(out, at, between(chance, 1_800, 5_200), 0.0016, share * 0.7);
-      }),
+      }).map((value) => Math.tanh(value * 1.6)),
     ]),
   rain: () =>
     evened([

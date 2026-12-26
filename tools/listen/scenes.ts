@@ -168,7 +168,9 @@ export function sceneOf(wish: SceneWish): Scene {
     const lit = (p: Placement): boolean =>
       p.kind !== 'house' ||
       town.lights[town.placements.indexOf(p) * (town.lights.length / town.placements.length)]! > 0;
-    const all = town.placements.filter((p) => p.kind === at && lit(p));
+    const those = town.placements.filter((p) => p.kind === at && p.structure !== null);
+    const awake = those.filter(lit);
+    const all = awake.length > 0 ? awake : those;
     const place = all[Math.min(nth, all.length - 1)];
     if (!place) throw new Error(`${wish.name}: no ${at} in the town.`);
     const side = inFrame(place.heading, 0, meters + 5);

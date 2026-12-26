@@ -102,11 +102,15 @@ const TOUCHES = [2.2, 4.5] as const;
 const ROPE_METERS = 0.012;
 const KITE_ROPE_METERS = 0.02;
 /** Kilometers of it sing at once, so its end is louder than one rope (estimate). */
-const KITE_LEVEL = 16;
+const KITE_LEVEL = 6;
 /** Hammers and doors are heard up to here, in meters. */
 const NEAR = 260;
+/** Farther away, no machine adds anything to the hum of a town. */
+const FARTHEST = 600;
 /** Seconds between two sounds of what happens while years pass. */
 const PLAYED_PAUSE = 5;
+/** What never stops on a shore, below the waves that break near the ear, in decibels (estimate). */
+const SURF_BED = 14;
 /** Strokes of the bell when people are called inside, and the seconds between them. */
 const BELL = { strokes: 6, seconds: 1.35 };
 /** Seconds for which a landing is heard. */
@@ -140,6 +144,8 @@ export class Listening {
   private readonly doors = new Map<number, number>();
   private heardEvents: ReadonlySet<number> | null = null;
   private last: number | null = null;
+  /** How far the ear is down in the air, from 0 to 1. No ear gets used to a sky without sound. */
+  private down = 1;
   private lastEvent = -Infinity;
   /** A ship that is heard coming down. */
   private landing: { since: number; at: Spot } | null = null;
@@ -155,10 +161,11 @@ export class Listening {
   hear(moment: Moment, seconds: number): Score {
     const passed = clamp(seconds - (this.last ?? seconds), 0, 1);
     this.last = seconds;
+    this.down = smoothstep(0, 0.6, moment.ear.airShare);
     const levels = {} as Record<Lasting, Heard>;
     for (const name of LASTING) levels[name] = SILENT;
     this.weather(moment, seconds, levels);
-    this.machines(moment, seconds, passed, levels);
+    this.machines(moment, passed, levels);
     this.people(moment, levels);
     this.adapting.take(
       together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)),
@@ -171,7 +178,7 @@ export class Listening {
 
   private played({ decibels, loud, pan = 0, hertz = 1000, rate = 1 }: Heard): VoiceState {
     return {
-      gain: this.adapting.gainOf(decibels, loud),
+      gain: this.down * this.adapting.gainOf(decibels, loud),
       pan: clamp(pan, -1, 1),
       hertz: clamp(hertz, 20, 18_000),
       rate,
@@ -226,11 +233,12 @@ export class Listening {
           hertz: tone * 1.4,
         };
       }
-      const reach =
-        ((world.windReach * mean) / world.windMetersPerSecond) * (gustAt(seconds, 1, storm) / 1.3);
+      // `windReach` counts gusts of twice the mean wind.
+      const usual = ((world.windReach / 2) * mean) / world.windMetersPerSecond;
       levels.grains = {
         decibels:
-          grainLevel(reach, world.snow) + 20 * Math.log10(smoothstep(20, 3, ear.height) + 1e-6),
+          grainLevel(usual, gustAt(seconds, 1, storm), density, world.snow) +
+          20 * Math.log10(smoothstep(20, 3, ear.height) + 1e-6),
         hertz: lerp(9_000, 2_600, world.snow),
         pan: 0.2,
       };
@@ -242,7 +250,7 @@ export class Listening {
         levels.rain = { decibels, rate: pitch, hertz: clamp(9_000 * pitch, 300, 12_000) };
       }
     }
-    const surf = breakers.map((breaker) => this.surfLevel(moment, breaker) - 9);
+    const surf = breakers.map((breaker) => this.surfLevel(moment, breaker) - SURF_BED);
     const foam = swell ? foamLevel(air, swell.whitecaps) - this.above(ear) : -Infinity;
     const [first] = breakers;
     levels.surf = {
@@ -321,24 +329,22 @@ export class Listening {
   }
 
   /** Fans, pumps, and works, each as one choir, and the blades of turbines. */
-  private machines(
-    moment: Moment,
-    seconds: number,
-    passed: number,
-    levels: Record<Lasting, Heard>,
-  ): void {
+  private machines(moment: Moment, passed: number, levels: Record<Lasting, Heard>): void {
     const { world, ear, machines } = moment;
     const { air } = world;
     const weaker = weakerBy(air, 'wall');
     const touch = this.touch(moment);
     const deck = world.footing !== 'ground';
+    const lost = weaker + this.airWay(moment, 1, 220);
+    const eaten = swallowed(air, 220);
     for (const choir of CHOIRS) {
       let [all, running, aside, byGround, near] = [0, 0, 0, 0, Infinity];
       for (const machine of machines) {
         const own = VOICES[machine.kind];
         if (own.choir !== choir) continue;
         const meters = Math.max(1, metersTo(ear, machine) - machine.radius);
-        const carried = own.decibels - weaker - this.airWay(moment, meters, 220);
+        if (meters > FARTHEST) continue;
+        const carried = own.decibels - lost - 20 * Math.log10(meters) - eaten * meters;
         const ground = underfoot(own.underfoot, meters, touch, deck);
         const [power, below] = [10 ** (carried / 10), 10 ** (ground / 10)];
         all += power + below;
@@ -355,11 +361,11 @@ export class Listening {
       let spin = before + (target - before) * (1 - Math.exp(-passed / slow));
       if (target === 0 && spin < 0.12) spin = 0;
       this.spins[choir] = spin;
-      const through = lerp(900, 170, byGround / all);
       levels[choir] = {
         decibels: 10 * Math.log10(all) + runDown(spin),
         pan: aside / all,
-        hertz: Math.min(through, dullBy(air, near)),
+        // The ground lets only low tones through, and a wall not many high ones.
+        hertz: lerp(Math.min(900, dullBy(air, near)), 260, byGround / all),
         rate: Math.max(spin, 0.1),
       };
     }
@@ -369,7 +375,8 @@ export class Listening {
       ({ kind, speed = 0 }) => kind === 'wind-turbine' && speed > 0,
     );
     if (turbine && air.carries > 0 && ear.airShare > 0) {
-      const { speed = 0, turns = seconds * speed } = turbine.machine;
+      const { speed = 0, offset = 0 } = turbine.machine;
+      const turns = offset + speed * moment.walked;
       const pass = Math.pow(0.5 + 0.5 * Math.cos(2 * Math.PI * 3 * turns), 3);
       levels.rotor = {
         decibels:
