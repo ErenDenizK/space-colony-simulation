@@ -43,7 +43,7 @@ function home(
   };
 }
 
-/** Three moments of one walk, before a house in a storm that has blown half of the snow away. */
+/** Three moments of one walk against the storm, where wind has blown half of the snow away. */
 const WALK: LovedFrame = {
   name: 'shore-walk',
   load: { planet: 'trappist-1e', seed: 1, years: 40 },
@@ -57,7 +57,7 @@ const WALK: LovedFrame = {
       kind: 'walker',
       at: [(step - 1) * 1.35, 9],
       heading: Math.PI / 2,
-      walks: { self: { key: 7, ageYears: 34, yearsHere: 6 }, later: step * 0.2 },
+      walks: { self: { key: 7, ageYears: 34, yearsHere: 6 }, later: step * 0.2, storm: 0.8 },
     })),
   },
 };

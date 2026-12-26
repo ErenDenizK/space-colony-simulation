@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
-import { askAt, type Asked, type Pointer } from './asking.ts';
+import { askAt, type Answering, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import {
   beforeStar,
@@ -336,6 +336,12 @@ export class ColonyView {
         .filter(({ structure }) => id === undefined || structure === id)
         .at(id === undefined ? nth : 0);
     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
+  }
+
+  /** The land, and everything that stands on it now, for tools that look for places. */
+  get site(): { place: Place; standing: Answering[] } | null {
+    const { place, lead } = this;
+    return place && lead && { place, standing: lead.answering() };
   }
 
   /** Somebody who is outside for this just now, as they were last drawn. */

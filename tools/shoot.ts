@@ -38,6 +38,8 @@ const browser = await chromium.launch({
 });
 // Making the objects can take longer than a page waits.
 await makeObjects();
+/** What the lab says about each picture, for tools that go on from there. */
+const said: Record<string, unknown> = {};
 for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
   const width = job.load.width ?? 960;
   const height = job.load.height ?? 600;
@@ -82,6 +84,8 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
     }, shot);
     writeFileSync(`${folder}/${name}.png`, Buffer.from(result.url.split(',')[1]!, 'base64'));
     console.log(name, JSON.stringify(result.info));
+    said[name] = result.info;
+    writeFileSync(`${folder}/said.json`, JSON.stringify(said, null, 2));
   }
   await page.close();
 }

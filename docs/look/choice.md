@@ -43,3 +43,36 @@ A, by far, and he called B ugly and cheap. The question was put wrongly: A had b
 
 Windows were brighter in B (144 and 146 against 132 and 130 of 255), but in A they stood 2.2 and 2.0
 times above their walls, and in B 1.9 and 1.2.
+
+## The frames he loves
+
+On the night of 26 December the owner chose fifteen pictures from those he had seen, and he set the measure: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." These frames are the floor, not the goal. Nine of ten views drawn by lot have to reach them.
+
+His choice reached us as descriptions, so each frame was looked for among our own pictures. **Certain** means that only one picture fits the description. **Likely** means that several pictures of the same place fit. **Not found** means that none does, and that the frame named there is only the closest one.
+
+| Frame | What he said, or what was described | How sure | World, seed, year, hour |
+|---|---|---|---|
+| `wind-home` | A home with a porch, and a ridge of sand before it that takes the light. "Teknik kalite inanılmaz" | Certain | r123, 4, 40, 0.62 |
+| `wind-low-sun` | Turbines on the horizon, a blue halo around a low sun, long shadows in rippled sand | Certain | r123, 4, 40, 0.62 |
+| `wind-hill` | A hill under a gray sky with stars, two turbines, glowing haze on the right | Certain | r123, 4, 40, 0.62 |
+| `shore-bench` | Two people on a bench on the hill, the town at the sea below, a windsock | Likely | TRAPPIST-1e, 4, 40, always dusk |
+| `shore-walk` | A house with a wooden porch and three people who walk before it, on ground half wet and half snow. "O yürüme inanılmaz iyi", but also "kum mu artık su mu anlamıyorum" | Not found | TRAPPIST-1e, 1, 30, always dusk |
+| `home-mars`, `home-trappist-1e`, `home-titan`, `home-maren`, `home-starless`, `home-venus` | Six homes, each with a person in front | Certain | Mars 924, the others 1; years 79, 79, 79, 79, 40, and 10 |
+| `neral-window-night` | Snow with footprints before a lit window. "Zaten geceler ayrı. Işık şovu olduğu anda güzelleşiyor" | Likely | Neral, 3, 18, night |
+| `night-round-window`, `home-starless` | Round and oval lit windows in the dark | Likely | Starless, 1, years 12 and 40 |
+| `volcano-morning`, `volcano-noon`, `volcano-evening`, `volcano-night` | A town at a shore with a volcano: a hazy day, evening, and night | Certain, except which of the two by day | Maren, 1, 30; 0.27, 0.5, 0.76, 0.95 |
+| `mars-space`, `mars-above`, `mars-town` | Mars from space, and towns on Mars | Likely | Mars, 3, 60, low sun |
+| `trappist-1e-town-dusk` | Not among the fifteen. He chose it on 25 December, and the light from the left is what he loved | Certain | TRAPPIST-1e, 3, 18, always dusk |
+
+- For `shore-walk` we looked through every sheet of that day and found nobody walking before a wooden porch. Our frame has three moments of a walk before an inflatable home, on ripples with patches of snow. If the owner can point to the picture, it takes the place of this one. What he could not read, sand or water, is a fault to repair and not to keep.
+- The six homes, the wind world, and Maren have been drawn again on today's code. The two lit windows and Neral differ from what he saw, because houses, footprints, and snow have changed since.
+- `mars-space` and the two towns are drawn anew from the numbers of `docs/images/descent-mars.jpg`. Between that sheet and today lie new light, new ground, and new houses, so he has not seen exactly these.
+
+Draw them, and compare them with the kept ones in `tools/look/loved/`:
+
+```sh
+node tools/look/loved.ts output/loved                 # all of them, about 10 minutes without a graphics card
+node tools/look/loved.ts output/loved wind,volcano    # only some
+```
+
+Run it before and after every change to light, ground, water, houses, or speed. It ends with an error when a frame has moved, and then somebody has to look at `output/loved/sheet.jpg`. The recipes stand in `tools/look/loved-frames.ts`. Only replace the kept frames, with `--keep`, after somebody who did not build the change has preferred the new ones.
