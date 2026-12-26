@@ -294,7 +294,7 @@ const LOOPS: Record<LoopName, () => Sample> = {
   // The blades of several fans that are not quite equal, and the air that they push.
   fans: () =>
     evened([
-      machine(8, 53, { share: 0.86, power: 1.25, below: 900 }, [
+      machine(8, 53, { share: 0.86, power: 1, below: 1_800 }, [
         [117.5, 1],
         [118.25, 0.8],
         [235, 0.4],
@@ -306,7 +306,7 @@ const LOOPS: Record<LoopName, () => Sample> = {
       ]),
     ]),
   pumps: () => {
-    const loop = machine(8, 61, { share: 0.42, power: 1.6, below: 420 }, [
+    const loop = machine(8, 61, { share: 0.42, power: 1.2, below: 1_000 }, [
       [48.5, 0.9],
       [49, 0.7],
       [97, 1],

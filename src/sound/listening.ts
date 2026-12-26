@@ -107,6 +107,14 @@ const KITE_LEVEL = 6;
 const NEAR = 260;
 /** Farther away, no machine adds anything to the hum of a town. */
 const FARTHEST = 600;
+/** Seconds between two looks around while the ear moves. */
+const LOOKS_SECONDS = 0.3;
+/** What is held by ropes, or is as thin as one. */
+const ROPED: ReadonlySet<Machine['kind']> = new Set([
+  'lifting-envelope',
+  'wind-turbine',
+  'high-kite',
+]);
 /** Seconds between two sounds of what happens while years pass. */
 const PLAYED_PAUSE = 5;
 /** What never stops on a shore, below the waves that break near the ear, in decibels (estimate). */
@@ -117,6 +125,8 @@ const BELL = { strokes: 6, seconds: 1.35 };
 const LANDING_SECONDS = 9;
 /** Height at which one begins to hear it, in meters. */
 const SHIP_TOP_METERS = 900;
+/** Share of what a storm adds to the wind that no ear gets used to (invented). */
+const STORM_STAYS = 0.4;
 /** Seconds in which machines run down, and in which they start. */
 const DOWN_SECONDS = 2.4;
 const UP_SECONDS = 3.5;
@@ -135,7 +145,46 @@ export function sideOf(ear: Ear, { x, z }: Spot): number {
   return 0.85 * right * smoothstep(0, 6, away);
 }
 
+/** What one choir gives to an ear, as sums of power. */
+interface Sum {
+  all: number;
+  running: number;
+  /** Weighted with the side that it comes from. */
+  aside: number;
+  byGround: number;
+  /** Meters to the nearest of them. */
+  near: number;
+}
+const silence = (): Sum => ({ all: 0, running: 0, aside: 0, byGround: 0, near: Infinity });
+
+type Nearest = { machine: Machine; meters: number } | null;
+
+/** The town as the ear last looked around in it. */
+interface Around {
+  from: Ear;
+  at: number;
+  of: readonly Machine[] | null;
+  sums: Record<Choir, Sum>;
+  sheltered: number;
+  roped: Nearest;
+  kite: Nearest;
+  turbine: Nearest;
+  hall: Nearest;
+}
+const NOWHERE: Around = {
+  from: { x: 0, y: 0, z: 0, facing: 0, height: 0, airShare: 0 },
+  at: -Infinity,
+  of: null,
+  sums: { fans: silence(), pumps: silence(), works: silence() },
+  sheltered: 0,
+  roped: null,
+  kite: null,
+  turbine: null,
+  hall: null,
+};
+
 export class Listening {
+  private around = NOWHERE;
   private readonly random: RandomStream;
   private readonly adapting = new Adapting();
   private readonly spins: Record<Choir, number | null> = { fans: null, pumps: null, works: null };
@@ -162,18 +211,79 @@ export class Listening {
     const passed = clamp(seconds - (this.last ?? seconds), 0, 1);
     this.last = seconds;
     this.down = smoothstep(0, 0.6, moment.ear.airShare);
+    this.lookAround(moment, seconds);
     const levels = {} as Record<Lasting, Heard>;
     for (const name of LASTING) levels[name] = SILENT;
     this.weather(moment, seconds, levels);
     this.machines(moment, passed, levels);
     this.people(moment, levels);
+    const { density } = moment.world.air;
+    const calm = moment.world.windMetersPerSecond;
+    // Nobody quite gets used to a storm, so it is played louder than a calm day of the same world.
+    const more = windLevel(density, windIn(calm, moment.storm)) - windLevel(density, calm);
     this.adapting.take(
-      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)),
+      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)) -
+        STORM_STAYS * (Number.isFinite(more) ? more : 0),
       passed || 0.1,
     );
     const voices = {} as Record<Lasting, VoiceState>;
     for (const name of LASTING) voices[name] = this.played(levels[name]);
     return { voices, strokes: this.strokes(moment, seconds, passed) };
+  }
+
+  /**
+   * Adds up a whole town, which is the only thing here that takes time. It is done anew when
+   * something starts or stops, and a few times in a second while the ear moves.
+   */
+  private lookAround(moment: Moment, seconds: number): void {
+    const { ear, machines } = moment;
+    const { from, at, of } = this.around;
+    const isSame = of === machines;
+    if (isSame && seconds - at < LOOKS_SECONDS) return;
+    const moved = Math.hypot(ear.x - from.x, ear.y - from.y, ear.z - from.z);
+    if (isSame && moved < 0.3 && Math.abs(ear.facing - from.facing) < 0.05) return;
+    this.around = {
+      from: ear,
+      at: seconds,
+      of: machines,
+      sums: this.sumsOf(moment),
+      sheltered: shelter(moment),
+      roped: nearest(ear, machines, ({ kind }) => ROPED.has(kind)),
+      kite: nearest(ear, machines, ({ kind, runs }) => kind === 'high-kite' && runs > 0.2),
+      turbine: nearest(
+        ear,
+        machines,
+        ({ kind, speed = 0 }) => kind === 'wind-turbine' && speed > 0,
+      ),
+      hall: nearest(ear, machines, ({ kind, runs }) => VOICES[kind].busy && runs > 0.3),
+    };
+  }
+
+  /** What reaches the ear of all machines that sound alike, through the air and the ground. */
+  private sumsOf(moment: Moment): Record<Choir, Sum> {
+    const { world, ear, machines } = moment;
+    const { air } = world;
+    const touch = this.touch(moment);
+    const deck = world.footing !== 'ground';
+    const lost = weakerBy(air, 'wall') + this.airWay(moment, 1, 220);
+    const eaten = swallowed(air, 220);
+    const sums: Record<Choir, Sum> = { fans: silence(), pumps: silence(), works: silence() };
+    for (const machine of machines) {
+      const own = VOICES[machine.kind];
+      if (!own.choir) continue;
+      const meters = Math.max(1, metersTo(ear, machine) - machine.radius);
+      if (meters > FARTHEST) continue;
+      const carried = own.decibels - lost - 20 * Math.log10(meters) - eaten * meters;
+      const ground = underfoot(own.underfoot, meters, touch, deck);
+      const [power, below] = [10 ** (carried / 10), 10 ** (ground / 10)];
+      const sum = sums[own.choir];
+      sum.all += power + below;
+      sum.running += (power + below) * machine.runs;
+      sum.aside += power * sideOf(ear, machine);
+      sum.byGround += below;
+      sum.near = Math.min(sum.near, meters);
+    }
+    return sums;
   }
 
   private played({ decibels, loud, pan = 0, hertz = 1000, rate = 1 }: Heard): VoiceState {
@@ -204,7 +314,7 @@ export class Listening {
     const { air } = world;
     const density = air.density * ear.airShare;
     if (air.carries > 0 && density > 0 && world.windMetersPerSecond > 0) {
-      const sheltered = shelter(moment);
+      const { sheltered } = this.around;
       // The ground slows the wind, so it blows harder higher up.
       const rises = 1 + 0.13 * Math.log(1 + Math.max(0, ear.height - 1.7) / 1.7);
       const mean = windIn(world.windMetersPerSecond, storm) * Math.min(rises, 1.7);
@@ -253,8 +363,11 @@ export class Listening {
     const surf = breakers.map((breaker) => this.surfLevel(moment, breaker) - SURF_BED);
     const foam = swell ? foamLevel(air, swell.whitecaps) - this.above(ear) : -Infinity;
     const [first] = breakers;
+    const bed = together([...surf, foam]);
     levels.surf = {
-      decibels: together([...surf, foam]),
+      decibels: bed,
+      // The waves that break near the ear are single sounds, but an ear gets used to them as well.
+      loud: together([bed, ...surf.map((level) => level + SURF_BED - 5)]),
       hertz: Math.min(2_000, dullBy(air, first ? metersTo(ear, first) : 60)),
       pan: first ? 0.6 * sideOf(ear, first) : 0,
     };
@@ -288,10 +401,8 @@ export class Listening {
     mean: number,
     levels: Record<Lasting, Heard>,
   ): void {
-    const { world, ear, machines, storm } = moment;
-    const roped = nearest(ear, machines, ({ kind }) =>
-      ['lifting-envelope', 'wind-turbine', 'high-kite'].includes(kind),
-    );
+    const { world, ear, storm } = moment;
+    const { roped, kite } = this.around;
     if (roped) {
       const { hertz, decibels } = ropeSong(
         world.air,
@@ -305,7 +416,6 @@ export class Listening {
         pan: sideOf(ear, roped.machine),
       };
     }
-    const kite = nearest(ear, machines, ({ kind, runs }) => kind === 'high-kite' && runs > 0.2);
     if (!kite || !world.highWind) return;
     const { metersPerSecond, airDensity } = world.highWind;
     // The air up there is colder and thinner. Its stickiness hardly matters for a rope this thick.
@@ -330,29 +440,11 @@ export class Listening {
 
   /** Fans, pumps, and works, each as one choir, and the blades of turbines. */
   private machines(moment: Moment, passed: number, levels: Record<Lasting, Heard>): void {
-    const { world, ear, machines } = moment;
+    const { world, ear } = moment;
     const { air } = world;
-    const weaker = weakerBy(air, 'wall');
-    const touch = this.touch(moment);
-    const deck = world.footing !== 'ground';
-    const lost = weaker + this.airWay(moment, 1, 220);
-    const eaten = swallowed(air, 220);
+    const { sums, turbine } = this.around;
     for (const choir of CHOIRS) {
-      let [all, running, aside, byGround, near] = [0, 0, 0, 0, Infinity];
-      for (const machine of machines) {
-        const own = VOICES[machine.kind];
-        if (own.choir !== choir) continue;
-        const meters = Math.max(1, metersTo(ear, machine) - machine.radius);
-        if (meters > FARTHEST) continue;
-        const carried = own.decibels - lost - 20 * Math.log10(meters) - eaten * meters;
-        const ground = underfoot(own.underfoot, meters, touch, deck);
-        const [power, below] = [10 ** (carried / 10), 10 ** (ground / 10)];
-        all += power + below;
-        running += (power + below) * machine.runs;
-        aside += power * sideOf(ear, machine);
-        byGround += below;
-        near = Math.min(near, meters);
-      }
+      const { all, running, aside, byGround, near } = sums[choir];
       if (all <= 0) continue;
       // Half of the power is half of the machines, and what stops runs down.
       const target = Math.pow(clamp(running / all, 0, 1), 0.2);
@@ -365,15 +457,10 @@ export class Listening {
         decibels: 10 * Math.log10(all) + runDown(spin),
         pan: aside / all,
         // The ground lets only low tones through, and a wall not many high ones.
-        hertz: lerp(Math.min(900, dullBy(air, near)), 400, byGround / all),
+        hertz: lerp(Math.min(1_600, dullBy(air, near)), 800, byGround / all),
         rate: Math.max(spin, 0.1),
       };
     }
-    const turbine = nearest(
-      ear,
-      machines,
-      ({ kind, speed = 0 }) => kind === 'wind-turbine' && speed > 0,
-    );
     if (turbine && air.carries > 0 && ear.airShare > 0) {
       const { speed = 0, offset = 0 } = turbine.machine;
       const turns = offset + speed * moment.walked;
@@ -400,7 +487,7 @@ export class Listening {
           talkLevel(room.room.people) -
           weakerBy(air, 'wall') -
           this.airWay(moment, room.meters, 250),
-        hertz: Math.min(420, dullBy(air, room.meters)),
+        hertz: Math.min(800, dullBy(air, room.meters)),
         pan: sideOf(ear, room.room),
       };
     // Whoever hears nothing outside hears what keeps them alive.
@@ -590,10 +677,10 @@ export class Listening {
 
   /** By day, somebody hammers in one of the halls, stops to look, and goes on. */
   private work(moment: Moment, seconds: number, add: Add): void {
-    const { ear, machines, atWork } = moment;
+    const { atWork } = moment;
     const { random, blows } = this;
     if (!atWork || seconds < blows.at) return;
-    const hall = nearest(ear, machines, ({ kind, runs }) => VOICES[kind].busy && runs > 0.3);
+    const { hall } = this.around;
     if (!hall || hall.meters > NEAR) return;
     if (blows.left <= 0) {
       if (random.chance(0.3)) {
@@ -635,7 +722,7 @@ export class Listening {
     if (!room || room.meters > 45) return this.practice.stop();
     const heard = {
       ...this.near(moment, room.room, STRING_LEVEL, 24, 400, 1),
-      hertz: Math.min(1_100, dullBy(world.air, room.meters)),
+      hertz: Math.min(1_800, dullBy(world.air, room.meters)),
     };
     for (const { semitones, softer, inSeconds } of this.practice.next(seconds))
       add(
@@ -655,8 +742,8 @@ function nearest(
   ear: Ear,
   machines: readonly Machine[],
   wanted: (machine: Machine) => boolean,
-): { machine: Machine; meters: number } | null {
-  let best: { machine: Machine; meters: number } | null = null;
+): Nearest {
+  let best: Nearest = null;
   for (const machine of machines) {
     if (!wanted(machine)) continue;
     const meters = Math.max(1, metersTo(ear, machine) - machine.radius);

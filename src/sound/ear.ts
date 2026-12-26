@@ -11,8 +11,13 @@ import { clamp, smoothstep } from '../core/math.ts';
 
 /** Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. */
 const LOUD = { scene: 85, played: -17 };
-/** Decibels played for each one of a scene, and for each one between two things in it (invented). */
-const BETWEEN_SCENES = 0.2;
+/**
+ * Decibels played for each one of a scene. An ear gets used to almost everything, but only down to
+ * a quiet room. What is quieter stays quiet, or nobody would notice that a hum has stopped.
+ */
+const BETWEEN_SCENES = 0.04;
+const QUIET = { scene: 24, slope: 0.9 };
+/** Decibels played for each one between two things in a scene (invented). */
 const WITHIN_SCENE = 0.75;
 /** Below the first level nobody hears anything, and above the second one all of it (invented). */
 const FADES = [-18, 4] as const;
@@ -22,7 +27,12 @@ const OPENS_SECONDS = 9;
 
 /** How loud a whole scene is played. */
 export function playedAt(decibels: number): number {
-  return LOUD.played - BETWEEN_SCENES * (LOUD.scene - clamp(decibels, 0, 100));
+  const level = clamp(decibels, 0, 100);
+  return (
+    LOUD.played -
+    BETWEEN_SCENES * (LOUD.scene - level) -
+    QUIET.slope * Math.max(0, QUIET.scene - level)
+  );
 }
 
 /** Loudness of a tone against one of 1000 Hz with the same pressure, in decibels (A-weighting). */

@@ -87,6 +87,17 @@ const HEARD: Partial<Record<ColonyState['log'][number]['kind'], Happening['kind'
 
 const isVoice = (kind: Placement['kind']): kind is Machine['kind'] => kind in VOICES;
 
+/** What a town gives to hear on one day. */
+interface Counted extends Pick<Moment, 'machines' | 'rooms' | 'bell' | 'happened'> {
+  /** The lamps are lit anew for each day and hour, so they tell whether anything has changed. */
+  lights: Float32Array;
+  day: number;
+  populated: boolean;
+  /** Looks since then. */
+  asked: number;
+}
+const NOTHING = { machines: [], rooms: [], bell: null, happened: [] };
+
 /** One world, and what it says to ears. It keeps what does not change. */
 export class Hearing {
   private readonly facts: PlanetFacts;
@@ -96,13 +107,7 @@ export class Hearing {
   private readonly sea: { scale: SeaScale; period: number; calm: SeaState } | null;
   private state: { storm: number; state: SeaState } | null = null;
   private shore: Spot[] | null = null;
-  private known: {
-    signs: SignRecord;
-    day: number;
-    populated: boolean;
-    machines: readonly Machine[];
-    asked: number;
-  } | null = null;
+  private counted: Counted | null = null;
   /** Places on the shore that were heard last, and where the ear was then. */
   private chosen: { x: number; z: number; spots: readonly Spot[] } | null = null;
 
@@ -125,8 +130,7 @@ export class Hearing {
     const ear = this.earAt(hearer);
     const storm = clamp(hearer.storm / Math.max(this.facts.stormOpticalDepth, 0.1), 0, 1.25);
     const sea = this.seaIn(hearer.storm);
-    const runs = town ? this.machinesOf(town) : [];
-    const houses = town?.placements.filter(({ kind }) => kind === 'house') ?? [];
+    const { machines, rooms, bell, happened } = town ? this.countIn(town, playing) : NOTHING;
     return {
       world: this.sounds,
       ear,
@@ -135,8 +139,8 @@ export class Hearing {
       storm,
       walked: town?.walked ?? 0,
       atWork: town !== null && town.populated && atWork(town.hour),
-      machines: runs,
-      rooms: town ? roomsOf(town) : [],
+      machines,
+      rooms,
       breakers: sea && this.world.lay ? this.breakersNear(ear, sea, hearer.seaSeconds) : [],
       swell: sea && {
         heightMeters: sea.heightMeters,
@@ -144,8 +148,8 @@ export class Hearing {
         whitecaps: sea.whitecaps,
       },
       doors: town ? doorsOf(town) : [],
-      bell: town?.populated && houses.length > 0 ? middleOf(houses) : null,
-      happened: town ? this.happenedOf(town) : [],
+      bell,
+      happened,
     };
   }
 
@@ -181,17 +185,29 @@ export class Hearing {
     return this.state.state;
   }
 
-  /** What stands in the town and how much of it runs. While a day stands still, so does the list. */
-  private machinesOf(town: TownNow): readonly Machine[] {
-    const { signs, day, populated } = town;
-    const known = this.known;
-    if (known?.signs === signs && known.populated === populated) {
-      // Years pass so fast that nobody hears whether a machine stops a moment later.
-      if (known.day === day || (known.asked += 1) < RECOUNTS) return known.machines;
-    }
-    const machines = this.count(town);
-    this.known = { signs, day, populated, machines, asked: 0 };
-    return machines;
+  /**
+   * Counts what stands, runs, and has happened. While a day and its hour stand still, nothing of it
+   * changes. Years pass so fast that nobody hears whether a machine stops half a second later.
+   */
+  private countIn(town: TownNow, playing: boolean): Counted {
+    const { lights, day, populated } = town;
+    const known = this.counted;
+    if (known?.lights === lights && known.populated === populated) return known;
+    if (known && playing && (known.asked += 1) < RECOUNTS) return known;
+    // Years may pass between two counts. Whatever happened in them is still news.
+    const since = Math.min(day, playing && known ? known.day : Infinity) - RECENT_DAYS;
+    const houses = town.placements.filter(({ kind }) => kind === 'house');
+    this.counted = {
+      lights,
+      day,
+      populated,
+      asked: 0,
+      machines: this.count(town),
+      rooms: roomsOf(town),
+      bell: populated && houses.length > 0 ? middleOf(houses) : null,
+      happened: happenedIn(town, since),
+    };
+    return this.counted;
   }
 
   private count({ state, placements, day, signs, populated, stands, ...town }: TownNow): Machine[] {
@@ -218,27 +234,6 @@ export class Hearing {
       });
     });
     return machines;
-  }
-
-  private happenedOf({ state, day, placements }: TownNow): Happening[] {
-    const found: Happening[] = [];
-    for (let i = state.log.length - 1; i >= 0; i -= 1) {
-      const { id, day: at, kind, weight, structures } = state.log[i]!;
-      if (at > day) continue;
-      if (at < day - RECENT_DAYS) break;
-      const heard = HEARD[kind];
-      if (!heard || (heard !== 'landing' && weight < 1)) continue;
-      const place = placements.find((p) =>
-        heard === 'landing' ? p.kind === 'landing-ship' : p.structure === structures[0],
-      );
-      found.push({
-        id,
-        kind: heard,
-        force: weight / 3,
-        at: place ? { x: place.x, y: place.y, z: place.z } : null,
-      });
-    }
-    return found.reverse();
   }
 
   /** Every place of the map where the waves of a calm day break. */
@@ -372,3 +367,20 @@ const doorsOf = ({ placements, doors }: TownNow): (Spot & { key: number; open: n
     const { x, y, z } = placements[row]!;
     return { key: row, open: 'share' in moved ? moved.share : 0, x, y: y + 1, z };
   });
+
+/** Entries of the log between two days that somebody could have heard. */
+function happenedIn({ state, day, placements }: TownNow, since: number): Happening[] {
+  return state.log.flatMap(({ id, day: at, kind, weight, structures }) => {
+    const heard = HEARD[kind];
+    if (!heard || at > day || at < since || (heard !== 'landing' && weight < 1)) return [];
+    const place = placements.find((p) =>
+      heard === 'landing' ? p.kind === 'landing-ship' : p.structure === structures[0],
+    );
+    return {
+      id,
+      kind: heard,
+      force: weight / 3,
+      at: place ? { x: place.x, y: place.y, z: place.z } : null,
+    };
+  });
+}

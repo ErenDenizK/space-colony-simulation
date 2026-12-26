@@ -19,6 +19,9 @@ import { USUAL, VERSIONS, type HitName, type LoopName, type Sample } from './sam
 /** Gets the numbers of a sound. They may take a while, if somebody else works them out. */
 export type Maker = (name: LoopName | HitName, version: number) => Sample | Promise<Sample>;
 
+/** Decibels that the guard adds by itself: 0.6 of what it takes from the loudest sound (Web Audio). */
+const MAKES_UP = 4.9;
+
 interface Recipe {
   loop: LoopName;
   filter: 'lowpass' | 'bandpass';
@@ -102,8 +105,11 @@ export class Player {
     guard.ratio.value = 12;
     guard.attack.value = 0.004;
     guard.release.value = 0.25;
+    // Browsers make up for what such a guard could take away. That would only make all louder.
+    const back = context.createGain();
+    back.gain.value = 10 ** (-MAKES_UP / 20);
     this.out = context.createGain();
-    this.out.connect(guard).connect(target);
+    this.out.connect(guard).connect(back).connect(target);
   }
 
   play({ voices, strokes }: Score): void {

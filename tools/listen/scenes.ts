@@ -8,7 +8,7 @@ import type { Planet } from '../../src/core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { Listening, playsStrings, type Score } from '../../src/sound/listening.ts';
-import type { Moment } from '../../src/sound/moment.ts';
+import type { Machine, Moment } from '../../src/sound/moment.ts';
 import { inFrame } from '../../src/view/aloft.ts';
 import { Hearing, type TownNow } from '../../src/view/heard.ts';
 import { homesOf } from '../../src/view/homes.ts';
@@ -61,7 +61,7 @@ export interface Scene {
   steps: Score[];
   /** For the log: what was heard how loud, in the middle of the scene. */
   notes: string;
-  /** Milliseconds that one step took to work out. */
+  /** Milliseconds that one step took to work out, without the first one. */
   cost: number;
 }
 
@@ -139,6 +139,10 @@ function townOf(wish: SceneWish, built: Built): TownNow {
   };
 }
 
+/** The same machines without power. The wind does not ask for any. */
+const stopped = (machines: readonly Machine[]): Machine[] =>
+  machines.map((one) => (one.kind === 'wind-turbine' ? one : { ...one, runs: 0 }));
+
 /** Lets an ear stand somewhere for a while, and writes down what the player would be told. */
 export function sceneOf(wish: SceneWish): Scene {
   const built = worldOf(wish.planet);
@@ -187,12 +191,13 @@ export function sceneOf(wish: SceneWish): Scene {
   const listening = new Listening(wish.name);
   const steps: Score[] = [];
   let notes = '';
+  let dark: Machine[] | null = null;
   let spent = 0;
   for (let step = 0; step * STEP_SECONDS < seconds; step += 1) {
     const now = step * STEP_SECONDS;
     // Down from above, slower and slower.
     const height = wish.from ? wish.from * Math.max(0, 1 - now / (seconds * 0.8)) ** 3 : 0;
-    const began = performance.now();
+    const began = process.cpuUsage().user;
     const moment = hearing.at({
       town: { ...town, walked: now },
       eye: { x: eye.x, y: eye.y + height, z: eye.z },
@@ -205,9 +210,7 @@ export function sceneOf(wish: SceneWish): Scene {
     const door = moment.machines.find(({ kind }) => kind === 'house');
     const heard: Moment = {
       ...moment,
-      machines: isDark
-        ? moment.machines.map((one) => (one.kind === 'wind-turbine' ? one : { ...one, runs: 0 }))
-        : moment.machines,
+      machines: isDark ? (dark ??= stopped(moment.machines)) : moment.machines,
       rooms: isDark ? [] : moment.rooms,
       happened: (wish.happens ?? []).flatMap(({ kind, at: second, force = 0.7 }, id) =>
         now >= second ? [{ id, kind, force, at: null }] : [],
@@ -220,7 +223,8 @@ export function sceneOf(wish: SceneWish): Scene {
       }),
     };
     const score = listening.hear(heard, now);
-    spent += performance.now() - began;
+    // The machine may be busy with other work, so only its own time counts.
+    if (step > 0) spent += (process.cpuUsage().user - began) / 1000;
     steps.push(score);
     if (step === Math.floor(seconds / STEP_SECONDS / 2)) {
       const { carries, slow, density } = moment.world.air;
