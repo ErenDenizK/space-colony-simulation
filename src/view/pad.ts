@@ -2,9 +2,10 @@
 
 import type { ColonyState } from '../core/colony/types.ts';
 
-/** Days that a ship stands on its pad, days that it takes to come down or leave, and how high it goes. */
+/** Days that a ship takes to come down or leave. */
+export const SHIP_DAYS = 25;
+/** Days that a ship stands on its pad, and how high it goes. */
 const SHIP_STAY = 420;
-const SHIP_DAYS = 25;
 const SHIP_TOP = 2600;
 /**
  * Days for which a ship has stood on its pad when the log says who goes home with it. A step of the
@@ -21,14 +22,25 @@ export function touchdownsOf({ log, people }: ColonyState): number[] {
 }
 
 /**
- * Height of the ship above its pad, or null while there is none. A ship stays until
- * its way home opens, and the last one leaves an empty pad.
+ * How far the ship is away from its pad, from 0 where it stands to 1 where nobody sees it any more.
+ * A ship stays until its way home opens, and the last one leaves an empty pad. `flight` is how many
+ * days it takes to come down. While years fly, that is more than a ship would need, and one that
+ * could not even get away before the next one comes stays where it is.
  */
-export function shipHeightOn(touchdowns: readonly number[], today: number): number | null {
-  const landed = touchdowns.findLast((day) => day <= today + SHIP_DAYS);
-  if (landed === undefined) return null;
-  const since = today - landed;
-  if (since > SHIP_STAY + SHIP_DAYS) return null;
-  const away = Math.max(0, -since, since - SHIP_STAY) / SHIP_DAYS;
-  return away * away * SHIP_TOP;
+export function shipAwayOn(
+  touchdowns: readonly number[],
+  today: number,
+  flight = SHIP_DAYS,
+): number {
+  const next = touchdowns.findIndex((day) => day > today);
+  const landed = touchdowns[next < 0 ? touchdowns.length - 1 : next - 1];
+  const coming = next < 0 ? Infinity : touchdowns[next]!;
+  const left = landed === undefined ? -Infinity : landed + SHIP_STAY;
+  if (today <= left || coming - left < 2 * flight) return 0;
+  return Math.min(1, (today - left) / flight, (coming - today) / flight);
+}
+
+/** Height of a ship above its pad, or null where it is gone. */
+export function shipHeightAt(away: number): number | null {
+  return away >= 1 ? null : away * away * SHIP_TOP;
 }

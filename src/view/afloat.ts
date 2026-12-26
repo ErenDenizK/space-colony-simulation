@@ -430,8 +430,8 @@ function linksOf(
 }
 
 /** Share of a raft, a bridge, or a home that has appeared on a day. Nothing shrinks at sea: it sinks. */
-export function risenAt(from: number, day: number): number {
-  return from <= 0 ? 1 : smoothstep(from - CAST_DAYS, from, day);
+export function risenAt(from: number, day: number, days = CAST_DAYS): number {
+  return from <= 0 ? 1 : smoothstep(from - Math.max(days, CAST_DAYS), from, day);
 }
 
 /** How far a raft has gone down on a day: meters, and how far it leans, in radians. */

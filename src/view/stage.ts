@@ -1347,9 +1347,34 @@ export class Stage {
     this.spray.visible = places !== null && places.count > 0;
   }
 
+  /** What an object writes into the shadow maps. `uSize` is its size. */
+  private objectDepth(uSize: IUniform<Vector3>): RawShaderMaterial {
+    const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
+      .shared as Record<string, IUniform>;
+    return still(
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: OBJECT_DEPTH_VERTEX,
+        // What lies on the ground follows it in the shadow maps too.
+        uniforms: {
+          ...{ uSize, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
+          ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
+          uTread: uTread!,
+        },
+        fragmentShader: DEPTH_FRAGMENT,
+        side: DoubleSide,
+      }),
+    );
+  }
+
   /** The lamps of an object are its own, so each object needs its own materials. */
   private objectMaterials(model: ObjectModel): ModelMaterials {
-    const uniforms = model.hosted ? this.shared : { ...this.shared, ...lampUniforms(model) };
+    const uSize = { value: new Vector3(model.width, model.height, model.depth) };
+    const uniforms = {
+      ...this.shared,
+      uSize,
+      ...(!model.hosted && lampUniforms(model)),
+    };
     const material = (
       defines: Record<string, string | number>,
       more: ShaderMaterialParameters = {},
@@ -1378,7 +1403,7 @@ export class Stage {
       bars: material({ BAR: 'NEAR', TORN: 1 }),
       lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
       films: material({ FILM: 1, TORN: 1 }, over),
-      depth: this.materials.objectDepth,
+      depth: this.objectDepth(uSize),
       hidden: this.materials.hidden,
     };
   }
@@ -1509,25 +1534,6 @@ export class Stage {
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
-      objectDepth: still(
-        new RawShaderMaterial({
-          glslVersion,
-          vertexShader: OBJECT_DEPTH_VERTEX,
-          // What lies on the ground follows it in the shadow maps too.
-          uniforms: {
-            uLay: this.shared.uLay!,
-            uLayHalf: this.shared.uLayHalf!,
-            uAfloat: this.shared.uAfloat!,
-            uMotions: this.shared.uMotions!,
-            uSettled: this.shared.uSettled!,
-            uSettledTown: this.shared.uSettledTown!,
-            uSettledNear: this.shared.uSettledNear!,
-            uTread: this.shared.uTread!,
-          },
-          fragmentShader: DEPTH_FRAGMENT,
-          side: DoubleSide,
-        }),
-      ),
       sparks: new RawShaderMaterial({
         glslVersion,
         vertexShader: SPARK_VERTEX,

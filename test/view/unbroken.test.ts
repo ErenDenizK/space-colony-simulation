@@ -2,13 +2,40 @@
 
 import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { ColonyState, Person } from '../../src/core/colony/types.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { filmYears, worstOf } from './filmed.ts';
 
 /** The largest jump from one moment to the next that is left today, in pixels of 1,080 lines. */
-const LARGEST = 480;
+const LARGEST = 25;
+/** The same behind a window from four meters away, where somebody is as high as half the picture. */
+const IN_ROOM = 25;
+/** What may change more, and why. */
+const KNOWN: readonly string[] = [
+  // The body that walks cannot sit down yet, so somebody sits in one picture and stands in the next.
+  'somebody at the bench',
+  // It comes down from 2,600 meters in a few seconds.
+  'landing-ship',
+];
+
+/** Whoever came with the ship and lived there for the longest time. */
+function eldest({ people, clock }: ColonyState): number {
+  const years = ({ arrivedDay, end }: Person): number => (end?.day ?? clock.day) - arrivedDay;
+  return people.reduce((a, b) => (b.arrivedDay === 0 && years(b) > years(a) ? b : a)).id;
+}
+
+describe('a life behind one window', () => {
+  it('passes without a break on mars', () => {
+    const planet = findPreset('mars');
+    const { state } = runColony(createExperiment(planet, 924, {}, 100));
+    const jumps = filmYears(planet, state, eldest(state));
+    const file = process.env['JUMPS'];
+    if (file) appendFileSync(file, `window\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
+    expect(worstOf(jumps, IN_ROOM)).toEqual([]);
+  });
+});
 
 describe('a century as it is told', () => {
   // With `JUMPS=<file>`, the whole list goes there.
@@ -22,6 +49,7 @@ describe('a century as it is told', () => {
     const jumps = filmYears(planet, state);
     const file = process.env['JUMPS'];
     if (file) appendFileSync(file, `${id}\n  ${worstOf(jumps, 4).join('\n  ')}\n`);
-    expect(worstOf(jumps, LARGEST)).toEqual([]);
+    const unknown = jumps.filter(({ what }) => !KNOWN.includes(what));
+    expect(worstOf(unknown, LARGEST)).toEqual([]);
   });
 });
