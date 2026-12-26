@@ -66,7 +66,6 @@ import type { ModelMaterials } from './copies.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { Gathering } from './gathering.ts';
 import { feelUniforms } from './floor.ts';
-import { middleUniforms } from './middle.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
@@ -1078,14 +1077,14 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    const { footing, wind, windMetersPerSecond } = world.surface;
+    const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
     set('uSnowFeel', snowFeel);
     set('uWindFeel', windFeel);
-    const [middle, middleSize] = middleUniforms(footing, look.surfaceBar);
-    set('uMiddle', middle);
-    set('uMiddleSize', middleSize);
+    const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
+    set('uMiddle', new Vector4(rock, ridges, nets, pits));
+    set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
