@@ -32,7 +32,7 @@ They lie in `noon-1227/` on the branch `claude/mac-lots`. This is one opinion, w
 
 - **The eye is a gain in all nine places,** and it never looks added. Cloth becomes white, doors become dark, and the picture gets a front. It is the base, whatever else comes.
 - **The air is worth it on Mars and nearly nowhere else.** There it lifts the wall of rock off the town, which today's picture cannot do. But it lies like milk on the ground, half of it would do, and four dust devils at once are three too many. On Maren it takes the row of homes away that the eye has just given.
-- **The joined picture turns dark fields of solar panels pale,** in the snow and in the second town on Mars. This comes from the light that the ground throws back, or from the air. Nobody had reported it, and it is a fault.
+- **The joined picture turns dark fields of solar panels pale,** in the snow and in the second town on Mars. It comes from the shade: alone, it bleaches them too, and the air and the eye do not. The likely cause is the light that the ground throws back (`lightIn` on the prototype's branch). Nobody has proved it by switching that light off.
 - **None of them is a noon that impresses.** The light is better, and the ground, the copies, and the missing short shadows stay.
 
 ## If Eren takes it
