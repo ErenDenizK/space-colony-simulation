@@ -10,7 +10,7 @@ no picture reported an error:
 
 | World | Seen | Not right yet |
 |---|---|---|
-| Mars, years 14 and 39 | from above, houses that grew, front and back, a school, a workshop, greenhouses near and far | The long back of soil on a grown house is empty, and its drain looks like a broken tube. |
+| Mars, years 14 and 39 | from above, houses that grew, front and back, a school, a workshop, greenhouses near and far | The long back of soil on a grown house is empty. The drum that keeps soil from the round window is full of soil (`addSleeve` in `grown-crate/buried.ts`), because the hill has no hole there. |
 | The starless planet, years 14 and 39 | from above, a house with a wall of ice | Backs are nearly black. |
 | TRAPPIST-1e, year 39 | from above, houses that grew, front and back, greenhouses | Nothing that stands out. |
 | Venus, year 25 | from above, the back of a house with kites and patches | Nothing that stands out. |
