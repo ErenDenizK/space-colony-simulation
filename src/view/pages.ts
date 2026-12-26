@@ -71,6 +71,11 @@ export interface Sight {
 
 /** Widest share of the planet's radius from the town within which heights are asked for. */
 const KNOWN = 0.8;
+/**
+ * Texels are wider than half a pixel times two to this power, and at most twice that. A little more
+ * than a pixel is as sharp as other images are read, and takes half as many pages as a little less.
+ */
+const LEAST_BIAS = 0.4;
 /** Seconds until a new page has fully appeared. */
 const APPEARS = 0.25;
 /** Nobody sees more of a planet than this below its smooth surface, as a share of its radius. */
@@ -114,13 +119,15 @@ export class PageBook {
   /** Changes whenever the table does. */
   version = 0;
   /** Levels by which everything is read coarser, because not all pages would fit. */
-  bias = 0;
+  bias = LEAST_BIAS;
   readonly pages = new Map<number, Page>();
   private readonly room: number;
   private readonly free: number[];
   private readonly places = new Map<number, Place | null>();
   private ground: Ground | null = null;
   private picture = 0;
+  /** Whether the last picture had all of its pages, and none was still appearing. */
+  isWhole = false;
 
   /** `room` is how many pages there can be. */
   constructor(room: number) {
@@ -152,11 +159,11 @@ export class PageBook {
     // More than there is room for would push each other out. So texels grow a little, and shrink again.
     const full = this.room * 0.96;
     if (most === Infinity) {
-      this.bias = 0;
+      this.bias = LEAST_BIAS;
       while ((wanted = this.wanted(sight)).length > full) this.bias += 0.1;
     } else if (wanted.length > full) this.bias = Math.min(this.bias + 0.08, 6);
-    else if (this.bias > 0 && wanted.length < this.room * 0.8)
-      this.bias = Math.max(this.bias - 0.02, 0);
+    else if (this.bias > LEAST_BIAS && wanted.length < this.room * 0.8)
+      this.bias = Math.max(this.bias - 0.02, LEAST_BIAS);
 
     const missing: Square[] = [];
     const worn: Page[] = [];
@@ -186,7 +193,8 @@ export class PageBook {
       page.isStale = false;
       drawn.push(page);
     }
-    this.write(wanted, now);
+    const isSettled = this.write(wanted, now);
+    this.isWhole = isSettled && drawn.length === missing.length + worn.length;
     return drawn;
   }
 
@@ -205,15 +213,18 @@ export class PageBook {
     return oldest.layer;
   }
 
-  private write(wanted: readonly Square[], now: number): void {
+  /** Brings the table up to date. Returns whether all pages have fully appeared. */
+  private write(wanted: readonly Square[], now: number): boolean {
     const { table } = this;
     let changed = false;
+    let isSettled = true;
     for (const { key } of wanted) {
       const page = this.pages.get(key);
       if (!page) continue;
       const at = cellOf(page);
       const tag = ((page.x >> TABLE_BITS) & 15) | (((page.z >> TABLE_BITS) & 15) << 4);
       const shown = Math.round(clamp((now - page.born) / APPEARS, 0, 1) * 254) + 1;
+      isSettled &&= shown === 255;
       const entry = [page.layer & 255, page.layer >> 8, tag, shown];
       for (let i = 0; i < 4; i += 1)
         if (table[at + i] !== entry[i]) {
@@ -222,6 +233,7 @@ export class PageBook {
         }
     }
     if (changed) this.version += 1;
+    return isSettled;
   }
 
   /** All squares in view, from the widest down to those that are as fine as the picture. */

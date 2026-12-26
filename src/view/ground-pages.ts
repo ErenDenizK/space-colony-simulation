@@ -207,8 +207,11 @@ export class GroundPages {
     this.shades.clear();
   }
 
-  /** Draws what this picture needs, or a part of it. The uniforms are those of the town. */
-  prepare(camera: PerspectiveCamera, perRadian: number, skin: Skin): void {
+  /**
+   * Draws what this picture needs, or a part of it. The uniforms are those of the town. Returns
+   * whether nothing is left to do for the same picture.
+   */
+  prepare(camera: PerspectiveCamera, perRadian: number, skin: Skin): boolean {
     this.setUp();
     this.wear(skin);
     const frustum = new Frustum().setFromProjectionMatrix(
@@ -233,9 +236,9 @@ export class GroundPages {
     for (let i = 0; i < pages.length; i += SKETCHES)
       this.draw(pages.slice(i, i + SKETCHES), shade, skin);
     this.shared.uPageBias!.value = this.book.bias;
-    if (this.written === this.book.version) return;
+    if (this.written !== this.book.version) this.table.needsUpdate = true;
     this.written = this.book.version;
-    this.table.needsUpdate = true;
+    return this.book.isWhole;
   }
 
   /** three.js expects smaller copies of an image that is read along long pixels. There are none. */

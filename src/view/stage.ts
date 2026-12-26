@@ -169,7 +169,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 360,
     settledSize: 512,
     nearStep: 0.5,
-    pages: 256,
+    pages: 384,
   },
   medium: {
     name: 'medium',
@@ -185,7 +185,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     terrainSegments: 560,
     settledSize: 1024,
     nearStep: 0.3125,
-    pages: 640,
+    pages: 768,
   },
   high: {
     name: 'high',
@@ -2054,6 +2054,11 @@ export class Stage {
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
     camera.updateMatrixWorld();
+    // Two towns on one ground would need two sets of pages.
+    const isPaged = this.pages !== null && near && parts.length === 1 && isKeepable(this.world);
+    const isWhole = !isPaged || this.pages!.prepare(camera, perRadian / this.scale, this.town);
+    this.readPages(isPaged);
+    if (!isWhole) this.onChange();
     const { gathering, gathers } = this;
     const sight = {
       toClip: new Matrix4()
@@ -2064,7 +2069,7 @@ export class Stage {
       eye: (this.town.flotilla ? pose : eye).position,
     };
     if (gathers) {
-      const { x, y } = gathering.shift(this.scale, rests);
+      const { x, y } = gathering.shift(this.scale, rests && isWhole);
       camera.projectionMatrix.elements[8]! -= (2 * x) / width;
       camera.projectionMatrix.elements[9]! -= (2 * y) / height;
     }
@@ -2077,10 +2082,6 @@ export class Stage {
     (shared.uClip!.value as Vector2).set(camera.near, camera.far);
     camera.getWorldDirection(shared.uForward!.value as Vector3);
     shared.uPixelsPerRadian!.value = perRadian;
-    // Two towns on one ground would need two sets of pages.
-    const isPaged = this.pages !== null && near && parts.length === 1 && isKeepable(this.world);
-    if (isPaged) this.pages!.prepare(camera, perRadian, this.town);
-    this.readPages(isPaged);
     // By day, no eye would find these paths.
     const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
     shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
