@@ -22,6 +22,7 @@ import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { WornPath } from '../../src/view/paths.ts';
 import type { Placement } from '../../src/view/settlement.ts';
+import { passageOf } from '../../src/view/doors.ts';
 import { doorOf, type Pad, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
@@ -166,7 +167,10 @@ class NotingTown {
     });
     const count = new Map<string, number>();
     const doors = this.placements.flatMap((p, row) =>
-      this.grown[row]! > 0 ? [doorOf(p) ?? []].flat() : [],
+      this.grown[row]! > 0
+        ? (passageOf(p, row, () => p.y)?.points.map(([x, , z]) => ({ x, z })) ??
+          [doorOf(p) ?? []].flat())
+        : [],
     );
     for (const p of this.moving) {
       const nth = count.get(p.kind) ?? 0;

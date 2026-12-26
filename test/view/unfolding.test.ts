@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BenchVisit } from '../../src/view/bench-visit.ts';
 import { withBuilt, isTakenApart, packMarks } from '../../src/view/marks.ts';
 import { shipAwayOn } from '../../src/view/pad.ts';
+import { Rooms, type Inside } from '../../src/view/rooms.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { Following, Pace, risenBy } from '../../src/view/unfolding.ts';
 
@@ -97,5 +98,46 @@ describe('the bench on the heap', () => {
     expect(walking(visit, 9.1)[0]!.x).toBeGreaterThan(3.5);
     visit.fit(sitters, 15, false);
     expect(visit.seated).toEqual(sitters);
+  });
+});
+
+describe('people at home', () => {
+  const somebody = (variant: number): Inside => ({
+    key: 'person 3',
+    house: 7,
+    placement: {
+      kind: 'person',
+      variant,
+      structure: null,
+      x: 0,
+      y: 0,
+      z: 0,
+      heading: 0,
+      scale: 1,
+      host: 7,
+    },
+  });
+
+  it('change only while their lamp is out, or while nobody is near', () => {
+    const rooms = new Rooms();
+    const watch = { atOnce: false, playing: false };
+    const [child, woman] = [somebody(1), somebody(2)];
+    expect(rooms.fit([child], 0, () => 1, watch)).toEqual([child]);
+    expect(rooms.fit([woman], 1, () => 1, watch)).toEqual([child]);
+    expect(rooms.isWaiting(7)).toBe(true);
+    expect(rooms.fit([woman], 2, () => 0, watch)).toEqual([woman]);
+    expect(rooms.isWaiting(7)).toBe(false);
+    expect(rooms.fit([], 3, () => null, watch)).toEqual([]);
+    expect(rooms.isSettled).toBe(true);
+  });
+
+  it('stay for some seconds while years pass', () => {
+    const rooms = new Rooms();
+    const watch = { atOnce: false, playing: true };
+    rooms.fit([somebody(1)], 0, () => 1, watch);
+    rooms.fit([somebody(2)], 1, () => 1, watch);
+    expect(rooms.isWaiting(7)).toBe(false);
+    rooms.fit([somebody(2)], 4, () => 1, watch);
+    expect(rooms.isWaiting(7)).toBe(true);
   });
 });

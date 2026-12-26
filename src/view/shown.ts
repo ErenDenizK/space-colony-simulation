@@ -648,7 +648,7 @@ export class ShownColony {
     const inside = this.rooms.fit(
       closeUp ? this.households() : [],
       this.passed,
-      (house) => lights[house * MAX_LAMPS]!,
+      (house) => (this.isInSight(house) ? lights[house * MAX_LAMPS]! : null),
       { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
     );
     const flying = this.shipHeight();
@@ -733,6 +733,13 @@ export class ShownColony {
   private get middleOfInterest(): { x: number; z: number } {
     const { near, target } = this;
     return near ?? (target ? this.plan.placements[target.placement]! : { x: 0, z: 0 });
+  }
+
+  /** Whether people are drawn in the rooms of a house. */
+  private isInSight(row: number): boolean {
+    const { x, z } = this.middleOfInterest;
+    const home = this.plan.placements[row]!;
+    return Math.hypot(home.x - x, home.z - z) < SIGHT;
   }
 
   /** The front window that a place is closest to, or null where no home is near. */
@@ -1224,8 +1231,9 @@ export class ShownColony {
     const homes = new Map<number, { row: number; away: number; stays: Stay[] }>();
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || p.structure === null) return;
+      if (!this.isInSight(row)) return;
       const away = Math.hypot(p.x - center.x, p.z - center.z);
-      if (away < SIGHT) homes.set(p.structure, { row, away, stays: [] });
+      homes.set(p.structure, { row, away, stays: [] });
     });
     for (const stay of this.stays) {
       const home = homes.get(stay.house);

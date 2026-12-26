@@ -46,12 +46,13 @@ export class Rooms {
 
   /**
    * Returns who is drawn, out of `wanted`, who should be. `passed` counts the seconds of the
-   * visitor, and `lightOf` tells how bright a house is just now. With `atOnce`, everybody is there.
+   * visitor, and `lightOf` tells how bright a house is just now, or null where the eye is too far
+   * away for people to be drawn. With `atOnce`, everybody is there.
    */
   fit(
     wanted: readonly Inside[],
     passed: number,
-    lightOf: (house: number) => number,
+    lightOf: (house: number) => number | null,
     { atOnce, playing }: { atOnce: boolean; playing: boolean },
   ): Inside[] {
     this.waiting.clear();
@@ -61,7 +62,12 @@ export class Rooms {
     for (const [house, people] of homes) {
       const key = people.map(looksOf).join();
       const room = this.rooms.get(house);
-      if (!room || room.key === key || lightOf(house) < DARK) {
+      const light = lightOf(house);
+      if (light === null) {
+        this.rooms.delete(house);
+        continue;
+      }
+      if (!room || room.key === key || light < DARK) {
         this.rooms.set(house, { key, people, since: room?.key === key ? room.since : passed });
         continue;
       }
