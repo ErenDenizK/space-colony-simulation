@@ -290,7 +290,7 @@ float runnels(vec2 at, vec2 rises) {
  * Presses the relief of the floor into a place: its slopes, its hollows, what lies in them, and
  * what boots have brought up. The vector land is the normal of the ground without all of that.
  */
-Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 color, inout vec3 n, inout float open) {
+Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, inout vec3 color, inout vec3 n, inout float open) {
   Skin skin;
   vec2 at = p.xz;
   vec2 dx = dFdx(at);
@@ -329,10 +329,13 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
   // Packed snow is grayer than the powder around it, because its grains have grown together.
   vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
-  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * (1.0 - stone));
-  // Where most people go, all that was loose and light is gone, and what is left lies packed.
-  // It ends in single prints, like everything else that feet do.
-  color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * (1.0 - stone);
+  // Where most go, grains are pressed into each other until the ground is smooth and pale again. What
+  // feet and wheels have loosened there lies dark and rough along the sides, and ends in prints.
+  float smooth_ = firm * mix(0.45, 0.2, cover);
+  // A pixel that holds many prints holds the light ground between them as well.
+  float shown = (1.0 - stone) * (1.0 - 0.35 * smoothstep(0.03, 0.16, skin.foot)) * (1.0 - smooth_);
+  color = mix(color, below, pressed * mix(0.85, 0.95, cover) * shown);
+  color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * shown;
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
@@ -719,7 +722,7 @@ void main() {
     vec3 smoothColor = color;
     vec3 smoothNormal = n;
     float smoothOpen = open;
-    skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, color, n, open);
+    skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, color, n, open);
     // Only loose ground has this skin. Rock, blocks, and what the sea has washed have their own.
     float own = block ? 1.0 : smoothstep(land.unsure, -land.unsure, cover.deep);
 #ifdef SEA
