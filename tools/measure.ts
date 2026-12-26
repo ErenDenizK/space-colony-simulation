@@ -4,6 +4,7 @@
  *   npm run measure                  whole pictures, and what each part of them takes
  *   npm run measure -- <commit>      this version, and an older one next to it
  *   npm run measure -- --pages       the land read from pages, and next to it as each pixel works it out
+ *   npm run measure -- --change      how long the page stands still when another planet comes
  *   npm run measure -- --passes      how long each step takes when the card finishes it alone
  *   npm run measure -- --ground      how much faster a picture is without each part of the ground
  *   npm run measure -- --objects     the same for the parts of everything that people have built
@@ -26,6 +27,7 @@ import { chromium, type Browser } from 'playwright';
 import type { Camera, Object3D, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { createServer } from 'vite';
 import { groupedBy } from './cost/shares.ts';
+import { timeChange } from './measure/change.ts';
 import { timePictures, type Measured, type Timed } from './measure/pictures.ts';
 import { readsOf, teachToCount } from './measure/reads.ts';
 
@@ -57,6 +59,7 @@ const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as 
   }))
   .filter(({ shots }) => shots.length > 0);
 const wantsPages = words.includes('--pages');
+const wantsChange = words.includes('--change');
 const wantsPasses = words.includes('--passes');
 const wantsReads = words.includes('--reads');
 const wantsParts = (['ground', 'objects'] as const).find((what) => words.includes(`--${what}`));
@@ -120,7 +123,8 @@ async function measure(
   const address = server.httpServer!.address();
   if (address === null || typeof address === 'string') throw new Error('No port.');
   const found = new Map<string, Measured>();
-  for (const job of jobs) {
+  if (wantsChange) await followChanges(address.port, folder === here ? '' : ` in ${older}`);
+  for (const job of wantsChange ? [] : jobs) {
     const page = await browser.newPage({
       viewport: { width: SIZE.width, height: SIZE.height },
       deviceScaleFactor: SIZE.sharpness,
@@ -176,6 +180,30 @@ async function measure(
   await server.close();
   process.chdir(before);
   return found;
+}
+
+/** Shows all planets one after the other in one page, and then once more. */
+async function followChanges(port: number, where: string): Promise<void> {
+  const page = await browser.newPage({
+    viewport: { width: SIZE.width, height: SIZE.height },
+    deviceScaleFactor: SIZE.sharpness,
+  });
+  page.setDefaultTimeout(300_000);
+  await page.goto(`http://127.0.0.1:${port}/lab.html`);
+  await page.waitForFunction(() => 'lab' in window);
+  for (const round of ['first time', 'once more']) {
+    console.log(`\nAnother planet${where}, ${round}`);
+    console.log('  view                        world     first   slowest     usual  programs');
+    for (const { load, shots } of jobs) {
+      const { name, ...shot } = shots[0]!;
+      const size = { width: SIZE.width, height: SIZE.height };
+      const change = await page.evaluate(timeChange, [{ ...load, ...size }, shot] as const);
+      const { world, first, slowest, usual, programs } = change;
+      const cells = [world, first, slowest, usual].map(inMilliseconds);
+      console.log(`  ${name.padEnd(24)}${cells.join('')}${String(programs).padStart(10)}`);
+    }
+  }
+  await page.close();
 }
 
 interface Lab {

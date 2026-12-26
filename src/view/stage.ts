@@ -548,10 +548,14 @@ export class Stage {
   private craters: Craters | null = null;
   /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
   private pages: GroundPages | null = null;
+  /** Whether the last picture lacked pages, so that another one of the same moment shows more. */
+  private waitsForPages = false;
   /** The program of the fine mesh around the eye, as long as no pages are read. */
   private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
+  /** Programs of the ground that no picture has needed yet, but the next step of the eye may. */
+  private coming: Material[] = [];
   /** How clouds shade the ground of each town. */
   private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
@@ -1253,20 +1257,12 @@ export class Stage {
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
     if (!this.pages || !isKeepable(world)) return;
-    // Whole patches, because a page may reach from the land into the water beside it.
     const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
-    const patches = world.mesh.patches.slice(0, GROUND_PATCHES).map(({ start, count }) => {
-      const whole = new BufferGeometry();
-      whole.attributes = attributes;
-      whole.setIndex(index);
-      whole.setDrawRange(start, count);
-      return whole;
-    });
-    this.pages.setGround(
-      world.mesh,
-      { radius: world.look.radius, distance: world.frame.distance },
-      patches,
-    );
+    const geometry = new BufferGeometry();
+    geometry.attributes = attributes;
+    geometry.setIndex(index);
+    const { look, frame, mesh } = world;
+    this.pages.setGround(mesh, { radius: look.radius, distance: frame.distance }, geometry);
   }
 
   /** Lets the ground read its pages, or work everything out for each pixel. */
@@ -1307,6 +1303,10 @@ export class Stage {
       // three.js keeps the program of every planet that has been here.
       material.needsUpdate = true;
     }
+    // Beside a crater, the fine mesh takes another program than on smooth ground.
+    const { nearTerrain, nearLand } = this.materials;
+    const near = this.pages ? [nearLand, nearSmoothLand] : [nearTerrain, nearSmooth];
+    this.coming = craterNumbers(look).shares[0] > 0 ? near : [];
   }
 
   /** Whether a crater may reach the ground within so many meters of a place. */
@@ -1670,7 +1670,7 @@ export class Stage {
 
   /** Whether more pictures of the same moment would still make it finer. See `render`. */
   get isUnfinished(): boolean {
-    return this.gathers && this.gathering.isUnfinished;
+    return this.waitsForPages || (this.gathers && this.gathering.isUnfinished);
   }
 
   /** Makes the images of all steps, as large as the pictures are now. */
@@ -2134,9 +2134,8 @@ export class Stage {
     camera.updateMatrixWorld();
     // Two towns on one ground would need two sets of pages.
     const isPaged = this.pages !== null && near && parts.length === 1 && isKeepable(this.world);
-    const isWhole = !isPaged || this.pages!.prepare(camera, perRadian / this.scale, this.town);
+    this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
-    if (!isWhole) this.onChange();
     const { gathering, gathers } = this;
     const sight = {
       toClip: new Matrix4()
@@ -2147,7 +2146,7 @@ export class Stage {
       eye: (this.town.flotilla ? pose : eye).position,
     };
     if (gathers) {
-      const { x, y } = gathering.shift(this.scale, rests && isWhole);
+      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages);
       camera.projectionMatrix.elements[8]! -= (2 * x) / width;
       camera.projectionMatrix.elements[9]! -= (2 * y) / height;
     }
@@ -2229,6 +2228,9 @@ export class Stage {
       renderer.compile(one, camera, this.scene);
       this.torn.isMade = true;
     }
+    // One in each picture, before a picture has to wait for it.
+    const next = near && this.coming.pop();
+    if (next) renderer.compile(new Mesh(new BufferGeometry(), next), camera, this.scene);
 
     shared.uDepth!.value = this.sceneTarget.depthTexture;
     // Where the world is a point, its air is thinner than a pixel.

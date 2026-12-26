@@ -194,6 +194,8 @@ Near the shore, one train of numbered waves takes over. `shore.ts` works out on 
 
 A planet with a sea has four programs for its surface: for dry land, for the shore, for open water that waves may break in, and for the deep. `open-sea.ts` sorts the triangles by what the sea can do to them. `shaders/terrain.ts` draws the first two and `shaders/open-sea.ts` the others. `mirrored-sky.ts` keeps the table of the sky that water mirrors. See [decision 0014](decisions/0014-the-sea.md).
 
+The programs of the ground hold only what a planet has: `Stage.fitGround` builds craters and volcanoes in, or leaves them out. With `?land=pages`, dry land reads its finished skin from pages, which `ground-pages.ts` draws from above once and keeps, and `pages.ts` chooses by the width of a pixel ([decision 0037](decisions/0037-the-skin-of-the-land-in-pages.md)). Clouds shade everything below them through one small map, see `cloud-shade.ts`.
+
 ### One frame
 
 1. Ground and objects, with depth.
