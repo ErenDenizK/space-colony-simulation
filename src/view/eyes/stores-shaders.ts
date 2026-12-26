@@ -63,7 +63,9 @@ void main() {
   // Its form in the light of the night sky, and an edge that stands out from the dark.
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   float across = 1.0 - abs(dot(n, normalize(cameraPosition - vPosition)));
-  outColor = vec4(0.0, (0.2 + 0.16 * uHome) * max(n.y, 0.0) + 0.6 * across * across * across * (1.0 - abs(n.y)), 0.0, shows);
+  float moon = 0.5 + 0.5 * dot(n, normalize(vec3(0.6, 0.55, -0.6)));
+  float form = 0.42 * moon * moon + 0.12 * uHome * max(n.y, 0.0) + 0.6 * across * across * across * (1.0 - abs(n.y));
+  outColor = vec4(0.0, form, 0.0, shows);
 }
 `
     }`,
@@ -142,7 +144,7 @@ void main() {
     color *= isLoad ? 1.0 : 0.35;
   } else if (vCrate.x < 1.5) {
     // The wheel and the bars are bare metal, and the case below them is dull.
-    color *= isLoad ? 1.18 : 0.62 * (1.0 - 0.45 * line(abs(abs(vAt.x) - 0.5), 0.05, pixel));
+    color *= isLoad ? 1.3 : 0.55 * (1.0 - 0.45 * line(abs(abs(vAt.x) - 0.5), 0.05, pixel));
     shine = isLoad ? 0.35 : 0.0;
   } else if (vCrate.x < 2.5) {
     color *= isLoad ? 1.0 - 0.35 * line(abs(abs(vAt.y + 0.02) - 0.18), 0.03, pixel) : 0.4;
@@ -178,7 +180,7 @@ void main() {
   float pixel = max(length(fwidth(vAt.xz)) * 0.7, 1e-4);
   // An outline that is thinner than a pixel becomes a dull floor of the same color.
   float drawn = line(abs(edge - 0.07), 0.07, pixel);
-  float cover = clamp(0.95 * drawn + 0.16 + 0.12 * smoothstep(0.1, 0.5, pixel), 0.0, 1.0);
+  float cover = clamp(0.95 * drawn + 0.16 + 0.22 * smoothstep(0.1, 0.5, pixel), 0.0, 1.0);
   vec3 color = paint() * vec3(0.62, 0.55, 0.52) * (0.85 + 0.3 * vCrate.z) * reaching(vCrate.y);
   outColor = vec4(color * cover, ${CRATE} * cover);
 }
@@ -248,18 +250,19 @@ vec2 scattered(vec2 cell) {
 }
 /** Where ice has cracked at a place, in fields about a meter across. Some borders never broke. */
 float cracked(vec2 at, float wide) {
-  vec2 cell = floor(at), near = vec2(0.0), next = vec2(0.0);
+  vec2 cell = floor(at), near = vec2(0.0), next = vec2(0.0), own = cell, other = cell;
   float first = 9.0, second = 9.0;
   for (int v = -1; v <= 1; v++)
     for (int u = -1; u <= 1; u++) {
       vec2 one = cell + vec2(u, v);
       vec2 to = one + 0.15 + 0.7 * scattered(one) - at;
       float far = dot(to, to);
-      if (far < first) { second = first; next = near; first = far; near = to; }
-      else if (far < second) { second = far; next = to; }
+      if (far < first) { second = first; next = near; other = own; first = far; near = to; own = one; }
+      else if (far < second) { second = far; next = to; other = one; }
     }
   float off = 0.5 * (second - first) / max(distance(near, next), 0.05);
-  float luck = fract(sin(dot(floor((near + next + 2.0 * at) * 4.0), vec2(12.99, 78.23))) * 4375.85);
+  // Both cells of a border give it the same luck.
+  float luck = fract(scattered(own).x + scattered(other).x);
   return (1.0 - smoothstep(0.0, wide, off)) * smoothstep(0.35, 0.95, luck);
 }
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WebGLRenderer } from 'three';
 import { Eyes, OPENING_SECONDS } from '../../src/view/eyes/eyes.ts';
 import { BODY_WATTS } from '../../src/view/eyes/heat.ts';
+import type { Moment, Sight } from '../../src/view/eyes/sight.ts';
 import { pruned } from '../../src/view/eyes/prune.ts';
 import {
   HEAT_FRAGMENT,
@@ -11,6 +12,8 @@ import {
   warmTerrainFragment,
 } from '../../src/view/eyes/shaders.ts';
 import { suitLoss } from '../../src/view/eyes/thermal.ts';
+import type { ShownColony } from '../../src/view/shown.ts';
+import type { Town } from '../../src/view/town.ts';
 
 describe('opening an eye', () => {
   const eyes = (): Eyes => new Eyes(null as unknown as WebGLRenderer, {}, new Map(), 0);
@@ -51,6 +54,32 @@ describe('opening an eye', () => {
     one.advance(OPENING_SECONDS / 2);
     one.advance(OPENING_SECONDS);
     expect(one.isOpen).toBe(false);
+  });
+});
+
+describe('changing from one eye to another', () => {
+  it('lets the first one forget its towns once the second is fully open', () => {
+    const eyes = new Eyes(null as unknown as WebGLRenderer, {}, new Map(), 0);
+    const forgotten: Town[] = [];
+    const sight = (kind: string): Sight => ({
+      tell: () => undefined,
+      forget: (town) => kind === 'heat' && forgotten.push(town),
+      hold: () => true,
+      materialFor: () => null,
+      over: '',
+      uniforms: {},
+    });
+    Object.assign(eyes, { made: { heat: () => sight('heat'), stores: () => sight('stores') } });
+    const town = {} as Town;
+    const follow = (): void => eyes.follow([{ town } as ShownColony], {} as Moment);
+    eyes.set('heat', true);
+    follow();
+    eyes.set('stores');
+    eyes.advance(OPENING_SECONDS / 2);
+    follow();
+    expect(forgotten).toHaveLength(0);
+    eyes.advance(OPENING_SECONDS);
+    expect(forgotten).toEqual([town]);
   });
 });
 
