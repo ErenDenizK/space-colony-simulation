@@ -67,10 +67,45 @@ const upright = (body: Body, side: 1 | -1, lean: number, bent = 0.016): Trunk =>
   headTurn: [0, 0, 0],
 });
 
+/** From this height of the hips over the knees on, a seat is so high that the feet hang. */
+const OUT_OF_REACH = 0.12;
+
+/**
+ * A small child on a seat for grown people: far back on it, the shins hanging over the edge, and the
+ * feet well above the floor.
+ */
+function dangling(
+  body: Body,
+  hip: number,
+  lean: number,
+): { trunk: Trunk; legs: Record<Side, LegPose> } {
+  const leg = (sign: 1 | -1, ahead: number): LegPose => {
+    const down = 0.012 + body.shin * Math.cos(ahead);
+    const out = body.thigh * 0.985 + body.shin * Math.sin(ahead);
+    return {
+      ankle: [sign * body.hipHalf * 1.45, hip - down, out - 0.03],
+      pole: [sign * 0.1, 1, 0.8],
+      yaw: sign * 0.1,
+      // Nothing holds the toes up.
+      pitch: ahead - 0.3,
+    };
+  };
+  return {
+    trunk: {
+      pelvis: [0, hip, -0.03],
+      pelvisTurn: [-0.06 + lean * 0.4, 0, 0],
+      chestTurn: [lean, 0, 0],
+      headTurn: [0, 0, 0],
+    },
+    legs: { L: leg(1, 0.2), R: leg(-1, 0.04) },
+  };
+}
+
 /** On a stool of canvas, which gives way a little. */
 function sitting(body: Body, lean: number): { trunk: Trunk; legs: Record<Side, LegPose> } {
   const hip = SEAT_METERS - 0.02 + 0.078 * body.limb;
   const knee = body.shin + body.ankle;
+  if (hip - knee > OUT_OF_REACH) return dangling(body, hip, lean);
   // A child sits forward, so that the toes reach the floor.
   const ahead = Math.sqrt(Math.max(0.05, (body.thigh * 0.985) ** 2 - (hip - knee) ** 2));
   const legs = {
@@ -499,11 +534,16 @@ const SCENES: Record<string, Make> = {
       legs: standing(body, -1),
       arms: { L: arm('L'), R: arm('R') },
       grips: { L: 'fold', R: 'fold' },
-      look: { hair: 'curls', gaze: [0, 0.12], smile: 0.8, open: 0.75 },
+      look: { hair: 'curls', gaze: [0, 0.12], smile: 0.8, open: 1 },
       outfit: { top: 'shirt', neck: 'crew', bib: true },
       things: [{ thing: 'rabbit', frame: frameAt(toy, [0, 0.12, 0.08], 0.95) }],
     };
   },
+  'small child, book': read(
+    { hair: 'bob', gaze: [0, -0.18], smile: 0.6, open: 0.85 },
+    { top: 'sweater', neck: 'crew', bib: true },
+    0.12,
+  ),
   'small child, cold': freeze({ hair: 'cap', ...drawnDown }, { top: 'coat', neck: 'scarf' }, -1),
 };
 

@@ -14,10 +14,7 @@ export const recipes: HomeRecipe[] = GROWN_WORLDS.flatMap((name, world) =>
         values,
         // The page builds its houses on soil, on decks too.
         footing: 'soil' as const,
-        describe: (built) => {
-          const { lamps, rooms, shining } = describeGrown(built, values, 'soil');
-          return { lamps, windows: [], stands: [], rooms, shining };
-        },
+        describe: describeGrown,
       };
     }),
   ),

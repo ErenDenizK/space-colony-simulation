@@ -96,7 +96,7 @@ function digit(joints: readonly Vector3[], radius: number): Field {
   return (x, y, z) => pieces.reduce((d, piece) => blendMin(d, piece(x, y, z), 0.005), 1);
 }
 
-function fingerJoints(grip: GripShape, i: number): Vector3[] {
+function fingerJoints(grip: GripShape, i: number, short: number): Vector3[] {
   const finger = FINGERS[i]!;
   const share = i / 3;
   const side = (share - 0.4) * grip.spread * 2;
@@ -107,10 +107,10 @@ function fingerJoints(grip: GripShape, i: number): Vector3[] {
   ];
   finger.bones.forEach((length, k) => {
     angle += lerp(grip.index[k]!, grip.little[k]!, share);
-    const flat = Math.cos(angle) * length;
+    const flat = Math.cos(angle) * length * short;
     joints.push(
       joints[joints.length - 1]!.clone().add(
-        new Vector3(Math.sin(side) * flat, -flat, -Math.sin(angle) * length),
+        new Vector3(Math.sin(side) * flat, -flat, -Math.sin(angle) * length * short),
       ),
     );
   });
@@ -129,13 +129,14 @@ const palm: Field = (x, y, z) => {
   return Math.hypot(Math.max(0, side + 0.012), y - cy) - 0.012 + Math.min(0, side + 0.012);
 };
 
-function handForm(grip: GripShape): Field {
+/** `full` is 1 for the short, soft fingers of a small child. */
+function handForm(grip: GripShape, full: number): Field {
   const fingers = FINGERS.map((finger, i) => {
-    const joints = fingerJoints(grip, i);
-    return { form: digit(joints, finger.radius), knuckle: joints[1]! };
+    const joints = fingerJoints(grip, i, 1 - 0.1 * full);
+    return { form: digit(joints, finger.radius * (1 + 0.16 * full)), knuckle: joints[1]! };
   });
   const joints = grip.thumb.map((p) => new Vector3(...p));
-  const thumb = digit(joints, 0.0108);
+  const thumb = digit(joints, 0.0108 * (1 + 0.12 * full));
   const ball = capsule(ROOT, triple(joints[0]!.clone().lerp(joints[1]!, 0.75)), 0.0135, 0.0112);
   return (x, y, z) => {
     let d = blendMin(palm(x, y, z), ball(x, y, z), 0.018);
@@ -164,9 +165,10 @@ export function addHand(
   size: number,
   bare: number,
   covered: Field,
+  full = 0,
 ): void {
   const mirror = side === 'L' ? 1 : -1;
-  const form = handForm(GRIPS[grip]);
+  const form = handForm(GRIPS[grip], full);
   const hand = inFrame(frame, (x, y, z) => form(x * mirror, y, z) * size);
   const start = wrist.clone().lerp(elbow, bare);
   const arm = capsule(

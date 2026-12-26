@@ -180,7 +180,7 @@ function describeBorn(form: BornForm): HomeDescription {
     lamps: seen.lamps.map((lamp) => ({ ...lamp, at: moved(lamp.at) })),
     windows: seen.windows.map((window) => ({ ...window, center: moved(window.center) })),
     stands: seen.stands.map((stand) => ({ ...stand, at: moved(stand.at) })),
-    door: moved(seen.door),
+    door: form.doorway,
   };
 }
 
@@ -198,7 +198,7 @@ const paneOf = (
 });
 
 /** The second plan: the loom at the back, supper at the right, and the garden behind the wall. */
-function describeTwin(form: BornForm): HomeDescription & { door: Point } {
+function describeTwin(form: BornForm): HomeDescription {
   const { floor, main, nest } = form;
   const at = (x: number, z: number): Point => [x, floor, z];
   const table = tableAt(form);
@@ -231,11 +231,10 @@ function describeTwin(form: BornForm): HomeDescription & { door: Point } {
     ],
     rooms: { room: 0, nest: 1, lock: 2 },
     shining: { shade: 0, skin: 0, nestSkin: 1, lockSkin: 2, glow: 3 },
-    door: [form.landing.x, 0, form.landing.end + 0.2],
   };
 }
 
-function describeBud(form: BornForm): HomeDescription & { door: Point } {
+function describeBud(form: BornForm): HomeDescription {
   const { floor, weight, main, nest } = form;
   const at = (x: number, z: number): Point => [x, floor, z];
   const table = tableAt(form);
@@ -282,6 +281,5 @@ function describeBud(form: BornForm): HomeDescription & { door: Point } {
     ],
     rooms: { room: 0, nest: 1, lock: 2 },
     shining: { shade: 0, skin: 0, nestSkin: 1, lockSkin: 2, glow: 3 },
-    door: [form.landing.x, 0, form.landing.end + 0.2],
   };
 }

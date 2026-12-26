@@ -50,6 +50,8 @@ export function bondsIn(present: readonly Present[]): Bond[] {
   present.forEach((one, giver) =>
     present.forEach((other, receiver) => {
       if (giver === receiver) return;
+      // Those who watch, sleep, or avoid each other have their own reasons to touch, or none.
+      if (one.lodger.act || other.lodger.act) return;
       const { figure, scale, heading } = one.lodger;
       // Both arms around a rabbit leave none for anybody else.
       const hands = figure.build === 'small child' ? [] : FREE[figure.doing];
