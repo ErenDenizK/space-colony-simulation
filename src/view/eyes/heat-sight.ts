@@ -30,7 +30,7 @@ import { RADIATOR_KELVIN } from '../warmth.ts';
 import { BODY_WATTS, groundWarmth, HeatRecord, outsideAt, skinOf } from './heat.ts';
 import type { Shape, TownWarmth, Warmth } from './heat.ts';
 import { letsOut, liningOf, type Lining } from './lining.ts';
-import { Tally, TONES } from './range.ts';
+import { fillsOf, Tally, TONES } from './range.ts';
 import { likeness, subjectOf, table, type Moment, type Sight } from './sight.ts';
 import {
   HEAT_FRAGMENT,
@@ -585,8 +585,6 @@ function partsOf(
 const LINES = { across: 3, up: 11 };
 /** Most of a picture that buildings are thought to fill, because they hide each other. */
 const MOST_BUILT = 0.5;
-/** Share of the box around a building that the building itself fills, seen from the front. */
-const FILLS_BOX = 0.55;
 
 /** Cameras give more grays to what has many details than to an even sky, so buildings count more. */
 const DETAILED = 2.2;
@@ -603,20 +601,17 @@ function count(tally: Tally, { things, air, ground }: Told, camera: PerspectiveC
 
   const at = new Vector4();
   let built = 0;
+  let largest = 0;
   const seen = things.map(({ x, y, z, width, height: tall, parts }) => {
-    at.set(x, y, z, 1)
-      .applyMatrix4(camera.matrixWorldInverse)
-      .applyMatrix4(camera.projectionMatrix);
-    if (at.w < 1) return { share: 0, parts };
-    const [wide, high] = [(width * p[0]!) / at.w, (tall * p[5]!) / at.w];
-    const inside = (place: number, size: number): number =>
-      1 - smoothstep(0.9, 1.1 + 0.5 * size, Math.abs(place / at.w));
-    const share =
-      Math.min(0.8, (FILLS_BOX * wide * high) / 4) * inside(at.x, wide) * inside(at.y, high);
+    at.set(x, y, z, 1).applyMatrix4(camera.matrixWorldInverse);
+    const meters = Math.hypot(at.x, at.y, at.z);
+    at.applyMatrix4(camera.projectionMatrix);
+    const share = fillsOf(at, meters, [width * p[0]!, tall * p[5]!]);
     built += share;
+    largest = Math.max(largest, share);
     return { share, parts };
   });
-  const fills = MOST_BUILT * (1 - Math.exp(-built / MOST_BUILT));
+  const fills = Math.max(MOST_BUILT * (1 - Math.exp(-built / MOST_BUILT)), 0.98 * largest);
   if (built > 0)
     for (const { share, parts } of seen)
       if (share > 1e-6)

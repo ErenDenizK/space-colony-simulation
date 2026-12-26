@@ -7,7 +7,7 @@
  * the scene alone: they never flicker, and the same view always looks the same.
  */
 
-import { clamp } from '../../core/math.ts';
+import { clamp, lerp, smoothstep } from '../../core/math.ts';
 
 /** Steps of the curve from the coldest to the warmest gray. */
 export const TONES = 512;
@@ -133,4 +133,27 @@ export function toneOf({ low, high, tones }: ToneCurve, kelvin: number): number 
   const at = clamp((kelvin - low) / (high - low), 0, 1) * TONES;
   const i = Math.min(TONES - 1, Math.floor(at));
   return tones[i]! + (tones[i + 1]! - tones[i]!) * (at - i);
+}
+
+/** Share of the box around a building that the building itself fills, seen from the front. */
+const FILLS_BOX = 0.55;
+
+/**
+ * Share of a picture that a thing fills, from 0 to 1. `at` is its middle in clip space, `meters` its
+ * distance from the camera, and `size` how wide and high it would be one meter away, in pictures of
+ * width 2. The answer changes slowly while somebody walks past, so the range of the camera does too.
+ */
+export function fillsOf(
+  at: { x: number; y: number; w: number },
+  meters: number,
+  size: readonly [number, number],
+): number {
+  if (at.w <= 1) return 0;
+  // The front is closer than the middle.
+  const away = Math.max(meters - 0.15 * size[0], 0.4 * meters);
+  const covers = (middle: number, wide: number): number =>
+    Math.max(0, Math.min(1, middle + wide / 2) - Math.max(-1, middle - wide / 2)) / 2;
+  const box = covers(at.x / at.w, size[0] / away) * covers(at.y / at.w, size[1] / away);
+  // Whoever stands right before a wall sees nothing else.
+  return box * lerp(FILLS_BOX, 1, smoothstep(0.5, 1, box)) * smoothstep(1, 4, at.w);
 }
