@@ -122,8 +122,10 @@ export class Pane {
     if (!this.content) return;
     const { offsetWidth: width, offsetHeight: height } = this.content;
     if (width === this.size.width && height === this.size.height) return;
+    // Glass that draws back has nothing to show, so it does not linger.
+    const shrinks = width <= this.size.width && height <= this.size.height;
     this.size = { width, height };
-    if (this.isOpen) this.aim(OPENING);
+    if (this.isOpen) this.aim(shrinks ? CLOSING : OPENING);
   }
 
   /**
@@ -251,9 +253,10 @@ export class Pane {
   /** Lets time pass. Returns whether it still moves, so that the picture behind it is drawn. */
   advance(seconds: number): boolean {
     this.isNew = false;
-    const moved = [this.x, this.y, this.width, this.height]
-      .map((spring) => spring.advance(seconds, 0.2))
-      .includes(true);
+    const box = [this.x, this.y, this.width, this.height];
+    // Nobody sees the rest of the way of a pane that is gone.
+    if (this.isAway && !this.isOpen) for (const spring of box) spring.jump(spring.goal);
+    const moved = box.map((spring) => spring.advance(seconds, 0.2)).includes(true);
     const faded = [this.shown, this.arrived]
       .map((spring) => spring.advance(seconds, 0.004))
       .includes(true);

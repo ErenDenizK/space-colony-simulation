@@ -100,8 +100,13 @@ export class Distance {
     this.column = make(
       'div',
       { class: 'distance' },
-      this.northKey,
-      make('div', { class: 'scales' }, this.light, ...ORDER.map((scale) => this.keys[scale])),
+      make(
+        'div',
+        { class: 'scales' },
+        this.northKey,
+        this.light,
+        ...ORDER.map((scale) => this.keys[scale]),
+      ),
     );
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
@@ -202,7 +207,7 @@ export class Distance {
     const company = this.companyAt(now);
     this.company = company;
     if (!company) {
-      tag.close(originOf(keys[now.scale]));
+      if (tag.isOpen) tag.close(originOf(keys[now.scale]));
       return;
     }
     say(this.who.querySelector('span')!, company.name);

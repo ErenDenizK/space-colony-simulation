@@ -26,7 +26,7 @@ export class Outline {
   private readonly visit: Visit;
   private thing: Thing | null = null;
   private piece: Answering | null = null;
-  private things: readonly Answering[] = [];
+  private day = -1;
 
   constructor(visit: Visit) {
     this.visit = visit;
@@ -42,11 +42,12 @@ export class Outline {
   read(thing: Thing, future: number, spot: Spot): Box | null {
     if (!spot.isSeen) return null;
     if (thing.kind === 'structure') {
-      const things = this.visit.view.thingsOf(future);
-      if (thing !== this.thing || things !== this.things) {
-        this.things = things;
+      const { view, day } = this.visit;
+      // The list is made anew whenever somebody walks, but a building only changes with the days.
+      if (thing !== this.thing || day !== this.day) {
+        this.day = day;
         this.thing = thing;
-        this.piece = this.pieceAt(spot, things, thing);
+        this.piece = this.pieceAt(spot, view.thingsOf(future), thing);
       }
       if (this.piece) return this.around(this.piece);
     }

@@ -152,9 +152,10 @@ export class Dock {
 
   /** Whether anything can be done or undone. What exactly is found out when somebody asks. */
   private get mayStepIn(): boolean {
-    const { run, other, followed, shared, running, questions } = this.visit;
+    const { run, other, followed, shared, running, playing } = this.visit;
     if (!run || other || followed || shared || running) return false;
-    return questions.length > 0 || run.deeds.length > 0;
+    // To look for questions takes too long for every moment of passing years.
+    return playing || run.deeds.length > 0 || this.visit.questions.length > 0;
   }
 
   /** A key in use takes the one color, and the sign of what is in use. */
