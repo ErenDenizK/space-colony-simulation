@@ -166,6 +166,46 @@
   top: 0;
 }
 
+/*
+ * Somebody is only watching: the pieces nearly disappear, and the first movement brings them back.
+ * Their opacity belongs to their springs, so other values change here.
+ */
+.piece {
+  transition:
+    backdrop-filter 0.25s,
+    background-color 0.25s,
+    box-shadow 0.25s;
+}
+
+.piece::before {
+  transition: opacity 0.25s;
+}
+
+.piece > .pane-content {
+  transition: filter 0.25s;
+}
+
+.quietly .piece,
+.quietly .piece::before,
+.quietly .piece > .pane-content {
+  transition-duration: 1.4s;
+}
+
+.quietly .piece:not(.telling) {
+  background-color: transparent;
+  -webkit-backdrop-filter: blur(3px) brightness(0.86) saturate(1.1);
+  backdrop-filter: blur(3px) brightness(0.86) saturate(1.1);
+  box-shadow: none;
+}
+
+.quietly .piece:not(.telling)::before {
+  opacity: 0.35;
+}
+
+.quietly .piece:not(.telling) > .pane-content {
+  filter: opacity(0.5);
+}
+
 /* The state of the world */
 
 .world-key {
@@ -788,6 +828,23 @@ p.running {
   transform: scale(-1);
 }
 
+.finder.faint {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.finder.faint.on {
+  opacity: 0.65;
+}
+
+.finder.faint.for-tool.on {
+  opacity: 1;
+}
+
+.finder.faint:not(.for-tool) i {
+  border-color: #fff;
+}
+
 .light-over {
   position: absolute;
   width: 5px;
@@ -795,7 +852,7 @@ p.running {
   margin: -2.5px;
   border-radius: 50%;
   background: var(--lit);
-  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.35);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -975,7 +1032,7 @@ p.running {
 
 .world .scroll,
 .story-page .scroll {
-  max-height: min(440px, calc(100vh - 200px));
+  max-height: min(400px, calc(100vh - 200px));
 }
 
 .world {
@@ -1440,18 +1497,18 @@ p.running {
 
 .far-words {
   position: absolute;
+  display: grid;
+  gap: 8px;
 }
 
 .far-words > div {
-  position: absolute;
-  bottom: 0;
   width: 300px;
 }
 
 .far-words .fine {
-  color: var(--faint);
+  color: rgb(255 255 255 / 0.55);
 }
 
 .far-words .gone {
-  visibility: hidden;
+  display: none;
 }

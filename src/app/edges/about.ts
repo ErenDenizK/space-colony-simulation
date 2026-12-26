@@ -10,9 +10,9 @@ import type { Pane, Place } from '../frost/pane.ts';
 import type { Play } from '../play/play.ts';
 import type { Card, Thing } from '../play/things.ts';
 import { DEED_TOOLS, type DeedName, type DeedTool } from '../play/tools.ts';
-import { TOOL_SIGNS } from './dock.ts';
+import { TOOL_SIGNS } from './trays.ts';
 import type { Visit } from '../visit.ts';
-import { Marks } from './marks.ts';
+import type { Marks } from './marks.ts';
 import { Outline, type Box } from './outline.ts';
 import { key, mark, say, show } from './parts.ts';
 import { EDGE, INSET, type Room } from './room.ts';
@@ -156,7 +156,7 @@ export class Beside {
   private readonly visit: Visit;
   private readonly play: Play;
   private readonly outline: Outline;
-  private readonly marks = new Marks();
+  private readonly marks: Marks;
   private about: About | null = null;
   private thing: Thing | null = null;
   private side: Side = 'right';
@@ -164,10 +164,11 @@ export class Beside {
   /** Height of the words when the pane was put beside the thing. */
   private height = 0;
 
-  constructor(room: Room, visit: Visit, play: Play) {
+  constructor(room: Room, visit: Visit, play: Play, marks: Marks) {
     this.visit = visit;
     this.play = play;
-    this.outline = new Outline(play);
+    this.marks = marks;
+    this.outline = new Outline(visit);
     this.pane = room.pane('beside');
     mark(this.pane.node, 'role', 'group');
     mark(this.pane.node, 'aria-label', 'The chosen thing');
@@ -188,7 +189,7 @@ export class Beside {
       pane.fill(this.about.node);
       this.thing = thing;
       const spot = play.spot();
-      this.box = (spot && this.outline.read(spot)) ?? this.box ?? somewhere();
+      this.box = (spot && this.outline.read(thing, play.future, spot)) ?? this.box ?? somewhere();
       this.side = this.sideFor(this.box, null);
       pane.open(middleOf(this.box), this.placeAt(this.box, this.side));
     } else this.about!.write(card, play, visit);
@@ -197,12 +198,13 @@ export class Beside {
   /** Runs for every picture: the thing or the eye may have moved. */
   place(seconds: number): void {
     const { play, marks, pane } = this;
-    const spot = this.thing && play.spot();
-    const box = spot ? this.outline.read(spot) : null;
-    marks.find(this.thing, box);
+    const { thing } = this;
+    const spot = thing && play.spot();
+    const box = thing && spot ? this.outline.read(thing, play.future, spot) : null;
+    marks.find(thing, box);
     marks.light(play.marks());
     marks.advance(seconds);
-    if (!this.thing || !box) return;
+    if (!thing || !box) return;
     this.box = box;
     const side = this.sideFor(box, this.side);
     const place = this.placeAt(box, side);

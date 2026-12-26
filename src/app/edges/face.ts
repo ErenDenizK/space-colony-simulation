@@ -2,26 +2,33 @@
  * Edges. Each kind of thing has one small place at an edge of the window, where the hand finds it
  * without looking. The middle belongs to the land.
  *
- * What stands there all the time, and what would be lost without it:
+ * What stands there all the time, what would be lost without it, and what it has taken in:
  *
  * - `state.ts`, upper left: the planet, how many people, and the two readings that count now.
- *   Without it nobody knows how the town is doing. It holds the way to the world and to every
- *   reading, so neither needs a key of its own elsewhere.
+ *   Without it nobody knows how the town is doing. The name, the hour, and the world went into the
+ *   small planet, and all readings into the key beside them.
  * - `years.ts`, lower left: play, three speeds, the year, and the century as one line. Without it
- *   time could not be touched. The line is its own table of contents, so there is no list of years.
- * - `dock.ts`, lower middle: before a landing the worlds and the landing, later the three tools.
- *   Without it a visitor only watches. It is the one place where something can be done, and it also
- *   says what is in the hand, so no mode needs a banner.
- * - `distance.ts`, lower right: the four distances of the eye. Without it nobody would find the window or
- *   the system. The sign of the town is home, so there is no key for home.
- * - `news.ts`, upper right: what has just happened. It goes back into its sign once it is read.
+ *   nobody could touch time. The chart of the people and the list of moments went into the line.
+ * - `dock.ts`, lower middle: before a landing the worlds and the landing, later three tools.
+ *   Without it a visitor only watches. Every mode says here what it is and how to leave it.
+ * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
+ *   the system. The way home went into the sign of the town.
+ * - `news.ts`, upper right: what has just happened. Without it a death would be a smaller number
+ *   and nothing else. Once it is read, only the sign of the story is left.
  *
- * What comes when it is called: the thing that was touched (`about.ts`), the past of a reading, all
- * readings (`readings.ts`), a tray of tools, the world (`world.ts`), and the story.
+ * What comes when it is called, and goes when it is done:
  *
- * Dropped: a bar for the name of the colony (its planet stands for it), a key for home (the town),
- * a clock for the hour (the light on the small planet), a legend for each way of seeing (one line in
- * the tray), and a box for the end (news with three keys).
+ * - `about.ts`: the thing that was touched, beside the thing. It is the reason to touch anything.
+ * - `trays.ts`: what each of the three tools can do. `in-hand.ts`: what is in use.
+ * - `reading.ts` and `readings.ts`: the past of one reading and why it is so, and all of them.
+ * - `world.ts`: the values of the world, other worlds, and other luck.
+ * - The story, out of its sign.
+ * - `tip.ts`: the name of a key or of a thing in the land, so that no key needs words.
+ *
+ * Whoever only watches gets the land alone: `quiet.ts`.
+ *
+ * Dropped as too weak: a bar with the name of the colony, a key for home, a clock for the hour, a
+ * legend for each way of seeing, a panel for the end, and a table of facts beside each thing.
  */
 
 import '../frost/glass.css';
@@ -30,15 +37,19 @@ import { PlayFace } from '../play/play-face.ts';
 import { atAGlance } from '../play/measures.ts';
 import type { Visit } from '../visit.ts';
 import { Beside } from './about.ts';
-import { Dock, TOOL_SIGNS } from './dock.ts';
+import { Dock } from './dock.ts';
 import { Distance } from './distance.ts';
+import { Marks } from './marks.ts';
 import { News } from './news.ts';
 import { pointerWith } from './pointer.ts';
+import { Pointing } from './pointing.ts';
+import { Quiet } from './quiet.ts';
 import type { Shown } from './reading.ts';
 import { Readings } from './readings.ts';
 import { EDGE, INSET, Room, isNarrow } from './room.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
+import { TOOL_SIGNS } from './trays.ts';
 import { World } from './world.ts';
 import { Years } from './years.ts';
 
@@ -57,6 +68,8 @@ export class Edges extends PlayFace {
   private readonly world: World;
   private readonly beside: Beside;
   private readonly tip: Tip;
+  private readonly pointing: Pointing;
+  private readonly quiet = new Quiet();
   /** Words that are said once in place of the news, because something went wrong. */
   private failure = '';
 
@@ -67,8 +80,12 @@ export class Edges extends PlayFace {
     if (visit.options.get('glass') === 'off') classList.add('without-glass');
     const { play } = this;
     this.room = new Room(visit.view.calm);
-    this.beside = new Beside(this.room, visit, play);
-    this.readings = new Readings(this.room, () => this.writeReadings());
+    const marks = new Marks();
+    this.beside = new Beside(this.room, visit, play, marks);
+    this.readings = new Readings(this.room, () => {
+      this.world.close();
+      this.writeReadings();
+    });
     this.world = new World(this.room, visit, {
       facts: this.worldFacts,
       warnings: this.worldWarnings,
@@ -81,6 +98,7 @@ export class Edges extends PlayFace {
     this.time = new Years(this.room, visit);
     this.distance = new Distance(this.room, visit, play);
     this.tip = new Tip(this.room);
+    this.pointing = new Pointing(visit, play, marks, this.tip);
     addEventListener('resize', () => this.settle());
     // Whoever reaches into the land is done with the small panes of the keys.
     visit.canvas.addEventListener('pointerdown', () => {
@@ -182,7 +200,10 @@ export class Edges extends PlayFace {
     this.beside.place(seconds);
     this.distance.look();
     this.distance.advance(seconds);
+    this.pointing.advance(now);
     this.tip.advance(now);
+    const { visit, play } = this;
+    this.quiet.advance(now, visit.playing && !play.tool && !play.thing);
   }
 
   /** The border between two futures ends over the tools, and words over the system keep off. */

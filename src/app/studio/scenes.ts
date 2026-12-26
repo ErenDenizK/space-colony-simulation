@@ -188,6 +188,22 @@ const FILMS: readonly Place[] = [
       every: 34,
     },
   },
+  {
+    name: 'film-years',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // Points at a year of which nothing is told, then at one with a told moment, and leaves.
+      acts: [
+        { at: 1, step: { over: '[aria-label="Year"]', at: 0.174 } },
+        { at: 13, step: { over: '[aria-label="Year"]', at: 0.2186 } },
+        { at: 25, step: { hover: [600, 300] } },
+      ],
+      frames: 36,
+      every: 34,
+    },
+  },
 ];
 
 const withSize =

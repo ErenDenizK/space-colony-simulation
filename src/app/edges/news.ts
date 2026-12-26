@@ -106,6 +106,7 @@ export class News {
       else drawer.hold(null);
     }
     drawer.fit();
+    this.pane.node.classList.toggle('telling', drawer.isOpen);
     this.pane.measure();
   }
 

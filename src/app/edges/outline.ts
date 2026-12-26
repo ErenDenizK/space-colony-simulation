@@ -5,8 +5,9 @@
 
 import { Vector3 } from 'three';
 import type { Answering } from '../../view/asking.ts';
-import type { Play, Spot } from '../play/play.ts';
+import type { Spot } from '../play/play.ts';
 import { isSame, thingOf, type Thing } from '../play/things.ts';
+import type { Visit } from '../visit.ts';
 
 export interface Box {
   readonly left: number;
@@ -22,22 +23,26 @@ const UP = new Vector3(0, 1, 0);
 const FILLED = 0.78;
 
 export class Outline {
-  private readonly play: Play;
+  private readonly visit: Visit;
   private thing: Thing | null = null;
   private piece: Answering | null = null;
   private things: readonly Answering[] = [];
 
-  constructor(play: Play) {
-    this.play = play;
+  constructor(visit: Visit) {
+    this.visit = visit;
+  }
+
+  /** The box around a thing that is not chosen, at a point where somebody has found it. */
+  near(thing: Thing, future: number, point: { x: number; y: number }): Box | null {
+    const piece = this.pieceAt(point, this.visit.view.thingsOf(future), thing);
+    return piece && this.around(piece);
   }
 
   /** The box around the chosen thing in this picture, or null while it is not in it. */
-  read(spot: Spot): Box | null {
-    const { play } = this;
-    const { thing } = play;
-    if (!thing || !spot.isSeen) return null;
+  read(thing: Thing, future: number, spot: Spot): Box | null {
+    if (!spot.isSeen) return null;
     if (thing.kind === 'structure') {
-      const things = play.visit.view.thingsOf(play.future);
+      const things = this.visit.view.thingsOf(future);
       if (thing !== this.thing || things !== this.things) {
         this.things = things;
         this.thing = thing;
@@ -53,7 +58,11 @@ export class Outline {
   }
 
   /** A thing can stand in several pieces. The one that was touched is where the spot is. */
-  private pieceAt(spot: Spot, things: readonly Answering[], thing: Thing): Answering | null {
+  private pieceAt(
+    spot: { x: number; y: number },
+    things: readonly Answering[],
+    thing: Thing,
+  ): Answering | null {
     let best: Answering | null = null;
     let least = Infinity;
     for (const one of things) {
@@ -66,7 +75,7 @@ export class Outline {
   }
 
   private onScreen(point: Vector3): [number, number] {
-    point.project(this.play.visit.view.stage.camera);
+    point.project(this.visit.view.stage.camera);
     return [((point.x + 1) / 2) * innerWidth, ((1 - point.y) / 2) * innerHeight];
   }
 

@@ -22,6 +22,15 @@ const GROUPS: readonly { readonly words: string; readonly fields: readonly Field
 /** Facts that stand here as readings already. */
 const MEASURED: ReadonlySet<string> = new Set(['People', 'Food', 'Power', 'Spare parts', 'Mood']);
 
+/** How many of the people are children, which the reading of all people does not say. */
+function childrenOf(fact: Fact): Fact {
+  const [label, value, other] = fact;
+  const pattern = /, (\d+) under (\d+)$/;
+  const [, count, age] = pattern.exec(value) ?? [];
+  if (label !== 'People' || count === undefined) return fact;
+  return [`Under ${age}`, count, other === null ? null : (pattern.exec(other)?.[1] ?? '0')];
+}
+
 /** A plain fact about the colony, which has no past to show. */
 type Fact = readonly [label: string, value: string, other: string | null];
 
@@ -100,7 +109,7 @@ export class Readings {
   }
 
   private writeFacts(all: readonly Fact[]): void {
-    const facts = all.filter(([label]) => !MEASURED.has(label));
+    const facts = all.map(childrenOf).filter(([label]) => !MEASURED.has(label));
     const { children } = this.facts;
     while (children.length > facts.length) this.facts.lastElementChild!.remove();
     facts.forEach(([label, value, other], i) => {
