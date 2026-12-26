@@ -27,6 +27,7 @@ import { BAR_MOST } from './objects/corners.ts';
 import type { ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
+import type { RaisedModel } from './objects/raising.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
@@ -152,6 +153,11 @@ export class Copies {
       if (!groups.has(batch.model)) {
         batch.count = 0;
         batch.stale = true;
+        // Hardly two sites are alike, and nobody builds twice at the same one.
+        if (!('forget' in batch.model)) continue;
+        this.drop(batch);
+        this.batches.delete(batch.model);
+        (batch.model as RaisedModel).forget();
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
@@ -271,6 +277,7 @@ export class Copies {
       for (const mesh of shown ? [...shown.seen, shown.depth] : []) {
         mesh.removeFromParent();
         mesh.dispose();
+        if ('forget' in batch.model) mesh.geometry.dispose();
       }
   }
 

@@ -20,6 +20,7 @@ import { isTakenApart } from '../../src/view/marks.ts';
 import { wreckIn } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
+import type { RaisedModel } from '../../src/view/objects/raising.ts';
 import type { WornPath } from '../../src/view/paths.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { passageOf } from '../../src/view/doors.ts';
@@ -62,6 +63,8 @@ interface Thing {
   isAtDoor?: boolean;
   /** Whether cloth hangs all around it, so that nobody sees it. */
   isHidden?: boolean;
+  /** For what goes up part by part: how much of it stands, from 0 to 1. */
+  raised?: { model: RaisedModel; share: number };
 }
 
 /** Something that did not pass smoothly from one moment to the next. */
@@ -158,10 +161,11 @@ class NotingTown {
     );
     this.placements.forEach((p, row) => {
       const isAround = p.kind === 'scaffold' || p.kind === 'site-cloth';
-      // Whatever goes up is as high as it will be before all of it is there. See `goingUp`.
-      const grown = isAround ? Math.min(1, this.grown[row]! / 0.7) : this.grown[row]!;
+      const grown = this.grown[row]!;
       if (grown <= 0) return;
-      const { height, lamps } = objectModel(p.kind, p.variant);
+      const model = objectModel(p.kind, p.variant);
+      const { height, lamps } = model;
+      const raised = isAround ? { model: model as RaisedModel, share: grown } : null;
       const wreck = wreckIn(this.worn[row]!);
       const left = isTakenApart(this.marks[row]!) ? Math.min(1, height) / height : 0.8;
       // One thing in the place of another is still the same thing for whoever looks.
@@ -172,7 +176,8 @@ class NotingTown {
         x: p.x,
         y: p.y,
         z: p.z,
-        height: height * p.scale * grown,
+        height: raised ? raised.model.stirs(0, grown) : height * p.scale * grown,
+        ...(raised && { raised }),
         shape: `${p.kind}/${p.variant}`,
         wreck: wreck * (1 - left),
         lamps: [...this.lights.subarray(row * MAX_LAMPS, row * MAX_LAMPS + lamps.length)],
@@ -284,7 +289,12 @@ function compare(
     const part = one.name === 'stores-rack' ? 1 / RACK_STEPS : 1;
     if (old.shape !== one.shape)
       note(one.name, 'turns into another', part * one.height * seen.scale);
-    else note(one.name, 'grows', Math.abs(one.height - old.height) * seen.scale);
+    else {
+      const [from, to] = [old.raised, one.raised];
+      const meters =
+        from && to ? to.model.stirs(from.share, to.share) : Math.abs(one.height - old.height);
+      note(one.name, 'grows', meters * seen.scale);
+    }
     const ago = was(old);
     // Whatever stays while the eye moves passes as smoothly as the eye.
     const meters = Math.hypot(one.x - old.x, one.y - old.y, one.z - old.z);

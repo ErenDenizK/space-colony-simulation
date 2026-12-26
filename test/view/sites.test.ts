@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { objectModel } from '../../src/view/objects/catalog.ts';
-import { bulkOf, type Bulk } from '../../src/view/objects/bulk.ts';
+import { bulkOf } from '../../src/view/objects/bulk.ts';
 import type { ObjectMesh } from '../../src/view/objects/model.ts';
 import { scaffoldAround } from '../../src/view/objects/scaffold.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -11,6 +11,8 @@ const at = (more: Partial<Placement>): Placement => ({
   ...{ kind: 'house', variant: 0, structure: 0, x: 0, y: 0, z: 0, heading: 0.3, scale: 1 },
   ...more,
 });
+const sitesOf = (placements: Placement[]): Sites =>
+  new Sites({ placements, paths: [], front: 0, lookout: null }, () => 0);
 const steps = Array.from({ length: 101 }, (_, i) => i / 100);
 const comes = (): Turn => 'comes';
 
@@ -29,7 +31,7 @@ describe('a building site', () => {
   });
 
   it('changes a building only behind closed cloth', () => {
-    const sites = new Sites([at({})]);
+    const sites = sitesOf([at({})]);
     let before = sites.on([0], comes, null);
     for (const share of steps) {
       const now = sites.on([share], comes, null);
@@ -41,7 +43,7 @@ describe('a building site', () => {
   });
 
   it('keeps the same cloth closed from the old walls to the new ones', () => {
-    const sites = new Sites([at({ until: 900 }), at({ structure: 1, variant: 9 })]);
+    const sites = sitesOf([at({ until: 900 }), at({ structure: 1, variant: 9 })]);
     const turnOf = (row: number): Turn => (row === 0 ? 'makes room' : 'comes');
     const goes = steps
       .slice(0, -1)
@@ -57,7 +59,7 @@ describe('a building site', () => {
     const house = at({});
     const first = at({ kind: 'grown', structure: null, on: 0, from: 100, until: 500 });
     const second = at({ kind: 'grown', structure: null, on: 0, from: 500, variant: 1 });
-    const sites = new Sites([house, first, second]);
+    const sites = sitesOf([house, first, second]);
     for (const share of steps) {
       const { shown, covers } = sites.on([1, 1, share], comes, null);
       expect(shown[0]).toBe(1);
@@ -69,7 +71,7 @@ describe('a building site', () => {
   });
 
   it('leaves the view free to a house that the eye is close to', () => {
-    const sites = new Sites([at({}), at({ kind: 'grown', structure: null, on: 0, from: 100 })]);
+    const sites = sitesOf([at({}), at({ kind: 'grown', structure: null, on: 0, from: 100 })]);
     const { shown, covers } = sites.on([1, 0.5], comes, 0);
     expect(covers).toEqual([]);
     expect(shown).toEqual([1, 1]);
@@ -104,7 +106,9 @@ describe('a scaffold', () => {
     ['school', 0],
   ] as const)('covers all of %s %i, and no more than it needs', (kind, variant) => {
     const bulk = bulkOf(objectModel(kind, variant));
-    const { levels } = objectModel('site-cloth', scaffoldAround([bulk]));
+    const { width, depth } = objectModel(kind, variant);
+    const block = { bulk, scale: 1, half: [width / 2, depth / 2] as const };
+    const { levels } = objectModel('site-cloth', scaffoldAround({ blocks: [block] }));
     levels[0]!.request();
     const mesh = levels[0]!.mesh!;
     bulk.heights.forEach((height, i) => {
@@ -118,18 +122,6 @@ describe('a scaffold', () => {
     const highest = Math.max(...bulk.heights);
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox!.max.y).toBeLessThan(highest + 2);
-  });
-
-  it('goes only around what is new, but over the house behind it', () => {
-    const flat = (x: number, height: number): Bulk => ({
-      ...{ x, z: 0, columns: 4, rows: 4, heights: Array<number>(16).fill(height) },
-    });
-    const number = scaffoldAround([flat(4, 1)], [flat(0, 3), flat(4, 2.5)]);
-    const cloth = objectModel('site-cloth', number);
-    cloth.levels[0]!.request();
-    const mesh = cloth.levels[0]!.mesh!;
-    expect(clothOver(mesh, 1, 1)).toBeNull();
-    expect(clothOver(mesh, 6, 2)).toBeGreaterThan(2.5);
   });
 });
 

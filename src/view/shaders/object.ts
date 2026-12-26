@@ -3,6 +3,7 @@
 import { DUG_EDGE } from '../lookout.ts';
 import { FLOOR_LEFT, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
+import { RAISING } from '../objects/raising.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { BROWN_LOAM, FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
@@ -71,12 +72,23 @@ float slidIn(float high, float left) {
   return high < left ? high : max(left - 2.0 * (high - left), -1.0);
 }
 uniform vec3 uSize; // width, height, and depth of the whole object, in meters
+`;
+
+/** Only corners know about it. */
+const GOING_UP = /* glsl */ `
+in vec4 origin; // where a corner comes from that goes up in its turn, and when. The last is 1 for all others
 /**
  * Where a corner is while a building goes up. The walls rise to their full height first. What lies
  * flat between them, as a roof does, waits on the floor and is lifted into its place at the end.
  * People heap soil on it last of all. Nothing jumps on the way, and no pixel has to be thrown away.
  */
 vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
+  // Its part has a turn of its own, see raising.ts.
+  if (origin.w < 0.99) {
+    // Before that, all of it is one place far below the ground, where nobody sees it.
+    float raised = smoothstep(0.0, 1.0, (built - origin.w) / ${RAISING});
+    return raised > 0.0 ? mix(origin.xyz, p, raised) : vec3(0.0, -4000.0, 0.0);
+  }
   float lift = smoothstep(0.7, 1.0, built);
   if (isSoil) return vec3(p.x, p.y * lift, p.z);
   float walls = uSize.y * min(1.0, built / 0.7);
@@ -169,6 +181,7 @@ uniform float uSuited; // 1 for people in suits
 uniform vec3 uDyes[2]; // of the suits here: the usual one, and the other
 ${WEAR}
 ${MARKS}
+${GOING_UP}
 ${LAY}
 ${MOTION}
 ${RIDING}
@@ -914,6 +927,7 @@ in vec4 normal;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
 ${WEAR}
 ${MARKS}
+${GOING_UP}
 ${LAY}
 ${MOTION}
 ${SETTLED_MAP}

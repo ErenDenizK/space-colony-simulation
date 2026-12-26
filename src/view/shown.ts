@@ -51,7 +51,7 @@ import {
   type SettlementPlan,
   versionOf,
 } from './settlement.ts';
-import { Sites, type Cover, type Turn } from './sites.ts';
+import { shutBy, Sites, type Cover, type Turn } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import {
   bankOf,
@@ -81,6 +81,7 @@ import { isExact } from './contact.ts';
 import { Places } from './places.ts';
 import { Rooms, type Inside } from './rooms.ts';
 import { stretchesOf, waysOf } from './ways.ts';
+import { pathsAround, Yards } from './yards.ts';
 import {
   AT_ONCE,
   BUILDING_SECONDS,
@@ -297,7 +298,8 @@ export class ShownColony {
   private rotors: Rotor[] = [];
   private readonly sites: Sites;
   /** What stands around building sites, as last drawn. */
-  private covers: readonly Cover[] = [];
+  covers: readonly Cover[] = [];
+  private shut: { key: string; rows: ReadonlySet<number> } = { key: '', rows: new Set() };
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
   private readonly visit = new BenchVisit();
@@ -380,9 +382,12 @@ export class ShownColony {
       homes,
     );
     // Rafts sway, and only what carries the number of a structure sways with them.
-    if (!this.plan.fleet)
-      this.plan.placements.push(...additionsTo(this.plan.placements, state, facts));
-    this.sites = new Sites(this.plan.placements);
+    if (!this.plan.fleet) {
+      const { placements, paths } = this.plan;
+      placements.push(...additionsTo(placements, state, facts));
+      this.plan.paths = pathsAround(new Yards(placements), paths);
+    }
+    this.sites = new Sites(this.plan, (x, z) => groundAt(world, terrain, x, z));
     this.windward = world.surface.wind + Math.PI;
     this.flotilla = this.plan.fleet ? new Flotilla(this.plan.fleet, world) : null;
     const { footing } = world.surface;
@@ -890,11 +895,19 @@ export class ShownColony {
     return best;
   }
 
+  /** The buildings that nobody can use because of what people build now. */
+  private shutNow(): ReadonlySet<number> {
+    const key = this.covers.map(({ over, at }) => `${over} ${at.variant}`).join();
+    if (this.shut.key !== key) this.shut = { key, rows: shutBy(this.covers, this.plan) };
+    return this.shut.rows;
+  }
+
   /** Fits the people outside to the day. While years pass, that happens a few times a second. */
   private sendOut(closeUp: boolean, { walked, seen, exact, playing, calm }: Watch): void {
     const { state, plan, planned, target, near, day, hour } = this;
+    const shut = this.shutNow();
     this.watched = { closeUp, playing, calm };
-    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed} ${near?.x} ${near?.z}`;
+    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed} ${near?.x} ${near?.z} ${[...shut].join()}`;
     // Each plan takes many milliseconds, so it waits until the eye is low enough to see it.
     const mayWait = !seen && !exact;
     this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || mayWait);
@@ -938,7 +951,8 @@ export class ShownColony {
             structure === null || statusAt(state.structures[structure]!, day) === 'working';
           // Whoever is cut off by a gap stays where they are.
           const isCutOff = plan.crossed?.get(row)?.some((cell) => !this.flotilla!.hasRaft(cell));
-          return isThere && !isCutOff && (until === undefined || until > day);
+          // Those who live in a house that others build on have a gate in the scaffold.
+          return isThere && !isCutOff && !shut.has(row) && (until === undefined || until > day);
         },
       },
       (person) => (day - state.people[person]!.bornDay) / DAYS_PER_YEAR,
