@@ -9,6 +9,7 @@
 
 import { smoothstep } from '../../core/math.ts';
 import { make } from '../dom.ts';
+import { Fade } from './fade.ts';
 import { CLOSING, OPENING, Spring, type Feel } from './spring.ts';
 
 /** Where a pane grows from and goes back to, in pixels of the window. */
@@ -34,8 +35,8 @@ export interface Place extends Hold {
   readonly top: number;
 }
 
-/** Milliseconds in which old words fade. The new ones come while they do. */
-const FADE = 130;
+/** How new words come up while the old ones fade. */
+const ARRIVING: Feel = { seconds: 0.3, damping: 1 };
 
 export class Pane {
   readonly node: HTMLElement;
@@ -46,7 +47,9 @@ export class Pane {
   private readonly shown = new Spring(0);
   private content: HTMLElement | null = null;
   /** Words that something else has replaced, as long as they fade. */
-  private readonly leaving = new Map<HTMLElement, Animation>();
+  private readonly leaving = new Map<HTMLElement, Fade>();
+  /** How far the words have come that have replaced others. */
+  private readonly arrived = new Spring(1);
   private place: Place = { left: 0, top: 0, x: 0.5, y: 0.5 };
   private origin: Origin = { x: 0, y: 0 };
   private readonly watch: ResizeObserver;
@@ -72,37 +75,26 @@ export class Pane {
     if (old) {
       this.watch.unobserve(old);
       old.inert = true;
-      const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: FADE,
-        fill: 'forwards',
-      });
-      this.leaving.set(old, fade);
-      fade.onfinish = () => {
+      const fade = new Fade(old, true);
+      fade.go(() => {
         old.remove();
         this.leaving.delete(old);
-        fade.cancel();
-      };
+      });
+      this.leaving.set(old, fade);
     }
     // What was on its way out can be called back.
-    this.leaving.get(content)?.cancel();
     this.leaving.delete(content);
     this.content = content;
+    this.arrived.jump(this.isOpen && old ? 0 : 1);
+    this.arrived.aim(1, ARRIVING);
     content.classList.add('pane-content');
     content.inert = false;
-    if (!this.grows) content.style.opacity = '';
     this.anchor();
     this.node.append(content);
-    if (this.isOpen && old)
-      content.animate(
-        [
-          { opacity: 0, transform: 'translateY(4px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 220, delay: 40, fill: 'backwards', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
-      );
     // Room that words keep around them counts as well.
     this.watch.observe(content, { box: 'border-box' });
     this.measure();
+    this.drawWords();
   }
 
   /**
@@ -238,21 +230,32 @@ export class Pane {
     const moved = [this.x, this.y, this.width, this.height]
       .map((spring) => spring.advance(seconds, 0.2))
       .includes(true);
-    const faded = this.shown.advance(seconds, 0.004);
+    const faded = [this.shown, this.arrived]
+      .map((spring) => spring.advance(seconds, 0.004))
+      .includes(true);
+    const left = [...this.leaving.values()].map((fade) => fade.advance(seconds)).includes(true);
     if (moved || faded) this.draw();
-    return moved || faded;
+    return moved || faded || left;
   }
 
   /**
    * The glass goes ahead, and the words come once there is room for them. On the way back they are
    * gone before the glass is small. So nobody ever sees half a word at an edge.
    */
-  private drawWords(width: number, height: number): void {
-    if (!this.content || !this.grows) return;
-    const { size } = this;
-    const share = Math.min(1, width / Math.max(1, size.width), height / Math.max(1, size.height));
-    this.content.style.opacity = smoothstep(0.66, 0.98, share).toFixed(3);
+  private drawWords(): void {
+    const { content, size, arrived } = this;
+    if (!content) return;
+    const share = this.grows
+      ? Math.min(
+          1,
+          this.width.value / Math.max(1, size.width),
+          this.height.value / Math.max(1, size.height),
+        )
+      : 1;
     if (this.isOpen && share >= 0.98) this.grows = false;
+    const { style } = content;
+    style.opacity = (smoothstep(0.66, 0.98, share) * smoothstep(0.3, 1, arrived.value)).toFixed(3);
+    style.transform = arrived.rests ? '' : `translateY(${((1 - arrived.value) * 4).toFixed(1)}px)`;
   }
 
   private draw(): void {
@@ -264,7 +267,7 @@ export class Pane {
     style.opacity = String(shown);
     style.width = `${width.toFixed(1)}px`;
     style.height = `${height.toFixed(1)}px`;
-    this.drawWords(width, height);
+    this.drawWords();
     const left = this.x.value - width / 2;
     const top = this.y.value - height / 2;
     // On its way, a tenth of a pixel keeps it smooth. At rest, whole pixels keep its words sharp.

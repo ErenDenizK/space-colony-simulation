@@ -39,7 +39,7 @@ export class News {
       data: { open: 'story' },
       act: () => this.toggleStory(),
     });
-    this.drawer = new Drawer('news', 'left', make('div', { class: 'bar' }, this.storyKey));
+    this.drawer = new Drawer(room, 'news', 'left', make('div', { class: 'bar' }, this.storyKey));
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'News');

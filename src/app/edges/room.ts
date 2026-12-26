@@ -3,6 +3,7 @@
  * them, so that every movement of the page follows one clock.
  */
 
+import { Fade } from '../frost/fade.ts';
 import { Pane } from '../frost/pane.ts';
 import { advancePresses } from '../frost/press.ts';
 
@@ -25,6 +26,7 @@ export const underTop = (): number => INSET + 1 + (isNarrow() ? BAR + 4 * GAP : 
 export class Room {
   private readonly panes: Pane[] = [];
   private readonly calm: boolean;
+  private readonly fades = new Set<Fade>();
   private waiting: (() => void)[] = [];
   private last = performance.now();
 
@@ -39,6 +41,21 @@ export class Room {
     return pane;
   }
 
+  /** Something that comes and goes by itself inside of a pane. */
+  fade(node: HTMLElement, late?: number): Fade {
+    const fade = new Fade(node, false, late);
+    this.fades.add(fade);
+    return fade;
+  }
+
+  /** Lets something go for good. */
+  dismiss(node: HTMLElement, fade: Fade): void {
+    fade.go(() => {
+      node.remove();
+      this.fades.delete(fade);
+    });
+  }
+
   /** Runs something once everything has moved, such as moving the focus into a pane that opens. */
   afterwards(act: () => void): void {
     this.waiting.push(act);
@@ -49,6 +66,7 @@ export class Room {
     const seconds = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     for (const pane of this.panes) pane.advance(seconds);
+    for (const fade of this.fades) fade.advance(seconds);
     advancePresses(seconds);
     const { waiting } = this;
     if (waiting.length > 0) {

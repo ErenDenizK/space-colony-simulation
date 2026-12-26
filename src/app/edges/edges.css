@@ -152,13 +152,6 @@
 .drawer-words {
   position: absolute;
   width: max-content;
-  opacity: 0;
-  transition: opacity 0.14s;
-}
-
-.drawer.open > .drawer-words {
-  opacity: 1;
-  transition: opacity 0.24s 0.08s;
 }
 
 .drawer-words > .leaving {
@@ -317,13 +310,6 @@
   bottom: 30px;
   left: 0;
   padding-top: 10px;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-
-.years.risen .years-rise {
-  opacity: 1;
-  transition: opacity 0.22s 0.12s;
 }
 
 .years-rise .told {

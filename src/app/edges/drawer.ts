@@ -4,19 +4,24 @@
  */
 
 import { make } from '../dom.ts';
-import { swap } from './parts.ts';
+import type { Fade } from '../frost/fade.ts';
+import type { Room } from './room.ts';
 
 export class Drawer {
   readonly node: HTMLElement;
+  private readonly room: Room;
   private readonly keys: HTMLElement;
   private readonly words: HTMLElement;
   /** The side of the drawer from which the place of the words is measured. */
   private readonly side: 'left' | 'right';
-  isOpen = false;
+  private content: HTMLElement | null = null;
+  private fade: Fade | null = null;
   private size = '';
+  isOpen = false;
 
   /** `side` is where the words are, seen from the keys. */
-  constructor(className: string, side: 'left' | 'right', keys: HTMLElement) {
+  constructor(room: Room, className: string, side: 'left' | 'right', keys: HTMLElement) {
+    this.room = room;
     this.keys = keys;
     this.side = side === 'left' ? 'right' : 'left';
     this.words = make('div', { class: 'drawer-words' });
@@ -26,16 +31,26 @@ export class Drawer {
 
   /** Shows something beside the keys, or draws back from it. What it held stays until it is gone. */
   hold(content: HTMLElement | null): void {
-    if (content && content.parentElement !== this.words) swap(this.words, content);
+    const { room, words } = this;
+    if (content && content !== this.content) {
+      if (this.content && this.fade) {
+        this.content.classList.add('leaving');
+        room.dismiss(this.content, this.fade);
+      }
+      this.content = content;
+      this.fade = room.fade(content);
+      words.append(content);
+    }
     this.isOpen = content !== null;
-    this.words.inert = !this.isOpen;
-    this.node.classList.toggle('open', this.isOpen);
+    words.inert = !this.isOpen;
+    if (this.isOpen) this.fade?.come();
+    else this.fade?.go();
     this.fit();
   }
 
   /** Shows again what it held last. */
   reopen(): void {
-    this.hold(this.words.querySelector<HTMLElement>(':scope > :not(.leaving)'));
+    if (this.content) this.hold(this.content);
   }
 
   /** Takes the size of what it shows. Has to run whenever a key or a word has changed. */

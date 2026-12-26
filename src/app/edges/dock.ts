@@ -70,7 +70,12 @@ export class Dock {
       compare: opens('compare', 'What if'),
     };
     const { eyes, hands, compare } = this.keys;
-    this.drawer = new Drawer('tools', 'right', make('div', { class: 'bar' }, eyes, hands, compare));
+    this.drawer = new Drawer(
+      room,
+      'tools',
+      'right',
+      make('div', { class: 'bar' }, eyes, hands, compare),
+    );
     this.pane = room.pane('piece dock');
     mark(this.pane.node, 'role', 'group');
     mark(this.pane.node, 'aria-label', 'What can be done here');

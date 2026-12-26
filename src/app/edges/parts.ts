@@ -75,18 +75,3 @@ export function originOf(node: Element): Origin {
   const { left, top, width, height } = node.getBoundingClientRect();
   return { x: left + width / 2, y: top + height / 2, width, height };
 }
-
-/** Puts something else into a place. What was there fades while the new one comes up. */
-export function swap(place: HTMLElement, next: HTMLElement): void {
-  for (const old of [...place.children] as HTMLElement[]) {
-    if (old.classList.contains('leaving')) continue;
-    old.classList.add('leaving');
-    old.inert = true;
-    const fade = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
-    fade.onfinish = () => old.remove();
-  }
-  const hasOthers = place.childElementCount > 0;
-  place.append(next);
-  if (hasOthers)
-    next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 70, fill: 'backwards' });
-}

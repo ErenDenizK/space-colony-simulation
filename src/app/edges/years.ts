@@ -9,6 +9,7 @@
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import { clamp } from '../../core/math.ts';
 import { make, svg } from '../dom.ts';
+import type { Fade } from '../frost/fade.ts';
 import type { Pane } from '../frost/pane.ts';
 import { SPEEDS } from '../play/play-face.ts';
 import { lastDayOf, peopleInWords, populationOn, type TimelineContent } from '../timeline.ts';
@@ -25,6 +26,8 @@ const END = 6;
 const REACH = WIDTH - 2 * END;
 /** Distance to a mark, in pixels, within which the pointer means the mark. */
 const NEAR = 4;
+/** The glass has to rise further here than words are high, so they wait longer for it. */
+const AFTER_THE_GLASS = 0.72;
 const SPEED_NAMES = ['Slow', 'Fast', 'Very fast'] as const;
 
 export class Years {
@@ -40,6 +43,9 @@ export class Years {
   private readonly point = svg('circle', { class: 'point', cy: HEIGHT / 2, r: 4 });
   private readonly aim = svg('rect', { class: 'aim', y: 7, width: 1, height: HEIGHT - 14 });
   private readonly rise: HTMLElement;
+  /** What stands over the line comes after the glass has risen, and the told moment after that. */
+  private readonly rising: Fade;
+  private readonly telling: Fade;
   private readonly people = new PastLine({ width: REACH + 3, height: 32 });
   private readonly when = make('b');
   private readonly many = make('span', { class: 'quiet' });
@@ -113,6 +119,8 @@ export class Years {
         line,
       ),
     );
+    this.rising = room.fade(this.rise, AFTER_THE_GLASS);
+    this.telling = room.fade(this.what, AFTER_THE_GLASS);
     this.pane = room.pane('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'Time');
@@ -250,7 +258,8 @@ export class Years {
 
   /** The glass rises as far as there is something to tell, and further for a told moment. */
   private lift(isUp: boolean): void {
-    this.bar.classList.toggle('risen', isUp);
+    if (isUp) this.rising.come();
+    else this.rising.go();
     const height = isUp ? `${this.rise.offsetHeight}px` : '0px';
     if (this.bar.style.paddingTop === height) return;
     this.bar.style.paddingTop = height;
@@ -277,7 +286,10 @@ export class Years {
     say(this.when, `Year ${Math.floor(meant / DAYS_PER_YEAR)}`);
     say(this.many, meant > seen ? 'Nobody knows' : peopleInWords(state, meant));
     show(this.what, told !== undefined);
-    if (told) say(this.what, told.text);
+    if (told) {
+      say(this.what, told.text);
+      this.telling.come();
+    } else this.telling.go();
   }
 }
 
