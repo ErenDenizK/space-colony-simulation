@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   atAGlance,
+  FIELDS,
   measuresOn,
   type Measure,
   type MeasureName,
@@ -18,6 +19,9 @@ const planetOf = (id: string) =>
 
 const read = (context: ColonyContext, day: number, clock?: number): Map<MeasureName, Measure> =>
   new Map(measuresOn(context.state, context.facts, day, clock).map((one) => [one.name, one]));
+
+const isOutside = ({ name }: Measure): boolean =>
+  (FIELDS.outside as readonly MeasureName[]).includes(name);
 
 const glance = ({ state, facts }: ColonyContext, day: number): Measure[] =>
   atAGlance(measuresOn(state, facts, day));
@@ -162,12 +166,26 @@ describe('measures of a finished run', () => {
       }
   });
 
+  it('each answer one question, and say their past in the same words', () => {
+    const asked = Object.values(FIELDS).flat();
+    expect(new Set(asked).size).toBe(asked.length);
+    for (const { context, days } of lives)
+      for (const { day } of days.slice(-3))
+        for (const { name, value, unit, when, past, says } of read(context, day).values()) {
+          expect(asked).toContain(name);
+          const last = past.at(-1);
+          if (!last || !when.startsWith('at the last count')) continue;
+          expect([name, says(last.value).value]).toEqual([name, value]);
+          expect(unit.startsWith(says(last.value).unit)).toBe(true);
+        }
+  });
+
   it('leave the machines alone once the last person is gone', () => {
     const { context } = lives[0]!;
     const after = [...read(context, context.state.outcome!.day + DAYS_PER_YEAR).values()];
     expect(after[0]).toMatchObject({ name: 'people', value: '0' });
     expect(after[0]!.why).toMatch(/^Nobody is left\. /);
-    expect(after.slice(1).every(({ field }) => field === 'sky')).toBe(true);
+    expect(after.slice(1).every(isOutside)).toBe(true);
   });
 });
 
@@ -188,7 +206,7 @@ describe('the weather', () => {
   it('puts wind before cold only where it is strong', () => {
     const weather = (id: string): string | undefined => {
       const context = foundColony(createExperiment(findPreset(id), 1));
-      return glance(context, 0).find(({ field }) => field === 'sky')?.name;
+      return glance(context, 0).find(isOutside)?.name;
     };
     expect(weather('undine')).toBe('wind');
     expect(weather('starless')).toBe('temperature');

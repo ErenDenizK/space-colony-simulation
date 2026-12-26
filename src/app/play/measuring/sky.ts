@@ -8,10 +8,14 @@ import { outsideAt } from '../../../view/eyes/heat.ts';
 import { spoken } from '../../dom.ts';
 import {
   ALWAYS,
+  inCelsius,
+  inMeters,
+  inWind,
   lasting,
   lastingSince,
   MEAN,
   percent,
+  shared,
   SO_FAR,
   type Draft,
   type Moment,
@@ -27,17 +31,14 @@ const FELT_PASCALS = 10;
 const NOTICED = 1;
 
 const GASES: Record<GasName, string> = {
-  co2: 'carbon dioxide',
-  n2: 'nitrogen',
-  o2: 'oxygen',
-  h2: 'hydrogen',
-  ch4: 'methane',
+  co2: 'Carbon dioxide',
+  n2: 'Nitrogen',
+  o2: 'Oxygen',
+  h2: 'Hydrogen',
+  ch4: 'Methane',
 };
 
-const celsius = (kelvin: number): string => {
-  const value = Math.round(kelvin - 273.15);
-  return `${value < 0 ? '−' : ''}${Math.abs(value)}`;
-};
+const celsius = (kelvin: number): number => kelvin - 273.15;
 
 /** The wind on a day. The simulation has one wind for all calm days, and one for each storm. */
 function windOn(past: Past, { site, stormOpticalDepth }: PlanetFacts, day: number): number {
@@ -71,7 +72,7 @@ function readWeather(moment: Moment): Draft[] {
       { name: 'storm', label: 'Storm', ...lastingSince(storm.startDay, day), when: SO_FAR },
       {
         name: 'storm-strength',
-        label: 'Strength of the storm',
+        label: 'Storm force',
         value: spoken(Number((storm.opticalDepth / facts.stormOpticalDepth).toFixed(1))),
         unit: 'times an ordinary one',
       },
@@ -81,35 +82,33 @@ function readWeather(moment: Moment): Draft[] {
   drafts.push({
     name: 'temperature',
     label: 'Outside',
-    value: celsius(outsideAt(facts, day, clock).temperatureKelvin),
-    unit: '°C',
+    ...inCelsius(celsius(outsideAt(facts, day, clock).temperatureKelvin)),
     when: warmthHolds(moment),
     telling: isWindy ? 0.2 : 0.7,
-    past: past.dailyLineOf(
-      'temperature',
-      day,
-      (on) => outsideAt(facts, on, null).temperatureKelvin - 273.15,
+    past: past.dailyLineOf('temperature', day, (on) =>
+      celsius(outsideAt(facts, on, null).temperatureKelvin),
     ),
+    says: inCelsius,
   });
   if (site.pressureBar > HARDLY_ANY_AIR)
     drafts.push({
       name: 'wind',
       label: 'Wind',
-      value: spoken(Number(wind.toFixed(1))),
-      unit: 'm/s',
+      ...inWind(wind),
       when: storm ? 'now, in the storm' : MEAN,
       telling: isWindy ? 0.7 : 0.2,
       past: past.dailyLineOf('wind', day, (on) => windOn(past, facts, on)),
+      says: inWind,
     });
   if (site.kind === 'sea') {
     const waves = (on: number): number => waveMeters(facts, windOn(past, facts, on));
     drafts.push({
       name: 'waves',
       label: 'Waves',
-      value: spoken(Number(waves(day).toFixed(1))),
-      unit: 'm',
+      ...inMeters(waves(day)),
       when: storm ? 'now, in the storm' : MEAN,
       past: past.dailyLineOf('waves', day, waves),
+      says: inMeters,
     });
   }
   if (facts.star && site.seasons.winterLight < 0.95) {
@@ -121,6 +120,7 @@ function readWeather(moment: Moment): Draft[] {
       unit: '% of the yearly mean',
       when: 'today, in clear air',
       past: past.dailyLineOf('daylight', day, light),
+      says: shared,
     });
   }
   return drafts;
@@ -136,7 +136,7 @@ function readWorld({ facts }: Moment): Draft[] {
     drafts.push(
       {
         name: 'pressure',
-        label: 'Air pressure',
+        label: 'Pressure',
         value: spoken(pressureBar < 0.01 ? pressureBar * 1000 : pressureBar),
         unit: pressureBar < 0.01 ? 'mbar' : 'bar',
         when: MEAN,
@@ -144,19 +144,19 @@ function readWorld({ facts }: Moment): Draft[] {
       },
       {
         name: 'air',
-        label: 'Air outside',
+        label: GASES[main],
         value: percent(air[main]),
-        unit: `% ${GASES[main]}`,
+        unit: '% of the air',
         when: ALWAYS,
       },
     );
-  else drafts.push({ name: 'pressure', label: 'Air pressure', value: 'Almost none', when: ALWAYS });
+  else drafts.push({ name: 'pressure', label: 'Pressure', value: 'Almost none', when: ALWAYS });
   drafts.push(
     {
       name: 'gravity',
       label: 'Gravity',
-      value: spoken(facts.gravity / 9.81),
-      unit: 'of Earth’s',
+      value: percent(facts.gravity / 9.81),
+      unit: '% of Earth’s',
       when: ALWAYS,
       telling: 0.05,
     },
@@ -172,8 +172,8 @@ function readWorld({ facts }: Moment): Draft[] {
     {
       name: 'starlight',
       label: 'Starlight',
-      value: star ? spoken(facts.insolationEarth) : 'None',
-      unit: star ? 'of Earth’s' : '',
+      value: star ? percent(facts.insolationEarth) : 'None',
+      unit: star ? '% of Earth’s' : '',
       when: star ? MEAN : ALWAYS,
     },
   );

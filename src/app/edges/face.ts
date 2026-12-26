@@ -20,7 +20,7 @@
  *
  * - `about.ts`: the thing that was touched, beside the thing. It is the reason to touch anything.
  * - `trays.ts`: what each of the three tools can do. `in-hand.ts`: what is in use.
- * - `reading.ts` and `readings.ts`: the past of one reading and why it is so, and all of them.
+ * - `detail.ts`: one reading in full, with its past and why it is so. `readings.ts`: all of them.
  * - `world.ts`: the values of the world, other worlds, and other luck.
  * - The story, out of its sign.
  * - `tip.ts`: the name of a key or of a thing in the land, so that no key needs words.
@@ -51,14 +51,16 @@ import { PlayFace } from '../play/play-face.ts';
 import { atAGlance } from '../play/measures.ts';
 import type { Visit } from '../visit.ts';
 import { Beside } from './about.ts';
+import type { Reach } from './detail.ts';
 import { Dock } from './dock.ts';
 import { Distance } from './distance.ts';
+import { thingsOf } from './leads.ts';
 import { Marks } from './marks.ts';
 import { News } from './news.ts';
 import { pointerWith } from './pointer.ts';
 import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
-import type { Shown } from './reading.ts';
+import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
 import { EDGE, INSET, Room, isNarrow } from './room.ts';
 import { State } from './state.ts';
@@ -96,7 +98,12 @@ export class Edges extends PlayFace {
     this.room = new Room(visit.view.calm);
     const marks = new Marks();
     this.beside = new Beside(this.room, visit, play, marks);
-    this.readings = new Readings(this.room, () => {
+    const reach: Reach = {
+      goTo: (day) => visit.jumpTo(day),
+      thingsOf: ({ now }) => (visit.run ? thingsOf(now.name, visit.run.state, visit.day) : []),
+      choose: (thing) => play.choose(thing),
+    };
+    this.readings = new Readings(this.room, reach, () => {
       this.world.close();
       this.writeReadings();
     });
@@ -106,7 +113,7 @@ export class Edges extends PlayFace {
       controls: this.worldControls,
       crew: this.crewControls,
     });
-    this.state = new State(this.room, this.readings, (key) => this.openWorld(key));
+    this.state = new State(this.room, this.readings, reach, (key) => this.openWorld(key));
     this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play);
     this.time = new Years(this.room, visit);
@@ -189,11 +196,11 @@ export class Edges extends PlayFace {
     const then = new Map(
       (other && day > other.question.day ? this.measures(1) : []).map((one) => [one.name, one]),
     );
-    return this.measures().map((now) => ({ now, other: then.get(now.name) ?? null }));
+    return this.measures().map((now) => shownOf(now, then.get(now.name) ?? null));
   }
 
   private writeReadings(): void {
-    this.readings.write(this.shown, this.numbers, this.visit.day);
+    this.readings.write(this.shown, this.visit.day);
   }
 
   override fail(words: string): void {
@@ -211,6 +218,8 @@ export class Edges extends PlayFace {
 
   protected place(now: number): void {
     const seconds = this.room.advance(now);
+    this.state.advance(seconds);
+    this.readings.advance(seconds);
     this.beside.place(seconds);
     this.distance.look();
     this.distance.advance(seconds);

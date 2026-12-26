@@ -1,14 +1,64 @@
-/* Readings */
+/* One reading in full */
 
-.reading-past {
-  width: 214px;
+.detail {
+  position: relative;
+  padding: 10px 12px 11px;
 }
 
-.reading-past header {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+.detail-head,
+.detail-foot {
+  position: relative;
 }
+
+/* What gives way to other words lies over them until it has faded. */
+.detail .leaving {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.detail header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  column-gap: 12px;
+}
+
+.detail h2 {
+  grid-column: 1 / -1;
+  font-weight: 560;
+  color: var(--quiet);
+}
+
+.detail .value {
+  line-height: 24px;
+}
+
+.detail .value b {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.detail .when {
+  max-width: 132px;
+  justify-self: end;
+  padding-bottom: 2px;
+  font-size: 11px;
+  line-height: 13px;
+  text-align: right;
+}
+
+.detail .lead {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+}
+
+.detail-foot p {
+  padding-top: 8px;
+}
+
+/* The line of the past */
 
 .past {
   display: block;
@@ -17,10 +67,6 @@
 
 .past[hidden] {
   display: none;
-}
-
-.reading-past .past {
-  margin-top: 8px;
 }
 
 .past-line {
@@ -44,24 +90,50 @@
   fill: #fff;
 }
 
-.reading-past .span {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 3px;
-  color: var(--quiet);
+.past-end[hidden] {
+  display: none;
 }
 
-.reading-past .why {
-  margin-top: 6px;
+/* The whole height answers, down to the words below. */
+.past-plot {
+  padding: 8px 0 1px;
+  cursor: pointer;
+  touch-action: pan-y;
 }
+
+.past-rest {
+  opacity: 0.34;
+}
+
+.past-aim {
+  fill: rgb(255 255 255 / 0.5);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+.meant .past-aim {
+  opacity: 1;
+}
+
+/* All readings */
 
 .pane.window {
   --radius: 13px;
 }
 
-.readings {
-  width: 236px;
-  padding: 0 6px;
+/* Only a phone that lies on its side is lower than this window. */
+@media (max-height: 460px) {
+  .readings {
+    max-height: calc(100vh - 28px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+}
+
+.readings.pulled,
+.readings.pulled * {
+  cursor: grabbing;
 }
 
 .window-head {
@@ -69,98 +141,128 @@
   align-items: center;
   justify-content: space-between;
   height: 32px;
-  margin: 0 -6px;
-  padding: 0 5px 0 14px;
+  padding: 0 5px;
   cursor: grab;
   touch-action: none;
 }
 
-.window-head:active {
-  cursor: grabbing;
+.reading-tabs {
+  position: relative;
+  display: flex;
 }
 
-.readings .scroll {
-  max-height: min(430px, calc(100vh - 130px));
-  padding-bottom: 14px;
-}
-
-.reading-group ~ .reading-group {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-}
-
-.reading-group:empty,
-.reading-facts:empty {
-  display: none;
-}
-
-.reading-line {
-  width: 100%;
-  height: 24px;
-  gap: 8px;
+.reading-tabs .key {
+  position: relative;
+  height: 22px;
   padding: 0 8px;
-  border-radius: 8px;
-}
-
-.reading-line:disabled {
   color: var(--quiet);
 }
 
-.reading-line .gauge + .label {
-  margin-right: auto;
+.reading-tabs .key[aria-pressed='true'] {
+  color: var(--text);
 }
 
-.reading-line .gauge[hidden] {
-  display: block !important;
-  visibility: hidden;
+.reading-tabs .key:disabled {
+  color: var(--faint);
 }
 
-.reading-line .past-line {
-  opacity: 0.75;
+.reading-tabs .key:not(:disabled):hover,
+.reading-cell.key:not(:disabled):hover {
+  background: none;
+  color: var(--text);
 }
 
-/* All numbers begin at the same place, and so all lines of the past end there. */
-.reading-line .value {
-  min-width: 68px;
-  text-align: right;
+/* Something is wrong behind this key. */
+.reading-tabs .troubled::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: #fff;
 }
 
-.fold {
+.key-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 11px;
+  background: var(--press);
+}
+
+.reading-pages {
+  position: relative;
+  padding: 0 4px;
+}
+
+.reading-cells {
+  position: relative;
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.reading-cells.on {
   display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.28s cubic-bezier(0.3, 0, 0.1, 1);
 }
 
-.fold > * {
-  overflow: hidden;
-  min-height: 0;
-  padding-block: 0;
+.reading-cells.leaving {
+  position: absolute;
+  inset: 0 4px auto;
 }
 
-.open > .fold {
-  grid-template-rows: 1fr;
+.reading-cells .key-light {
+  border-radius: 7px;
 }
 
-/* The line that has opened says the name and the number already. */
-.fold header {
+.reading-cell {
+  position: relative;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px 5px;
+  border-radius: 7px;
+}
+
+.reading-cell .label {
+  color: inherit;
+}
+
+.reading-cell:disabled .value {
+  color: inherit;
+}
+
+.pulled .key:active {
+  background: none;
+}
+
+/* Its past lies under the words like a line that somebody has drawn by hand. */
+.reading-cell .past {
+  position: absolute;
+  left: 8px;
+  bottom: 1px;
+  width: calc(100% - 16px);
+}
+
+.reading-cell .past-line {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1;
+  opacity: 0.46;
+}
+
+.reading-cell .past-end,
+.reading-cell .past-ground {
   display: none;
 }
 
-.fold .reading-past {
-  width: auto;
-  margin: 0 8px 0 20px;
-  padding: 0;
+.reading-cell > span {
+  position: relative;
 }
 
-.fold .reading-past > :last-child {
-  margin-bottom: 8px;
-}
-
-.reading-facts {
-  gap: 2px;
-}
-
-.reading-facts div {
-  padding: 3px 8px 3px 20px;
+.reading-cell .value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

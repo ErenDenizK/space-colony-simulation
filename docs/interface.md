@@ -23,8 +23,8 @@ His words, translated. The Turkish stands behind those that must not get lost.
 Everything can be measured, and the screen stays plain. Depth joins the two:
 
 1. **At a glance:** a few small readings that stand there all the time. Which ones is decided by the world and the moment, because a place without air has no wind, and food comes to the front when it runs low. Their place and form never change.
-2. **On a touch:** the past of one reading as a small line, and why it is so.
-3. **On request:** one place where everything is measured, and nothing is missing.
+2. **On a touch:** the past of one reading as a small line, and why it is so. Whoever points at a year reads its number, and a click goes there.
+3. **On request:** one place where everything is measured, and nothing is missing. It asks four questions: how do they fare, what keeps them alive, what works, and what is it like out there. [Decision 0044](decisions/0044-an-instrument-with-four-questions.md) has the reasons.
 
 What is taken from an operating system is its logic: a state that is always there, windows that are called and can be moved, a look at what is running, news. Its look is not taken. Nothing may imitate a desktop. Every number comes from the simulation, with its unit and its time (`play/measures.ts`).
 
@@ -62,7 +62,7 @@ Space pauses. 1, 2, and 3 set the speed. H goes home. Escape lets go. Each key o
 | `play/play.ts` | The chosen thing, the tool in the hand, the way of seeing, and where all of them are on the screen |
 | `play/things.ts` | What there is to say about a thing |
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
-| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. The readings of each field, their alarms, and their reasons are in `play/measuring/` |
+| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. `FIELDS` puts them under four questions. How each is read, its alarm, and its reason are in `play/measuring/` |
 | `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
 | `frost/` | The material, the springs, the panes, the signs, and the planet itself in place of an icon |
 | `frost/globe.ts` | `globe.show(planet, facts, clock, view.sideOf(planet))`. It may be called for every picture. [Decision 0049](decisions/0049-the-planet-as-its-own-sign.md) says how it is drawn and what it leaves out |

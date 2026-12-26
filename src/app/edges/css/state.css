@@ -51,16 +51,51 @@
   padding: 0 8px;
 }
 
+/* One that has made room for another fades where it stood. */
+.reading-key.leaving {
+  position: absolute;
+  top: 1px;
+}
+
+/* It comes up on a light that goes out by itself, so that a change is seen without a sound. */
+.reading-key.arrives {
+  animation: arrive 2.6s 0.3s ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    background-color: rgb(255 255 255 / 0.2);
+  }
+}
+
 .label {
   color: var(--quiet);
 }
 
 .value {
   color: var(--text);
+  transition:
+    background-color 0.4s,
+    color 0.4s;
 }
 
 .value b {
+  display: inline-block;
   font-weight: 640;
+  text-align: right;
+}
+
+/* Digits that nobody sees keep the room of the widest number, so that nothing beside it moves. */
+.reading-key b[data-room]::before {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+/* On its own ground, a number needs its own width. */
+.reading-key.worrying b::before {
+  display: none;
 }
 
 .unit {
@@ -90,13 +125,30 @@
   background: #fff;
 }
 
-/* An empty one is only an outline, which the eye finds before it reads. */
-.worrying .gauge {
-  background: none;
-  outline: 1px solid var(--quiet);
-  outline-offset: 1px;
+/*
+ * Trouble shows in the number itself. It stands on a light ground, and where people die of it, on a
+ * white one. The eye finds that before it reads, and the one color stays free for what is chosen.
+ */
+.worrying > .label {
+  color: var(--text);
 }
 
-.worrying .label {
-  color: var(--text);
+.worrying > .value {
+  margin-right: -2px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.worrying > .value .unit {
+  color: inherit;
+}
+
+.dire > .value {
+  color: #171a20;
+  background: rgb(255 255 255 / 0.92);
+}
+
+.dire > .value .other {
+  box-shadow: -1px 0 rgb(0 0 0 / 0.3);
 }
