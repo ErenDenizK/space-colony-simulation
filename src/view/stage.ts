@@ -574,6 +574,8 @@ export class Stage {
   private ups: WebGLRenderTarget[] = [];
   private readonly starDirection = new Vector3(0, 1, 0);
   private exposureNow = 1;
+  /** Share of the sea that is frozen where the eye looks. */
+  private seaIce = 0;
   /** 0 by night, 1 in full daylight. */
   private daylight = 0;
   /** What no eye can see around this planet, to be drawn into the scene. Null for the usual eye. */
@@ -1023,6 +1025,7 @@ export class Stage {
     this.storms = [];
     for (const shown of this.airs.values()) shown.texture.dispose();
     this.airs.clear();
+    this.seaIce = climateAt(look.climate.ice, frame.up[1]);
     const { cloud, low } = look;
     set('uLowColor', vector(low.color));
     set(
@@ -1322,7 +1325,7 @@ export class Stage {
   private airOver(town: Town): ShownAir {
     const known = this.airs.get(town);
     if (known) return known;
-    const { look, air, sea, frame } = this.world!;
+    const { look, air, sea } = this.world!;
     const shown: ShownAir = {
       depth: 0,
       tables: air,
@@ -1334,7 +1337,7 @@ export class Stage {
             sea,
             this.world!.lay!,
             this.world!.seaRadius,
-            climateAt(look.climate.ice, frame.up[1]),
+            this.seaIce,
             {
               ratio: (Math.PI * 2) / this.quality.terrainSegments,
               least: LEAST_STEP,
@@ -1370,10 +1373,22 @@ export class Stage {
     for (const { water } of this.airs.values()) water?.setTime(seconds);
   }
 
-  /** Whether there is water near the settlement that moves. */
+  /** Whether there is water in the picture that moves. */
   get heaves(): boolean {
-    const { world } = this;
-    return !!world?.sea && climateAt(world.look.climate.ice, world.frame.up[1]) < 0.9;
+    return !!this.world?.sea && this.seaIce < 0.9;
+  }
+
+  /** The sea freezes and heaves as it does where the eye looks, and not as at the town. */
+  private freezeSea({ hand }: EyePose): void {
+    const { look, frame, sea } = this.world!;
+    if (!sea) return;
+    const { x, y, z } = hand?.up ?? new Vector3(0, 1, 0);
+    const along = frame.east[1] * x + frame.up[1] * y + frame.south[1] * z;
+    const ice = climateAt(look.climate.ice, along);
+    // Whoever only looks around near the town changes nothing, and no wave has to be worked out.
+    if (Math.abs(ice - this.seaIce) < (hand ? 0.02 : 1e-6)) return;
+    this.seaIce = ice;
+    for (const { water } of this.airs.values()) water?.freeze(ice);
   }
 
   /**
@@ -1833,6 +1848,7 @@ export class Stage {
       if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
+    this.freezeSea(eye);
     const free = this.airOf(eye);
     this.adapt(
       eye.height,
