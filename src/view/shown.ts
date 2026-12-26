@@ -1146,9 +1146,16 @@ export class ShownColony {
 
   /**
    * The homes as one sees them from the lookout: the direction, the middle, and how far they reach to
-   * both sides of it. All in meters and as an angle around y.
+   * both sides of it, with the places of the homes, the oldest first. All in meters and as an angle
+   * around y.
    */
-  outlook(): { heading: number; x: number; z: number; half: number } | null {
+  outlook(): {
+    heading: number;
+    x: number;
+    z: number;
+    half: number;
+    homes: { x: number; z: number }[];
+  } | null {
     const stand = this.lookout();
     if (!stand) return null;
     const { eye, target } = stand;
@@ -1160,13 +1167,14 @@ export class ShownColony {
     const across = homes.map(({ x, z }) => x * Math.cos(heading) - z * Math.sin(heading));
     const ahead = homes.map(({ x, z }) => x * Math.sin(heading) + z * Math.cos(heading));
     const middle = (all: number[]): number => (Math.min(...all) + Math.max(...all)) / 2;
-    if (homes.length === 0) return { heading, x: target.x, z: target.z, half: 0 };
+    if (homes.length === 0) return { heading, x: target.x, z: target.z, half: 0, homes: [] };
     const [a, b] = [middle(across), middle(ahead)];
     return {
       heading,
       x: a * Math.cos(heading) + b * Math.sin(heading),
       z: b * Math.cos(heading) - a * Math.sin(heading),
       half: Math.max(...across) - a,
+      homes: homes.map(({ x, z }) => ({ x, z })),
     };
   }
 
