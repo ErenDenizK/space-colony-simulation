@@ -70,8 +70,8 @@ const SPARE_DAYS = 60;
 
 /**
  * Weighs what lies in store against the time that it takes to replace it, with the hands that the
- * town has. What lasts long can
- * wait, and homes cannot once the filters aboard would run out before the last house is built.
+ * town has. What lasts long can wait, and homes cannot once the filters aboard would run out before
+ * the last house is built.
  */
 export function urgencyIn(state: ColonyState, stores: Stores, foodTargetDays: number): Urgency {
   const { ship } = state;

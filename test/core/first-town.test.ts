@@ -317,14 +317,23 @@ describe('people whom one can tell apart', () => {
   });
 
   it('are seriously ill for a while before they die of an illness, and most of them recover', () => {
-    let [ill, died, well] = [0, 0, 0];
+    let [ill, died, well, blamed] = [0, 0, 0, 0];
     for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
       const context = land('trial', seed);
       live(context, 12_000, () => undefined);
       const { log } = context.state;
       const causeOf = (index: number, kind: string): boolean =>
         log[index]!.causes.some((cause) => 'event' in cause && log[cause.event]!.kind === kind);
-      for (const { id, day, kind, text, causes } of log) {
+      for (const { id, day, kind, text, causes, people } of log) {
+        // Whoever is blamed is the one whom the log had named as the nurse.
+        const death = /no longer speaks to .*who had cared for/.test(text) ? causes[0] : undefined;
+        if (death && 'event' in death) {
+          const nursed = log[death.event]!.causes.flatMap((cause) =>
+            'event' in cause && log[cause.event]!.kind === 'illness' ? [log[cause.event]!] : [],
+          );
+          expect(people[1], text).toBe(nursed[0]!.people[1]);
+          blamed += 1;
+        }
         if (kind === 'illness') ill += 1;
         if (kind === 'illness-ended') well += 1;
         if (kind !== 'death' || !/after an illness/.test(text)) continue;
@@ -335,8 +344,35 @@ describe('people whom one can tell apart', () => {
       }
     }
     expect(ill).toBeGreaterThan(20);
+    expect(blamed).toBeGreaterThan(0);
     expect(died / (died + well)).toBeGreaterThan(0.2);
     expect(died / (died + well)).toBeLessThan(0.6);
+  });
+
+  it('hear that somebody moves to their partner, not only that they worked on the house', () => {
+    let couples = 0;
+    for (const seed of [0, 1, 2, 3, 4, 5]) {
+      const context = land('trial', seed);
+      live(context, 460, () => undefined);
+      const { log, people } = context.state;
+      for (const { id, day, kind, text, people: who, structures } of log) {
+        if (
+          kind !== 'moved' ||
+          who.length !== 1 ||
+          !/A bed was free/.test(facts(context.state, id))
+        )
+          continue;
+        const { partner } = people[who[0]!]!;
+        const home = partner === null ? null : people[partner]!.homes.filter((h) => h.day < day);
+        const since = log.find((one) => one.kind === 'tie' && one.people.includes(who[0]!));
+        if (home?.at(-1)?.house !== structures[0] || !since || since.day > day) continue;
+        couples += 1;
+        expect(facts(context.state, id), text).toMatch(
+          /already lives there, and they are a couple/,
+        );
+      }
+    }
+    expect(couples).toBeGreaterThan(3);
   });
 
   it('die in an accident at a place, and a name stands behind each repair', () => {

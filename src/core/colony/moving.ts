@@ -64,6 +64,10 @@ function household(state: ColonyState, moved: readonly Person[]): string {
 
 /** Why it was the turn of these people, as a sentence. */
 function whyThem(state: ColonyState, house: Structure, moved: readonly Person[]): string {
+  const lives = moved
+    .flatMap(({ partner }) => (partner === null ? [] : [state.people[partner]!]))
+    .find((one) => currentHome(one) === house.id && one.homes.at(-1)!.day < state.clock.day);
+  if (lives) return `${lives.name} already lives there, and they are a couple.`;
   const work = daysOnSite(house);
   const workOf = ({ id }: Person): number => work.get(id) ?? 0;
   const best = [...moved].sort((a, b) => workOf(b) - workOf(a))[0]!;
@@ -73,10 +77,6 @@ function whyThem(state: ColonyState, house: Structure, moved: readonly Person[])
     return `${worked}, longer than anybody else who still slept aboard.`;
   // The council never breaks up a family, so a small gap waits for somebody without one.
   if (days >= 1) return `${worked}. Whoever worked longer needs room for two or more.`;
-  const lives = moved
-    .flatMap(({ partner }) => (partner === null ? [] : [state.people[partner]!]))
-    .find((one) => currentHome(one) === house.id && one.homes.at(-1)!.day < state.clock.day);
-  if (lives) return `${lives.name} already lives there, and they are a couple.`;
   return `Nobody who still slept aboard had worked on the house. ${best.name} was tired of the ship and went first.`;
 }
 

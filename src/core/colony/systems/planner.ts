@@ -252,6 +252,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
   addPowerNeeds(context, costlyMargin, growth, add);
 
   const sickrooms = ruleOf(state, 'distance') ? DISTANCE_ROOMS : 1;
+  const goodBeds = standing(state, 'house').length * HOUSE_CAPACITY;
 
   add(
     'house',
@@ -260,8 +261,8 @@ export function assessNeeds(context: ColonyContext): Need[] {
     state.ship && state.ship.aboard > 0 && shipBeds(state) > 0
       ? `${countOf(state.ship.aboard, 'person sleeps', 'people sleep')} aboard the ship. The air filters there last another ${spokenDays(filtersLast(state))}, and longer with every house.`
       : state.ship
-        ? `There are good beds for ${standing(state, 'house').length * HOUSE_CAPACITY} people. ${people} live here, and the council plans for ${Math.round(expected)}.`
-        : `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
+        ? `There are good beds for ${goodBeds} people. ${people} live here, and the council plans for ${Math.round(expected)}${goodBeds >= Math.round(expected) ? ', with some beds to spare' : ''}.`
+        : `There is room for ${goodBeds} people, and ${Math.round(expected)} are expected.`,
   );
   if (facts.site.kind === 'floating') {
     add(
