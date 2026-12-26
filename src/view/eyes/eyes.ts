@@ -24,11 +24,12 @@ import type { ObjectModel } from '../objects/model.ts';
 import { SCREEN_VERTEX } from '../shaders/passes.ts';
 import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
+import { GroundSight } from './ground-sight.ts';
 import { HeatSight } from './heat-sight.ts';
 import type { Moment, Sight } from './sight.ts';
 
 /** The eyes that a visitor can open. */
-export type EyeKind = 'heat';
+export type EyeKind = 'heat' | 'ground';
 
 /** Seconds that an eye takes to open or to shut. */
 export const OPENING_SECONDS = 1.6;
@@ -80,7 +81,7 @@ export class Eyes {
     this.samples = samples;
     this.renderer = renderer;
     this.shared = shared;
-    this.made = { heat: () => new HeatSight(materials) };
+    this.made = { heat: () => new HeatSight(materials), ground: () => new GroundSight() };
   }
 
   /** Opens an eye, or shuts all with null. With `now`, it is open or shut at once. */
@@ -135,6 +136,7 @@ export class Eyes {
   follow(colonies: readonly ShownColony[], moment: Moment): void {
     for (const { kind } of this.open) {
       const { sight, towns } = this.drawer(kind);
+      sight.look?.(moment);
       for (const town of towns)
         if (!colonies.some((colony) => colony.town === town)) {
           sight.forget(town);
