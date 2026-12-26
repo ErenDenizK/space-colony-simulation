@@ -16,7 +16,7 @@ export const PALETTE = {
   RIME: [0.6, 0.76, 0.82],
   AIR_ICE: [0.86, 0.77, 0.6],
   /** Bare rock. */
-  WINE: [0.14, 0.034, 0.043],
+  WINE: [0.138, 0.032, 0.048],
   LOOSE_ON_ROCK: [0.225, 0.183, 0.147],
   LOOSE: [0.178, 0.178, 0.18],
   /** The top of a cloud deck without water. */
@@ -50,23 +50,30 @@ vec2 makeupAt(vec3 planet) {
   return texture(uMakeup, vec2((normalize(planet).y + ragged) * 0.5 + 0.5, 0.5)).rg;
 }
 
+/** How much a slope of small relief faces the light, around 0. Set by fieldsAt. */
+float small = 0.0;
 /**
  * Two fields around 0. The first two numbers are broad, and the last two are only a few pixels wide at every
- * distance, as the ground of real worlds is. Wind draws them out along the circles of latitude.
+ * distance, as the ground of real worlds is. Wind draws them out along the circles of latitude. The second
+ * field is also a height, so light from the direction way shows its shapes.
  */
-vec4 fieldsAt(vec3 planet, float foot) {
-  vec3 q = planet * vec3(1.0, 1.0 + 2.2 * uGrain.x, 1.0);
+vec4 fieldsAt(vec3 planet, vec3 way, float foot) {
+  vec3 stretched = vec3(1.0, 1.0 + 0.9 * uGrain.x, 1.0);
   vec4 sum = vec4(0.0);
   vec2 weight = vec2(0.0);
   float size = 9100.0;
+  small = 0.0;
   for (int i = 0; i < 10; i++) {
     float pixels = size / foot;
     float shows = smoothstep(1.5, 6.0, pixels);
     if (shows <= 0.0) break;
-    vec2 cell = texture(uNoise, q / size + float(i) * 0.31).rg - 0.5;
+    vec3 q = planet * stretched / size + float(i) * 0.31;
+    vec2 cell = texture(uNoise, q).rg - 0.5;
     float isFine = 1.0 - smoothstep(24.0, 90.0, pixels);
     sum += vec4(cell * (1.0 - isFine), cell * isFine) * shows;
     weight += vec2(1.0 - isFine, isFine) * vec2(1.0 - isFine, isFine) * shows;
+    float rough = smoothstep(2.0, 9.0, pixels) * (1.0 - smoothstep(90.0, 420.0, pixels));
+    if (rough > 0.0) small += rough * (cell.g + 0.5 - texture(uNoise, q + way * stretched * 0.07).g) / 0.07;
     size *= 0.41;
   }
   return sum / sqrt(max(weight, vec2(1.0))).xxyy;
@@ -93,6 +100,11 @@ void main() {
   float sine = dot(up, uStarDirection);
   float dayTime = uShadowOn * smoothstep(-0.07, 0.12, sine);
   vec3 moon = normalize(uNightSide + up * 0.35);
+  // The side that the light comes from, along the ground.
+  vec3 flatStar = uStarDirection - up * sine;
+  float slant = length(flatStar);
+  vec3 aside = normalize(mix(moon - up * dot(moon, up), flatStar / max(slant, 1e-3), dayTime * smoothstep(0.1, 0.4, slant)));
+  float rough = 0.0;
   vec3 source = dayTime > 0.3 ? uStarDirection : moon;
   Craters craters = cratersAt(planet, turned(eye), turned(source), turned(block ? up : n), away / uPixelsPerRadian);
 
@@ -152,13 +164,14 @@ void main() {
     vec3 share = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     if (!block) settle(settled, even, n, cover, land, share);
 #ifndef SEA
-    if (!block && cover.deep > -land.unsure) {
+    float close = 1.0 - smoothstep(0.5, 1.4, foot);
+    if (!block && close > 0.0 && cover.deep > -land.unsure) {
       // Close by, the floor has prints, pebbles, and ripples.
       vec3 trodden = share;
       vec3 bent = n;
       float hollow = open;
       skinOf(vPosition, up, normalize(vNormal), clamp(share.b, 0.0, 1.0), worn, trodden, bent, hollow);
-      float loose = smoothstep(-land.unsure, land.unsure, cover.deep);
+      float loose = close * smoothstep(-land.unsure, land.unsure, cover.deep);
       share = mix(share, trodden, loose);
       n = normalize(mix(n, bent, loose));
       open = mix(open, hollow, loose);
@@ -175,10 +188,13 @@ void main() {
     float seam = vGround.g * uSeam.a;
     makeup.x = mix(makeup.x * (1.0 - 0.8 * vGround.g * (1.0 - uSeam.a)), max(makeup.x, 0.8), clamp(seam * 1.4, 0.0, 1.0));
 
-    vec4 fields = fieldsAt(planet, foot);
+    vec4 fields = fieldsAt(planet, turned(aside), foot);
     vec2 broad = fields.xy;
     vec2 fine = fields.zw;
 
+    // Around a town, a pixel is smaller than what is known of the land. Drawn as strongly there, chance would
+    // drown out houses and ways.
+    float calm = mix(0.35, 1.0, smoothstep(1.0, 14.0, foot));
     // Dust slides off what is steep, and a young crater has thrown out what lay below it.
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
@@ -186,7 +202,7 @@ void main() {
     float swept = 0.6 * steep + 0.35 * rays + 0.5 * (0.95 - tone);
 
     // Rock is never bare everywhere. Dust lies in its hollows.
-    float rock = share.r * clamp(0.78 + 0.5 * swept + 0.9 * broad.x + 1.1 * fine.x, 0.25, 1.0);
+    float rock = share.r * clamp(0.78 + 0.5 * swept + 0.9 * broad.x + 0.9 * calm * fine.x, 0.25, 1.0);
     vec2 molten_ = uVents > 0 ? molten(planet, away) : vec2(0.0);
     rock = mix(rock, 1.0, molten_.x);
     glow = molten_.y;
@@ -194,14 +210,16 @@ void main() {
     float rest = max(1.0 - rock - frost, 0.0);
 
     // Ice in the ground shows where the dust is thin. Elsewhere the dust only takes on a breath of it.
-    float bareIce = smoothstep(0.12, 0.88, 0.42 + 0.8 * swept + 0.95 * broad.y + 1.2 * fine.y);
-    float ice = makeup.x * mix(0.16, 0.92, bareIce);
+    float bareIce = smoothstep(0.14, 0.92, 0.38 + 0.8 * swept + 0.8 * broad.y + 0.8 * calm * fine.y);
+    float ice = makeup.x * mix(0.16, 0.85, bareIce);
 
     // Tones within a kind of ground are stretched, as in every picture of this sort.
-    float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.7 * fine.x + 0.45 * broad.y + 0.25 * rays, 0.2);
+    float light = pow(clamp(tone, 0.2, 1.7), 1.6) * max(1.0 + 0.3 * calm * fine.x + 0.25 * broad.y + 0.25 * rays, 0.2);
+    // Plains under dust are smooth, and bare ground is rough.
+    rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.4 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
     vec3 loose = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y);
-    loose *= 1.0 + broad.x * vec3(0.5, 0.0, -0.5) * uTownMakeup.y;
-    vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.95 : WINE * mix(0.75, 1.3, land.bed) * (1.0 + 0.9 * fine.y);
+    loose *= 1.0 + broad.x * vec3(0.28, 0.0, -0.28) * uTownMakeup.y;
+    vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.95 : WINE * mix(0.75, 1.3, land.bed) * (1.0 + 0.7 * calm * fine.y);
     vec3 rime = mix(RIME, AIR_ICE, makeup.y);
     color = (mix(loose, ICE, ice) * rest + below * rock + rime * clamp(0.93 + 0.5 * broad.x, 0.75, 1.05) * frost) * light;
     if (block) color = below * mix(0.7, 1.1, land.shade);
@@ -221,6 +239,7 @@ void main() {
     dug = 1.0 - wet;
     n = normalize(mix(n, up, wet));
     shine = wet * (1.0 - frozen);
+    rough *= 1.0 - shine;
 #endif
     color = blackened(color, settled.dark);
   }
@@ -236,14 +255,13 @@ void main() {
   sun *= 1.0 / mix(0.45, 1.0, smoothstep(0.05, 0.6, sine));
   // Maps are photographed under a low star, because a high one leaves no relief. So where it stands
   // high, the land is shaded a little as if its light came lower from the same side.
-  vec3 flatStar = uStarDirection - up * sine;
-  float slant = length(flatStar);
-  vec3 aside = normalize(mix(moon - up * dot(moon, up), flatStar / max(slant, 1e-3), smoothstep(0.1, 0.4, slant)));
   float shaped = max(dot(n, normalize(aside + up * 0.5)), 0.0) / 0.447;
   sun *= mix(1.0, clamp(shaped, 0.15, 1.9), 0.75 * smoothstep(0.2, 0.7, sine));
-  vec3 byDay = vec3(0.17, 0.19, 0.22) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
+  float raised = clamp(1.0 + 0.13 * rough * small, 0.35, 1.7);
+  sun *= raised;
+  vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.17, 0.19, 0.22) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
   float side = max(dot(n, moon), 0.0);
-  vec3 byNight = vec3(0.74, 0.9, 1.12) * (0.07 * sky + 0.34 * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+  vec3 byNight = vec3(0.74, 0.9, 1.12) * (0.07 * sky + 0.34 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   vec3 light = mix(byNight, byDay, dayTime);
   color *= light;
   if (shine > 0.0) {
@@ -297,13 +315,24 @@ void main() {
   float kept = clamp(dot(texture(uAirKept, vUv).rgb, vec3(0.333)), 0.0, 1.0);
 
   // Lamps are warm, stand before the sky, and have no thick air before them. Twilight is only warm.
+  // Under an orange sky everything is warm, so what counts is how much warmer it is than its surroundings.
+  float around = 1.0;
+  float ratio = float(textureSize(uImage, 0).y) / float(textureSize(uImage, 0).x);
+  for (int i = 0; i < 12; i++) {
+    float angle = float(i) * 2.4;
+    vec3 there = texture(uImage, vUv + vec2(cos(angle) * ratio, sin(angle)) * (0.03 + 0.012 * float(i))).rgb;
+    around = min(around, max(there.r - there.b, 0.0));
+  }
+  float warmth = seen.r - seen.b - 1.3 * around;
   float solid = 1.0 - step(1.0, texture(uDepth, vUv).r);
-  float lamp = smoothstep(0.08, 0.34, seen.r - seen.b) * smoothstep(0.2, 0.55, light) * solid * smoothstep(0.12, 0.5, kept);
-  lamp *= mix(0.1, 1.0, night);
+  float lamp = smoothstep(0.06, 0.28, warmth) * smoothstep(0.2, 0.55, light) * solid * smoothstep(0.12, 0.5, kept);
+  lamp *= night;
 
   // What is not ground keeps its light and its shape and gives its color away.
   vec3 gray = vec3(light) * mix(vec3(1.0), vec3(0.96, 0.99, 1.05), night);
-  vec3 things = mix(mix(gray, seen, 0.1), seen, lamp);
+  vec3 things = mix(gray, seen, 0.06);
+  // Smog before the sky would shine like a lamp of its own around a ground that this eye sees clearly.
+  things = mix(things * mix(vec3(0.34, 0.37, 0.42), vec3(1.0), max(solid, kept)), seen, lamp);
 
   // Dust, smog, and cloud let this eye through, and still say how far away the land is.
   float clear = mix(0.6, 1.0, sqrt(kept));
