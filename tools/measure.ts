@@ -3,6 +3,7 @@
  *
  *   npm run measure                  whole pictures, and what each part of them takes
  *   npm run measure -- <commit>      this version, and an older one next to it
+ *   npm run measure -- --pages       the land read from pages, and next to it as each pixel works it out
  *   npm run measure -- --passes      how long each step takes when the card finishes it alone
  *   npm run measure -- --ground      how much faster a picture is without each part of the ground
  *   npm run measure -- --objects     the same for the parts of everything that people have built
@@ -55,14 +56,19 @@ const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as 
     shots: shots.filter(({ name }) => name.includes(only)),
   }))
   .filter(({ shots }) => shots.length > 0);
+const wantsPages = words.includes('--pages');
 const wantsPasses = words.includes('--passes');
 const wantsReads = words.includes('--reads');
 const wantsParts = (['ground', 'objects'] as const).find((what) => words.includes(`--${what}`));
 
 const browser = await openBrowser();
 try {
-  const now = await measure(here);
-  const then = older === undefined ? null : await measureOlder(older);
+  const now = await measure(here, { land: wantsPages ? 'pages' : 'pixels' });
+  const then = wantsPages
+    ? await measure(here, { land: 'pixels' })
+    : older === undefined
+      ? null
+      : await measureOlder(older);
   if (then) compare(now, then);
   console.log('\nA picture has 16.7 ms on a screen with 60 pictures a second.');
 } finally {
@@ -94,7 +100,10 @@ async function measureOlder(commit: string): Promise<Map<string, Measured>> {
   }
 }
 
-async function measure(folder: string): Promise<Map<string, Measured>> {
+async function measure(
+  folder: string,
+  more: Record<string, unknown> = {},
+): Promise<Map<string, Measured>> {
   // Each version makes its own objects and serves its own page.
   const { makeObjects } = (await import(`${folder}/tools/objects/make.ts`)) as {
     makeObjects(): Promise<unknown>;
@@ -123,6 +132,7 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
     await page.waitForFunction(() => 'lab' in window);
     await page.evaluate((load) => (window as never as Lab).lab.load(load), {
       ...job.load,
+      ...more,
       width: SIZE.width,
       height: SIZE.height,
     });
@@ -155,7 +165,9 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
       } catch (error) {
         found.set(name, { timed: [], shares: [], error: String(error).slice(0, 200) });
       }
-      report(`${name}${folder === here ? '' : ` in ${older}`}`, found.get(name)!);
+      const which =
+        folder !== here ? ` in ${older}` : wantsPages ? ` with ${String(more.land)}` : '';
+      report(`${name}${which}`, found.get(name)!);
     }
     if (job === jobs[0] && folder === here)
       console.log(`Graphics card: ${await page.evaluate(cardName)}`);
@@ -289,7 +301,9 @@ function report(name: string, { timed, shares, error }: Measured): void {
 
 /** Puts two versions side by side. */
 function compare(now: Map<string, Measured>, then: Map<string, Measured>): void {
-  console.log(`\nThe whole picture${''.padEnd(13)}now${''.padStart(6)}${older}  slower by`);
+  console.log(
+    `\nThe whole picture${''.padEnd(13)}now${''.padStart(6)}${older ?? 'pixels'}  slower by`,
+  );
   for (const [name, { timed }] of now) {
     const [a, b] = [timed[0], then.get(name)?.timed[0]] as (Timed | undefined)[];
     if (!a || !b) continue;
