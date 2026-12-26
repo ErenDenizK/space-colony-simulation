@@ -123,8 +123,13 @@ export class Strip {
     this.mean(null);
   }
 
-  /** Another colony, or another future of it. `second` is the name of that one. */
-  show(content: TimelineContent, day: number, seen: number, second = ''): void {
+  /** Another colony, or two futures of it with their names. */
+  show(
+    content: TimelineContent,
+    day: number,
+    seen: number,
+    [first, second]: readonly [string, string] = ['', ''],
+  ): void {
     const { state, years, other, today, marks } = content;
     this.content = content;
     this.lastDay = Math.max(
@@ -134,7 +139,7 @@ export class Strip {
     );
     const ends = [state, ...(other ? [other.state] : [])].map(endOf);
     this.end = ends.reduce((a, b) => (a === null || b === null ? null : Math.max(a, b)));
-    say(this.names[0], other ? 'As it was' : '');
+    say(this.names[0], other ? first : '');
     say(this.names[1], other ? second : '');
     this.marks.replaceChildren(...marks.map(() => svg('rect', { width: 1.5, height: 7 })));
     this.day = day;

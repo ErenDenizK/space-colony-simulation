@@ -196,8 +196,8 @@ p.running {
   }
 }
 
-/* On a phone, there is only room for the signs. */
-@media (width < 760px) {
+/* The line of the years on one side and a name on the other leave no room for words in a small window. */
+@media (width < 1100px) {
   .tools > .bar .key > span {
     display: none;
   }

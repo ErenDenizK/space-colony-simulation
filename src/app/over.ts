@@ -13,6 +13,7 @@ export class Over {
   readonly border: HTMLElement;
   /** What is written over the picture once the eye is on its way out. */
   readonly chart = new Chart();
+  private readonly was = make('span', { text: 'As it was' });
   private readonly now = make('span');
   private readonly visit: Visit;
   private said: Remark[] = [];
@@ -43,7 +44,7 @@ export class Over {
           },
         },
       },
-      make('span', { text: 'As it was' }),
+      this.was,
       this.now,
     );
     this.border.hidden = true;
@@ -53,8 +54,11 @@ export class Over {
   showActions(): void {
     const { other } = this.visit;
     if (this.border.hidden !== (other === null)) this.border.hidden = other === null;
-    if (other && this.now.textContent !== other.question.label)
-      this.now.textContent = other.question.label;
+    if (!other) return;
+    const names = this.visit.futures;
+    [this.was, this.now].forEach((node, i) => {
+      if (node.textContent !== names[i]) node.textContent = names[i]!;
+    });
   }
 
   /** Puts everything where the picture has just put what it belongs to. */

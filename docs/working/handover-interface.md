@@ -10,6 +10,7 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 - **Stepping in.** `visit.stepIn` lives a colony again from a day on with one thing changed, and that becomes its life. It can be seen beside the life without it, and be taken back. The address holds what was done (`did=`). Tried in the browser on Mars with two deeds in a row. The log before the day stays the same, and the link brings back the same people.
 - **Towns keep their places** when somebody steps in, because the new faces build them with `view.grow`. With `view.setRun`, a greenhouse jumped 60 meters.
 - **Three layouts of the same material,** so that the owner can compare. `?ui=edges`: small pieces at the edges. `?ui=island`: one row in the middle that turns into whatever is asked for. `?ui=near`: a corner that says what is, and a ring at the hand that holds what can be done. Three judges who knew nothing compared them. Two put the island first, and the one who judged with the owner's words put the edges first, because what opens there never covers the town. All three saw the edges with gray stand-ins for the planets. `island/` and `near/` are frozen, with panes of their own, and go when the owner has chosen.
+- **What a visitor can do comes from the core.** `play/tools.ts` gives each command of `commandsAt` a short name, a sign, and a sentence, and `play/commands.ts` puts them on the card of a thing. What kills has to be held. Burning the stores, sending half of the people home, and keeping all ships stay questions of "What if", because its people decide about them.
 - **What every playable face shares:** `play/`, `frost/`, and `studio/`, as listed in [interface.md](../interface.md).
 
 - **The five pieces of `?ui=edges`,** each built by one helper, doubted by fresh eyes that saw only pictures, and mended: the readings, the time, what appears beside a thing, the worlds and the story, and the eye with the motion of all glass. [interface.md](../interface.md) says why each of them is there, and decisions 0044 to 0047 give the reasons.
@@ -17,7 +18,7 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 ## Next
 
 1. The owner opens `?ui=edges`, `?ui=island`, and `?ui=near` and chooses. Then the other two go, with `compared/`.
-2. `commandsAt` from `src/core/colony/commands.ts`, once it is on the branch of the lead. It says what can be commanded at a place, with the words of the button. `play/commands.ts` is the one place where it is plugged in.
+2. The three eyes have a key each (`SIGHTS` in `play/tools.ts`). `heat:iron` and `heat:loss` have none yet.
 3. Measure on a real graphics card: pictures a second with and without `?glass=off`. Nothing here has one.
 
 ## Lines in files of others

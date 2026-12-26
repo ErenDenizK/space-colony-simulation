@@ -221,7 +221,7 @@ export class Years {
       this.pane.vanish();
       return;
     }
-    this.strip.show(content, day, this.seen, this.visit.other?.question.label);
+    this.strip.show(content, day, this.seen, this.visit.futures);
     this.openWidth = this.width;
     this.takeSize();
     if (this.pane.isOpen) return;

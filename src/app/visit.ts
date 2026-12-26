@@ -492,6 +492,13 @@ export class Visit {
     return next.landsIn < 1 ? 'Ship lands today' : `Ship in ${spokenDays(next.landsIn)}`;
   }
 
+  /** What the two futures are called while both are shown. */
+  get futures(): readonly [string, string] {
+    if (!this.other) return ['', ''];
+    // Whoever looks back at what they did reads which life is the one without it.
+    return [this.isLookingBack ? 'Without it' : 'As it was', this.other.question.label];
+  }
+
   /** The questions that can be asked on the shown day. */
   get questions(): Question[] {
     if (!this.run) return [];
@@ -973,7 +980,13 @@ export class Visit {
   }
 
   /** Shows a colony and what becomes of it with one thing changed, side by side. */
-  private showBoth(lived: Lived, changed: Lived, question: Question, start: number): void {
+  private showBoth(
+    lived: Lived,
+    changed: Lived,
+    question: Question,
+    start: number,
+    isLookingBack = false,
+  ): void {
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const founding = foundingLine(lived.state, this.planet.parameters, this.facts);
@@ -981,7 +994,7 @@ export class Visit {
     const telling = new Telling([lived.state, changed.state], beats);
     this.run = lived;
     this.other = { question, state: changed.state, report: changed.report, telling, changed };
-    this.isLookingBack = false;
+    this.isLookingBack = isLookingBack;
     this.view.setRun(lived.state, changed.state);
     this.face.showYears({
       state: lived.state,
@@ -1024,10 +1037,7 @@ export class Visit {
   private seeWithout(): void {
     const { run, day } = this;
     const deed = run?.deeds.at(-1);
-    if (!run?.before || !deed) return;
-    this.showBoth(run.before, run, deed, Math.max(day, deed.day));
-    this.isLookingBack = true;
-    this.face.showActions();
+    if (run?.before && deed) this.showBoth(run.before, run, deed, Math.max(day, deed.day), true);
   }
 
   /** Lets the last thing that was done never have happened. */

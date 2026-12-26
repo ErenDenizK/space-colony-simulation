@@ -224,7 +224,7 @@ export class Film {
   show(content: TimelineContent | null, day: number, seen: number): void {
     this.content = content;
     this.seen = seen;
-    if (content) this.strip.show(content, day, seen, this.visit.other?.question.label);
+    if (content) this.strip.show(content, day, seen, this.visit.futures);
     else this.leave();
     this.settle();
   }
