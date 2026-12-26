@@ -35,6 +35,8 @@ than in the one he loved. What matters is where it lies.
 
 ## The draw
 
+A later and larger one, judged blind, is in [48 views by lot](lots-1226.md).
+
 Twelve moments drawn by lot: `node tools/lots.ts <folder> lot=1225 count=12 width=800 height=500`.
 Nobody chose them, and the poor ones stay.
 
