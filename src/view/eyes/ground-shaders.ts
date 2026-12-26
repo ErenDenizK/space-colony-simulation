@@ -178,7 +178,8 @@ void main() {
     }
 #endif
     // From higher up, ways are only darker, because boots have pressed them.
-    share *= 1.0 - 0.5 * worn * (1.0 - close);
+    float darker = 1.0 - 0.5 * worn * (1.0 - close);
+    share *= darker;
     share = max(coverColor(cover, land, planet, altitude, foot, share), 0.0);
     float tone = share.r + share.g + share.b;
     share /= max(tone, 1e-4);
@@ -201,7 +202,7 @@ void main() {
     float rays = uRays[0].w > 0.0 ? raysAt(planet) : 0.0;
     float steep = 1.0 - smoothstep(0.82, 1.0, dot(n, up));
     steep = max(steep, smoothstep(0.06, 0.5, length(craters.slope)));
-    float swept = 0.6 * steep + 0.35 * rays + 0.5 * (0.95 - tone);
+    float swept = 0.6 * steep + 0.35 * rays + 0.5 * (0.95 - tone / darker);
 
     // Rock is never bare everywhere. Dust lies in its hollows.
     float rock = share.r * clamp(0.78 + 0.5 * swept + 0.9 * broad.x + 0.9 * calm * fine.x, 0.25, 1.0);
@@ -237,7 +238,7 @@ void main() {
     float clean = clamp(0.6 + 1.1 * broad.x + 0.7 * fine.x, 0.0, 1.0);
     vec3 sheet = mix(mix(ICE, RIME, clean), AIR_ICE, 0.72 * climateAt(planet).r * makeup.y) * (0.86 + 0.6 * fine.y);
     // The bed of a shallow sea shines through a little.
-    vec3 liquid = uLiquid.rgb * mix(1.0, 2.6, smoothstep(-9.0, 0.0, sea) * uLiquid.a);
+    vec3 liquid = uLiquid.rgb * mix(1.0, 1.9, pow(smoothstep(-30.0, 0.0, sea), 2.0) * uLiquid.a) * (1.0 + 0.5 * broad.y);
     color = mix(color, mix(liquid, sheet, frozen), wet);
     dug = 1.0 - wet;
     n = normalize(mix(n, up, wet));
@@ -265,6 +266,8 @@ void main() {
   vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.18, 0.187, 0.2) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
   float side = max(dot(n, moon), 0.0);
   vec3 byNight = vec3(0.96, 0.99, 1.04) * (0.2 * sky + 1.15 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
+  // Fields of frost would turn that night into day and drown the lamps.
+  byNight *= 1.0 - 0.55 * smoothstep(0.25, 0.75, dot(color, vec3(0.333)));
   vec3 light = mix(byNight, byDay, dayTime);
   color *= light;
   if (shine > 0.0) {
