@@ -73,6 +73,12 @@ describe('a building site', () => {
     expect(last).toBe(0);
   });
 
+  it('leaves nothing behind when the days go back to before it was built', () => {
+    const sites = sitesOf([at({})]);
+    expect(sites.on([0.5], comes, null).covers).toHaveLength(1);
+    expect(sites.on([0], comes, null).covers).toHaveLength(0);
+  });
+
   it('begins with an addition only when the scaffold of the house is gone', () => {
     const house = at({ from: 100 });
     const sites = sitesOf([house, at({ kind: 'grown', structure: null, on: 0, from: 300 })]);

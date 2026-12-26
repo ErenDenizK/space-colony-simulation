@@ -303,6 +303,8 @@ export class ShownColony {
   /** What stands around building sites, as last drawn. */
   covers: readonly Cover[] = [];
   private shut: { key: string; rows: ReadonlySet<number> } = { key: '', rows: new Set() };
+  /** What each scaffold blocks, by its place, once that has been worked out. */
+  private readonly blocked = new Map<Cover['at'], number[]>();
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
   private readonly visit = new BenchVisit();
@@ -913,7 +915,8 @@ export class ShownColony {
   /** The buildings that nobody can use because of what people build now. */
   private shutNow(): ReadonlySet<number> {
     const key = this.covers.map(({ over, at }) => `${over} ${at.variant}`).join();
-    if (this.shut.key !== key) this.shut = { key, rows: shutBy(this.covers, this.plan) };
+    if (this.shut.key !== key)
+      this.shut = { key, rows: shutBy(this.covers, this.plan, this.blocked) };
     return this.shut.rows;
   }
 

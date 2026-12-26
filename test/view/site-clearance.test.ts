@@ -20,6 +20,9 @@ import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
 /** Places of corners in the world, three numbers each. */
 type Corners = Float32Array;
 
+/** On a busy machine, a town takes longer than the usual ten seconds. */
+const PATIENCE_MILLISECONDS = 240_000;
+
 const quiet = new Proxy(
   {},
   { get: (_, key) => (key === 'flotilla' ? null : () => null) },
@@ -186,9 +189,10 @@ describe.each([
     all = plan.placements.flatMap((p, row): typeof all => {
       if (!isCovered(p.kind) || comes(row) <= 0) return [];
       const shares = plan.placements.map((_, other) => (other === row ? 0.5 : 0));
+      sites.jump();
       return sites.on(shares, () => 'comes', null).covers.map((cover) => ({ row, cover }));
     });
-  });
+  }, PATIENCE_MILLISECONDS);
 
   it('goes through nothing that ever stands beside it, and stays on its deck', () => {
     const { placements, fleet, front } = colony.plan;

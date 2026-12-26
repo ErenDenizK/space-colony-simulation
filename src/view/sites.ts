@@ -94,24 +94,41 @@ export function isCrossing(cover: Cover, way: ArrayLike<number>): boolean {
   return false;
 }
 
+/** The rows whose door is behind a scaffold, or whose only way leads through it. */
+function blockedBy(
+  cover: Cover,
+  { placements, paths }: Pick<SettlementPlan, 'placements' | 'paths'>,
+): number[] {
+  const { at } = cover;
+  const rows = placements.flatMap((p, row) => {
+    if (Math.hypot(at.x - p.x, at.z - p.z) >= DOORS_WITHIN) return [];
+    const step = doorstepOf(p);
+    return step && isBehind(cover, step.x, step.z) ? [row] : [];
+  });
+  for (const { placement, points } of paths) if (isCrossing(cover, points)) rows.push(placement);
+  return rows;
+}
+
 /**
  * The buildings that nobody can use while some sites stand. The door of a new building is behind
  * its scaffold, and so are those right in front of it. At sea, the only way to a door may lead past
  * a corner where people build.
+ *
+ * What a scaffold blocks stays the same for as long as its place exists, so `known` keeps it. While
+ * years pass, a town may have hundreds of sites at once.
  */
 export function shutBy(
   covers: readonly Cover[],
-  { placements, paths }: Pick<SettlementPlan, 'placements' | 'paths'>,
+  plan: Pick<SettlementPlan, 'placements' | 'paths'>,
+  known = new Map<Cover['at'], number[]>(),
 ): Set<number> {
-  const shut = new Set(covers.flatMap(({ row }) => (row === null ? [] : [row])));
-  if (covers.length === 0) return shut;
-  placements.forEach((p, row) => {
-    const near = covers.filter(({ at }) => Math.hypot(at.x - p.x, at.z - p.z) < DOORS_WITHIN);
-    const step = near.length > 0 && doorstepOf(p);
-    if (step && near.some((cover) => isBehind(cover, step.x, step.z))) shut.add(row);
-  });
-  for (const { placement, points } of paths)
-    if (covers.some((cover) => isCrossing(cover, points))) shut.add(placement);
+  const shut = new Set<number>();
+  for (const cover of covers) {
+    if (cover.row !== null) shut.add(cover.row);
+    let blocked = known.get(cover.at);
+    if (!blocked) known.set(cover.at, (blocked = blockedBy(cover, plan)));
+    for (const row of blocked) shut.add(row);
+  }
   return shut;
 }
 
@@ -200,9 +217,11 @@ export class Sites {
     // People carry a wreck off in the open.
     const live = site.rows.filter((row) => turns.get(row) !== 'goes');
     const most = Math.max(0, ...live.map((row) => shares[row]!));
-    site.isTaken ??= live.some((row) => turns.get(row) === 'makes room');
+    const isMaking = live.some((row) => turns.get(row) === 'makes room');
+    site.isTaken ??= isMaking;
     if (most >= CLOSED) site.isTaken = true;
-    if (!live.some((row) => turns.get(row) === 'comes')) site.isTaken = false;
+    const isEmpty = most === 0 && !isMaking;
+    if (isEmpty || !live.some((row) => turns.get(row) === 'comes')) site.isTaken = false;
     const row = live.findLast((one) => shares[one]! > 0) ?? live[0];
     if (row === undefined) return null;
     if (!site.isTaken) return { ...siteAt(most), row };
