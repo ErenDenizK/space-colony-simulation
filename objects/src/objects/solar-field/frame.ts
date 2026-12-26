@@ -5,7 +5,7 @@ import { chamferedOutline, lerp, type PartBin } from '../../kit/shapes';
 import { sweepFrames } from '../../kit/soft-strap';
 import { plainBag, plainPlate, thinTube, v } from '../../../../buildings/power-kit/plain';
 import { slab } from '../house/plain';
-import type { RowForm } from './form';
+import { CRATE, type RowForm } from './form';
 
 const X = new Vector3(1, 0, 0);
 const SPINE_RADIUS = 0.058;
@@ -96,58 +96,55 @@ export function addFrames(parts: PartBin, form: RowForm, footing: Footing, seed:
   }
 }
 
-/** Where something hangs on the rear leg of a frame, by a share of the way down. */
-function onRearLeg(form: RowForm, rib: number, share: number): Vector3 {
-  const spine = form.spine(rib);
-  const back = spine
-    .clone()
-    .add(v(0.16, 0, -(0.35 + 0.34 * spine.y)))
-    .setY(0.03);
-  return spine.lerp(back, share).add(v(0, 0, -0.06));
+/**
+ * What the sail wins runs home below the spine, held to it at every frame, and drops into the rear
+ * end of the crate. From afar the two are one line.
+ */
+export function addCable(parts: PartBin, form: RowForm): void {
+  const below = v(0, -0.105, -0.045);
+  const steps = Math.round(form.bays / 3);
+  const path = Array.from({ length: steps }, (_, i) =>
+    form.spine(form.bays * (1 - i / steps) - 0.1).add(below),
+  );
+  const wall = v(form.start + 0.5, 0.72, -CRATE.depth / 2 + 0.02);
+  path.push(
+    form.spine(0.2).add(below),
+    v(wall.x - 0.1, 1.5, wall.z - 0.26),
+    wall.clone().add(v(0, 0.12, -0.2)),
+    wall,
+  );
+  parts.add('hard', thinTube(path, 0.018, 4), PALETTE.rubber);
+  for (const rib of form.frames)
+    parts.add(
+      'hard',
+      slab([0.07, 0.2, 0.035], form.spine(rib - 0.32).add(v(0, -0.05, -0.07)), {
+        hidden: ['front', 'top'],
+      }),
+      PALETTE.steel,
+    );
 }
 
 /**
- * What the sail wins runs home behind it: one thick cable in long bows from leg to leg, down into the
- * crate. The brush for the film hangs there too. It is as long as the sail is wide.
+ * Dust takes a tenth of the current in a month. The brush leans on the spine, long enough to reach
+ * over the whole sail from here, and its hair still carries what it took off last.
  */
-export function addRearLines(parts: PartBin, form: RowForm): void {
-  const stops = [...form.frames].reverse().map((rib) => onRearLeg(form, rib, 0.5));
-  const wall = v(form.start + 0.04, 0.62, -1.9);
-  const path = [...stops, wall].flatMap((stop, i, all) => {
-    const next = all[i + 1];
-    if (!next) return [stop];
-    return [0, 0.14, 0.38, 0.62, 0.86].map((u) =>
-      stop
-        .clone()
-        .lerp(next, u)
-        .add(v(0, -0.34 * 4 * u * (1 - u), 0)),
-    );
-  });
-  parts.add('hard', thinTube(path, 0.036, 4), PALETTE.rubber);
-  const [first, second] = [form.frames[2]!, form.frames[3]!];
-  const [from, to] = [onRearLeg(form, first, 0.68), onRearLeg(form, second, 0.72)];
-  const along = to.clone().sub(from).normalize();
-  const head = to.clone().addScaledVector(along, 0.55);
-  parts.add(
-    'hard',
-    thinTube([from.clone().addScaledVector(along, -0.35), head], 0.026, 4),
-    blend(PALETTE.wood, PALETTE.linen, 0.42),
-  );
-  const [across, up] = [v(1, 0, 0), v(0, 1, 0)];
-  for (const [down, height, paint, depth] of [
-    [0, 0.72, PALETTE.woodDark, 0.09],
-    [0, 0.68, PALETTE.canvas, 0.2],
+export function addBrush(parts: PartBin, form: RowForm): void {
+  const rib = form.frames[form.frames.length - 2]! - 1.3;
+  const rest = form.spine(rib).add(v(0, 0.02, -SPINE_RADIUS - 0.03));
+  const foot = v(rest.x + 0.62, -0.03, rest.z - 0.95);
+  const along = rest.clone().sub(foot).normalize();
+  const head = rest.clone().addScaledVector(along, 0.5);
+  const lean: [number, number, number] = [Math.asin(along.z), 0, Math.atan2(-along.x, along.y)];
+  const wood = blend(PALETTE.wood, PALETTE.linen, 0.42);
+  parts.add('hard', thinTube([foot, head], 0.024, 4), wood);
+  for (const [up, size, paint] of [
+    [0, [0.92, 0.08, 0.07], PALETTE.woodDark],
+    [0.12, [0.88, 0.18, 0.1], PALETTE.webbing],
+    [0.235, [0.9, 0.06, 0.12], blend(PALETTE.canvasSoil, PALETTE.clay, 0.3)],
   ] as const)
     parts.add(
       'hard',
-      slab(
-        [depth, height, 0.09],
-        head
-          .clone()
-          .addScaledVector(across, depth / 2)
-          .addScaledVector(up, down - 0.1),
-        { rotation: [0.1, 0, 0.06] },
-      ),
+      slab([...size], head.clone().addScaledVector(along, up), { rotation: lean }),
       paint,
     );
 }

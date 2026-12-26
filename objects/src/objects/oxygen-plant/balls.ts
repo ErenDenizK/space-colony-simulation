@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, rod, softBox, turned } from '../../kit/shapes';
+import { lerp, type PartBin, rod, softBox, turned } from '../../kit/shapes';
 import { circleLoop, contactShade, type Spot } from '../../kit/soft-parts';
 import { sandbag } from '../../kit/hall/ground';
 import { plainAnchor } from '../../kit/hall/plain';
@@ -112,13 +112,34 @@ export function addBall(
   for (const angle of ways) addTie(parts, footing, taut, center, angle, turn);
 }
 
-/** One lobe burst once, on the side that nobody sees from the door. It holds with cloth from a house. */
+/**
+ * One lobe burst once, on the side that nobody sees from the door. The new piece runs from strap to
+ * strap, as the lobe was cut. Its hem stands up all around, and its thread pulls the cloth into folds.
+ */
 function addMending(parts: PartBin, skin: Skin, lobes: number): void {
   const lobe = Math.floor(lobes / 2) - 1;
-  const rows = [0.44, 0.5, 0.56, 0.62, 0.68].map((s) =>
-    [0.16, 0.3, 0.5, 0.7, 0.84].map((f) => skin.at((lobe + f) / lobes, s, 0.02).point),
+  const across = [0.05, 0.075, 0.13, 0.26, 0.38, 0.5, 0.62, 0.74, 0.87, 0.925, 0.95];
+  const down = [0, 0.035, 0.09, 0.3, 0.5, 0.7, 0.91, 0.965, 1];
+  const isHem = (row: number, column: number): boolean =>
+    Math.min(row, down.length - 1 - row, column, across.length - 1 - column) < 2;
+  const isEdge = (row: number, column: number): boolean =>
+    Math.min(row, down.length - 1 - row, column, across.length - 1 - column) < 1;
+  const rows = down.map((d, row) =>
+    across.map((f, column) => {
+      // Both ends are round, so that no corner lifts.
+      const bow = 0.05 * (1 - 4 * f * (1 - f));
+      const s = lerp(0.41 + bow, 0.73 - bow, d);
+      const fold = isHem(row, column) ? 0 : 0.014 * (column % 2 ? 1 : -1) * Math.abs(d - 0.5) * 2;
+      const lift = isEdge(row, column) ? 0.002 : isHem(row, column) ? 0.045 : 0.03 + fold;
+      return skin.at((lobe + f) / lobes, s, lift).point;
+    }),
   );
-  parts.add('canvas', sheet(rows, v(0, 0, -1)), blend(PALETTE.shell, PALETTE.canvas, 0.4));
+  const cloth = blend(PALETTE.canvas, PALETTE.ballast, 0.45);
+  parts.add('canvas', sheet(rows, v(0, 0, -1)), (_point, _normal, index) =>
+    isHem(Math.floor(index / across.length), index % across.length)
+      ? shade(PALETTE.ballast, 0.84)
+      : cloth,
+  );
 }
 
 /** A ring on six legs. Below it there is room for the pipe, and frost stays away from the cloth. */

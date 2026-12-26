@@ -207,9 +207,17 @@ export function addRiser(parts: PartBin): void {
   }
 }
 
-/** A seat of webbing on a line: the lift of whoever oils the bearing. */
+/**
+ * A seat of webbing on a line: the lift of whoever oils the bearing. Until then it hangs from a peg
+ * high up on the mast, where the wind cannot swing it against anybody.
+ */
 export function addSeat(parts: PartBin, block: Vector3): void {
-  const knot = v(block.x, 1.95, block.z);
+  const knot = v(0.12, 5.05, -widthAt(5) / 2 - 0.3);
+  parts.add(
+    'canvas',
+    thinTube([knot.clone().add(v(0, -0.02, 0)), v(0.12, 5.2, -widthAt(5) / 2 + 0.02)], 0.014, 5),
+    PALETTE.webbing,
+  );
   parts.add('canvas', thinTube([block, knot], 0.012, 5), PALETTE.rope);
   parts.add('fittings', rod(knot.clone().add(v(0, -0.05, 0)), knot, 0.03, 10), PALETTE.steel);
   // The sling hangs open, as it does without anybody in it.

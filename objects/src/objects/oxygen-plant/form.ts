@@ -25,8 +25,11 @@ export const DOOR = {
   top: 2.95,
 } as const;
 
-/** What is left of the water leaves here, far above everybody. */
-export const VENT = { x: -6.45, z: 1.3, height: 6.6 } as const;
+/**
+ * What is left of the water leaves here, far above everybody. It stands at the rear corner, because
+ * the whole left end swings open and what lies behind it is drawn out toward the left.
+ */
+export const VENT = { x: -5.45, z: 1.12, height: 6.6 } as const;
 
 export const alongCrate = (x: number, y: number, z: number): Vector3 =>
   v(CELLS.x + x, CELLS.lift + CELLS.height / 2 + y, CELLS.z + z);

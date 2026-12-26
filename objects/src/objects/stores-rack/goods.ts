@@ -1,7 +1,7 @@
 import { type BufferGeometry, type Color, Vector3 } from 'three';
 import { band, slab } from '../house/plain';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { loftLoops, type PartBin } from '../../kit/shapes';
+import { loftLoops, type PartBin, rod } from '../../kit/shapes';
 import { pressed, steppedBox } from '../../kit/yard';
 import { columnAt, CRATES, PLACE, RACK } from './form';
 
@@ -138,11 +138,11 @@ function addBottles(parts: PartBin, at: Vector3): void {
           [0.045, 0.42],
           [0.045, 0.49],
         ],
-        8,
+        11,
       ),
       (_point, _normal, index) =>
         // Only the shoulder is painted, and the valve stays bare.
-        [body, body, body, PALETTE.accent, PALETTE.fitting, PALETTE.fitting][stepAt(index, 8)] ??
+        [body, body, body, PALETTE.accent, PALETTE.fitting, PALETTE.fitting][stepAt(index, 11)] ??
         body,
     );
   }
@@ -178,7 +178,7 @@ function addRolls(parts: PartBin, at: Vector3, seed: number): void {
           [r * 0.9, half - 0.02],
           [r * 0.42, half + 0.015],
         ],
-        10,
+        14,
       ),
       (p) => {
         const out = Math.hypot(p.x - middle.x, p.y - middle.y) / r;
@@ -283,19 +283,29 @@ export function addGoods(parts: PartBin, count: number): void {
   for (let i = count; i < CRATES; i += 1) addLoose(parts, placeOf(i), i);
 }
 
-/** Where nothing is left, the lashing that held it hangs down in front and behind. */
+/** Where nothing is left, the lashing that held it lies over the bare slats, its end rolled up. */
 function addLoose(parts: PartBin, at: Vector3, seed: number): void {
-  for (const side of [1, -1]) {
-    const dx = 0.3 * Math.sin(seed * 2.6 + side);
-    const long = 0.24 + 0.07 * Math.sin(seed * 5);
-    const z = side * (RACK.depth / 2 + 0.012);
-    const path = [
-      at3(at.x + dx, at.y + 0.004, z - side * 0.5),
-      at3(at.x + dx, at.y + 0.004, z),
-      at3(at.x + dx + 0.02, at.y - long * 0.6, z + side * 0.015),
-      at3(at.x + dx + 0.05, at.y - long, z + side * 0.03),
-    ];
-    const normals = [Y, at3(0, 0.7, side * 0.7), at3(0, 0, side), at3(0, 0, side)];
-    parts.add('canvas', band(path, normals, 0.06), shade(PALETTE.webbing, 1.15));
-  }
+  const dx = 0.3 * Math.sin(seed * 2.6);
+  const [front, back] = [RACK.depth / 2 - 0.16, -RACK.depth / 2 + 0.06];
+  const lie = at.y + 0.006;
+  const path = [
+    at3(at.x + dx - 0.08, lie, back),
+    at3(at.x + dx + 0.05, lie, 0),
+    at3(at.x + dx, lie, front),
+  ];
+  parts.add(
+    'canvas',
+    band(
+      path,
+      path.map(() => Y),
+      0.07,
+    ),
+    shade(PALETTE.webbing, 1.15),
+  );
+  const roll = at3(at.x + dx, lie + 0.05, front + 0.03);
+  parts.add(
+    'canvas',
+    rod(roll.clone().add(at3(-0.036, 0, 0)), roll.clone().add(at3(0.036, 0, 0)), 0.056, 8),
+    PALETTE.webbing,
+  );
 }

@@ -3,9 +3,9 @@ import { plainBag } from '../../../../buildings/power-kit/plain';
 import type { Footing } from '../../contract';
 import { lampStrip } from '../../kit/hard-parts';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { chamferedOutline, lerp, type PartBin, rod, softBox } from '../../kit/shapes';
+import { chamferedOutline, lerp, type PartBin, rod } from '../../kit/shapes';
 import { sweepFrames } from '../../kit/soft-strap';
-import { dune, sheet, troddenWay } from '../../kit/yard';
+import { dune, sheet } from '../../kit/yard';
 import { band, beam, slab } from '../house/plain';
 import {
   ALONG,
@@ -27,6 +27,8 @@ const at3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const POSTS = [-SIDE, 0, SIDE] as const;
 const ASH = blend(PALETTE.wood, PALETTE.linen, 0.42);
 const DARK = PALETTE.shellDark;
+/** The seam of the cloth on which the ladder leans, as a share of the way along the shelf. */
+const LADDER_AT = 0.75;
 
 /** The shelf stays when it is empty. That is how one sees what is missing. */
 export function addFrame(parts: PartBin): void {
@@ -49,6 +51,29 @@ export function addFrame(parts: PartBin): void {
     parts.add('hard', beam(at3(x, top - 0.17, 0.84), at3(x, top - 0.03, 0.18), [0.06, 0.07]), DARK);
     parts.add('hard', beam(at3(x, top - 0.05, 0.2), at3(x, top - 0.29, -0.58), [0.06, 0.07]), DARK);
   }
+  // One more hoop between two posts, below the seam on which the ladder leans.
+  const top = ridgeAt(LADDER_AT);
+  const hoop = xAt(LADDER_AT);
+  parts.add(
+    'hard',
+    beam(at3(hoop, top - 0.05, 0.2), at3(hoop, top - 0.28, -0.6), [0.06, 0.07]),
+    DARK,
+  );
+  // The beam behind runs through all hoops, and climbs with the ridge.
+  for (const [a, b] of [
+    [POSTS[0], POSTS[1]],
+    [POSTS[1], hoop],
+    [hoop, POSTS[2]],
+  ] as const)
+    parts.add(
+      'hard',
+      beam(
+        at3(a, ridgeAt(shareAt(a)) - 0.3, -0.57),
+        at3(b, ridgeAt(shareAt(b)) - 0.3, -0.57),
+        [0.055, 0.075],
+      ),
+      DARK,
+    );
   for (const y of shelves) {
     // A thick nosing in front and behind takes the knocks, and has worn pale in front.
     for (const side of [-1, 1])
@@ -176,11 +201,14 @@ function addMending(parts: PartBin): void {
   parts.add('canvas', sheet(rows, at3(0, 0, -1)), PALETTE.ballast);
 }
 
-/** Dust has to come off the roof, or it tears. The way up leans where the wall is open. */
+/** Dust has to come off the roof, or it tears. The way up leans on a hoop, where the wall is open. */
 export function addLadder(parts: PartBin): void {
-  const x = 2.05;
-  const u = shareAt(x);
-  const [foot, head] = [at3(x, 0, -1.42), at3(x, ridgeAt(u) + 0.42, -0.72)];
+  const x = xAt(LADDER_AT);
+  const edge = at3(x, ridgeAt(LADDER_AT) - 0.17, -0.7);
+  const foot = at3(x, 0, -1.42);
+  // It ends a hand above the roof, so that one can hold on and still step over it.
+  const head = edge.clone().add(edge.clone().sub(foot).setLength(0.3));
+  const count = 9;
   for (const side of [-0.21, 0.21])
     parts.add(
       'hard',
@@ -191,16 +219,32 @@ export function addLadder(parts: PartBin): void {
       ),
       ASH,
     );
-  for (let i = 1; i < 10; i += 1)
+  for (let i = 1; i < count; i += 1)
     parts.add(
       'hard',
-      slab([0.4, 0.035, 0.05], foot.clone().lerp(head, i / 10), { hidden: ['left', 'right'] }),
+      slab([0.4, 0.035, 0.05], foot.clone().lerp(head, i / count), { hidden: ['left', 'right'] }),
       shade(ASH, 0.85),
     );
-  // The broom that goes up with whoever climbs.
-  const [low, high] = [at3(x + 0.62, 0.05, -0.98), at3(x + 0.5, 1.95, -0.66)];
+  // A padded bar takes the pressure off the cloth.
+  parts.add(
+    'canvas',
+    slab([0.62, 0.1, 0.1], edge.clone().add(at3(0, 0, 0.045)), { hidden: ['front'] }),
+    PALETTE.webbing,
+  );
+  // The broom that goes up with whoever climbs stands on its stick, so that its hair stays straight.
+  const [low, high] = [at3(x + 0.78, -0.02, -1.02), at3(x + 0.66, 1.62, -0.66)];
+  const along = high.clone().sub(low).normalize();
+  const lean = Math.atan2(-along.x, along.y);
   parts.add('hard', rod(low, high, 0.018, 5), ASH);
-  parts.add('hard', softBox([0.42, 0.13, 0.07], low.toArray(), 0), PALETTE.webbing);
+  parts.add('hard', slab([0.44, 0.06, 0.08], high, { rotation: [0.2, 0, lean] }), PALETTE.woodDark);
+  parts.add(
+    'hard',
+    slab([0.42, 0.15, 0.06], high.clone().addScaledVector(along, 0.1), {
+      rotation: [0.2, 0, lean],
+      hidden: ['bottom'],
+    }),
+    PALETTE.ballast,
+  );
 }
 
 /** The roof is a wing. Sills under the posts reach out behind, and bags lie on them. */
@@ -233,10 +277,4 @@ export function addFoot(parts: PartBin, footing: Footing): void {
     height: 0.36,
     seed: 2,
   });
-  troddenWay(
-    parts,
-    footing,
-    [-2.9, -2, -0.8, 0.5, 1.7, 2.9].map((x, i) => at3(x, 0, 0.98 + 0.07 * Math.sin(i * 2.2))),
-    0.48,
-  );
 }

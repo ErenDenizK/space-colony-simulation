@@ -16,6 +16,7 @@ import {
 import { gland } from '../antenna/gland';
 import { smooth } from '../antenna/mast';
 import { v } from '../../../../buildings/power-kit/plain';
+import { cableBox } from '../../kit/yard';
 import { ANCHOR_METERS, CRATE, GUYS_AT, LOW_GUYS_AT, widthAt } from './form';
 
 /** End of the pole that raised the mast, where the main guys and the winch line meet. */
@@ -330,8 +331,12 @@ function addCables(parts: PartBin, footing: Footing): void {
     ),
     PALETTE.rubber,
   );
+  // Both ends go below the ground through one box.
+  const rear = CRATE.z - CRATE.depth / 2;
+  const box = v(CRATE.x - 0.85, 0, rear - 1.55);
+  cableBox(parts, footing, box, [0.62, 0.46], 0.35);
   for (const [i, dx] of [-0.45, -0.25].entries()) {
-    const start = v(CRATE.x + dx, 0.5, CRATE.z - CRATE.depth / 2 + 0.02);
+    const start = v(CRATE.x + dx, 0.5, rear + 0.02);
     gland(parts, start, v(0, 0, -1), 0.045);
     parts.add(
       'hard',
@@ -342,10 +347,10 @@ function addCables(parts: PartBin, footing: Footing): void {
             start.clone().add(v(0, 0, -0.14)),
             start.clone().add(v(0, -0.2, -0.36)),
             v(start.x - 0.05, 0.05, start.z - 0.62),
-            v(start.x - 0.3 - i * 0.1, lie, start.z - 1.1),
-            v(start.x - 0.9 - i * 0.2, footing === 'deck' ? lie : -0.06, start.z - 1.9),
+            v(start.x - 0.14 - i * 0.04, 0.05, start.z - 0.95),
+            v(box.x + 0.04 + i * 0.16, 0.08, box.z + 0.1),
           ],
-          5,
+          4,
         ),
         0.045,
         8,

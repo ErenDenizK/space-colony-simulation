@@ -49,9 +49,25 @@ grownId(grownWorld(world), 2, crate); // from `second` on
 
 `crate` is the number in `house-0` to `house-5`. A house that falls or is taken apart has to take its addition with it.
 
+## Doors
+
+`describeHome().door` is a `HomeDoorway`: the threshold, the ends of the floor, the height of a sill, how far in, and the motion `door`. The house from the ship and the greenhouse have a lock. Its inner door is the motion `inner`, and it opens once the outer one is shut. A home whose stairs lead aside has no doorway. `handover/page.patch` makes the page follow.
+
+## How something is built
+
+`makingOf(built, planFor(id, built))` gives every corner two values, and a shader turns one number, `work`, from 0 to 1 into any moment of the building. Nothing is cut out and nothing is transparent. `src/kit/MAKING.md` explains it.
+
+- Every object works. Without a plan of its own, `makingOf` finds an order by itself.
+- About twenty have a plan: house, greenhouse, the homes with coils, layers, eaves, and tanks, the halls, plants, masts, racks, and the pad. `src/making/` holds those that are framed and raised. The others sit next to their object.
+- The additions to the ship's houses use the default order for now.
+
+## The town at sea
+
+`skiff`, `weed-rack`, `lantern-mast`, `raft-link`, `raft-edge`, `raft-stand`, and `breakwater`. `handover/sea.md` has origins, versions, and what the page needs.
+
 ## People at home
 
-`recipes/resident.ts` sculpts the same twenty figures as `buildings/resident/`, under the same names, on 31 bones:
+`recipes/resident.ts` sculpts the figures of `src/objects/resident/` on 31 bones. Number 20 is a small child that reads on a seat too high for its feet:
 
 ```ts
 import { residents } from '../../../../objects/recipes/resident';
@@ -81,6 +97,8 @@ home.bones(who, seconds, numbers); // then MOTIONS.pose(place, model.joints, num
 ## People outside
 
 `src/body/walk.ts` moves the walker of 27 joints. Nobody chooses a style: weight, air, wind, footing, age, years here, tiredness, and the suit decide.
+
+A child has a body of its own. `outlineOf(self, gravity)` names the version of the walker and its scale.
 
 - `treadOf(self, world)` is two steps in place, for people that the page moves. Move them by `meters` in `seconds`, and their feet stand still.
 - `waitOf(self, world, rests)` is a loop for those who wait, or who catch their breath.

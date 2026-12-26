@@ -284,33 +284,31 @@ function addScreen(parts: PartBin): void {
   }
 }
 
-/** Rods that were left over, on two trestles behind the crate. */
+/** Rods that were left over, stacked low on two sleepers between the mast and the crate. */
 export function addRods(parts: PartBin): void {
-  const z = -3.62;
-  for (const x of [0.6, 5.2]) {
-    parts.add('hard', softBox([0.14, 0.12, 1.25], [x, 0.56, z], 0.02), PALETTE.woodDark);
-    for (const dz of [-0.46, 0.46])
-      for (const lean of [-1, 1])
-        parts.add(
-          'hard',
-          thinTube([v(x, 0.54, z + dz), v(x + lean * 0.26, -0.05, z + dz * 1.12)], 0.035, 7),
-          PALETTE.woodDark,
-        );
-  }
-  for (let i = 0; i < 6; i += 1) {
-    const at = z - 0.44 + i * 0.175;
-    const shift = 0.22 * Math.sin(i * 2.6);
-    const [from, to] = [v(-0.4 + shift, 0.69, at), v(6.4 + shift, 0.69, at)];
-    parts.add(
-      'fittings',
-      thinTube([from, to], 0.062, 9),
-      shade(PALETTE.steel, 0.7 + 0.08 * (i % 3)),
-    );
-    for (const end of [from, to])
+  const z = -3.3;
+  const [left, right, radius] = [-3.25, 1.05, 0.075];
+  for (const x of [left + 0.75, right - 0.75])
+    parts.add('hard', softBox([0.16, 0.16, 0.9], [x, 0.03, z], 0.02), PALETTE.woodDark);
+  const layers = [4, 2];
+  layers.forEach((count, layer) => {
+    for (let i = 0; i < count; i += 1) {
+      const at = z + (i - (layers[0]! - 1) / 2 + layer * 0.5) * radius * 2.12;
+      const y = 0.11 + radius + layer * radius * 1.8;
+      const shift = 0.13 * Math.sin(i * 2.6 + layer * 1.7);
+      const [from, to] = [v(left + shift, y, at), v(right + shift, y, at)];
       parts.add(
         'fittings',
-        rod(end.clone().add(v(-0.13, 0, 0)), end.clone().add(v(0.13, 0, 0)), 0.082, 12),
+        thinTube([from, to], radius - 0.012, 7),
+        shade(PALETTE.steel, 0.7 + 0.08 * ((i + layer) % 3)),
+      );
+      // The thread at one end, and the thick sleeve that takes it at the other.
+      parts.add('fittings', rod(to.clone().add(v(-0.28, 0, 0)), to, radius, 7), PALETTE.fitting);
+      parts.add(
+        'fittings',
+        rod(from.clone().add(v(-0.12, 0, 0)), from, radius * 0.62, 6),
         PALETTE.fitting,
       );
-  }
+    }
+  });
 }

@@ -49,11 +49,61 @@ export function addFilm(parts: PartBin, form: RowForm, seed: number): void {
     }
 }
 
-/** Color of bays with a new backing, counted from the mast. */
-const MENDED = new Map([
-  [6, blend(PALETTE.shell, PALETTE.canvas, 0.34)],
-  [13, PALETTE.ballast],
-]);
+/** The bay, counted from the crate, whose backing tore in a storm and is only laced in. */
+const LACED_BAY = 11;
+
+/** How far the backing hangs from the film: like every cloth between two straps, only heavier. */
+const sagAt = (f: number, v: number): number =>
+  -0.03 - 0.17 * 4 * f * (1 - f) * Math.sin(Math.PI * v) ** 0.7;
+
+/** Where the backing is measured: across a bay, and from the front edge up. */
+const BELOW = [0, 0.16, 0.5, 0.84, 1] as const;
+const DOWN = [0, 0.42, 1] as const;
+
+/** It lies in its own shade all day. So the seams are dark, and what the wind lifts sticks low down. */
+function backingPaint(_point: Vector3, _normal: Vector3, index: number): Color {
+  const seam = [0.6, 0.88, 1, 0.88, 0.6][index % BELOW.length]!;
+  const soil = [0.4, 0.06, 0][Math.floor(index / BELOW.length)]!;
+  return shade(blend(PALETTE.canvas, PALETTE.canvasSoil, soil), seam);
+}
+
+/** Its new piece is a little too small, so it hangs deep on its cord, and the dark shows around it. */
+function addLacedBay(parts: PartBin, form: RowForm, bay: number): void {
+  const heights = [0.05, 0.24, 0.55, 0.93];
+  const across = [0.15, 0.3, 0.5, 0.7, 0.85];
+  parts.add(
+    'canvas',
+    gridSurface(
+      [0, 0.5, 1].map((v) => [0, 1].map((f) => form.at(bay + f, v, -0.02).point)),
+      { flip: true },
+    ),
+    shade(PALETTE.canvas, 0.42),
+  );
+  // Its weight has gathered low down.
+  const at = (f: number, v: number): Vector3 => {
+    const deep = Math.sin((Math.PI * (f - 0.15)) / 0.7) * Math.sin(Math.PI * (1 - v) ** 1.5);
+    return form.at(bay + f, v, -0.06 - 0.36 * Math.max(0, deep)).point;
+  };
+  parts.add(
+    'canvas',
+    gridSurface(
+      heights.map((v) => across.map((f) => at(f, v))),
+      { flip: true },
+    ),
+    blend(PALETTE.ballast, PALETTE.canvas, 0.35),
+  );
+  const count = 11;
+  for (const [edge, batten] of [
+    [across[0]!, 0],
+    [across[across.length - 1]!, 1],
+  ] as const) {
+    const cord = Array.from({ length: count }, (_, i) => {
+      const v = lerp(heights[0]!, heights[heights.length - 1]!, i / (count - 1));
+      return i % 2 ? form.at(bay + batten, v, -0.05).point : at(edge, v);
+    });
+    parts.add('canvas', thinTube(cord, 0.014, 3), PALETTE.linen);
+  }
+}
 
 /** Cream cloth around the film, the straps that hold it down, and its plain lower side. */
 export function addCloth(parts: PartBin, form: RowForm): void {
@@ -81,17 +131,17 @@ export function addCloth(parts: PartBin, form: RowForm): void {
         gridSurface([a, b].map((v) => across.map((f) => form.at(bay + f, v).point))),
         PALETTE.canvas,
       );
-    const below = [0, 0.5, 1];
+    if (bay === LACED_BAY) {
+      addLacedBay(parts, form, bay);
+      continue;
+    }
     parts.add(
       'canvas',
       gridSurface(
-        [0, 0.33, 0.67, 1].map((v) =>
-          below.map((f) => form.at(bay + f, v, v % 1 === 0 ? -0.006 : -0.03).point),
-        ),
+        DOWN.map((v) => BELOW.map((f) => form.at(bay + f, v, sagAt(f, v)).point)),
         { flip: true },
       ),
-      // Two bays were torn in a storm, and got cloth from the stores: one shows from afar.
-      MENDED.get(form.bays - bay) ?? shade(PALETTE.canvas, 0.9),
+      backingPaint,
     );
   }
 }

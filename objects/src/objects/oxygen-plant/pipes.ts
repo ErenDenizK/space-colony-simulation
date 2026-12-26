@@ -7,6 +7,7 @@ import { Nook } from '../../kit/hall/nook';
 import { plainAnchor, plainStay } from '../../kit/hall/plain';
 import { bent, laggedPipe } from '../../../../buildings/power-kit/lagging';
 import { plainPlate, thinTube, v } from '../../../../buildings/power-kit/plain';
+import { cableBox } from '../../kit/yard';
 import { BALLS, CELLS, VENT } from './form';
 
 /** Water and power come in on the left, and oxygen goes out behind to the balls. */
@@ -25,25 +26,28 @@ export function addPipes(parts: PartBin, footing: Footing): void {
     ),
     { radius: 0.15, pitch: 0.45 },
   );
-  for (const [i, z] of [1.62, 1.84].entries())
+  // Below the hatch and around to the back, where nobody draws anything over them.
+  const box = v(end - 0.72, 0, 0.62);
+  for (const [i, z] of [1.52, 1.72].entries())
     parts.add(
       'hard',
       thinTube(
         bent(
           [
-            v(end + 0.04, 0.6, z),
-            v(end - 0.25, 0.55, z),
-            v(end - 0.6, 0.12, z + 0.05),
-            v(end - 1.2, 0.05, z - 0.1 + i * 0.1),
-            v(end - 1.75, footing === 'deck' ? 0.05 : -0.08, z - 0.3 + i * 0.14),
+            v(end + 0.04, 0.46, z),
+            v(end - 0.2, 0.43, z),
+            v(end - 0.42, 0.14, z - 0.12),
+            v(end - 0.64 + i * 0.02, 0.07, z - 0.42),
+            v(box.x + 0.09 - i * 0.18, 0.09, box.z + 0.1),
           ],
-          12,
+          10,
         ),
         0.055,
         7,
       ),
       i ? PALETTE.rubber : shade(PALETTE.rubber, 1.5),
     );
+  cableBox(parts, footing, box, [0.62, 0.42]);
   // One line behind the crate, with a valve and a branch for each ball.
   const back = CELLS.z - CELLS.width / 2 - 0.22;
   const steel = (path: readonly Vector3[], radius: number): void => {
@@ -90,26 +94,22 @@ function addVent(parts: PartBin, footing: Footing): void {
   parts.add('hard', rod(v(x, height - 0.02, z), v(x, height + 0.28, z), 0.12, 12), PALETTE.fitting);
   parts.add('hard', rod(v(x, height + 0.34, z), v(x, height + 0.4, z), 0.2, 14), PALETTE.shell);
   parts.add('fittings', rod(v(x, height + 0.2, z), v(x, height + 0.38, z), 0.03, 6), PALETTE.steel);
-  for (const angle of [-0.75, -2.35]) {
-    const eye = plainAnchor(
-      parts,
-      footing,
-      v(x + Math.sin(angle) * 1.25, 0, z + Math.cos(angle) * 2.3),
+  // The crate holds its foot, so two stays are enough, and both run backward.
+  const wall = CELLS.z - CELLS.width / 2;
+  for (const y of [0.95, 2.2])
+    parts.add(
+      'hard',
+      softBox([0.26, 0.1, wall - z + 0.12], [x, y, (wall + z) / 2 - 0.04], 0.02),
+      PALETTE.fitting,
     );
-    plainStay(parts, v(x, height * 0.86, z), eye, 0.018);
-  }
-  const end = CELLS.x - CELLS.length / 2;
+  for (const at of [v(x - 1.65, 0, -0.12), v(x + 1.5, 0, 0.2)])
+    plainStay(parts, v(x, height * 0.86, z), plainAnchor(parts, footing, at), 0.018);
   parts.add(
     'fittings',
     thinTube(
       bent(
-        [
-          v(end + 0.04, 2.38, 1.62),
-          v(end - 0.3, 2.38, 1.6),
-          v(x + 0.35, 2.42, z + 0.1),
-          v(x, 2.7, z),
-        ],
-        10,
+        [v(x + 0.75, 2.42, wall + 0.03), v(x + 0.72, 2.45, z), v(x + 0.35, 2.58, z), v(x, 2.86, z)],
+        9,
       ),
       0.05,
       8,
@@ -118,9 +118,12 @@ function addVent(parts: PartBin, footing: Footing): void {
   );
 }
 
+/** Middle of the cage with the bottles, and how it is turned. */
+export const CAGE = { x: 4.6, z: 4.25, turn: -0.06 } as const;
+
 /** Full bottles stand ready at the right, for suits, rovers, and the clinic. */
 export function addBottles(parts: PartBin, count: number): void {
-  const rack = new Nook(parts, 'hard', [5.0, 0, 3.6], -0.06);
+  const rack = new Nook(parts, 'hard', [CAGE.x, 0, CAGE.z], CAGE.turn);
   rack.box([1.75, 0.08, 1.15], [0, 0.1, 0], PALETTE.fitting, 0.02);
   for (const x of [-0.7, 0.7]) rack.box([0.12, 0.08, 1.2], [x, 0.03, 0], PALETTE.woodDark);
   for (const x of [-0.86, 0.86])
@@ -160,7 +163,7 @@ export function addBottles(parts: PartBin, count: number): void {
     );
     rack.bar([x - 0.07, 1.57, z], [x + 0.07, 1.57, z], 0.024, PALETTE.accent, 6);
   }
-  contactShade(parts, boxLoop(v(5.0, 0, 3.6), 1.7, 1.1, 0.05, -0.06), {
+  contactShade(parts, boxLoop(v(CAGE.x, 0, CAGE.z), 1.7, 1.1, 0.05, CAGE.turn), {
     reachMeters: 0.35,
     strength: 0.7,
     detail: 0.25,

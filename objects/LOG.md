@@ -2,6 +2,16 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-26: Every side, every stage, every door
+
+- **A name that nobody passed on kept every door shut.** The door of each home was designed, baked, and tested. The page worked out the way in with rays and forgot to name the motion. Before you build something new, find out where the old one gets lost.
+- **Rays that feel for a door find curtains and rails.** The design knows where its threshold is. Let it say so.
+- **Backs were bare because every picture looked at the front.** One sheet with 24 views from around, above, and afar shows it at once. `&round=1` draws it.
+- **An addition to a house counted as a second house.** The page gave it a drift, a pad, and a shade of its own, so grown houses stood in a black pit.
+- **Stage names outlast shapes.** A plan of building that names its parts (`{ stage: 'straps' }`) still fitted a greenhouse that somebody had redrawn meanwhile. Plans that find parts by their size fitted 15 of 16 redrawn buildings, which was more than expected.
+- **A building that comes to stand is most silent at its end.** Lamps and small furniture sit behind windows, so the last tenth of the work showed nothing. Keep one job outside for it.
+- **Several people and one machine:** a mesh that takes 20 seconds alone took over 20 minutes while everybody drew pictures.
+
 ## 2026-12-25: Asking people who know nothing
 
 - **Blind viewers found what everybody who knew the answer had missed.** Three viewers with fresh eyes got gray pictures of houses and films of walks without any name. They read air, ground, and the order of the years from the houses in every one of 36 answers. The walks failed at first: a strong body under 1.9 g looked old, and an old body on Mars looked heavy. Numbers and our own eyes had said that both were fine.

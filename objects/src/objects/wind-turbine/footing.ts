@@ -2,9 +2,9 @@ import { type Color, Vector3 } from 'three';
 import { plainBag } from '../../../../buildings/power-kit/plain';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, rod } from '../../kit/shapes';
+import { loftLoops, type PartBin, rod } from '../../kit/shapes';
 import { boxLoop, contactShade } from '../../kit/soft-parts';
-import { berm, dune, pressed, stepAt, stones, troddenWay, turnedAlong } from '../../kit/yard';
+import { berm, dune, pressed, stepAt, turnedAlong } from '../../kit/yard';
 import { beam, slab } from '../house/plain';
 import { ANCHOR_METERS, CRATE } from './form';
 import { POLE_END } from './ground';
@@ -14,7 +14,61 @@ const [X, Y] = [at3(1, 0, 0), at3(0, 1, 0)];
 const ASH = blend(PALETTE.wood, PALETTE.linen, 0.42);
 
 /** Inner radius of the ring of stones, in meters. */
-const RING = 2.35;
+const RING = 3.35;
+
+/** Dark rock from below the sand. Where the wind reaches it, dust has made it paler. */
+const rockAt = (share: number): Color =>
+  blend(shade(PALETTE.shellDark, 0.8), PALETTE.canvasSoil, 0.16 + 0.3 * share);
+
+interface Slab {
+  /** Middle of its lower side. */
+  at: Vector3;
+  /** Runs along the wall. */
+  along: Vector3;
+  size: readonly [length: number, height: number, depth: number];
+  paint: Color;
+}
+
+/** Rock breaks in flat pieces. Each has six uneven corners, a flat top, and edges the wind has cut. */
+function addSlab(parts: PartBin, { at, along, size, paint }: Slab, random: () => number): void {
+  const [length, height, depth] = size;
+  const aside = at3(-along.z, 0, along.x);
+  const corners = [
+    [-0.5, -0.3],
+    [-0.28, -0.5],
+    [0.34, -0.48],
+    [0.5, -0.12],
+    [0.36, 0.5],
+    [-0.4, 0.44],
+  ].map(([x, z]) => [x! + 0.2 * (random() - 0.5), z! + 0.24 * (random() - 0.5)] as const);
+  const lean = 0.12 * (random() - 0.5);
+  const loops = [
+    [0.95, 0],
+    [1, 0.8],
+    [0.9, 1],
+  ].map(([wide, up]) =>
+    corners.map(([x, z]) =>
+      at
+        .clone()
+        .addScaledVector(along, x * length * wide!)
+        .addScaledVector(aside, z * depth * wide!)
+        .add(at3(0, up! * height + lean * x * length, 0)),
+    ),
+  );
+  // Broken and not worn: every side is a plane of its own.
+  const rock = loftLoops(loops, { capEnd: true }).toNonIndexed();
+  rock.setIndex(Array.from({ length: rock.getAttribute('position').count }, (_, i) => i));
+  rock.computeVertexNormals();
+  parts.add('hard', rock, paint);
+}
+
+/** Courses of the wall from below: how many stones, how high they lie, and how large they are. */
+const COURSES = [
+  { count: 6, y: -0.06, size: [1.2, 0.46, 0.78], from: 0 },
+  { count: 7, y: 0.38, size: [0.94, 0.34, 0.66], from: 0.03 },
+  { count: 5, y: 0.7, size: [0.98, 0.25, 0.6], from: 0.13 },
+  { count: 4, y: 0.93, size: [0.78, 0.2, 0.5], from: 0.27 },
+] as const;
 
 /**
  * Wind pulls at the head of a mast of 26 m, and its foot has to weigh more than the wind can lift. So
@@ -23,39 +77,47 @@ const RING = 2.35;
  */
 function addRing(parts: PartBin, footing: Footing, random: () => number): void {
   if (footing === 'deck') return;
-  const half = 0.88;
+  const half = 0.9;
   for (const side of [-1, 1]) {
     const middle = (side * Math.PI) / 2;
-    const count = 13;
     const wayAt = (share: number): Vector3 => {
       const angle = middle + (share * 2 - 1) * half;
       return at3(Math.cos(angle), 0, Math.sin(angle));
     };
+    const count = 13;
     const line = Array.from({ length: count }, (_, i) => {
       const out = wayAt(i / (count - 1));
-      return { at: out.clone().multiplyScalar(RING + 0.3), outward: out };
+      return { at: out.clone().multiplyScalar(RING + 0.52), outward: out };
     });
     const heightAt = (share: number): number =>
-      0.8 * Math.sin(Math.PI * Math.min(1, Math.max(0, share))) ** 0.55;
-    berm(parts, footing, line, heightAt, 2.4);
-    const laid: [number, number, number, number][] = [];
-    for (const [row, stonesInRow, y] of [
-      [0, 7, 0.14],
-      [1, 6, 0.46],
-      [2, 4, 0.76],
-    ] as const)
-      for (let i = 0; i < stonesInRow; i += 1) {
-        const share = (i + 0.5 + 0.2 * (random() - 0.5)) / stonesInRow;
-        const inner = row === 2 ? 0.16 + share * 0.68 : 0.03 + share * 0.94;
-        if (heightAt(inner) < y - 0.12) continue;
-        const out = wayAt(inner).multiplyScalar(RING + 0.07 * row + 0.1 * random());
-        laid.push([out.x, y, out.z, 0.8 + 0.2 * random() - 0.06 * row]);
+      0.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, share))) ** 0.5;
+    // It covers half of the wall, so that the dark courses above it still show from all around.
+    berm(parts, footing, line, heightAt, 2.9);
+    for (const [course, { count: stones, y, size, from }] of COURSES.entries())
+      for (let i = 0; i < stones; i += 1) {
+        // Joints never lie above each other, or the wall would open there.
+        const share = (i + 0.5 + 0.22 * (random() - 0.5)) / stones;
+        const out = wayAt(from + share * (1 - 2 * from));
+        const [length, height, depth] = size;
+        const bulk = 0.8 + 0.42 * random();
+        addSlab(
+          parts,
+          {
+            at: out
+              .clone()
+              .multiplyScalar(RING + 0.07 * course + 0.1 * random())
+              .setY(y),
+            along: at3(-out.z, 0, out.x),
+            size: [length * bulk, height * (0.9 + 0.2 * random()), depth],
+            paint: rockAt(course / 3 + 0.25 * (random() - 0.5)),
+          },
+          random,
+        );
       }
-    stones(parts, laid, random);
   }
 }
 
-/** Every stay ends in a hill of its own: a plate buried deep, soil on it, and stones on the soil. */
+/** Every stay ends in a hill of its own: a plate buried deep, soil on it, and slabs on the soil. */
 function addAnchorHills(parts: PartBin, footing: Footing, random: () => number): void {
   for (const [i, out] of [at3(-1, 0, 0), at3(0, 0, 1), at3(0, 0, -1)].entries()) {
     const at = out.clone().multiplyScalar(ANCHOR_METERS + 0.15);
@@ -68,20 +130,24 @@ function addAnchorHills(parts: PartBin, footing: Footing, random: () => number):
     });
     if (footing === 'deck') continue;
     const aside = at3(-out.z, 0, out.x);
-    stones(
-      parts,
-      (
-        [
-          [-0.44, 0.34, 0.5, 0.8],
-          [0.36, 0.42, 0.46, 0.66],
-          [-0.05, 0.92, 0.26, 0.52],
-        ] as const
-      ).map(([a, b, y, size]) => {
-        const p = at.clone().addScaledVector(aside, a).addScaledVector(out, b);
-        return [p.x, y, p.z, size] as const;
-      }),
-      random,
-    );
+    for (const [a, b, y, long] of [
+      [-0.42, 0.42, 0.2, 1.05],
+      [0.46, 0.5, 0.18, 0.8],
+      [-0.02, 0.5, 0.48, 0.72],
+    ] as const)
+      addSlab(
+        parts,
+        {
+          at: at.clone().addScaledVector(aside, a).addScaledVector(out, b).setY(y),
+          along: aside
+            .clone()
+            .addScaledVector(out, 0.5 * (random() - 0.5))
+            .normalize(),
+          size: [long, 0.3 * (0.8 + 0.3 * random()), 0.66],
+          paint: rockAt(y),
+        },
+        random,
+      );
   }
 }
 
@@ -276,17 +342,4 @@ export function addFooting(parts: PartBin, footing: Footing, random: () => numbe
     turnRadians: 0.35,
     seed: 7,
   });
-  troddenWay(
-    parts,
-    footing,
-    [
-      at3(CRATE.x - 0.3, 0, CRATE.z + CRATE.depth / 2 + 1.1),
-      at3(9.4, 0, 3.6),
-      at3(7.4, 0, 2.2),
-      at3(5.2, 0, 1.4),
-      at3(3.2, 0, 1.0),
-      at3(1.9, 0, 0.75),
-    ],
-    0.62,
-  );
 }

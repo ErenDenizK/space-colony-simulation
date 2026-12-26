@@ -308,3 +308,31 @@ export function stones(
       shade(PALETTE.linen, 0.78 + 0.2 * random()),
     );
 }
+
+/**
+ * Where a cable goes under the ground it passes through a box that lies half in the soil, with a rim
+ * against the sand and a lid one can lift. `turnRadians` turns it around the vertical.
+ */
+export function cableBox(
+  parts: PartBin,
+  footing: Footing,
+  at: Vector3,
+  [width, depth]: readonly [number, number] = [0.5, 0.42],
+  turnRadians = 0,
+): void {
+  const low = footing === 'deck' ? 0 : -0.08;
+  const { geometry, stepOf } = steppedBox(
+    at3(0, 0, 0),
+    [width, depth, 0.06],
+    [
+      [0, low],
+      [0, 0.17],
+      [0.035, 0.175],
+      [0.035, 0.225],
+      [-0.02, 0.25],
+    ],
+  );
+  parts.add('hard', geometry.rotateY(turnRadians).translate(at.x, at.y, at.z), (_p, _n, index) =>
+    stepOf(index) < 1 ? PALETTE.shellDark : PALETTE.shell,
+  );
+}

@@ -3,7 +3,7 @@ import type { ObjectDefinition } from '../../contract';
 import { PartBin } from '../../kit/shapes';
 import { addCrate, pilotLamp } from './crate';
 import { RowForm } from './form';
-import { addFrames, addRearLines, addSpine, addStays } from './frame';
+import { addBrush, addCable, addFrames, addSpine, addStays } from './frame';
 import { addBattens, addCloth, addFilm, addRoll, addStraps } from './sail';
 
 const PILOT = new Color(1, 0.72, 0.42);
@@ -15,7 +15,7 @@ const PILOT = new Color(1, 0.72, 0.42);
 export const definition: ObjectDefinition = {
   id: 'solar-field',
   title: 'Solar sail',
-  radiusMeters: 12,
+  radiusMeters: 14.5,
   heightMeters: 4.9,
   parameters: {
     bays: { label: 'Bays', min: 16, max: 22, step: 1, initial: 21 },
@@ -43,7 +43,8 @@ export const definition: ObjectDefinition = {
     addSpine(parts, form);
     addFrames(parts, form, footing, seed);
     addStays(parts, form, footing);
-    addRearLines(parts, form);
+    addCable(parts, form);
+    addBrush(parts, form);
     addCrate(parts, form, footing);
 
     const base = { vertexColors: true, color: 0xffffff, side: DoubleSide } as const;

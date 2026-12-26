@@ -92,17 +92,27 @@ export function addCrate(parts: PartBin, form: RowForm, footing: Footing): void 
   );
   // What the row is for: one thick cable leaves the crate and goes under the ground.
   const out = v(x + width / 2, 0.42, half - 0.6);
-  const run = footing === 'deck' ? 0.03 : -0.05;
+  const box = v(out.x + 0.6, 0, out.z + 0.3);
+  // It goes below through a box that lies half in the soil, under a lid one can lift.
+  parts.add(
+    'hard',
+    slab([0.34, 0.2, 0.44], box.clone().setY(0.08), { hidden: ['bottom'] }),
+    PALETTE.shellDark,
+  );
+  parts.add(
+    'hard',
+    slab([0.4, 0.05, 0.5], box.clone().setY(0.2), { hidden: ['bottom'] }),
+    PALETTE.shell,
+  );
   parts.add(
     'hard',
     thinTube(
       [
         out.clone().add(v(-0.05, 0, 0)),
         out.clone().add(v(0.16, 0, 0.02)),
-        out.clone().add(v(0.3, -0.13, 0.05)),
-        v(out.x + 0.38, 0.1, out.z + 0.1),
-        v(out.x + 0.52, 0.03, out.z + 0.2),
-        v(out.x + 0.8, run, out.z + 0.34),
+        out.clone().add(v(0.29, -0.13, 0.08)),
+        v(out.x + 0.36, 0.12, out.z + 0.16),
+        v(box.x - 0.1, 0.08, out.z + 0.26),
       ],
       0.036,
       6,
