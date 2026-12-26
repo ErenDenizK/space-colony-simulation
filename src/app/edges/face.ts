@@ -288,6 +288,7 @@ export class Edges extends PlayFace {
       // In a narrow window the tools stand in a row of their own, over the line of the years.
       bottom: innerHeight - INSET - EDGE - (isNarrow() ? BAR + GAP : 0),
     };
+    this.over.chart.hush(this.visit.playing);
     this.over.draw(room, `${INSET}px`);
   }
 
