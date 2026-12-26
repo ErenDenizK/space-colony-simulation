@@ -31,6 +31,7 @@ describe('shifted samples', () => {
     let pictures = 0;
     for (; gathering.isUnfinished && pictures < 100; pictures += 1) gathering.shift(0.5, true);
     expect(pictures).toBeLessThan(60);
+    expect(pictures % shiftsFor(0.5)).toBe(0);
     gathering.shift(0.5, false);
     expect(gathering.isUnfinished).toBe(true);
   });

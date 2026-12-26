@@ -17,7 +17,7 @@ import {
   type Texture,
 } from 'three';
 
-/** Pictures of the same moment that are worth drawing. After these, nothing gets finer. */
+/** At least so many pictures of the same moment are worth drawing. After these, nothing gets finer. */
 const REST_PICTURES = 24;
 /**
  * The most that a pixel gathers, where 1 is one sample in its middle: while the picture stands still
@@ -86,7 +86,9 @@ export class Gathering {
 
   /** Whether another picture of the same moment would be finer. */
   get isUnfinished(): boolean {
-    return this.rested < REST_PICTURES;
+    // Only whole rounds of shifts look at each pixel equally often. Else some would stand out.
+    const round = Math.max(1, this.shifts.length);
+    return this.rested < Math.ceil(REST_PICTURES / round) * round;
   }
 
   /** Makes room for a canvas of this size. What was gathered stays if the size does. */
