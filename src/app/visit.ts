@@ -28,6 +28,7 @@ import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
+import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
@@ -236,8 +237,16 @@ export class Visit {
     class: 'still',
     attributes: { 'aria-hidden': 'true' },
   });
-  private scale = 1;
-  private readonly frameTimes: number[] = [];
+  /**
+   * How fine the pictures are while things move. It works only for those who ask for `pace` in the
+   * address, because small pictures still leave rows of dots while the eye moves. `scale` there
+   * holds one size, to look at it.
+   */
+  private readonly pace: Pace | null;
+  /** Whether the last step of the clock drew a picture in which something moved. */
+  private hasMoved = false;
+  /** Where the eye was when the pace began to learn what the card can do there. */
+  private pacedAt = 0;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -251,6 +260,7 @@ export class Visit {
     this.options = options;
     this.quality = chooseQuality(options);
     this.shared = openShared(options, (source, today) => this.jobs.shared(source, today));
+    this.pace = options.has('pace') ? new Pace() : null;
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
@@ -270,6 +280,7 @@ export class Visit {
     const { options, shared } = this;
     addEventListener('resize', () => this.resize());
     this.resize();
+    this.setScale();
     this.canvas.addEventListener('webglcontextrestored', () => this.redraw());
     this.seed = options.has('seed')
       ? clamp(Math.round(Number(options.get('seed'))) || 1, 1, 1000)
@@ -1432,30 +1443,30 @@ export class Visit {
     this.view.stage.resize(
       innerWidth,
       innerHeight,
-      Math.min(devicePixelRatio, this.quality.pixelRatio) * this.scale,
+      Math.min(devicePixelRatio, this.quality.pixelRatio),
     );
     this.redraw();
   }
 
-  /**
-   * Draws fewer pixels when frames take too long. Only judged while everything moves.
-   *
-   * One long frame says nothing: a program was made ready, or the page lay behind another. The
-   * frame in the middle counts, and a very slow machine does not have to wait for 24 of them.
-   */
-  private adapt(elapsed: number): void {
-    const { frameTimes } = this;
-    // Whoever asks for a quality in the address gets it.
-    if (this.options.has('quality') || elapsed > 1000) return;
-    frameTimes.push(elapsed);
-    const spent = frameTimes.reduce((sum, time) => sum + time, 0);
-    if (frameTimes.length < (spent > 1500 ? 9 : 24)) return;
-    const middle = frameTimes.sort((a, b) => a - b)[frameTimes.length >> 1]!;
-    frameTimes.length = 0;
-    if (middle > 30 && this.scale > 0.5) {
-      this.scale = Math.max(0.5, this.scale * clamp(Math.sqrt(24 / middle), 0.6, 0.85));
-      this.resize();
+  /** Says how large the pictures are. Smaller ones add up to a fine one once nothing moves. */
+  private setScale(): void {
+    const { pace, options } = this;
+    const asked = Number(options.get('scale')) || 1;
+    const scale = pace?.scale ?? clamp(asked, SCALES.at(-1)!, 1);
+    this.view.stage.setScale(scale, pace !== null || options.has('scale'));
+  }
+
+  /** Learns from the time since the last picture how fine the next ones can be. */
+  private keepPace(elapsed: number): void {
+    const { pace } = this;
+    if (!pace) return;
+    const { position } = this.view;
+    if (Math.abs(position - this.pacedAt) > 0.15) {
+      this.pacedAt = position;
+      pace.forget();
     }
+    if (!this.hasMoved) pace.pause();
+    else if (pace.take(elapsed)) this.setScale();
   }
 
   private frame(now: number): void {
@@ -1487,9 +1498,11 @@ export class Visit {
       }
       this.view.render(innerWidth / innerHeight);
       this.face.drawOver();
-      if (moving) this.adapt(elapsed);
+      if (moving) this.keepPace(elapsed);
       this.dirty = false;
-    }
+    } else if (this.view.stage.isUnfinished)
+      this.view.render(innerWidth / innerHeight, undefined, true);
+    this.hasMoved = moving;
     this.face.placeOver(now);
   }
 

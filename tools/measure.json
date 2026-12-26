@@ -20,5 +20,14 @@
       },
       { "name": "mars-from-orbit", "year": 40, "clock": 0.5, "s": 0 }
     ]
+  },
+  {
+    "load": { "planet": "venus", "seed": 5, "years": 63, "quality": "high" },
+    "shots": [
+      { "name": "venus-from-the-railing", "year": 62.7, "clock": 0.45, "rest": true },
+      { "name": "venus-over-its-shadow", "year": 62.7, "clock": 0.45, "s": 0.36 },
+      { "name": "venus-halfway", "year": 62.7, "clock": 0.45, "s": 0.45 },
+      { "name": "venus-from-orbit", "year": 62.7, "clock": 0.45, "s": 0 }
+    ]
   }
 ]

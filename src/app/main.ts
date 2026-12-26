@@ -1,4 +1,4 @@
-/** Opens the page: one visit, and one of its two faces. */
+/** Opens the page: one visit, and one of its faces. */
 
 import type { ColonyView } from '../view/view.ts';
 import type { Face } from './face.ts';
@@ -10,12 +10,6 @@ const options = new URLSearchParams(location.search);
  * others opens with its name in the address.
  */
 const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
-  lights: () =>
-    import('./lights/face.ts').then(
-      ({ Lights }) =>
-        (made) =>
-          new Lights(made),
-    ),
   bare: () =>
     import('./bare/face.ts').then(
       ({ Bare }) =>

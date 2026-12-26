@@ -226,12 +226,20 @@ float tap(int map, vec3 at, float texel) {
     + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z) + high.x * starTap(map, b, at.z))) / 9.0;
 }
 
-/** The same over a wider area, for the map that the eye comes closest to. */
+/**
+ * The same over a wider area, for the map that the eye comes closest to. Most places lie wholly in
+ * the light or wholly in a shadow. Nine taps find that out, because each of them mixes four texels
+ * and no gap is left between them. Only at an edge the other sixteen follow.
+ */
 float tapWide(int map, vec3 at, float texel) {
   float sum = 0.0;
+  for (int y = -2; y <= 2; y += 2)
+    for (int x = -2; x <= 2; x += 2) sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
+  if (sum <= 0.0) return 0.0;
+  if (sum >= 8.999) return 1.0;
   for (int y = -2; y <= 2; y++)
     for (int x = -2; x <= 2; x++)
-      sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
+      if (((x | y) & 1) != 0) sum += starTap(map, at.xy + vec2(x, y) * texel * 1.15, at.z);
   return sum / 25.0;
 }
 

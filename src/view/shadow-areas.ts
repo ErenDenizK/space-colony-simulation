@@ -8,7 +8,7 @@
  * houses would be the first to go.
  */
 
-import { Vector3 } from 'three';
+import { OrthographicCamera, Vector3 } from 'three';
 import type { HandPose } from './stage.ts';
 
 /** Half the width of each map for the film, in meters. The last two always keep theirs. */
@@ -39,6 +39,36 @@ export interface ShadowArea {
   half: number;
   /** Whether it lies where a free eye looks. */
   isHeld: boolean;
+}
+
+/**
+ * What the star sees of an area. `relief` is how high hills may stand between the two, and `texel`
+ * the width of a texel, both in meters.
+ */
+export function starCamera(
+  { center, half, isHeld }: ShadowArea,
+  star: Vector3,
+  relief: number,
+  texel: number,
+): OrthographicCamera {
+  const camera = new OrthographicCamera(-half, half, half, -half, 0, 1);
+  const back = Math.min(half * 3 + relief, half * 3 + 2600);
+  camera.position.copy(center).addScaledVector(star, back);
+  camera.up.set(0, Math.abs(star.y) > 0.95 ? 0 : 1, Math.abs(star.y) > 0.95 ? 1 : 0);
+  camera.lookAt(center);
+  if (isHeld) {
+    // Wherever the area lies, its texels meet the ground at the same places. Else edges would crawl.
+    camera.updateMatrixWorld();
+    const [right, up] = [new Vector3(), new Vector3()];
+    camera.matrixWorld.extractBasis(right, up, new Vector3());
+    for (const axis of [right, up])
+      camera.position.addScaledVector(axis, -(center.dot(axis) % texel));
+  }
+  camera.near = 0;
+  camera.far = back * 2;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  return camera;
 }
 
 /** Half the width of the finest map for a picture of some height, both in meters. */
