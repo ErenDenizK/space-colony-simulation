@@ -74,6 +74,8 @@ export interface CameraPlace {
   /** Direction in which it looks, clockwise from north, in radians. */
   heading: number;
   followed: CameraTarget | null;
+  /** The place on the ground that a free eye looks at, or null while the film has it. */
+  focus: Vector3 | null;
 }
 
 /** What the camera has to know about the world around it. `ColonyView` answers. */
@@ -196,7 +198,14 @@ export class ViewCamera {
                 : 'system';
     const eye = world ? this.eye(this.aspect) : null;
     const height = eye && world ? eye.position.distanceTo(world.center) - this.floor : 0;
-    return { scale, height, size, heading: headingOf(orbit), followed: this.followed };
+    return {
+      scale,
+      height,
+      size,
+      heading: headingOf(orbit),
+      followed: this.followed,
+      focus: this.focus,
+    };
   }
 
   /** The place on the ground that the eye looks at, or null while it belongs to the film. */
