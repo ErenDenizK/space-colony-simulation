@@ -846,6 +846,7 @@ export class Stage {
       uFreeUp: value(new Vector3(0, 1, 0)),
       uOpening: value(new Vector4()),
       uShadeKept: value(1),
+      uShadeBlurred: value(0),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -1787,6 +1788,11 @@ export class Stage {
     if (!world?.sea) return null;
     const still = Math.sqrt(world.seaRadius ** 2 - x * x - z * z) - world.frame.distance;
     return still + this.airOver(town).water!.ride(x, z).height;
+  }
+
+  /** How far the shade of single clouds gives way to that of all of them. See `flying-star.ts`. */
+  setShadeBlurred(share: number): void {
+    this.shared.uShadeBlurred!.value = share;
   }
 
   /** Moves the haze and the clouds. */

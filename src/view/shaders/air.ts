@@ -39,6 +39,7 @@ uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec3 uCloudColor;
 uniform float uShadeKept; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye
+uniform float uShadeBlurred; // 1 while the star flies over the sky, so that nobody could follow a shadow
 uniform float uCloudWorld;
 uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
@@ -272,6 +273,27 @@ struct Weather {
   vec3 sky; // light of the sky by day on level ground, per unit of starlight
   float overcast;
 };
+const int SHADE_TAPS = 16;
+/**
+ * What the clouds around a place let through on average, as somebody sees it for whom a day passes
+ * within seconds: light of the star, cover times height, and light below the veil. It does not know
+ * where the star is, so nothing in it can race over the ground.
+ */
+vec3 meanShade(vec3 out_, float reach, float depth) {
+  vec3 up = normalize(out_);
+  vec3 east = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
+  vec3 south = cross(east, up);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < SHADE_TAPS; i++) {
+    // Evenly spread over a disk.
+    float far = sqrt((float(i) + 0.5) / float(SHADE_TAPS)) * reach;
+    float turn = float(i) * 2.39996;
+    vec3 at = normalize(out_ + (east * cos(turn) + south * sin(turn)) * far);
+    vec3 field = textureLod(uCloudShade, onShade(at), 0.0).xyz;
+    sum += vec3(exp(-field.x * depth * 0.55 * uShadeKept), field.y, exp(-field.z * 0.8));
+  }
+  return sum / float(SHADE_TAPS);
+}
 /** \`sine\` is that of the star above the horizon there. */
 Weather weatherAt(vec3 p, float sine) {
   vec3 out_ = p - uCenter;
@@ -284,11 +306,19 @@ Weather weatherAt(vec3 p, float sine) {
     float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
-    weather.direct *= exp(-field.x * depth * 0.55 * uShadeKept);
+    float open = exp(-field.x * depth * 0.55 * uShadeKept);
+    float veiled = 1.0;
     if (uVeil.x > 0.0) {
       float rise = (uVeil.y - height) / max(sine, 0.12);
-      weather.direct *= exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);
+      veiled = exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);
     }
+    if (uShadeBlurred > 0.0) {
+      vec3 mean = meanShade(out_, 3.0 * uCloud.w, depth);
+      open = mix(open, mean.x, uShadeBlurred);
+      field.y = mix(field.y, mean.y, uShadeBlurred);
+      if (uVeil.x > 0.0) veiled = mix(veiled, mean.z, uShadeBlurred);
+    }
+    weather.direct *= open * veiled;
     weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y;
   }
