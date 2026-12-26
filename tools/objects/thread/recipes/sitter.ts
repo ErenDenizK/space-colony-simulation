@@ -1,7 +1,7 @@
 /** People on the bench at the lookout. The last one is a child. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { definition } from '../../../../buildings/sitter/index';
+import { definition } from '../../../../objects/src/objects/sitter/index';
 import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps }: ColonyObject): Description {

@@ -1,8 +1,8 @@
 /** The cleanest house of the town, with one long window. */
 
-import { LAMPS } from '../../../../buildings/electronics-works/clean-room';
-import { DOOR, SLIT } from '../../../../buildings/electronics-works/form';
-import { definition } from '../../../../buildings/electronics-works/index';
+import { LAMPS } from '../../../../objects/src/objects/electronics-works/clean-room';
+import { DOOR, SLIT } from '../../../../objects/src/objects/electronics-works/form';
+import { definition } from '../../../../objects/src/objects/electronics-works/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 

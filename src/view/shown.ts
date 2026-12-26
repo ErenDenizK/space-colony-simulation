@@ -7,7 +7,7 @@ import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-import { homesOf } from './homes.ts';
+import { additionsTo, homesOf } from './homes.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
@@ -322,6 +322,9 @@ export class ShownColony {
       world.surface.wind + Math.PI,
       homes,
     );
+    // Rafts sway, and only what carries the number of a structure sways with them.
+    if (!this.plan.fleet)
+      this.plan.placements.push(...additionsTo(this.plan.placements, state, facts));
     this.windward = world.surface.wind + Math.PI;
     this.flotilla = this.plan.fleet ? new Flotilla(this.plan.fleet, world) : null;
     const { footing } = world.surface;
@@ -383,10 +386,12 @@ export class ShownColony {
   private growthOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
     if (this.plan.fleet) return this.afloat(placement);
-    if (placement.structure === null)
-      return placement.from === undefined || placement.from <= 0
-        ? 1
-        : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
+    if (placement.structure === null) {
+      const { from = 0, until = Infinity, on } = placement;
+      if (this.day >= until) return 0;
+      const risen = from <= 0 ? 1 : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - from);
+      return on === undefined ? risen : risen * this.growthOf(this.plan.placements[on]!);
+    }
     const structure = this.state.structures[placement.structure]!;
     let risen =
       structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);

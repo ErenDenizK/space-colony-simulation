@@ -4,6 +4,7 @@ import manifest from 'virtual:objects';
 import { describe, expect, it } from 'vitest';
 import { CATALOG, objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import { RESIDENTS } from '../../src/view/objects/people.ts';
 
 /** Halls that people go into. */
 const HALLS = [
@@ -16,6 +17,10 @@ const HALLS = [
   'clinic',
   'school',
 ] as const satisfies readonly ObjectKind[];
+
+const SMALL_AND_SEATED = `resident-${RESIDENTS.findIndex(
+  ({ build, seated }) => build === 'small child' && seated,
+)}`;
 
 describe('every designed object', () => {
   it.each(Object.keys(manifest))('is complete: %s', (id) => {
@@ -30,8 +35,9 @@ describe('every designed object', () => {
       if (i > 0) expect(level.error).toBeGreaterThan(entry.levels[i - 1]!.error);
       expect(level.length).toBeGreaterThan(0);
     });
-    // Whoever sits on a bench may let the feet hang.
-    expect(entry.low[1]).toBeLessThanOrEqual(id.startsWith('sitter') ? 0.3 : 0.01);
+    // Whoever sits on a bench may let the feet hang, and so does a small child on any seat.
+    const hangs = id.startsWith('sitter') || id === SMALL_AND_SEATED;
+    expect(entry.low[1]).toBeLessThanOrEqual(hangs ? 0.3 : 0.01);
   });
 });
 

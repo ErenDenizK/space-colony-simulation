@@ -1,7 +1,7 @@
 /** The wind turbine. Its rotor turns while it works. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { definition } from '../../../../buildings/wind-turbine/index';
+import { definition } from '../../../../objects/src/objects/wind-turbine/index';
 import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps }: ColonyObject): Description {

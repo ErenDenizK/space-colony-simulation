@@ -2,7 +2,8 @@
 
 import { type Material, type Mesh, type Object3D, Raycaster, Vector3 } from 'three';
 import { FLOOR_METERS, HouseForm } from '../../../../objects/src/objects/house/form';
-import { BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from '../../../../objects/src/objects/house/crate';
+import { BAY_LAMP, DOOR_LAMP } from '../../../../objects/src/objects/house/crate';
+import { houseDoorway, LOCK_LAMP } from '../../../../objects/src/objects/house/door';
 import { definition } from '../../../../objects/src/objects/house/index';
 import { planRoom, type RoomPlan, STOOLS } from '../../../../objects/src/objects/house/room';
 import type { Point, Stand } from '../../../../src/view/objects/manifest.ts';
@@ -117,8 +118,9 @@ function describe(built: ColonyObject, { values, footing }: Recipe): Description
       living: plan.living + shift,
       bed: plan.bed + shift,
     }),
-    rooms: { room: 0, bay: 1, lock: 2, porch: 3 },
+    rooms: { room: 0, bay: 1, lock: 2, inner: 2, porch: 3 },
     shining: { skylight: 0, lantern: 0, glow: 0 },
+    door: houseDoorway(shift),
   };
 }
 

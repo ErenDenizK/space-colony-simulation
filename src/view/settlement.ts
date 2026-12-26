@@ -45,6 +45,8 @@ export interface Placement {
   until?: number;
   /** Day on which scenery appears. Without one, it has always been there. */
   from?: number;
+  /** Row of the house that it is a part of. It rises and vanishes with it. */
+  on?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */

@@ -1,8 +1,8 @@
 /** The well that brings heat up from the rock, with its turbine. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { CRATE, OPENING, SHIFT_Z } from '../../../../buildings/heat-well/form';
-import { definition } from '../../../../buildings/heat-well/index';
+import { CRATE, OPENING, SHIFT_Z } from '../../../../objects/src/objects/heat-well/form';
+import { definition } from '../../../../objects/src/objects/heat-well/index';
 import { pointOf, type Description, type Recipe } from '../recipe.ts';
 
 function describe({ lamps }: ColonyObject): Description {
