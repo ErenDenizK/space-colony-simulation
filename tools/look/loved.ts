@@ -1,13 +1,14 @@
 /**
  * Draws the frames that the owner loves, and compares them with the kept ones.
  *
- *   node tools/look/loved.ts <folder> [part of a name, or several with commas] [--keep]
+ *   node tools/look/loved.ts <folder> [part of a name, or several with commas] [--keep] [--drawn]
  *
  * Run it before and after a change that touches the picture. It writes the frames, a sheet with the
  * kept frame on the left and the new one on the right, and a table, and it ends with an error when
  * a frame has moved further than two runs of the same code do. The numbers only say where to look:
  * whether a frame got worse is for somebody who sees `sheet.jpg`.
  *
+ * `--drawn` takes the frames that lie in the folder already and draws nothing.
  * `--keep` replaces the kept frames. Only do that after the owner or a judge has seen the pair.
  */
 
@@ -26,6 +27,7 @@ const MOST_CHANGE = { light: 0.06, detail: 0.15 };
 
 const options = process.argv.slice(2);
 const keep = options.includes('--keep');
+const isDrawn = options.includes('--drawn');
 const [folder, wanted = ''] = options.filter((option) => !option.startsWith('--'));
 if (!folder) throw new Error('Usage: node tools/look/loved.ts <folder> [names] [--keep]');
 const names = wanted.split(',');
@@ -33,21 +35,24 @@ const frames = LOVED.filter(({ name }) => names.some((part) => name.includes(par
 if (frames.length === 0) throw new Error(`No loved frame is called ${wanted}.`);
 
 /** Frames of one run share a page, because building a planet takes seconds. */
-const groups = new Map<string, LovedFrame[]>();
-for (const frame of frames) {
-  const key = JSON.stringify(frame.load);
-  groups.set(key, [...(groups.get(key) ?? []), frame]);
+function draw(into: string): void {
+  const groups = new Map<string, LovedFrame[]>();
+  for (const frame of frames) {
+    const key = JSON.stringify(frame.load);
+    groups.set(key, [...(groups.get(key) ?? []), frame]);
+  }
+  const jobs = [...groups.values()].map((group) => ({
+    load: { ...group[0]!.load, ...SIZE },
+    shots: group.map(({ name, shot }) => ({ name, ...shot })),
+  }));
+  mkdirSync(into, { recursive: true });
+  writeFileSync(`${into}/jobs.json`, JSON.stringify(jobs, null, 2));
+  const { status } = spawnSync('node', ['tools/shoot.ts', into, `${into}/jobs.json`], {
+    stdio: 'inherit',
+  });
+  if (status !== 0) process.exit(status ?? 1);
 }
-const jobs = [...groups.values()].map((group) => ({
-  load: { ...group[0]!.load, ...SIZE },
-  shots: group.map(({ name, shot }) => ({ name, ...shot })),
-}));
-mkdirSync(folder, { recursive: true });
-writeFileSync(`${folder}/jobs.json`, JSON.stringify(jobs, null, 2));
-const { status } = spawnSync('node', ['tools/shoot.ts', folder, `${folder}/jobs.json`], {
-  stdio: 'inherit',
-});
-if (status !== 0) process.exit(status ?? 1);
+if (!isDrawn) draw(folder);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
