@@ -27,7 +27,7 @@ import {
   type Checkpoint,
   type SharedPlan,
 } from '../../src/core/shared.ts';
-import { fingerprintOf, REHEARSAL } from '../../tools/fingerprint.ts';
+import { fingerprintOf, GRADUAL_REHEARSAL, REHEARSAL } from '../../tools/fingerprint.ts';
 
 const YEAR = 365;
 const HOUR = 3_600_000;
@@ -519,12 +519,15 @@ describe('a shared colony that has ended', () => {
 });
 
 describe('colonies of earlier rules', () => {
-  const files = readdirSync(FIXTURES).filter((name) => /^shared-rules-\d+\.json\.gz$/.test(name));
+  const files = readdirSync(FIXTURES).filter((name) =>
+    /^shared-rules-\d+(-gradual)?\.json\.gz$/.test(name),
+  );
 
   it('include one of the rules that hold now', () => {
-    expect(files, 'Run: node tools/shared.ts fixture').toContain(
-      `shared-rules-${RULES_VERSION}.json.gz`,
-    );
+    for (const kind of ['', '-gradual'])
+      expect(files, 'Run: node tools/shared.ts fixture').toContain(
+        `shared-rules-${RULES_VERSION}${kind}.json.gz`,
+      );
   });
 
   it.each(files)('live on with their past in %s', (name) => {
@@ -558,9 +561,13 @@ describe('the version of the rules', () => {
     const known = JSON.parse(
       readFileSync(new URL('shared-fingerprints.json', FIXTURES), 'utf8'),
     ) as Record<string, string>;
-    expect(
-      fingerprintOf(new SharedLife(REHEARSAL).on(30 * YEAR).state),
-      'The rules have changed. Raise RULES_VERSION, add a way in src/core/colony/upgrade.ts, and run: node tools/shared.ts fixture',
-    ).toBe(known[RULES_VERSION]);
+    for (const [name, plan] of [
+      [String(RULES_VERSION), REHEARSAL],
+      [`${RULES_VERSION}-gradual`, GRADUAL_REHEARSAL],
+    ] as const)
+      expect(
+        fingerprintOf(new SharedLife(plan).on(30 * YEAR).state),
+        'The rules have changed. Raise RULES_VERSION, add a way in src/core/colony/upgrade.ts, and run: node tools/shared.ts fixture',
+      ).toBe(known[name]);
   });
 });
