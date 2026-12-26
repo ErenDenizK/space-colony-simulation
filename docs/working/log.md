@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Five finished pieces, and one page
+
+- **Faults lived where the pieces met.** Each piece had been polished and judged alone. A careless visitor, 60 seconds of random clicks on the whole, found within minutes what no judge of one piece could see: a card over an open window, a tray with nothing in it, and a crash with two futures side by side. The crash was older than the interface: one future was asked about a building that only the other one builds. Run the careless visitor after every merge, and not only at the end.
+- **A test with a stopwatch measured the neighbors.** "The globe takes less than 30 ms" failed while eight helpers shared four cores. It now measures against some work that is always the same.
+- **Merging each piece early was cheaper than merging all of them late.** The first versions went in while their makers were still mending. What came later were small steps, and each conflict was fresh in mind.
+
 ## 2026-12-26: One island of glass
 
 - **Blurred glass and its own edge ended on different pixels.** The blur behind an element is cut to whole pixels, and its painted edge is not. In motion, a dark line flickered beside the glass that no still picture showed. Both now end on whole pixels.

@@ -2,6 +2,12 @@
 
 Branch `claude/interface`. The old interface, the sheet, is the default. Others open with a name in the address. `?ui=edges` is the one that is being finished: tiny pieces of frosted glass at the edges of the living picture. `?ui=bare` has almost nothing on it and serves the studio. The first attempt, `?ui=lights`, was refused by the owner as a page over a picture and is deleted.
 
+## How to open it
+
+Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands in a town of 235 people that stands still in its 25th year, on its hill. `?ui=island` and `?ui=near` are the other two layouts. Without `ui`, the old page opens.
+
+**What the owner should try first:** the row of small planets before the landing; "Settle here"; a click on a house, and then on a name in its card; the line of the years, with the mouse resting on it; "Step in", then "Quake" or "Tear open", and "If you had not" to see both lives; the key with three bars, where everything is measured; C for the film.
+
 Read [interface.md](../interface.md) first. It has the owner's words and the rules: the operating system of the simulation, in small pieces of frosted glass.
 
 ## Done
@@ -12,19 +18,37 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 - **Three layouts of the same material,** so that the owner can compare. `?ui=edges`: small pieces at the edges. `?ui=island`: one row in the middle that turns into whatever is asked for. `?ui=near`: a corner that says what is, and a ring at the hand that holds what can be done. Three judges who knew nothing compared them. Two put the island first, and the one who judged with the owner's words put the edges first, because what opens there never covers the town. All three saw the edges with gray stand-ins for the planets. `island/` and `near/` are frozen, with panes of their own, and go when the owner has chosen.
 - **What a visitor can do comes from the core.** `play/tools.ts` gives each command of `commandsAt` a short name, a sign, and a sentence, and `play/commands.ts` puts them on the card of a thing. What kills has to be held. Burning the stores, sending half of the people home, and keeping all ships stay questions of "What if", because its people decide about them.
 - **What every playable face shares:** `play/`, `frost/`, and `studio/`, as listed in [interface.md](../interface.md).
-
 - **The five pieces of `?ui=edges`,** each built by one helper, doubted by fresh eyes that saw only pictures, and mended: the readings, the time, what appears beside a thing, the worlds and the story, and the eye with the motion of all glass. [interface.md](../interface.md) says why each of them is there, and decisions 0044 to 0047 give the reasons.
+
+## Not there yet in `?ui=edges`
+
+- **Three things that the old page can do:** choose the hour of the day or the day in the sky, go to an eclipse, and copy the link to a colony. The address in the browser is right all the time, so it can be copied by hand.
+- **The shared colony** was not opened in any of the new layouts.
+- **On a phone** nothing ends the page, but before a landing the row of worlds and the column of distances touch, and a card can lie over an open window.
+
+## Known faults
+
+- After a deed, "If you had not" and "Take it back" stand beside the tools for three years. At the highest speed, that is about two seconds. "Take it back" stays under "Step in".
+- Escape does not leave two futures. Their two keys do.
+- The news says that 77 people die, and the readings count 75 dead in a year, 59 of them from lack of air. Both are true for their own span, and nobody can tell.
+- Warnings about a world speak of kelvin beside a page that says °C. The words stand in `src/core/planet/check.ts`.
+- The words of the record write 1235, and the readings 1,235.
+
+## Not tested
+
+A real graphics card, pictures a second, what the blur costs, Safari, Firefox, a screen reader, and touch on a real phone. Films of the studio show the real interface over a photograph, so the land in them does not move.
 
 ## Next
 
-1. The owner opens `?ui=edges`, `?ui=island`, and `?ui=near` and chooses. Then the other two go, with `compared/`.
-2. The three eyes have a key each (`SIGHTS` in `play/tools.ts`). `heat:iron` and `heat:loss` have none yet.
-3. Measure on a real graphics card: pictures a second with and without `?glass=off`. Nothing here has one.
+1. The owner opens the three layouts and chooses. Then the other two go, with `compared/`.
+2. Measure on a real graphics card: pictures a second with and without `?glass=off`.
+3. The three things of the old page above.
+4. `heat:iron` and `heat:loss`, two more looks of the eye for warmth, have no key yet.
 
 ## Lines in files of others
 
 - `src/view/view.ts`: `thingsOf`, one method that returns `answering()` of a future. The new faces need it to stay beside a thing. `sideOf` says which side of a planet the picture shows, for the small planet.
-- `src/view/shown.ts`, `src/view/asking.ts`, and `src/view/camera/camera.ts`: the same answers found faster. In a town of 5,500 things, one look at what lies under the mouse took 5.8 ms and now takes 0.7.
+- `src/view/shown.ts`, `src/view/asking.ts`, and `src/view/camera/camera.ts`: the same answers found faster. In a town of 5,500 things, one look at what lies under the mouse took 5.8 ms and now takes 0.7. `isTakenApart` in `shown.ts` may be asked about a structure that this future never builds.
 
 ## Surprises
 
