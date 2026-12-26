@@ -120,12 +120,12 @@ function jointsOf(entry: JointsEntry): ModelJoints {
 }
 
 /**
- * Walls of coils and hulls are made of thin rows. In this mesh there are gaps between the rows, and
- * up to 2.6 times as much of the lit rooms shows as in the finest one. A finer one stands in for it.
+ * Walls of hulls are made of thin rows. In this mesh there are gaps between the rows, and up to 15
+ * times as much of the lit rooms shows from behind as in the finest one. A finer one stands in for it.
  */
-const TORN = { homes: /^home-(coil|hull)-/, errorMeters: 0.3 };
+const TORN = { homes: /^home-hull-/, errorMeters: 0.5 };
 
-const isTorn = (id: string, { error }: LevelEntry): boolean =>
+export const isTorn = (id: string, { error }: LevelEntry): boolean =>
   error === TORN.errorMeters && TORN.homes.test(id);
 
 export function designedModel(id: string): ObjectModel {

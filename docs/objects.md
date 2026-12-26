@@ -146,7 +146,7 @@ Everything has to follow from the time and the state of the colony. Then a frame
 - What stands in the settlement gets its motions from `Town.act`, by row, in every frame. `rotors.ts` and `doors.ts` show how.
 - What changes places comes with `Town.setTraffic`, motion included.
 
-**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. A `door` without a `motion` stays shut, and people go in through it. That is how the homes do it, and `tools/objects/thread/homes.ts` finds the way up their steps. The crates have no `door` yet.
+**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. A `door` without a `motion` stays shut, and people go in through it. Homes, crates, and greenhouses give their doorway in their own design (`objects/src/homes/doorway.ts`), with `sillMeters` where the floor inside lies higher. An object with a second motion called `inner` has a lock: that one plays for whoever came in, once the outer door is shut.
 
 Keep it rare. A town in which everything wiggles is wrong: a door moves because somebody comes.
 

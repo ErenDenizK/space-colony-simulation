@@ -3,7 +3,7 @@
 import type { StructureKind } from '../../core/colony/types.ts';
 import { spoilHeap } from '../lookout.ts';
 import { deckLamp, flotsam, FLOTSAM_VARIANTS, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack, wreckBuoy } from './deck-things.ts';
-import { HOUSES } from './homes.ts';
+import { GROWN_IDS, HOUSES } from './homes.ts';
 import { designedModel } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
@@ -38,6 +38,7 @@ export type SceneryKind =
   | 'bench'
   | 'sitter'
   | 'pennant'
+  | 'grown'
   | 'stores-rack'
   | 'raft-link'
   | 'watch-spar'
@@ -77,6 +78,8 @@ const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // First the crates from the ship, then what people built here. `homes.ts` chooses.
   house: designed(...HOUSES),
+  // What people added to a crate. It stands on the same spot. `homes.ts` chooses.
+  grown: designed(...GROWN_IDS),
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
@@ -113,7 +116,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
     variants: RESIDENTS.length,
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
   },
-  walker: designed('walker'),
+  // Grown, about five, and about ten years old, as in `STATURES`.
+  walker: designed('walker', 'walker-five', 'walker-ten'),
   rover: designed('rover'),
   boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),

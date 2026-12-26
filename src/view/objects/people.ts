@@ -42,6 +42,8 @@ export const RESIDENTS: readonly Resident[] = [
   figure('child', 'talking'),
   figure('small child', 'talking'),
   figure('small child', 'cold'),
+  // On a seat for grown people, with feet that do not reach the floor.
+  figure('small child', 'book', true),
 ];
 
 /** What can be told about a person from across the street. */
@@ -136,7 +138,7 @@ function missOf(figure: Resident, builds: Partial<Record<Build, number>>, pose: 
 
 /** Tall and short people, and children on the way from one figure to the next. */
 function heightOf({ key, female, ageYears }: Appearance, build: Build): number {
-  if (build === 'small child') return Math.min(1.15, 0.7 + 0.06 * ageYears);
+  if (build === 'small child') return Math.min(1.15, 0.67 + 0.06 * ageYears);
   if (build === 'child') return Math.min(1.16, 0.62 + 0.038 * ageYears);
   const grown = ageYears < 17 ? 0.95 + 0.0167 * (ageYears - 14) : 1;
   const drawn = female && !build.includes('woman') ? 0.95 : 1;

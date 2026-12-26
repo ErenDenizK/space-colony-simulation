@@ -1,7 +1,13 @@
 import type { Vector3 } from 'three';
-import { type Body, SIDES, signOf } from '../../../../buildings/resident/body';
-import { type Section, stack } from '../../../../buildings/resident/cloth';
-import { boneIndex, type Skeleton } from '../../body/life/figure.ts';
+import { type Body, SIDES, signOf } from '../resident/body';
+import { type Section, stack } from '../resident/cloth';
+import {
+  ballOf,
+  boneIndex,
+  type Sizes,
+  type Skeleton,
+  SPINE_SHARE,
+} from '../../body/life/figure.ts';
 import { type Frame, into, type V3 } from '../../body/life/math.ts';
 import { clamp01, lerp, smoothstep } from '../../kit/shapes';
 
@@ -12,6 +18,7 @@ export type SharesAt = (p: Vector3) => Shares;
 const ID = {
   pelvis: boneIndex('pelvis'),
   chest: boneIndex('chest'),
+  upper: boneIndex('upper'),
   L: {
     arm: boneIndex('armL'),
     elbow: boneIndex('elbowL'),
@@ -21,6 +28,7 @@ const ID = {
     thigh: boneIndex('thighL'),
     shin: boneIndex('shinL'),
     foot: boneIndex('footL'),
+    toes: boneIndex('toesL'),
   },
   R: {
     arm: boneIndex('armR'),
@@ -31,6 +39,7 @@ const ID = {
     thigh: boneIndex('thighR'),
     shin: boneIndex('shinR'),
     foot: boneIndex('footR'),
+    toes: boneIndex('toesR'),
   },
 } as const;
 
@@ -87,7 +96,7 @@ export function weightsFor(body: Body, rest: Skeleton, seated: boolean) {
     const up = beside(p, shoulder, elbow);
     const down = beside(p, elbow, wrist);
     // Measured along both bones, so that the inner side of a bent elbow is shared as well.
-    const soft = 0.062 * k;
+    const soft = 0.075 * k;
     const past = smoothstep(-soft, soft, (up.along - up.length + down.along) * 0.5);
     return {
       shares: [
@@ -100,35 +109,51 @@ export function weightsFor(body: Body, rest: Skeleton, seated: boolean) {
     };
   };
 
+  /** The back bends in two places, far enough from each other that no corner feels both. */
+  const spine = s * SPINE_SHARE;
   const trunkOnly: SharesAt = (point) => {
-    const [, y] = into(rest.pelvis, v3(point));
-    const up = smoothstep(waistUp - 0.1, waistUp + 0.09, y);
+    const p = v3(point);
+    const [, y] = into(rest.pelvis, p);
+    const up = smoothstep(waistUp - 0.1, waistUp + 0.04 * (s / 0.333), y);
+    if (up < 1)
+      return [
+        [ID.pelvis, 1 - up],
+        [ID.chest, up],
+      ];
+    const high = smoothstep(
+      spine - 0.085 * (s / 0.333),
+      spine + 0.1 * (s / 0.333),
+      into(rest.chest, p)[1],
+    );
     return [
-      [ID.pelvis, 1 - up],
-      [ID.chest, up],
+      [ID.chest, 1 - high],
+      [ID.upper, high],
     ];
   };
 
   /** Hips, thighs, and shins. `hem` is cloth that hangs over them and follows only in part. */
   const legsAt = (p: V3, share: number): Shares => {
-    const [x] = into(rest.pelvis, p);
     const list: Shares = [];
-    let held = 0;
-    for (const side of SIDES) {
+    const legs = SIDES.map((side) => {
       const [hip, knee, ankle] = [
         rest[`thigh${side}`].p,
         rest[`shin${side}`].p,
         rest[`foot${side}`].p,
       ];
-      const thigh = beside(p, hip, knee);
-      const shin = beside(p, knee, ankle);
-      const own = smoothstep(-0.03 * k, 0.03 * k, x * signOf(side));
+      const [thigh, shin] = [beside(p, hip, knee), beside(p, knee, ankle)];
+      return { side, thigh, shin, away: Math.min(thigh.away, shin.away) };
+    });
+    let held = 0;
+    legs.forEach(({ side, thigh, shin, away }, i) => {
+      // Cloth between the legs belongs to the hips, and farther down each leg has its own.
+      const apart = lerp(0.055, 0.004, clamp01((thigh.along / k - 0.04) / 0.12)) * k;
+      const own = smoothstep(0, apart, (legs[1 - i]!.away - away) / 2);
       const reached = smoothstep(-0.01, 0.15 * k, thigh.along) * own * share;
       const soft = 0.07 * k;
       const past = smoothstep(-soft, soft, (thigh.along - thigh.length + shin.along) * 0.5);
       list.push([ID[side].thigh, reached * (1 - past)], [ID[side].shin, reached * past]);
       held += reached;
-    }
+    });
     list.push([ID.pelvis, Math.max(0, 1 - held)]);
     return list;
   };
@@ -137,31 +162,36 @@ export function weightsFor(body: Body, rest: Skeleton, seated: boolean) {
     const p = v3(point);
     const [, y] = into(rest.pelvis, p);
     // The bib of a pair of dungarees goes with the chest.
-    const up = smoothstep(waistUp - 0.1, waistUp + 0.09, y);
-    if (up >= 1) return [[ID.chest, 1]];
+    const up = smoothstep(waistUp - 0.1, waistUp + 0.04, y);
+    if (up >= 1) return trunkOnly(point);
     return [[ID.chest, up], ...scaled(legsAt(p, 1), 1 - up)];
   };
 
-  const shirt: SharesAt = (point) => {
+  const shirtTrunk: SharesAt = (point) => {
     const p = v3(point);
     const [, y] = into(rest.pelvis, p);
     const hem = smoothstep(0, -0.12, y);
-    const trunk: Shares = hem > 0 ? legsAt(p, hem * (seated ? 0.9 : 0.6)) : trunkOnly(point);
-    const out = outOfTrunk(p);
+    return hem > 0 ? legsAt(p, hem * (seated ? 0.4 : 0.6)) : trunkOnly(point);
+  };
+  /** The mesh is made with its arms free, so that a sleeve and the ribs meet only at the shoulder. */
+  const shirt: SharesAt = (point) => {
+    const p = v3(point);
+    const out = outOfTrunk(p) - 0.012;
     const list: Shares = [];
     let arms = 0;
     for (const side of SIDES) {
       const { shares, away, along } = armAt(p, side);
       const off = away - lerp(0.052, 0.042, clamp01(along / body.upperArm)) * k;
-      const soft = 0.022 * k;
+      const soft = 0.034 * k;
       const share =
-        smoothstep(-soft, soft, out - 0.012 - off) *
-        smoothstep(-0.045 * k, 0.07 * k, along) *
-        smoothstep(0.1, 0.05, off);
+        Math.max(
+          smoothstep(-soft, soft, out - off) * smoothstep(-0.055 * k, 0.08 * k, along),
+          smoothstep(0.1 * k, 0.16 * k, along) * smoothstep(0, 0.02, out),
+        ) * smoothstep(0.12, 0.06, off);
       list.push(...scaled(shares, share));
       arms += share;
     }
-    return [...list, ...scaled(trunk, Math.max(0, 1 - arms))];
+    return [...list, ...scaled(shirtTrunk(point), Math.max(0, 1 - arms))];
   };
 
   /** An apron: cloth that hangs from the chest and never goes along with an arm. */
@@ -204,13 +234,16 @@ export function weightsFor(body: Body, rest: Skeleton, seated: boolean) {
     (side: 'L' | 'R'): SharesAt =>
     (point) => {
       const own: Frame = rest[`foot${side}`];
-      const [, y] = into(own, v3(point));
+      const [, y, z] = into(own, v3(point));
       const up = smoothstep(-0.005, 0.06, y);
+      const [, , ball] = ballOf({ ankle: body.ankle, hand: body.hand } as Sizes);
+      const front = smoothstep(ball - 0.018, ball + 0.02, z) * (1 - up);
       return [
-        [ID[side].foot, 1 - up],
+        [ID[side].foot, 1 - up - front],
         [ID[side].shin, up],
+        [ID[side].toes, front],
       ];
     };
 
-  return { shirt, trousers, apron, trunkOnly, cuff, hand, slipper };
+  return { shirt, shirtTrunk, trousers, apron, trunkOnly, cuff, hand, slipper };
 }

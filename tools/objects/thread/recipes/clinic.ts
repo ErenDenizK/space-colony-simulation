@@ -1,8 +1,8 @@
 /** The house that anybody finds in the dark. */
 
-import { BAY, BAYS, BEACON, DOOR } from '../../../../buildings/clinic/form';
-import { definition } from '../../../../buildings/clinic/index';
-import { LAMPS } from '../../../../buildings/clinic/ward';
+import { BAY, BAYS, BEACON, DOOR } from '../../../../objects/src/objects/clinic/form';
+import { definition } from '../../../../objects/src/objects/clinic/index';
+import { LAMPS } from '../../../../objects/src/objects/clinic/ward';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 

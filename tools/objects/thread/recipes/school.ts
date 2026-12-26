@@ -1,11 +1,11 @@
 /** The place that belongs to everybody. */
 
 import type { ColonyObject } from '../../../../objects/src/contract';
-import { LAMPS } from '../../../../buildings/school/classroom';
-import { DOOR, SHOW, SHOW_MIDDLE } from '../../../../buildings/school/form';
-import { GLOBE } from '../../../../buildings/school/lantern';
-import { EDGE_LAMP } from '../../../../buildings/school/show';
-import { definition } from '../../../../buildings/school/index';
+import { LAMPS } from '../../../../objects/src/objects/school/classroom';
+import { DOOR, SHOW, SHOW_MIDDLE } from '../../../../objects/src/objects/school/form';
+import { GLOBE } from '../../../../objects/src/objects/school/lantern';
+import { EDGE_LAMP } from '../../../../objects/src/objects/school/show';
+import { definition } from '../../../../objects/src/objects/school/index';
 import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
 
 /** Lamps outside the classroom are weaker, because part of their light counts in there as well. */

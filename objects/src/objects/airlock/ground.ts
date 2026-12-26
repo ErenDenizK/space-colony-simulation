@@ -3,6 +3,7 @@ import { PALETTE } from '../../kit/palette';
 import { gridSurface, lerp, smoothstep, turned } from '../../kit/shapes';
 import { boxLoop, circleLoop, contactShade, type GroundAt, soilLip } from '../../kit/soft-parts';
 import { addRetainingWalls } from './bags';
+import { addBackOfHill, workedSlope } from './behind';
 import { CRATE, DOOR, FLAP_LENGTH } from './form';
 import { film } from './shade';
 import { addDoorstep, addRidge } from './traces';
@@ -53,7 +54,7 @@ export function bankOf({ form, traits }: Airlock): GroundAt {
       (0.75 + 0.25 * Math.sin(z * 5.3 + seed)) *
       (1 - open) *
       smoothstep(BACK - 0.3, BACK, z);
-    return top * slope * held * front * uneven * slump + spill;
+    return workedSlope(x, z, top * slope * held * front * uneven * slump + spill);
   };
 }
 
@@ -223,6 +224,7 @@ export function addGround(airlock: Airlock, heightAt: GroundAt): void {
   addHill(airlock, heightAt);
   addFootShade(airlock, heightAt);
   addVent(airlock, heightAt);
+  addBackOfHill(airlock, heightAt);
   soilLip(parts, form.footing, deck, {
     heightMeters: 0.05,
     reachMeters: 0.26,

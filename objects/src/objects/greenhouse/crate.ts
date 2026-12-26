@@ -1,22 +1,12 @@
 import { type BufferGeometry, ExtrudeGeometry, Shape, Vector2, Vector3 } from 'three';
 import type { Footing } from '../../contract';
-import {
-  crateShell,
-  doorHole,
-  gasStrut,
-  grabRail,
-  hinge,
-  hoseReel,
-  jackFoot,
-  lampStrip,
-  pressureDoor,
-  type Space,
-  slattedDeck,
-} from '../../kit/hard-parts';
+import { crateShell, doorHole, grabRail, lampStrip, type Space } from '../../kit/hard-parts';
 import { Bench, toSpace } from '../../kit/hard-space';
-import { PALETTE } from '../../kit/palette';
-import { type PartBin, place, softBox } from '../../kit/shapes';
+import { PALETTE, shade } from '../../kit/palette';
+import { type PartBin, place, rod, softBox, stage, turned } from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
+import { beam } from './beam';
+import { addDoor } from './door';
 import { CRATE_DEPTH_METERS, type Hull } from './form';
 
 /** The crate looks along the greenhouse, so that its door stands in line with the walkway. */
@@ -49,8 +39,8 @@ function lid(length: number, thickness: number, inset: number): BufferGeometry {
     depth: thickness - 0.03,
     bevelSize: 0.015,
     bevelThickness: 0.015,
-    bevelSegments: 2,
-    curveSegments: 10,
+    bevelSegments: 1,
+    curveSegments: 5,
   });
 }
 
@@ -71,7 +61,8 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
     depth: CRATE_DEPTH_METERS,
     radius: RADIUS,
     wall: WALL,
-    back: 'open',
+    // The clamp of the skin covers this end.
+    back: 'none',
     recess: DOOR.set + 0.1,
     bulkhead: {
       at: DOOR.set,
@@ -82,30 +73,16 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
     right: [field],
     left: [field],
     hoops: [0.6],
+    detail: 0.3,
   });
   // The hose hangs in the pressed field on the sunny side, where one fills the cans.
-  hoseReel(parts, {
-    at: { position: [middle.x - 0.14, 1.62, CRATE_Z + WIDTH / 2 - 0.07], facing: [0, 0, 1] },
-    radius: 0.3,
-    tail: 0.62,
-    detail: 0.5,
-  });
+  addReel(parts, new Vector3(middle.x - 0.14, 1.62, CRATE_Z + WIDTH / 2 - 0.07));
   // It was dragged here on two runners, and then leveled.
   const length = CRATE_DEPTH_METERS - 0.3;
   for (const side of [-1, 1])
     parts.add(
       'hard',
-      softBox([length, 0.19, 0.13], [middle.x, 0.085, CRATE_Z + side * (WIDTH / 2 - 0.36)], 0.02),
-      PALETTE.fitting,
-    );
-  for (const end of [-1, 1])
-    parts.add(
-      'hard',
-      softBox(
-        [0.13, 0.17, WIDTH - 0.72],
-        [middle.x + end * (length / 2 - 0.08), 0.095, CRATE_Z],
-        0.02,
-      ),
+      beam([length, 0.19, 0.13], [middle.x, 0.085, CRATE_Z + side * (WIDTH / 2 - 0.36)]),
       PALETTE.fitting,
     );
   contactShade(
@@ -113,18 +90,73 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
     boxLoop(new Vector3(middle.x, 0, CRATE_Z), CRATE_DEPTH_METERS - 0.1, WIDTH - 0.3, 0.2),
     { reachMeters: 0.42, strength: 0.75, detail: 0.25 },
   );
-  for (const side of [-1, 1])
-    jackFoot(parts, {
-      at: {
-        position: [middle.x + 0.6, 0, CRATE_Z + side * (WIDTH / 2 + 0.125)],
-        facing: [0, 0, side],
-      },
-      height: 0.43,
-      bracketTo: 0.093,
-      footing,
-      // One foot stands behind the crate.
-      detail: side === 1 ? 0.5 : 0.25,
-    });
+  for (const side of [-1, 1]) addFoot(parts, middle.x + 0.6, side, footing);
+}
+
+/** A red hose wound on a drum between two dark plates. Its end hangs down, with an ochre grip. */
+function addReel(parts: PartBin, at: Vector3): void {
+  const radius = 0.3;
+  const face = (outline: readonly (readonly [number, number])[], sides: number): BufferGeometry =>
+    place(turned(outline, [0, 0, 0], sides), at, [Math.PI / 2, 0, 0]);
+  const laps = [0, 1, 2, 3].flatMap((lap): [number, number][] => [
+    [0.205, 0.03 + lap * 0.03],
+    [0.235, 0.045 + lap * 0.03],
+  ]);
+  parts.add('hard', face([...laps, [0.205, 0.15]], 16), ({ x, y }) =>
+    shade(PALETTE.wool, Math.hypot(x - at.x, y - at.y) > 0.22 ? 1.1 : 0.5),
+  );
+  for (const [from, r] of [
+    [0, radius],
+    [0.15, 0.17],
+  ] as const)
+    parts.add(
+      'hard',
+      face(
+        [
+          [r, from],
+          [r, from + 0.02],
+          [r - 0.02, from + 0.028],
+        ],
+        20,
+      ),
+      PALETTE.fitting,
+    );
+  parts.add(
+    'fittings',
+    face(
+      [
+        [0.05, 0.17],
+        [0.04, 0.2],
+      ],
+      8,
+    ),
+    PALETTE.steel,
+  );
+  const hang = at.clone().add(new Vector3(0.235, 0, 0.115));
+  const end = hang.clone().setY(hang.y - 0.56);
+  parts.add('hard', rod(hang, end, 0.017, 6), PALETTE.wool);
+  parts.add('hard', rod(end, end.clone().setY(end.y - 0.1), 0.026, 7), PALETTE.accent);
+}
+
+/** A screw foot beside the crate: plate, stem, and the arm that carries the load. */
+function addFoot(parts: PartBin, x: number, side: number, footing: Footing): void {
+  const wall = CRATE_Z + (side * WIDTH) / 2;
+  const z = wall + side * 0.125;
+  const pad = footing === 'ice' ? 0.05 : 0;
+  if (pad > 0) parts.add('hard', beam([0.34, 0.07, 0.34], [x, 0.015, z]), PALETTE.ballast);
+  parts.add('hard', beam([0.3, 0.04, 0.3], [x, pad + 0.004, z]), PALETTE.fitting);
+  parts.add(
+    'fittings',
+    rod(new Vector3(x, pad, z), new Vector3(x, 0.52, z), 0.026, 8),
+    PALETTE.steel,
+  );
+  parts.add('hard', beam([0.12, 0.07, 0.17], [x, 0.44, wall + side * 0.1]), PALETTE.fitting);
+  soilLip(parts, footing, boxLoop(new Vector3(x, 0, z), 0.3, 0.3, 0.04), {
+    heightMeters: 0.035,
+    reachMeters: 0.16,
+    overlapMeters: 0.03,
+    detail: 0.25,
+  });
 }
 
 function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
@@ -136,15 +168,12 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
     softBox([WIDTH - WALL * 2 - 0.08, 0.05, DOOR.set], [0, FLOOR_METERS - 0.025, wall / 2], 0.01),
     PALETTE.fitting,
   );
-  pressureDoor(parts, {
-    ...bench.inside({ position: [0, DOOR_MIDDLE, wall] }),
-    portAt: FLOOR_METERS + 1.5 - DOOR_MIDDLE,
-    detail: 0.5,
-  });
+  addDoor(parts, hull);
   for (const side of [-1, 1])
     grabRail(parts, {
       ...bench.inside({ position: [side * (DOOR.width / 2 + 0.25), 1.47, wall] }),
       groups: { grip: 'shadowless' },
+      detail: 0.5,
     });
 
   // The lower half of the lid is a ramp, because every harvest leaves here on wheels.
@@ -154,15 +183,20 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
     facing: [0, -Math.sin(slope), Math.cos(slope)],
     up: [0, Math.cos(slope), Math.sin(slope)],
   });
-  slattedDeck(parts, {
-    ...deck,
-    width: 1.9,
-    depth: RAMP_METERS,
-    innerRadius: 0.03,
-    outerRadius: 0.2,
-    sideRim: 0.11,
-    wornAt: 0,
-  });
+  const ramp = new Bench(parts, deck);
+  // Boards between two cheeks. Sand falls through the gaps, and wheels have worn the middle pale.
+  for (const side of [-1, 1])
+    ramp.add(
+      'hard',
+      beam([0.11, 0.085, RAMP_METERS], [side * 0.895, -0.036, RAMP_METERS / 2]),
+      PALETTE.shellDark,
+    );
+  const boards = 4;
+  const pitch = RAMP_METERS / boards;
+  for (let i = 0; i < boards; i += 1)
+    ramp.add('hard', beam([1.68, 0.045, pitch - 0.028], [0, -0.024, (i + 0.5) * pitch]), ({ x }) =>
+      shade(PALETTE.shell, Math.abs(x) < 0.5 ? 1.25 : 1),
+    );
   const foot = space(0, 0, RAMP_METERS + 0.02);
   const under = boxLoop(space(0, 0, RAMP_METERS / 2 + 0.05), RAMP_METERS - 0.05, 1.86, 0.18);
   contactShade(parts, under, { reachMeters: 0.2, strength: 0.72, detail: 0.25 });
@@ -172,7 +206,7 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
     reachMeters: 0.42,
     overlapMeters: 0.03,
     innerMeters: 0.045,
-    detail: 0.5,
+    detail: 0.35,
     seed: 3,
   });
 
@@ -190,24 +224,18 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
   for (const side of [-1, 1]) {
     const x = side * (WIDTH / 2 - 0.075);
     const to = onLid(x, 0.72, 0.075);
-    gasStrut(parts, {
-      ...bench.inside({ position: [0, 0, 0] }),
-      from: [x, 2.2, 0],
-      fromFacing: [0, 0, 1],
-      to,
-      toFacing: below,
-    });
-    hinge(parts, {
-      ...bench.inside({ position: [side * 0.62, TOP - 0.02, 0], up: [1, 0, 0] }),
-      height: 0.32,
-      leafReach: 0,
-      frameReach: 0,
-    });
+    // A gas strut: a dark barrel on the crate, and a bright rod under the hood.
+    const from = new Vector3(x, 2.2, 0.03);
+    const joint = from.clone().lerp(to, 0.55);
+    bench.add('hard', rod(from, joint, 0.026, 8), PALETTE.fitting);
+    bench.add('fittings', rod(joint, to, 0.013, 6), PALETTE.steel);
+    for (const end of [from, to])
+      bench.add('hard', beam([0.055, 0.055, 0.055], end.toArray()), PALETTE.fitting);
   }
   lampStrip(parts, bench.inside({ position: onLid(0, 0.4, 0.088), facing: below, up: along }));
 }
 
 export function addCrate(parts: PartBin, hull: Hull, footing: Footing): void {
-  addShell(parts, hull, footing);
-  addPorch(parts, hull, footing);
+  stage('crate', () => addShell(parts, hull, footing));
+  stage('porch', () => addPorch(parts, hull, footing));
 }

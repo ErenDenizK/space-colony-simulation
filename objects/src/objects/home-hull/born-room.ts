@@ -9,6 +9,7 @@ import {
   rope,
   smoothstep,
   softBox,
+  stage,
   turned,
 } from '../../kit/shapes';
 import type { BornForm } from './born-form';
@@ -33,18 +34,19 @@ import {
   trailing,
   v3,
 } from './furnish';
-import { type Husk, wrapAngle } from './husk';
+import { addLoomRoom } from './born-loom';
+import { type Husk, type Opening, wrapAngle } from './husk';
 import { flipped } from './lit-skin';
 
 const UP = v3(0, 1, 0);
-const FILM = blend(PALETTE.lining, PALETTE.linen, 0.45);
+export const FILM = blend(PALETTE.lining, PALETTE.linen, 0.45);
 /** Cast from the ash of the beds: bluish, and never quite even. */
 const CAST = blend(PALETTE.ink, PALETTE.linen, 0.62);
 const INDIGO = PALETTE.ink;
 const MADDER = PALETTE.wool;
 
 /** Where a thing stands in the round room: heading from the middle, and distance from it. */
-const inRoom = (form: BornForm, turn: number, away: number, y = 0): Vector3 =>
+export const inRoom = (form: BornForm, turn: number, away: number, y = 0): Vector3 =>
   v3(Math.sin(turn) * away, form.floor + y, Math.cos(turn) * away * 0.93);
 
 /** Radius that is free of the wall at a height above the floor. */
@@ -52,14 +54,28 @@ export const freeRadius = (form: BornForm, y: number): number =>
   form.main.radiusAt(form.main.shareAt(form.floor + y)) - form.lining - 0.06;
 
 /** Seats at the table: the first one is best seen from the window. */
-export const STOOLS = [
-  [-0.78, 0.12],
-  [0.88, -0.36],
-] as const;
+export const stoolsAt = ({ isTwin }: BornForm): readonly (readonly [number, number])[] =>
+  isTwin
+    ? [
+        [0, 0.42],
+        [0.92, -0.5],
+      ]
+    : [
+        [-0.78, 0.12],
+        [0.88, -0.36],
+      ];
 
-export const tableAt = (): Vector3 => v3(0.12, 0, -0.05);
+export const tableAt = (form: BornForm): Vector3 =>
+  form.isTwin ? v3(0.72, 0, 0.2) : v3(0.12, 0, -0.05);
 export const lampOverTable = (form: BornForm): Vector3 =>
-  tableAt().setY(form.floor + (form.weight === 2 ? 1.96 : 1.98));
+  tableAt(form).setY(form.floor + (form.weight === 2 ? 1.96 : 1.98));
+
+/**
+ * From here up, daylight comes in through clear film: in every second field of the large husk, above
+ * its gutter, and all around the garden, above the shoulders of whoever works there.
+ */
+export const clearFrom = (form: BornForm, husk: Husk): number =>
+  form.floor + (husk === form.main ? form.build.gutter + 0.06 : form.weight === 2 ? 0.7 : 0.95);
 
 /** The inner skin with the ribs in front of it, as one sees them from the table. */
 function addLining(parts: PartBin, husk: Husk, form: BornForm, group: string): void {
@@ -69,12 +85,17 @@ function addLining(parts: PartBin, husk: Husk, form: BornForm, group: string): v
   // Around the window the inner skin comes forward to the pane, and ribs and reed run into its rim.
   const behind = (by: number) => (turn: number, y: number) =>
     (isMain ? form.inner(turn, y) : -form.lining) - by;
-  for (const { geometry, places } of husk.skin(from, 0.96, {
+  const isClear = !isMain && form.isTwin;
+  const lit = isMain || isClear ? husk.shareAt(clearFrom(form, husk)) : 0.96;
+  const sheet = {
     out: behind(0),
     puff: 0.05,
     columns: isMain ? 4 : 3,
     rowMeters: isMain ? 0.2 : 0.4,
-  }))
+  };
+  // Where the outer skin is clear, no second one hangs behind it.
+  const upper = isClear ? [] : husk.skin(lit, 0.96, sheet).filter((_, i) => i % 2 === 0);
+  for (const { geometry, places } of [...husk.skin(from, lit, sheet), ...upper])
     room.add(flipped(geometry), (_p, _n, index) => {
       const [, y] = places[index]!;
       return shade(FILM, 1 - 0.05 * Math.max(0, y - form.floor - 2));
@@ -95,14 +116,15 @@ function addLining(parts: PartBin, husk: Husk, form: BornForm, group: string): v
     room.add(run, BAMBOO_OLD);
   // Broad bands of split reed are woven between the ribs as high as children reach, each a little
   // closer to the color of the film, so that the wall fades instead of ending.
-  const rows = isMain ? 6 : 5;
+  const rows = isMain ? (form.isTwin ? 9 - form.weight : 6) : 5;
+  const reed = form.isTwin ? blend(REED, PALETTE.shell, 0.45) : REED;
   for (let i = 0; i < rows; i += 1)
     for (const run of husk.hoop(form.floor + 0.13 + i * 0.15, 0.062, behind(-0.012), 0.026, {
       phase: i % 2,
       sides: 5,
       perGore: 2,
     }))
-      room.add(run, blend(REED, FILM, 0.24 + 0.1 * i));
+      room.add(run, blend(reed, FILM, 0.24 + (0.6 / rows) * i));
   for (const y of form.build.hoops.filter((h) => h > 0.5))
     for (const run of husk.hoop(
       form.floor + y * (husk === form.main ? 1 : 0.7),
@@ -189,7 +211,7 @@ function addPanes(parts: PartBin, form: BornForm): void {
 function addTable(parts: PartBin, form: BornForm): void {
   const room = new Corner(parts, 'room');
   const { floor } = form;
-  const at = tableAt().setY(floor);
+  const at = tableAt(form).setY(floor);
   const top = 0.74;
   tableTop(room, at.clone().setY(floor + top), 1.24, 0.94, 0.44, (p) =>
     shade(BAMBOO, 1.02 + 0.06 * Math.sin(Math.floor((p.z + 9) / 0.09) * 2.3)),
@@ -250,7 +272,7 @@ function addTable(parts: PartBin, form: BornForm): void {
   addUnfinished(room, on(0.13, 0.02), form.weight);
   mug(room, on(-0.4, 0.2), CAST);
   // Seats of plaited reed, one pulled back for whoever comes next.
-  for (const [x, z] of STOOLS) stool(room, v3(x, floor, z), REED, BAMBOO_OLD, x);
+  for (const [x, z] of stoolsAt(form)) stool(room, v3(x, floor, z), REED, BAMBOO_OLD, x);
 }
 
 /**
@@ -497,7 +519,7 @@ function addKitchen(parts: PartBin, form: BornForm, from: number, to: number): v
 }
 
 /** A bottle that grew: a belly, a waist, a neck, and a stopper of cord. */
-function gourd(room: Corner, at: Vector3, r: number, color: Color, isHung: boolean): void {
+export function gourd(room: Corner, at: Vector3, r: number, color: Color, isHung: boolean): void {
   const outline = (
     [
       [0.3, 0],
@@ -521,7 +543,7 @@ function gourd(room: Corner, at: Vector3, r: number, color: Color, isHung: boole
 }
 
 /** A round vessel of cast glass with water in it. */
-function basin(room: Corner, at: Vector3, r: number): void {
+export function basin(room: Corner, at: Vector3, r: number): void {
   room.add(
     turned(
       [
@@ -723,7 +745,7 @@ function addWindowPlace(parts: PartBin, form: BornForm): void {
   cushion(
     room,
     [0.74, 0.16, 0.6],
-    [low.x + 0.1, floor + 0.08, low.z - 0.1],
+    [low.x + 0.02, floor + 0.08, low.z - 0.06],
     PALETTE.accent,
     [0, 0.25, 0],
     true,
@@ -745,13 +767,33 @@ function addWindowPlace(parts: PartBin, form: BornForm): void {
   }
 }
 
-/** Where a child sits or stands, below the eyes of the others. */
+/** Where a child kneels, on the cushion and below the eyes of the others. */
 export const childAt = (form: BornForm): Vector3 =>
-  v3(0.32, form.floor, form.main.at(0, form.main.shareAt(form.floor + 0.3)).z - 0.92);
+  v3(
+    form.isTwin ? -0.5 : 0.32,
+    form.floor + 0.145,
+    form.main.at(0, form.main.shareAt(form.floor + 0.3)).z - 0.92,
+  );
 
 /** A lamp of thin reed paper on hoops. The shade is drawn apart, because it shines. */
 export function lampOutline(form: BornForm): { rows: Vector3[][]; at: Vector3 } {
   const at = lampOverTable(form);
+  if (form.isTwin) {
+    // A spindle that lies in the air: the shape of the shuttle in the loom behind it.
+    const [long, thick] = form.weight === 2 ? [0.42, 0.13] : [0.5, 0.15];
+    const rows = Array.from({ length: 15 }, (_, i) => {
+      const u = i / 14;
+      const r = thick * Math.sin(Math.PI * lerp(0.07, 0.93, u)) ** 0.75 + (i % 2 ? 0.006 : 0);
+      return Array.from({ length: 25 }, (__, c) => {
+        const angle = (c / 24) * Math.PI * 2;
+        const along = lerp(-long, long, u);
+        return at
+          .clone()
+          .add(v3(along * 0.94, Math.cos(angle) * r, along * -0.34 + Math.sin(angle) * r));
+      });
+    });
+    return { rows, at };
+  }
   const [height, wide] =
     form.weight === 0 ? [0.62, 0.17] : form.weight === 1 ? [0.42, 0.2] : [0.2, 0.25];
   const folds = form.weight === 2 ? 5 : 9;
@@ -880,13 +922,18 @@ function addHanging(parts: PartBin, form: BornForm): void {
   const point = (across: number, y: number): Vector3 =>
     inRoom(form, turn + across * wide, freeRadius(form, y) - 0.03, y);
   bands.forEach((color, i) => {
-    const [a, b] = [lerp(high, low, i / bands.length), lerp(high, low, (i + 1) / bands.length)];
+    // Every winter ends in a wave: that year's highest wind, from one side of the door to the other.
+    const edge = (row: number, k: number): number =>
+      lerp(high, low, row / bands.length) +
+      (row === 0 || row === bands.length ? 0 : 0.045 * Math.sin(k * 0.8 + row * 1.9));
     room.add(
       gridSurface(
-        [a, b].map((y) => Array.from({ length: 9 }, (_, k) => point(k / 4 - 1, y))),
+        [i, i + 1].map((row) =>
+          Array.from({ length: 13 }, (_, k) => point(k / 6 - 1, edge(row, k))),
+        ),
         { flip: true },
       ),
-      (_p, _n, index) => shade(color, (index % 9) % 2 ? 1.1 : 0.94),
+      shade(color, 0.98),
     );
   });
   room.add(
@@ -921,10 +968,20 @@ function addHanging(parts: PartBin, form: BornForm): void {
 }
 
 export function addBornRoom(parts: PartBin, form: BornForm): void {
-  addLining(parts, form.main, form, 'room');
-  addFloor(parts, form.main, form, 'room');
-  addLining(parts, form.nest, form, 'nest');
+  stage('linings', () => addLining(parts, form.main, form, 'room'));
+  stage('floors', () => addFloor(parts, form.main, form, 'room'));
+  stage('linings', () => addLining(parts, form.nest, form, 'nest'));
   addPanes(parts, form);
+  addDoorway(parts, form);
+  addLock(parts, form);
+  for (const small of form.smalls)
+    addBesideWindow(new Corner(parts, 'room'), form, form.main, small);
+  if (form.isTwin) {
+    stage('floors', () => addFloor(parts, form.nest, form, 'nest'));
+    addKitchen(parts, form, -2.72, -1.92);
+    addLoomRoom(parts, form);
+    return;
+  }
   addTable(parts, form);
   const isLow = form.weight === 2;
   addKitchen(parts, form, 3.25, 2.12);
@@ -935,15 +992,14 @@ export function addBornRoom(parts: PartBin, form: BornForm): void {
   addHanging(parts, form);
   addWindowPlace(parts, form);
   addLampCord(parts, form);
-  addDoorway(parts, form);
   addNest(parts, form);
-  addLock(parts, form);
+  addBesideWindow(new Corner(parts, 'nest'), form, form.nest, form.look);
 }
 
 /** Behind the door: hooks, clogs, and a lamp. Nobody stays here. */
 function addLock(parts: PartBin, form: BornForm): void {
   const { lock, floor } = form;
-  addFloor(parts, lock, form, 'lock');
+  stage('floors', () => addFloor(parts, lock, form, 'lock'));
   for (const { geometry } of lock.skin(lock.shareAt(floor - 0.05), 0.96, {
     out: -0.12,
     puff: 0,
@@ -954,6 +1010,66 @@ function addLock(parts: PartBin, form: BornForm): void {
   const corner = new Corner(parts, 'lock');
   for (let i = 0; i < lock.form.ribs; i += 1)
     corner.add(rope(lock.rib(i, lock.shareAt(floor), 0.95, 12, -0.14), 0.026, 6), BAMBOO);
+  // What one takes off here: two capes of oiled cloth on pegs, and clogs for the wet deck.
+  const back = form.door.turn + Math.PI;
+  const wall = (turn: number, y: number, away: number): Vector3 =>
+    lock.at(turn, lock.shareAt(floor + y), -0.17 - away);
+  for (const [dt, color, long] of [
+    [-0.5, PALETTE.accent, 0.95],
+    [0.12, INDIGO, 0.7],
+  ] as const) {
+    const turn = back + dt;
+    const peg = wall(turn, 1.42, 0.08);
+    corner.add(rod(wall(turn, 1.42, 0), peg, 0.014, 6), BAMBOO_OLD);
+    const side = v3(Math.cos(turn), 0, -Math.sin(turn));
+    const out = v3(-Math.sin(turn), 0, -Math.cos(turn));
+    const rows = [0, 0.12, 0.4, 0.75, 1].map((u) =>
+      Array.from({ length: 13 }, (_, k) => {
+        const s = k / 6 - 1;
+        return peg
+          .clone()
+          .addScaledVector(side, s * (0.05 + 0.2 * u ** 0.6))
+          .addScaledVector(out, 0.03 + 0.05 * u * Math.cos(k * 1.9) + 0.05 * u * (1 - s * s))
+          .add(v3(0, -long * u, 0));
+      }),
+    );
+    corner.add(gridSurface(rows), color);
+  }
+  for (const [dt, r] of [
+    [-0.72, 0.5],
+    [-0.45, 0.52],
+    [0.2, 0.54],
+  ] as const) {
+    const turn = back + dt;
+    const p = v3(
+      lock.form.center.x + Math.sin(turn) * r,
+      floor + 0.05,
+      lock.form.center.z + Math.cos(turn) * r,
+    );
+    corner.add(softBox([0.1, 0.09, 0.24], p.toArray(), 0.04, [0, turn, 0], 2), BAMBOO_OLD);
+  }
+}
+
+/** Every small window holds one thing that was put there to be seen from the deck. */
+function addBesideWindow(corner: Corner, form: BornForm, husk: Husk, opening: Opening): void {
+  const { halfWidth: a, halfHeight: b } = opening;
+  const at = (across: number, up: number, deep = 0.12): Vector3 =>
+    husk.beside(opening, across, up, -form.lining - deep);
+  const board = [at(-a * 1.1, -b * 0.82), at(a * 1.1, -b * 0.82)];
+  corner.add(rope(board, 0.05, 8), shade(BAMBOO, 1.05));
+  corner.add(rope([at(-a * 1.1, -b * 0.82, 0.03), at(a * 1.1, -b * 0.82, 0.03)], 0.045, 8), BAMBOO);
+  const top = -b * 0.82 + 0.05;
+  gourd(corner, at(-a * 0.42, top, 0.09), 0.062, blend(PALETTE.accent, PALETTE.linen, 0.25), false);
+  const pot = at(a * 0.42, top, 0.09);
+  bowl(corner, pot, 0.075, blend(MADDER, PALETTE.linen, 0.15));
+  plant(corner, pot.clone().add(v3(0, 0.05, 0)), {
+    leaves: 7,
+    height: b * 0.95,
+    reach: 0.15,
+    width: 0.034,
+    droop: 0.05,
+    seed: opening.turn * 3,
+  });
 }
 
 export const lockLamp = (form: BornForm): Vector3 =>

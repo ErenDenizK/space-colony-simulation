@@ -95,6 +95,8 @@ const CASTS_SHADE = {
     kind !== 'platform' &&
     kind !== 'mast' &&
     kind !== 'person' &&
+    // The house below it casts the shade of both.
+    kind !== 'grown' &&
     kind !== 'bench' &&
     kind !== 'sitter' &&
     kind !== 'pennant' &&

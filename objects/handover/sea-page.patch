@@ -1,0 +1,1263 @@
+diff --git a/src/app/lab.ts b/src/app/lab.ts
+index 631b4af..b60ecca 100644
+--- a/src/app/lab.ts
++++ b/src/app/lab.ts
+@@ -76,6 +76,9 @@ export interface LabShot {
+     kind?: ObjectKind;
+     /** Which one of that kind, from 0. Negative numbers count from the last one. */
+     nth?: number;
++    /** Counts only this version, and with `now` only what is there on that day. */
++    variant?: number;
++    now?: boolean;
+     /** For houses: a part of the name of its version, such as `born`. */
+     like?: string;
+     /** Instead of a thing, somebody who is outside for this. */
+@@ -190,7 +193,10 @@ export const lab = {
+     const t0 = performance.now();
+     // From orbit, the eye is at its next place at once instead of walking there.
+     view.position = 0;
+-    const host = shot.near && view.placeOf(shot.near.kind, shot.near.nth, shot.near.like);
++    const day = (shot.year ?? 20) * 365;
++    const { near } = shot;
++    const on = near?.now ? { day, variant: near.variant } : { variant: near?.variant };
++    const host = near && view.placeOf(near.kind, near.nth, near.like, on);
+     const { x = 0, z = 0, heading = 0 } = host ?? {};
+     view.showBeside(
+       (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
+@@ -204,7 +210,7 @@ export const lab = {
+       })),
+       shot.seconds,
+     );
+-    moment = { day: (shot.year ?? 20) * 365, clock };
++    moment = { day, clock };
+     view.setMoment(moment.day, clock);
+     view.position = shot.s ?? 0;
+     if (shot.rest) view.position = view.restOn(size.width / size.height);
+@@ -243,7 +249,7 @@ export const lab = {
+     }
+     if (shot.near) {
+       const { kind, nth, like, errand, byStar } = shot.near;
+-      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth, like);
++      const place = errand ? view.outsideFor(errand) : view.placeOf(kind, nth, like, on);
+       if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
+       const star = starDirection(planet.parameters, facts, clock);
+       const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;
+diff --git a/src/view/afloat.ts b/src/view/afloat.ts
+index 3144e24..93067a3 100644
+--- a/src/view/afloat.ts
++++ b/src/view/afloat.ts
+@@ -10,7 +10,7 @@
+ import { neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
+ import type { Structure } from '../core/colony/types.ts';
+ import { smoothstep } from '../core/math.ts';
+-import { PITCH, placeOfCell, RAFT_HALF } from './honeycomb.ts';
++import { PITCH, placeOfCell, RAFT_HALF, wayHome } from './honeycomb.ts';
+ import { PLATE_VARIANTS } from './objects/name-plates.ts';
+ import { alongStand, STAND_FLOOR, STAND_SIDE } from './objects/raft-stand.ts';
+ import { besideRail, DECK_HEIGHT, RAFT_VARIANTS, RAIL_INSET, railPosts } from './objects/rafts.ts';
+@@ -94,6 +94,21 @@ export interface RaftLife {
+   from: number;
+   /** Day on which it goes down, or infinity. */
+   until: number;
++  /** The times when one of its joints is broken, and nobody has mended it yet. */
++  broken?: readonly Span[];
++}
++
++/** From one day to another. */
++interface Span {
++  from: number;
++  until: number;
++}
++
++/** When a structure stood there broken. */
++function brokenSpans(timeline: Structure['timeline']): Span[] {
++  return timeline.flatMap(({ day, status }, i) =>
++    status === 'broken' ? [{ from: day, until: timeline[i + 1]?.day ?? Infinity }] : [],
++  );
+ }
+ 
+ /** Everything that the picture keeps in mind about a floating town besides what stands there. */
+@@ -138,13 +153,20 @@ export function planAtSea(
+ ): { placements: Placement[]; fleet: Fleet } {
+   const placements: Placement[] = [];
+   const rafts = new Map<number, RaftLife>();
+-  for (const { id, kind, cell, builtDay, sunkDay } of structures) {
++  for (const { id, kind, cell, builtDay, sunkDay, timeline } of structures) {
+     if (kind !== 'raft' || cell === null) continue;
+     const at = placeOfCell(placeOf(cell), front);
+     // Where another one went down, the new raft waits in the picture until that one is out of sight.
+     const before = [...rafts.values()].findLast((raft) => raft.cell === cell);
+     const from = Math.max(builtDay, before ? before.until + SINKING_DAYS + CAST_DAYS : 0);
+-    rafts.set(id, { id, cell, ...at, from, until: sunkDay ?? Infinity });
++    rafts.set(id, {
++      id,
++      cell,
++      ...at,
++      from,
++      until: sunkDay ?? Infinity,
++      broken: brokenSpans(timeline),
++    });
+     placements.push({
+       kind: 'raft',
+       variant: (cell * 7 + id) % RAFT_VARIANTS,
+@@ -222,8 +244,13 @@ export function planAtSea(
+   return { placements, fleet: { front, rafts: [...rafts.values()] } };
+ }
+ 
++/** The variant of `raft-link` with one joint torn. */
++const TORN_LINK = 3;
++/** The one whose joint has been wound with rope. A joint that broke once never looks new again. */
++const MENDED_LINK = 2;
++
+ /** A bridge with its joints for every two rafts that ever lay side by side. */
+-function linksOf(
++export function linksOf(
+   rafts: readonly RaftLife[],
+   front: number,
+   level: (x: number, z: number) => number,
+@@ -231,6 +258,14 @@ function linksOf(
+   const links: Placement[] = [];
+   const byCell = new Map<number, RaftLife[]>();
+   for (const raft of rafts) byCell.set(raft.cell, [...(byCell.get(raft.cell) ?? []), raft]);
++  const home = wayHome(byCell.keys());
++  const isWayHome = (cell: number, side: number): boolean =>
++    home.get(cell) === side || home.get(neighbors(cell)[side]!) === (side + 3) % 6;
++  /** Side on which the joint of a raft breaks: one with a bridge that nobody needs on the way home. */
++  const tornSide = ({ cell }: RaftLife): number =>
++    [0, 1, 2, 3, 4, 5].findIndex(
++      (side) => byCell.has(neighbors(cell)[side]!) && !isWayHome(cell, side),
++    );
+   for (const raft of rafts)
+     for (let side = 0; side < 3; side += 1) {
+       for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
+@@ -238,18 +273,37 @@ function linksOf(
+         const until = Math.min(raft.until, other.until);
+         if (from >= until) continue;
+         const [x, z] = [(raft.x + other.x) / 2, (raft.z + other.z) / 2];
+-        links.push({
+-          kind: 'raft-link',
+-          variant: (raft.cell * 3 + side) % 3,
+-          structure: null,
+-          x,
+-          y: level(x, z),
+-          z,
+-          heading: front + (side * Math.PI) / 3,
+-          scale: 1,
+-          from,
+-          until,
+-        });
++        const torn = [
++          ...(tornSide(raft) === side ? (raft.broken ?? []) : []),
++          ...(tornSide(other) === side + 3 ? (other.broken ?? []) : []),
++        ].sort((a, b) => a.from - b.from);
++        const add = (variant: number, since: number, to: number): void => {
++          if (since >= to) return;
++          links.push({
++            kind: 'raft-link',
++            variant,
++            structure: null,
++            x,
++            y: level(x, z),
++            z,
++            heading: front + (side * Math.PI) / 3,
++            scale: 1,
++            from: since,
++            until: to,
++            replaces: since > from,
++          });
++        };
++        let whole = (raft.cell * 3 + side) % 3;
++        let day = from;
++        for (const span of torn) {
++          const [since, to] = [Math.max(day, span.from), Math.min(until, span.until)];
++          if (since >= to) continue;
++          add(whole, day, since);
++          add(TORN_LINK, since, to);
++          day = to;
++          whole = MENDED_LINK;
++        }
++        add(whole, day, until);
+       }
+     }
+   return links;
+diff --git a/src/view/deck-life.ts b/src/view/deck-life.ts
+index 024bb8c..fdf6f2c 100644
+--- a/src/view/deck-life.ts
++++ b/src/view/deck-life.ts
+@@ -9,16 +9,18 @@ import { neighbors } from '../core/colony/honeycomb.ts';
+ import type { Structure } from '../core/colony/types.ts';
+ import { RandomStream } from '../core/random.ts';
+ import { isOnAvenue, windAtSea, type RaftLife } from './afloat.ts';
+-import { wayHome } from './deck-ways.ts';
+-import { RAFT_HALF } from './honeycomb.ts';
++import { RAFT_HALF, wayHome } from './honeycomb.ts';
++import { objectModel } from './objects/catalog.ts';
+ import { RACK_VARIANTS, SKIFF_VARIANTS } from './objects/deck-things.ts';
+-import { DECK_HEIGHT } from './objects/rafts.ts';
++import { DECK_HEIGHT, RAFT_CORNER } from './objects/rafts.ts';
+ import type { Placement } from './settlement.ts';
+ 
+ /** From the middle of a raft to a skiff at its side, and from the gate along that side, in meters. */
+ const SKIFF_AT = { out: RAFT_HALF + 0.95, along: 4.9 };
+ /** From the middle to the rack in a corner of the deck, in meters. */
+ const RACK_OUT = 23.2;
++/** So far aside, that nobody has to climb over sacks to open the hatch in that corner, in meters. */
++const RACK_ASIDE = 1.85;
+ /** Where a lamp stands beside the gate, in meters: out from the middle, and along the side. */
+ const LAMP_AT = { out: RAFT_HALF - 0.75, along: -1.4 };
+ /** Days after which people have made room for more than what they need at once. */
+@@ -26,13 +28,107 @@ const SETTLED_DAYS = 200;
+ /** The lane that the visitor looks along lies on this side of the first neighbor. */
+ const LANE = { cell: 1, side: 2 };
+ 
++/** Versions of `raft-edge`: what people keep at the edge of a raft. */
++const EDGE = { fenders: 0, ladder: 1, bollards: 2, lifeline: 3 } as const;
++type EdgeKind = keyof typeof EDGE;
++/** Only rafts in the first cells get them, except for bollards. */
++const EDGED_CELLS = 7;
++/** Middles between two posts of the rail, from the gate along the side, in meters. See `railPosts`. */
++const BAY = { fourth: 8.405, last: 12.665 };
++/** From the middle of a raft to the lamp at a corner, in meters. The post of the rail stands behind it. */
++const CORNER_OUT = RAFT_CORNER - 1.3;
++
++/** The first day on which another raft comes to lie at that side. */
++const arrivalBeside = (raft: RaftLife, side: number, rafts: readonly RaftLife[]): number =>
++  Math.min(
++    ...rafts
++      .filter(({ cell, until }) => cell === neighbors(raft.cell)[side] && until > raft.from)
++      .map(({ from }) => from),
++    Infinity,
++  );
++
++/** A row of breakwaters before the raft that the waves reach first. */
++export interface Barrier {
++  /** The free cell in which it lies. */
++  cell: number;
++  /** The raft behind it, and the side of that raft. */
++  raft: number;
++  side: number;
++  x: number;
++  z: number;
++  /** Direction that it faces, toward the open sea. */
++  heading: number;
++  from: number;
++  until: number;
++}
++/** Water between a raft and the middle of its breakwater, and length of a row, in meters. */
++const BARRIER = { off: 7, long: 34, gap: 0.5 };
++
++/** Where breakwaters lie over the years. When a raft comes to lie farther out, people haul them there. */
++export function barriersOf(rafts: readonly RaftLife[], front: number): Barrier[] {
++  const wind = windAtSea(front);
++  const against = ({ x, z }: RaftLife): number => -(x * Math.sin(wind) + z * Math.cos(wind));
++  const facing = (side: number): number => -Math.cos(front + (side * Math.PI) / 3 - wind);
++  const side = [0, 1, 2, 3, 4, 5].sort((a, b) => facing(b) - facing(a))[0]!;
++  const heading = front + (side * Math.PI) / 3;
++  return rafts.flatMap((raft): Barrier[] => {
++    const farther = rafts.filter((other) => against(other) > against(raft) + 1);
++    if (farther.some(({ from, until }) => from <= raft.from && until > raft.from)) return [];
++    const from = raft.from + SETTLED_DAYS;
++    const next = farther.filter((other) => other.from > raft.from).map((other) => other.from);
++    const until = Math.min(raft.until, arrivalBeside(raft, side, rafts), ...next);
++    if (from >= until) return [];
++    const out = RAFT_HALF + BARRIER.off;
++    return [
++      {
++        cell: neighbors(raft.cell)[side]!,
++        raft: raft.id,
++        side,
++        x: raft.x + out * Math.sin(heading),
++        z: raft.z + out * Math.cos(heading),
++        heading,
++        from,
++        until,
++      },
++    ];
++  });
++}
++
++/** The lengths of which each breakwater consists, side by side. */
++function rowsOf(
++  barriers: readonly Barrier[],
++  level: (x: number, z: number) => number,
++): Placement[] {
++  if (barriers.length === 0) return [];
++  const step = objectModel('breakwater').width + BARRIER.gap;
++  const count = Math.max(1, Math.floor((BARRIER.long + BARRIER.gap) / step));
++  return barriers.flatMap(({ raft, x, z, heading, from, until }) =>
++    Array.from({ length: count }, (_, i): Placement => {
++      const along = (i - (count - 1) / 2) * step;
++      return {
++        kind: 'breakwater',
++        variant: i,
++        structure: raft,
++        x: x + along * Math.cos(heading),
++        y: level(x, z),
++        z: z - along * Math.sin(heading),
++        heading,
++        scale: 1,
++        from,
++        until,
++      };
++    }),
++  );
++}
++
+ export function keptOnDecks(
+   structures: readonly Structure[],
+   rafts: readonly RaftLife[],
+   front: number,
+   level: (x: number, z: number) => number,
+ ): Placement[] {
+-  const things: Placement[] = [];
++  const barriers = barriersOf(rafts, front);
++  const things = rowsOf(barriers, level);
+   const wind = windAtSea(front);
+   const home = wayHome(rafts.map(({ cell }) => cell));
+   for (const raft of rafts) {
+@@ -72,13 +168,7 @@ export function keptOnDecks(
+ 
+     // The side that lies most in the lee, as long as no other raft comes to lie there.
+     const lee = (side: number): number => Math.cos(front + (side * Math.PI) / 3 - wind);
+-    const arrives = (side: number): number =>
+-      Math.min(
+-        ...rafts
+-          .filter(({ cell, until }) => cell === neighbors(raft.cell)[side] && until > raft.from)
+-          .map(({ from }) => from),
+-        Infinity,
+-      );
++    const arrives = (side: number): number => arrivalBeside(raft, side, rafts);
+     const from = raft.from + (raft.from > 0 ? SETTLED_DAYS : 0);
+     const best = [0, 1, 2, 3, 4, 5].sort((a, b) => lee(b) - lee(a))[0]!;
+     const along = luck.chance(0.5) ? SKIFF_AT.along : -SKIFF_AT.along;
+@@ -106,6 +196,58 @@ export function keptOnDecks(
+         raft.until,
+       );
+ 
++    /** A thing at the edge. It lies on the deck, or hangs down from it. */
++    const atEdge = (
++      kind: EdgeKind,
++      side: number,
++      place: number,
++      span: { from: number; until: number },
++    ): void =>
++      beside(
++        'raft-edge',
++        EDGE[kind],
++        side,
++        { out: RAFT_HALF, along: place },
++        DECK_HEIGHT,
++        0,
++        span.from,
++        span.until,
++      );
++    const { until } = raft;
++    if (raft.cell < EDGED_CELLS) {
++      atEdge('fenders', (raft.cell + 2) % 6, BAY.last, { from, until });
++      atEdge('lifeline', (raft.cell + 1) % 6, BAY.fourth, { from, until });
++      // A ladder needs open water before it.
++      atEdge('ladder', best, 0, {
++        from,
++        until: Math.min(until, arrives(best) - SETTLED_DAYS),
++      });
++    }
++
++    // The lines that hold a breakwater are made fast on the raft behind it.
++    for (const { raft: behind, side, from: since, until } of barriers)
++      if (behind === raft.id)
++        for (const place of [-BAY.fourth, BAY.fourth])
++          atEdge('bollards', side, place, { from: since, until });
++
++    // At a corner between two free sides, a lamp shows boats where the town ends.
++    const lasts = (corner: number): number =>
++      Math.min(raft.until, arrives(corner), arrives((corner + 1) % 6)) - SETTLED_DAYS;
++    const outward = (corner: number): number =>
++      Math.cos(front + ((corner + 0.5) * Math.PI) / 3 - Math.atan2(raft.x, raft.z));
++    const corner = [0, 1, 2, 3, 4, 5].sort((a, b) => outward(b) - outward(a))[0]!;
++    if (raft.cell !== 0)
++      beside(
++        'deck-lamp',
++        1,
++        corner + 0.5,
++        { out: CORNER_OUT, along: 0 },
++        DECK_HEIGHT,
++        0,
++        from,
++        lasts(corner),
++      );
++
+     const eaten = structures
+       .filter(({ kind, raft: on }) => on === raft.id && (kind === 'greenhouse' || kind === 'house'))
+       .map(({ builtDay }) => builtDay);
+@@ -117,9 +259,9 @@ export function keptOnDecks(
+       kind: 'weed-rack',
+       variant: luck.integer(0, RACK_VARIANTS - 1),
+       structure: raft.id,
+-      x: raft.x + RACK_OUT * Math.sin(heading),
++      x: raft.x + RACK_OUT * Math.sin(heading) + RACK_ASIDE * Math.cos(heading),
+       y: still + DECK_HEIGHT,
+-      z: raft.z + RACK_OUT * Math.cos(heading),
++      z: raft.z + RACK_OUT * Math.cos(heading) - RACK_ASIDE * Math.sin(heading),
+       heading,
+       scale: 1,
+       from: Math.max(from, Math.min(...eaten)),
+diff --git a/src/view/deck-ways.ts b/src/view/deck-ways.ts
+index 55a2ae6..39324b9 100644
+--- a/src/view/deck-ways.ts
++++ b/src/view/deck-ways.ts
+@@ -10,7 +10,7 @@ import { neighbors, placeOf } from '../core/colony/honeycomb.ts';
+ import type { Structure } from '../core/colony/types.ts';
+ import { isOnAvenue, VIEW_TURN, type RaftLife } from './afloat.ts';
+ import { doorstepOf } from './doors.ts';
+-import { GAP, PITCH, placeOfCell, RAFT_HALF } from './honeycomb.ts';
++import { GAP, PITCH, placeOfCell, RAFT_HALF, wayHome } from './honeycomb.ts';
+ import { DECK_HEIGHT } from './objects/rafts.ts';
+ import type { WornPath } from './paths.ts';
+ import { nearestCell } from './riding.ts';
+@@ -50,23 +50,6 @@ function across(from: number, to: number, cell: number): Flat[] {
+   return end === begins ? [...come, ...go.slice(1)] : [...come, MIDDLE, ...go];
+ }
+ 
+-/** For each cell, the side through which people leave it for the first raft, by the shortest way. */
+-export function wayHome(all: Iterable<number>): Map<number, number> {
+-  const outBy = new Map<number, number>([[0, 0]]);
+-  const cells = new Set(all);
+-  for (let edge = [0]; edge.length > 0;) {
+-    const next: number[] = [];
+-    for (const cell of edge)
+-      neighbors(cell).forEach((other, side) => {
+-        if (!cells.has(other) || outBy.has(other)) return;
+-        outBy.set(other, (side + 3) % 6);
+-        next.push(other);
+-      });
+-    edge = next;
+-  }
+-  return outBy;
+-}
+-
+ /** Ways from every door of a town at sea, as `planPaths` draws them on land. */
+ export function planDeckWays(
+   placements: readonly Placement[],
+diff --git a/src/view/flotilla.ts b/src/view/flotilla.ts
+index bfac60b..81a0981 100644
+--- a/src/view/flotilla.ts
++++ b/src/view/flotilla.ts
+@@ -5,6 +5,7 @@ import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
+ import { smoothstep } from '../core/math.ts';
+ import { isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
+ import { Moorings, type Berth } from './berth.ts';
++import { type Barrier, barriersOf } from './deck-life.ts';
+ import { DECK_HEIGHT } from './objects/rafts.ts';
+ import {
+   indexOf,
+@@ -36,6 +37,7 @@ export class Flotilla {
+   berth: Berth | null = null;
+   private readonly fleet: Fleet;
+   private readonly moorings: Moorings;
++  private readonly barriers: readonly Barrier[];
+   private readonly wind: number;
+   private readonly radius: number;
+   private rafts: Rider[] = [];
+@@ -47,6 +49,7 @@ export class Flotilla {
+   constructor(fleet: Fleet, { lay, surface, frame }: WorldData) {
+     this.fleet = fleet;
+     this.moorings = new Moorings(fleet.rafts, fleet.front);
++    this.barriers = barriersOf(fleet.rafts, fleet.front);
+     this.wind = surface.wind;
+     this.radius = frame.distance;
+     this.shelter = new Shelter(lay!);
+@@ -72,7 +75,15 @@ export class Flotilla {
+       }
+     }
+     this.berth = this.moorings.on(day);
+-    this.riders = this.berth ? [this.shipIn(this.berth, afloat), ...this.rafts] : this.rafts;
++    this.riders = [...this.barriersOn(day), ...this.rafts];
++    if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
++  }
++
++  /** A breakwater lies in a free cell before all rafts, and is too narrow to even out a wave. */
++  private barriersOn(day: number): Rider[] {
++    return this.barriers
++      .filter(({ from, until }) => from <= day + 60 && day < until)
++      .map(({ cell, x, z }) => ({ cell, x, z, rows: 0, half: 8, until: Infinity, free: [0, 0] }));
+   }
+ 
+   /** The ship rides like a raft of its own, in the free cell where it lies. */
+diff --git a/src/view/honeycomb.ts b/src/view/honeycomb.ts
+index 6b5221b..c49fa79 100644
+--- a/src/view/honeycomb.ts
++++ b/src/view/honeycomb.ts
+@@ -1,5 +1,7 @@
+ /** How large the honeycomb of a town at sea is. `core/colony/honeycomb.ts` numbers its cells. */
+ 
++import { neighbors } from '../core/colony/honeycomb.ts';
++
+ /** From the middle of one raft to the middle of the next, in meters. */
+ export const PITCH = 52;
+ /** From the middle of a raft to the middle of each of its six sides, in meters. */
+@@ -18,3 +20,20 @@ export function placeOfCell([q, r]: Steps, front: number): { x: number; z: numbe
+     z: PITCH * (q * Math.cos(a) + r * Math.cos(b)),
+   };
+ }
++
++/** For each cell, the side through which people leave it for the first raft, by the shortest way. */
++export function wayHome(all: Iterable<number>): Map<number, number> {
++  const outBy = new Map<number, number>([[0, 0]]);
++  const cells = new Set(all);
++  for (let edge = [0]; edge.length > 0;) {
++    const next: number[] = [];
++    for (const cell of edge)
++      neighbors(cell).forEach((other, side) => {
++        if (!cells.has(other) || outBy.has(other)) return;
++        outBy.set(other, (side + 3) % 6);
++        next.push(other);
++      });
++    edge = next;
++  }
++  return outBy;
++}
+diff --git a/src/view/objects/catalog.ts b/src/view/objects/catalog.ts
+index 5e4d68a..9b9dfd7 100644
+--- a/src/view/objects/catalog.ts
++++ b/src/view/objects/catalog.ts
+@@ -2,9 +2,9 @@
+ 
+ import type { StructureKind } from '../../core/colony/types.ts';
+ import { spoilHeap } from '../lookout.ts';
+-import { deckLamp, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
++import { breakwater, deckLamp, RACK_VARIANTS, raftEdge, skiff, SKIFF_VARIANTS, weedRack } from './deck-things.ts';
+ import { HOUSES } from './homes.ts';
+-import { designedModel } from './library.ts';
++import { designedModel, versionsOf } from './library.ts';
+ import type { ObjectModel } from './model.ts';
+ import { RACK_STEPS } from './racks.ts';
+ import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
+@@ -38,6 +38,8 @@ export type SceneryKind =
+   | 'skiff'
+   | 'weed-rack'
+   | 'deck-lamp'
++  | 'raft-edge'
++  | 'breakwater'
+   | 'ship-hull'
+   | 'name-plate';
+ export type ObjectKind = StructureKind | SceneryKind;
+@@ -63,6 +65,11 @@ const designed = (...ids: string[]): CatalogEntry => ({
+     return model;
+   },
+ });
++/** A design once it is made, called `name` and a number, and until then a plain version. */
++const designedOr = (name: string, plainly: CatalogEntry): CatalogEntry => {
++  const ids = versionsOf(name);
++  return ids.length > 0 ? designed(...ids) : plainly;
++};
+ const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
+ 
+ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
+@@ -108,11 +115,14 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
+   stone: plain(standIns.stone, standIns.STONE_VARIANTS),
+   // What a town at sea stands on.
+   raft: { variants: RAFT_VARIANTS, create: raft },
+-  'raft-link': { variants: 3, create: raftLink },
+-  'raft-stand': { variants: 1, create: raftStand },
+-  skiff: { variants: SKIFF_VARIANTS, create: skiff },
+-  'weed-rack': { variants: RACK_VARIANTS, create: weedRack },
+-  'deck-lamp': { variants: 1, create: deckLamp },
++  'raft-link': designedOr('raft-link', { variants: 3, create: raftLink }),
++  'raft-stand': designedOr('raft-stand', { variants: 1, create: raftStand }),
++  skiff: designedOr('skiff', { variants: SKIFF_VARIANTS, create: skiff }),
++  'weed-rack': designedOr('weed-rack', { variants: RACK_VARIANTS, create: weedRack }),
++  // The first one at a bridge, and the second one at an outer corner of the town.
++  'deck-lamp': designedOr('lantern-mast', { variants: 1, create: deckLamp }),
++  'raft-edge': designedOr('raft-edge', { variants: 4, create: raftEdge }),
++  breakwater: designedOr('breakwater', { variants: 1, create: breakwater }),
+   'ship-hull': { variants: HULL_SLICES + 1, create: shipHull },
+   'name-plate': { variants: PLATE_VARIANTS, create: namePlate },
+   // On soil, on ice, and on a deck.
+diff --git a/src/view/objects/deck-things.ts b/src/view/objects/deck-things.ts
+index 0a7cf69..cb14edc 100644
+--- a/src/view/objects/deck-things.ts
++++ b/src/view/objects/deck-things.ts
+@@ -293,6 +293,37 @@ export function deckLamp(): ObjectModel {
+   return { ...plain, levels };
+ }
+ 
++/** A plain fender at the edge of a deck, until the things that people keep there are designed. */
++export function raftEdge(): ObjectModel {
++  const build = (fine: boolean): ObjectMesh => {
++    const shape = new Shape();
++    shape.use({ color: toned(ROPE, 0.5), gloss: 0.05 });
++    shape.bar([0, -1.6, 0.3], [0, -0.6, 0.3], 0.27, fine ? 14 : 6);
++    shape.use({ color: ROPE, gloss: 0.02 });
++    shape.cord([[0, -0.6, 0.3], [0, 0.11, 0.02]], 0.016, fine ? 6 : 3);
++    return shape.build();
++  };
++  return withLevels(build, { width: 0.6, depth: 1.2, height: 0.1 });
++}
++
++/**
++ * One length of a floating bar that breaks the waves before they reach a raft: two pipes that hold a
++ * row of slats. Its origin is the still water below its middle, and +z faces the open sea.
++ */
++export function breakwater(): ObjectModel {
++  const long = 8;
++  const build = (fine: boolean): ObjectMesh => {
++    const shape = new Shape();
++    shape.use({ color: toned(PALE, 0.6), gloss: 0.25 });
++    for (const z of [-1, 1])
++      shape.bar([-long / 2 + 0.1, 0.05, z], [long / 2 - 0.1, 0.05, z], 0.4, fine ? 16 : 6);
++    shape.use({ color: BOARD, gloss: 0.08 });
++    for (let x = -3.6; x < 3.7; x += 0.6) shape.box([x, 0.35, 0], [0.3, 0.09, 2.5], fine ? 0.02 : 0);
++    return shape.build();
++  };
++  return withLevels(build, { width: long, depth: 2.8, height: 0.5 });
++}
++
+ function withLevels(
+   build: (fine: boolean) => ObjectMesh,
+   size: { width: number; depth: number; height: number },
+diff --git a/src/view/objects/library.ts b/src/view/objects/library.ts
+index befa630..8045252 100644
+--- a/src/view/objects/library.ts
++++ b/src/view/objects/library.ts
+@@ -119,6 +119,15 @@ function jointsOf(entry: JointsEntry): ModelJoints {
+   return joints;
+ }
+ 
++/**
++ * The versions of a design that are made, called by its name and a number from 0. There are none
++ * as long as nobody has written its recipe.
++ */
++export function versionsOf(name: string): string[] {
++  const ids = Object.keys(manifest).filter((id) => id.replace(/-\d+$/, '') === name);
++  return ids.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
++}
++
+ export function designedModel(id: string): ObjectModel {
+   const entry: ObjectEntry | undefined = manifest[id];
+   if (!entry) throw new Error(`No object is called "${id}".`);
+diff --git a/src/view/objects/rafts.ts b/src/view/objects/rafts.ts
+index 39b8582..7826865 100644
+--- a/src/view/objects/rafts.ts
++++ b/src/view/objects/rafts.ts
+@@ -33,7 +33,6 @@ const UNDERSIDE = 1.72;
+ const PALE: Rgb = [0.5, 0.5, 0.485];
+ const DULL: Rgb = [0.27, 0.275, 0.275];
+ const DARK: Rgb = [0.055, 0.057, 0.06];
+-const RUBBER: Rgb = [0.028, 0.028, 0.03];
+ const ROPE: Rgb = [0.47, 0.4, 0.27];
+ const STEEL: Rgb = [0.2, 0.17, 0.145];
+ 
+@@ -282,68 +281,6 @@ function buildEdge(shape: Shape, side: number, variant: number, detail: Detail):
+       );
+     }
+   }
+-  if (!fine) return;
+-
+-  // Fenders hang from two ropes each.
+-  for (const along of [-10.2, 10.2]) {
+-    const at = along + random.between(-0.5, 0.5);
+-    const y = 0.95 + random.between(-0.12, 0.12);
+-    shape.use({ color: RUBBER, gloss: 0.12 });
+-    const place = onSide(side, at, 0, RAFT_HALF + 0.3);
+-    shape.lathe(
+-      [
+-        [0.02, -0.62],
+-        [0.16, -0.6],
+-        [0.27, -0.46],
+-        [0.29, 0],
+-        [0.27, 0.46],
+-        [0.16, 0.6],
+-        [0.02, 0.62],
+-      ],
+-      12,
+-      [place[0], y, place[2]],
+-    );
+-    shape.use({ color: ROPE, gloss: 0.02 });
+-    shape.cord(
+-      hanging(
+-        onSide(side, at, y + 0.58, RAFT_HALF + 0.3),
+-        onSide(side, at, DECK_HEIGHT + 0.13, RAFT_HALF - 0.1),
+-        -0.05,
+-        4,
+-      ),
+-      0.018,
+-    );
+-  }
+-  // A pair of short posts takes the ropes of the neighbor.
+-  for (const along of [-6.4, 6.4]) {
+-    shape.use({ color: STEEL, gloss: 0.32 });
+-    boxAt(shape, side, [along, DECK_HEIGHT, RAFT_HALF - 0.95], [0.86, 0.05, 0.3], 0.01);
+-    for (const beside of [-0.25, 0.25]) {
+-      const [x, z] = bySide(side, along + beside, RAFT_HALF - 0.95);
+-      shape.lathe(
+-        [
+-          [0.075, 0.04],
+-          [0.07, 0.3],
+-          [0.11, 0.33],
+-          [0.11, 0.37],
+-          [0.02, 0.39],
+-        ],
+-        12,
+-        [x, DECK_HEIGHT, z],
+-      );
+-      shape.use({ color: ROPE, gloss: 0.02 });
+-      for (let turn = 0; turn < 3; turn += 1)
+-        shape.cord(circle([x, DECK_HEIGHT + 0.1 + turn * 0.045, z], 0.1, 12), 0.022);
+-      shape.use({ color: STEEL, gloss: 0.32 });
+-    }
+-  }
+-}
+-
+-function circle([x, y, z]: Point, radius: number, parts: number): Point[] {
+-  return Array.from({ length: parts + 1 }, (_, i) => {
+-    const angle = (i / parts) * Math.PI * 2;
+-    return [x + Math.sin(angle) * radius, y, z + Math.cos(angle) * radius];
+-  });
+ }
+ 
+ /** A place on the deck beside one side: meters along that side, and out from the middle. */
+diff --git a/src/view/riding.ts b/src/view/riding.ts
+index cdf6d57..da3de96 100644
+--- a/src/view/riding.ts
++++ b/src/view/riding.ts
+@@ -50,13 +50,14 @@ export function planeOf(
+   z: number,
+   seconds: number,
+   rows: number,
++  half = RAFT_HALF,
+ ): Plane {
+   const plane: Plane = { height: 0, slopeX: 0, slopeZ: 0 };
+   for (const wave of swell) {
+     const number = Math.hypot(wave.x, wave.z);
+     const amplitude = wave.amplitude * through(number) ** rows;
+     if (amplitude < 1e-5) continue;
+-    const across = number * RAFT_HALF;
++    const across = number * half;
+     const [sine, cosine] = [Math.sin(across), Math.cos(across)];
+     const angle = wave.x * x + wave.z * z + phaseAt(wave, seconds);
+     plane.height += ((amplitude * sine) / across) * Math.cos(angle);
+@@ -81,6 +82,8 @@ export interface Rider {
+   z: number;
+   /** Rows of rafts that broke the waves before they came here. */
+   rows: number;
++  /** For something smaller than a raft: half its length across the waves, in meters. */
++  half?: number;
+   /** Day on which it goes down, or infinity, and the way to its free side. */
+   until: number;
+   free: readonly [x: number, z: number];
+@@ -183,9 +186,9 @@ export function ride(
+   sea: { state: Pick<SeaState, 'swell'>; seconds: number } | null,
+ ): void {
+   planes.fill(0);
+-  for (const { cell, x, z, rows, until, free } of riders) {
++  for (const { cell, x, z, rows, half, until, free } of riders) {
+     const plane = sea
+-      ? planeOf(sea.state, x, z, sea.seconds, rows)
++      ? planeOf(sea.state, x, z, sea.seconds, rows, half)
+       : { height: 0, slopeX: 0, slopeZ: 0 };
+     const { depth, lean } = sunkAt(until, day);
+     const slopeX = plane.slopeX - x / radius - free[0] * Math.tan(lean);
+@@ -194,7 +197,9 @@ export function ride(
+     const steps = placeOf(cell);
+     const middle = placeOfCell(steps, front);
+     const height = plane.height - depth + slopeX * (middle.x - x) + slopeZ * (middle.z - z);
+-    planes.set([height, slopeX, slopeZ, 1 + USUAL_SHARE ** rows], indexOf(steps) * 4);
++    // Spray flies over what is no raft, so its place counts as open water.
++    const reached = (1 + USUAL_SHARE ** rows) * (half === undefined ? 1 : -1);
++    planes.set([height, slopeX, slopeZ, reached], indexOf(steps) * 4);
+   }
+ }
+ 
+diff --git a/src/view/settlement.ts b/src/view/settlement.ts
+index 1e02c65..e0f7893 100644
+--- a/src/view/settlement.ts
++++ b/src/view/settlement.ts
+@@ -41,6 +41,8 @@ export interface Placement {
+   motion?: Movement;
+   /** Day on which a new structure takes the place of this fallen one. */
+   until?: number;
++  /** It takes the place of another thing, so it stands there from its first day instead of growing. */
++  replaces?: boolean;
+   /** Day on which scenery appears. Without one, it has always been there. */
+   from?: number;
+   /** Row of the house whose lamps light it, for people indoors. */
+diff --git a/src/view/shaders/air.ts b/src/view/shaders/air.ts
+index c237c77..8520090 100644
+--- a/src/view/shaders/air.ts
++++ b/src/view/shaders/air.ts
+@@ -172,6 +172,7 @@ float veilAt(vec3 onSphere) {
+ 
+ /** The lay of the land around the settlement, for things that have to follow it. */
+ export const LAY = /* glsl */ `
++#define LAID
+ uniform highp sampler2D uLay; // height of the ground; for coastAt: height above the sea, when waves arrive, how much of them
+ uniform float uLayHalf; // half the width that it covers, or 0
+ float layAt(vec2 at, float otherwise) {
+diff --git a/src/view/shaders/object.ts b/src/view/shaders/object.ts
+index 3872cf6..8fac18d 100644
+--- a/src/view/shaders/object.ts
++++ b/src/view/shaders/object.ts
+@@ -458,7 +458,7 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
+  * A raft stays in the water that it lies in. So its pipes are dark and wet up to where waves reach,
+  * and above that, what they leave dries to a white crust and runs down in streaks.
+  */
+-void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout float gloss) {
++void saltedAt(float stands, float level, float exposed, float grown, inout vec3 color, inout float gloss) {
+   float reaches = 0.32 + 0.5 * exposed * uTrain.y;
+   if (stands > reaches * 1.6 + 2.0) return;
+   float splashed = texture(uNoise, vPosition / 2.3).g - 0.5;
+@@ -466,6 +466,8 @@ void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout
+   float line = stands / reaches + 0.6 * splashed;
+   float wet = smoothstep(1.2, 0.8, line);
+   float crust = smoothstep(0.85, 1.25, line) * smoothstep(1.7 + 0.9 / reaches, 1.1, line) * smoothstep(0.35, 0.7, streaks);
++  // Rain and feet take it off what lies level above the waves.
++  crust *= 1.0 - 0.8 * smoothstep(0.5, 0.9, level) * smoothstep(1.4, 2.0, stands);
+   color = mix(color, vec3(0.6, 0.6, 0.58), 0.62 * crust);
+   // Weed needs years, and it holds on where the water comes and goes.
+   float growth = grown * smoothstep(0.55 + 0.4 * exposed, 0.05, stands - 0.5 * splashed) * smoothstep(0.25, 0.5, streaks + 0.3 * grown);
+@@ -651,7 +653,7 @@ vec3 shaded() {
+     // A raft at rest is level, while the sea bends away with the planet.
+     vec2 middle = cellAt(vPlace[3].xz).zw;
+     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
+-    saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
++    saltedAt(vPosition.y - still, n.y, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
+   }
+   else if (uSpray.w > 0.0) {
+     float stands = length(vPosition - uCenter) - uSpray.w;
+@@ -932,7 +934,7 @@ precision highp float;
+ uniform vec4 uPoolArea;
+ in vec2 corner;
+ in vec4 spot; // x, z, heading, reach
+-in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon
++in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, and -2 minus the height of a lamp that shines to all sides
+ out vec2 vAt;
+ flat out vec4 vLight;
+ flat out float vReach;
+@@ -956,10 +958,11 @@ flat in float vReach;
+ layout(location = 0) out vec4 outColor;
+ void main() {
+   if (vLight.a < -1.5) {
+-    // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
++    // A lamp above the ground lights it in proportion to 1 / (1 + d^2 / h^2)^1.5.
++    float high = -2.0 - vLight.a;
+     float all = dot(vAt, vAt);
+     float rim = 1.0 - smoothstep(0.6, 1.0, sqrt(all) / vReach);
+-    outColor = vec4(vLight.rgb * rim / pow(1.0 + all / 500.0, 1.5), 0.0);
++    outColor = vec4(vLight.rgb * rim / pow(1.0 + all / (high * high), 1.5), 0.0);
+     return;
+   }
+   if (vLight.a < 0.0) {
+diff --git a/src/view/shaders/riding.ts b/src/view/shaders/riding.ts
+index 10bfcc2..67777a9 100644
+--- a/src/view/shaders/riding.ts
++++ b/src/view/shaders/riding.ts
+@@ -2,6 +2,14 @@
+ 
+ import { GAP, PITCH, RAFT_HALF } from '../honeycomb.ts';
+ import { RIDE_CELLS, RIDE_RINGS, RIDE_SIDE } from '../riding.ts';
++import { SWELL_WAVES } from '../sea.ts';
++
++/** Things that stand no farther than this from the middle of a raft ride with it, in meters. */
++const ABOARD = RAFT_HALF + 0.05;
++/** Up to here lie boats that are tied to it, in meters. */
++const MOORED = RAFT_HALF + 1.5;
++/** Heights between which the lines of a boat go over from the water to the raft, in meters. */
++const LINES = { low: 0.9, high: 2.25 };
+ 
+ /** The honeycomb: which cell a place lies in, and which of its sides is near. */
+ export const CELLS = /* glsl */ `
+@@ -41,22 +49,46 @@ vec4 sideOf(vec2 way) {
+  */
+ export const RIDING = /* glsl */ `
+ ${CELLS}
+-uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it
++uniform vec4 uRide[${RIDE_CELLS}]; // for each cell: lift in meters, rise per meter along x and z, 1 where a raft is and up to 1 more for the waves that reach it, and less than 0 where something else floats
+ vec4 planeAt(vec2 steps) {
+   vec2 inside = clamp(steps, ${(-RIDE_RINGS).toFixed(1)}, ${RIDE_RINGS.toFixed(1)}) + ${RIDE_RINGS.toFixed(1)};
+   return uRide[int(inside.x * ${RIDE_SIDE.toFixed(1)} + inside.y + 0.5)];
+ }
+ /** How much of the waves of the open sea arrives at the raft that carries a place, from 0 to 1. */
+-float exposureAt(vec2 at) { return max(planeAt(cellAt(at).xy).w - 1.0, 0.0); }
++float exposureAt(vec2 at) { return max(abs(planeAt(cellAt(at).xy).w) - 1.0, 0.0); }
+ vec3 onPlane(vec4 plane, vec2 middle, vec3 p) {
+   return p + vec3(-plane.y * p.y, plane.x + dot(plane.yz, p.xz - middle), -plane.z * p.y);
+ }
++uniform vec4 uWave[${SWELL_WAVES}]; // as in \`SWELL\`
++#ifndef LAID
++uniform highp sampler2D uLay; // as in \`LAY\`
++uniform float uLayHalf;
++#endif
++/**
++ * Something small on the long waves: it lies on the water where it is, as \`seaLift\` draws that. \`uLay\`
++ * says how much of the waves the town lets through.
++ */
++vec3 onWater(vec2 origin, vec3 p) {
++  float free = uLayHalf > 0.0 ? textureLod(uLay, origin / uLayHalf * 0.5 + 0.5, 0.0).a : 0.0;
++  vec4 plane = vec4(0.0);
++  for (int i = 0; i < ${SWELL_WAVES}; i++) {
++    vec4 one = uWave[i];
++    float angle = dot(one.xy, origin) + one.w;
++    float steep = one.z * length(one.xy);
++    plane.x += free * one.z * (cos(angle) + 0.5 * steep * cos(2.0 * angle));
++    plane.yz -= free * one.z * one.xy * (sin(angle) + steep * sin(2.0 * angle));
++  }
++  return onPlane(plane, origin, p);
++}
+ vec3 ridden(vec2 origin, vec3 p) {
+   if (uAfloat.z < 0.5) return p;
+   vec4 cell = cellAt(origin);
+   vec3 moved = onPlane(planeAt(cell.xy), cell.zw, p);
+   vec4 side = sideOf(origin - cell.zw);
+-  if (dot(origin - cell.zw, side.xy) < ${(RAFT_HALF - 0.05).toFixed(2)}) return moved;
++  if (dot(origin - cell.zw, side.xy) < ${ABOARD.toFixed(2)}) return moved;
++  // The lines of a boat stretch between the water and the raft.
++  if (dot(origin - cell.zw, side.xy) < ${MOORED.toFixed(2)})
++    return mix(onWater(origin, p), moved, smoothstep(${LINES.low.toFixed(2)}, ${LINES.high.toFixed(2)}, p.y));
+   float share = clamp((dot(p.xz - cell.zw, side.xy) - ${RAFT_HALF.toFixed(1)}) / ${GAP.toFixed(1)}, 0.0, 1.0);
+   return mix(moved, onPlane(planeAt(cell.xy + side.zw), cell.zw + side.xy * ${PITCH.toFixed(1)}, p), share);
+ }
+@@ -67,7 +99,7 @@ vec3 seenFrom(vec2 origin, vec3 eye) {
+   vec4 plane = planeAt(cell.xy);
+   vec2 middle = cell.zw;
+   vec4 side = sideOf(origin - middle);
+-  if (dot(origin - middle, side.xy) > ${(RAFT_HALF - 0.05).toFixed(2)}) {
++  if (dot(origin - middle, side.xy) > ${ABOARD.toFixed(2)}) {
+     // Seen from halfway between two rafts, the plane is that between theirs.
+     vec4 other = planeAt(cell.xy + side.zw);
+     vec2 beyond = middle + side.xy * ${PITCH.toFixed(1)};
+diff --git a/src/view/shown.ts b/src/view/shown.ts
+index 2316838..3034629 100644
+--- a/src/view/shown.ts
++++ b/src/view/shown.ts
+@@ -352,9 +352,10 @@ export class ShownColony {
+   }
+ 
+   /** At sea, nothing falls into itself: it appears, and it goes down with its raft. */
+-  private afloat({ structure, from = 0, until = Infinity }: Placement): number {
++  private afloat({ structure, from = 0, until = Infinity, replaces }: Placement): number {
+     const { day } = this;
+     if (day >= until) return 0;
++    if (replaces) return day >= from ? 1 : 0;
+     if (structure === null) return risenAt(from, day);
+     const { builtDay, sunkDay, clearedDay, raft } = this.state.structures[structure]!;
+     const carrier = this.plan.fleet!.rafts.find(({ id }) => id === (raft ?? structure));
+diff --git a/src/view/town.ts b/src/view/town.ts
+index ea506ab..32376ea 100644
+--- a/src/view/town.ts
++++ b/src/view/town.ts
+@@ -74,6 +74,8 @@ const LAMP_MAP = 1024;
+ const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
+ /** How much of that light reaches the ground below the mast. */
+ const BEACON_POOL = 0.0035;
++/** Light of a lamp on a pole, against its glow. Four meters from its foot, a fifth of it is left. */
++const LAMP_POOL = 2.2;
+ /** Number of soft lamps that light the air. The shaders count on it. */
+ const GLOWS = 6;
+ /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
+@@ -96,6 +98,8 @@ const CASTS_SHADE = {
+     kind !== 'name-plate' &&
+     kind !== 'ship-hull' &&
+     kind !== 'skiff' &&
++    kind !== 'raft-edge' &&
++    kind !== 'breakwater' &&
+     kind !== 'deck-lamp',
+ };
+ 
+@@ -828,6 +832,17 @@ export class Town {
+     let reach = 60;
+     for (const w of this.litWindows()) {
+       if (w.height > 12 || w.height < 0) continue;
++      if (this.placements[w.row]!.kind === 'deck-lamp') {
++        // It hangs free and shines down, so its pool lies all around its foot. It has one opening for
++        // each way that its glow is seen from, and shines only once.
++        if (w.heading !== this.placements[w.row]!.heading) continue;
++        const far = w.height * 4;
++        const strength = (LAMP_POOL * w.level * w.area) / w.height ** 2;
++        spots.push(w.center.x, w.center.z, 0, far);
++        lights.push(...w.color.map((c) => c * strength), -2 - w.height);
++        reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
++        continue;
++      }
+       // The real lamp behind the target window lights the ground there.
+       if (this.target && w.row === this.target.placement && w.window === this.windowOf(this.target))
+         continue;
+@@ -848,7 +863,7 @@ export class Town {
+     for (const at of lights.length > 0 ? [] : this.beacons()) {
+       const far = 95;
+       spots.push(at.x, at.z, 0, far);
+-      lights.push(...BEACON_LIGHT.map((c) => c * BEACON_POOL), -2);
++      lights.push(...BEACON_LIGHT.map((c) => c * BEACON_POOL), -24);
+       reach = Math.max(reach, Math.abs(at.x) + far, Math.abs(at.z) + far);
+     }
+     for (const [row, p] of this.placements.entries()) {
+diff --git a/src/view/view.ts b/src/view/view.ts
+index f9f1303..969609e 100644
+--- a/src/view/view.ts
++++ b/src/view/view.ts
+@@ -310,11 +310,21 @@ export class ColonyView {
+    * Where the first thing of a kind stands. Without a kind, the house that the descent ends at.
+    * With `like`, only houses count whose version has that in its name.
+    */
+-  placeOf(kind?: ObjectKind, nth = 0, like = ''): Placement | undefined {
++  placeOf(
++    kind?: ObjectKind,
++    nth = 0,
++    like = '',
++    on: { day?: number | undefined; variant?: number | undefined } = {},
++  ): Placement | undefined {
+     const { lead } = this;
+     if (kind)
+       return lead?.plan.placements
+         .filter((p) => p.kind === kind && (HOUSES[p.variant] ?? '').includes(like))
++        .filter((p) => on.variant === undefined || p.variant === on.variant)
++        .filter(
++          ({ from = 0, until = Infinity }) =>
++            on.day === undefined || (from <= on.day && on.day < until),
++        )
+         .at(nth);
+     return lead?.target ? lead.plan.placements[lead.target.placement] : undefined;
+   }
+@@ -365,7 +375,8 @@ export class ColonyView {
+           p.kind === 'wind-turbine' ||
+           p.kind === 'raft' ||
+           p.kind === 'raft-link' ||
+-          p.kind === 'raft-stand'
++          p.kind === 'raft-stand' ||
++          p.kind === 'raft-edge'
+         )
+           continue;
+         const model = objectModel(p.kind, p.variant);
+diff --git a/src/view/windows.ts b/src/view/windows.ts
+index 014aa42..8c3d25c 100644
+--- a/src/view/windows.ts
++++ b/src/view/windows.ts
+@@ -22,7 +22,6 @@ const NEVER_CLOSED: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
+   'landing-pad',
+   'gangway',
+   'stores-rack',
+-  'deck-lamp',
+ ]);
+ 
+ /**
+@@ -214,6 +213,9 @@ export function windowLights(inputs: LightInputs): Float32Array {
+       else if (MACHINES.has(placement.kind)) level = 0.65 * (0.4 + 0.6 * power.whole);
+       else if (placement.kind === 'mast') level = 1.4;
+       else if (placement.kind === 'landing-ship') level = 0.5;
++      // Its cell is carried there by hand, so nobody lets it burn by day.
++      else if (placement.kind === 'deck-lamp')
++        level = clock !== null && working ? 0 : 0.65 * (0.4 + 0.6 * power.lifeSupport);
+       else if (row === evening && !working)
+         level = 0.65 * lit.get(row)! * smoothstep(...EVENING_SHIFT, power.industry);
+       else if (lit.has(row)) level = open ? 0.65 * lit.get(row)! : 0;
+diff --git a/test/view/deck-life.test.ts b/test/view/deck-life.test.ts
+new file mode 100644
+index 0000000..c441752
+--- /dev/null
++++ b/test/view/deck-life.test.ts
+@@ -0,0 +1,86 @@
++/** Where things lie at the edges of a town at sea, and when. */
++
++import { describe, expect, it } from 'vitest';
++import { cellAt, placeOf } from '../../src/core/colony/honeycomb.ts';
++import { windAtSea, type RaftLife } from '../../src/view/afloat.ts';
++import { barriersOf, keptOnDecks } from '../../src/view/deck-life.ts';
++import { PITCH, placeOfCell, RAFT_HALF } from '../../src/view/honeycomb.ts';
++import { objectModel } from '../../src/view/objects/catalog.ts';
++import { nearestCell } from '../../src/view/riding.ts';
++
++const FRONT = 0.3;
++/** One raft each year. */
++const town = (count: number): RaftLife[] =>
++  Array.from({ length: count }, (_, cell) => ({
++    id: cell,
++    cell,
++    ...placeOfCell(placeOf(cell), FRONT),
++    from: cell * 365,
++    until: Infinity,
++  }));
++const RAFTS = town(12);
++const isThere = ({ from = 0, until = Infinity }: { from?: number; until?: number }, day: number) =>
++  from <= day && day < until;
++
++describe('a breakwater', () => {
++  const barriers = barriersOf(RAFTS, FRONT);
++
++  it('lies before the raft that the waves reach first, one at a time', () => {
++    const wind = windAtSea(FRONT);
++    const reach = ({ x, z }: { x: number; z: number }): number =>
++      x * Math.sin(wind) + z * Math.cos(wind);
++    let seen = 0;
++    for (let day = 0; day < 14 * 365; day += 50) {
++      const now = barriers.filter((one) => isThere(one, day));
++      if (now.length === 0) continue;
++      seen += 1;
++      expect(now.length).toBeLessThanOrEqual(2);
++      const rafts = RAFTS.filter((raft) => isThere(raft, day));
++      for (const one of now) expect(reach(one)).toBeLessThan(Math.min(...rafts.map(reach)));
++    }
++    expect(seen).toBeGreaterThan(50);
++  });
++
++  it('rides in a free cell, where no raft lies meanwhile', () => {
++    for (const { cell, x, z, from, until } of barriers) {
++      expect(cellAt(...nearestCell(x, z, FRONT))).toBe(cell);
++      const met = RAFTS.some(
++        (raft) => raft.cell === cell && raft.from < until && raft.until > from,
++      );
++      expect(met).toBe(false);
++    }
++  });
++});
++
++describe('things at the edge of a raft', () => {
++  const things = keptOnDecks([], RAFTS, FRONT, () => 0).filter(({ kind }) => kind === 'raft-edge');
++
++  it('stand on a raft that is there', () => {
++    expect(things.length).toBeGreaterThan(14);
++    for (const { x, z, structure, from = 0 } of things) {
++      const raft = RAFTS[structure!]!;
++      expect(Math.hypot(x - raft.x, z - raft.z)).toBeGreaterThanOrEqual(RAFT_HALF - 0.001);
++      expect(from).toBeGreaterThanOrEqual(raft.from);
++    }
++  });
++
++  it('leave open water before a ladder and before a line to an anchor', () => {
++    const open = things.filter(({ variant }) => variant === 1 || variant === 2);
++    expect(open.length).toBeGreaterThan(4);
++    for (const { heading, structure, from = 0, until = Infinity } of open) {
++      const raft = RAFTS[structure!]!;
++      const [ahead, aside] = [
++        raft.x + PITCH * Math.sin(heading),
++        raft.z + PITCH * Math.cos(heading),
++      ];
++      const other = RAFTS.find((one) => Math.hypot(one.x - ahead, one.z - aside) < 1);
++      if (other) expect(other.until > from && other.from < until).toBe(false);
++    }
++  });
++
++  it('come in every version that there is', () => {
++    const versions = new Set(things.map(({ variant }) => variant));
++    expect([...versions].toSorted()).toEqual([0, 1, 2, 3]);
++    for (const variant of versions) expect(objectModel('raft-edge', variant)).toBeDefined();
++  });
++});
+diff --git a/test/view/links.test.ts b/test/view/links.test.ts
+new file mode 100644
+index 0000000..abe814d
+--- /dev/null
++++ b/test/view/links.test.ts
+@@ -0,0 +1,65 @@
++/** Bridges between rafts: which of them breaks, when, and what stands there afterwards. */
++
++import { describe, expect, it } from 'vitest';
++import { neighbors, placeOf } from '../../src/core/colony/honeycomb.ts';
++import { linksOf, type RaftLife } from '../../src/view/afloat.ts';
++import { placeOfCell, wayHome } from '../../src/view/honeycomb.ts';
++
++const FRONT = 0.3;
++const TORN = 3;
++const SPAN = { from: 5000, until: 5020 };
++const CELLS = Array.from({ length: 12 }, (_, cell) => cell);
++
++/** Twelve rafts from the first day. The joint of one of them breaks for twenty days. */
++const linksWith = (hurt: number | null): ReturnType<typeof linksOf> =>
++  linksOf(
++    CELLS.map((cell): RaftLife => ({
++      id: cell,
++      cell,
++      ...placeOfCell(placeOf(cell), FRONT),
++      from: 0,
++      until: Infinity,
++      broken: cell === hurt ? [SPAN] : [],
++    })),
++    FRONT,
++    () => 0,
++  );
++const placeOfLink = ({ x, z }: { x: number; z: number }): string =>
++  `${x.toFixed(2)} ${z.toFixed(2)}`;
++
++describe('a bridge with a broken joint', () => {
++  it('never lies between rafts whose joints are whole', () => {
++    expect(linksWith(null).some(({ variant }) => variant === TORN)).toBe(false);
++  });
++
++  it('lies there as long as the joint is broken, and one that was mended follows it', () => {
++    const links = linksWith(5);
++    const torn = links.filter(({ variant }) => variant === TORN);
++    expect(torn).toHaveLength(1);
++    expect(torn[0]).toMatchObject(SPAN);
++    const here = links.filter((link) => placeOfLink(link) === placeOfLink(torn[0]!));
++    expect(here.map(({ from, until }) => [from, until])).toEqual([
++      [0, SPAN.from],
++      [SPAN.from, SPAN.until],
++      [SPAN.until, Infinity],
++    ]);
++    expect(here[2]!.variant).toBe(2);
++  });
++
++  it('is never one that people need on their way home', () => {
++    const home = wayHome(CELLS);
++    const needed = new Set(
++      [...home]
++        .filter(([cell]) => cell !== 0)
++        .map(([cell, side]) => {
++          const [a, b] = [cell, neighbors(cell)[side]!].map((one) =>
++            placeOfCell(placeOf(one), FRONT),
++          );
++          return placeOfLink({ x: (a!.x + b!.x) / 2, z: (a!.z + b!.z) / 2 });
++        }),
++    );
++    for (const cell of CELLS)
++      for (const link of linksWith(cell))
++        if (link.variant === TORN) expect(needed.has(placeOfLink(link))).toBe(false);
++  });
++});
+diff --git a/tools/objects/thread/recipes/breakwater.ts b/tools/objects/thread/recipes/breakwater.ts
+new file mode 100644
+index 0000000..3f01365
+--- /dev/null
++++ b/tools/objects/thread/recipes/breakwater.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/breakwater';
+diff --git a/tools/objects/thread/recipes/lantern-mast.ts b/tools/objects/thread/recipes/lantern-mast.ts
+new file mode 100644
+index 0000000..5e065e1
+--- /dev/null
++++ b/tools/objects/thread/recipes/lantern-mast.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/lantern-mast';
+diff --git a/tools/objects/thread/recipes/raft-edge.ts b/tools/objects/thread/recipes/raft-edge.ts
+new file mode 100644
+index 0000000..72c651d
+--- /dev/null
++++ b/tools/objects/thread/recipes/raft-edge.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/raft-edge';
+diff --git a/tools/objects/thread/recipes/raft-link.ts b/tools/objects/thread/recipes/raft-link.ts
+new file mode 100644
+index 0000000..5730b29
+--- /dev/null
++++ b/tools/objects/thread/recipes/raft-link.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/raft-link';
+diff --git a/tools/objects/thread/recipes/raft-stand.ts b/tools/objects/thread/recipes/raft-stand.ts
+new file mode 100644
+index 0000000..c140bfb
+--- /dev/null
++++ b/tools/objects/thread/recipes/raft-stand.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/raft-stand';
+diff --git a/tools/objects/thread/recipes/skiff.ts b/tools/objects/thread/recipes/skiff.ts
+new file mode 100644
+index 0000000..a2f0062
+--- /dev/null
++++ b/tools/objects/thread/recipes/skiff.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/skiff';
+diff --git a/tools/objects/thread/recipes/weed-rack.ts b/tools/objects/thread/recipes/weed-rack.ts
+new file mode 100644
+index 0000000..ac011bd
+--- /dev/null
++++ b/tools/objects/thread/recipes/weed-rack.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/weed-rack';

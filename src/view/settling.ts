@@ -123,6 +123,8 @@ const PASSING = new Set<ObjectKind>([
   'gangway',
   'landing-ship',
   'person',
+  // It is part of the house on the same spot, which has settled already.
+  'grown',
   'walker',
   'rover',
   'sitter',

@@ -30,7 +30,8 @@ export interface Room {
 /** What a room says about itself. Points are in the space of the house. */
 export interface RoomReport {
   lamps: Vector3[];
-  lantern: Vector3;
+  /** Where a lamp of folded paper hangs, if this room has one. */
+  paperLantern?: Vector3;
   stands: HomeDescription['stands'];
 }
 
@@ -52,11 +53,11 @@ export function planRoom(plan: ShellPlan): Room {
     new Vector3(form.window.x + x, form.floor + y, front + z);
   /** What the coils take away from the outer face, with their waves and folds. */
   const lostAt = (y: number): number =>
-    form.thickness[1] +
+    form.main.thickness[1] +
     0.012 * y * y +
     (form.isBorn ? 0.12 : form.isFrigid && form.weight === 2 ? 0.36 : 0.16);
   const isFree = (p: Vector3): boolean =>
-    insideRing(form, p.x, p.y, Math.min(p.z, front), lostAt(p.y)) < 1;
+    insideRing(form.main, p.x, p.y, Math.min(p.z, front), lostAt(p.y)) < 1;
   // As deep as planned, or as the coils leave it at the height of the upper shelf.
   let { depth } = form.room;
   while (depth > 3 && !isFree(at((right - left) / 2, Math.min(1.85, ceiling * 0.8), -depth)))
@@ -91,8 +92,9 @@ export function planRoom(plan: ShellPlan): Room {
     const p = at(middle + x * low, y, -reach + z * low);
     // Small windows have their own deep reveals, and the wall gives way to them.
     for (const { opening, width } of plan.ports) {
-      const line = plan.ring.at(opening.center);
-      const [px, , pz] = facePoint(plan.wall, opening.center, form.floor + 1.3);
+      const { ring, wall: outside } = plan.main;
+      const line = ring.at(opening.center);
+      const [px, , pz] = facePoint(outside, opening.center, form.floor + 1.3);
       const inward = (px - p.x) * line.nx + (pz - p.z) * line.nz;
       const aside = Math.abs((p.x - px) * line.nz - (p.z - pz) * line.nx) - width / 2 - 0.2;
       const near = (1 - smooth(0, 0.45, aside)) * (1 - smooth(1.9, 2.4, y)) * smooth(0.3, 0.8, y);
@@ -148,6 +150,8 @@ export function addShell(
   room: Room,
   options: {
     wall: Color;
+    /** Another color for some places on it. */
+    paint?: (angle: number, y: number) => Color;
     floor: Color;
     /** Inward swelling of the face, and a shade that goes with it. */
     relief: (angle: number, y: number) => { inward: number; shade: number };
@@ -162,6 +166,7 @@ export function addShell(
   const { niches = [] } = options;
   const center = at((form.room.right - form.room.left) / 2, 0, -room.depth / 2);
   const tones: number[] = [];
+  const paints: Color[] = [];
   const heights = options.pitch
     ? [
         ...Array.from(
@@ -184,6 +189,7 @@ export function addShell(
       const p = wall(angle, y);
       const { inward, shade: tone } = options.relief(angle, y);
       tones.push(tone);
+      paints.push(options.paint?.(angle, y) ?? options.wall);
       const to = new Vector3(center.x - p.x, 0, center.z - p.z);
       const far = to.length();
       if (far > 0.2 && p.z < front - 0.001) p.addScaledVector(to, inward / far);
@@ -194,6 +200,7 @@ export function addShell(
   const top = last.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(last.length);
   rows.push(last.map(() => top.clone()));
   tones.push(...last.map(() => 1));
+  paints.push(...last.map(() => options.paint?.(0, ceiling) ?? options.wall));
   parts.add(
     'room',
     gridSurface(rows, {
@@ -214,7 +221,7 @@ export function addShell(
         });
       },
     }),
-    (_p, _n, index) => shade(options.wall, tones[index]!),
+    (_p, _n, index) => shade(paints[index]!, tones[index]!),
   );
   const floor = [0, 0.6, 1].map((share) =>
     angles.map((angle) => {
@@ -233,7 +240,24 @@ export function addShell(
   const edges = heights.flatMap((y, r) => {
     const xs = rows[r]!.filter((p) => p.z >= front - 0.001).map((p) => p.x - at(0, 0, 0).x);
     if (xs.length < 2 && y > window.y + window.height / 2 + 0.3 - form.floor) return [];
-    return [{ y, left: Math.min(-least, ...xs) - 0.05, right: Math.max(least, ...xs) + 0.05 }];
+    // Behind the round front of a drum it may not reach through the coils. Beside the glass it has
+    // to close the room, and above it there is nothing left to close where the vault begins.
+    const isAbove = y > window.y - form.floor + window.height / 2 + 0.05;
+    const enough = isAbove ? 0.1 : window.width / 2 + 0.06;
+    const isOut = (x: number): boolean => {
+      const p = at(x, y, 0);
+      return insideRing(form.main, p.x, p.y, p.z, 0.16) >= 1;
+    };
+    const held = (x: number): number => {
+      let kept = x;
+      while (Math.abs(kept) > enough && isOut(kept)) kept -= Math.sign(kept) * 0.04;
+      return kept;
+    };
+    const [left, right] = [
+      held(Math.min(-least, ...xs) - 0.05),
+      held(Math.max(least, ...xs) + 0.05),
+    ];
+    return isAbove && (isOut(left) || isOut(right)) ? [] : [{ y, left, right }];
   });
   const plate = new Shape([
     ...edges.map(({ y, right }) => new Vector2(right, y)),

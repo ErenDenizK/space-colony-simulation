@@ -12,11 +12,11 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
-import type { Form } from './form';
+import { byWeight, type LandedForm } from './form';
 import { BIRCH, from, Furnisher } from './furniture';
 
 /** The room of the landed is a box, as rooms are on Earth, lined with boards of crates. */
-const ROOM = { left: -3.0, right: 1.75, front: -0.5, back: -3.7 };
+export const ROOM = { left: -3.0, right: 1.75, front: -0.5, back: -3.7 };
 const COOL = blend(PALETTE.shell, PALETTE.linen, 0.26);
 const TABLE_TOP = 0.74;
 
@@ -33,7 +33,10 @@ export interface Cabin {
   stands: (Omit<Stand, 'at'> & { at: [x: number, z: number] })[];
 }
 
-export function cabinOf({ about, ceiling, floor }: Form): Cabin {
+export const cabinOf = (form: LandedForm): Cabin =>
+  form.about.plan === 0 ? supperOf(form) : workshopOf(form);
+
+function supperOf({ about, ceiling, floor }: LandedForm): Cabin {
   const isHeavy = about.weight === 'heavy';
   const high = ceiling - floor;
   const table: Cabin['table'] = [-0.25, -2.0];
@@ -63,28 +66,214 @@ export function cabinOf({ about, ceiling, floor }: Form): Cabin {
  * They knew one room, and built it everywhere. So its weight shows in what does not work: under weak
  * weight everything is out of reach or hangs, under strong weight nothing stays on the wall.
  */
-export function addCabin(
-  parts: PartBin,
-  form: Form,
-  random: () => number,
-): { lantern: Vector3; den: Vector3 } {
+export function addCabin(parts: PartBin, form: LandedForm, random: () => number): Vector3 {
   const { glass, floor, about } = form;
   const origin = from(glass.x, floor, glass.z);
   const kit = new Furnisher(parts, origin);
   const cabin = cabinOf(form);
   addLining(kit, form, cabin);
-  addTable(kit, form, cabin);
-  addKitchen(kit, form, cabin);
-  if (about.weight === 'light') addHammock(kit, cabin);
-  else addBunk(kit, about.weight === 'heavy');
-  addSill(kit, form, random);
-  if (about.weight === 'light') addLine(kit, cabin);
-  if (about.weight === 'heavy') addPosts(kit, cabin);
-  addRammers(kit, about.weight === 'heavy');
-  addLamp(kit, cabin);
-  const den = addStore(parts, form, about.weight === 'heavy' ? -0.32 : -0.4);
+  if (about.plan === 0) {
+    addTable(kit, form, cabin);
+    addKitchen(kit, form, cabin);
+    if (about.weight === 'light') addHammock(kit, cabin);
+    else addBunk(kit, about.weight === 'heavy');
+    addSill(kit, form, random);
+    if (about.weight === 'light') addLine(kit, cabin);
+    if (about.weight === 'heavy') addPosts(kit, cabin);
+    addRammers(kit, about.weight === 'heavy');
+    addLamp(kit, cabin);
+  } else {
+    addWorkshop(kit, form, cabin);
+    if (about.weight === 'heavy') addPosts(kit, cabin);
+    addSill(kit, form, random);
+  }
   const [x, y, z] = cabin.lamp;
-  return { lantern: origin.clone().add(from(x, y - 0.06, z)), den };
+  return origin.clone().add(from(x, y - 0.06, z));
+}
+
+/** A room where things are mended and raised, because the next ship is years away. */
+function workshopOf({ about, ceiling, floor }: LandedForm): Cabin {
+  const high = ceiling - floor;
+  const by = byWeight(about.weight);
+  const table: Cabin['table'] = [0.5, -2.12];
+  const chairs: Cabin['chairs'] = { left: [-0.62, -1.72], right: [1.22, -1.58] };
+  return {
+    left: ROOM.left,
+    back: ROOM.back,
+    high,
+    table,
+    lamp: [table[0] - 0.2, by(2.0, 1.78, high - 0.16), table[1] - 0.05],
+    chairs,
+    stands: [
+      { at: [-1.02, -0.98], heading: 0.3, seated: false, task: 'plant' },
+      { at: chairs.right, heading: -0.8, seated: true },
+      { at: [table[0] - 0.2, table[1] - 0.72], heading: -0.1, seated: false, task: 'table' },
+      { at: chairs.left, heading: 0.7, seated: true },
+      { at: [0.2, -0.98], heading: -0.1, seated: false, low: true },
+      { at: [table[0] + 0.5, table[1] - 0.72], heading: -0.2, seated: false },
+      { at: [0.75, -0.98], heading: -0.2, seated: false, low: true },
+    ],
+  };
+}
+
+function addWorkshop(kit: Furnisher, form: LandedForm, cabin: Cabin): void {
+  const { weight } = form.about;
+  const by = byWeight(weight);
+  const { back, high, chairs } = cabin;
+  const [x, z] = cabin.table;
+  const green = blend(PALETTE.shell, PALETTE.leafDark, 0.2);
+  // The lower half of the walls is painted with what was left of the paint for the hull.
+  const [wide, dado] = [ROOM.right - ROOM.left, Math.min(1.15, high * 0.5)];
+  kit.box(
+    [wide, dado, 0.012],
+    [(ROOM.left + ROOM.right) / 2, dado / 2, back + 0.007],
+    green,
+    0.003,
+  );
+  kit.box([0.012, dado, 3.2], [ROOM.left + 0.007, dado / 2, -2.1], green, 0.003);
+  kit.box([wide, 0.05, 0.03], [(ROOM.left + ROOM.right) / 2, dado, back + 0.016], BIRCH, 0.008);
+  // A bench on two crates, and on it a helmet that is being mended.
+  const top = TABLE_TOP;
+  kit.box(
+    [1.62, by(0.04, 0.06, 0.09), 0.66],
+    [x, top - by(0.02, 0.03, 0.045), z],
+    BIRCH,
+    0.014,
+    [0, 0, 0],
+    2,
+  );
+  for (const dx of [-0.55, 0.55])
+    kit.box(
+      [0.36, top - 0.06, 0.52],
+      [x + dx, (top - 0.06) / 2, z],
+      shade(COOL, 1 + dx * 0.1),
+      0.035,
+      [0, 0, 0],
+      2,
+    );
+  addHelmet(kit, [x - 0.32, top, z + 0.02]);
+  kit.box([0.3, 0.012, 0.24], [x + 0.18, top + 0.007, z + 0.06], PALETTE.wool, 0.003, [0, 0.12, 0]);
+  for (let i = 0; i < 4; i += 1)
+    kit.bar(
+      [x + 0.09 + i * 0.06, top + 0.022, z - 0.02],
+      [x + 0.09 + i * 0.06 + 0.02, top + 0.022, z + 0.14],
+      0.008,
+      i % 2 ? PALETTE.steel : PALETTE.woodDark,
+    );
+  kit.mug([x + 0.5, top, z - 0.12], PALETTE.linen);
+  kit.bowl([x + 0.52, top, z + 0.12], 0.08, 0.05, PALETTE.ink);
+  for (const [at, turn] of [
+    [chairs.left, 0.7],
+    [chairs.right, -0.8],
+  ] as const) {
+    kit.box([0.42, 0.37, 0.42], [at[0], 0.185, at[1]], COOL, 0.03, [0, turn, 0], 2);
+    kit.cushion([0.42, 0.09, 0.42], [at[0], 0.405, at[1]], PALETTE.accent, [0, turn, 0]);
+  }
+  addToolWall(kit, back, weight === 'heavy');
+  addSeedlings(kit, form, high);
+  // A strip of the ship on two cords, or against the ceiling where nothing should hang.
+  const [lx, ly, lz] = cabin.lamp;
+  kit.box([1.1, 0.05, 0.14], [lx, ly + 0.03, lz], PALETTE.shell, 0.02, [0, 0, 0], 2);
+  kit.add(softBox([1.02, 0.03, 0.1], [lx, ly, lz], 0.012), PALETTE.linen, 'lantern');
+  if (weight !== 'heavy')
+    for (const dx of [-0.45, 0.45])
+      kit.bar([lx + dx, ly + 0.05, lz], [lx + dx, high, lz], 0.004, PALETTE.ink, 5);
+}
+
+/** It lies open on the bench with its ring beside it: the same helmet has to last for a life. */
+function addHelmet(kit: Furnisher, [x, y, z]: [number, number, number]): void {
+  const r = 0.15;
+  kit.turned(
+    [
+      [0.125, 0],
+      [0.135, 0.012],
+      [0.135, 0.035],
+      [0.118, 0.045],
+    ],
+    [x, y, z],
+    PALETTE.steel,
+    28,
+  );
+  kit.add(
+    new SphereGeometry(r, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.72).translate(x, y + 0.155, z),
+    (p) => {
+      const local = p.clone().sub(from(x, y + 0.165, z));
+      const isVisor = local.z > 0.055 && Math.abs(local.y) < 0.085;
+      return isVisor ? PALETTE.ink : PALETTE.linen;
+    },
+  );
+  kit.box([0.32, 0.04, 0.05], [x, y + 0.27, z - 0.03], PALETTE.accent, 0.018, [0, 0, 0], 2);
+}
+
+function addToolWall(kit: Furnisher, back: number, isLow: boolean): void {
+  // Trays of screws and parts, each in its place, over a long shelf.
+  const colors = [PALETTE.accent, PALETTE.canvas, COOL, PALETTE.wool, PALETTE.canvas, COOL];
+  const shelf = isLow ? 1.12 : 1.5;
+  kit.box([2.5, 0.035, 0.24], [0.42, shelf, back + 0.13], BIRCH, 0.01);
+  for (let i = 0; i < 7; i += 1)
+    kit.box(
+      [0.28, 0.15 + 0.05 * (i % 2), 0.19],
+      [-0.62 + i * 0.345, shelf + 0.095 + 0.025 * (i % 2), back + 0.13],
+      colors[i % 6]!,
+      0.02,
+      [0, 0, 0],
+      2,
+    );
+  const y = isLow ? 1.02 : 1.36;
+  for (let i = 0; i < 7; i += 1) {
+    const x = -0.55 + i * 0.32;
+    const long = 0.22 + 0.09 * Math.abs(Math.sin(i * 1.9));
+    kit.bar(
+      [x, y, back + 0.05],
+      [x, y - long, back + 0.05],
+      0.011,
+      i % 3 ? PALETTE.woodDark : PALETTE.steel,
+      8,
+    );
+    kit.box(
+      [0.05 + 0.05 * (i % 3), 0.05, 0.03],
+      [x, y - (i % 2 ? 0 : long), back + 0.055],
+      i % 3 ? PALETTE.steel : PALETTE.accent,
+      0.012,
+    );
+  }
+}
+
+/** Seedlings on racks beside the wall, each row below its own strip of light. */
+function addSeedlings(kit: Furnisher, form: LandedForm, high: number): void {
+  const [x, z] = [ROOM.left + 0.36, -2.55];
+  const tall = byWeight(form.about.weight)(0.3, 0.2, 0.1);
+  const step = byWeight(form.about.weight)(0.72, 0.6, 0.45);
+  const rows = Math.min(3, Math.floor((high - 0.35) / step));
+  for (const dx of [-0.24, 0.24])
+    for (const dz of [-0.8, 0.8])
+      kit.bar([x + dx, 0, z + dz], [x + dx, 0.32 + rows * step, z + dz], 0.018, PALETTE.steel, 8);
+  for (let row = 0; row < rows; row += 1) {
+    const y = 0.32 + row * step;
+    kit.box([0.52, 0.03, 1.66], [x, y, z], PALETTE.shell, 0.01);
+    kit.box(
+      [0.44, 0.09, 1.52],
+      [x, y + 0.06, z],
+      blend(PALETTE.woodDark, PALETTE.shell, 0.2),
+      0.02,
+    );
+    for (let i = 0; i < 6; i += 1)
+      kit.plant([x + 0.05 * Math.sin(i * 4 + row), y + 0.1, z - 0.64 + i * 0.256], {
+        leaves: 8,
+        height: tall * (0.8 + 0.35 * Math.abs(Math.sin(i * 1.7 + row))),
+        reach: 0.13,
+        width: 0.032,
+        droop: 0.03,
+        seed: i + row * 7,
+        color: (i + row) % 4 === 3 ? blend(PALETTE.leaf, PALETTE.accent, 0.25) : PALETTE.leaf,
+      });
+    kit.add(
+      softBox([0.05, 0.025, 1.4], [x + 0.2, y + step - 0.045, z], 0.01),
+      PALETTE.linen,
+      'lantern',
+    );
+  }
+  kit.box([0.52, 0.03, 1.66], [x, 0.32 + rows * step, z], PALETTE.shell, 0.01);
 }
 
 /** An enamel shade, as over any kitchen table at home. */
@@ -131,7 +320,7 @@ function addLamp(kit: Furnisher, { lamp: [x, y, z], high }: Cabin): void {
   if (high - y > 0.25) kit.bar([x, y + 0.2, z], [x, high, z], 0.005, PALETTE.ink, 5);
 }
 
-function addLining(kit: Furnisher, form: Form, { high }: Cabin): void {
+function addLining(kit: Furnisher, form: LandedForm, { high }: Cabin): void {
   const { left, right, front, back } = ROOM;
   const { weight } = form.about;
   const wall = blend(PALETTE.lining, PALETTE.linen, 0.25);
@@ -222,7 +411,7 @@ function addChair(
     );
 }
 
-function addTable(kit: Furnisher, form: Form, { table: [x, z], chairs }: Cabin): void {
+function addTable(kit: Furnisher, form: LandedForm, { table: [x, z], chairs }: Cabin): void {
   const { weight } = form.about;
   const top = TABLE_TOP;
   // The lid of a crate, turned over, with its rim still on.
@@ -267,7 +456,7 @@ function addTable(kit: Furnisher, form: Form, { table: [x, z], chairs }: Cabin):
  * Bread and soup. The bread is the first thing that this world changed: the same dough climbs like a
  * hat where it weighs little, and stays as flat as a stone where it weighs much.
  */
-function addSupper(kit: Furnisher, form: Form, [x, y, z]: [number, number, number]): void {
+function addSupper(kit: Furnisher, form: LandedForm, [x, y, z]: [number, number, number]): void {
   const { weight } = form.about;
   const [wide, high] = { light: [0.115, 0.31], usual: [0.15, 0.135], heavy: [0.2, 0.055] }[
     weight
@@ -364,7 +553,7 @@ function addSupper(kit: Furnisher, form: Form, [x, y, z]: [number, number, numbe
     );
 }
 
-function addKitchen(kit: Furnisher, form: Form, { back }: Cabin): void {
+function addKitchen(kit: Furnisher, form: LandedForm, { back }: Cabin): void {
   const { weight } = form.about;
   const z = back + 0.25;
   const top = 0.9;
@@ -612,7 +801,7 @@ function addRammers(kit: Furnisher, isLow: boolean): void {
 }
 
 /** Seedlings in half a crate at the window: what they eat begins here. */
-function addSill(kit: Furnisher, form: Form, random: () => number): void {
+function addSill(kit: Furnisher, form: LandedForm, random: () => number): void {
   const { window, floor, about } = form;
   const low = window.y - window.b - floor;
   const long = 0.78;
@@ -643,45 +832,103 @@ function addSill(kit: Furnisher, form: Form, random: () => number): void {
     .box([0.09, 0.09, 0.09], [-1.85, 0.33, -0.92], PALETTE.accent, 0.008, [0.3, 0.5, 0.2]);
 }
 
-/** The store behind the portholes: coats, a shelf, and a lamp of its own. */
-function addStore(parts: PartBin, form: Form, front: number): Vector3 {
-  const { glass, floor, small, ceiling } = form;
-  const [left, right] = [glass.x + ROOM.right + 0.15, glass.x + small.at(-1)!.s + 0.54];
-  const middle = (left + right) / 2;
-  const kit = new Furnisher(parts, from(middle, floor, glass.z), 'den');
-  const half = (right - left) / 2;
-  const [back, high] = [front - 1.3, Math.min(2.6, ceiling - floor - 0.3)];
-  const face = (a: Vector3, b: Vector3, c: Vector3): unknown =>
-    kit.add(
-      gridSurface(
-        Array.from({ length: 6 }, (_, r) =>
-          Array.from({ length: 8 }, (_c, i) =>
-            a
-              .clone()
-              .addScaledVector(b, i / 7)
-              .addScaledVector(c, r / 5),
+/**
+ * A shallow bay behind each small window, with a lamp and one thing that somebody holds dear.
+ * Returns the lamp of the first one.
+ */
+export function addStores(parts: PartBin, form: LandedForm, panes: readonly Vector3[]): Vector3 {
+  const lamps = form.small.map((hole, i) => {
+    const kit = new Furnisher(parts, panes[i]!.clone().add(from(0, 0, -0.3)), 'den');
+    const [w, h, deep] = [hole.a + 0.1, hole.b + 0.1, 0.62];
+    const paint = blend(i === 0 ? PALETTE.leafDark : PALETTE.accent, PALETTE.lining, 0.45);
+    const face = (a: Vector3, b: Vector3, c: Vector3, color: Color): unknown =>
+      kit.add(
+        gridSurface(
+          Array.from({ length: 5 }, (_, r) =>
+            Array.from({ length: 5 }, (_c, k) =>
+              a
+                .clone()
+                .addScaledVector(b, k / 4)
+                .addScaledVector(c, r / 4),
+            ),
           ),
         ),
-      ),
-      blend(PALETTE.lining, PALETTE.linen, 0.2),
+        color,
+      );
+    const pale = blend(PALETTE.lining, PALETTE.linen, 0.3);
+    face(from(-w, -h, -deep), from(2 * w, 0, 0), from(0, 2 * h, 0), paint);
+    face(from(-w, -h, 0), from(0, 0, -deep), from(0, 2 * h, 0), pale);
+    face(from(w, -h, -deep), from(0, 0, deep), from(0, 2 * h, 0), pale);
+    face(from(-w, h, -deep), from(2 * w, 0, 0), from(0, 0, deep), pale);
+    face(from(-w, -h, 0), from(2 * w, 0, 0), from(0, 0, -deep), BIRCH);
+    addKeepsake(kit, form, i, { w: hole.a, h: hole.b, low: -h });
+    const lamp: [number, number, number] = [w * 0.5, h * 0.55, -0.24];
+    const globe = Math.min(0.07, h * 0.24);
+    kit.add(new SphereGeometry(globe, 16, 12).translate(...lamp), PALETTE.linen, 'lantern');
+    kit.bar(lamp, [lamp[0], h, lamp[2]], 0.005, PALETTE.ink, 5);
+    return kit.origin.clone().add(from(...lamp));
+  });
+  return lamps[0]!;
+}
+
+function addKeepsake(
+  kit: Furnisher,
+  { about }: LandedForm,
+  index: number,
+  { w, h, low }: { w: number; h: number; low: number },
+): void {
+  if (index > 0) {
+    // Below the roof, a loft: bedding rolled up for the day.
+    kit.cushion([w * 1.3, 0.2, 0.3], [-0.04, low + 0.12, -0.3], PALETTE.linen);
+    kit.cushion([w * 1.1, 0.16, 0.28], [-0.08, low + 0.28, -0.3], PALETTE.accent);
+    return;
+  }
+  if (about.plan === 0) {
+    // A globe of the world that they left, and a curtain, although nobody passes by.
+    const r = Math.min(0.24, h * 0.52);
+    const y = low + r + 0.12;
+    const x = -w * 0.18;
+    kit.turned(
+      [
+        [r * 0.6, 0],
+        [r * 0.55, 0.03],
+        [0.02, 0.05],
+        [0.018, 0.14],
+      ],
+      [x, low, -0.3],
+      PALETTE.woodDark,
     );
-  face(from(-half, 0, back), from(2 * half, 0, 0), from(0, high, 0));
-  face(from(-half, 0, front), from(0, 0, back - front), from(0, high, 0));
-  face(from(half, 0, back), from(0, 0, front - back), from(0, high, 0));
-  face(from(-half, high, back), from(2 * half, 0, 0), from(0, 0, front - back));
-  face(from(-half, 0, front), from(2 * half, 0, 0), from(0, 0, back - front));
-  kit.box([half * 2 - 0.1, 0.03, 0.26], [0, 1.18, back + 0.14], BIRCH, 0.008);
-  for (let i = 0; i < 4; i += 1)
-    kit.box(
-      [0.2, 0.17, 0.2],
-      [-half + 0.3 + i * 0.32, 1.285, back + 0.14],
-      [COOL, PALETTE.clay, PALETTE.linen, COOL][i]!,
-      0.02,
-    );
-  kit.drape([-0.2, 1.05, back + 0.12], [0.22, 1.05, back + 0.12], 0.85, 2, 0.04, PALETTE.wool);
-  kit.drape([0.4, 1.05, back + 0.12], [0.75, 1.05, back + 0.12], 0.75, 2, 0.04, PALETTE.ink);
-  const lamp: [number, number, number] = [0.1, high - 0.28, (front + back) / 2];
-  kit.add(new SphereGeometry(0.06, 16, 12).translate(...lamp), PALETTE.linen, 'lantern');
-  kit.bar([0.1, high - 0.28, lamp[2]], [0.1, high, lamp[2]], 0.005, PALETTE.ink, 5);
-  return kit.origin.clone().add(from(...lamp));
+    kit.add(new SphereGeometry(r, 36, 26).translate(x, y, -0.3), (p) => {
+      const q = p
+        .clone()
+        .sub(kit.origin)
+        .sub(from(x, y, -0.3))
+        .divideScalar(r);
+      const land =
+        Math.sin(q.x * 3.1 + 1.2) +
+        Math.sin(q.y * 3.7 - 0.6 + q.x * 2) +
+        0.6 * Math.sin(q.z * 5 + q.y * 4);
+      return Math.abs(q.y) > 0.9 ? PALETTE.linen : land > 0.9 ? PALETTE.leaf : PALETTE.ink;
+    });
+    for (const side of [-1, 1])
+      kit.drape(
+        [side * (w - 0.02), h + 0.06, -0.05],
+        [side * (w - 0.24), h + 0.06, -0.05],
+        h * 2 + 0.08,
+        2,
+        0.025,
+        PALETTE.linen,
+      );
+    return;
+  }
+  // A plant from home in the pot that crossed the dark with it.
+  kit.pot([-w * 0.2, low, -0.3], w * 0.42, h * 0.75, PALETTE.linen);
+  kit.plant([-w * 0.2, low + h * 0.7, -0.3], {
+    leaves: 13,
+    height: h * 0.95,
+    reach: w * 0.7,
+    width: 0.036,
+    droop: 0.05,
+    seed: 4,
+  });
 }

@@ -16,6 +16,7 @@ import { makeObjects } from '../make.ts';
 import { glowOf, keepsGlow } from './glow.ts';
 import { kindAt, lightsIn } from './levels.ts';
 import { STRIDE, type RawMesh } from './raw.ts';
+import { roomsSeen } from './seen.ts';
 
 const { manifest, files } = await makeObjects();
 
@@ -56,7 +57,12 @@ const LEAST_LEFT = 0.35;
 /** A dim window may look brighter by this much, where a wall that glows comes to stand before it. */
 const MOST_MORE = 0.1;
 
-describe.each(Object.entries(manifest))('by night, %s', (_, { levels, lamps, windows }) => {
+/** From here on, a home is so far away that all of its light is a few pixels. */
+const FAR = 1;
+/** Levels that the page leaves out, as `isTorn` in `library.ts` says. */
+const isLeftOut = (id: string, error: number): boolean => id.startsWith('home-hull-') && error === 0.5;
+
+describe.each(Object.entries(manifest))('by night, %s', (id, { levels, lamps, windows }) => {
   const meshes = levels.map(meshOf);
   const [first] = meshes as [RawMesh];
 
@@ -92,4 +98,19 @@ describe.each(Object.entries(manifest))('by night, %s', (_, { levels, lamps, win
       }
     }
   });
+
+  it.runIf(id.startsWith('home-') || id.startsWith('house-'))(
+    'shows no more of its rooms through its walls from afar',
+    () => {
+      for (const heading of [0, 1, -1, 2, -2, 4].map((k) => (k * Math.PI) / 4)) {
+        const near = roomsSeen(first, heading);
+        meshes.forEach((mesh, i) => {
+          const { error } = levels[i]!;
+          if (error >= FAR || isLeftOut(id, error)) return;
+          const most = 1.35 * near + 2 * error;
+          expect(roomsSeen(mesh, heading), `heading ${heading}, mesh ${i}`).toBeLessThan(most);
+        });
+      }
+    },
+  );
 });

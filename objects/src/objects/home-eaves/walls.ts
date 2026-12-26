@@ -1,9 +1,10 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, profileRing, rod, softBox, turned } from '../../kit/shapes';
-import { byWeight, type Form, type House } from './form';
+import { gridSurface, lerp, PartBin, profileRing, rod, softBox, turned } from '../../kit/shapes';
+import { byWeight, DEEP, type Form, type House } from './form';
 import { layIce } from './ice';
 import type { LitParts } from './lit';
+import { addLockRoom } from './lock-room';
 import {
   cane,
   facets,
@@ -16,18 +17,18 @@ import {
   ticks,
 } from './shapes';
 import { at } from './things';
-import { stone, waterJar } from './things-outside';
+import { basket, stone, waterJar } from './things-outside';
 import {
   CANE,
   CORD,
+  BLOCK,
   EARTH,
   FIRED,
-  ICE,
-  ICE_DEEP,
   OILED,
   PLASTER,
   REED,
   REED_NEW,
+  STONE,
   vary,
 } from './tints';
 
@@ -38,10 +39,16 @@ export interface Lit {
 
 /** Everything below the sweep that one sees from outside: walls, hall, lock, and floor. */
 export function addWalls(house: House, lit: Lit): void {
+  const { form } = house;
   addFrontWall(house, lit);
   for (const side of [-1, 1] as const) addEndWall(house, lit, side);
-  addHallFloor(house, lit);
+  addHallFloor(house);
   addNeighborsDoor(house);
+  addBench(house);
+  if (form.hall) {
+    addNeighborsTable(house, form.hall);
+    addHatch(house, lit);
+  } else addGame(house);
   addHallThings(house, lit);
 }
 
@@ -214,23 +221,22 @@ function addFrontWall(house: House, lit: Lit): void {
   // lining: oiled cloth on canes, and the light that it lets out goes on through the blocks.
   const core = wishes.isFrigid ? shade(REED, 0.6) : shade(EARTH[2], 0.8);
   const coreZ = wishes.isIce ? wallZ - LINING_GAP : wallZ - 0.09;
+  // The lock goes through the wall, so the core is open there too.
+  const gaps = [...openings.map((o) => holeOf(o)), doorHole];
   const coreSheet = sheet(
     ticks(
       left + 0.05,
       right - 0.05,
       0.4,
-      openings.flatMap((o) => [holeOf(o).x0, holeOf(o).x1]),
+      gaps.flatMap(({ x0, x1 }) => [x0, x1]),
     ),
     ticks(
       0,
       1,
       0.1,
-      openings.flatMap((o) =>
-        [holeOf(o).y0, holeOf(o).y1].map((y) => (y - floor) / (solidTop - floor)),
-      ),
+      gaps.flatMap(({ y0, y1 }) => [y0, y1].map((y) => (y - floor) / (solidTop - floor))),
     ),
-    openings.map((o) => {
-      const { x0, x1, y0, y1 } = holeOf(o);
+    gaps.map(({ x0, x1, y0, y1 }) => {
       return {
         x0,
         x1,
@@ -358,9 +364,11 @@ function addIceFront(
   }: { solidTop: number; under: (x: number) => number; doorHole: Hole; face: number },
 ): void {
   const { floor, wallZ, left, right, window, others } = form;
-  const holes = [window, ...others].map((o) => holeOf(o, face + 0.15));
-  const posts = ticks(left + 0.3, right - 0.3, 0.62).filter((x) =>
-    [window, ...others].every((o) => Math.abs(x - o.x) > o.width / 2 + face + 0.05),
+  const holes = [window, ...others].map((o) => holeOf(o, face + 0.04));
+  const posts = ticks(left + 0.3, right - 0.3, 0.62).filter(
+    (x) =>
+      [window, ...others].every((o) => Math.abs(x - o.x) > o.width / 2 + face + 0.05) &&
+      (x < doorHole.x0 - 0.04 || x > doorHole.x1 + 0.04),
   );
   layIce(
     lit.ice,
@@ -388,6 +396,19 @@ function addEndWall(house: House, lit: Lit, side: -1 | 1): void {
   const depth = Math.max(0.34, wallDepth);
   const x = side < 0 ? left + depth / 2 - 0.02 : right - depth / 2 + 0.02;
   const low = wishes.isFrigid ? floor - 0.06 : -0.12;
+  if (!wishes.isFrigid) {
+    // Its foot goes into the ground, wider than the wall.
+    const back = roof.depthAt(x, 0.1, -thick - 0.02) + 0.1;
+    parts.add(
+      'hard',
+      softBox(
+        [depth + 0.12, -DEEP + 0.02, wallZ - back],
+        [x, DEEP / 2 + 0.01, (wallZ + back) / 2],
+        0.03,
+      ),
+      shade(EARTH[2], 0.9),
+    );
+  }
   const under = (z: number): number => roof.heightAt(x, z, -thick - 0.02);
   const crest = Math.max(...ticks(-1.5, wallZ, 0.25).map(under));
   // The core follows the roof itself, so that no light shows over the steps of the layers.
@@ -446,123 +467,105 @@ function addEndWall(house: House, lit: Lit, side: -1 | 1): void {
   }
 }
 
+/** Where the floor of an open hall ends behind. */
+const HALL_BACK = -1.95;
+
 /** The floor of the hall is the floor of the house: neighbors step up once and are inside. */
-function addHallFloor(house: House, lit: Lit): void {
-  const { parts, form, random, footing } = house;
-  const { floor, left, right, hallZ, wallZ, wishes, door } = form;
-  const [from, to] = [left - 0.3, right + 0.55];
+function addHallFloor(house: House): void {
+  const { parts, form, random } = house;
+  const { floor, left, right, hall, hallZ, wallZ, wishes, door } = form;
+  const [from, to] = [left - 0.3, hall?.to ?? right + 0.55];
   const middle = (from + to) / 2;
-  const isFrigid = wishes.isFrigid;
+  const { isFrigid } = wishes;
+  /** Before the house, and beside it if there is an open hall. */
+  const fields = [
+    { x0: from, x1: to, z0: wallZ - 0.5, z1: hallZ },
+    ...(hall ? [{ x0: hall.from - 0.1, x1: hall.to, z0: HALL_BACK, z1: wallZ - 0.4 }] : []),
+  ];
   if (isFrigid) {
-    // Boards on beams on feet: below them the wind keeps the frozen ground frozen.
-    parts.add(
-      'hard',
-      softBox(
-        [to - from, 0.12, hallZ + 2.6],
-        [middle, floor - 0.11, (hallZ - 2.6) / 2],
-        0.03,
-        [0, 0, 0],
-        2,
-      ),
-      shade(CANE, 0.62),
-    );
-    const feet = byWeight(wishes, 4, 5, 8);
-    for (let i = 0; i < feet; i += 1)
-      for (const z of [hallZ - 0.35, 0.9, -1.7]) {
-        const x = lerp(from + 0.45, to - 0.45, i / (feet - 1));
-        const radius = byWeight(wishes, 0.055, 0.085, 0.15);
-        parts.add(
-          'hard',
-          turned(
-            [
-              [0.34, -0.06],
-              [0.34, 0.06],
-              [0.3, 0.1],
-              [radius, 0.16],
-              [radius, floor - 0.3],
-              [radius * 1.9, floor - 0.16],
-            ],
-            [x, 0, z],
-            14,
-          ),
-          wishes.weight === 2 ? FIRED : shade(CANE, 0.78),
-        );
-      }
-    for (const z of [hallZ - 0.35, -1.7])
-      for (let i = 1; i < feet; i += 1) {
-        const [a, b] = [i - 1, i].map((k) => lerp(from + 0.45, to - 0.45, k / (feet - 1)));
-        if (wishes.weight < 2)
-          parts.add(
-            'hard',
-            rod(
-              at(a!, i % 2 ? 0.2 : floor - 0.25, z),
-              at(b!, i % 2 ? floor - 0.25 : 0.2, z),
-              0.024,
-              6,
-            ),
-            shade(CANE, 0.7),
-          );
-      }
-  } else if (footing !== 'deck' && wishes.isIce) {
-    parts.add(
-      'hard',
-      softBox(
-        [to - from - 0.2, floor, hallZ - wallZ + 0.4],
-        [middle, floor / 2 - 0.08, (hallZ + wallZ - 0.5) / 2],
-        0.02,
-      ),
-      ICE_DEEP,
-    );
-    const light = (): number => 0.05;
-    const area = { low: -0.1, high: floor - 0.055 };
-    layIce(
-      lit.ice,
-      { axis: 'x', out: 1, face: hallZ + 0.06, light },
-      { ...area, from, to },
-      { random },
-    );
-    for (const side of [-1, 1] as const)
-      layIce(
-        lit.ice,
-        { axis: 'z', out: side, face: side < 0 ? from - 0.02 : to + 0.02, light },
-        { ...area, from: wallZ - 0.4, to: hallZ - 0.09 },
-        { random },
+    addPiers(house);
+    for (const { x0, x1, z0, z1 } of fields)
+      parts.add(
+        'hard',
+        softBox([x1 - x0, 0.1, z1 - z0], [(x0 + x1) / 2, floor - 0.1, (z0 + z1) / 2], 0.03),
+        shade(CANE, 0.62),
       );
-  } else if (footing !== 'deck') {
-    const layers = Math.max(2, Math.round(floor / 0.14));
-    for (let i = 0; i < layers; i += 1) {
-      const [y0, y1] = [
-        lerp(-0.14, floor - 0.05, i / layers),
-        lerp(-0.14, floor - 0.05, (i + 1) / layers),
-      ];
-      const grow = 0.05 * (1 - i / layers);
+    // The veranda carries only people, so light posts will do. Each stands on a stone in the ground.
+    const radius = byWeight(wishes, 0.06, 0.085, 0.15);
+    const count = byWeight(wishes, 3, 4, 6);
+    const spots = Array.from({ length: count }, (_, i): [number, number] => [
+      lerp(from + 0.4, to - 0.4, i / (count - 1)),
+      hallZ - 0.3,
+    ]);
+    if (hall) spots.push([hall.to - 0.4, 0.6], [hall.to - 0.4, HALL_BACK + 0.35]);
+    for (const [x, z] of spots) {
+      const wide = radius * 2 + 0.1;
+      parts.add(
+        'hard',
+        turned(
+          [
+            [wide, DEEP],
+            [wide, 0.05],
+            [wide - 0.04, 0.09],
+          ],
+          [x, 0, z],
+          14,
+        ),
+        STONE,
+      );
+      parts.add(
+        'hard',
+        turned(
+          [
+            [radius, 0.05],
+            [radius, floor - 0.32],
+            [radius * 1.8, floor - 0.14],
+          ],
+          [x, 0, z],
+          12,
+        ),
+        wishes.weight === 2 ? FIRED : shade(CANE, 0.8),
+      );
+    }
+  } else
+    for (const { x0, x1, z0, z1 } of fields) {
       parts.add(
         'hard',
         softBox(
-          [to - from + grow * 2, y1 - y0, hallZ - wallZ + 0.5 + grow],
-          [middle, (y0 + y1) / 2, (hallZ + wallZ - 0.5 + grow) / 2],
+          [x1 - x0 + 0.1, -DEEP - 0.1, z1 - z0 + 0.05],
+          [(x0 + x1) / 2, (DEEP - 0.1) / 2, (z0 + z1) / 2 + 0.025],
           0.03,
-          [0, 0, 0],
-          2,
         ),
-        vary(EARTH[(i + 1) % 4]!, 0.04, random),
+        shade(EARTH[2], 0.95),
       );
+      const layers = Math.max(2, Math.round(floor / 0.14));
+      for (let i = 0; i < layers; i += 1) {
+        const [y0, y1] = [i, i + 1].map((k) => lerp(-0.14, floor - 0.05, k / layers));
+        const grow = 0.05 * (1 - i / layers);
+        parts.add(
+          'hard',
+          softBox(
+            [x1 - x0 + grow * 2, y1! - y0!, z1 - z0 + grow],
+            [(x0 + x1) / 2, (y0! + y1!) / 2, (z0 + z1 + grow) / 2],
+            0.03,
+            [0, 0, 0],
+            2,
+          ),
+          vary(EARTH[(i + 1) % 4]!, 0.04, random),
+        );
+      }
     }
-  }
   // Paving, worn pale on the way from the step to the door.
-  const wide = 0.52;
-  const columns = Math.round((to - from) / wide);
-  const zs = Math.max(4, Math.round((hallZ - wallZ + 0.1) / 0.44));
-  const tileTone = isFrigid
-    ? shade(CANE, 0.95)
-    : wishes.isIce
-      ? shade(PALETTE.wood, 0.8)
-      : blend(FIRED, EARTH[0], 0.45);
-  for (let c = 0; c < columns; c += 1)
-    for (let r = 0; r < zs; r += 1) {
-      const [x0, x1] = [lerp(from, to, c / columns), lerp(from, to, (c + 1) / columns)];
-      const [z0, z1] = [lerp(wallZ - 0.12, hallZ, r / zs), lerp(wallZ - 0.12, hallZ, (r + 1) / zs)];
-      const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const columns = Math.round((to - from) / 0.52);
+  const tileTone = isFrigid ? shade(CANE, 0.95) : blend(FIRED, EARTH[0], 0.45);
+  for (let c = 0; c < columns; c += 1) {
+    const [x0, x1] = [lerp(from, to, c / columns), lerp(from, to, (c + 1) / columns)];
+    const x = (x0 + x1) / 2;
+    const back = hall && x > hall.from ? HALL_BACK : wallZ - 0.12;
+    const rows = Math.max(4, Math.round((hallZ - back) / 0.44));
+    for (let r = 0; r < rows; r += 1) {
+      const [z0, z1] = [lerp(back, hallZ, r / rows), lerp(back, hallZ, (r + 1) / rows)];
+      const z = (z0 + z1) / 2;
       const walked =
         0.2 * Math.exp(-(((x - door.x) / 0.7) ** 2)) +
         0.1 * Math.exp(-(((x - 0.8) / 1.6) ** 2 + ((z - wallZ - 0.8) / 0.6) ** 2));
@@ -572,6 +575,7 @@ function addHallFloor(house: House, lit: Lit): void {
         shade(vary(tileTone, 0.07, random), 0.92 + walked),
       );
     }
+  }
   parts.add(
     'hard',
     softBox(
@@ -583,21 +587,97 @@ function addHallFloor(house: House, lit: Lit): void {
     ),
     shade(tileTone, 1.12),
   );
-  addWayUp(house, lit);
+  addWayUp(house);
+}
+
+/**
+ * A warm floor would sink into frozen ground, so the house stands clear of it, and the wind below
+ * keeps the ground cold. Its walls are heavy: they go down on a few piers, each as wide as a person.
+ */
+function addPiers({ parts, form, random }: House): void {
+  const { floor, left, right, wallZ, wishes } = form;
+  const top = floor - 0.34;
+  parts.add(
+    'hard',
+    softBox(
+      [right - left + 0.06, 0.3, wallZ + 2.5],
+      [(left + right) / 2, floor - 0.2, (wallZ - 2.5) / 2 + 0.03],
+      0.06,
+      [0, 0, 0],
+      2,
+    ),
+    wishes.isIce ? shade(PALETTE.wood, 0.72) : shade(REED, 0.66),
+  );
+  const wide = byWeight(wishes, 0.72, 0.86, 1.1);
+  const long = right - left;
+  const count = Math.max(2, Math.round(long / byWeight(wishes, 3.6, 2.7, 2.1)));
+  for (let i = 0; i < count; i += 1)
+    for (const z of [wallZ - 0.36, -1.8]) {
+      const x = lerp(left + wide / 2 + 0.05, right - wide / 2 - 0.05, i / (count - 1));
+      // Laid of blocks, or rammed in lifts, and broader toward the foot.
+      const lifts = 3;
+      for (let k = 0; k < lifts; k += 1) {
+        const [y0, y1] = [
+          lerp(-0.12, top - 0.09, k / lifts),
+          lerp(-0.12, top - 0.09, (k + 1) / lifts),
+        ];
+        const grow = 0.2 * (1 - k / (lifts - 1)) ** 1.5;
+        parts.add(
+          'hard',
+          softBox(
+            [wide + grow, y1 - y0 - 0.008, 0.74 + grow],
+            [x, (y0 + y1) / 2, z],
+            0.045,
+            [0, 0, 0],
+            2,
+          ),
+          vary(wishes.isIce ? BLOCK : blend(EARTH[(k + i) % 4]!, FIRED, 0.25), 0.05, random),
+        );
+      }
+      parts.add(
+        'hard',
+        softBox([wide + 0.24, -DEEP - 0.1, 0.98], [x, (DEEP - 0.12) / 2, z], 0.03),
+        wishes.isIce ? shade(BLOCK, 0.92) : EARTH[2],
+      );
+      // A pad between them: neither the cold nor the warmth shall pass.
+      parts.add(
+        'hard',
+        softBox([wide + 0.1, 0.1, 0.84], [x, top - 0.04, z], 0.035, [0, 0, 0], 2),
+        wishes.weight === 2 ? FIRED : shade(CANE, 0.86),
+      );
+    }
+}
+
+/** Where the way up to the hall of a home begins, and how far it reaches over the ground. */
+export function wayUpOf({ floor, hallZ, door, wishes }: Form): {
+  front: number;
+  /** A long ramp runs along the hall, for the street is too near. */
+  isAside: boolean;
+  long: number;
+  /** Steps, and how deep each is. A ramp has none. */
+  count: number;
+  run: number;
+} {
+  const front = wishes.isFrigid ? Math.max(hallZ, door.z + 1.25) : hallZ;
+  if (wishes.weight === 2) {
+    const isAside = floor > 0.5;
+    return { front, isAside, long: floor * (isAside ? 5.2 : 6.4), count: 0, run: 0 };
+  }
+  const rise = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.235 : 0.2;
+  const count = Math.max(1, Math.ceil(floor / rise - 0.05) - 1);
+  const run = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.3 : 0.38;
+  return { front, isAside: false, long: count * run, count, run };
 }
 
 /** From the ground to the hall, in steps that fit the legs of this world. */
-function addWayUp(house: House, lit: Lit): void {
+function addWayUp(house: House): void {
   const { parts, form, random } = house;
-  const { floor, hallZ, door, wishes } = form;
-  const tone = wishes.isIce ? ICE : EARTH[1];
-  void lit;
-  const front = wishes.isFrigid ? Math.max(hallZ, door.z + 1.25) : hallZ;
+  const { floor, door, wishes } = form;
+  const tone = wishes.isIce ? BLOCK : EARTH[1];
+  const { front, isAside, long, count, run } = wayUpOf(form);
   if (wishes.weight === 2) {
     // Twice the weight: nobody lifts a foot who can roll a cart. A ramp with rails to pull on.
-    const isLong = floor > 0.5;
-    const rise = isLong ? 5.2 : 6.4;
-    const long = floor * rise;
+    const isLong = isAside;
     const wide = 1.35;
     const lay = isLong
       ? (along: number, across: number, y: number): Vector3 =>
@@ -607,7 +687,7 @@ function addWayUp(house: House, lit: Lit): void {
     const half = wide / 2;
     const corner = (along: number, across: number, up = 0): Vector3 =>
       lay(along, across, floor * (1 - along / long) + up - 0.01);
-    const down = (along: number, across: number): Vector3 => lay(along, across, -0.1);
+    const down = (along: number, across: number): Vector3 => lay(along, across, DEEP);
     const flip = isLong;
     const quad = (
       a: Vector3,
@@ -629,8 +709,8 @@ function addWayUp(house: House, lit: Lit): void {
       parts.add(
         'hard',
         softBox(
-          [1.45, floor, wide],
-          [door.x + 0.05, floor / 2 - 0.05, front + 0.1 + half],
+          [1.45, floor - DEEP - 0.01, wide],
+          [door.x + 0.05, (floor + DEEP) / 2 - 0.005, front + 0.1 + half],
           0.04,
           [0, 0, 0],
           2,
@@ -679,17 +759,14 @@ function addWayUp(house: House, lit: Lit): void {
     }
     return;
   }
-  const rise = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.235 : 0.2;
-  const count = Math.max(1, Math.ceil(floor / rise - 0.05) - 1);
-  const run = wishes.weight === 0 ? 0.42 : wishes.isFrigid ? 0.3 : 0.38;
   for (let i = 0; i < count; i += 1) {
     const top = floor - ((i + 1) * floor) / (count + 1);
     const wide = 1.75 + i * 0.16;
     parts.add(
       'hard',
       softBox(
-        [wide, top + 0.1, run + 0.14],
-        [door.x + 0.1, (top - 0.1) / 2, front + 0.05 + (i + 0.5) * run],
+        [wide, top - DEEP, run + 0.14],
+        [door.x + 0.1, (top + DEEP) / 2, front + 0.05 + (i + 0.5) * run],
         0.045,
         [0, 0, 0],
         2,
@@ -711,7 +788,7 @@ function addWayUp(house: House, lit: Lit): void {
 
 /** The door that neighbors use, wide and never locked, before a small lock for the air. */
 function addNeighborsDoor(house: House): void {
-  const { parts, form, random } = house;
+  const { parts, form, random, hinged } = house;
   const { door, wallZ, floor, wishes } = form;
   const { x, width, height, z } = door;
   const wall = door.jamb - 0.09;
@@ -782,29 +859,34 @@ function addNeighborsDoor(house: House): void {
     cornerSteps: 6,
   };
   const leafColor = blend(PALETTE.ink, PALETTE.shell, 0.35);
-  // Leaf as a ring around the pane, then planks below.
-  parts.add(
-    'hard',
-    gridSurface(
-      [0, 0.5, 1].map((share) =>
-        Array.from({ length: 33 }, (_, i) => {
-          const angle = (i / 32) * Math.PI * 2;
-          const [c, s] = [Math.cos(angle), Math.sin(angle)];
-          const box = (w: number, h: number, power: number): [number, number] => {
-            const k = (Math.abs(c) ** power + Math.abs(s) ** power) ** (-1 / power);
-            return [c * k * w, s * k * h];
-          };
-          const [ox, oy] = box(width / 2, height / 2, 40);
-          const [ix, iy] = box(pane.w / 2, pane.h / 2, 6);
-          return lay(lerp(ix, ox, share), lerp(iy + pane.y, oy, share), leafZ);
-        }),
-      ),
-      { flip: true },
-    ),
-    leafColor,
+  // Leaf as a ring around the pane, as thick as two thumbs. It hangs on a node of its own.
+  const leaf = new PartBin();
+  const ring = (deep: number, shares: readonly number[]): Vector3[][] =>
+    shares.map((share) =>
+      Array.from({ length: 33 }, (_, i) => {
+        const angle = (i / 32) * Math.PI * 2;
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        const box = (w: number, h: number, power: number): [number, number] => {
+          const k = (Math.abs(c) ** power + Math.abs(s) ** power) ** (-1 / power);
+          return [c * k * w, s * k * h];
+        };
+        const [ox, oy] = box(width / 2 - 0.006, height / 2 - 0.006, 40);
+        const [ix, iy] = box(pane.w / 2, pane.h / 2, 6);
+        // The leaf clears the doorsill.
+        const y = lerp(iy + pane.y, Math.max(oy, 0.062 - height / 2), share);
+        return lay(lerp(ix, ox, share), y, deep);
+      }),
+    );
+  const backZ = leafZ - 0.055;
+  leaf.add('leaf', gridSurface(ring(leafZ, [0, 0.5, 1]), { flip: true }), leafColor);
+  leaf.add('leaf', gridSurface(ring(backZ, [0, 0.5, 1])), shade(leafColor, 1.25));
+  leaf.add(
+    'leaf',
+    gridSurface([...ring(leafZ, [1]), ...ring(backZ, [1])], { flip: true }),
+    shade(leafColor, 0.8),
   );
-  parts.add(
-    'hard',
+  leaf.add(
+    'leaf',
     profileRing(
       paneShape,
       [
@@ -812,15 +894,17 @@ function addNeighborsDoor(house: House): void {
         [0.045, leafZ + 0.02],
         [0.03, leafZ + 0.035],
         [0, leafZ + 0.03],
-        [0, leafZ - 0.03],
+        [0, backZ - 0.02],
+        [0.03, backZ - 0.02],
+        [0.03, backZ],
       ],
       (px, py, pz) => lay(px, py + pane.y, pz),
       { orient: false },
     ),
     wood,
   );
-  parts.add(
-    'glass',
+  leaf.add(
+    'leaf-glass',
     facets([
       [
         lay(-pane.w / 2, pane.y - pane.h / 2, leafZ),
@@ -831,36 +915,38 @@ function addNeighborsDoor(house: House): void {
     ]),
     PALETTE.linen,
   );
-  parts.add(
-    'lock',
-    softBox([width + 0.1, height, 0.05], [x, floor + height / 2, wallZ + 0.02], 0.01),
-    PLASTER,
-  );
-  parts.add(
-    'lock',
-    softBox(
-      [0.34, 0.7, 0.16],
-      [x + 0.1, floor + height * 0.55, wallZ + 0.12],
-      0.07,
-      [0, 0, 0.03],
-      2,
-    ),
-    PALETTE.wool,
-  );
   // A loop of cord to pull, dark from hands.
-  parts.add(
-    'hard',
+  leaf.add(
+    'leaf',
     cane(
       [
-        lay(-width * 0.36, 0.12, leafZ + 0.01),
-        lay(-width * 0.34, 0.02, leafZ + 0.07),
-        lay(-width * 0.36, -0.12, leafZ + 0.01),
+        lay(width * 0.38, 0.12, leafZ + 0.01),
+        lay(width * 0.36, 0.02, leafZ + 0.07),
+        lay(width * 0.38, -0.12, leafZ + 0.01),
       ],
       0.016,
       7,
     ),
     PALETTE.accent,
   );
+  hinged.push({
+    name: 'leaf',
+    parts: leaf,
+    pin: at(x - width / 2, 0, z + backZ),
+    turn: 1.52,
+    from: wishes.isFrigid ? 0.35 : 0,
+    to: 1,
+  });
+  addLockRoom(house, {
+    x,
+    half: width / 2 + 0.1,
+    low: floor + 0.005,
+    high: floor + height + 0.04,
+    front: z - 0.13,
+    back: z - 2.0,
+    skin: blend(PLASTER, FIRED, wishes.isIce ? 0.06 : 0.22),
+    hatch: blend(PALETTE.wool, PALETTE.clay, 0.5),
+  });
   // The doorsill: one piece, worn hollow.
   parts.add(
     'hard',
@@ -915,15 +1001,17 @@ function addNeighborsDoor(house: House): void {
 /** A second, lower porch. Cold air is heavy, so it stays in the pit between both doors. */
 function addColdTrap(house: House): void {
   const { parts, form, random } = house;
-  const { door, floor } = form;
-  const [z0, z1] = [door.z + 0.02, door.z + 1.2];
+  const { door, floor, postsZ, wishes } = form;
+  // Under a heavy roof the arches stand close before the door, and the porch ends behind them.
+  const isShort = wishes.weight === 2;
+  const [z0, z1] = [door.z + 0.02, isShort ? postsZ - 0.32 : door.z + 1.2];
   const low = floor - 0.02;
   const [half, high] = [door.width / 2 + 0.12, door.height + 0.02];
   const arch = (grow: number, z: number): Vector3[] =>
     Array.from({ length: 21 }, (_, i) => {
       const angle = Math.PI * (i / 20);
       const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      const k = (Math.abs(c) ** 4 + Math.abs(s) ** 4) ** -0.25;
+      const k = (Math.abs(c) ** 6 + Math.abs(s) ** 6) ** (-1 / 6);
       return at(door.x - c * k * (half + grow), low + s * k * (high + grow), z);
     });
   const rolls = 5;
@@ -940,30 +1028,65 @@ function addColdTrap(house: House): void {
     gridSurface([arch(0.14, z1), arch(0.09, z1 + 0.05), arch(0.0, z1 - 0.01)]),
     shade(REED_NEW, 1.05),
   );
-  // A heavy curtain, pushed aside.
-  const curtain = Array.from({ length: 6 }, (_, r) =>
-    Array.from({ length: 17 }, (_, i) => {
-      const u = i / 16;
-      return at(
-        door.x + half - 0.03 - u * lerp(0.5, 0.36, r / 5),
-        low + (high - 0.06) * (1 - (r / 5) * 0.97),
-        z1 - 0.14 + 0.05 * Math.sin(u * 16),
-      );
-    }),
+  // Heavy felt on an arm: whoever comes in swings it aside first. A short porch has no room for one
+  // wide curtain, so two narrow ones meet in the middle.
+  const red = blend(PALETTE.wool, PALETTE.woodDark, 0.35);
+  const reach = half - 0.09;
+  const rail = low + high * 0.9;
+  const wide = isShort ? reach + 0.01 : reach * 1.6;
+  const hang = z1 - (isShort ? 0.1 : 0.12);
+  // Around the opening a felt band is sewn to the reed, so that nothing blows past the edges.
+  const inner = arch(0, hang + 0.05).map((p) =>
+    at(
+      door.x + Math.min(reach + 0.02, Math.max(-reach - 0.02, p.x - door.x)),
+      Math.min(rail - 0.03, p.y),
+      p.z + 0.012,
+    ),
   );
-  parts.add('hard', gridSurface(curtain), blend(PALETTE.wool, PALETTE.woodDark, 0.35));
+  parts.add('hard', gridSurface([arch(0.02, hang + 0.05), inner]), shade(red, 0.8));
+  for (const side of isShort ? [1, -1] : [1]) {
+    const from = door.x + side * reach;
+    const folds = isShort ? 14 : 24;
+    const curtain = Array.from({ length: 6 }, (_, r) =>
+      Array.from({ length: 25 }, (_, i) => {
+        const u = i / 24;
+        return at(
+          from - side * u * wide * lerp(1, 0.94, r / 5),
+          lerp(rail, low + 0.075, r / 5),
+          hang + 0.035 * Math.sin(u * folds),
+        );
+      }),
+    );
+    const felt = new PartBin();
+    felt.add('curtain', gridSurface(curtain), red);
+    const hem = curtain.at(-1)!.map((p) => p.clone().add(at(0, 0.05, 0.012)));
+    felt.add('curtain', gridSurface([hem, curtain.at(-1)!]), shade(PALETTE.linen, 0.8));
+    felt.add(
+      'curtain',
+      rod(at(from + side * 0.01, rail, hang), at(from - side * (wide + 0.02), rail, hang), 0.02, 8),
+      CANE,
+    );
+    house.hinged.push({
+      name: side > 0 ? 'curtain' : 'curtain-far',
+      parts: felt,
+      pin: at(from, 0, hang),
+      turn: side * (isShort ? -0.95 : -1.45),
+      from: 0,
+      to: 0.5,
+    });
+  }
 }
 
-function addHallThings(house: House, lit: Lit): void {
+/** The bench where the light is: it runs along the glass, warm from the room behind it. */
+function addBench(house: House): void {
   const { parts, form, random } = house;
-  const { floor, wallZ, window, right, others, wishes, door, hallZ, roof, thick } = form;
-  // The bench where the light is: it runs along the glass, warm from the room behind it.
+  const { floor, wallZ, window, right, wishes } = form;
   const benchFrom = window.x - window.width / 2 - 0.12;
   const benchTo = right - 0.05;
-  const seat = 0.44;
+  const seat = 0.45;
   const benchZ = wallZ + 0.3;
-  const foot = wishes.isIce ? ICE : EARTH[0];
-  const supports = byWeight(wishes, 4, 5, 8);
+  const foot = wishes.isIce ? BLOCK : EARTH[0];
+  const supports = byWeight(wishes, 3, 4, 7);
   for (let i = 0; i < supports; i += 1)
     parts.add(
       'hard',
@@ -997,27 +1120,263 @@ function addHallThings(house: House, lit: Lit): void {
     blend(PALETTE.ink, PALETTE.linen, 0.15),
   );
   basket(house, at(benchTo - 1.15, floor + seat, benchZ), 0.17, 0.2);
-  // Water beside the door, for whoever comes.
-  const jars: [number, number, number][] = [
-    [door.x - 1.12 - (wishes.weight === 2 ? 0.2 : 0), wallZ + 0.42, 0.78],
-    [door.x - 1.25 - (wishes.weight === 2 ? 0.2 : 0), wallZ + 1.0, 0.5],
+}
+
+/**
+ * Between the stove and the table of the neighbors: soup goes out through it, and bowls come back.
+ * Its cloth is slid shut, because the air of the hall is not the air of the room.
+ */
+function addHatch(house: House, lit: Lit): void {
+  const { parts, form, random } = house;
+  const { floor, right, wishes } = form;
+  const x = right + (wishes.isFrigid ? 0.13 : 0.05);
+  const [width, height] = byWeight(wishes, [1.0, 1.05], [1.15, 0.78], [1.2, 0.56]) as [
+    number,
+    number,
   ];
-  for (const [x, z, height] of jars)
-    waterJar(
-      house,
-      at(x, floor, z),
-      height * byWeight(wishes, 1.1, 1, 0.8),
-      vary(FIRED, 0.1, random),
+  const [y, z] = [floor + 1.0 + height / 2, 0.2];
+  const lay = (px: number, py: number, pz: number): Vector3 => at(x + pz, y + py, z - px);
+  const wood = shade(OILED, 1.08);
+  const face = wishes.weight === 2 ? 0.12 : 0.08;
+  parts.add(
+    'hard',
+    profileRing(
+      { width, height, radius: 0.1, cornerSteps: 6 },
+      [
+        [face, -0.16],
+        [face, 0.03],
+        [face - 0.02, 0.05],
+        [0.015, 0.05],
+        [0, 0.035],
+        [0, -0.02],
+      ],
+      lay,
+      { orient: false },
+    ),
+    wood,
+  );
+  lit.screens.add(
+    gridSurface(
+      ticks(-0.5, 0.5, 0.2).map((v) =>
+        ticks(-0.5, 0.5, 0.12).map((u) => lay(u * width, v * height, 0)),
+      ),
+      { flip: true },
+    ),
+    PALETTE.linen,
+    // Brightest on the side of the fire.
+    (p) => 0.42 + 0.5 * Math.exp(-(((p.z + 0.15) / 0.55) ** 2 + ((p.y - y) / 0.6) ** 2)),
+  );
+  for (const u of [-0.25, 0, 0.25])
+    parts.add(
+      'hard',
+      rod(
+        lay(u * width, -height / 2, 0.012),
+        lay(u * width, height / 2, 0.012),
+        u ? 0.012 : 0.022,
+        7,
+      ),
+      wood,
     );
-  // Sliding screen on a rail: it covers the second window in storms and at noon.
-  const last = others.at(-1);
-  if (last && !wishes.isFrigid) slidingScreen(house, lit, last.x + last.width * 0.62, last);
-  // Low table for a game with stones, stools around it, at the open end.
+  // The shelf before it, and what waits there to be washed.
+  parts.add(
+    'hard',
+    softBox([0.34, 0.05, width + 0.36], [x + 0.15, y - height / 2 - 0.05, z], 0.02, [0, 0, 0], 2),
+    shade(OILED, 1.3),
+  );
+  const top = y - height / 2 - 0.025;
+  for (let i = 0; i < 4; i += 1)
+    parts.add(
+      'hard',
+      turned(
+        [
+          [0.045, 0],
+          [0.09, 0.03],
+          [0.105, 0.065],
+          [0.095, 0.065],
+          [0.05, 0.02],
+        ],
+        [x + 0.18, top + i * 0.028, z + width * 0.36],
+        16,
+      ),
+      vary(i % 2 ? PALETTE.linen : FIRED, 0.06, random),
+    );
+  parts.add(
+    'hard',
+    turned(
+      [
+        [0.05, 0],
+        [0.085, 0.06],
+        [0.08, 0.13],
+        [0.045, 0.2],
+        [0.055, 0.24],
+        [0.045, 0.24],
+      ],
+      [x + 0.18, top, z - width * 0.38],
+      16,
+    ),
+    blend(PALETTE.ink, PALETTE.linen, 0.25),
+  );
+}
+
+/** The table of the whole lane, under the high end of the roof. It has room for ten. */
+function addNeighborsTable(house: House, { from, to }: { from: number; to: number }): void {
+  const { parts, form, random } = house;
+  const { floor, wishes, roof, thick } = form;
+  const [x, z] = [(from + to) / 2, 0.3];
+  const long = byWeight(wishes, 2.7, 2.5, 2.2);
+  const top = floor + 0.72;
+  const wood = blend(PALETTE.wood, PALETTE.linen, 0.18);
+  const slab = byWeight(wishes, 0.045, 0.06, 0.1);
+  for (const dx of [-0.23, 0.23])
+    parts.add(
+      'hard',
+      softBox([0.44, slab, long], [x + dx, top - slab / 2, z], 0.02, [0, 0, 0], 2),
+      vary(wood, 0.06, random),
+    );
+  const feet = byWeight(wishes, 2, 2, 3);
+  const leg = byWeight(wishes, 0.05, 0.09, 0.17);
+  for (let i = 0; i < feet; i += 1) {
+    const dz = lerp(-long / 2 + 0.4, long / 2 - 0.4, i / (feet - 1));
+    parts.add(
+      'hard',
+      turned(
+        [
+          [leg * 2.1, 0],
+          [leg * 1.9, 0.05],
+          [leg, 0.2],
+          [leg * 1.1, 0.5],
+          [leg * 2, top - floor - slab],
+        ],
+        [x, floor, z + dz],
+        16,
+      ),
+      FIRED,
+    );
+  }
+  for (const side of [-1, 1]) {
+    const bx = x + side * 0.86;
+    parts.add(
+      'hard',
+      softBox([0.32, slab, long - 0.1], [bx, floor + 0.45 - slab / 2, z], 0.02, [0, 0, 0], 2),
+      vary(wood, 0.08, random),
+    );
+    for (const dz of [-long / 2 + 0.35, long / 2 - 0.35])
+      parts.add(
+        'hard',
+        softBox(
+          [0.26, 0.45 - slab, leg * 2],
+          [bx, floor + (0.45 - slab) / 2, z + dz],
+          Math.min(0.04, leg * 0.6),
+        ),
+        FIRED,
+      );
+  }
+  // What was left standing after the last meal: a pot, a pitcher, bowls, no two alike.
+  const clay = (
+    px: number,
+    pz: number,
+    outline: readonly (readonly [number, number])[],
+    color: Color,
+  ): void => {
+    parts.add('hard', turned(outline, [x + px, top, z + pz], 18), color);
+  };
+  clay(
+    0.04,
+    0.1,
+    [
+      [0.12, 0],
+      [0.19, 0.06],
+      [0.2, 0.15],
+      [0.15, 0.2],
+      [0.13, 0.2],
+      [0.04, 0.24],
+      [0.03, 0.27],
+    ],
+    shade(FIRED, 0.9),
+  );
+  clay(
+    -0.1,
+    0.62,
+    [
+      [0.05, 0],
+      [0.09, 0.08],
+      [0.085, 0.16],
+      [0.045, 0.25],
+      [0.06, 0.31],
+      [0.05, 0.31],
+    ],
+    PALETTE.linen,
+  );
+  for (const [i, [px, pz]] of (
+    [
+      [-0.28, -0.2],
+      [0.3, 0.36],
+      [0.27, -0.42],
+      [-0.27, 0.95],
+    ] as const
+  ).entries())
+    clay(
+      px,
+      pz,
+      [
+        [0.04, 0],
+        [0.075, 0.03],
+        [0.09, 0.06],
+        [0.08, 0.06],
+        [0.05, 0.025],
+      ],
+      i % 2 ? PALETTE.linen : FIRED,
+    );
+  // One lamp in a shade of split cane, hung from the crest.
+  const y = floor + byWeight(wishes, 2.25, 1.95, 1.72);
+  parts.add('hard', rod(at(x, y + 0.2, z), at(x, roof.heightAt(x, z, -thick), z), 0.008, 5), CORD);
+  parts.add(
+    'hard',
+    turned(
+      [
+        [0.3, 0],
+        [0.29, 0.06],
+        [0.2, 0.17],
+        [0.06, 0.24],
+        [0.02, 0.25],
+      ],
+      [x, y, z],
+      22,
+    ),
+    blend(CANE, REED_NEW, 0.4),
+  );
+  parts.add(
+    'glow',
+    turned(
+      [
+        [0.04, -0.03],
+        [0.085, 0.01],
+        [0.085, 0.06],
+        [0.03, 0.1],
+      ],
+      [x, y, z],
+      14,
+    ),
+    PALETTE.linen,
+  );
+  waterJar(
+    house,
+    at(to - 0.45, floor, 2.5),
+    0.86 * byWeight(wishes, 1.1, 1, 0.8),
+    vary(FIRED, 0.1, random),
+  );
+}
+
+/** A low table for a game with stones, stools around it, at the open end. */
+function addGame(house: House): void {
+  const { parts, form, random } = house;
+  const { floor, wallZ, hallZ, wishes } = form;
+  const isHeavy = wishes.weight === 2;
   const [tx, tz] = [
-    Math.min(right - 0.75, wishes.weight === 2 ? 2.95 : 3.35),
-    Math.min(hallZ - 0.75, wallZ + 1.75),
+    isHeavy ? 3.2 : 4.45,
+    isHeavy ? wallZ + 1.02 : Math.min(hallZ - 0.8, wallZ + 1.6),
   ];
-  const table = wishes.weight === 2 ? 0.5 : 0.56;
+  const table = isHeavy ? 0.5 : 0.56;
   parts.add(
     'hard',
     turned(
@@ -1046,9 +1405,9 @@ function addHallThings(house: House, lit: Lit): void {
     );
   }
   for (const [dx, dz, tall] of [
-    [-0.72, 0.1, 0.42],
-    [0.62, 0.34, 0.42],
-    [0.1, -0.66, 0.27],
+    [-0.72, 0.1, 0.45],
+    [0.6, 0.24, 0.45],
+    ...(isHeavy ? [] : [[0.1, -0.66, 0.27] as const]),
   ] as const)
     parts.add(
       'hard',
@@ -1066,6 +1425,26 @@ function addHallThings(house: House, lit: Lit): void {
       ),
       vary(blend(CANE, REED, 0.3), 0.08, random),
     );
+}
+
+function addHallThings(house: House, lit: Lit): void {
+  const { parts, form, random } = house;
+  const { floor, wallZ, right, others, wishes, door, roof, thick } = form;
+  // Water beside the door, for whoever comes.
+  const jars: [number, number, number][] = [
+    [door.x - 1.12 - (wishes.weight === 2 ? 0.2 : 0), wallZ + 0.42, 0.78],
+    [door.x - 1.25 - (wishes.weight === 2 ? 0.2 : 0), wallZ + 1.0, 0.5],
+  ];
+  for (const [x, z, height] of jars)
+    waterJar(
+      house,
+      at(x, floor, z),
+      height * byWeight(wishes, 1.1, 1, 0.8),
+      vary(FIRED, 0.1, random),
+    );
+  // Sliding screen on a rail: it covers the second window in storms and at noon.
+  const last = others.at(-1);
+  if (last && !wishes.isFrigid) slidingScreen(house, lit, last.x + last.width * 0.62, last);
   // Bells of fired clay by the door. The wind rings them, and so do neighbors.
   const bx = door.x + door.width / 2 + 0.42;
   const hook = at(bx, roof.heightAt(bx, door.z + 0.35, -thick - 0.02), door.z + 0.35);
@@ -1092,7 +1471,7 @@ function addHallThings(house: House, lit: Lit): void {
   }
   // A swing for the children, below the wing of the roof. It is slow here, so its ropes may be long.
   const [sx, sz] = [right + 1.0, 1.9];
-  if (wishes.weight === 0 && sx < roof.reach - 0.75) {
+  if (wishes.weight === 0 && !form.hall && sx < roof.reach - 0.75) {
     const y = 0.52;
     parts.add('hard', softBox([0.24, 0.035, 0.54], [sx, y, sz], 0.014), OILED);
     for (const dz of [-0.23, 0.23])
@@ -1104,46 +1483,6 @@ function addHallThings(house: House, lit: Lit): void {
   }
 }
 
-export function basket(
-  { parts, random }: Pick<House, 'parts' | 'random'>,
-  foot: Vector3,
-  radius: number,
-  height: number,
-  group = 'hard',
-): void {
-  const color = vary(blend(CANE, REED_NEW, 0.4), 0.08, random);
-  const rings = 6;
-  const rows: Vector3[][] = [];
-  for (let r = 0; r <= rings * 2; r += 1) {
-    const v = r / (rings * 2);
-    rows.push(
-      Array.from({ length: 20 }, (_, i) => {
-        const angle = (i / 20) * Math.PI * 2;
-        const wide =
-          radius * (0.78 + 0.26 * Math.sin(v * 2.2)) + (r % 2 ? 0.008 : 0) * (i % 2 ? 1 : 0.4);
-        return at(
-          foot.x + Math.cos(angle) * wide,
-          foot.y + v * height,
-          foot.z + Math.sin(angle) * wide,
-        );
-      }),
-    );
-  }
-  parts.add(group, gridSurface([...rows].reverse(), { closed: true }), color);
-  parts.add(
-    group,
-    turned(
-      [
-        [radius * 0.9, height * 0.8],
-        [radius * 0.2, height * 0.86],
-      ],
-      foot.toArray(),
-      14,
-    ),
-    shade(color, 0.45),
-  );
-}
-
 /** Cloth in a cane frame, hung on a rail above the windows. */
 function slidingScreen(
   { parts, form }: House,
@@ -1151,7 +1490,7 @@ function slidingScreen(
   x: number,
   over: { y: number; height: number; width: number },
 ): void {
-  const { wallZ, floor, right } = form;
+  const { wallZ, right } = form;
   const width = over.width * 0.92;
   const [y0, y1] = [over.y - over.height / 2 - 0.1, over.y + over.height / 2 + 0.16];
   const z = wallZ + 0.13;
@@ -1189,7 +1528,6 @@ function slidingScreen(
     PALETTE.canvas,
     (p) => 0.42 * Math.exp(-(((p.x - middle + width * 0.3) / 0.6) ** 2)),
   );
-  void floor;
 }
 
 export const wallTone = (form: Form): Color =>

@@ -1,13 +1,39 @@
-import { Vector3 } from 'three';
+import { BoxGeometry, type Color, Vector3 } from 'three';
+import { RIBBON_PIECE, RIBBON_PIECES } from '../../body/ribbon.ts';
 import { PALETTE, shade } from '../../kit/palette';
 import { loftLoops, rope, roundedRectangle, softBox } from '../../kit/shapes';
 import { addBolt, at, enamel } from './parts';
+import { boneIndex, type Frames } from './rig';
 import type { SkinBin } from './skin-bin';
 
 /** The crate on the back, in the space of the chest. */
 const CRATE = { x: 0, y: 0.2, z: -0.245, width: 0.3, height: 0.385, depth: 0.15, corner: 0.055 };
 
-export function addPack(bin: SkinBin): void {
+/** The loose end of the pack's strap. It hangs, or streams in the wind; see `body/ribbon.ts`. */
+function addRibbon(bin: SkinBin, rest: Frames, color: Color): void {
+  const length = RIBBON_PIECE * RIBBON_PIECES;
+  const band = new BoxGeometry(0.004, length, 0.034, 1, RIBBON_PIECES * 5, 1);
+  band.translate(0, -length / 2, 0).applyMatrix4(rest.ribbon1);
+  const top = new Vector3().setFromMatrixPosition(rest.ribbon1).y;
+  const first = boneIndex('ribbon1');
+  // The steel tongue at its tip is what draws it down when the wind lets go.
+  const tongue = new BoxGeometry(0.007, 0.03, 0.037);
+  tongue.translate(0, 0.008 - length, 0).applyMatrix4(rest.ribbon1);
+  bin.add('fittings', tongue, PALETTE.steel, 'ribbon4');
+  bin.add('cloth', band, color, ({ y }) => {
+    // In the middle of a piece its own bone carries the cloth, and at a joint both do.
+    const along = Math.min(Math.max((top - y) / RIBBON_PIECE - 0.5, 0), RIBBON_PIECES - 1);
+    const before = Math.min(Math.floor(along), RIBBON_PIECES - 2);
+    return [
+      [first + before, 1 - (along - before)],
+      [first + before + 1, along - before],
+    ];
+  });
+}
+
+/** The pack. A ribbon that shows the wind hangs from it if it gets a color. */
+export function addPack(bin: SkinBin, ribbonColor?: Color): void {
+  const { rest } = bin;
   const { x, y, z, width, height, depth, corner } = CRATE;
   const loop = (inset: number, dz: number, round = corner): Vector3[] =>
     roundedRectangle(width - inset * 2, height - inset * 2, round - inset * 0.6, 6).map((p) =>
@@ -18,7 +44,7 @@ export function addPack(bin: SkinBin): void {
     geometry: Parameters<SkinBin['add']>[1],
     paint: Parameters<SkinBin['add']>[2],
   ): void => {
-    bin.addTo('chest', group, geometry, paint);
+    bin.addTo('pack', group, geometry, paint);
   };
   const h = depth / 2;
   const split = 0.012;
@@ -90,7 +116,22 @@ export function addPack(bin: SkinBin): void {
     at(-0.117, top + 0.042, z + 0.118),
     socket.clone().add(at(-0.0105, 0.024, -0.011)),
   ];
-  put('hard', rope(smooth(hose, 4), 0.0098, 10), shade(PALETTE.rubber, 1.25));
+  const inChest = rest.chest.clone().invert();
+  const [low, high] = [hose[0]!.z, socket.z - 0.011];
+  const place = new Vector3();
+  bin.add(
+    'hard',
+    rope(smooth(hose, 4), 0.0098, 10).applyMatrix4(rest.chest),
+    shade(PALETTE.rubber, 1.25),
+    (point) => {
+      const along = (place.copy(point).applyMatrix4(inChest).z - low) / (high - low);
+      const onChest = Math.min(1, Math.max(0, along));
+      return [
+        [boneIndex('pack'), 1 - onChest],
+        [boneIndex('chest'), onChest],
+      ];
+    },
+  );
   put(
     'fittings',
     rope([at(-0.112, top - 0.004, z + 0.03), at(-0.113, top + 0.016, z + 0.031)], 0.0135, 12),
@@ -98,7 +139,8 @@ export function addPack(bin: SkinBin): void {
   );
   // The elbow: out of the ring, around the corner, and up into the hose.
   const outward = at(-0.74, 0, -0.68);
-  put(
+  bin.addTo(
+    'chest',
     'fittings',
     rope(
       smooth(
@@ -117,7 +159,8 @@ export function addPack(bin: SkinBin): void {
   );
   for (const side of [-1, 1])
     for (const dy of [-0.13, 0.13])
-      addBolt(bin, 'chest', at(side * (width / 2 - 0.03), y + dy, z - h), at(0, 0, -1), 0.0045);
+      addBolt(bin, 'pack', at(side * (width / 2 - 0.03), y + dy, z - h), at(0, 0, -1), 0.0045);
+  if (ribbonColor) addRibbon(bin, rest, ribbonColor);
 }
 
 /** Something to sit on: the crate the suit came in. Its top is level with the edge of a deck. */

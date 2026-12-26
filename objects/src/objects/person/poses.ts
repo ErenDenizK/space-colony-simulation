@@ -67,10 +67,14 @@ function restOnThigh(pose: Omit<Pose, 'arms'>): ArmPose {
 const wave = (time: number, period: number, phase = 0): number =>
   Math.sin((time / period + phase) * Math.PI * 2);
 
+/** Seconds after which work, sitting, and standing repeat: every sway below fits into it. */
+export const ROUND_SECONDS = 18.4;
+const round = (times: number): number => ROUND_SECONDS / times;
+
 /** Breath in is quicker than breath out. */
 const breathAt = (time: number, phase: number): number => {
-  const w = wave(time, 4.6, phase);
-  return 0.012 * (w + 0.25 * wave(time, 2.3, phase));
+  const w = wave(time, round(4), phase);
+  return 0.012 * (w + 0.25 * wave(time, round(8), phase));
 };
 
 /** The middle of the driver's barrel where the left hand holds it, in the space of the right. */
@@ -115,7 +119,6 @@ export function sunk(pose: Pose, sink: number): Pose {
   };
 }
 
-/** `sink` is how deep the sole stands in the ground, and `walk` the steps of a walking figure. */
 /**
  * One walk for everybody, for a recipe that does not know the world yet: a grown settler on Mars,
  * two steps in `PLAIN_SECONDS`. Take `motions` of the design instead where that is possible.
@@ -138,6 +141,7 @@ const plain = treadOf(
 const plainWalk = (seconds: number): Pose => plain.at((seconds * plain.seconds) / PLAIN_SECONDS);
 export const WALK_METERS_PER_SECOND = plain.meters / PLAIN_SECONDS;
 
+/** `sink` is how deep the sole stands in the ground, and `walk` the steps of a walking figure. */
 export function createStance(
   name: PoseName,
   sink: number,
@@ -175,8 +179,8 @@ export function createStance(
 
   const swaying = (build: (sway: number, lean: number, time: number) => Pose): Stance['at'] => {
     return (time) => {
-      const sway = 0.005 * wave(time, 7.1, phase) + 0.002 * wave(time, 3.3, phase);
-      const lean = 0.004 * wave(time, 9.3, phase + 0.3);
+      const sway = 0.005 * wave(time, round(3), phase) + 0.002 * wave(time, round(5), phase);
+      const lean = 0.004 * wave(time, round(2), phase + 0.3);
       return build(sway, lean, time);
     };
   };
@@ -201,7 +205,7 @@ export function createStance(
       };
     };
     const at = swaying((sway, lean, time) => {
-      const press = 0.004 * wave(time, 2.1, phase);
+      const press = 0.004 * wave(time, round(9), phase);
       const tool: Triple = [-0.105 + sway, 1.2, 0.27 + press];
       return {
         pelvis: [-0.012 + sway, 0.868 - sink, -0.035 + lean],

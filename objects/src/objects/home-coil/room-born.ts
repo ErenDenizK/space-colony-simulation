@@ -17,9 +17,11 @@ import { addShell, type Niche, type Room, type RoomReport } from './room';
 import { addCushion, coiledPot, drape, mug, plant, pot } from './things';
 
 const RAD = Math.PI / 180;
+/** The top of a bench. With its pad, one sits at 0.45 m. */
+const SEAT = 0.365;
 
 /** A shelf or a seat that the wall itself puts out, with ends that sink back into it. */
-function addLedge(
+export function addLedge(
   parts: PartBin,
   room: Room,
   options: {
@@ -64,7 +66,7 @@ function addLedge(
 }
 
 /** A round hollow in the wall, just large enough for a child with a book, or for two. */
-function addHollow(parts: PartBin, room: Room, niche: Niche): Vector3 {
+export function addHollow(parts: PartBin, room: Room, niche: Niche): Vector3 {
   const { form } = room;
   const space = room.onWall(niche.angle, niche.y);
   const curved = room.onCurve(niche.angle, niche.y);
@@ -75,7 +77,7 @@ function addHollow(parts: PartBin, room: Room, niche: Niche): Vector3 {
       const p = space(side * niche.width, niche.height / 2, -d);
       return (
         insideRing(
-          form,
+          form.main,
           p.x,
           p.y,
           p.z,
@@ -140,7 +142,7 @@ function addHollow(parts: PartBin, room: Room, niche: Niche): Vector3 {
 }
 
 /** A round mat of plaited reed: one line again, wound from its middle. */
-function addMat(parts: PartBin, room: Room, x: number, z: number, radius: number): void {
+export function addMat(parts: PartBin, room: Room, x: number, z: number, radius: number): void {
   const turns = 9;
   const line = Array.from({ length: turns * 26 }, (_, i) => {
     const t = i / (turns * 26 - 1);
@@ -187,7 +189,7 @@ const VESSEL = [
 ] as const;
 
 /** Every vessel was wound here. They stand as they were put back, not in a row. */
-function addCrockery(
+export function addCrockery(
   parts: PartBin,
   room: Room,
   y: number,
@@ -407,7 +409,7 @@ function addTable(parts: PartBin, room: Room, x: number, z: number): void {
 }
 
 /** A drum of coils to sit on, with a pad of reed. */
-function addDrum(parts: PartBin, room: Room, x: number, z: number, light: boolean): void {
+export function addDrum(parts: PartBin, room: Room, x: number, z: number, light: boolean): void {
   const top = room.at(x, 0, z).toArray();
   if (light) {
     // Bent cane, two hoops: one finger lifts it.
@@ -535,7 +537,8 @@ function addArches(parts: PartBin, room: Room): void {
   }
 }
 
-export function addBornRoom(parts: PartBin, room: Room): RoomReport {
+/** The potter's room of the round house: a table with a wet pot, and a bench along the wall. */
+export function addPottery(parts: PartBin, room: Room): RoomReport {
   const { at, form, ceiling } = room;
   const { weight } = form;
   const wall = form.isIce ? HERE.mat : blend(HERE.plaster, PALETTE.linen, 0.3);
@@ -569,7 +572,7 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
   addLedge(parts, room, {
     from: 128 * RAD,
     to: (weight === 2 ? 318 : 292) * RAD,
-    top: 0.42,
+    top: SEAT,
     depth: bench,
     under: 0,
     paint: blend(wall, HERE.clay, 0.42),
@@ -580,7 +583,7 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
     [150, HERE.ochre],
   ];
   for (const [degrees, color] of pads) {
-    const space = room.onWall(degrees * RAD, 0.42);
+    const space = room.onWall(degrees * RAD, SEAT);
     const p = space(0, 0.05, bench * 0.52);
     const q = space(0, 0, 1).sub(space(0, 0, 0));
     addCushion(parts, [0.66, 0.1, bench * 0.8], p.toArray(), color, [0, Math.atan2(q.x, q.z), 0]);
@@ -763,12 +766,11 @@ export function addBornRoom(parts: PartBin, room: Room): RoomReport {
   const small = room.onWall(166 * RAD, shelfY + (weight === 2 ? 0.1 : 0.16))(0, 0, 0.16);
   addGlobe(parts, 'lantern', small, 0.06);
   const seatAt = (degrees: number): Vector3 => {
-    const p = room.onWall(degrees * RAD, 0.42)(0, 0, bench * 0.72);
+    const p = room.onWall(degrees * RAD, SEAT)(0, 0, bench * 0.72);
     p.y = form.floor;
     return p;
   };
   return {
-    lantern,
     lamps: [lantern.clone().add(new Vector3(0, -0.05, 0)), hollow, small],
     stands: [
       { at: at(-0.86, 0, -0.95).toArray(), heading: 0.1, seated: false, task: 'plant' },

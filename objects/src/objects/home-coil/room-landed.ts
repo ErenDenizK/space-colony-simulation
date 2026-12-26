@@ -10,6 +10,7 @@ import {
   turned,
   webbing,
 } from '../../kit/shapes';
+import { insideRing } from './form';
 import { addShell, type Room, type RoomReport } from './room';
 import {
   addCushion,
@@ -29,7 +30,7 @@ const COOL = blend(PALETTE.shell, PALETTE.linen, 0.26);
 const SEAMS = 18;
 
 /** A sea, some land, some ice: the only round thing in the house that is not a machine. */
-function addGlobeOfEarth(parts: PartBin, at: Vector3): void {
+export function addGlobeOfEarth(parts: PartBin, at: Vector3): void {
   const radius = 0.12;
   const sea = blend(PALETTE.ink, new Color(0x4f86a0), 0.7);
   const land = blend(PALETTE.leaf, PALETTE.canvasSoil, 0.35);
@@ -202,7 +203,7 @@ function addMending(parts: PartBin, top: Vector3): void {
 }
 
 /** A photograph from home, as large as the bag allowed: hills, a sea, a morning. */
-function addPhotograph(parts: PartBin, room: Room, x: number, y: number): void {
+export function addPhotograph(parts: PartBin, room: Room, x: number, y: number): void {
   const { at, depth } = room;
   const [w, h] = [0.86, 0.5];
   const z = -depth + 0.17;
@@ -456,9 +457,11 @@ function addArmchair(parts: PartBin, position: Vector3, turn: number): void {
 }
 
 /** Two jacks and a beam from the hold. The ceiling asked for them after the first winter. */
-function addProps(parts: PartBin, { at, ceiling }: Room, z: number): void {
+export function addProps(parts: PartBin, { at, form, ceiling }: Room, z: number): void {
   const y = ceiling * 0.93;
-  const [left, right] = [-1.95, 1.12];
+  // No farther out than the vault comes down.
+  const left = form.room.left > 2.3 ? -1.95 : -1.42;
+  const right = 1.12;
   parts.add(
     'room',
     softBox(
@@ -501,8 +504,8 @@ function addProps(parts: PartBin, { at, ceiling }: Room, z: number): void {
 
 function addBunk(parts: PartBin, { at, depth, ceiling }: Room): void {
   // A bed at the height of the shoulder, and no ladder: one hop, and a loop for the hand.
-  const [y, front, back] = [1.62, -2.1, -depth + 0.3];
-  const [left, right] = [-2.62, -1.38];
+  const [y, front, back] = [1.62, -1.95, -depth + 0.62];
+  const [left, right] = [-2.4, -1.28];
   const long = front - back;
   parts.add(
     'room',
@@ -603,7 +606,8 @@ function addBerth(parts: PartBin, { at }: Room): void {
   );
 }
 
-export function addLandedRoom(parts: PartBin, room: Room, random: () => number): RoomReport {
+/** The workshop of the tower: on its table lies the head of the machine that printed the house. */
+export function addWorkshop(parts: PartBin, room: Room, random: () => number): RoomReport {
   const { at, form, ceiling, depth } = room;
   const pitch = (Math.PI * 2) / SEAMS;
   addShell(parts, room, {
@@ -645,16 +649,25 @@ export function addLandedRoom(parts: PartBin, room: Room, random: () => number):
       PALETTE.webbing,
     );
   }
-  for (let i = 0; i < 9; i += 1)
+  for (let i = 0; i < 9; i += 1) {
+    const z = -0.35 - i * 0.44;
+    // Each board was cut to the round of the wall.
+    const endAt = (side: 1 | -1): number => {
+      let x = side * 2.6;
+      const isIn = (dz: number): boolean => {
+        const p = at(x, 0, z + dz);
+        return insideRing(form.main, p.x, p.y, p.z, form.main.thickness[1] * 0.8) < 1;
+      };
+      while (Math.abs(x) > 0.5 && !(isIn(0.21) && isIn(-0.21))) x -= side * 0.05;
+      return x;
+    };
+    const [from, to] = [endAt(-1), Math.min(endAt(1), form.room.right)];
     parts.add(
       'room',
-      softBox(
-        [form.room.left + form.room.right - 0.5, 0.012, 0.42],
-        at(-0.6, 0.006, -0.35 - i * 0.44).toArray(),
-        0.004,
-      ),
+      softBox([to - from, 0.012, 0.42], at((from + to) / 2, 0.006, z).toArray(), 0.004),
       shade(BIRCH, 0.86 + 0.05 * ((i * 7) % 3)),
     );
+  }
   const { weight } = form;
   addKitchen(parts, room, random);
   if (weight === 0) addBunk(parts, room);
@@ -777,7 +790,7 @@ export function addLandedRoom(parts: PartBin, room: Room, random: () => number):
     PALETTE.ink,
   );
   return {
-    lantern,
+    paperLantern: lantern,
     lamps: [
       lantern.clone().add(new Vector3(0, -0.1, 0)),
       at(-2.1, 1.5, -2.4),
@@ -791,7 +804,7 @@ export function addLandedRoom(parts: PartBin, room: Room, random: () => number):
       { at: at(0.98, 0, -0.62).toArray(), heading: -0.25, seated: false, low: true },
       { at: at(-0.1, 0, -0.56).toArray(), heading: 0.1, seated: false, low: true },
       {
-        at: at(-2.14, 0, weight === 2 && !form.isFrigid ? -2.78 : -2.3).toArray(),
+        at: at(-1.99, 0, weight === 2 && !form.isFrigid ? -2.78 : -2.3).toArray(),
         heading: 1.1,
         seated: true,
       },

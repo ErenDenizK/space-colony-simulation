@@ -1,9 +1,9 @@
 import { type Color, Vector3 } from 'three';
-import { PALETTE, shade } from '../../kit/palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, orientOutward, place, rod, rope, softBox, turned } from '../../kit/shapes';
 import type { House } from './form';
 import { at } from './things';
-import { CORD, STONE, vary } from './tints';
+import { CANE, CORD, REED_NEW, STONE, vary } from './tints';
 
 /** A small crate of the ship, hung from a strap and filled with whatever is heavy. */
 export function crateWeight({ parts }: House, hook: Vector3): void {
@@ -119,5 +119,45 @@ export function waterJar(house: House, foot: Vector3, height: number, color: Col
       16,
     ),
     vary(PALETTE.woodDark, 0.1, random),
+  );
+}
+
+export function basket(
+  { parts, random }: Pick<House, 'parts' | 'random'>,
+  foot: Vector3,
+  radius: number,
+  height: number,
+  group = 'hard',
+): void {
+  const color = vary(blend(CANE, REED_NEW, 0.4), 0.08, random);
+  const rings = 6;
+  const rows: Vector3[][] = [];
+  for (let r = 0; r <= rings * 2; r += 1) {
+    const v = r / (rings * 2);
+    rows.push(
+      Array.from({ length: 20 }, (_, i) => {
+        const angle = (i / 20) * Math.PI * 2;
+        const wide =
+          radius * (0.78 + 0.26 * Math.sin(v * 2.2)) + (r % 2 ? 0.008 : 0) * (i % 2 ? 1 : 0.4);
+        return at(
+          foot.x + Math.cos(angle) * wide,
+          foot.y + v * height,
+          foot.z + Math.sin(angle) * wide,
+        );
+      }),
+    );
+  }
+  parts.add(group, gridSurface([...rows].reverse(), { closed: true }), color);
+  parts.add(
+    group,
+    turned(
+      [
+        [radius * 0.9, height * 0.8],
+        [radius * 0.2, height * 0.86],
+      ],
+      foot.toArray(),
+      14,
+    ),
+    shade(color, 0.45),
   );
 }

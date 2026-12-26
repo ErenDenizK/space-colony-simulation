@@ -153,7 +153,7 @@ export class Places {
     return {
       key,
       path: [foot[0], foot[2], ...Array.from(path)],
-      passage: { row: -1, openSeconds: 0, points, heading },
+      passage: { row: -1, openSeconds: 0, innerSeconds: 0, points, heading },
       heading,
       staySeconds: STAY.other,
     };

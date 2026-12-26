@@ -28,6 +28,42 @@ export function standardShots(definition: ObjectDefinition): Record<string, Came
   };
 }
 
+/** Height of the picture, in pixels, and the field of view that the page uses for a free camera. */
+const PAGE = { heightPixels: 1080, fovDegrees: 45 };
+
+/**
+ * A walk around the object for a camera that goes anywhere: eight directions from eye height, eight
+ * from above, and four each from 40 m and 150 m. The last two show as many pixels for a meter as
+ * the page does, so a tile of `tilePixels` tells honestly what is left of the object out there.
+ */
+export function roundShots(
+  definition: ObjectDefinition,
+  tilePixels: number,
+): Record<string, CameraShot> {
+  const reach = Math.max(definition.radiusMeters, definition.heightMeters * 0.8);
+  const middle = definition.heightMeters * 0.42;
+  const place = (degrees: number, distance: number, height: number, fovDegrees: number) => {
+    const azimuth = (degrees * Math.PI) / 180;
+    const shot: CameraShot = {
+      position: [Math.sin(azimuth) * distance, height, Math.cos(azimuth) * distance],
+      target: [0, middle, 0],
+      fovDegrees,
+    };
+    return shot;
+  };
+  const tile = Math.tan((PAGE.fovDegrees * Math.PI) / 360) * (tilePixels / PAGE.heightPixels);
+  const tileDegrees = (Math.atan(tile) * 360) / Math.PI;
+  const shots: Record<string, CameraShot> = {};
+  const eighths = [0, 45, 90, 135, 180, 225, 270, 315];
+  const quarters = [20, 110, 200, 290];
+  for (const turn of eighths) shots[`round-${turn}`] = place(turn, reach * 2.6 + 1.2, 1.7, 40);
+  for (const turn of eighths)
+    shots[`over-${turn}`] = place(turn, reach * 1.9 + 1, reach * 2 + middle, 40);
+  for (const turn of quarters) shots[`40m-${turn}`] = place(turn, 40, 6, tileDegrees);
+  for (const turn of quarters) shots[`150m-${turn}`] = place(turn, 150, 16, tileDegrees);
+  return shots;
+}
+
 export function allShots(definition: ObjectDefinition): Record<string, CameraShot> {
   return { ...standardShots(definition), ...definition.shots };
 }

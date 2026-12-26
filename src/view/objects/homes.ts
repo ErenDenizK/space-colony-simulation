@@ -7,6 +7,7 @@
  */
 
 import manifest from 'virtual:objects';
+import { CRATES as SHAPES, GROWN_WORLDS, grownId } from '../../../objects/src/homes/grown.ts';
 import type { HomePlan } from '../../../objects/src/homes/plan.ts';
 import { homeValues, homeVersions, type BuiltWay } from '../../../objects/src/homes/versions.ts';
 
@@ -20,6 +21,11 @@ export const HOUSES: readonly string[] = [
   ...Array.from({ length: CRATES }, (_, i) => `house-${i}`),
   ...BUILT.map(({ id }) => id),
 ];
+
+/** What people added to each crate: in every kind of world, once and twice. */
+export const GROWN_IDS: readonly string[] = GROWN_WORLDS.flatMap((world) =>
+  ([1, 2] as const).flatMap((stage) => SHAPES.map((_, crate) => grownId(world, stage, crate))),
+);
 
 /**
  * How deep a home stands in the ground, in meters, below the place where its mesh ends. Walls of

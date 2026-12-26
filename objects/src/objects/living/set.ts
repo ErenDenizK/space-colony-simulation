@@ -1,10 +1,21 @@
-import { Mesh, MeshStandardMaterial, type Object3D, type Scene, SphereGeometry } from 'three';
+import {
+  type BufferGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  type Scene,
+  SphereGeometry,
+  Vector3,
+} from 'three';
+import { type HomeAct, liesDown } from '../../body/life/acts.ts';
+import { COVER_BONES } from '../../body/life/cover.ts';
 import { BONE_COUNT, BONE_NUMBERS } from '../../body/life/figure.ts';
 import { Household } from '../../body/life/life.ts';
 import type { LifeRoom, Lodger } from '../../body/life/room.ts';
 import type { BodySelf, BodyWorld } from '../../body/traits.ts';
 import { rod, softBox } from '../../kit/shapes';
 import type { SurfaceKit } from '../../kit/surfaces';
+import { LivingCover } from '../cover/index';
 import { sitterOf } from './figures';
 import { type Dyes, LivingPerson } from './person';
 
@@ -39,6 +50,11 @@ export interface Guest {
   heading?: number;
   scale?: number;
   dyes?: Partial<Dyes>;
+  act?: HomeAct;
+  /** Leaves out the stool, for whoever sits on something that is there already. */
+  noStool?: boolean;
+  /** Color of the blanket. */
+  wool?: number;
 }
 
 interface Place {
@@ -47,6 +63,15 @@ interface Place {
 }
 
 const SEAT_METERS = 0.45;
+/** A folding stool for those who sit. */
+export const stoolParts = (): BufferGeometry[] => [
+  softBox([0.42, 0.045, 0.36], [0, SEAT_METERS - 0.03, -0.02], 0.02),
+  ...[-0.17, 0.17].flatMap((x) =>
+    [-1, 1].map((s) =>
+      rod(new Vector3(x, 0, s * 0.15), new Vector3(x, SEAT_METERS - 0.04, -s * 0.15), 0.011),
+    ),
+  ),
+];
 
 /** People in a room for a film: figures, stools under those who sit, and one household for all. */
 export function furnish(
@@ -62,6 +87,7 @@ export function furnish(
     at: [guest.x, 0, guest.z],
     heading: guest.heading ?? 0,
     scale: guest.scale ?? 1,
+    ...(guest.act && { act: guest.act }),
   }));
   const household = new Household({ seed: 1, ...room }, lodgers);
   const drops: Object3D[][] = [];
@@ -72,21 +98,8 @@ export function furnish(
     person.root.rotation.y = heading;
     person.root.scale.setScalar(scale);
     scene.add(person.root);
-    if (figure.seated) {
-      const seat = new Mesh(
-        softBox([0.42, 0.045, 0.36], [0, SEAT_METERS - 0.03, -0.02], 0.02),
-        canvas,
-      );
-      person.root.add(seat);
-      for (const x of [-0.17, 0.17])
-        for (const s of [-1, 1]) {
-          const leg = rod(
-            seat.position.clone().set(x, 0, s * 0.15),
-            seat.position.clone().set(x, SEAT_METERS - 0.04, -s * 0.15),
-            0.011,
-          );
-          person.root.add(new Mesh(leg, canvas));
-        }
+    if (figure.seated && !guests[i]!.noStool && !liesDown(guests[i]!.act)) {
+      person.root.add(...stoolParts().map((part) => new Mesh(part, canvas)));
     }
     if (figure.doing === 'working') person.root.add(tableTop(canvas, 0, 0.52, 0.9, 0.62));
     drops.push(
@@ -100,6 +113,15 @@ export function furnish(
     );
     return person;
   });
+  const covers = guests.map(({ act, wool }, i) => {
+    if (!liesDown(act)) return null;
+    const cover = new LivingCover(surfaces, wool);
+    cover.root.position.set(...lodgers[i]!.at);
+    cover.root.rotation.y = lodgers[i]!.heading;
+    scene.add(cover.root);
+    return cover;
+  });
+  const folds = new Float32Array(COVER_BONES * BONE_NUMBERS);
   const numbers = new Float32Array(people.length * BONE_COUNT * BONE_NUMBERS);
   return {
     household,
@@ -107,6 +129,7 @@ export function furnish(
       household.at(seconds, numbers);
       people.forEach((person, i) => {
         person.follow(numbers, i * BONE_COUNT * BONE_NUMBERS);
+        if (household.cover(i, seconds, folds)) covers[i]!.follow(folds);
         const places = drops[i]!.length > 0 ? household.drops(i, seconds) : [];
         drops[i]!.forEach((drop, d) => {
           drop.visible = places.length > d * 3;
@@ -118,7 +141,7 @@ export function furnish(
   };
 }
 
-const TABLE_METERS = 0.74;
+export const TABLE_METERS = 0.74;
 export function tableTop(
   material: MeshStandardMaterial,
   x: number,

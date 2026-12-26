@@ -7,7 +7,7 @@ import { stonesOf, type Stone } from '../core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-import { homesOf } from './homes.ts';
+import { additionsTo, homesOf } from './homes.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
@@ -365,6 +365,9 @@ export class ShownColony {
       world.surface.wind + Math.PI,
       homes,
     );
+    // Rafts sway, and only what carries the number of a structure sways with them.
+    if (!this.plan.fleet)
+      this.plan.placements.push(...additionsTo(this.plan.placements, state, facts));
     this.windward = world.surface.wind + Math.PI;
     this.flotilla = this.plan.fleet ? new Flotilla(this.plan.fleet, world) : null;
     const { footing } = world.surface;
@@ -452,10 +455,13 @@ export class ShownColony {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
     const rising = this.pace.days(secondsFor(placement.kind), RISE_DAYS);
     if (this.plan.fleet) return this.afloat(placement, rising);
-    if (placement.structure === null)
-      return placement.from === undefined || placement.from <= 0
-        ? 1
-        : risenBy(placement.from - RISE_DAYS, this.day, rising);
+    if (placement.structure === null) {
+      const { from = 0, until = Infinity, on } = placement;
+      if (this.day >= until) return 0;
+      const risen = from <= 0 ? 1 : risenBy(from - RISE_DAYS, this.day, rising);
+      // What people added to a house stands and falls with it.
+      return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
+    }
     const structure = this.state.structures[placement.structure]!;
     let risen = structure.builtDay <= 0 ? 1 : risenBy(structure.builtDay, this.day, rising);
     // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
@@ -481,8 +487,18 @@ export class ShownColony {
     return risenAt(done, day, days) * leftOfWreck(one, day);
   }
 
+  /**
+   * The structure that a thing belongs to. What people added to a house has none of its own: it
+   * ages, cracks, burns, falls, and answers as its house does.
+   */
+  private ownerOf({ structure, on }: Placement): number | null {
+    return structure ?? (on === undefined ? null : this.plan.placements[on]!.structure);
+  }
+
   /** Whether a thing goes away on this day, and has not only been begun too early. */
-  private isGoing({ structure, until = Infinity }: Placement): boolean {
+  private isGoing(placement: Placement): boolean {
+    const { until = Infinity } = placement;
+    const structure = this.ownerOf(placement);
     if (this.day >= until - this.pace.days(2 * BUILDING_SECONDS, 2 * RISE_DAYS)) return true;
     if (structure === null) return false;
     const { ending } = this.marks.endOf(structure, this.day) ?? {};
@@ -504,7 +520,7 @@ export class ShownColony {
     this.stores.follow([this.storesNow(seconds)], seconds, () => STORES_SECONDS);
     this.heaped.follow([this.growth(this.day)], seconds, () => HEAP_SECONDS);
     this.fallen.follow(
-      placements.map(({ structure }) => this.neglect.at(structure, this.day).wreck),
+      placements.map((p) => this.neglect.at(this.ownerOf(p), this.day).wreck),
       seconds,
       () => FALLING_SECONDS,
     );
@@ -722,7 +738,7 @@ export class ShownColony {
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p, row) => this.wearOf(p, row));
-    const marks = placements.map(({ structure }) => this.marks.at(structure, this.day));
+    const marks = placements.map((p) => this.marks.at(this.ownerOf(p), this.day));
     const beds = this.signs.beds(this.day);
     const hoar = this.warmth?.hoar(this.day);
     const key = [
@@ -880,7 +896,7 @@ export class ShownColony {
           // Rocks have lain there since long before.
           years:
             p.kind === 'boulder' && p.from === undefined ? Infinity : (day - since) / DAYS_PER_YEAR,
-          neglect: p.kind === 'boulder' ? 0 : neglect.at(p.structure, day).neglect,
+          neglect: p.kind === 'boulder' ? 0 : neglect.at(this.ownerOf(p), day).neglect,
           slope: p.structure === null ? [0, 0] : this.slopeAt(p),
         };
       },
@@ -1211,7 +1227,7 @@ export class ShownColony {
     for (const [row, placement] of plan.placements.entries()) {
       const isStone = placement.kind === 'stone' || placement.kind === 'name-plate';
       const stone = isStone ? this.stones[(stones += 1) - 1] : undefined;
-      const { structure } = placement;
+      const structure = this.ownerOf(placement);
       if ((structure === null && !stone) || this.growthOf(row) < 1) continue;
       if (placement.until !== undefined && placement.until <= day) continue;
       const asked: Asked =
@@ -1242,7 +1258,7 @@ export class ShownColony {
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
   private wearOf(placement: Placement, row: number, beds?: Beds, hoar?: number): number {
     if (placement.kind === 'boulder' || placement.kind === 'person') return 0;
-    const { neglect } = this.neglect.at(placement.structure, this.day);
+    const { neglect } = this.neglect.at(this.ownerOf(placement), this.day);
     const isInPlan = row < this.plan.placements.length;
     const aged = { neglect, wreck: isInPlan ? this.fallen.at(row) : 0 };
     // What the sea takes goes down whole.

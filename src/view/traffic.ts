@@ -7,9 +7,10 @@
  * a door and go in at a door, and none of them appears or vanishes in between.
  */
 
+import { growthAt, outlineFor } from '../../objects/src/body/stature.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { momentOf, tripSeconds, type Trip } from './doors.ts';
+import { INNER_DOOR, lockSeconds, momentOf, tripSeconds, type Trip } from './doors.ts';
 import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
@@ -43,8 +44,6 @@ const EASE_SECONDS = 2.5;
 const STRIDE_APART = 0.55;
 /** Way over which a bend turns somebody, in meters. */
 const BEND = 0.6;
-/** Size of a child against a grown-up: at birth, and more for each year. */
-const CHILD_SCALE = [0.55, 0.03] as const;
 /** Most that a figure grows from one plan to the next. */
 const GROWTH = 0.02;
 
@@ -121,9 +120,10 @@ export interface Plan {
   stands: (row: number) => boolean;
 }
 
+/** By height, compared with somebody grown-up. */
 const isChild = (scale: number): boolean => scale < 0.985;
 export const scaleAt = (ageYears: number): number =>
-  ageYears >= GROWN ? 1 : Math.min(0.98, CHILD_SCALE[0] + CHILD_SCALE[1] * ageYears);
+  ageYears >= GROWN ? 1 : Math.min(0.98, growthAt(ageYears));
 
 function lineOf(corners: readonly number[], height: HeightProbe): Line {
   const flat: number[] = [];
@@ -188,8 +188,8 @@ const turnTo = (from: number, to: number): number => {
 };
 
 /** What a walker does: a walk that fades into standing still as they slow down. */
-export function gait(walkedMeters: number, pace: number): Movement {
-  const { walk } = objectModel('walker').joints!.motions;
+export function gait(walkedMeters: number, pace: number, variant: number): Movement {
+  const { walk } = objectModel('walker', variant).joints!.motions;
   return {
     name: 'walk',
     share: walkedMeters / walk!.meters!,
@@ -333,16 +333,23 @@ export class Traffic {
     // Whoever goes together goes as fast as the slowest of them.
     const slowest = Math.min(...walk.figures.map(({ person }) => this.speedOf(person)));
     const speed = luck.between(0.93, 1.07) * slowest;
+    const [openSeconds, innerSeconds] = [
+      to.passage?.openSeconds ?? 0,
+      to.passage?.innerSeconds ?? 0,
+    ];
+    const behind = COMPANY[Math.min(walk.figures.length, COMPANY.length) - 1]!.atDoor / speed;
     walk.trip = {
       outMeters,
       inMeters,
       wayMeters: Math.max(0.05, lengthOf(walk.line) - outMeters - inMeters),
       speed,
       outOpens: here ? 0 : (from.passage?.openSeconds ?? 0),
-      inOpens: to.passage?.openSeconds ?? 0,
+      inOpens: openSeconds,
+      innerOpens: innerSeconds,
       moving: here?.moving ?? false,
-      behind: COMPANY[Math.min(walk.figures.length, COMPANY.length) - 1]!.atDoor / speed,
-      staySeconds: to.staySeconds * luck.between(0.8, 1.2) + (to.passage?.openSeconds ?? 0),
+      behind,
+      staySeconds:
+        to.staySeconds * luck.between(0.8, 1.2) + lockSeconds(openSeconds, innerSeconds, behind),
     };
     walk.began = seconds;
   }
@@ -662,11 +669,13 @@ export class Traffic {
       walk.figures.forEach(({ id, person, scale }, i) => {
         const { x, y, z, heading, pace, walked, hidden } = drawn(walk, i, seconds);
         if (hidden) return;
+        // A child has a figure of its own, with a large head and short legs.
+        const { stature, size } = outlineFor(scale);
         seen.push({
-          ...thing,
-          ...{ kind: 'walker', x, y, z, heading, scale },
+          ...{ structure: null, variant: stature.version },
+          ...{ kind: 'walker', x, y, z, heading, scale: size },
           // Nobody walks in step.
-          motion: gait(walked / scale + id * STRIDE_APART, pace),
+          motion: gait(walked / size + id * STRIDE_APART, pace, stature.version),
           figure: id,
           person,
           errand: walk.errand,
@@ -704,7 +713,16 @@ export class Traffic {
       if (trip.outOpens > 0) open(from.passage!.row, outOpen);
       if (trip.inOpens > 0) open(to.passage!.row, inOpen);
     }
-    return new Map([...doors].map(([row, share]) => [row, { name: 'door', share }]));
+    const moves = new Map<number, Movement>();
+    for (const [row, share] of doors) moves.set(row, { name: 'door', share });
+    // One motion plays in a building at a time, so an inner door waits for an outer one that is open.
+    for (const { trip, to, began } of this.walks) {
+      const row = to.passage?.row;
+      const share = trip.innerOpens ? momentOf(trip, seconds - began).innerOpen : 0;
+      if (row !== undefined && share > 0 && !doors.get(row))
+        moves.set(row, { name: INNER_DOOR, share });
+    }
+    return moves;
   }
 }
 

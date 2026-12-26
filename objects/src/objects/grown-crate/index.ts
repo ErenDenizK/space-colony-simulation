@@ -1,14 +1,13 @@
 import { DoubleSide, Group, MeshStandardMaterial } from 'three';
-import type { ColonyObject, Footing, ObjectDefinition, ParameterValues } from '../../contract';
+import type { ColonyObject, ObjectDefinition } from '../../contract';
 import type { HomeDescription } from '../../homes/description';
 import { PartBin } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import type { SurfaceKit } from '../../kit/surfaces';
-import { HouseForm } from '../house/form';
 import { buildAfloat } from './afloat';
 import { buildBuried } from './buried';
 import { buildRoofed } from './roofed';
-import { DOORWAY, createSite, shiftOf, WORLD } from './site';
+import { createSite, shiftOf, WORLD } from './site';
 
 /** Every group of parts, and how its surface takes the light. */
 function materialsOf(surfaces: SurfaceKit) {
@@ -33,7 +32,7 @@ export const definition: ObjectDefinition = {
   id: 'grown-crate',
   title: 'What was added to the first house',
   radiusMeters: 7.4,
-  heightMeters: 6,
+  heightMeters: 6.4,
   shots: {
     close: { position: [-0.2, 1.85, 6.4], target: [-1.4, 1.75, 1.6], fovDegrees: 52 },
     // Where the journey from space ends, for the first house.
@@ -46,7 +45,7 @@ export const definition: ObjectDefinition = {
   parameters: {
     bays: { label: 'Bays of the house', min: 4, max: 7, step: 1, initial: 6 },
     windows: { label: 'Front windows of the house', min: 1, max: 2, step: 1, initial: 1 },
-    stage: { label: 'After: 8 years, 35 years', min: 1, max: 2, step: 1, initial: 2 },
+    stage: { label: 'After: 4 years, 15 years', min: 1, max: 2, step: 1, initial: 2 },
     world: {
       label: 'World: thin on soil, thin on ice, windy, floating',
       min: 0,
@@ -77,21 +76,12 @@ export const definition: ObjectDefinition = {
 
 /**
  * What the picture has to know. An addition brings no lamps and no rooms: those of the house below
- * it stay as they are, and so does its large window, which nothing here covers.
+ * it stay as they are, and so do its large window, which nothing here covers, and its door.
  */
-export function describeGrown(
-  _built: ColonyObject,
-  { bays = 6, windows = 1 }: ParameterValues,
-  footing: Footing,
-): HomeDescription {
-  const form = new HouseForm({ bays, windows, footing });
-  const shift = shiftOf(form, footing);
-  return {
-    lamps: [],
-    windows: [],
-    stands: [],
-    rooms: {},
-    shining: {},
-    door: [(DOORWAY.left + DOORWAY.right) / 2 + shift, 0, DOORWAY.far],
-  };
-}
+export const describeGrown = (): HomeDescription => ({
+  lamps: [],
+  windows: [],
+  stands: [],
+  rooms: {},
+  shining: {},
+});

@@ -5,11 +5,13 @@
  * and about the people the house was built for, and finds the version that was made ready.
  */
 
+import { grownId, grownOn, grownWorld } from '../../objects/src/homes/grown.ts';
 import { planHome, type HomeWorld } from '../../objects/src/homes/plan.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
-import { CRATES, homeVariant } from './objects/homes.ts';
+import { CRATES, GROWN_IDS, homeVariant } from './objects/homes.ts';
+import type { Placement } from './settlement.ts';
 
 /** Ages at which people found a household of their own and need a house, in days. */
 const FOUNDING_DAYS = [18 * DAYS_PER_YEAR, 36 * DAYS_PER_YEAR] as const;
@@ -59,4 +61,32 @@ export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, num
       return [id, way === 'crate' ? id % CRATES : homeVariant({ ...plan, way }, number)];
     }),
   );
+}
+
+/**
+ * What people have added to the crates among these placements, each on the spot of its crate. The
+ * second stage takes the place of the first. Houses built from what was found here do not grow.
+ */
+export function additionsTo(
+  placements: readonly Placement[],
+  state: ColonyState,
+  facts: PlanetFacts,
+): Placement[] {
+  const world = grownWorld(homeWorldOf(facts));
+  return placements.flatMap((house, on): Placement[] => {
+    const { kind, structure, variant, x, y, z, heading, scale } = house;
+    if (kind !== 'house' || structure === null || variant >= CRATES) return [];
+    const [first, second] = grownOn(structure, state.people, state.clock.day);
+    const stage = (number: 1 | 2, from: number, until?: number): Placement => ({
+      kind: 'grown',
+      structure: null,
+      variant: GROWN_IDS.indexOf(grownId(world, number, variant)),
+      ...{ x, y, z, heading, scale, on, from },
+      ...(until !== undefined && { until }),
+    });
+    return [
+      ...(first === null ? [] : [stage(1, first, second ?? undefined)]),
+      ...(second === null ? [] : [stage(2, second)]),
+    ];
+  });
 }

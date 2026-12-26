@@ -1,7 +1,9 @@
 /** Who is in a room, and what happens between them. Everybody in it reads the same clock. */
 
 import type { BodySelf, BodyWorld } from '../traits.ts';
+import { type HomeAct, liesDown } from './acts.ts';
 import type { LifeFigure } from './figure.ts';
+import { Gale } from './gale.ts';
 import { ORIGIN, type V3 } from './math.ts';
 import { type Temper } from './temper.ts';
 import { chance, during, slotAt } from './time.ts';
@@ -16,6 +18,8 @@ export interface Lodger {
   heading: number;
   /** Size next to the sculpted figure. */
   scale: number;
+  /** What they do besides, or instead of, what their figure holds. */
+  act?: HomeAct;
 }
 
 export interface LifeRoom {
@@ -59,6 +63,8 @@ export interface Company {
   beat: number;
   /** Share of the turns in which somebody says something. */
   talk: number;
+  /** The wind around the house. */
+  gale: Gale;
 }
 
 const CHATTY: Record<LifeFigure['doing'], number> = {
@@ -79,12 +85,14 @@ export function companyIn(room: LifeRoom, present: readonly Present[]): Company 
     present.reduce((sum, one) => sum + value(one), 0) / Math.max(1, present.length);
   const slow = mean(({ temper }) => temper.slow);
   const chatty = mean((one) => one.chatty);
+  const gale = new Gale(room.world, room.seed);
   return {
     room,
     present,
+    gale,
     beat: 3.6 * (0.6 + 0.4 * slow),
     // Those who live alone say nothing.
-    talk: present.length > 1 ? 0.35 + 0.55 * chatty : 0,
+    talk: present.length > 1 ? (0.35 + 0.55 * chatty) * (1 - 0.4 * gale.tension) : 0,
   };
 }
 
@@ -93,6 +101,13 @@ export function turnAt(company: Company, time: number): Turn {
   const { room, present, beat, talk } = company;
   const { index, start, seconds } = slotAt(time, beat, room.seed);
   return turnOfSlot(room.seed, present, talk, index, start, seconds);
+}
+
+/** Whether two could speak to each other. Nobody talks to a sleeper, nor to somebody they avoid. */
+function areOnTerms(present: readonly Present[], one: number, other: number): boolean {
+  const [a, b] = [present[one]!.lodger.act, present[other]!.lodger.act];
+  if (liesDown(b) || b?.kind === 'nestled') return false;
+  return !(a?.kind === 'apart' && a.from === other) && !(b?.kind === 'apart' && b.from === one);
 }
 
 function turnOfSlot(
@@ -114,13 +129,15 @@ function turnOfSlot(
   }
   const others = present.length - 1;
   const step = 1 + Math.min(others - 1, Math.floor(chance(seed ^ 0x53, index) * others));
+  const listener = (speaker + step) % present.length;
+  if (total === 0 || !areOnTerms(present, speaker, listener)) return silent;
   const from = start + 0.25;
   return {
     index,
     start,
     seconds,
     speaker,
-    listener: (speaker + step) % present.length,
+    listener,
     from,
     to: from + (seconds - 0.5) * (0.6 + 0.4 * chance(seed ^ 0x54, index)),
   };
@@ -129,6 +146,18 @@ function turnOfSlot(
 /** Strength of a voice at a moment, from 0 to 1. */
 export const voiceOf = (turn: Turn, who: number, time: number): number =>
   turn.speaker === who ? during(time, turn.from, turn.to, 0.22, 0.3) : 0;
+
+/** How much somebody laughs at the end of a turn. It takes at least two, and strength. */
+export function laughOf({ room, present }: Company, turn: Turn, who: number, time: number): number {
+  if (turn.speaker < 0) return 0;
+  const { temper } = present[who]!;
+  const speaker = present[turn.speaker]!.temper;
+  const mood = (1 - temper.sink) * (1 - temper.low) * (1 - speaker.sink) * (1 - 0.6 * temper.chill);
+  if (chance(room.seed ^ 0x55, turn.index) > 0.3) return 0;
+  if (chance(room.seed ^ (0x56 + who), turn.index) > 0.8) return 0;
+  const end = turn.start + turn.seconds;
+  return mood * during(time, end - Math.min(1.9, turn.seconds * 0.5), end, 0.3, 0.8);
+}
 
 /** A place in the room, seen by a lodger. */
 export function seenBy({ at, heading, scale }: Lodger, [x, y, z]: V3): V3 {

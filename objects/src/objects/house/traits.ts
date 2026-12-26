@@ -1,9 +1,10 @@
 import type { Color } from 'three';
 import type { Footing } from '../../contract';
-import { blend, PALETTE } from '../../kit/palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import type { PartBin } from '../../kit/shapes';
 import type { HouseForm } from './form';
 import type { Ground } from './ground';
+import type { Household } from './household';
 
 /** What makes this house different from the next one. Everything here is drawn once from the seed. */
 export interface Traits {
@@ -45,6 +46,25 @@ export interface Traits {
   ballast: ('one' | 'split' | 'stack')[];
   /** For everything small: the order of books, the turn of a mug, the fill of a bag. */
   seed: number;
+  /** Cloth of the roof, for one bay after the other. It takes the light and the dust first. */
+  roofs: Household['roofs'];
+  /** Cloth of the cover on the crate. */
+  saddle: Color;
+  /** The apron of heavy cloth around the foot of the wall, where blown sand scours. */
+  apron: Color;
+  /** How high it reaches at the back, in meters: as high as sand has worn this house. */
+  apronMeters: number;
+  /** How far the roof reaches past the wall, in meters. */
+  eaves: { front: number; back: number };
+  /** Paint of the crate. Each ship load had its own tone. */
+  crate: Color;
+  /** The filled cover on the roof, over the beds of those who sleep here. */
+  cover: Household['cover'];
+  /** What stands or hangs under the eaves at the back, one thing for each bay. */
+  rear: Household['rear'];
+  raised: Household['raised'];
+  mendedBay: Household['mendedBay'];
+  hasStoresOnCrate: boolean;
 }
 
 export type OutsideThing = 'boots' | 'crates' | 'stool' | 'bottle' | 'shovel';
@@ -64,6 +84,7 @@ const pick = <T>(list: readonly T[], share: number): T =>
 export function drawTraits(
   random: () => number,
   given: { wear: number; dust: number; isHome: boolean },
+  household: Household,
 ): Traits {
   // One draw each and always in this order, so that a parameter never reshuffles the rest.
   const draws = Array.from({ length: 36 }, random);
@@ -78,6 +99,7 @@ export function drawTraits(
     const other = Math.floor(draws[20 + i]! * (i + 1));
     [outside[i], outside[other]] = [outside[other]!, outside[i]!];
   }
+  const more = Array.from({ length: 20 }, random);
   const things: Traits['sillThing'][] = ['books', 'radio', 'sprouts'];
   return {
     ...given,
@@ -103,7 +125,7 @@ export function drawTraits(
     ),
     // Low against a low sun, level, or high: three habits, and nobody measures.
     hoodTilt: pick([-0.15, 0.04, 0.25], draws[12]!) + 0.07 * (((draws[12]! * 3) % 1) - 0.5),
-    awning: pick([PALETTE.ballast, PALETTE.webbing, PALETTE.shell], draws[13]!),
+    awning: household.cloth,
     hasRoll: draws[14]! < 0.5,
     cheek: pick(['none', 'left', 'none', 'right'], draws[15]!),
     shadeKind: pick(['none', 'blind', 'left', 'right', 'blind'], draws[16]!),
@@ -112,5 +134,16 @@ export function drawTraits(
     outsideFirst: draws[19]! < 0.5 ? 1 : -1,
     ballast: draws.slice(26, 34).map((draw) => pick(['one', 'one', 'one', 'split', 'stack'], draw)),
     seed: draws[8]! * 100,
+    roofs: household.roofs,
+    saddle: household.roofs[0]!,
+    apron: shade(blend(PALETTE.shell, PALETTE.webbing, 0.15 + 0.25 * more[8]!), 0.96),
+    apronMeters: 0.92 + 0.3 * more[9]!,
+    eaves: { front: 0.4 + 0.08 * more[10]!, back: household.eaveMeters },
+    crate: household.crate,
+    cover: household.cover,
+    rear: household.rear,
+    raised: household.raised,
+    mendedBay: household.mendedBay,
+    hasStoresOnCrate: household.hasStoresOnCrate,
   };
 }

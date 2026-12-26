@@ -1,6 +1,6 @@
 /** People at home. `src/view/objects/people.ts` lists them, and gives each their colors. */
 
-import { definition, DYED } from '../../../../buildings/resident/index';
+import { definition, DYED } from '../../../../objects/src/objects/resident/index';
 import type { ColonyObject } from '../../../../objects/src/contract';
 import { FINISH, type Finish } from '../../../../src/view/objects/model.ts';
 import { RESIDENTS } from '../../../../src/view/objects/people.ts';

@@ -9,6 +9,7 @@
 import { smoothstep } from '../core/math.ts';
 import type { Sitter } from './bench.ts';
 import type { Placement } from './settlement.ts';
+import { outlineFor } from '../../objects/src/body/stature.ts';
 import { gait, type Outsider } from './traffic.ts';
 
 /** How far somebody goes aside until they are out of the picture, and back toward the eye, in meters. */
@@ -87,12 +88,12 @@ export class BenchVisit {
       const x = seat.x + cos * left + sin * ahead;
       const z = seat.z - sin * left + cos * ahead;
       const way = Math.atan2(cos * ASIDE - sin * BACK, -sin * ASIDE - cos * BACK);
-      const scale = scaleOf(person);
+      const { stature, size } = outlineFor(scaleOf(person));
       return [
         {
-          ...{ kind: 'walker', variant: 0, structure: null },
-          ...{ x, y: height(x, z), z, heading: isComing ? way + Math.PI : way, scale },
-          motion: gait(gone / scale, smoothstep(0, SETS_OFF, away)),
+          ...{ kind: 'walker', variant: stature.version, structure: null },
+          ...{ x, y: height(x, z), z, heading: isComing ? way + Math.PI : way, scale: size },
+          motion: gait(gone / size, smoothstep(0, SETS_OFF, away), stature.version),
           ...{ figure: FIRST_FIGURE - i, person, errand: null, homeward: !isComing },
         },
       ];

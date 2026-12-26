@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, type Color, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp01, lerp } from '../../kit/shapes';
+import { clamp01, lerp, smoothstep } from '../../kit/shapes';
 import { type Hole, spanAt } from './openings';
 
 /** Where the face of a wall stands: `right` runs along its foot, `out` looks away from it. */
@@ -28,13 +28,17 @@ export interface WallShape {
   /** Swellings such as buttresses, in meters outward. */
   bulge?: (s: number, y: number) => number;
   /** How far the flat top runs back behind the shoulder. */
-  top?: number;
+  top?: (s: number) => number;
   /** Places along the wall that need a line of corners, such as the edges of a pier. */
   uprights?: readonly number[];
 }
 
 const STEP = 0.02;
-const FOOT = -0.12;
+/**
+ * How far below the plain every wall, step, and bank reaches. The ground of a real place is never
+ * level, and what ends at its surface floats on a slope.
+ */
+export const DEPTH = -0.95;
 
 /** Slow, smooth unevenness between -1 and 1 that is the same in every browser and every run. */
 export const wobble = (x: number, y = 0): number =>
@@ -86,7 +90,8 @@ export class Wall {
     const key = Math.round(s * 5000);
     const known = this.sections.get(key);
     if (known) return { points: known, lengths: this.lengths.get(key)! };
-    const { crest, shoulder, batter, brim, brimFrom = 0.6, top = 0 } = this.shape;
+    const { crest, shoulder, batter, brim, brimFrom = 0.6 } = this.shape;
+    const top = this.shape.top?.(s) ?? 0;
     const high = crest(s);
     const round = Math.min(shoulder(s), high * 0.7);
     const reach = brim?.(s) ?? 0;
@@ -97,7 +102,7 @@ export class Wall {
     const points: Vector2[] = [];
     const straight = 40;
     for (let i = 0; i <= straight; i += 1) {
-      const y = lerp(FOOT, high - round, i / straight);
+      const y = lerp(DEPTH, high - round, i / straight);
       points.push(new Vector2(lean(y), y));
     }
     const edge = lean(high - round);
@@ -133,7 +138,7 @@ export class Wall {
   /** The way up the face to a height. */
   qOf(s: number, y: number): number {
     const { points, lengths } = this.section(s);
-    if (y <= FOOT) return 0;
+    if (y <= DEPTH) return 0;
     for (let i = 1; i < points.length; i += 1) {
       const [low, high] = [points[i - 1]!.y, points[i]!.y];
       if (high >= y)
@@ -367,4 +372,53 @@ export function joinGlowing(parts: BufferGeometry[]): BufferGeometry {
         new BufferAttribute(new Float32Array(part.getAttribute('position').count * 2), 2),
       );
   return mergeGeometries(parts);
+}
+
+/** The line of a wall with blunt ends, for `WallShape`. */
+export interface BluntLine {
+  from: number;
+  to: number;
+  heading: (s: number) => number;
+  uprights: number[];
+  /** The place on the front that a place at an end or on the far side lies behind. */
+  fold: (s: number) => number;
+  /** 1 at the ends, and 0 where the wall runs on as usual. */
+  nearness: (s: number) => number;
+}
+
+/** Turns a wall around its ends, so that it has a thickness there, and leads it back behind itself. */
+export function bluntEnds(line: {
+  left: number;
+  right: number;
+  heading: (s: number) => number;
+  /** Half the thickness of the wall at its ends. */
+  radius: number;
+  /** How far it runs back, until the land covers it. */
+  back: number;
+}): BluntLine {
+  const { left, right, heading, radius, back } = line;
+  const turn = Math.PI * radius;
+  const fold = (s: number): number => {
+    if (s > right) return right - Math.max(0, s - right - turn);
+    if (s < left) return left + Math.max(0, left - turn - s);
+    return s;
+  };
+  return {
+    from: left - turn - back,
+    to: right + turn + back,
+    fold,
+    heading: (s) => {
+      if (s > right) return heading(fold(s)) - Math.PI * clamp01((s - right) / turn);
+      if (s < left) return heading(fold(s)) + Math.PI * clamp01((left - s) / turn);
+      return heading(s);
+    },
+    nearness: (s) => {
+      const place = fold(s);
+      return 1 - smoothstep(0.5, 2, Math.min(place - left, right - place));
+    },
+    uprights: Array.from({ length: 13 }, (_, i) => (turn * i) / 12).flatMap((d) => [
+      left - d,
+      right + d,
+    ]),
+  };
 }

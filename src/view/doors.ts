@@ -5,7 +5,7 @@
  */
 
 import { clamp } from '../core/math.ts';
-import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { objectModel } from './objects/catalog.ts';
 import type { Doorway } from './objects/manifest.ts';
 import type { Placement } from './settlement.ts';
 
@@ -17,29 +17,27 @@ const HOLD_SECONDS = 0.6;
 export const TURN_SECONDS = 1.6;
 
 /**
- * Crates and greenhouses have a door that does not open yet, and nothing says where it is. The lamp
- * over it hangs this far in front of its threshold, in meters. People go in without stopping.
+ * Motion of the inner door of a lock, in designs that have one. It opens once the outer one is shut,
+ * because the air outside is no air to breathe.
  */
-const LAMP_OUT = 1;
-const SHUT_DOORS: Partial<Record<ObjectKind, number>> = { house: 0, greenhouse: Math.PI / 2 };
-/** Floor of every building over the ground, in meters. */
-const FLOOR = 0.36;
+export const INNER_DOOR = 'inner';
+/** The inner door of a lock stays open this long, in seconds. */
+const THROUGH_SECONDS = 1.4;
+/** Feet come up from a deck to a higher floor within this distance of the threshold, in meters. */
+const SILL_REACH = 0.2;
 
-function doorOf({ kind, variant }: Placement): (Doorway & { seconds: number }) | null {
-  const { door, joints, lamps } = objectModel(kind, variant);
-  if (door) return { ...door, seconds: joints?.motions[door.motion ?? '']?.seconds ?? 0 };
-  const heading = SHUT_DOORS[kind];
-  const lamp = lamps.at(-1);
-  if (heading === undefined || !lamp) return null;
-  const [x, , z] = lamp.at;
-  return {
-    at: [x - Math.sin(heading) * LAMP_OUT, FLOOR, z - Math.cos(heading) * LAMP_OUT],
-    heading,
-    floorMeters: 1.4,
-    outMeters: 2.6,
-    inMeters: 1,
-    seconds: 0,
-  };
+interface Door extends Doorway {
+  /** How long its door and the inner one of its lock take to open. 0 where none does. */
+  seconds: number;
+  innerSeconds: number;
+}
+
+function doorOf({ kind, variant }: Placement): Door | null {
+  const { door, joints } = objectModel(kind, variant);
+  const secondsOf = (motion = ''): number => joints?.motions[motion]?.seconds ?? 0;
+  return door
+    ? { ...door, seconds: secondsOf(door.motion), innerSeconds: secondsOf(INNER_DOOR) }
+    : null;
 }
 
 /** Middle of the threshold of a door in the space of its building, and the way it looks, if any. */
@@ -54,7 +52,9 @@ export interface Passage {
   row: number;
   /** How long its door takes to open. 0 where none opens. */
   openSeconds: number;
-  /** x, y, and z of the ground in front, both ends of the floor, and the last place inside. */
+  /** The same for the inner door of its lock. */
+  innerSeconds: number;
+  /** x, y, and z of the ground in front, of the edge of the floor, and so on to the last place. */
   points: readonly (readonly [number, number, number])[];
   /** Direction in which the door looks, as an angle around y. */
   heading: number;
@@ -70,23 +70,26 @@ export function passageOf(
   if (!door) return null;
   const { scale, heading, y } = building;
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-  const place = (out: number, floor: boolean): [number, number, number] => {
+  const place = (out: number, up: number | null): [number, number, number] => {
     const x = door.at[0] + Math.sin(door.heading) * out;
     const z = door.at[2] + Math.cos(door.heading) * out;
     const at = [
       building.x + (cos * x + sin * z) * scale,
       building.z + (cos * z - sin * x) * scale,
     ] as const;
-    return [at[0], floor ? y + door.at[1] * scale : height(...at), at[1]];
+    return [at[0], up === null ? height(...at) : y + (door.at[1] + up) * scale, at[1]];
   };
+  const sill = door.sillMeters ?? 0;
   return {
     row,
     openSeconds: door.seconds,
+    innerSeconds: door.innerSeconds,
     heading: heading + door.heading,
     points: [
-      place(door.outMeters, false),
-      place(door.floorMeters, true),
-      place(-door.inMeters, true),
+      place(door.outMeters, null),
+      place(door.floorMeters, 0),
+      ...(sill ? [place(SILL_REACH, 0), place(-SILL_REACH, sill)] : []),
+      place(-door.inMeters, sill),
     ],
   };
 }
@@ -111,6 +114,8 @@ export interface Trip {
   /** Seconds in which each door opens. 0 for a door that does not. */
   outOpens: number;
   inOpens: number;
+  /** Seconds in which the inner door opens where they go in. */
+  innerOpens?: number;
   /** Whether they are walking already when it begins. Otherwise they turn first. */
   moving: boolean;
   /** Seconds that the last of a group is behind the first at a door. */
@@ -127,6 +132,8 @@ export interface TripMoment {
   /** How far each door is open, from 0 to 1. */
   outOpen: number;
   inOpen: number;
+  /** The same for the inner door where they go in. */
+  innerOpen: number;
   /** Whether they have not come out yet, or are inside behind a closed door. */
   hidden: boolean;
 }
@@ -167,9 +174,14 @@ function partsOf(trip: Trip): Record<'off' | 'there' | 'opened' | 'in' | 'end', 
 /** Seconds of a way, with the stay at its end. */
 export const tripSeconds = (trip: Trip): number => partsOf(trip).end;
 
+/** Seconds from when they are in the lock to when nobody uses its doors any more. */
+export const lockSeconds = (outer: number, inner: number, behind: number): number =>
+  behind + HOLD_SECONDS + outer + (inner > 0 ? HOLD_SECONDS + 2 * inner + THROUGH_SECONDS : 0);
+
 /** Where the first one of a group is after some seconds. */
 export function momentOf(trip: Trip, seconds: number): TripMoment {
   const { outMeters, wayMeters, inMeters, speed, outOpens, inOpens, moving, behind } = trip;
+  const { innerOpens = 0 } = trip;
   const parts = partsOf(trip);
   const stops = inMeters > 0 && inOpens > 0;
   const all = outMeters + wayMeters + inMeters;
@@ -184,7 +196,12 @@ export function momentOf(trip: Trip, seconds: number): TripMoment {
   const inOpen = stops
     ? move(parts.there, inOpens) - move(parts.in + behind + HOLD_SECONDS, inOpens)
     : 0;
-  const base = { outOpen, inOpen, pace: 0, hidden: false };
+  // The outer door is shut for a moment before the inner one begins to open.
+  const innerFrom = parts.in + behind + HOLD_SECONDS + inOpens + HOLD_SECONDS;
+  const innerOpen = stops
+    ? move(innerFrom, innerOpens) - move(innerFrom + innerOpens + THROUGH_SECONDS, innerOpens)
+    : 0;
+  const base = { outOpen, inOpen, innerOpen, pace: 0, hidden: false };
   if (seconds < parts.off) return { ...base, atMeters: 0, hidden: outMeters > 0 && outOpen <= 0 };
   if (seconds < parts.there) {
     const meters = outMeters + wayMeters + (stops ? 0 : inMeters);
@@ -196,5 +213,7 @@ export function momentOf(trip: Trip, seconds: number): TripMoment {
     const [gone, pace] = onLeg(seconds - parts.opened, inMeters, speed, false);
     return { ...base, atMeters: outMeters + wayMeters + gone, pace };
   }
-  return { ...base, atMeters: all, hidden: inMeters > 0 && inOpen <= 0 };
+  // Behind two doors, windows show them in the lock until the inner one is open.
+  const isGone = innerOpens > 0 ? seconds >= innerFrom + innerOpens : inOpen <= 0;
+  return { ...base, atMeters: all, hidden: inMeters > 0 && isGone };
 }

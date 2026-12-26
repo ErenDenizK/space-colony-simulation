@@ -2,6 +2,37 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-26: Every side, every stage, every door
+
+- **A repair that saves light hid a wall of plants.** The page puts a lit card where a plain mesh dims a window. A greenhouse is one large window, so from 60 m on a flat green slab stood before it. Only a picture from far away showed it. Look at every object from its middle distance too.
+- **One line in a shared tool costs an hour of baking.** Every object depends on it, and all four cores were busy. Look first in the page with what is baked already, and change shared tools last.
+- **A blind review found what the makers called done.** Boats that flood, lamps that light nothing, and weed that would not dry were all in the first town at sea. The makers had looked at the same pictures.
+- **A name that nobody passed on kept every door shut.** The door of each home was designed, baked, and tested. The page worked out the way in with rays and forgot to name the motion. Before you build something new, find out where the old one gets lost.
+- **Rays that feel for a door find curtains and rails.** The design knows where its threshold is. Let it say so.
+- **Backs were bare because every picture looked at the front.** One sheet with 24 views from around, above, and afar shows it at once. `&round=1` draws it.
+- **An addition to a house counted as a second house.** The page gave it a drift, a pad, and a shade of its own, so grown houses stood in a black pit.
+- **Stage names outlast shapes.** A plan of building that names its parts (`{ stage: 'straps' }`) still fitted a greenhouse that somebody had redrawn meanwhile. Plans that find parts by their size fitted 15 of 16 redrawn buildings, which was more than expected.
+- **A building that comes to stand is most silent at its end.** Lamps and small furniture sit behind windows, so the last tenth of the work showed nothing. Keep one job outside for it.
+- **Several people and one machine:** a mesh that takes 20 seconds alone took over 20 minutes while everybody drew pictures.
+
+## 2026-12-25: Asking people who know nothing
+
+- **Blind viewers found what everybody who knew the answer had missed.** Three viewers with fresh eyes got gray pictures of houses and films of walks without any name. They read air, ground, and the order of the years from the houses in every one of 36 answers. The walks failed at first: a strong body under 1.9 g looked old, and an old body on Mars looked heavy. Numbers and our own eyes had said that both were fine.
+- **They also find faults that nobody asked about.** All three said that the first house on Mars hovers, and that a tiled roof is black.
+- **Cloth that is built inside out turns black in the page.** The page works out for each corner how much sky it sees on the side of its normal. The lab draws both sides alike and hides the mistake. It happened in three objects on one day. `tests/cloth.test.ts` asks two of them now.
+- **Old, tired, and heavy are three things.** Mixing them into one number of "effort" made them look the same. Each has its own cause, so each got its own.
+- **One person in a test is not enough.** A slide of the feet of up to 11 cm stayed unseen in the page, because its test asks one person per world and that one happened to stand well.
+- **Lighter was also more beautiful.** Greenhouse, battery bank, water plant, and house lost half to four fifths of their triangles near the eye, and looked better, because what went was detail smaller than a pixel. Clear parts with clear tones came in its place.
+
+## 2026-12-25: Homes and bodies in the real page
+
+- **Fine relief turns into grit from afar.** Coils of 10 cm looked perfect at 20 m and like television snow at 150 m. The mesh was sound: grooves thinner than a pixel gave stray bright points, whatever the simplifier did. Painting the bands and leaving the relief out for coarse levels made it calm, and 40 to 65 percent lighter. Look at everything from 150 m in the page before it is called done.
+- **Strips that only touch come apart when each is made plainer.** Neighbors have to share their corners exactly.
+- **Two copies of three.js broke tests without a clear message.** The tests here also run tools of the page, which bring their own copy. `resolve.dedupe` in `vite.config.ts` keeps one.
+- **A test kept passing while it read nonsense.** The page widened its corners from 16 to 20 numbers, and tests here still stepped by 16. Import such numbers, never write them down.
+- **Joints in the right place are not enough.** A hand turned over at 50 m/s while every joint was where it should be. Test a point some way out from each bone.
+- **A storm of 30 m/s on Mars moves nobody,** because the air is so thin. That looked like a fault and is right.
+
 ## 2026-12-25: The rest of the set
 
 - **Shared parts made a family without a style police.** Doors, windows, straps, and bags were taken out of the winning house before anybody designed the next object. Seven designers who never spoke to each other then built objects that a fresh reviewer placed in one colony (belonging 6 to 9.5 of 10). The weakest was the person, the one object that could use almost none of those parts.

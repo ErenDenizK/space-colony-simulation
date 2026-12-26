@@ -11,10 +11,21 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
-import { middleAt, shareAt } from './form';
-import type { Entrance } from './landed';
+import { clearOfLeaf, intoLock } from '../../homes/doorway';
+import { halvesAt } from './form';
+import type { Entrance, Well } from './landed';
 import { addBedding, addNook, carry } from './places';
-import { grooveLines, REACH, type ShellPlan, SIDE_DOOR } from './shell';
+import {
+  crownOf,
+  DEEP_METERS,
+  grooveLines,
+  REACH,
+  type ShellPlan,
+  SIDE_DOOR,
+  type Volume,
+} from './shell';
+import { RAMP } from './site';
+import { addBoot } from './things';
 
 /** Few materials, and all of them grow, are fired, or are poured here. */
 export const HERE = {
@@ -36,12 +47,12 @@ function addClayRing(
   parts: PartBin,
   space: Space,
   size: { width: number; height: number; radius: number },
-  options: { reach?: number; stand?: number; deep?: number; pieces?: number } = {},
+  options: { reach?: number; stand?: number; deep?: number; pieces?: number; group?: string } = {},
 ): void {
-  const { reach = 0.17, stand = 0.1, deep = 0.12, pieces = 14 } = options;
+  const { reach = 0.17, stand = 0.1, deep = 0.12, pieces = 14, group = 'hard' } = options;
   const steps = 10;
   parts.add(
-    'hard',
+    group,
     profileRing(
       { ...size, cornerSteps: steps },
       [
@@ -92,6 +103,7 @@ function addPane(
   space: Space,
   size: { width: number; height: number; radius: number },
   bulge = 0.05,
+  group = 'glass',
 ): void {
   const rows = [1, 0.8, 0.55, 0.28, 0.02].map((share) =>
     roundedRectangle(
@@ -102,10 +114,13 @@ function addPane(
       3,
     ).map((p) => space(p.x, p.y, bulge * (1 - share ** 2))),
   );
-  parts.add('glass', gridSurface(rows, { closed: true }), PALETTE.linen);
+  parts.add(group, gridSurface(rows, { closed: true }), PALETTE.linen);
 }
 
-/** A leaf of bamboo staves, shaped like the push of the air: round at both ends. */
+/**
+ * A leaf of bamboo staves, shaped like the push of the air: round at both ends. It opens inward and
+ * laps behind its ring, so that the air in the house itself holds it shut.
+ */
 function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
   const { door, isIce } = plan.form;
   const middle = door.floor + door.height / 2;
@@ -132,11 +147,11 @@ function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
         : [[-high, high]];
     const tone = blend(HERE.bamboo, HERE.bambooDark, 0.3 + 0.3 * Math.sin(i * 2.7));
     for (const [from, to] of spans) {
-      parts.add('hard', rod(space(x, from, -0.075), space(x, to, -0.075), pitch * 0.515, 8), tone);
+      parts.add('leaf', rod(space(x, from, -0.075), space(x, to, -0.075), pitch * 0.515, 8), tone);
       // Knots of the cane.
       for (let y = from + 0.18 + ((i * 0.37) % 0.3); y < to - 0.05; y += 0.42)
         parts.add(
-          'hard',
+          'leaf',
           rod(space(x, y - 0.007, -0.075), space(x, y + 0.007, -0.075), pitch * 0.555, 8),
           shade(tone, 0.82),
         );
@@ -146,24 +161,30 @@ function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
   for (const y of [-door.height * 0.27, door.height * 0.06]) {
     const wide = door.width / 2 - 0.015;
     parts.add(
-      'fittings',
+      'leaf',
       carry(softBox([wide * 2, 0.055, 0.018], [0, y, -0.022], 0.008), space),
       HERE.metal,
     );
     for (const x of [-0.8, -0.27, 0.27, 0.8])
       parts.add(
-        'fittings',
+        'leaf',
         rod(space(x * wide, y, -0.02), space(x * wide, y, -0.004), 0.012, 8),
         shade(HERE.metal, 1.25),
       );
   }
   const portSpace = within(space, { position: [0, portY, -0.035] });
-  addClayRing(parts, portSpace, port, { reach: 0.06, stand: 0.035, deep: 0.06, pieces: 0 });
-  addPane(parts, within(portSpace, { position: [0, 0, -0.02] }), port, 0.02);
+  addClayRing(parts, portSpace, port, {
+    reach: 0.06,
+    stand: 0.035,
+    deep: 0.06,
+    pieces: 0,
+    group: 'leaf',
+  });
+  addPane(parts, within(portSpace, { position: [0, 0, -0.02] }), port, 0.02, 'leaf-glass');
   // A bow of bent cane to pull at, dark from hands.
   const side = door.width / 2 - 0.13;
   parts.add(
-    'hard',
+    'leaf',
     rope(
       Array.from({ length: 13 }, (_, i) => {
         const u = i / 12;
@@ -185,16 +206,29 @@ function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
     }),
   );
   parts.add('hard', gridSurface(sill, { flip: true }), shade(HERE.clay, 0.92));
+  parts.add(
+    'hard',
+    carry(
+      softBox(
+        [halfSill * 2 - 0.02, DEEP_METERS + door.floor - 0.03, deep - 0.02],
+        [0, (door.floor - 0.03 - DEEP_METERS) / 2 - middle, deep / 2 - 0.1],
+        0.03,
+      ),
+      space,
+    ),
+    shade(HERE.clay, 0.84),
+  );
   // The hall: a bench for boots, a lamp, and where the floor is high, the steps up to warm air.
   const hall = (x: number, y: number, z: number): Vector3 => space(x, y, -0.16 + z);
-  const wide = Math.max(1.3, door.width + 0.3);
+  // Deep enough for the leaf to swing in.
+  const [wide, hallDeep] = [door.width + 0.52, door.width + 0.42];
   parts.add(
     'hall',
     profileRing(
       { width: wide, height: door.height + 0.1, radius: 0.35, cornerSteps: 5 },
       [
         [0, 0],
-        [0, -1.15],
+        [0, -hallDeep],
       ],
       hall,
       { capEnd: true, orient: false },
@@ -207,25 +241,39 @@ function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
       Array.from({ length: 4 }, (_, r) =>
         Array.from({ length: 13 }, (_, c) => {
           const [v, u] = [r / 3, c / 12];
-          return hall(0.12 + u * 0.3, portY + 0.05 - v * 0.8, -1.02 + 0.045 * Math.sin(u * 19) * v);
+          return hall(
+            0.12 + u * 0.3,
+            portY + 0.05 - v * 0.8,
+            0.13 - hallDeep + 0.045 * Math.sin(u * 19) * v,
+          );
         }),
       ),
     ),
     HERE.indigo,
   );
+  // Boots of everybody who lives here, in a row on the floor, and one pair kicked off.
+  const floorY = -door.height / 2 - 0.05;
+  for (const [i, size] of [1, 0.92, 0.62].entries())
+    for (const side of [-1, 1])
+      addBoot(
+        parts,
+        hall(wide / 2 - 0.42 + 0.02 * i, floorY, -0.42 - 0.24 * i + side * 0.055 * size),
+        size,
+        [HERE.indigo, HERE.madder, HERE.ochre][i]!,
+      );
   // A lantern of cast glass under the arch, on a hook of bent cane.
-  const top = plan.doorOpening.spring + plan.doorOpening.rise - middle;
-  const lampAt = space(-door.width / 2 - 0.02, Math.min(top - 0.3, door.height / 2 + 0.02), 0.3);
+  const [lampX, lampY] = [-door.width / 2 - 0.09, door.height / 2 - 0.3];
+  const lampAt = space(lampX, lampY, 0.27);
   parts.add(
     'hard',
     rope(
       [
-        space(-door.width / 2 - 0.12, door.height / 2 - 0.02 + 0.1, -0.02),
-        space(-door.width / 2 - 0.1, door.height / 2 + 0.2, 0.1),
-        space(-door.width / 2 - 0.05, door.height / 2 + 0.24, 0.22),
-        lampAt.clone().add(new Vector3(0, 0.12, 0)),
+        space(lampX, lampY + 0.13, 0.02),
+        space(lampX, lampY + 0.2, 0.12),
+        space(lampX, lampY + 0.19, 0.23),
+        space(lampX, lampY + 0.08, 0.27),
       ],
-      0.012,
+      0.013,
       6,
     ),
     PALETTE.woodDark,
@@ -235,8 +283,16 @@ function addDoor(parts: PartBin, plan: ShellPlan): Entrance {
     lamp: lampAt.clone().add(new Vector3(0, -0.02, 0)),
     target: space(0, -middle, 0.9),
     hall: hall(-wide * 0.25, door.height * 0.32, -0.45),
-    step: space(0, -middle, 0.9),
+    way: {
+      at: space(0, door.floor - middle, 0),
+      floorMeters: 0.34,
+      outMeters: plan.form.weight === 2 ? RAMP.length : 0.9,
+      // The leaf swings in, so one goes on until it has room to close.
+      inMeters: intoLock(0.16 + hallDeep, clearOfLeaf(door.width)),
+    },
     nooks: [],
+    // Its pins stand in the ring, in the plane of the staves.
+    leaf: { hinge: space(-door.width / 2 + 0.01, 0, -0.115), angle: 1.5 },
   };
 }
 
@@ -300,107 +356,97 @@ function addSideDoor(parts: PartBin, plan: ShellPlan): void {
 }
 
 /** The end of the line is the rim of the light well. Daylight falls through it into the room. */
-function addWell(parts: PartBin, plan: ShellPlan): Vector3 {
-  const { form } = plan;
-  const { crest, isDome } = form;
-  const middleY = crest[1] + 0.12;
-  if (!isDome) {
-    // Under a load of soil the well is short and wide, and its own coils carry the ring of glass.
-    const at: [number, number, number] = [-0.9, 0, -0.5];
-    for (let i = 0; i < 5; i += 1) {
-      const radius = 0.98 - i * 0.045;
-      parts.add(
-        'hard',
-        rope(
-          Array.from({ length: 40 }, (_, k) => {
-            const angle = (k / 40) * Math.PI * 2;
-            return new Vector3(
-              at[0] + Math.cos(angle) * radius,
-              middleY - 0.12 + i * 0.13 + (0.13 * k) / 40,
-              at[2] + Math.sin(angle) * radius,
-            );
-          }),
-          0.082,
-          8,
-          true,
-        ),
-        shade(blend(HERE.clay, HERE.plaster, 0.45), 1 - 0.05 * (i % 2)),
-      );
-    }
-    const lens = [1, 0.75, 0.45, 0.02].map((share) =>
-      Array.from({ length: 28 }, (_, k) => {
-        const angle = (k / 28) * Math.PI * 2;
-        return new Vector3(
-          at[0] + Math.cos(angle) * 0.74 * share,
-          middleY + 0.46 + 0.16 * (1 - share ** 2),
-          at[2] + Math.sin(angle) * 0.74 * share,
-        );
-      }),
-    );
-    parts.add('glass', gridSurface(lens, { closed: true, flip: true }), PALETTE.linen);
-    return new Vector3(at[0], middleY + 0.42, at[2]);
-  }
-  const share = shareAt(form, crest[1] - 0.1);
-  const [cx, cz] = middleAt(form, crest[1] - 0.1);
-  const [rx, rz] = [
-    form.halfLength * share - form.thickness[1] * 0.8,
-    form.halfDepth * share - form.thickness[1] * 0.8,
-  ];
+function addWell(parts: PartBin, volume: Volume): Well {
+  const { body } = volume;
+  const { at } = crownOf(volume);
+  const [long, deep] = halvesAt(body, body.top - 0.1);
+  const [rx, rz] = [long * 0.68, deep * 0.68];
   const lens = [1, 0.8, 0.5, 0.02].map((part) =>
     Array.from({ length: 32 }, (_, k) => {
       const angle = (k / 32) * Math.PI * 2;
       return new Vector3(
-        cx + Math.cos(angle) * rx * part,
-        crest[1] - 0.2 + 0.2 * (1 - part ** 2),
-        cz + Math.sin(angle) * rz * part,
+        at.x + Math.cos(angle) * rx * part,
+        body.top - 0.16 + 0.2 * (1 - part ** 2),
+        at.z + Math.sin(angle) * rz * part,
       );
     }),
   );
   parts.add('glass', gridSurface(lens, { closed: true, flip: true }), PALETTE.linen);
-  return new Vector3(cx, crest[1] - 0.26, cz);
+  return { at: new Vector3(at.x, body.top - 0.24, at.z), radius: [rx * 0.94, rz * 0.94] };
 }
 
-/** Posts and a rail of thick cane on the low wall: on a heavy world a hand always wants a hold. */
-function addRails(parts: PartBin, plan: ShellPlan): void {
-  const { arm, armWall, form } = plan;
-  if (form.weight !== 2) return;
-  const count = 6;
-  const tops: Vector3[] = [];
-  for (let i = 0; i <= count; i += 1) {
-    const s = arm.lengthMeters * (0.16 + 0.62 * (i / count));
-    const at = arm.at(s);
-    const inward = armWall.thickness(s, 0.4) / 2 - armWall.offset(s, 0.4);
-    const [x, z] = [at.x - at.nx * inward, at.z - at.nz * inward];
-    const low = armWall.crest(s) - 0.08;
-    const top = new Vector3(x, 0.98, z);
-    tops.push(top);
-    parts.add('hard', rod(new Vector3(x, low, z), top, 0.05, 10), HERE.bamboo);
+/** A long vault does not close by itself. Fired tiles lie on its ridge, each lapped by the next. */
+function addRidgeTiles(parts: PartBin, volume: Volume): void {
+  const { body } = volume;
+  const { at, radius } = crownOf(volume);
+  const [from, to] = [at.x - radius[0] - 0.02, at.x + radius[0] + 0.02];
+  const count = Math.round((to - from) / 0.46);
+  const pitch = (to - from) / count;
+  for (let i = 0; i < count; i += 1) {
+    const rows = [0, 0.04, 1.06, 1.1].map((u, r) =>
+      Array.from({ length: 13 }, (_, k) => {
+        const angle = -0.32 + ((Math.PI + 0.64) * k) / 12;
+        const wide = (r === 0 || r === 3 ? 0.3 : 0.34) + 0.025 * u;
+        return new Vector3(
+          from + (i + u) * pitch,
+          body.top - 0.13 + Math.sin(angle) * wide * 0.5,
+          at.z + Math.cos(angle) * wide * 1.15,
+        );
+      }),
+    );
     parts.add(
       'hard',
-      rope(
-        Array.from({ length: 10 }, (_, k) => {
-          const angle = (k / 9) * Math.PI * 4;
-          return new Vector3(
-            x + Math.cos(angle) * 0.055,
-            0.9 + (k / 9) * 0.05,
-            z + Math.sin(angle) * 0.055,
-          );
-        }),
-        0.009,
-        4,
-      ),
-      HERE.rope,
+      gridSurface(rows),
+      blend(HERE.clay, HERE.plaster, 0.45 + 0.15 * ((i * 5) % 3)),
     );
   }
-  const rail: Vector3[] = [];
-  for (let i = 0; i + 1 < tops.length; i += 1)
-    for (let k = 0; k < 4; k += 1) rail.push(tops[i]!.clone().lerp(tops[i + 1]!, k / 4));
-  rail.push(tops[count]!);
-  parts.add('hard', rope(rail, 0.05, 9), HERE.bamboo);
+}
+
+/** Posts and a rail of thick cane beside the ramp: on a heavy world a hand always wants a hold. */
+function addRails(parts: PartBin, plan: ShellPlan): void {
+  const { door } = plan.form;
+  const middle = door.floor + door.height / 2;
+  const count = 4;
+  for (const side of [-1, 1]) {
+    const tops: Vector3[] = [];
+    for (let i = 0; i <= count; i += 1) {
+      const u = i / count;
+      const out = 0.62 + (RAMP.length - 0.95) * u;
+      const wide = side * (RAMP.halfWidth + 0.13 + 0.12 * u * u);
+      const low = door.floor * (1 - u) - middle;
+      const top = plan.doorSpace(wide, low + 0.98, out);
+      tops.push(top);
+      parts.add('hard', rod(plan.doorSpace(wide, low, out), top, 0.055, 10), HERE.bamboo);
+      parts.add(
+        'hard',
+        rope(
+          Array.from({ length: 10 }, (_, k) => {
+            const angle = (k / 9) * Math.PI * 4;
+            return new Vector3(
+              top.x + Math.cos(angle) * 0.06,
+              top.y - 0.09 + (k / 9) * 0.05,
+              top.z + Math.sin(angle) * 0.06,
+            );
+          }),
+          0.009,
+          4,
+        ),
+        HERE.rope,
+      );
+    }
+    const [first, last] = [tops[0]!, tops[count]!];
+    const beyond = last.clone().sub(first).normalize();
+    const rail = [
+      first.clone().addScaledVector(beyond, -0.18),
+      ...tops,
+      last.clone().addScaledVector(beyond, 0.2),
+    ];
+    parts.add('hard', rope(rail, 0.055, 9), HERE.bamboo);
+  }
 }
 
 /** Everything that is not coils. Not one part of a ship is left. */
-export function addBornParts(parts: PartBin, plan: ShellPlan): Entrance & { well: Vector3 } {
+export function addBornParts(parts: PartBin, plan: ShellPlan): Entrance & { wells: Well[] } {
   const { form } = plan;
   const { window } = form;
   const space: Space = (x, y, z) => new Vector3(window.x + x, window.y + y, plan.glassZ + z);
@@ -435,8 +481,9 @@ export function addBornParts(parts: PartBin, plan: ShellPlan): Entrance & { well
         parts,
         `nook${index}`,
         within(at, { position: [0, 0, -0.1] }),
-        { width: width + 0.4, height: 0.9, depth: 0.3 },
-        { wall: HERE.plaster, cloth: HERE.indigo, floor: HERE.clay },
+        { width: width + 0.4, height: 0.76, depth: 0.34 },
+        { wall: HERE.plaster, cloth: HERE.indigo, floor: HERE.clay, thing: HERE.madder },
+        (['leaves', 'vessels'] as const)[(index + form.plan) % 2]!,
       ),
     );
   });
@@ -451,5 +498,8 @@ export function addBornParts(parts: PartBin, plan: ShellPlan): Entrance & { well
       HERE.rope,
     );
   if (form.weight === 2) addRails(parts, plan);
-  return { ...entrance, well: addWell(parts, plan) };
+  // The long house breathes through its chimneys; its own roof is closed.
+  const open = plan.volumes.filter(({ body }) => body.ridge === 0);
+  for (const volume of plan.volumes) if (volume.body.ridge > 0) addRidgeTiles(parts, volume);
+  return { ...entrance, wells: open.map((volume) => addWell(parts, volume)) };
 }

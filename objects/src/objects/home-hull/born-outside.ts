@@ -9,6 +9,7 @@ import {
   rope,
   smoothstep,
   softBox,
+  stage,
   sweepInPlane,
   turned,
 } from '../../kit/shapes';
@@ -29,7 +30,7 @@ function addCage(parts: PartBin, husk: Husk, ribRadius: number, hoops: readonly 
   for (let i = 0; i < husk.form.ribs; i += 1) {
     // The eye stands close to the ribs that part around the window, so those bend in more steps.
     const isNear = isLarge && Math.abs(wrapAngle((i + 0.5) * husk.pitch)) < 0.85;
-    const steps = isNear ? 48 : isLarge ? 24 : 17;
+    const steps = isNear ? 44 : isLarge ? 21 : 15;
     const path = husk.rib(i, 0.03, 0.985, steps, ribRadius * 0.7);
     cage.add(
       culm(path, ribRadius, { every: isNear ? 8 : 5, phase: i * 2, sides: isNear ? 9 : 6 }),
@@ -160,7 +161,7 @@ function addGutter(parts: PartBin, form: BornForm): void {
   const share = main.shareAt(floor + build.gutter);
   const out = 0.19;
   const y = floor + build.gutter;
-  const spout = -0.78;
+  const spout = form.isTwin ? 0.78 : -0.78;
   const ring = (offset: number, turn: number): Vector3 => {
     const point = main.at(turn, share, offset);
     // It falls a hand's width toward the spout, so that nothing stands in it.
@@ -341,30 +342,72 @@ function addMooring(parts: PartBin, from: Vector3, to: Vector3): void {
   );
 }
 
+/** Each bow is bent on the deck, and then turned up as a whole. */
+function addBows(parts: PartBin, bows: BornForm['bows']): void {
+  bows.forEach(({ path, culms, radius }, i) => {
+    stage(`bow ${i}`, () => addBundle(parts, path, culms, radius));
+    stage('shoes', () => {
+      addShoe(parts, path[0]!, 0.125);
+      addShoe(parts, path[path.length - 1]!, 0.125);
+    });
+  });
+}
+
 /** How the husks are carried. Less weight needs fewer supports, which can stand farther away. */
 function addSupports(parts: PartBin, form: BornForm): void {
   const { main, nest, lock, floor, weight } = form;
   const cane = new Corner(parts, 'cane');
   const hang = (husk: Husk, to: Vector3): void => {
     const tip = husk.at(0, 1).setX(husk.form.center.x).setZ(husk.form.center.z);
-    cane.add(rope(straight(tip.clone().add(v3(0, -0.05, 0)), to, 4), 0.026, 8), CORD);
-    cane.add(lashing(tip.clone().add(v3(0, 0.16, 0)), UP, 0.05, 0.14, 12), BAMBOO_OLD);
+    stage('hangers', () => {
+      cane.add(rope(straight(tip.clone().add(v3(0, -0.05, 0)), to, 4), 0.026, 8), CORD);
+      cane.add(lashing(tip.clone().add(v3(0, 0.16, 0)), UP, 0.05, 0.14, 12), BAMBOO_OLD);
+    });
   };
   const moor = (husk: Husk, turns: readonly number[], reach: number): void => {
     for (const turn of turns) {
       const share = husk.shareAt(floor - 0.05);
       const from = husk.at(turn, share, 0.05);
       const to = husk.at(turn, share, reach).setY(0);
-      addMooring(parts, from, to);
+      stage('moorings', () => addMooring(parts, from, to));
     }
   };
 
+  if (form.isTwin) {
+    if (weight === 2) addRidge(parts, form);
+    else {
+      const bows = form.bows;
+      addBows(parts, bows);
+      // Where the arches meet, short yokes are tied across both, one over every husk.
+      const middle = bows[0]!.path.map((p, i) => p.clone().lerp(bows[1]!.path[i]!, 0.5));
+      for (const husk of [main, nest, lock]) {
+        const { x } = husk.form.center;
+        const k = middle.reduce((best, p, i) => {
+          return Math.abs(p.x - x) < Math.abs(middle[best]!.x - x) ? i : best;
+        }, 0);
+        const [a, b] = bows.map(({ path }) => path[k]!) as [Vector3, Vector3];
+        const over = a.clone().sub(b).normalize().multiplyScalar(0.22);
+        const lift = v3(0, 0.12, 0);
+        cane.add(
+          culm(straight(a.clone().add(over).add(lift), b.clone().sub(over).add(lift), 10), 0.06),
+          BAMBOO_OLD,
+        );
+        const along = middle[k + 1]!.clone().sub(middle[k - 1]!);
+        for (const p of [a, b]) cane.add(lashing(p, along, 0.15, 0.16, 14), CORD);
+        hang(husk, middle[k]!.clone().add(lift));
+      }
+    }
+    moor(main, [-0.62, 0.62, 2.5, -2.5], weight === 0 ? 1.15 : 0.95);
+    moor(nest, [0.5, 2.6], 0.8);
+    if (weight < 2) moor(lock, [-2.4], 0.7);
+    return;
+  }
   if (weight === 0) {
     const curve = new CatmullRomCurve3(form.stalk, false, 'centripetal');
     const path = curve.getSpacedPoints(120);
-    addBundle(parts, path, 5, 0.062, 0.42);
+    stage('bow 0', () => addBundle(parts, path, 5, 0.062, 0.42));
     const foot = form.stalk[0]!;
-    addShoe(parts, foot, 0.17);
+    stage('shoes', () => addShoe(parts, foot, 0.17));
     // Two raking struts and two stays keep the stalk from turning around its foot.
     const knee = curve.getPointAt(0.2);
     for (const end of [v3(3.9, 0, -4.7), v3(6.75, 0, 0.1)]) {
@@ -373,46 +416,124 @@ function addSupports(parts: PartBin, form: BornForm): void {
     }
     cane.add(lashing(knee, curve.getTangentAt(0.2), 0.19, 0.26, 18), CORD);
     const high = curve.getPointAt(0.38);
-    addMooring(parts, high, v3(6.7, 0, -4.6));
-    addMooring(parts, high, v3(6.9, 0, -0.9));
+    stage('stays', () => {
+      addMooring(parts, high, v3(6.7, 0, -4.6));
+      addMooring(parts, high, v3(6.9, 0, -0.9));
+    });
     hang(main, curve.getPoint(5 / 8));
     hang(nest, path[path.length - 1]!);
+    // A twig of the stalk reaches forward for the lock.
+    const fork = curve.getPoint(2.7 / 8);
+    const over = lock.at(0, 1).setX(lock.form.center.x).setZ(lock.form.center.z);
+    over.y += 1.15;
+    const bend = fork
+      .clone()
+      .lerp(over, 0.5)
+      .add(v3(0, 0.75, 0));
+    const twig = new CatmullRomCurve3([fork, bend, over], false, 'centripetal');
+    addBundle(parts, twig.getSpacedPoints(24), 3, 0.036, 0.6);
+    cane.add(lashing(fork, curve.getTangent(2.7 / 8), 0.17, 0.3, 16), CORD);
+    hang(lock, over);
     moor(main, [-0.75, 0.62, 2.4, 3.6], 1.15);
     moor(nest, [-0.6, -2.4], 0.75);
-    for (const turn of [0.75, 2.4, -2.4, -0.75]) addStilt(parts, lock, turn, floor, 0.05);
+    moor(lock, [2.3], 0.7);
     return;
   }
   if (weight === 1) {
     const bows = form.bows;
-    for (const { path, culms, radius } of bows) {
-      addBundle(parts, path, culms, radius);
-      addShoe(parts, path[0]!, 0.125);
-      addShoe(parts, path[path.length - 1]!, 0.125);
-    }
+    addBows(parts, bows);
     const crown = bows[0]!.path[36]!;
     cane.add(lashing(crown.clone().add(v3(0, 0.05, 0)), v3(1, 0, 0), 0.17, 0.34, 18), CORD);
     hang(main, crown);
+    // The second bow leans over both small husks and carries them too.
+    for (const husk of [nest, lock]) {
+      const { x } = husk.form.center;
+      const near = bows[1]!.path.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+      hang(husk, near);
+      cane.add(lashing(near, v3(1, x > 0 ? -0.7 : 0.7, 0.2), 0.15, 0.2, 14), CORD);
+    }
     moor(main, [-0.62, 0.62, 2.1, 3.14, -2.3], 0.95);
-    // The small husks stand on thin legs, so that the large one may sway between them.
-    for (const turn of [-0.4, -1.7, -2.9]) addStilt(parts, nest, turn, floor, 0.055);
-    for (const turn of [0.75, 2.3, -2.3, -0.75]) addStilt(parts, lock, turn, floor, 0.055);
+    moor(nest, [-0.5, -2.5], 0.7);
+    moor(lock, [2.3], 0.6);
     return;
   }
   moor(main, [2.54, 3.14, -2.63], 1.2);
   addRingBeam(parts, form);
-  // Below the bellies stand short, thick posts, close together.
-  for (const [husk, count, near] of [
-    [main, 8, 0.62],
-    [nest, 5, 0.6],
-    [lock, 5, 0.6],
+  // The small husks sit on three stout legs each, spread like those of a stool.
+  for (const [husk, first] of [
+    [nest, -0.5],
+    [lock, 0.75],
   ] as const) {
     const { center } = husk.form;
-    const reach = Math.max(...husk.form.profile.map(([r]) => r)) * near;
+    const reach = Math.max(...husk.form.profile.map(([r]) => r));
+    for (let i = 0; i < 3; i += 1) {
+      const turn = first + (i / 3) * Math.PI * 2;
+      const at = (r: number, y: number): Vector3 =>
+        v3(center.x + Math.sin(turn) * r, y, center.z + Math.cos(turn) * r);
+      const foot = at(reach * 0.92, 0.07);
+      parts.add('cane', rod(foot, at(reach * 0.5, floor - 0.1), 0.105, 12), BAMBOO_OLD);
+      addShoe(parts, foot, 0.125, false);
+    }
+  }
+}
+
+/**
+ * Much weight and two husks of one size: they hang from a pole as thick as a thigh, each in a fan of
+ * short cords. Three trestles carry the pole, two at its ends and one in the gap between the husks.
+ */
+function addRidge(parts: PartBin, form: BornForm): void {
+  const { main, nest, lock, floor } = form;
+  const cane = new Corner(parts, 'cane');
+  const [a, b] = [lock.form.center, nest.form.center];
+  const y = main.tip.y + 0.5;
+  const alongX = (x: number): Vector3 => v3(x, y, a.z + ((x - a.x) / (b.x - a.x)) * (b.z - a.z));
+  const edge = (husk: Husk, side: number): number =>
+    husk.form.center.x + side * Math.max(...husk.form.profile.map(([r]) => r));
+  const gap = (edge(main, 1) + edge(nest, -1)) / 2;
+  const stands = [edge(lock, -1) - 0.16, gap, edge(nest, 1) + 0.16];
+  const line = straight(alongX(stands[0]! - 0.22), alongX(stands[2]! + 0.22), 60);
+  addBundle(parts, line, 5, 0.075);
+  const across = v3(-(b.z - a.z), 0, b.x - a.x).normalize();
+  for (const x of stands) {
+    const head = alongX(x);
+    for (const side of [-1, 1]) {
+      const foot = head
+        .clone()
+        .addScaledVector(across, side * 2.1)
+        .setY(0);
+      const top = head
+        .clone()
+        .addScaledVector(across, side * -0.22)
+        .add(v3(0, 0.42, 0));
+      addBundle(parts, straight(foot.clone().setY(0.06), top, 12), 3, 0.07);
+      addShoe(parts, foot, 0.18, false);
+    }
+    cane.add(lashing(head, v3(1, 0, 0), 0.27, 0.3, 18), CORD);
+    const tie = head.clone().setY(y * 0.56);
+    const half = 2.1 * 0.44 + 0.12;
+    cane.add(
+      culm(
+        straight(
+          tie.clone().addScaledVector(across, -half),
+          tie.clone().addScaledVector(across, half),
+          14,
+        ),
+        0.06,
+      ),
+      BAMBOO_OLD,
+    );
+  }
+  for (const husk of [main, nest, lock]) {
+    const { x } = husk.form.center;
+    const low = husk.shareAt(floor + (husk.tip.y - floor) * 0.66);
+    const count = husk === main ? 8 : 6;
+    const spread = husk === main ? 0.75 : 0.45;
     for (let i = 0; i < count; i += 1) {
       const turn = ((i + 0.5) / count) * Math.PI * 2;
-      const foot = v3(center.x + Math.sin(turn) * reach, 0, center.z + Math.cos(turn) * reach);
-      parts.add('cane', rod(foot, foot.clone().setY(floor - 0.12), 0.095, 10), BAMBOO_OLD);
-      addShoe(parts, foot, 0.115, false);
+      const from = husk.at(turn, low, 0.08);
+      const to = alongX(x + Math.sin(turn) * spread);
+      cane.add(rod(from, to, 0.022, 7), CORD);
+      cane.add(lashing(to, v3(1, 0, 0), 0.24, 0.05, 12), CORD);
     }
   }
 }
@@ -468,24 +589,11 @@ function addRingBeam(parts: PartBin, form: BornForm): void {
   }
 }
 
-function addStilt(parts: PartBin, husk: Husk, turn: number, floor: number, radius: number): void {
-  // It is tied to the nearest rib, which alone can take the load.
-  const rib = husk.ribTurn(Math.round(turn / husk.pitch - 0.5), floor + 0.05);
-  const head = husk.at(rib, husk.shareAt(floor + 0.05), 0.09);
-  const base = husk.at(rib, husk.shareAt(floor), 0.24).setY(0);
-  addBundle(parts, straight(base, head, 9), 1, radius);
-  addShoe(parts, base, radius * 1.5, false);
-  new Corner(parts, 'cane').add(
-    lashing(head.clone().add(v3(0, -0.03, 0)), UP, radius * 1.75, 0.11, 12),
-    CORD,
-  );
-}
-
 /** Mats that hang below the floor. They swing back when wind gets under the husk and break it up. */
 function addFlaps(parts: PartBin, form: BornForm): void {
   const { main, floor, weight } = form;
   if (weight === 2) return;
-  const drop = weight === 0 ? 0.62 : 0.55;
+  const drop = weight === 0 ? 0.5 : 0.36;
   const y = floor - 0.05;
   const share = main.shareAt(y);
   const count = weight === 0 ? 14 : 18;
@@ -634,15 +742,9 @@ function addWayIn(parts: PartBin, form: BornForm): void {
       const z = far + run * (i + 0.5);
       for (const dz of [-0.075, 0.075])
         board(v3(x, y - 0.02, z + dz - 0.068), v3(x, y - 0.02, z + dz + 0.068), way, 0.96);
-      if (weight === 0)
-        // Each step stands on its own two posts, as high above the last one as a knee.
-        for (const side of [-1, 1]) {
-          const p = v3(x + side * (way / 2 - 0.1), 0, z);
-          cane.add(culm(straight(p, p.clone().setY(y - 0.04), 6), 0.034, { phase: i }), BAMBOO);
-          addShoe(parts, p, 0.05, false);
-        }
     }
-    if (weight === 1)
+    {
+      // Every step is as high as a knee where little weighs, and still two cheeks carry them all.
       for (const side of [-1, 1]) {
         const cheek = x + side * (way / 2 - 0.09);
         cane.add(
@@ -650,6 +752,7 @@ function addWayIn(parts: PartBin, form: BornForm): void {
           BAMBOO_OLD,
         );
       }
+    }
   }
   // The rail follows the edge of the landing and then the way down.
   const slope = (u: number): number => lerp(top, 0, u);
@@ -679,10 +782,22 @@ function addWayIn(parts: PartBin, form: BornForm): void {
   );
 }
 
+/** Where the two hinges sit, in shares of half the height of the door. */
+const HINGES = [-0.62, 0.3] as const;
+const hingeAt = ({ lock, door }: BornForm, up: number): Vector3 =>
+  lock.beside(door, -door.halfWidth - 0.005, up, 0);
+
+/** The line around which the door turns. The wall leans, and so does the door that stands open. */
+export function doorHinge(form: BornForm): { at: Vector3; axis: Vector3; radians: number } {
+  const [low, high] = HINGES.map((share) => hingeAt(form, share * form.door.halfHeight));
+  return { at: low!, axis: high!.clone().sub(low!).normalize(), radians: -1.75 };
+}
+
 /** The husk's own door: a leaf of split culms in a bent rim, with a pane at the height of the eyes. */
 function addDoor(parts: PartBin, form: BornForm): void {
   const { lock, door, weight } = form;
   const cane = new Corner(parts, 'cane');
+  const leaf = new Corner(parts, 'leaf');
   const back = -0.07;
   const { halfWidth: a, halfHeight: b, power } = door;
   const paneUp = b * 0.42;
@@ -711,13 +826,13 @@ function addDoor(parts: PartBin, form: BornForm): void {
           [right, -0.02],
         ].map(([x, out]) => lock.beside(door, x!, up, back + out!));
       });
-      cane.add(
+      leaf.add(
         gridSurface(rows),
         shade(blend(PALETTE.clay, PALETTE.shell, 0.26), 0.98 + 0.12 * ((i * 0.43) % 1)),
       );
     }
   }
-  cane.add(rope(lock.edge(door, 72, back + 0.012, -0.035), 0.036, 8, true), BAMBOO);
+  leaf.add(rope(lock.edge(door, 72, back + 0.012, -0.035), 0.036, 8, true), BAMBOO);
   const eye: Opening = {
     ...door,
     y: door.y + paneUp,
@@ -725,15 +840,15 @@ function addDoor(parts: PartBin, form: BornForm): void {
     halfHeight: paneRadius,
     power: 2,
   };
-  cane.add(rope(lock.edge(eye, 32, back + 0.02, 0.012), 0.026, 8, true), BAMBOO);
+  leaf.add(rope(lock.edge(eye, 32, back + 0.02, 0.012), 0.026, 8, true), BAMBOO);
   // Felt behind the slats keeps the warmth in.
   const felt = [lock.edge(door, 48, back - 0.012, -0.01), lock.edge(eye, 48, back - 0.012, 0.004)];
-  cane.add(gridSurface(felt, { closed: true }), shade(PALETTE.clay, 0.42));
-  parts.add('glass', lock.pane(eye, back + 0.01).geometry, PALETTE.linen);
+  leaf.add(gridSurface(felt, { closed: true }), shade(PALETTE.clay, 0.42));
+  parts.add('leafGlass', lock.pane(eye, back + 0.01).geometry, PALETTE.linen);
   // Two battens, a pull of cord, and hinges that are only cord as well.
-  for (const up of [-b * 0.62, -b * 0.02]) {
+  for (const up of HINGES.map((share) => share * b)) {
     const half = a * 0.86;
-    cane.add(
+    leaf.add(
       rope(
         Array.from({ length: 7 }, (_, i) =>
           lock.beside(door, lerp(-half, half, i / 6), up, back + 0.036),
@@ -743,7 +858,7 @@ function addDoor(parts: PartBin, form: BornForm): void {
       ),
       BAMBOO_OLD,
     );
-    const hinge = lock.beside(door, -a - 0.005, up, 0);
+    const hinge = hingeAt(form, up);
     cane.add(lashing(hinge, UP, 0.062, 0.14, 12), CORD);
   }
   const hand = Array.from({ length: 9 }, (_, i) => {
@@ -755,7 +870,7 @@ function addDoor(parts: PartBin, form: BornForm): void {
       back + 0.045 + 0.06 * Math.sin(u * Math.PI),
     );
   });
-  cane.add(rope(hand, 0.017, 8), PALETTE.accent);
+  leaf.add(rope(hand, 0.017, 8), PALETTE.accent);
   // The lamp hangs from a bent withe beside the door, where no head meets it.
   const lamp = lampOverDoor(form);
   parts.add(
@@ -777,7 +892,7 @@ function addDoor(parts: PartBin, form: BornForm): void {
     [-0.1, 0.035],
   ] as const)
     cane.add(lashing(lamp.clone().add(v3(0, dy, 0)), UP, r, 0.03, 14), BAMBOO_OLD);
-  const root = lock.beside(door, door.halfWidth * -1.02, door.halfHeight * 0.46, 0.04);
+  const root = lock.beside(door, door.halfWidth * 1.02, door.halfHeight * 0.46, 0.04);
   const hook = lamp.clone().add(v3(0, 0.24, 0));
   const arm = [
     root,
@@ -801,7 +916,7 @@ function addDoor(parts: PartBin, form: BornForm): void {
 }
 
 export const lampOverDoor = (form: BornForm): Vector3 =>
-  form.lock.beside(form.door, form.door.halfWidth * -1.12, form.door.halfHeight * 0.52, 0.4);
+  form.lock.beside(form.door, form.door.halfWidth * 1.16, form.door.halfHeight * 0.52, 0.4);
 
 /** Where weight tires everybody, there is a seat wherever one stops. */
 function addBench(parts: PartBin, form: BornForm): void {
@@ -870,38 +985,50 @@ function addSleeve(
 export function addBornOutside(parts: PartBin, form: BornForm): void {
   const { main, nest, lock, build, floor } = form;
   const lowHoops = build.hoops.map((y) => floor + y);
-  addCage(parts, main, build.ribRadius, lowHoops);
+  stage('main cage', () => addCage(parts, main, build.ribRadius, lowHoops));
   const small = build.ribRadius * 0.82;
   const hoopsOf = (tall: number): number[] =>
     lowHoops.map((y) => (y > floor ? floor + (y - floor) * tall : y));
-  addCage(
-    parts,
-    nest,
-    small,
-    [...hoopsOf(build.nest.tall), floor - 0.28].filter((y) => y > nest.heightAt(0.05)),
+  const nestHoops = [...hoopsOf(build.nest.tall), floor - 0.28];
+  stage('nest cage', () =>
+    addCage(
+      parts,
+      nest,
+      small,
+      nestHoops.filter((y) => y > nest.heightAt(0.05)),
+    ),
   );
-  addCage(parts, lock, small, hoopsOf(build.lock.tall));
+  stage('lock cage', () => addCage(parts, lock, small, hoopsOf(build.lock.tall)));
   const count = form.weight === 0 ? 7 : form.weight === 1 ? 9 : 11;
-  addLeaves(parts, main, { count, low: floor + build.leaves, lift: build.ribRadius });
-  addLeaves(parts, nest, {
-    count: 7,
-    low: floor + (build.leaves - 0.1) * build.nest.tall,
-    lift: small,
+  stage('leaves', () => {
+    addLeaves(parts, main, { count, low: floor + build.leaves, lift: build.ribRadius });
+    addLeaves(parts, nest, {
+      count: 7,
+      low:
+        floor +
+        (form.isTwin
+          ? lerp(build.leaves, build.profile[build.profile.length - 1]![1], 0.35)
+          : build.leaves - 0.1) *
+          build.nest.tall,
+      lift: small,
+    });
+    const { door } = form;
+    addLeaves(parts, lock, {
+      count: 7,
+      low: floor + Math.max(build.leaves * build.lock.tall, door.halfHeight * 2 + 0.25),
+      lift: small,
+      brow: { turn: door.turn, low: floor + door.halfHeight * 2 + 0.16 },
+    });
   });
-  const { door } = form;
-  addLeaves(parts, lock, {
-    count: 7,
-    low: floor + Math.max(build.leaves * build.lock.tall, door.halfHeight * 2 + 0.25),
-    lift: small,
-    brow: { turn: door.turn, low: floor + door.halfHeight * 2 + 0.16 },
+  stage('gutter', () => addGutter(parts, form));
+  stage('supports', () => addSupports(parts, form));
+  stage('flaps', () => addFlaps(parts, form));
+  stage('sleeves', () => {
+    addSleeve(parts, main, main.openings[1]!, nest, nest.openings[0]!, form.lining);
+    addSleeve(parts, main, main.openings[2]!, lock, lock.openings[0]!, form.lining);
   });
-  addGutter(parts, form);
-  addSupports(parts, form);
-  addFlaps(parts, form);
-  addSleeve(parts, main, main.openings[1]!, nest, nest.openings[0]!, form.lining);
-  addSleeve(parts, main, main.openings[2]!, lock, lock.openings[0]!, form.lining);
-  addDoor(parts, form);
-  addWayIn(parts, form);
+  stage('door', () => addDoor(parts, form));
+  stage('way in', () => addWayIn(parts, form));
   contactShade(parts, circleLoop(v3(0, 0, 0), 1.4), {
     reachMeters: 1.9,
     strength: form.weight === 2 ? 0.5 : 0.32,
