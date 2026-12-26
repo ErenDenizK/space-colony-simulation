@@ -13,7 +13,7 @@ import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
 import { fitPattern, highestReach } from './look.ts';
 import { Leaning, standAmong } from './graves.ts';
-import { risenAt, SINKING_DAYS } from './afloat.ts';
+import { castUnderCover, risenAt, SINKING_DAYS } from './afloat.ts';
 import type { Answering, Asked } from './asking.ts';
 import { shipAt } from './berth.ts';
 import { deckAt } from './deck-ways.ts';
@@ -85,12 +85,15 @@ import { pathsAround, Yards } from './yards.ts';
 import {
   AT_ONCE,
   BUILDING_SECONDS,
+  coveredBy,
   FALLING_SECONDS,
   HEAP_SECONDS,
   Following,
+  isCovered,
   LAMP_SECONDS,
   leftBefore,
   Pace,
+  paceOf,
   risenBy,
   secondsFor,
   Steady,
@@ -475,29 +478,34 @@ export class ShownColony {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
     const least = placement.kind === 'grown' ? ADDING_DAYS : RISE_DAYS;
     const rising = this.pace.days(secondsFor(placement.kind), least);
+    const by = isCovered(placement.kind) ? coveredBy : risenBy;
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
       const { from = 0, until = Infinity, on } = placement;
       if (this.day >= until) return 0;
-      const risen = from <= 0 ? 1 : risenBy(from - RISE_DAYS, this.day, rising);
+      const risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
       // What people added to a house stands and falls with it.
       return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
     }
     const structure = this.state.structures[placement.structure]!;
-    let risen = structure.builtDay <= 0 ? 1 : risenBy(structure.builtDay, this.day, rising);
+    let risen = structure.builtDay <= 0 ? 1 : by(structure.builtDay, this.day, rising);
     // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
     const end = this.marks.endOf(structure.id, this.day);
     if (end?.ending === 'cut loose') risen *= smoothstep(RISE_DAYS, 0, this.day - end.day);
     risen *= leftOfWreck(structure, this.day);
     if (placement.until === undefined) return risen;
     // The wreck is gone before the new walls rise.
-    return risen * leftBefore(placement.until - rising, this.day, rising);
+    const gone = placement.until - rising;
+    if (isCovered(placement.kind)) return risen * (1 - coveredBy(gone, this.day, rising));
+    return risen * leftBefore(gone, this.day, rising);
   }
 
   /** In which direction the work on a row goes. See `sites.ts`. */
   private turnOf(row: number): Turn {
     const placement = this.plan.placements[row]!;
-    if (!this.isGoing(placement)) return 'comes';
+    const { on } = placement;
+    // What is added to a house goes only with it. Something larger takes its place behind the cloth.
+    if (!this.isGoing(on === undefined ? placement : this.plan.placements[on]!)) return 'comes';
     const { structure, until } = placement;
     const isCleared =
       structure === null || leftOfWreck(this.state.structures[structure]!, this.day) < 1;
@@ -511,20 +519,21 @@ export class ShownColony {
 
   /** At sea, nothing falls into itself: it appears, and it goes down with its raft. */
   private afloat(
-    { structure, from = 0, until = Infinity, replaces }: Placement,
+    { kind, structure, from = 0, until = Infinity, replaces }: Placement,
     days: number,
   ): number {
     const { day } = this;
     if (day >= until) return 0;
     if (replaces) return day >= from ? 1 : 0;
-    if (structure === null) return risenAt(from, day, days);
+    const by = isCovered(kind) ? castUnderCover : risenAt;
+    if (structure === null) return by(from, day, days);
     const one = this.state.structures[structure]!;
     const { builtDay, sunkDay, raft } = one;
     const carrier = this.plan.fleet!.rafts.find(({ id }) => id === (raft ?? structure));
     if (sunkDay !== null && day >= sunkDay + SINKING_DAYS) return 0;
     // Waves and salt take the last of a wreck, and nobody has to clear it away.
     const done = Math.max(builtDay, carrier?.from ?? 0, from);
-    return risenAt(done, day, days) * leftOfWreck(one, day);
+    return by(done, day, days) * leftOfWreck(one, day);
   }
 
   /**
@@ -551,14 +560,20 @@ export class ShownColony {
     const flight = this.pace.days(BUILDING_SECONDS, SHIP_DAYS);
     const away = shipAwayOn(this.touchdowns, this.day, flight);
     this.away.follow([away], seconds, () => BUILDING_SECONDS);
+    const wanted = placements.map((p) => this.wantedOf(p));
+    if (seconds === null) this.sites.jump();
     this.risen.follow(
-      placements.map((p) => this.wantedOf(p)),
+      this.sites.inTurn(
+        wanted,
+        (row) => (seconds === null ? wanted[row]! : this.growthOf(row)),
+        (row) => this.turnOf(row),
+      ),
       seconds,
       (row) => {
         const { kind, replaces, isReplaced, until = Infinity } = placements[row]!;
         // One thing in the place of another: nobody may see the gap between them.
         const isSwap = this.day >= until ? isReplaced : replaces;
-        return isSwap ? AT_ONCE : secondsFor(kind);
+        return isSwap ? AT_ONCE : paceOf(kind);
       },
       (row) => !this.isGoing(placements[row]!),
     );

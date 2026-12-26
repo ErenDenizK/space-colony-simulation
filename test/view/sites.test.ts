@@ -22,7 +22,7 @@ describe('a building site', () => {
       const { scaffold, cover, built } = siteAt(share);
       // The cloth is closed whenever something changes behind it, except for the soil at the walls.
       if (built > 0 && built < 0.72) throw new Error(`${built} stands at ${share}`);
-      if (share > 0.45 && share < 0.55) expect(cover).toBe(1);
+      if (share > 0.47 && share < 0.53) expect(cover).toBe(1);
       // Cloth hangs on something.
       expect(scaffold).toBeGreaterThanOrEqual(cover);
     }
@@ -49,10 +49,35 @@ describe('a building site', () => {
       .slice(0, -1)
       .map((share) => sites.on([1 - share, 0], turnOf, null).covers[0]);
     const come = steps.map((share) => sites.on([0, share], turnOf, null).covers[0]);
-    expect(goes.slice(45).every((one) => one?.cover === 1)).toBe(true);
-    expect(come.slice(0, 55).every((one) => one?.cover === 1)).toBe(true);
+    expect(goes.slice(47).every((one) => one?.cover === 1)).toBe(true);
+    expect(come.slice(0, 53).every((one) => one?.cover === 1)).toBe(true);
     expect(come.at(-1)).toBeUndefined();
     expect(goes.at(-1)!.at.variant).toBe(come[0]!.at.variant);
+  });
+
+  it('changes its mind without a jump when a building makes room before it stands', () => {
+    const sites = sitesOf([at({ until: 900 }), at({ structure: 1, variant: 9 })]);
+    // Years fly by. The first building has hardly begun, and the next one is due already.
+    const shares = [
+      ...steps.slice(0, 42).map((share) => [share, 0] as const),
+      ...steps.slice(0, 42).map((share) => [0.41 - share, share] as const),
+      ...steps.slice(42).map((share) => [0, share] as const),
+    ];
+    let last = 0;
+    shares.forEach((now, i) => {
+      const turnOf = (row: number): Turn => (row === 0 && i > 41 ? 'makes room' : 'comes');
+      const cover = sites.on(now, turnOf, null).covers[0]?.cover ?? 0;
+      expect(Math.abs(cover - last)).toBeLessThan(0.06);
+      last = cover;
+    });
+    expect(last).toBe(0);
+  });
+
+  it('begins with an addition only when the scaffold of the house is gone', () => {
+    const house = at({ from: 100 });
+    const sites = sitesOf([house, at({ kind: 'grown', structure: null, on: 0, from: 300 })]);
+    expect(sites.inTurn([1, 0.4], (row) => [0.9, 0][row]!, comes)).toEqual([1, 0]);
+    expect(sites.inTurn([1, 0.4], (row) => [1, 0][row]!, comes)).toEqual([1, 0.4]);
   });
 
   it('puts what people add later in the place of what they had added before', () => {

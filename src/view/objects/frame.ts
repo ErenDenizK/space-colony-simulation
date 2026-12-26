@@ -391,5 +391,17 @@ export function alongOf({ xs, zs }: Frame, [x, , z]: readonly [number, number, n
   return wide >= deep ? (x - xs[0]!) / wide : (z - zs[0]!) / deep;
 }
 
+/** Meters from one bar across the poles to the next. The lowest is as high above the ground. */
+export const BARS = 1.05;
+
+/** People are done with one part and go on along the site, so many meters of work for each meter. */
+const ONWARD = 0.12;
+
+/** When people come to a place on their way along the site, in meters. See `raising.ts`. */
+export function laterAt(frame: Frame, at: readonly [number, number, number]): number {
+  const { xs, zs } = frame;
+  return ONWARD * alongOf(frame, at) * Math.max(xs.at(-1)! - xs[0]!, zs.at(-1)! - zs[0]!);
+}
+
 /** The four walls: the front, the right, the back, and the left one. */
 export const wallsOf = (frame: Frame): Wall[] => OUT.map((_, side) => new Wall(frame, side));

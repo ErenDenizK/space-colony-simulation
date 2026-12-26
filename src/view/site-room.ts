@@ -111,13 +111,14 @@ export class SiteRoom {
 
   /**
    * Everything that a scaffold around some rows has to know. All of them stand on the same spot, and
-   * people go on living in the house at row `on`.
+   * people go on living in the house that something is added to.
    */
-  around(rows: readonly number[], on: number | undefined): Lot {
+  around(rows: readonly number[]): Lot {
     const { placements, fleet } = this.plan;
     const at = placements[rows[0]!]!;
     const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
-    const own = new Set([...rows, ...(on === undefined ? [] : [on])]);
+    const homes = [...new Set(rows.flatMap((row) => placements[row]!.on ?? []))];
+    const own = new Set([...rows, ...homes]);
     const reachOf = ({ kind, variant, scale }: Placement): number => {
       const { width, depth } = objectModel(kind, variant);
       return (Math.hypot(width, depth) / 2) * scale;
@@ -173,7 +174,7 @@ export class SiteRoom {
       };
     });
     const isAfloat = Boolean(fleet) || this.isAloft;
-    const passage = on === undefined ? null : passageOf(placements[on]!, on, () => 0);
+    const passages = homes.flatMap((row) => passageOf(placements[row]!, row, () => 0) ?? []);
     /** The ground is even enough that one height tells for a square meter. */
     const levels = new Map<string, number>();
     const levelAt = (right: number, ahead: number): number => {
@@ -185,15 +186,11 @@ export class SiteRoom {
     };
     return {
       blocks,
-      doors: passage
-        ? [passage.points.at(-1)!].map(([x, , z]) => {
-            const [right, ahead] = inSite(x, z);
-            return {
-              ...{ x: right, z: ahead },
-              heading: passage.heading - at.heading,
-            };
-          })
-        : [],
+      doors: passages.map(({ points, heading }) => {
+        const [x, , z] = points.at(-1)!;
+        const [right, ahead] = inSite(x, z);
+        return { x: right, z: ahead, heading: heading - at.heading };
+      }),
       freeFrom: (right, ahead, [outRight, outAhead]) => {
         let free = 0;
         for (let step = STEP; step <= FARTHEST + 1e-6; step += STEP) {

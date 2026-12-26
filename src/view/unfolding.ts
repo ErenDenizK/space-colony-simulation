@@ -12,7 +12,7 @@ import type { ObjectKind } from './objects/catalog.ts';
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
 /** Seconds in which a scaffold goes up around a site, is covered with cloth, and goes again. */
-export const COVERED_SECONDS = 6.5;
+export const COVERED_SECONDS = 8;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
 const SMALL_SECONDS = 1.2;
 /** Seconds in which a lamp comes on or goes off. */
@@ -65,12 +65,17 @@ export const AT_ONCE = 1e-6;
 /** Seconds of the visitor that a thing takes to rise. */
 export const secondsFor = (kind: ObjectKind): number =>
   isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
+/** The seconds to give to `Following`, so that a thing never rises faster than it should. */
+export const paceOf = (kind: ObjectKind): number =>
+  secondsFor(kind) * (isCovered(kind) ? STEEPEST / COVERED_STEEPEST : 1);
 /** After a longer pause, nobody remembers what the picture looked like. */
 const FORGOTTEN_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */
 const PACE_SECONDS = 0.35;
 /** So much faster than on average `smoothstep` rises in its middle. */
 const STEEPEST = 1.5;
+/** The same for work behind cloth. Each part of a scaffold sets out softly, so the whole goes evenly. */
+const COVERED_STEEPEST = 1.15;
 
 /** How fast the days pass for whoever looks. */
 export class Pace {
@@ -159,6 +164,11 @@ export class Following {
 /** How much of something stands that is done on `doneDay` and takes some days. */
 export function risenBy(doneDay: number, day: number, days: number): number {
   return smoothstep(doneDay - days, doneDay, day);
+}
+
+/** The same for work behind cloth, which goes on evenly. */
+export function coveredBy(doneDay: number, day: number, days: number): number {
+  return clamp(1 + (day - doneDay) / days, 0, 1);
 }
 
 /** How much of something is left that has to be gone on `goneDay`, when that takes some days. */

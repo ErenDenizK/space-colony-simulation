@@ -3,7 +3,7 @@
 import { DUG_EDGE } from '../lookout.ts';
 import { FLOOR_LEFT, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
-import { RAISING } from '../objects/raising.ts';
+import { EASE, STEPS } from '../objects/raising.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { BROWN_LOAM, FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
@@ -77,6 +77,7 @@ uniform vec3 uSize; // width, height, and depth of the whole object, in meters
 /** Only corners know about it. */
 const GOING_UP = /* glsl */ `
 in vec4 origin; // where a corner comes from that goes up in its turn, and when. The last is 1 for all others
+#define EASE ${EASE}
 /**
  * Where a corner is while a building goes up. The walls rise to their full height first. What lies
  * flat between them, as a roof does, waits on the floor and is lifted into its place at the end.
@@ -84,10 +85,16 @@ in vec4 origin; // where a corner comes from that goes up in its turn, and when.
  */
 vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
   // Its part has a turn of its own, see raising.ts.
-  if (origin.w < 0.99) {
+  if (origin.w < 0.0) {
+    float begins = floor(-origin.w) / ${STEPS}.0;
+    float share = clamp((built - begins) / fract(-origin.w), 0.0, 1.0);
+    // It sets out and comes to rest softly, and moves evenly in between, as eased() does.
+    float early = min(share, EASE);
+    float late = max(share - 1.0 + EASE, 0.0);
+    float even = clamp(share - EASE, 0.0, 1.0 - 2.0 * EASE);
+    float raised = ((early * early - late * late) / (2.0 * EASE) + even + late) / (1.0 - EASE);
     // Before that, all of it is one place far below the ground, where nobody sees it.
-    float raised = smoothstep(0.0, 1.0, (built - origin.w) / ${RAISING});
-    return raised > 0.0 ? mix(origin.xyz, p, raised) : vec3(0.0, -4000.0, 0.0);
+    return share > 0.0 ? mix(origin.xyz, p, raised) : vec3(0.0, -4000.0, 0.0);
   }
   float lift = smoothstep(0.7, 1.0, built);
   if (isSoil) return vec3(p.x, p.y * lift, p.z);

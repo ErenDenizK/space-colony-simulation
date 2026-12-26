@@ -8,15 +8,20 @@
 
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { alongOf, wallsOf, type Frame, type Wall } from './frame.ts';
+import { laterAt, BARS, wallsOf, type Frame, type Wall } from './frame.ts';
 import { FINISH, type ObjectModel } from './model.ts';
-import { outOfPlane, type Raising } from './raising.ts';
+import { outOfPlane, reached, type Raising } from './raising.ts';
 import { frameOf, raisedModel } from './scaffold.ts';
 import type { Point, Shape } from './shape.ts';
 
-/** Height of one strip, and how far it reaches over the next one, in meters. */
-const STRIP = 1.95;
+/** A strip hangs down over two bars, and a little over the next strip. No strip is lower than this. */
+const STRIP = 2 * BARS;
 const LAPS = 0.16;
+const LOWEST = 0.9;
+/** So much of a strip hangs when people begin with the one below it. */
+const BELOW = 0.4;
+/** When people begin with the roof, in meters of work. By then, its bars are there. */
+const ROOF = 3.2;
 /** How far the roof hangs in the middle of a field, in meters. */
 const SAG = 0.16;
 /** Height of a gate. */
@@ -117,22 +122,21 @@ class Weaver {
     const top = (share: number): number => highFrom + (highTo - highFrom) * share;
     const isGate = wall.isGate(field);
     const lowest = isGate ? GATE : -this.frame.buried;
-    const least = Math.min(highFrom, highTo);
-    const count = Math.max(1, Math.round((least - Math.max(0, lowest)) / STRIP));
+    // Each strip but the first is tied to a bar.
+    const bars: number[] = [];
+    for (let y = STRIP; y < Math.min(highFrom, highTo) - LOWEST; y += STRIP)
+      if (y > lowest + LOWEST) bars.unshift(y);
+    const count = bars.length + 1;
     const columns = isFine ? 10 : 2;
-    const place = alongOf(this.frame, wall.at((from + to) / 2, 0, 0));
+    let begins = laterAt(this.frame, wall.at((from + to) / 2, 0, 0));
     const fold = random.between(1.2, 2.6);
     const phase = random.uniform() * 6;
     for (let strip = 0; strip < count; strip += 1) {
       const color = this.paint();
       const isLast = strip === count - 1;
       const rows = isFine ? (isLast ? 5 : 4) : isLast ? 2 : 1;
-      const start = (share: number): number =>
-        top(share) + ((Math.max(0, lowest) - top(share)) * strip) / count;
-      const end = (share: number): number =>
-        isLast
-          ? lowest
-          : top(share) + ((Math.max(0, lowest) - top(share)) * (strip + 1)) / count - LAPS;
+      const start = (share: number): number => (strip === 0 ? top(share) : bars[strip - 1]!);
+      const foot = isLast ? lowest : bars[strip]! - LAPS;
       // An upper strip lies over the lower one.
       const out = 0.012 * (count - 1 - strip);
       const slack = random.between(0.03, 0.09);
@@ -142,45 +146,46 @@ class Weaver {
         const folds = 0.045 * (0.35 + 0.65 * t) * Math.sin(fold * 6.28 * s + phase + strip);
         const bulge = wave * (slack * Math.sin(Math.PI * t) + folds);
         const lift = isLast && !isGate ? 0 : 0.05 * t * wave * Math.sin(5 * s + phase);
-        const y = start(s) + (end(s) - start(s)) * t + lift;
+        const y = start(s) + (foot - start(s)) * t + lift;
         return wall.at(from + (to - from) * s, y, out + Math.max(-0.05, bulge) + more);
       };
-      // All of it comes down together from the edge of the roof, so no strip ever hangs in the air.
+      // It unrolls from the edge of the roof, or from its bar.
       const origin = (at: Point): Point => {
         const share = ((wall.side % 2 === 0 ? at[0] : at[2]) - from) / (to - from);
-        return [at[0], top(share), at[2]];
+        return [at[0], start(share), at[2]];
       };
       const isTurned = wall.side < 2 === (wall.side % 2 === 0);
       const grid = spread(columns, rows, surface);
-      raising.part(0.36 * place, origin, (shape) =>
+      const turn = raising.part(begins, origin, (shape) =>
         // Cloth is darker at its foot, where it is wet and dirty.
         this.sheet(shape, grid, isTurned, ([, y]) =>
           toned(color, 0.68 + 0.32 * Math.min(1, Math.max(0, y) / 0.9)),
         ),
       );
+      begins = reached(turn, isLast ? 1 : BELOW);
       const isMended = random.chance(0.2) && !isGate && to - from > 1.4;
       // From afar nobody sees a mended hole, and all else has to be the same there.
       if (!isFine || !isMended) continue;
       const own = new RandomStream('patch', wall.side, field, strip);
-      const long = Math.max(0.8, start(0.5) - end(0.5));
+      const long = Math.max(0.8, start(0.5) - foot);
       const [wide, tall] = [own.between(0.45, 0.75) / (to - from), own.between(0.35, 0.65) / long];
       const [s, t] = [own.between(0.15, 0.85 - wide), own.between(0.12, 0.85 - tall)];
       const rag = toned(own.pick(RAGS), own.between(0.8, 1.15));
       const patch = spread(4, 3, (i, k) => surface(s + wide * i, t + tall * k, 0.012));
-      raising.part(0.36 * place, origin, (shape) => this.sheet(shape, patch, isTurned, () => rag));
+      raising.part(turn, origin, (shape) => this.sheet(shape, patch, isTurned, () => rag));
     }
-    if (isGate) this.curtains(wall, field, place);
+    if (isGate) this.curtains(wall, field, begins);
   }
 
   /** Both halves of the cloth in a gate are tied to its poles, so that people can walk through. */
-  private curtains(wall: Wall, field: number, place: number): void {
+  private curtains(wall: Wall, field: number, begins: number): void {
     const { raising, random } = this;
     const ends = [wall.lines[field]!, wall.lines[field + 1]!] as const;
     ends.forEach((along, i) => {
       const inward = i === 0 ? 1 : -1;
       const color = this.paint(0.5);
       raising.shape.use({ color, finish: FINISH.membrane, gloss: 0.2, slot: 0 });
-      raising.part(0.36 * place + 0.2, outOfPlane([0, GATE + 0.1, 0], [0, -1, 0]), (shape) => {
+      raising.part(begins, outOfPlane([0, GATE + 0.1, 0], [0, -1, 0]), (shape) => {
         // A bundle that is slim where the rope holds it.
         const at = (y: number, wide: number): Point => wall.at(along + inward * wide, y, 0);
         shape.bar(at(GATE + 0.08, 0.1), at(1.15, 0.055), 0.095, 7, 0.05);
@@ -218,7 +223,7 @@ class Weaver {
         const color = this.random.chance(0.06) ? this.paint(1) : colors[isLong ? column : row]!;
         const middle = between(a, c, 0.5);
         raising.part(
-          0.36 * alongOf(this.frame, middle) + 0.1,
+          ROOF + laterAt(frame, middle),
           outOfPlane(a, isLong ? [1, 0, 0] : [0, 0, 1]),
           (shape) => this.sheet(shape, grid, true, () => color),
         );

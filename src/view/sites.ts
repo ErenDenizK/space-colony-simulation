@@ -17,10 +17,10 @@ import { isCovered } from './unfolding.ts';
 
 /** Shares of the work at which something begins to go up, stands, begins to go down, and is gone. */
 type Phases = readonly [up: number, stands: number, down: number, gone: number];
-const SCAFFOLD: Phases = [0, 0.32, 0.68, 1];
-const CLOTH: Phases = [0.19, 0.45, 0.55, 0.81];
+const SCAFFOLD: Phases = [0, 0.36, 0.64, 1];
+const CLOTH: Phases = [0.24, 0.47, 0.53, 0.76];
 /** At this share, the building takes its place. */
-const CHANGES = 0.48;
+const CHANGES = 0.485;
 /** With so much of a building, its walls and roof stand, and only the soil around it is missing. */
 const WALLS_STAND = 0.72;
 
@@ -115,20 +115,27 @@ export function shutBy(
   return shut;
 }
 
+/** One place on which something is built, and all that ever takes the place of it. */
 interface Site {
-  row: number;
-  /** The row whose place it takes, and the one that takes its place. */
-  before: Site | null;
-  next: Site | null;
+  /** The rows of what stands there, one after the other. */
+  rows: number[];
+  /** Whether it was added to a house, and to which one. */
+  on: number | null;
   /** Known once somebody works there. */
   at: Omit<Placement, 'kind'> | null;
-  over: number;
-  isAddition: boolean;
+  /**
+   * Whether the cloth has been closed there since the ground was empty. Null after a jump in time,
+   * when nobody has seen it.
+   */
+  isTaken: boolean | null;
 }
+
+/** With so much of the work done, the cloth is closed, and the building does not stand yet. */
+const CLOSED = 0.48;
 
 /** The building sites of a plan. */
 export class Sites {
-  private readonly sites: Site[] = [];
+  private readonly sites: readonly Site[];
   private readonly plan: SettlementPlan;
   private readonly room: SiteRoom;
 
@@ -136,31 +143,95 @@ export class Sites {
   constructor(plan: SettlementPlan, height: (x: number, z: number) => number) {
     this.plan = plan;
     this.room = new SiteRoom(plan, height);
-    const last = new Map<string, Site>();
+    const sites = new Map<string, Site>();
     plan.placements.forEach(({ kind, x, z, on }, row) => {
       if (!isCovered(kind)) return;
-      const place = `${kind} ${x} ${z}`;
-      const before = last.get(place) ?? null;
-      const site: Site = {
-        ...{ row, before, next: null, at: null },
-        ...{ over: on ?? row, isAddition: on !== undefined },
-      };
-      if (before) before.next = site;
-      last.set(place, site);
-      this.sites.push(site);
+      const place = `${kind} ${x} ${z} ${on ?? ''}`;
+      const site = sites.get(place);
+      if (site) site.rows.push(row);
+      else sites.set(place, { rows: [row], on: on ?? null, at: null, isTaken: null });
     });
+    this.sites = [...sites.values()];
+  }
+
+  /**
+   * How much of the work may be done on each row, when so much of it should be, and `stands` tells
+   * how much is. Two buildings never stand on one place, and nobody adds to a house whose scaffold
+   * is still there.
+   */
+  inTurn(
+    wanted: readonly number[],
+    stands: (row: number) => number,
+    turnOf: (row: number) => Turn,
+  ): number[] {
+    const next = [...wanted];
+    for (const { rows, on } of this.sites) {
+      if (on !== null) {
+        const isBusy = turnOf(on) === 'comes' && Math.min(stands(on), wanted[on]!) < 1;
+        if (isBusy) for (const row of rows) next[row] = 0;
+        continue;
+      }
+      rows.slice(1).forEach((row, i) => {
+        const before = rows[i]!;
+        if (turnOf(before) !== 'goes' && stands(before) > CLOSED)
+          next[row] = Math.min(next[row]!, CLOSED);
+      });
+    }
+    return next;
   }
 
   /** The place of the scaffold around a site. It is worked out when people begin there. */
   private placeOf(site: Site): Omit<Placement, 'kind'> {
     if (site.at) return site.at;
-    const { row, before } = site;
-    const { x, y, z, heading, on } = this.plan.placements[row]!;
-    // What goes and what comes in its place are behind the same cloth.
-    const rows = [row, ...(before ? [before.row] : [])];
-    const variant = scaffoldAround(this.room.around(rows, on));
+    // Whatever comes and goes on one place has the same scaffold, so none ever turns into another.
+    const { x, y, z, heading } = this.plan.placements[site.rows[0]!]!;
+    const variant = scaffoldAround(this.room.around(site.rows));
     site.at = { variant, structure: null, x, y, z, scale: 1, heading };
     return site.at;
+  }
+
+  /** What stands on a place of its own, and the row that the cloth hides. */
+  private around(
+    site: Site,
+    shares: readonly number[],
+    turnOf: (row: number) => Turn,
+  ): { scaffold: number; cover: number; row: number } | null {
+    const turns = new Map(site.rows.map((row) => [row, turnOf(row)]));
+    // People carry a wreck off in the open.
+    const live = site.rows.filter((row) => turns.get(row) !== 'goes');
+    const most = Math.max(0, ...live.map((row) => shares[row]!));
+    site.isTaken ??= live.some((row) => turns.get(row) === 'makes room');
+    if (most >= CLOSED) site.isTaken = true;
+    if (!live.some((row) => turns.get(row) === 'comes')) site.isTaken = false;
+    const row = live.findLast((one) => shares[one]! > 0) ?? live[0];
+    if (row === undefined) return null;
+    if (!site.isTaken) return { ...siteAt(most), row };
+    // The cloth behind which the old walls went stays until the new ones stand.
+    const all = live.map((one) => siteAt(Math.max(CLOSED, shares[one]!)));
+    return {
+      scaffold: Math.min(...all.map((one) => one.scaffold)),
+      cover: Math.min(...all.map((one) => one.cover)),
+      row,
+    };
+  }
+
+  /** What stands around the additions to a house, which stays open. */
+  private aroundAddition(
+    { rows }: Site,
+    shares: readonly number[],
+    turnOf: (row: number) => Turn,
+  ): { scaffold: number; cover: number; row: null } {
+    const all = rows.filter((row) => turnOf(row) !== 'goes').map((row) => siteAt(shares[row]!));
+    return {
+      scaffold: Math.max(0, ...all.map(({ scaffold }) => scaffold)),
+      cover: Math.max(0, ...all.map(({ cover }) => cover)),
+      row: null,
+    };
+  }
+
+  /** After a jump in time, nobody knows what stood on a place before. */
+  jump(): void {
+    for (const site of this.sites) site.isTaken = null;
   }
 
   /**
@@ -176,40 +247,25 @@ export class Sites {
     const shown = [...shares];
     const covers = new Map<number, Cover>();
     for (const site of this.sites) {
-      const { row, before, next, over, isAddition } = site;
-      const share = shares[row]!;
-      // What people add later takes the place of what they had added before, behind the same cloth.
-      if (isAddition && next && siteAt(shares[next.row]!).built > 0) {
-        shown[row] = 0;
-        continue;
-      }
-      const turn = turnOf(row);
-      if (turn === 'goes') continue;
-      if (over === close) {
-        shown[row] = share < CHANGES ? 0 : 1;
-        continue;
-      }
-      const now = siteAt(share);
-      shown[row] = now.built;
-      // The cloth behind which the old walls went stays until the new ones stand.
-      const waits =
-        turn === 'makes room'
-          ? share > 0 && share < CLOTH[2]
-          : !isAddition &&
-            before !== null &&
-            turnOf(before.row) === 'makes room' &&
-            shares[before.row]! <= 0 &&
-            share < CLOTH[2];
-      const cover = waits ? 1 : now.cover;
-      const scaffold = waits ? 1 : now.scaffold;
-      // Work that begins before the last scaffold has gone uses that one.
-      const other = covers.get(over);
-      if (scaffold + cover <= (other ? other.scaffold + other.cover : 0)) continue;
-      const at = this.placeOf(turn === 'makes room' && next ? next : site);
-      covers.set(over, {
-        ...{ at, frame: frameOf(at.variant) },
-        ...{ scaffold, cover, over, row: isAddition ? null : row },
+      const { rows, on } = site;
+      const isClose = close !== null && (on === close || rows.includes(close));
+      rows.forEach((row, i) => {
+        if (turnOf(row) === 'goes') return;
+        const { built } = siteAt(shares[row]!);
+        shown[row] = isClose ? Math.ceil(built) : built;
+        const next = rows[i + 1];
+        // Something larger takes the place of what people had added before, behind the same cloth.
+        if (on !== null && next !== undefined && siteAt(shares[next]!).built > 0) shown[row] = 0;
       });
+      const now =
+        on === null ? this.around(site, shares, turnOf) : this.aroundAddition(site, shares, turnOf);
+      if (isClose || !now || now.scaffold + now.cover === 0) continue;
+      const { scaffold, cover, row } = now;
+      const over = on ?? row!;
+      const other = covers.get(over);
+      if (other && scaffold + cover <= other.scaffold + other.cover) continue;
+      const at = this.placeOf(site);
+      covers.set(over, { at, frame: frameOf(at.variant), scaffold, cover, over, row });
     }
     return { shown, covers: [...covers.values()] };
   }
