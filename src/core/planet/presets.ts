@@ -448,7 +448,8 @@ export const PRESETS: readonly Planet[] = [
     name: 'Maren',
     summary:
       'A striped giant stands over the town and never moves. It warms the ground, and it shakes it.',
-    mission: { crew: 24, cargoTonnes: 260 },
+    // With 24 people, half of the colonies that build their town themselves die out in a century.
+    mission: { crew: 36, cargoTonnes: 260 },
     parameters: MAREN_PARAMETERS,
     provenance: MAREN_SOURCES,
   },
