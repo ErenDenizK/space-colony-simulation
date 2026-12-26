@@ -735,8 +735,9 @@ float covered(vec3 ray) {
 }
 
 /** Puts the air between the eye and the bar in front of it. */
-vec3 throughAir(vec3 color, float away) {
-  float goal = away * 0.25;
+vec3 throughAir(vec3 color, vec3 ray) {
+  float away = length(ray);
+  float goal = max(away - airless(ray / away), 0.0) * 0.25;
   vec2 spot = gl_FragCoord.xy / vec2(textureSize(uDepth, 0)) * uAirSize - 0.5;
   float best = 1e9;
   ivec2 at = ivec2(0);
@@ -839,7 +840,7 @@ void main() {
   float ahead = uAfloat.z > 0.5 ? axisDistance(gl_FragCoord.z) : dot(ray, uForward);
   float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
   if (vBar.w >= 1.0 || cover < 0.02 || ahead > behind * 1.003 + 0.03) discard;
-  outColor = vec4(throughAir(shaded(), length(ray)), 1.0) * cover;
+  outColor = vec4(throughAir(shaded(), ray), 1.0) * cover;
 #endif
 }
 `;

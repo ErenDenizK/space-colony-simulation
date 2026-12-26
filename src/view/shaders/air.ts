@@ -38,6 +38,7 @@ uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec3 uCloudColor;
+uniform float uShadeKept; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye
 uniform float uCloudWorld;
 uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
@@ -246,7 +247,7 @@ Weather weatherAt(vec3 p, float sine) {
     float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
-    weather.direct *= exp(-field.x * depth * 0.55);
+    weather.direct *= exp(-field.x * depth * 0.55 * uShadeKept);
     if (uVeil.x > 0.0) {
       float rise = (uVeil.y - height) / max(sine, 0.12);
       weather.direct *= exp(-textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * rise)), 0.0).z * 0.8);

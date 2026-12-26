@@ -226,6 +226,7 @@ uniform vec4 uSeaLampLight[SEA_LAMPS]; // color, direction that the window faces
 uniform int uSeaLamps;
 uniform float uSeaLampGain;
 uniform float uPixelsPerRadian;
+uniform vec4 uFree; // see RAY
 
 
 /** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
@@ -286,8 +287,9 @@ Waves wavesAt(vec2 at, vec2 across, vec2 along, float away, float depth, float f
   Waves w = Waves(vec2(0.0), 0.0, 0.0, 0.0);
   float pixel = sqrt(length(across) * length(along));
   // Ten waves cross in a pattern that an eye would know again from above. Some way off, the texture
-  // takes their place. Close by, only what the CPU knows too is drawn, so that rafts fit.
-  float far = smoothstep(120.0, 420.0, away);
+  // takes their place. Close by, only what the CPU knows too is drawn, so that rafts fit. How many
+  // waves are in the picture decides, so what looks close through a narrow lens counts as close.
+  float far = smoothstep(120.0, 420.0, away * uFree.x);
   float tall = uSeaScale.w * free * free;
   float seen = 0.0;
   for (int i = 0; i < WAVES && far < 1.0; i++) {
@@ -382,6 +384,30 @@ struct Shore {
   float salt; // what stays on the ground where a sea has dried
 };
 
+/** A place on the sea and two level directions there, as on a map whose middle is the settlement. */
+struct Chart {
+  vec2 at;
+  vec3 east;
+  vec3 south;
+};
+/**
+ * Near the settlement, x and z are the way along the sea. Farther around the globe they fall short of
+ * it, and patterns laid out by them would be drawn out into streaks. So there it is the arc that counts.
+ */
+Chart chartOf(vec3 p, vec3 up) {
+  float beside = length(p.xz);
+  if (beside < 8000.0 && up.y > 0.0) {
+    vec3 east = normalize(vec3(1.0, 0.0, 0.0) - up * up.x);
+    return Chart(p.xz, east, cross(east, up));
+  }
+  vec2 way = p.xz / max(beside, 1.0);
+  vec3 outward = vec3(way.x * up.y, -length(up.xz), way.y * up.y);
+  vec3 around = vec3(-way.y, 0.0, way.x);
+  vec2 arc = way * uRadius * atan(length(up.xz), up.y);
+  vec2 at = up.y > 0.0 ? mix(p.xz, arc, smoothstep(8000.0, 16000.0, beside)) : arc;
+  return Chart(at, outward * way.x - around * way.y, outward * way.y + around * way.x);
+}
+
 /**
  * The light that comes from the sea to the eye.
  *
@@ -390,9 +416,9 @@ struct Shore {
  */
 vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light level, Shore shore) {
   float depth = shore.depth;
-  // Two directions on the level sea. Near the settlement they are x and z.
-  vec3 east = normalize(vec3(1.0, 0.0, 0.0) - up * up.x);
-  vec3 south = cross(east, up);
+  Chart chart = chartOf(p, up);
+  vec3 east = chart.east;
+  vec3 south = chart.south;
   float steepness = max(dot(up, eye), 0.012);
   vec2 toward = vec2(dot(eye, east), dot(eye, south));
   toward /= max(length(toward), 1e-4);
@@ -401,8 +427,8 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   vec2 along = toward * foot / steepness;
 
   float middle = foot / sqrt(steepness);
-  vec2 lee = leeOf(p.xz);
-  Waves waves = wavesAt(p.xz, across, along, away, depth, shore.free, gust);
+  vec2 lee = leeOf(chart.at);
+  Waves waves = wavesAt(chart.at, across, along, away, depth, shore.free, gust);
   waves.slope += shore.slope;
   waves.lost += shore.lost;
 
@@ -524,6 +550,13 @@ vec2 aroundStones(vec2 at, vec2 ahead, float since, float tall) {
 /** The sea at its edge: waves arrive, break, climb the beach, and leave it wet. */
 Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away, vec3 eye) {
   float sea = coast.x;
+  // The map knows which bays the waves reach. Beyond it, only the way that the beach faces tells. The
+  // film sees no such beach from nearby and keeps the waves that it has.
+  float steep = length(fall);
+  float faces = dot(fall, uPlane.xy) / max(steep * length(uPlane.xy), 1e-9);
+  // Triangles are large there. One that lies nearly flat in the water is no shelf but a gap in what
+  // is known, and waves all over it would show its outline.
+  if (uFree.w > 0.0) coast.z *= mix(1.0, smoothstep(-0.4, 0.4, faces) * smoothstep(0.1, 0.5, steep / max(uRun.w, 1e-3)), coast.w);
   float reach = coast.z;
   float depth = max(-sea, 0.0);
   Shore shore = Shore(sea, depth, 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, freeSwell(depth, coast), 0.0, 0.0);
@@ -543,7 +576,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   coast.y += (noiseAt(vec3(at.x / 23.0, uCaps.w, at.y / 23.0), middle / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
   float pushed = pushedUp(depth, reach);
   Roll roll = rollAt(at, depth + pushed, coast.y, reach, narrow);
-  float seen = 1.0 - smoothstep(0.25, 0.6, narrow);
+  // Waves that come in at a slant break in short pieces, one like the other. From far away, a row of
+  // them would look like the teeth of a comb, so there it turns into an even line earlier.
+  float slanted = uFree.w > 0.0 ? coast.w * smoothstep(0.95, 0.6, faces) : 0.0;
+  float seen = 1.0 - smoothstep(0.25, 0.6, narrow * (1.0 + 5.0 * slanted));
   float seconds = uPlane.z;
 
   // Water that has just broken is a white wall with a carpet of foam behind it.
@@ -571,10 +607,11 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   // Lines narrower than a pixel turn into an even, faint white.
   float ends = 1.1 * uTrain.w;
   float mean = 0.3 * reach * clamp((min(depth + 0.5 * edge, ends) - max(depth - 0.5 * edge, 0.0)) / edge, 0.0, 1.0);
+  // Beyond the map the bottom has corners, and an even band down to one depth would show them.
+  if (uFree.w > 0.0) mean *= mix(1.0, 2.0 * pow(clamp(1.0 - depth / ends, 0.0, 1.0), 2.0), coast.w);
   shore.foam = mix(mean, foam, seen);
   shore.slope = -roll.rise * march * seen;
-  float steep = length(shore.slope);
-  shore.slope *= min(1.0, 1.6 / max(steep, 1e-3));
+  shore.slope *= min(1.0, 1.6 / max(length(shore.slope), 1e-3));
   shore.lost = 0.05 * roll.broken + 0.5 * roll.rise * roll.rise * number * number * (1.0 - seen);
   shore.thin = smoothstep(0.35, 0.95, up) * step(roll.past, roll.front + 0.06) * smoothstep(0.1, 0.8, roll.tall) * (1.0 - roll.broken);
 
@@ -689,13 +726,13 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   float sea = coast.x;
   float reach = coast.z;
   // Seen from far away, the damp ground is a line that belongs to the coast.
-  float rim = mix(0.4, 6.0, smoothstep(1500.0, 7000.0, away));
+  float rim = mix(0.4, 6.0, smoothstep(1500.0, 7000.0, away * uFree.x));
   float highest = uRipple.w * reach;
   float calm = smoothstep(0.35, 0.1, highest);
   float wide = noiseAt(vec3(p.x / 37.0, 0.83, p.z / 37.0), foot / 37.0).r;
   float ragged = noiseAt(vec3(p.x / 6.1, 0.27, p.z / 6.1), foot / 6.1).a;
   cover.damp = max(cover.damp, max(shore.damp, 0.8 * smoothstep(rim, 0.0, sea + (ragged - 0.5) * 0.08)));
-  if (sea > 4.0 || sea < -2.5 || away > 3000.0) return;
+  if (sea > 4.0 || sea < -2.5 || away * uFree.x > 3000.0) return;
   vec2 landward = fall / max(length(fall), 1e-4);
 
   if (calm > 0.0) {
