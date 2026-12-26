@@ -11,6 +11,8 @@ const CELL = 0.05;
  * along `heading`. Whatever stands before them hides them, but for glass and films.
  */
 export function roomsSeen({ corners, indices }: RawMesh, heading: number): number {
+  // From afar, nothing at all may be left of a thin thing.
+  if (indices.length === 0) return 0;
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
   const count = corners.length / STRIDE;
   const flat = new Float32Array(count * 3);
@@ -53,3 +55,16 @@ export function roomsSeen({ corners, indices }: RawMesh, heading: number): numbe
   }
   return isRoom.reduce((sum, one) => sum + one, 0) * CELL * CELL;
 }
+
+/** From this error on, an object is so far away that all of its light is a few pixels. */
+const FAR = 1;
+/** In a mesh as plain as this, a home is about twenty pixels wide, and more may show. */
+const COARSE = 0.5;
+/** Square meters of light that nobody misses at a wall: a pane that a curtain half covers. */
+const PANE = 0.2;
+/** Directions from which a home is looked at. */
+export const HEADINGS = [0, 1, -1, 2, -2, 4].map((k) => (k * Math.PI) / 4);
+
+/** How much of the lit rooms a mesh with some error may show at most, where the finest one shows `near`. */
+export const mostSeen = (near: number, error: number): number =>
+  error >= FAR ? Infinity : 1.35 * near + PANE + (error >= COARSE ? 4 : 2) * error;

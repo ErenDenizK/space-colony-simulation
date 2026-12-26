@@ -25,6 +25,7 @@ import {
 import { opener } from './openness.ts';
 import { readObject, STRIDE, type RawMesh } from './raw.ts';
 import { pointOf, type Description, type Recipe } from './recipe.ts';
+import { HEADINGS, mostSeen, roomsSeen } from './seen.ts';
 import { shade, soften, spill, treeOf } from './shade.ts';
 
 /** Greatest distance from the designed surface at each level, in meters. */
@@ -163,20 +164,23 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
     mark(`shade ${asked}`);
     const shaded = apart(finest, fines);
     const levels: RawMesh[] = [];
+    let seen: number[] = [];
     let relit: ReturnType<typeof relighter> = (mesh) => mesh;
     let opened: ReturnType<typeof opener> = (mesh) => mesh;
     errors.forEach((error, i) => {
       if (i > 0 && !isWanted(error)) return;
       const beds = error < BEDS_FROM ? shaded : shaded.map((one) => withBeds(one, error * BED_CELL));
-      const mesh = i === 0 && !fine ? finest : together(plainer(beds, error));
       // Tubes of light stay for as long as all of them together are larger than a pixel.
       const shown = bars.filter(
         ({ radius, sample }) =>
           radius > error / 20 ||
           (lights?.get(kindAt(sample, 0)) ?? 0) > error ** 2,
       );
-      const drawn = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
+      const tubes = drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest);
+      const madeWith = (allowed: number): RawMesh =>
+        compacted(joined([i === 0 && !fine ? finest : together(plainer(beds, allowed)), tubes]));
       if (i === 0) {
+        const drawn = madeWith(error);
         relit = relighter(
           drawn,
           about.lamps,
@@ -184,8 +188,22 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
         );
         opened = opener(drawn);
         lights = lightsIn(drawn);
+        if (about.rooms) seen = HEADINGS.map((heading) => roomsSeen(drawn, heading));
+        levels[i] = drawn;
+        mark(`level ${error}: ${drawn.corners.length / STRIDE} corners, ${drawn.indices.length / 3} triangles, ${shown.length} bars`);
+        return;
       }
-      const level = i === 0 ? drawn : opened(relit(drawn, error));
+      // A wall can tear when it is made plainer, and then a lit room shines through it. Whether it
+      // does changes with every small thing, so a level that leaks is made again, a little finer.
+      const leaks = (mesh: RawMesh): boolean =>
+        seen.some((near, k) => roomsSeen(mesh, HEADINGS[k]!) > 0.93 * mostSeen(near, error));
+      let allowed = error;
+      let level = opened(relit(madeWith(allowed), error));
+      for (let turn = 0; turn < 8 && leaks(level); turn += 1) {
+        allowed *= 0.8;
+        level = opened(relit(madeWith(allowed), error));
+      }
+      if (allowed < error) mark(`made level ${error} with ${allowed.toFixed(3)}, or its walls leak`);
       mark(`level ${error}: ${level.corners.length / STRIDE} corners, ${level.indices.length / 3} triangles, ${shown.length} bars`);
       levels[i] = level;
     });

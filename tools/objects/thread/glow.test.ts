@@ -16,7 +16,7 @@ import { makeObjects } from '../make.ts';
 import { glowOf, keepsGlow } from './glow.ts';
 import { kindAt, lightsIn } from './levels.ts';
 import { STRIDE, type RawMesh } from './raw.ts';
-import { roomsSeen } from './seen.ts';
+import { HEADINGS, mostSeen, roomsSeen } from './seen.ts';
 
 const { manifest, files } = await makeObjects();
 
@@ -59,19 +59,8 @@ const MOST_MORE = 0.1;
 /** And it may look darker by this much, which nobody sees in a window that is dim anyway. */
 const MOST_LESS = 0.05;
 
-/** From here on, a home is so far away that all of its light is a few pixels. */
-const FAR = 1;
 /** Levels that the page leaves out, as `isTorn` in `library.ts` says. */
 const isLeftOut = (id: string, error: number): boolean => id.startsWith('home-hull-') && error === 0.5;
-/** Square meters of light that nobody misses at a wall: a pane that a curtain half covers. */
-const PANE = 0.2;
-/**
- * The back walls of the first houses tear in these meshes and let up to 3 m² of light through. The
- * next bake has to mend that: `docs/working/board.md` has it on its list.
- */
-const isKnown = (id: string, error: number): boolean => id.startsWith('house-') && error >= 0.17;
-/** In a mesh as plain as this, a home is about twenty pixels wide, and more may show. */
-const COARSE = 0.5;
 
 describe.each(Object.entries(manifest))('by night, %s', (id, { levels, lamps, windows }) => {
   const meshes = levels.map(meshOf);
@@ -114,13 +103,12 @@ describe.each(Object.entries(manifest))('by night, %s', (id, { levels, lamps, wi
   it.runIf(id.startsWith('home-') || id.startsWith('house-'))(
     'shows no more of its rooms through its walls from afar',
     () => {
-      for (const heading of [0, 1, -1, 2, -2, 4].map((k) => (k * Math.PI) / 4)) {
+      for (const heading of HEADINGS) {
         const near = roomsSeen(first, heading);
         meshes.forEach((mesh, i) => {
           const { error } = levels[i]!;
-          if (error >= FAR || isLeftOut(id, error) || isKnown(id, error)) return;
-          const most = 1.35 * near + PANE + (error >= COARSE ? 4 : 2) * error;
-          expect(roomsSeen(mesh, heading), `heading ${heading}, mesh ${i}`).toBeLessThan(most);
+          if (isLeftOut(id, error)) return;
+          expect(roomsSeen(mesh, heading), `heading ${heading}, mesh ${i}`).toBeLessThan(mostSeen(near, error));
         });
       }
     },
