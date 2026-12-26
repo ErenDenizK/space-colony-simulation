@@ -80,6 +80,7 @@ export function sortByWater(mesh: TerrainMeshData, kinds: Uint8Array): TerrainMe
   };
   return {
     ...mesh,
+    kinds,
     indices: sorted,
     patches: patches.map((patch) => {
       const end = patch.start + patch.count;

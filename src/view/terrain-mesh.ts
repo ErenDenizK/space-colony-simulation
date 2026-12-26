@@ -36,6 +36,8 @@ export interface TerrainMeshData {
   holes: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
   patches: TerrainPatch[];
+  /** What the sea can do to each corner. See `open-sea.ts`. */
+  kinds?: Uint8Array;
   /** The fallen blocks that are part of the mesh. */
   blocks: readonly FallenBlock[];
 }

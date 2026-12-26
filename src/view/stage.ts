@@ -1174,7 +1174,9 @@ export class Stage {
     if (!look.cloudWorld)
       this.nearGround.setGround(
         mesh,
-        world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+        world.sea
+          ? [this.materials.nearDryLand, this.materials.nearShore, this.materials.nearSea]
+          : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
   }
@@ -1278,6 +1280,20 @@ export class Stage {
         glslVersion,
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { FINE: 1 },
+      }),
+      nearDryLand: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { DRY: 1, FINE: 1 },
+      }),
+      nearSea: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: OPEN_SEA_VERTEX,
+        fragmentShader: OPEN_SEA_FRAGMENT,
         uniforms: this.shared,
         defines: { FINE: 1 },
       }),
