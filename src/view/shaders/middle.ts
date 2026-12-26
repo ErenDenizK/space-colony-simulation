@@ -26,14 +26,14 @@ vec3 lotOf(vec2 cell, int salt) {
 float resolves(float size, float texel) { return smoothstep(1.5, 4.0, size / texel); }
 
 /** A net of cracks that never meet in a grid. */
-struct Plate {
+struct Slab {
   float edge; // meters to the nearest crack
   vec2 to; // from the middle of the plate, in meters
   vec2 beyond; // the same for the plate on the other side of that crack
   vec3 lot;
   vec3 other; // the numbers of that plate
 };
-Plate plateAt(vec2 at, float size, int salt) {
+Slab slabAt(vec2 at, float size, int salt) {
   vec2 q = at / size;
   vec2 home = floor(q);
   vec2 first = vec2(9.0);
@@ -48,7 +48,7 @@ Plate plateAt(vec2 at, float size, int salt) {
       else if (dot(to, to) < dot(second, second)) { second = to; next = one; }
     }
   float edge = (dot(second, second) - dot(first, first)) / (2.0 * max(length(second - first), 1e-3));
-  return Plate(edge * size, first * size, second * size, lotOf(cell, salt + 7), lotOf(next, salt + 7));
+  return Slab(edge * size, first * size, second * size, lotOf(cell, salt + 7), lotOf(next, salt + 7));
 }
 
 /**
@@ -174,8 +174,8 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     vec2 bent = at + bend * 5.0;
     // Rock breaks along two directions, one of them more often.
     vec2 along = vec2(dot(bent, vec2(0.83, 0.56)), dot(bent, vec2(-0.56, 0.83)) * 1.5);
-    Plate plate = plateAt(along, uMiddleSize.z, 11);
-    Plate piece = plateAt(along, uMiddleSize.z * 0.36, 29);
+    Slab plate = slabAt(along, uMiddleSize.z, 11);
+    Slab piece = slabAt(along, uMiddleSize.z * 0.36, 29);
     // Some plates have broken on, others are whole.
     float broken = smoothstep(0.55, 0.7, plate.lot.x);
     // Between two plates of different height, the edge is worn round.
@@ -211,7 +211,7 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float field = smoothstep(0.5, 0.75, textureLod(uNoise, vec3(at / 260.0, 0.53), 1.0).b + 0.4 * uMiddle.z) * (1.0 - m.rock) * (1.0 - yard);
     if (field > 0.0) {
       vec2 bent = at + (textureLod(uNoise, vec3(at / 41.0, 0.07), 2.0).rg - 0.5) * 9.0;
-      float edge = plateAt(bent, uMiddleSize.y, 97).edge;
+      float edge = slabAt(bent, uMiddleSize.y, 97).edge;
       float trough = exp(-edge * edge / 0.2);
       float bank = exp(-(edge - 1.05) * (edge - 1.05) / 0.3);
       m.height += field * uMiddle.z * resolves(1.0, texel) * (0.09 * bank - 0.2 * trough);
