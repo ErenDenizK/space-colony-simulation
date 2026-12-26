@@ -118,7 +118,12 @@ function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTML
         takeBack.act();
       },
     });
-  return make('div', { class: 'sheet tray-list told-list' }, back, ...toolsOf(visit).map(row));
+  const rows = toolsOf(visit).map(row);
+  const none =
+    !back &&
+    rows.length === 0 &&
+    make('p', { class: 'tray-head', text: 'There is nothing left to change here.' });
+  return make('div', { class: 'sheet tray-list told-list' }, back, none, ...rows);
 }
 
 function questions(visit: Visit, { without, close }: TrayOptions): HTMLElement {

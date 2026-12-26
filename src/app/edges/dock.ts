@@ -212,6 +212,8 @@ export class Dock {
     keys.compare.disabled = !canAsk || visit.running;
     keys.compare.classList.toggle('lit', visit.other !== null);
     this.updateDrawer();
+    // Once nobody may step in, such as after an end, its tray has nothing to hold.
+    if (this.open === 'hands' && keys.hands.disabled) this.closeTray();
     if (this.open) this.fillTray(this.open);
     this.stand(this.drawer.node);
     this.drawer.fit();
