@@ -29,7 +29,7 @@ import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
-import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
+import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
@@ -45,6 +45,7 @@ import { hostOn, known, knownLine } from './known.ts';
 import { lifeOf, type Life } from './lives.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
+import { lightOver } from './recap.ts';
 import { openShared } from './shared.ts';
 import { endOf, lastDayOf } from './timeline.ts';
 import { isNow, nextStep, type Watching } from './watching.ts';
@@ -199,7 +200,14 @@ export class Visit {
   clock = 0.8;
   playing = false;
   /** The last days of the colony, while they pass once more within some seconds. */
-  private recap: { from: number; to: number; seconds: number; passed: number } | null = null;
+  private recap: {
+    from: number;
+    to: number;
+    seconds: number;
+    passed: number;
+    /** The hour of the picture by the share of the film that has passed. */
+    hourAt: (share: number) => number;
+  } | null = null;
   /** How many times faster than the telling the years pass. */
   speed = 1;
   /** Whether the years begin by themselves as soon as the eye has come to where it is going. */
@@ -1548,19 +1556,23 @@ export class Visit {
   /** Lets the last days of the colony pass once more, and comes back to now. */
   recall(days: number, seconds: number): void {
     if (!this.run) return;
-    const to = this.lastDay;
-    this.recap = { from: Math.max(0, to - days), to, seconds, passed: 0 };
+    const { lastDay: to, planet, facts, shared } = this;
+    // The clock there goes on during the film, and its last picture has to be that of now.
+    const hourAt = lightOver(
+      shared?.clockIn(seconds) ?? this.clock,
+      (clock) => starDirection(planet.parameters, facts, clock).y,
+    );
+    this.recap = { from: Math.max(0, to - days), to, seconds, passed: 0, hourAt };
     this.playing = true;
     this.moveTo(this.recap.from);
   }
 
-  /** One day of light passes over all these days, because their own would only flicker. */
   private passRecap(now: number, elapsed: number): boolean {
-    const { recap, shared } = this;
+    const { recap } = this;
     if (!recap) return false;
     recap.passed += elapsed;
     const share = Math.min(1, recap.passed / recap.seconds);
-    this.clock = ((shared?.clock ?? this.clock) + share) % 1;
+    this.clock = recap.hourAt(share);
     if (share >= 1) {
       this.recap = null;
       this.moveTo(this.lastDay);

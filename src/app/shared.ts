@@ -191,8 +191,14 @@ export class SharedColony {
 
   /** The hour there at this moment, from 0 at midnight to 1. */
   get clock(): number {
+    return this.clockIn(0);
+  }
+
+  /** The hour there some real seconds from now. */
+  clockIn(seconds: number): number {
     if (this.dayHours <= 0) return LANDING_CLOCK;
-    return (LANDING_CLOCK + (24 * this.day) / this.dayHours) % 1;
+    const day = this.day + (seconds * this.daysPerDay) / 86_400;
+    return (LANDING_CLOCK + (24 * day) / this.dayHours) % 1;
   }
 
   /** Whether a step is over there that a state does not know of. */
