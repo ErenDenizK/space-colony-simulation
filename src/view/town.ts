@@ -21,6 +21,7 @@ import {
   Mesh,
   OrthographicCamera,
   type Camera,
+  Sphere,
   type Frustum,
   PerspectiveCamera,
   Points,
@@ -45,7 +46,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
-import { wreckIn } from './neglect.ts';
+import { wreckIn, wreckSteps } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
@@ -53,10 +54,18 @@ import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
+import { Overdue, type Late } from './overdue.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
 import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
-import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
+import {
+  PAD_BANK,
+  SETTLES_FROM,
+  type Bank,
+  type Obstacle,
+  type Settling,
+  type Treading,
+} from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
@@ -78,6 +87,10 @@ const DARK_BELOW = -0.08;
 const LAMP_MAP = 1024;
 /** Ground on which nobody has ever walked. */
 const UNTRODDEN: Treading = { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0 };
+/** The ground may sink so far before its shadows are drawn anew, in meters. */
+const SUNK = 0.2;
+/** Pictures without another change after which they are drawn anew in any case. */
+const CALM = 20;
 /** Color and strength of a beacon that still burns over a dead town. */
 const BEACON_LIGHT: readonly [number, number, number] = [9, 1.5, 0.9];
 /** How much of that light reaches the ground below the mast. */
@@ -198,6 +211,52 @@ function placed(
   );
 }
 
+interface Standing {
+  placements: readonly Placement[];
+  grown: readonly number[];
+  worn: readonly number[];
+}
+
+/** Whether a row throws the same shadow in two settlements. How it moves does not count here. */
+function castsTheSame(a: Standing, b: Standing, row: number): boolean {
+  const sizes = [a, b].map(({ grown }) => Math.max(grown[row] ?? 0, 0));
+  if (sizes[0] !== sizes[1]) return false;
+  if (sizes[0] === 0) return true;
+  if (wreckSteps(a.worn[row]!) !== wreckSteps(b.worn[row]!)) return false;
+  const [p, q] = [a.placements[row]!, b.placements[row]!];
+  if (p === q) return true;
+  const { kind, variant, x, y, z, heading, roll, scale } = p;
+  return (
+    kind === q.kind &&
+    variant === q.variant &&
+    x === q.x &&
+    y === q.y &&
+    z === q.z &&
+    heading === q.heading &&
+    roll === q.roll &&
+    scale === q.scale
+  );
+}
+
+/** Everything that a thing can reach. With `pad`, also the ground that people have leveled for it. */
+function ballAround({ kind, variant, x, y, z, scale }: Placement, pad: boolean): Sphere {
+  const { width, height, depth, joints } = objectModel(kind, variant);
+  const body = (Math.hypot(width, height, depth) / 2 + (joints?.strays ?? 0)) * scale + 1;
+  const bank = ((width + height + depth) / 2) * scale + PAD_BANK;
+  return new Sphere(new Vector3(x, y + (height * scale) / 2, z), pad ? bank : body);
+}
+
+/** How far hollows around things have become deeper, at most, in meters. */
+function hasSunk(before: Settling, now: Settling): number {
+  const known = new Map(before.obstacles.map((o) => [`${o.x} ${o.z}`, o.grown]));
+  // The deepest ones are a tenth as deep as the thing is high. See the shader.
+  return now.obstacles.reduce(
+    (most, { x, z, height, grown }) =>
+      Math.max(most, 0.1 * height * Math.abs(grown - (known.get(`${x} ${z}`) ?? 0))),
+    0,
+  );
+}
+
 export class Town {
   /** What the eye sees, what throws shadows, and thin lines that come after the air. */
   readonly solids = new Group();
@@ -256,6 +315,18 @@ export class Town {
   private shadowsStale = true;
   /** Something small has moved close to the settlement. */
   private hasStepped = false;
+  /** Where something has risen, fallen down, or gone. The lamp's map comes after those of the star. */
+  private readonly overdue = new Overdue(SHADOW_HALVES.length + 1);
+  /**
+   * How far the ground has sunk since the maps of shadows were drawn, in meters, and how many
+   * pictures ago it last did.
+   */
+  private sunk = 0;
+  private calm = 0;
+  private isLate = false;
+  /** Whether years pass. Then a shadow may come a few pictures after whatever throws it. */
+  isRushing = false;
+  private settling: Settling = NOTHING;
   private poolsStale = true;
   private lampStale = true;
   /** The windows are at other places than those that the lights were last set for. */
@@ -376,7 +447,18 @@ export class Town {
   ): void {
     this.settled.set(settling, rain, tread, bank, treading);
     this.walksStale = true;
-    this.shadowsStale = true;
+    this.sink(hasSunk(this.settling, settling));
+    this.settling = settling;
+  }
+
+  /**
+   * Remembers that the ground has sunk below what the maps of shadows know. Where it rises, or
+   * sinks by a little, its shadows stay the same, because these maps hold it far below its hollows.
+   */
+  private sink(meters: number): void {
+    if (meters <= 0) return;
+    this.sunk += meters;
+    this.calm = 0;
   }
 
   /** The next frame draws everything anew that was drawn once, also what the graphics card lost. */
@@ -418,6 +500,7 @@ export class Town {
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
     this.keepShadows(world, eye.hand, this.chooseLamp(eye));
+    this.isLate = this.overdue.isAny || this.sunk > 0;
     if (this.poolsStale) this.buildPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
@@ -434,6 +517,13 @@ export class Town {
         (this.grown[row] ?? 0) > 0.6 ? [{ what, used: usedAt(row) }] : [],
       ),
     ];
+  }
+
+  /** Whether the last picture lacks shadows that the next one will show. Says so once. */
+  wantsAnother(): boolean {
+    const { isLate } = this;
+    this.isLate = false;
+    return isLate;
   }
 
   /** Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. */
@@ -460,10 +550,22 @@ export class Town {
     wear: (row: number) => number,
     marks: (row: number) => number = () => 0,
   ): void {
+    const { placements: oldPlacements, grown: oldGrown, worn: oldWorn } = this;
+    const before = { placements: oldPlacements, grown: oldGrown, worn: oldWorn };
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
+    const now = { placements, grown: this.grown, worn: this.worn };
+    // The star's maps take a while to draw, so what stands as it stood keeps its shadow.
+    const changed: Sphere[] = [];
+    for (let row = 0; row < Math.max(placements.length, before.placements.length); row += 1) {
+      if (castsTheSame(before, now, row)) continue;
+      const [had, has] = [before, now].map(({ grown }) => (grown[row] ?? 0) >= SETTLES_FROM);
+      for (const { placements: all, grown } of [before, now])
+        if ((grown[row] ?? 0) > 0) changed.push(ballAround(all[row]!, had !== has));
+    }
+    this.overdue.add(changed);
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -477,9 +579,7 @@ export class Town {
     this.layWays(paths);
     this.walksStale = true;
     this.copiesStale = true;
-    this.shadowsStale = true;
     this.poolsStale = true;
-    this.lampStale = true;
     this.windowsStale = true;
   }
 
@@ -493,6 +593,7 @@ export class Town {
     if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
     this.trodden = used;
     this.settled.setWays(stretchesOf(this.ways, growth));
+    this.sink(this.settled.uniforms.uTread.x);
   }
 
   /** Changes how things look, but not their shape: their colors, and the plants in the beds. */
@@ -525,6 +626,7 @@ export class Town {
         ],
         scale: p.scale,
         motion: this.acts.get(row) ?? p.motion,
+        key: row,
       });
     });
     this.copies.set(copies);
@@ -1039,8 +1141,21 @@ export class Town {
     const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
     // While the eye slides, each picture pays for one new map at most.
     const moved = mayMove ? this.areas.follow(hand) : null;
-    if (!starStale && !lampStale && !this.hasStepped) {
-      if (moved !== null) this.renderShadows(world, [moved], () => null);
+    const maps = SHADOW_HALVES.length;
+    this.calm += 1;
+    const mayWait = this.isRushing && this.sunk <= SUNK && this.calm <= CALM;
+    if (this.sunk > 0 && !mayWait) {
+      this.sunk = 0;
+      this.overdue.addWhole(maps);
+    }
+    if (starStale) this.overdue.settle(maps);
+    if (moved !== null) this.overdue.settle(moved + 1, moved);
+    if (lampStale || !isLit) this.overdue.settle(maps + 1, maps);
+    const late = new Map<number, Late>();
+    for (let one = this.overdue.next(); one; one = this.isRushing ? null : this.overdue.next())
+      late.set(one.map, one);
+    if (!starStale && !lampStale && !this.hasStepped && late.size === 0) {
+      if (moved !== null) this.renderShadows(world, [moved], null);
       return;
     }
     this.hasStepped = false;
@@ -1050,15 +1165,25 @@ export class Town {
     );
     if (starStale) {
       this.areas.settle(hand);
-      this.renderShadows(world, [...SHADOW_HALVES.keys()], () => null);
+      this.renderShadows(world, [...SHADOW_HALVES.keys()], null);
       this.shadowsStale = false;
+      this.sunk = 0;
     } else if (isDay) {
-      const maps = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || i === moved);
-      this.renderShadows(world, maps, (i) => (i === moved ? null : changes));
+      if (moved !== null) late.set(moved, { map: moved, whole: true, balls: [] });
+      const due = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || late.has(i));
+      this.renderShadows(world, due, changes, late);
     }
-    if (isLit) this.renderLamp(lampStale ? null : changes);
+    // Shadows that nobody sees now have to be right once the star is up.
+    else if (late.size > (late.has(maps) ? 1 : 0)) this.shadowsStale = true;
+    if (isLit) this.renderLamp(lampStale ? null : changes, late.get(maps)?.balls ?? []);
     // Nobody follows what moves around a dark lamp. A star that rises has moved, which counts anyway.
     this.lampStale = !isLit;
+  }
+
+  /** Leaves out all ground beside a beam, or, without one, none of it. */
+  private cullGround(beam: Frustum | null): void {
+    for (const patch of this.tools.ground.children as Mesh[])
+      patch.visible = !beam || beam.intersectsSphere(patch.geometry.boundingSphere!);
   }
 
   /**
@@ -1076,11 +1201,10 @@ export class Town {
     for (const part of parts) {
       const beam = beamOf(camera, part, size);
       choose(beam, 'still');
-      for (const patch of ground.children as Mesh[])
-        patch.visible = !part || beam.intersectsSphere(patch.geometry.boundingSphere!);
+      this.cullGround(part && beam);
       map.draw(square, camera, { kept: true, part });
     }
-    for (const patch of ground.children) patch.visible = true;
+    this.cullGround(null);
     const hadGround = ground.visible;
     ground.visible = false;
     const isMore = hasRested && choose(beamOf(camera), 'rested');
@@ -1106,13 +1230,14 @@ export class Town {
     ground.visible = hadGround;
   }
 
-  /** Draws some maps of the star. See `renderShadow` for what `changesIn` says of each. */
+  /** Draws some maps of the star. See `renderShadow` for what the rest means. */
   private renderShadows(
     world: WorldData,
     maps: readonly number[],
-    changesIn: (map: number) => Changes | null,
+    changes: Changes | null,
+    late?: ReadonlyMap<number, Late>,
   ): void {
-    const waiting = maps.map((i) => this.renderShadow(world, i, changesIn(i)));
+    const waiting = maps.map((i) => this.renderShadow(world, i, changes, late?.get(i)));
     this.finish(
       this.shadowMap,
       waiting.filter((one) => one !== null),
@@ -1120,10 +1245,15 @@ export class Town {
   }
 
   /**
-   * Draws one map of the star: all of it, or, with `changes`, only what has changed in one that shows
-   * single walkers. Returns that one, because it has yet to get what moves.
+   * Draws one map of the star: all of it, or, with `changes`, only what has moved if it shows single
+   * walkers, and what is `late` in it. Returns one with walkers, because it has yet to get them.
    */
-  private renderShadow(world: WorldData, i: number, changes: Changes | null): Waiting | null {
+  private renderShadow(
+    world: WorldData,
+    i: number,
+    changes: Changes | null,
+    late: Late | undefined,
+  ): Waiting | null {
     const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const relief = world.look.relief * 2.4;
     const size = this.tools.shadowSize;
@@ -1142,14 +1272,23 @@ export class Town {
     // Craters shade themselves. Here they would do it again, with the corners of their triangles.
     // The widest map does not even know them, but houses in it still have to stand on the ground.
     this.tools.shared.uFilled!.value = i === 3 && coarse === 6 ? 1 : 0.5;
+    const isKept = i < KEPT_MAPS;
+    // The wide maps show only what has been built or has fallen down.
+    const balls = [...(isKept && changes ? changes.left : []), ...(late?.balls ?? [])];
+    const isAnew = !changes || late?.whole === true;
+    const parts = isAnew ? [null] : partsOf(balls, camera, half, size);
     let waiting: Waiting | null = null;
-    if (i < KEPT_MAPS) {
-      const parts = changes ? partsOf(changes.left, camera, half, size) : [null];
+    if (isKept) {
       const hasRested = changes?.hasRested ?? false;
       waiting = this.keep(this.shadowMap, { square: i, camera, choose }, size, parts, hasRested);
     } else {
-      choose(beamOf(camera), 'all');
-      this.shadowMap.draw(i, camera);
+      for (const part of parts) {
+        const beam = beamOf(camera, part, size);
+        choose(beam, 'all');
+        this.cullGround(part && beam);
+        this.shadowMap.draw(i, camera, { part });
+      }
+      this.cullGround(null);
     }
     this.tools.shared.uFilled!.value = 0;
     return waiting;
@@ -1170,10 +1309,10 @@ export class Town {
   }
 
   /**
-   * Draws what that lamp sees, so that its light falls out in the right shape.
-   * With `changes`, what stands still comes from before as far as it can.
+   * Draws what that lamp sees, so that its light falls out in the right shape. With `changes`, what
+   * stands still comes from before, unless something in `changed` does not.
    */
-  private renderLamp(changes: Changes | null): void {
+  private renderLamp(changes: Changes | null, changed: readonly Sphere[]): void {
     const { x, y, z } = this.own.uLampPosition;
     const lamp = new Vector3(x, y, z);
     const { row, window } = this.lamp!;
@@ -1189,7 +1328,8 @@ export class Town {
       camera.updateMatrixWorld();
       matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       const beam = beamOf(camera);
-      const isKept = changes && !changes.left.some((ball) => beam.intersectsSphere(ball));
+      const isKept =
+        changes && ![...changes.left, ...changed].some((ball) => beam.intersectsSphere(ball));
       return this.keep(
         this.lampMap,
         {

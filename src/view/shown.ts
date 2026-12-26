@@ -597,6 +597,7 @@ export class ShownColony {
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
       ),
     ].join();
+    this.town.isRushing = watch.playing;
     if (key !== this.shownKey) {
       this.shownKey = key;
       this.town.setSettlement(

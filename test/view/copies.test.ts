@@ -129,6 +129,27 @@ describe('copies of a moving object', () => {
     expect(casters('rested')).toBe(0);
   });
 
+  it('rest or move on with the same key when others come and go', () => {
+    const model = modelWith({});
+    const copies = new Copies(() => materials);
+    const still: Copy = { ...copyOf(model, 0, 0.3), key: 7 };
+    const moving = (share: number): Copy => ({ ...copyOf(model, 2, share), key: 9 });
+    const casters = (which: Casters): number => {
+      copies.chooseCasters(beamOf(camera), 0, 0.01, which);
+      return copies.depths.children.reduce((sum, mesh) => sum + (mesh as InstancedMesh).count, 0);
+    };
+    copies.set([still, moving(0.3)]);
+    copies.sortOut(true);
+    copies.move(1, { name: 'turn', share: 0.5 });
+    copies.sortOut(false);
+    expect([casters('still'), casters('moving')]).toEqual([1, 1]);
+
+    // Something new stands before them in the list. Whoever moved goes on, and nobody else starts.
+    copies.set([{ ...copyOf(model, 4, 0.9), key: 3 }, still, moving(0.6)]);
+    expect(copies.sortOut(false).left).toEqual([]);
+    expect([casters('still'), casters('moving')]).toEqual([2, 1]);
+  });
+
   it('wait for their motions if their bones rest in no natural pose', () => {
     const rest = { seconds: 1, loops: true, moments: 1, first: 0 };
     const joints: Partial<ModelJoints> = { motions: { [REST]: rest }, address: null };

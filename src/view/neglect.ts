@@ -84,6 +84,11 @@ export function wreckIn(packed: number): number {
   return Math.floor((packed % BED_UNIT) / 2) / WRECK_STEPS;
 }
 
+/** How far a packed state has fallen down, in steps. Nothing else in it changes a shadow. */
+export function wreckSteps(packed: number): number {
+  return Math.floor((packed % BED_UNIT) / 2 + 1e-4);
+}
+
 /** Whether some of the plants in a packed state are cut. */
 export function isCut(packed: number): boolean {
   return Math.floor(packed / BED_UNIT / (BED_STEPS + 1) + 1e-4) % (BED_STEPS + 1) > 0;
