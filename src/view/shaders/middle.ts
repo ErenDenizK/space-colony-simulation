@@ -12,7 +12,8 @@ uniform vec4 uMiddleSize; // meters between ridges, across a net, across a plate
  */
 float depthAt(vec2 at) {
   float broad = textureLod(uNoise, cutAt(at / 171.0 + 2.0), 1.0).r - 0.5;
-  vec2 bent = at + broad * 31.0;
+  // Bent by slow waves and not by the noise itself, which would fold them like marbled paper.
+  vec2 bent = at + 7.0 * vec2(sin(at.y / 31.0 + 1.4 * sin(at.x / 53.0)), sin(at.x / 37.0 + 1.6 * sin(at.y / 47.0)));
   float lobes = textureLod(uNoise, cutAt(bent / 47.0 + 9.0), 1.0).g - 0.5;
   return broad * 1.3 + lobes * 0.62;
 }
@@ -372,6 +373,19 @@ vec4 meanShades(vec2 at) {
   float sand = uMiddle.y > 0.0 ? 0.6 * smoothstep(-0.12, 0.16, depth - depthOf(1.0 - uMiddle.y)) * (1.0 - rock) : 0.0;
   float gravel = wind * smoothstep(-0.13, 0.17, depthOf(uMiddle.x + 0.2) - depth) * (1.0 - rock) * (1.0 - sand);
   return vec4(rock, gravel, sand, 0.0);
+}
+
+/**
+ * The mean of rock, gravel, and sand over the whole land, from the shares alone. From some kilometers
+ * up, one patch is a crumb of a few pixels, and thousands of them look like camouflage.
+ */
+vec3 evenShades() {
+  float wind = smoothstep(0.1, 0.45, uWindFeel.x) * (1.0 - smoothstep(0.1, 0.5, uFeel.z));
+  // The integral of the soft edge in meanShades over all depths.
+  float ramp = clamp((uMiddle.x + 0.095) / 0.571, 0.0, 1.0);
+  float rock = uMiddle.x > 0.0 ? 0.571 * ramp * ramp * ramp * (1.0 - 0.5 * ramp) + max(uMiddle.x - 0.476, 0.0) : 0.0;
+  float sand = 0.57 * uMiddle.y * (1.0 - rock);
+  return vec3(rock, wind * max(min(uMiddle.x + 0.18, 1.0) - rock, 0.0) * (1.0 - sand), sand);
 }
 
 /**
