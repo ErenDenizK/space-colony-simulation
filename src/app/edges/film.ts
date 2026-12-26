@@ -262,6 +262,7 @@ export class Film {
       }
     }
     if (way.advance(seconds, 0.003)) this.draw();
+    this.sentence.advance();
     this.strip.advance(seconds);
   }
 
