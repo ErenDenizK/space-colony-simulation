@@ -405,8 +405,8 @@ void main() {
     if (vTrait.x > 0.5) share.rg = (share.r + share.g) * vec2(0.3, 0.7) + 0.3 * (share.r - 0.3) * vec2(1.0, -1.0);
     vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.7 : WINE;
     vec3 color = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y) * share.g + below * share.r + mix(RIME, AIR_ICE, makeupAt(planet).y) * share.b;
-// A little above the heap, because the shadow map knows its slopes only in steps.
-    vec3 at = vPosition + up * (vTrait.x > 0.5 ? 1.5 : 0.0);
+// High above the heap, because the shadow map knows its slopes only in steps and would stripe them.
+    vec3 at = vPosition + up * (vTrait.x > 0.5 ? 12.0 : 0.0);
     outColor = vec4(shone(color * pow(clamp(tone, 0.2, 1.7), 1.6), at, lampAt(up), n, up, open, 1.0, 1.0), 1.0);
     return;
   }
