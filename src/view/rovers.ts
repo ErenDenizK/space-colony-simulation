@@ -12,10 +12,19 @@ const PEOPLE_PER_ROVER = 35;
 const ROVER_BEND = 2;
 /** How far to the right of the middle of its track a rover drives, in meters. */
 const ROVER_ASIDE = 1.6;
+/**
+ * Rovers turn this far before the end of a track in the town, in meters. All tracks end on the
+ * square, where people meet around the mast.
+ */
+const BEFORE_SQUARE = 6;
 /** Half the width of a rover with some room beside it, in meters. */
-const ROVER_HALF = 1.1;
-/** Rovers stop behind whoever is closer ahead than this, in meters. */
-const ROVER_SEES = 5;
+const ROVER_HALF = 1.9;
+/**
+ * From the middle of a rover to whoever is ahead when it stops, and over how many more meters it
+ * slows down. So it follows people at their pace instead of driving and stopping in turns.
+ */
+const ROVER_STOPS = 4;
+const SLOWS_WITHIN = 4;
 /** How fast a rover stops for people, as a share of its speed in a second. */
 const PACE_GAIN = 1.4;
 
@@ -58,7 +67,7 @@ export class Rovers {
       const luck = new RandomStream('rover', i);
       const track = this.tracks[(i * 7) % this.tracks.length]!;
       const rover: Rover = {
-        line: lineOver(aroundTrack(track, ROVER_ASIDE), this.height),
+        line: lineOver(aroundTrack(withoutEnd(track, BEFORE_SQUARE), ROVER_ASIDE), this.height),
         speed: luck.between(2.6, 3.6),
         began: seconds - (anew ? luck.between(0, 900) : 0),
         ...{ until: null, pace: 1 },
@@ -72,13 +81,15 @@ export class Rovers {
     for (const rover of this.rovers) {
       const { x, z, heading } = drivenTo(rover, seconds);
       const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-      const isFree = bodies.every((body) => {
+      let least = Infinity;
+      for (const body of bodies) {
         const [dx, dz] = [body.x - x, body.z - z];
         const ahead = dx * sin + dz * cos;
-        return ahead < 0 || ahead > ROVER_SEES || Math.abs(dz * sin - dx * cos) > ROVER_HALF;
-      });
+        if (ahead > 0 && Math.abs(dz * sin - dx * cos) < ROVER_HALF) least = Math.min(least, ahead);
+      }
+      const wanted = clamp((least - ROVER_STOPS) / SLOWS_WITHIN, 0, 1);
       const most = PACE_GAIN * passed;
-      rover.pace = clamp(isFree ? 1 : 0, rover.pace - most, rover.pace + most / 2);
+      rover.pace = clamp(wanted, rover.pace - most, rover.pace + most / 2);
       const waited = (1 - rover.pace) * passed;
       rover.began += waited;
       if (rover.until !== null) rover.until += waited;
@@ -97,6 +108,25 @@ export class Rovers {
       };
     });
   }
+}
+
+/** Two corners of a track, as x and z. */
+type Corners = [ax: number, az: number, bx: number, bz: number];
+
+/** A track that ends some meters earlier. */
+function withoutEnd(track: Float32Array, meters: number): Float32Array {
+  let left = meters;
+  for (let i = track.length - 2; i >= 2; i -= 2) {
+    const [ax, az, bx, bz] = [...track.subarray(i - 2, i + 2)] as Corners;
+    const length = Math.hypot(bx - ax, bz - az);
+    if (length > left) {
+      const share = 1 - left / length;
+      const end = [ax + (bx - ax) * share, az + (bz - az) * share];
+      return Float32Array.from([...track.subarray(0, i), ...end]);
+    }
+    left -= length;
+  }
+  return track;
 }
 
 /** The corners of a loop along a track and back, always on the right side of its middle. */
