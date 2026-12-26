@@ -86,7 +86,7 @@ Done under rules 18: [what the sweep found](balance-18.md), with ten rules to ch
 - **Masts.** The camera knows houses and envelopes, but no masts. At Venus, 12 m, heading 0, one hides a third of the picture.
 - **Passing an envelope.** Straight above a deck in the air, the eye goes from above the envelope to below it in one picture.
 - **What the ring showed** (8 directions, 5 heights, Maren 3, Venus 5, Undine 3): the shade of clouds has hard edges from 4 km up, the seams of the decks of Undine glitter at 12 m, the surf of Maren is four even strokes at 450 m, and Venus from space is an even disc.
-- **Undine seed 3, year 15, clock 0.42** had 5 pixels that are no number, on `50324d5`. They were gone on `c93db80`, and nobody has looked for the reason.
+- **Undine seed 3, year 15, clock 0.42** had 5 pixels that are no number, on `50324d5`. They were gone once `c1d9211` was merged, and nobody has looked for the reason.
 - **Never seen by us:** any of this on a real graphics card, and an eye that opens while the camera moves.
 
 ## Next
