@@ -34,6 +34,12 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 - **Worktrees for helpers are cut from `main`,** which is almost empty here. Every helper has to move to `claude/interface` first.
 - `docs/architecture.md` says that `awaited` stands in `main.ts`. It stands in `visit.ts` now. The page belongs to the lead.
 
+## What the core could keep
+
+For better readings, in the order of their worth. Each would be a field of `Sample`, or a mark on an event instead of a sentence to match:
+
+1. A count on the day of the landing. 2. Slow drift of the climate, and the light on the panels. 3. Power by source, and what the batteries hold. 4. Workshops staffed, and work done by trade. 5. Nitrogen, scrap, building material, and reactor kits. 6. Harvest, water won, oxygen and parts made. 7. How many are ill, mean health, mean dose. 8. Lift divided by weight on platforms. 9. Rationing and other silent states, and when they end. 10. Ambition and caution of each council. 11. Marks for the vote to go home, for the end of the ships, and for the last fuel. 12. How many machines a flare burned out, and how strong a quake was.
+
 ## What a visitor can do today
 
 Nothing on this list may get lost. It was read from the code of the old page and tried in the browser where marked with *.
