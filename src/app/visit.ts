@@ -1519,7 +1519,8 @@ export class Visit {
       view.setSky(this.day);
     } else {
       this.toldSeconds += seconds * this.speed;
-      this.day = this.telling.dayAt(this.toldSeconds);
+      // The telling is smoothed, so right after a told day it may lie a little before it.
+      this.day = Math.max(this.day, this.telling.dayAt(this.toldSeconds));
     }
     if (now - this.lastMoment > 90 || this.day >= lastDay) {
       this.lastMoment = now;

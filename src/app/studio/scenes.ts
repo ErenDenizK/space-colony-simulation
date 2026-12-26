@@ -1,6 +1,7 @@
 /**
  * The moments at which a face is looked at: very different colonies, on every size. They name no
- * element of a face, except by `data-open` and `data-tool`, which every playable face sets.
+ * element of a face, except by `data-open`, `data-tool`, `data-near`, and `data-command`, which
+ * every playable face sets.
  */
 
 export const SIZES = {
@@ -95,6 +96,18 @@ const DOINGS: readonly Place[] = [
     query: YOUNG,
     backdrop: 'mars-young',
     steps: [...ON_THE_HILL, { land: true }, { wait: 1000 }],
+  },
+  {
+    name: 'done-renew',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [
+      ...ON_THE_HILL,
+      { pick: 'machine' },
+      { wait: 1000 },
+      { click: '[data-command="Renew"]' },
+      { wait: 1000 },
+    ],
   },
   {
     name: 'open-hands',
@@ -250,6 +263,24 @@ const FILMS: readonly Place[] = [
         { at: 34, step: { click: '.landing .globe-key:last-child' } },
       ],
       frames: 60,
+      every: 34,
+    },
+  },
+  {
+    name: 'film-chain',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: ON_THE_HILL,
+    film: {
+      // From somebody to their home, from there to somebody else, back, and out.
+      acts: [
+        { at: 1, step: { pick: 'person' } },
+        { at: 16, step: { click: '.open [data-near]' } },
+        { at: 30, step: { click: '.open .pane-content:not([inert]) [data-near] >> nth=1' } },
+        { at: 44, step: { click: '.open .pane-content:not([inert]) [data-open="before"]' } },
+        { at: 56, step: { press: 'Escape' } },
+      ],
+      frames: 66,
       every: 34,
     },
   },

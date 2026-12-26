@@ -41,6 +41,7 @@ import { advancePresses } from '../frost/press.ts';
 import type { Measure, MeasureName } from '../play/measures.ts';
 import { PlayFace, SPEEDS } from '../play/play-face.ts';
 import type { Thing } from '../play/things.ts';
+import { cardIn, deedsIn, doDeed } from '../compared/cards.ts';
 import type { DeedTool } from '../play/tools.ts';
 import { endOf } from '../timeline.ts';
 import { INVITATION, type OfferName, type Visit } from '../visit.ts';
@@ -432,14 +433,15 @@ export class Island extends PlayFace {
 
   private showThing(): void {
     const { play } = this;
-    const { thing, card } = play;
+    const { thing } = play;
+    const card = cardIn(play);
     if (!thing || !card) {
       this.panes.close();
       return;
     }
-    const acts: Act[] = play.deeds.map(({ words, question }) => ({
+    const acts: Act[] = deedsIn(play).map(({ words, question }) => ({
       ...{ words, sign: signOf(question.intervention) },
-      run: () => void play.do(question).then(() => play.letGo()),
+      run: () => void doDeed(play, { question }).then(() => play.letGo()),
     }));
     if (thing.kind === 'person') acts.push(...this.actsFor(thing.person));
     this.panes.show(thing, card, acts);

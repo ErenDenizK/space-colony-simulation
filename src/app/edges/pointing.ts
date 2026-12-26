@@ -1,19 +1,34 @@
 /**
- * What the mouse rests on in the land: its name, and a hint of the corners that a click would close
- * around it. So everybody finds out that the land can be touched, and what is there.
+ * What the mouse rests on in the land: its name, how it is, and a hint of the corners that a click
+ * would close around it. So everybody finds out that the land can be touched, and what is there.
  */
 
 import type { Pointer } from '../../view/asking.ts';
 import type { Play } from '../play/play.ts';
-import { cardOf, isSame, thingOf, type Thing } from '../play/things.ts';
+import { isSame, nameOf, thingOf, type Thing } from '../play/things.ts';
 import { DEED_TOOLS, deedOf } from '../play/tools.ts';
 import type { Visit } from '../visit.ts';
 import type { Marks } from './marks.ts';
-import { Outline, type Box } from './outline.ts';
+import { Outline } from './outline.ts';
 import type { Tip } from './tip.ts';
 
 /** Milliseconds between two looks at what lies under the mouse. */
-const PAUSE = 90;
+const PAUSE = 40;
+/** So many looks in a row have to find the same before it is shown, and before it goes. */
+const SURE = 2;
+const SURE_OF_NOTHING = 4;
+
+interface Found {
+  readonly thing: Thing;
+  readonly future: number;
+}
+
+interface Words {
+  readonly words: string;
+  /** How it is. */
+  readonly more: string;
+  readonly isForTool: boolean;
+}
 
 export class Pointing {
   private readonly visit: Visit;
@@ -22,9 +37,14 @@ export class Pointing {
   private readonly tip: Tip;
   private readonly outline: Outline;
   private pointer: Pointer | null = null;
-  private hasMoved = false;
   private looked = -Infinity;
-  private thing: Thing | null = null;
+  /** What the last looks have found, and how many of them in a row. */
+  private seen: Found | null = null;
+  private times = 0;
+  private shown: Found | null = null;
+  /** What is said about it, and what that depends on. */
+  private words: Words | null = null;
+  private known: unknown[] = [];
 
   constructor(visit: Visit, play: Play, marks: Marks, tip: Tip) {
     this.visit = visit;
@@ -38,44 +58,69 @@ export class Pointing {
       this.pointer = isLooking
         ? { x, y, width: innerWidth, height: innerHeight, isFinger: false }
         : null;
-      this.hasMoved = true;
+      this.times = 0;
     });
+    // Whoever presses, turns the wheel, or goes to a key does not ask any more.
     for (const end of ['pointerleave', 'pointerdown', 'wheel'] as const)
-      canvas.addEventListener(
-        end,
-        () => {
-          this.pointer = null;
-          this.hasMoved = true;
-        },
-        { passive: true },
-      );
+      canvas.addEventListener(end, () => this.letGo(), { passive: true });
   }
 
-  /** Runs for every picture, and looks only after the mouse has moved. */
+  private letGo(): void {
+    this.pointer = null;
+    this.seen = null;
+    this.times = SURE_OF_NOTHING;
+    this.shown = null;
+  }
+
+  /** Runs for every picture. It looks only until it is sure, and then stays with what it found. */
   advance(now: number): void {
-    if (!this.hasMoved || now - this.looked < PAUSE) return;
-    this.hasMoved = false;
-    this.looked = now;
-    const { visit, pointer } = this;
-    const found =
-      pointer && visit.run && visit.worldReady && !visit.isTravelling
-        ? visit.meantBy(pointer, false)
-        : null;
-    const thing = found && found.asked.kind !== 'sky' ? thingOf(found.asked) : null;
-    if (thing ? isSame(thing, this.thing) : !this.thing) return;
-    this.thing = thing;
-    const box = thing && pointer && this.outline.near(thing, found!.future, pointer);
-    this.show(thing, found?.future ?? 0, box);
+    const { visit } = this;
+    const isSure = this.times >= (this.seen ? SURE : SURE_OF_NOTHING);
+    if (!isSure && now - this.looked >= PAUSE) {
+      this.looked = now;
+      this.look();
+    }
+    if (!visit.run || !visit.worldReady || visit.isTravelling) this.shown = null;
+    this.draw();
   }
 
-  private show(thing: Thing | null, future: number, box: Box | null): void {
-    const { visit, play, marks, tip } = this;
-    const isChosen = isSame(thing, play.thing);
+  private look(): void {
+    const { visit, pointer, seen } = this;
+    const found = pointer && visit.run && visit.worldReady ? visit.meantBy(pointer, false) : null;
+    // The sky is everywhere, so it needs no name.
+    const now =
+      found && found.asked.kind !== 'sky'
+        ? { thing: thingOf(found.asked), future: found.future }
+        : null;
+    const isSameAsBefore = now ? isSame(now.thing, seen?.thing ?? null) : seen === null;
+    this.times = isSameAsBefore ? this.times + 1 : 1;
+    this.seen = now;
+    if (this.times >= (now ? SURE : SURE_OF_NOTHING)) this.shown = now;
+  }
+
+  private draw(): void {
+    const { marks, tip, shown, pointer } = this;
+    const words = shown && this.wordsFor(shown);
+    const box = words && pointer ? this.outline.near(shown.thing, shown.future, pointer) : null;
+    marks.hint(shown?.thing ?? null, box, words?.isForTool);
+    tip.nameThing(words, box);
+  }
+
+  /** What is said about a thing. It is found out anew only when something has changed. */
+  private wordsFor({ thing, future }: Found): Words | null {
+    const { visit, play } = this;
     const state = future === 1 ? visit.other?.state : visit.run?.state;
-    const card = thing && state && !isChosen ? cardOf(thing, state, visit.facts, visit.day) : null;
-    const tool = thing && this.toolFor(thing);
-    marks.hint(card && box, tool !== null);
-    tip.nameThing(card && box ? `${tool ? `${tool} ` : ''}${card.title}` : null, box);
+    const known: unknown[] = [thing, state, visit.day, play.tool, play.thing];
+    if (known.every((one, i) => one === this.known[i])) return this.words;
+    this.known = known;
+    const name = state && !isSame(thing, play.thing) ? nameOf(thing, state, visit.day) : null;
+    const tool = name && this.toolFor(thing);
+    this.words = name && {
+      words: tool ? `${tool} ${name.title}` : name.title,
+      more: name.state,
+      isForTool: Boolean(tool),
+    };
+    return this.words;
   }
 
   /** What the tool in the hand would do to a thing, or null. */

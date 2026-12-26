@@ -30,6 +30,7 @@ import { atAGlance, measuresOn, type Measure, type MeasureName } from '../play/m
 import type { Scale } from '../play/eye.ts';
 import { PlayFace, SPEEDS } from '../play/play-face.ts';
 import { isSame } from '../play/things.ts';
+import { doDeed } from '../compared/cards.ts';
 import type { DeedTool } from '../play/tools.ts';
 import type { Visit } from '../visit.ts';
 import { Century, type Curve } from './century.ts';
@@ -200,7 +201,7 @@ export class Near extends PlayFace {
       },
       stepIn: (deed) => {
         this.letGo();
-        void play.do(deed.question);
+        void doDeed(play, deed);
       },
       choosePerson: (person) => play.choose({ kind: 'person', person }, play.future),
       chooseHouse: (structure) => play.choose({ kind: 'structure', structure }, play.future),

@@ -8,7 +8,8 @@
 
 import { make } from '../dom.ts';
 import { Pane, type Origin, type Place } from './pane.ts';
-import type { Card, Thing } from '../play/things.ts';
+import type { Card } from '../compared/cards.ts';
+import type { Thing } from '../play/things.ts';
 import { key } from './keys.ts';
 import type { Box } from './outline.ts';
 import { actsOf, type Act } from './told.ts';

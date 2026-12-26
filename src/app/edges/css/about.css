@@ -5,26 +5,29 @@
 }
 
 .about {
-  width: 228px;
-  padding: 9px 11px 12px;
+  width: 220px;
+  padding: 9px 12px 11px;
 }
 
 .about .corner {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  right: 6px;
+  display: flex;
 }
 
 .about header {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 7px;
   padding-right: 18px;
 }
 
-.about h2 {
-  display: inline;
+.about.has-back header {
+  padding-right: 40px;
 }
 
 .state-words {
-  margin-left: 7px;
   color: var(--quiet);
 }
 
@@ -33,7 +36,183 @@
 }
 
 .about > p {
+  margin-top: 3px;
+  color: var(--quiet);
+}
+
+/* The past of a thing, as small as a line of words. */
+
+.thing-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 5px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.thing-line svg {
+  flex: none;
+  overflow: visible;
+  margin-left: auto;
+}
+
+.thing-line path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.thing-line .was {
+  opacity: 0.2;
+}
+
+.thing-line circle {
+  fill: #fff;
+}
+
+.thing-line .own {
+  fill: var(--lit);
+}
+
+.thing-line .broken {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+
+.thing-line rect {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.thing-line rect:hover {
+  fill: rgb(255 255 255 / 0.18);
+  rx: 3px;
+}
+
+/* Whoever belongs to it. Each name leads on. */
+
+.near {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  margin: 5px -5px 0;
+}
+
+.kin {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 5px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.name {
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 7px;
+  color: var(--quiet);
+  white-space: nowrap;
+  transition: background-color 0.16s;
+}
+
+.name b {
+  color: var(--text);
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.name.gone b {
+  color: var(--quiet);
+  text-decoration-style: dotted;
+}
+
+.name:hover {
+  background: var(--fill);
+}
+
+.name:active {
+  background: var(--press);
+}
+
+/* What can be done with it. */
+
+.about .deeds {
+  margin: 9px -3px 0;
+}
+
+.about .deeds .key {
+  padding: 0 10px;
+}
+
+.deeds .key.lit {
+  color: var(--lit);
+}
+
+.about .deeds .key:disabled {
+  opacity: 0.45;
+}
+
+.about .deeds .key.doing {
+  opacity: 1;
+  color: var(--text);
+}
+
+/* A key that has to be held fills meanwhile. Any key fills while its deed is worked out. */
+
+.held-key,
+.key.doing {
+  --held: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.held-key::before,
+.key.doing::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--lit);
+  opacity: 0.34;
+  transform: scaleX(var(--held));
+  transform-origin: left;
+}
+
+.key.doing::before {
+  --held: 1;
+  animation: doing 1.1s ease-in-out infinite alternate;
+}
+
+.held-key > *,
+.key.doing > * {
+  position: relative;
+}
+
+@keyframes doing {
+  to {
+    opacity: 0.16;
+  }
+}
+
+/* What is left of the card while its thing is not in the picture. */
+
+.key.away {
+  height: 26px;
+  padding: 0 10px 0 7px;
+  border-radius: 13px;
+}
+
+.key.away.to-the-right {
+  flex-direction: row-reverse;
+  padding: 0 7px 0 10px;
+}
+
+.key.away > svg {
+  margin: 0;
 }
 
 .facts,
@@ -54,22 +233,4 @@
 
 .edges dd {
   text-align: right;
-}
-
-.people {
-  max-height: 130px;
-  margin: 6px -8px 0;
-  overflow: auto;
-  scrollbar-width: none;
-}
-
-.people .key.line {
-  height: 24px;
-}
-
-.people .note {
-  margin-left: auto;
-  overflow: hidden;
-  color: var(--quiet);
-  text-overflow: ellipsis;
 }

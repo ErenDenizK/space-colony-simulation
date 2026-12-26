@@ -6,11 +6,11 @@
 
 import { Vector3 } from 'three';
 import type { Question } from '../../core/colony/questions.ts';
+import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Answering, Asked, Pointer } from '../../view/asking.ts';
 import type { EyeKind } from '../../view/eyes/eyes.ts';
-import type { Deed, Sky } from '../deeds.ts';
-import { deedsFor } from '../deeds.ts';
 import type { Visit } from '../visit.ts';
+import { commandsAt, recipientOf, type Command } from './commands.ts';
 import { Eye } from './eye.ts';
 import { DEED_TOOLS, deedOf, type DeedName, type DeedTool } from './tools.ts';
 import { cardOf, isSame, thingOf, type Card, type Thing } from './things.ts';
@@ -32,6 +32,10 @@ export interface Target extends Spot {
 
 /** How many things are marked at once for a tool. More would hide the town. */
 const MOST_TARGETS = 40;
+/** Days for which a deed is told at the thing that it was done to, with the ways to undo it. */
+export const FRESH_DAYS = 3 * DAYS_PER_YEAR;
+/** Height of the picture around a stone that the eye goes to, in meters. */
+const STONE_VIEW = 14;
 /** Distance to a point of the sky, in meters. Any will do that no head can walk around. */
 const SKY_AWAY = 20_000;
 
@@ -44,8 +48,16 @@ export class Play {
   future = 0;
   /** What there is to say about it on the shown day. */
   card: Card | null = null;
+  /** Whether it is somebody on the bench, with whom the eye cannot go along. */
+  isSitting = false;
   /** What can be done to it. */
-  deeds: readonly Deed[] = [];
+  commands: readonly Command[] = [];
+  /** The things through which somebody has come to this one, the first one first. */
+  private trail: { thing: Thing; future: number }[] = [];
+  /** What is being done at this moment, while the years after it are worked out. */
+  doing: Question | null = null;
+  /** What was done last, and to what. */
+  private last: { question: Question; thing: Thing | null; did: string } | null = null;
   tool: DeedName | null = null;
   sight: EyeKind | null = null;
   /** Whether the years stand still only because somebody looks at a thing. */
@@ -90,6 +102,27 @@ export class Play {
 
   /** Chooses a thing, wherever it is. `near` tells several pieces of one thing apart. */
   choose(thing: Thing, future = 0, near: Pointer | null = null): void {
+    this.trail = [];
+    this.turnTo(thing, future, near);
+  }
+
+  /** Goes on from the chosen thing to one that belongs to it, and remembers the way back. */
+  goOn(thing: Thing): void {
+    if (this.thing) this.trail.push({ thing: this.thing, future: this.future });
+    this.turnTo(thing, this.future, null);
+  }
+
+  /** Where `goBack` leads to, or null for whoever has come from nowhere. */
+  get before(): Thing | null {
+    return this.trail.at(-1)?.thing ?? null;
+  }
+
+  goBack(): void {
+    const last = this.trail.pop();
+    if (last) this.turnTo(last.thing, last.future, null);
+  }
+
+  private turnTo(thing: Thing, future: number, near: Pointer | null): void {
     this.wait();
     this.thing = thing;
     this.future = future;
@@ -102,6 +135,7 @@ export class Play {
     if (!this.thing) return;
     this.thing = null;
     this.place = null;
+    this.trail = [];
     this.refresh();
     const { visit, holds } = this;
     this.holds = false;
@@ -123,18 +157,34 @@ export class Play {
     const { run, other, day } = visit;
     if (visit.playing) this.holds = false;
     const state = this.future === 1 ? other?.state : run?.state;
-    this.card = thing && state ? cardOf(thing, state, visit.facts, day) : null;
+    // While the days pass, nobody could read what somebody is out for at one hour of one of them.
+    const asked = thing?.kind === 'person' ? this.askedOf(thing) : null;
+    this.isSitting = asked?.kind === 'sitters';
+    this.card =
+      thing && state ? cardOf(thing, state, visit.facts, day, visit.playing ? null : asked) : null;
     if (thing && !this.card) {
       this.thing = null;
       this.place = null;
     }
-    const mayAct = run && !other && !visit.followed && !visit.shared && !visit.running;
-    this.deeds =
-      mayAct && this.thing && this.thing.kind !== 'person'
-        ? deedsFor(this.thing as Asked | Sky, run.state, visit.experiment, day)
-        : [];
+    // While a deed is worked out, its key stays where it was pressed.
+    if (!this.doing) this.commands = this.commandsNow();
     if (this.tool && !this.isUsable(this.tool)) this.tool = null;
     this.changed();
+  }
+
+  private commandsNow(): readonly Command[] {
+    const { visit, thing } = this;
+    const { run, other, day } = visit;
+    const mayAct = run && !other && !visit.followed && !visit.shared && !visit.running;
+    const recipient = thing && recipientOf(thing);
+    if (!mayAct || recipient === null) return [];
+    return commandsAt(run.state, visit.experiment, day, recipient);
+  }
+
+  /** What a person does in the picture at this hour, or null while they are not outside. */
+  private askedOf(thing: Thing): Asked | null {
+    const things = this.visit.view.thingsOf(this.future);
+    return things.find((one) => this.isPieceOf(one, thing))?.asked ?? null;
   }
 
   // -------------------------------------------------------------------------
@@ -174,17 +224,48 @@ export class Play {
   /** Does something to the colony, on a thing if the tool needs one. Returns whether it could. */
   use(name: DeedName, thing: Thing | null = this.thing): boolean {
     const { run, experiment, day } = this.visit;
+    const tool = DEED_TOOLS.find((one) => one.name === name)!;
     const question = run && deedOf(name, thing, run.state, experiment, day);
     if (!question) return false;
     this.tool = null;
-    void this.do(question);
+    // What was done to one thing is told beside it. What happens to all of them has no place.
+    if (tool.aims && thing) this.choose(thing);
+    void this.do({ question, did: tool.did }, tool.aims ? thing : null);
     return true;
   }
 
-  /** Steps in. The years go on from here, so that what comes of it can be seen. */
-  async do(question: Question): Promise<void> {
-    await this.visit.stepIn(question);
+  /**
+   * Steps in, on this day. Once the years after it are worked out, the day on which it happens is
+   * shown, and time goes on from there, so that what comes of it can be seen.
+   */
+  async do(
+    { question, did }: Pick<Command, 'question' | 'did'>,
+    thing = this.thing,
+  ): Promise<void> {
+    const { visit } = this;
+    if (this.doing || visit.running) return;
+    this.doing = question;
+    try {
+      await visit.stepIn(question);
+    } finally {
+      this.doing = null;
+    }
+    if (visit.run?.deeds.at(-1) === question) {
+      this.last = { question, thing, did };
+      visit.jumpTo(Math.max(visit.day, question.intervention.day));
+      visit.togglePlay();
+    }
     this.refresh();
+  }
+
+  /** What was done to the chosen thing a short time ago, or null. */
+  get done(): { readonly question: Question; readonly did: string } | null {
+    const { last, thing, visit } = this;
+    const { run, other, followed, day } = visit;
+    if (!last?.thing || !isSame(last.thing, thing) || other || followed) return null;
+    const { question } = last;
+    const isLast = run?.deeds.at(-1) === question;
+    return isLast && day >= question.day && day < question.day + FRESH_DAYS ? last : null;
   }
 
   see(eye: EyeKind | null): void {
@@ -201,6 +282,29 @@ export class Play {
   spot(): Spot | null {
     if (this.thing?.kind === 'person') this.place = this.find(this.thing, null) ?? this.place;
     return this.place && this.project(this.place.foot, this.place.height);
+  }
+
+  /**
+   * The direction in which the chosen thing lies, seen from the middle of the picture: right and
+   * down, as a vector of length 1. It holds as well for what is behind the eye. Null if the thing
+   * has no place here.
+   */
+  wayTo(): { x: number; y: number } | null {
+    if (!this.place) return null;
+    const { camera } = this.visit.view.stage;
+    const { x, y } = this.place.foot.clone().applyMatrix4(camera.matrixWorldInverse);
+    const length = Math.hypot(x, y) || 1;
+    return { x: x / length, y: -y / length };
+  }
+
+  /** Brings the eye back to the chosen thing. */
+  goThere(): void {
+    const { thing, place, visit } = this;
+    if (!thing || !place) return;
+    const { x, z } = place.foot;
+    if (thing.kind === 'stone') visit.view.camera.goTo({ x, z, size: STONE_VIEW });
+    else this.eye.goToThing(thing);
+    visit.redraw();
   }
 
   /** Everything that the tool in the hand can be used on, and that is in the picture. */

@@ -4,6 +4,7 @@ import { yearAsked } from '../../core/colony/questions.ts';
 import { PRESETS } from '../../core/planet/presets.ts';
 import { derivePlanet } from '../../core/planet/physics.ts';
 import { arrivalClock } from '../../view/sky.ts';
+import { cardIn, deedsIn } from '../compared/cards.ts';
 import { make } from '../dom.ts';
 import { Globe } from '../frost/globe.ts';
 import { icon, type IconName } from '../frost/icons.ts';
@@ -159,7 +160,9 @@ function questionsPage({ visit }: Context): Page {
 function shipsPage(context: Context): Page {
   const { play } = context;
   return listPage('ships', () => {
-    const deeds = play.deeds.filter(({ question }) => question.intervention.kind !== 'start-storm');
+    const deeds = deedsIn(play).filter(
+      ({ question }) => question.intervention.kind !== 'start-storm',
+    );
     return {
       key: deeds.map(({ words }) => words).join(),
       write: () =>
@@ -177,7 +180,7 @@ function shipsPage(context: Context): Page {
 
 function residentsPage({ play, choosePerson }: Context): Page {
   return listPage('residents', () => {
-    const people = play.card?.people ?? [];
+    const people = cardIn(play)?.people ?? [];
     return {
       key: people.map(({ person, note }) => `${person} ${note}`).join(),
       write: () =>

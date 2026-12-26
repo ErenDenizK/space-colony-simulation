@@ -1,11 +1,13 @@
 /**
- * What stands beside the three keys: the tool in the hand, another way of seeing, two futures, or
- * what has just been done. Each says what it is, and how to let go of it.
+ * What stands beside the three keys: the tool in the hand, another way of seeing, whom the eye goes
+ * along with, two futures, or what has just been done. Each says what it is, and how to let go of
+ * it. What stands in the card beside a thing already is not said here again.
  */
 
 import type { Question } from '../../core/colony/questions.ts';
 import { make } from '../dom.ts';
 import type { Play } from '../play/play.ts';
+import { isSame, nameOf } from '../play/things.ts';
 import { DEED_TOOLS, SIGHTS } from '../play/tools.ts';
 import type { OfferName, Visit } from '../visit.ts';
 import { key } from './parts.ts';
@@ -27,6 +29,8 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
       hint,
       key({ class: 'small', sign: 'close', name: back, letter: 'Esc', act: letGo }),
     );
+  // What is being done to a thing, and what came of it, is told beside the thing.
+  if (play.thing && (play.doing || play.done)) return null;
   if (visit.running)
     return { name: 'running', make: () => make('p', { class: 'running', text: visit.mainWords }) };
   if (visit.other) {
@@ -54,6 +58,16 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
       name: sight.name,
       make: () => held(sight.name, '', 'Back to daylight', () => play.see(null)),
     };
+  const companion = play.eye.followed;
+  const name =
+    companion && !isSame(companion, play.thing) && visit.run
+      ? nameOf(companion, visit.run.state, visit.day)?.title
+      : undefined;
+  if (name)
+    return {
+      name: `with ${name}`,
+      make: () => held(name, '', 'Stay behind', () => play.eye.goAlongWith(null)),
+    };
   if (!justDone) return null;
   return {
     name: `done ${visit.run?.deeds.length} ${justDone.label}`,
@@ -62,8 +76,8 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
         'div',
         { class: 'done' },
         make('span', { text: justDone.label }),
-        key({ words: 'Take it back', act: act('take back') }),
         key({ words: 'See it without', act: act('see without') }),
+        key({ words: 'Take it back', act: act('take back') }),
       ),
   };
 }

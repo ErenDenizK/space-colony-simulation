@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { closeTo, inGroups, residentsOf } from '../../src/app/play/close-by.ts';
+import { commandsAt } from '../../src/app/play/commands.ts';
+import { pastOf } from '../../src/app/play/past-of.ts';
+import { cardOf, nameOf } from '../../src/app/play/things.ts';
+import { isHere } from '../../src/app/known.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
+import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { findPreset } from '../../src/core/planet/presets.ts';
+import { statusAt } from '../../src/view/windows.ts';
+
+const experiment = createExperiment(findPreset('mars'), 3, {}, 40);
+const { state, facts } = runColony(experiment);
+const day = 26 * DAYS_PER_YEAR;
+const here = state.people.filter((person) => isHere(person, day));
+const dead = state.people.filter(({ end }) => end?.kind === 'died' && end.day <= day);
+const standing = state.structures.filter(({ builtDay }) => builtDay <= day);
+
+describe('the way from card to card', () => {
+  it('leads from a house to everybody who lives there, and from them back home', () => {
+    const houses = standing.filter(({ kind }) => kind === 'house');
+    let count = 0;
+    for (const { id } of houses)
+      for (const { thing } of residentsOf(state, id, day)) {
+        count += 1;
+        if (thing.kind !== 'person') throw new Error('Somebody who lives here has a stone.');
+        const [home] = closeTo(state, state.people[thing.person]!, day);
+        expect(home!.thing).toEqual({ kind: 'structure', structure: id });
+      }
+    expect(count).toBeGreaterThan(100);
+  });
+
+  it('leads from the dead to their family, and names nobody twice', () => {
+    const parent = dead.find(({ children }) =>
+      children.some((id) => here.includes(state.people[id]!)),
+    )!;
+    const near = closeTo(state, parent, day);
+    expect(near.some(({ word, isGone }) => /son|daughter/.test(word) && !isGone)).toBe(true);
+    for (const person of [...here, ...dead]) {
+      const things = closeTo(state, person, day).map(({ thing }) => JSON.stringify(thing));
+      expect(new Set(things).size).toBe(things.length);
+    }
+  });
+
+  it('knows nobody who is not born yet', () => {
+    for (const person of here)
+      for (const { thing } of closeTo(state, person, day))
+        if (thing.kind === 'person')
+          expect(state.people[thing.person]!.arrivedDay).toBeLessThanOrEqual(day);
+  });
+
+  it('says a word once for all whom it fits', () => {
+    const one = (word: string, name: string) =>
+      ({ word, name }) as Parameters<typeof inGroups>[0][number];
+    const words = (...near: ReturnType<typeof one>[]): string[] =>
+      inGroups(near).map(({ word }) => word);
+    expect(words(one('home', 'House 3'), one('son', 'Lars'), one('friend', 'Vera'))).toEqual([
+      'home',
+      'son',
+      'friend',
+    ]);
+    expect(words(one('son', 'Lars'), one('son', 'Pavel'))).toEqual(['sons']);
+    expect(words(one('son', 'Lars'), one('daughter', 'Mei'))).toEqual(['children']);
+    expect(words(one('', 'Lars'), one('', 'Mei'))).toEqual(['']);
+  });
+});
+
+describe('the small past of a thing', () => {
+  it('has a gap for every breakdown up to the shown day', () => {
+    for (const { id, timeline } of standing) {
+      const breaks = timeline.filter((one) => one.status === 'broken' && one.day <= day);
+      const past = pastOf(state, { kind: 'structure', structure: id }, day);
+      expect(past.marks.filter(({ kind }) => kind === 'loss')).toHaveLength(breaks.length);
+    }
+  });
+
+  it('tells nothing that has not happened yet', () => {
+    const things = [
+      ...standing.map(({ id }) => ({ kind: 'structure', structure: id }) as const),
+      ...here.map(({ id }) => ({ kind: 'person', person: id }) as const),
+      ...dead.map(({ id }) => ({ kind: 'stone', person: id }) as const),
+      { kind: 'sky' } as const,
+    ];
+    for (const thing of things) {
+      const { from, until, marks } = pastOf(state, thing, day);
+      expect(until).toBeLessThanOrEqual(day);
+      for (const mark of marks) {
+        expect(mark.day).toBeGreaterThanOrEqual(from);
+        expect(mark.until ?? mark.day).toBeLessThanOrEqual(until);
+      }
+    }
+  });
+});
+
+describe('the words of a card', () => {
+  it('never repeat the name that stands over them', () => {
+    for (const { id } of standing) {
+      const card = cardOf({ kind: 'structure', structure: id }, state, facts, day)!;
+      expect(card.text).not.toContain(card.title);
+    }
+    for (const { id } of dead) {
+      const card = cardOf({ kind: 'stone', person: id }, state, facts, day)!;
+      expect(card.text).toMatch(/^Died [^.]+\./);
+      expect(card.text.match(/\bdied in\b/)).toBeNull();
+    }
+  });
+
+  it('say why something stands still', () => {
+    const broken = standing.filter((one) => statusAt(one, day) === 'broken');
+    for (const { id } of broken) {
+      const card = cardOf({ kind: 'structure', structure: id }, state, facts, day)!;
+      expect(card.isTrouble).toBe(true);
+      expect(card.text).toMatch(/It waits for parts\.|Somebody is mending it\./);
+    }
+  });
+
+  it('are nothing for a thing that is not there yet', () => {
+    const later = state.structures.find(({ builtDay }) => builtDay > day)!;
+    expect(nameOf({ kind: 'structure', structure: later.id }, state, day)).toBeNull();
+    expect(nameOf({ kind: 'stone', person: here[0]!.id }, state, day)).toBeNull();
+  });
+});
+
+describe('the commands at a thing', () => {
+  const words = (recipient: Parameters<typeof commandsAt>[3]): string[] =>
+    commandsAt(state, experiment, day, recipient).map((command) => command.words);
+
+  it('do not send half of the town home from one house', () => {
+    const house = standing.find((one) => one.kind === 'house' && statusAt(one, day) === 'working')!;
+    expect(words(house.id)).toEqual([]);
+  });
+
+  it('ask to be held only for what nobody can make good', () => {
+    const workshop = standing.find(
+      (one) => one.kind === 'workshop' && statusAt(one, day) === 'working',
+    )!;
+    const all = [workshop.id, 'sky' as const].flatMap((one) =>
+      commandsAt(state, experiment, day, one),
+    );
+    expect(all.filter(({ isHeavy }) => isHeavy).map((command) => command.words)).toEqual([
+      'Burn stores',
+      'End ships',
+    ]);
+  });
+});

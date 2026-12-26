@@ -8,6 +8,7 @@
  */
 
 import type { Intervention } from '../../core/colony/types.ts';
+import { cardIn, deedsIn } from '../compared/cards.ts';
 import type { Deed } from '../deeds.ts';
 import type { IconName } from '../frost/icons.ts';
 import { SCALE_WORDS, SCALES, type Scale } from '../play/eye.ts';
@@ -306,8 +307,10 @@ const isCount = (sentence: string): boolean => / lives? here\.$/.test(sentence);
 /** Something that the visitor has chosen in the picture. */
 export function thingSubject(context: Context): Subject | null {
   const { visit, play } = context;
-  const { thing, card, deeds } = play;
+  const { thing } = play;
+  const card = cardIn(play);
   if (!thing || !card) return null;
+  const deeds = deedsIn(play);
   const beads: Bead[] = [];
   const key =
     thing.kind === 'structure'

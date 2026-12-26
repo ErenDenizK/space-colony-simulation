@@ -15,6 +15,7 @@ import {
 } from '../play/tools.ts';
 import type { Offer, Visit } from '../visit.ts';
 import { statusAt } from '../../view/windows.ts';
+import { heldKey } from './held-key.ts';
 import { key } from './parts.ts';
 
 export const TOOL_SIGNS: Record<DeedName, IconName> = {
@@ -89,8 +90,8 @@ function sights(play: Play, { close }: TrayOptions): HTMLElement {
 }
 
 function tools(visit: Visit, play: Play, { takeBack, close }: TrayOptions): HTMLElement {
-  const row = ({ name, words, effect, aims }: DeedTool): HTMLElement =>
-    key({
+  const row = ({ name, words, effect, aims, isHeavy }: DeedTool): HTMLElement =>
+    (isHeavy ? heldKey : key)({
       class: 'line',
       sign: TOOL_SIGNS[name],
       words,
