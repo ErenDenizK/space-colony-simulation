@@ -86,11 +86,21 @@ export interface Rest {
   roll: number;
 }
 
-/** How a piece comes to rest on a slope, or null where it would roll on. */
-export function restOn([riseX, riseZ]: Rise, random: RandomStream): Rest | null {
+/** How deep a block lies that came down a slope and stayed, as shares of its size. */
+const LANDED = [0.09, 0.16] as const;
+
+/**
+ * How a piece comes to rest on a slope, or null where it would roll on. `sunk` says how deep it may
+ * lie. A piece is widest at 0.14 of its size, and lies on the ground like a lid if that shows.
+ */
+export function restOn(
+  [riseX, riseZ]: Rise,
+  random: RandomStream,
+  sunk: readonly [number, number] = LANDED,
+): Rest | null {
   const slope = Math.hypot(riseX, riseZ);
   if (slope > STEEPEST) return null;
-  const deep = random.between(0.05, 0.15);
+  const deep = random.between(...sunk);
   const heading = random.between(0, Math.PI * 2);
   if (slope < LEVEL) return { deep, heading, roll: 0 };
   // It lies along the slope. If it stood level, the hill would cover all but its crown.

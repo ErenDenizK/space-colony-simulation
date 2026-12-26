@@ -158,7 +158,7 @@ interface Inside {
 }
 
 /** A smaller stone gathers no sand that one could see, in meters. */
-const GATHERS = 0.25;
+const GATHERS = 0.2;
 /** After so many years, a raft looks as old as it ever will. */
 const OLD_RAFT_YEARS = 40;
 /** After so many broken joints, mended places are all over it. */
@@ -347,6 +347,7 @@ export class ShownColony {
         heightAt: (x, z) => drawn(x, z) + padLift(this.pads, x, z),
         aboveSea: (x, z) => shoreAt(world, terrain, x, z).aboveSea,
         footing: world.surface.footing,
+        wind: world.surface.wind,
         blocks: world.mesh.blocks,
         key: planet.id,
       });

@@ -15,6 +15,10 @@ On 26 December, Eren looked at the page and decided. His words, passed on by the
 - Stepping in: the visitor changes something while looking at it, and then sees what came of it and why.
 - "Ses yapalım." Sound, made from the numbers of the world.
 
+The order, also his: first the mode of today, in which one watches, steps in, tries things out, and reads what came of it. The system behind it, the picture, the movement, and the use of it have to be at their best. Then speed is brought to its goal. A mode in which the visitor decides for the colony comes later. Nobody builds it now, and nobody builds anything that stands in its way.
+
+The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." The frames named in [the choice of the look](../look/choice.md) are the floor, not the goal. Nine of ten views drawn by lot, from any height, direction, hour, and world, have to reach it. Somebody who did not build it judges.
+
 `docs/brief.md` does not say this yet. See [For Eren](#for-eren).
 
 ## Sessions
@@ -32,7 +36,9 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| Next push after `6a58b62` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
+| Next push after `84f1d7c` | Mars 924, year 40, clock 0.62, from 14, 38, 95, and 200 m, as in the pictures that showed the empty ground | Heaps, hollows, and ways now stay at every height, because the fine patch lies where the eye looks. What does it cost at 95 m? The land between the ways is still missing its features of half a meter to ten meters; they come next |
+| The same | Any view of Undine or Maren with clouds | The combs at the edges of clouds are gone. Does the sky cost less or more than before? |
+| `82f5ca2` | `npm run measure -- --objects --only mars-from-the-hill`, then `npm run measure -- --ground --only mars-from-the-hill` and the same with `--only sea-from-the-hill` | Nothing falls yet. We need the whole tables: they leave out one part of the shaders at a time, and what follows is built on them |
 | The same | `npm run measure -- --passes --only from-the-hill` | What each pass takes. Also: which number of triangles stands behind "scene:"? Here it is 1.7 million from the hill, and an older table said 6.6 |
 | `6a58b62` | Look at a large town at night from the hill: `node tools/shoot.ts out '[{"load":{"planet":"maren","seed":1,"years":60,"width":1440,"height":900},"shots":[{"name":"night","year":50,"sine":-0.4,"rest":true}]}]'` | Windows of far homes are lit. The first corner of a triangle decided its color on Apple chips, the last one here, so nobody could see the error here |
 | The same | `npm run measure -- --only mars` | The first number to compare with. The meshes are new, and ways, heaps, and clouds have been added |
@@ -54,8 +60,8 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0037 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
-- **After 04:00 UTC on 26 December, nothing new begins.** Everybody finishes what is in their hands, pushes a state that works, writes the handover page, and stops. The lead merges, writes down here where things stand, and stops as well. Eren decides how it goes on.
+- The numbers of decisions 0001 to 0039 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059, so that two sessions never take the same one.
+- **26 December, in UTC.** Until 03:15, full speed. From 03:15 on, nothing long begins. At 03:40 the side sessions have pushed a state that works and have stopped. The lead merges, writes down here what remains, and has stopped by 03:55. After that nobody works until Eren writes. The limit may run out earlier, so everybody commits and pushes each finished part at once, and holds nothing back for more than 20 minutes.
 
 ## For Eren
 

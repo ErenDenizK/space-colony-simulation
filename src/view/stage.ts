@@ -102,7 +102,7 @@ import {
 import { LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS } from './craters.ts';
 import { CLEAR_AIR, clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
-import { NEAR_HALF, nearMiddle } from './ground-map.ts';
+import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { buildChop } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
@@ -171,7 +171,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     floorSize: 1536,
     terrainSegments: 560,
     settledSize: 1024,
-    nearStep: 0.32,
+    nearStep: 0.3125,
   },
   high: {
     name: 'high',
@@ -231,8 +231,10 @@ export interface Split {
   at: number;
 }
 
-/** From this height above the ground on, nobody sees that its mesh is coarse. */
-const NEAR_GROUND_BELOW = 45;
+/** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
+const NEAR_MESH = 25 / 32;
+/** With longer steps than this, it would be no finer than the mesh of the planet, in meters. */
+const COARSEST_NEAR_STEP = 1.6;
 const WARM: Rgb = [1, 0.62, 0.27];
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
@@ -742,7 +744,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
-    this.nearGround = new NearGround(NEAR_HALF * 0.8, quality.nearStep);
+    this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
@@ -1680,11 +1682,18 @@ export class Stage {
     const { texture, haze, water, clouds, depth } = this.airOver(town);
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
+    // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
+    // that they look like boards, so they rise with the place where the town stands.
+    const ground =
+      this.world!.look.floatHeight > 0
+        ? 0
+        : -this.shared.uCenter!.value.y - this.shared.uRadius!.value;
+    const lift = Math.max(0, ground - 0.25 * cloud.base);
     (this.shared.uCloud!.value as Vector4).set(
       clouds.coverage,
       clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
-      cloud.base,
-      cloud.top,
+      cloud.base + lift,
+      cloud.top + lift,
     );
     this.shared.uFairClouds!.value = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
@@ -1728,17 +1737,18 @@ export class Stage {
   }
 
   /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
-  private layNearGround({ position, target }: EyePose, isLow: boolean): void {
+  private layNearGround({ x, z, half }: NearPatch, isNear: boolean): void {
     const { nearGround } = this;
     const area = this.shared.uNearGround!.value as Vector4;
-    const [x, z] = nearMiddle(position, target);
-    if (!isLow || this.world!.look.cloudWorld || !nearGround.reaches(x, z)) {
+    const [wide, step] = [half * NEAR_MESH, (half / NEAR_HALF) * this.quality.nearStep];
+    const isFiner = isNear && step < COARSEST_NEAR_STEP;
+    if (!isFiner || this.world!.look.cloudWorld || !nearGround.reaches(x, z, wide)) {
       nearGround.hide();
       area.w = 0;
       return;
     }
-    nearGround.show(x, z);
-    area.set(x, z, NEAR_HALF * 0.8, this.quality.nearStep);
+    nearGround.show(x, z, wide);
+    area.set(x, z, wide, step);
   }
 
   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
@@ -1794,7 +1804,7 @@ export class Stage {
       this.float(town);
       if (near) town.prepare(this.world, eye, ground);
     }
-    this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
+    this.layNearGround(nearPatch(eye, ground), near);
     const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
     const { x, z } = this.starDirection;
     this.adapt(

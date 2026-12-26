@@ -7,6 +7,7 @@
  */
 
 import {
+  AddEquation,
   BufferAttribute,
   BufferGeometry,
   CustomBlending,
@@ -17,6 +18,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
+  MinEquation,
   OneFactor,
   OneMinusSrcAlphaFactor,
   OrthographicCamera,
@@ -32,9 +34,17 @@ import {
 } from 'three';
 import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import { lookedAt } from './ground-map.ts';
 import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
-import { FLOOR_FRAGMENT, FLOOR_VERTEX, PRINT_FRAGMENT, PRINT_VERTEX } from './shaders/floor.ts';
+import {
+  CONTACT_FRAGMENT,
+  CONTACT_VERTEX,
+  FLOOR_FRAGMENT,
+  FLOOR_VERTEX,
+  PRINT_FRAGMENT,
+  PRINT_VERTEX,
+} from './shaders/floor.ts';
 import type { Way } from './ways.ts';
 
 /** Half the width of each map, in meters. */
@@ -61,6 +71,17 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
   ];
 }
 
+/** One square for each thing that is drawn into a map. */
+function squares(): InstancedBufferGeometry {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute(
+    'corner',
+    new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
+  );
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  return geometry;
+}
+
 export class Floor {
   /** Three maps in one image, because graphics cards read few images at once. */
   readonly target: WebGLArrayRenderTarget;
@@ -69,8 +90,10 @@ export class Floor {
   private readonly size: number;
   private readonly scene = new Scene();
   private readonly printScene = new Scene();
+  private readonly contactScene = new Scene();
   private readonly material: RawShaderMaterial;
   private readonly printMaterial: RawShaderMaterial;
+  private readonly contacts: Mesh<InstancedBufferGeometry>;
   private readonly own: Record<string, IUniform> = {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
@@ -116,6 +139,24 @@ export class Floor {
       blendSrcAlpha: ZeroFactor,
       blendDstAlpha: OneMinusSrcAlphaFactor,
     });
+    const contactMaterial = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: CONTACT_VERTEX,
+      fragmentShader: CONTACT_FRAGMENT,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      blending: CustomBlending,
+      blendSrc: ZeroFactor,
+      blendDst: OneFactor,
+      blendEquation: AddEquation,
+      blendEquationAlpha: MinEquation,
+    });
+    this.contacts = new Mesh(squares(), contactMaterial);
+    this.contacts.frustumCulled = false;
+    this.contacts.visible = false;
+    this.contactScene.add(this.contacts);
     const triangle = new BufferGeometry();
     triangle.setAttribute(
       'position',
@@ -150,6 +191,22 @@ export class Floor {
     }
   }
 
+  /** Takes the stones near the eye that are bodies. The next map darkens the ground at their feet. */
+  setStones(stones: readonly Pick<Placement, 'x' | 'z' | 'scale'>[]): void {
+    const { geometry } = this.contacts;
+    // Or the graphics card would keep the old ones.
+    geometry.dispose();
+    geometry.setAttribute(
+      'stone',
+      new InstancedBufferAttribute(
+        Float32Array.from(stones.flatMap(({ x, z, scale }) => [x, z, scale])),
+        3,
+      ),
+    );
+    geometry.instanceCount = stones.length;
+    this.contacts.visible = stones.length > 0;
+  }
+
   /**
    * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
    * `target`, and `ground` is the height of the ground below it.
@@ -159,10 +216,15 @@ export class Floor {
     if (height > SEEN_FROM) return;
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
+    const looked = lookedAt(eye, target, height);
     HALVES.forEach((half, layer) => {
       const tile = this.tiles[layer]!;
-      // The lower edge of a picture shows ground about three times as far away as the eye is high.
-      const far = Math.min(Math.max(half * 0.55, height * 3.2), half * 0.55 + height * 2.6);
+      // The lower edge of a picture shows ground about three times as far away as the eye is high,
+      // unless it looks down.
+      const far = Math.min(
+        Math.max(half * 0.55, Math.min(height * 3.2, looked)),
+        half * 0.55 + height * 2.6,
+      );
       const x = eye.x + (ahead.x / level) * far;
       const z = eye.z + (ahead.z / level) * far;
       if (!this.stale && tile.z > 0 && Math.hypot(tile.x - x, tile.y - z) < half * 0.22) return;
@@ -179,16 +241,17 @@ export class Floor {
     this.own.uTexel!.value = texel;
     this.printScene.clear();
     const mesh = layer < PRINTED ? this.printsNear(layer, tile) : null;
+    if (mesh) this.printScene.add(mesh);
+    const steps = [this.scene];
+    if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
+    if (mesh) steps.push(this.printScene);
     renderer.setRenderTarget(this.target, layer);
     // Coarser copies are made once, after the last step.
     const { texture } = this.target;
-    texture.generateMipmaps = mesh === null;
-    renderer.render(this.scene, FLAT);
-    texture.generateMipmaps = true;
-    if (mesh) {
-      this.printScene.add(mesh);
-      renderer.render(this.printScene, FLAT);
-    }
+    steps.forEach((step, i) => {
+      texture.generateMipmaps = i === steps.length - 1;
+      renderer.render(step, FLAT);
+    });
   }
 
   private printsNear(layer: number, tile: Vector3): Mesh | null {
@@ -203,12 +266,7 @@ export class Floor {
   private meshOf(tile: Vector3, { walks, footing }: NonNullable<Floor['walked']>): Mesh | null {
     const { spots: near, presses: how } = printsOf(walks, footing, tile);
     if (near.length === 0) return null;
-    const geometry = new InstancedBufferGeometry();
-    geometry.setAttribute(
-      'corner',
-      new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
-    );
-    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const geometry = squares();
     geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(near), 4));
     geometry.setAttribute('press', new InstancedBufferAttribute(new Float32Array(how), 4));
     geometry.instanceCount = near.length / 4;
