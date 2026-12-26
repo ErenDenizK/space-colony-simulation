@@ -208,14 +208,20 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     vec3 both = 0.5 * (plate.lot + plate.other);
     float wideAt = mix(0.03, 0.16, smoothstep(0.35, 0.9, rough.a) * both.y);
     float gap = max(smoothstep(wideAt + 0.1 + texel, wideAt, plate.edge + ragged), broken * 0.8 * smoothstep(0.09 + texel, 0.02, piece.edge + ragged) * smoothstep(0.0, 2.0 * round_, plate.edge));
-    gap *= smoothstep(0.2, 0.55, rough.r + 0.35 * both.x);
+    // Most are full to the brim. Seen from above, a net of open ones looks like a drawing of rock.
+    gap *= smoothstep(0.5, 0.85, rough.r + 0.35 * both.x);
     float soft = 0.03 + 0.2 * texel;
     float out_ = smoothstep(-soft, soft, top);
     float keep = resolves(uMiddleSize.z * 0.5, texel);
     // Low rock lies below a thin veil of sand, so an outcrop has no outline.
     float veiled = mix(0.3, 1.0, smoothstep(0.0, 0.16, top + (rough.g - 0.5) * 0.12));
     m.rock = mix(smoothstep(-0.12, 0.3, thin * 0.7 - 0.05) * (1.0 - yard), out_ * veiled * (1.0 - 0.85 * gap), keep);
-    m.height += keep * out_ * max(top, 0.0) * mix(1.0 - gap * mix(0.12, 0.5, both.x * both.x), 0.08, powder);
+    // Sand has gathered at the foot of each step, here more and there less, and only a part of the
+    // step is left. An edge that stays sharp all around would again look drawn.
+    float step_ = max(next, 0.0) - max(mine, 0.0);
+    float bank = max(step_, 0.0) * mix(0.35, 0.95, smoothstep(0.35, 0.65, rough.r)) * exp(-plate.edge / (0.18 + 2.2 * max(step_, 0.0)));
+    m.height += keep * bank * (1.0 - 0.7 * powder);
+    m.height += keep * out_ * max(top, 0.0) * mix(1.0 - gap * mix(0.06, 0.34, both.x * both.x), 0.08, powder);
     m.tone = keep * m.rock * ((plate.lot.y - 0.5) * 0.6 + broken * (piece.lot.y - 0.5) * 0.35 + 0.5 * sheet - 0.2);
   }
 
@@ -351,7 +357,7 @@ vec4 shadesAt(vec2 at, float texel, float sag, Settled shape, float buried) {
   light -= 0.3 * uFeel.z * smoothstep(-0.35, 0.4, m.deep + 0.25 * (rough.b - 0.5)) * (1.0 - rock);
   // Dust lies as a thin film on level rock, here more and there less.
   float thinly = texture(uNoise, vec3(at, dot(at, vec2(-0.52, 0.37))) / 3.9).a - 0.5;
-  light += rock * (0.42 * m.tone + 0.25 * thinly);
+  light += rock * (0.6 * m.tone + 0.34 * thinly);
   return vec4(rock, m.gravel * open, m.sand * open, light);
 }
 `;
@@ -385,7 +391,8 @@ void middleGround(vec4 here, vec3 rock, inout vec3 color, float snow, float film
   // Dust of the land has stained the rock, so it differs from the ground more in light than in color.
   const vec3 LIGHT = vec3(0.21, 0.72, 0.07);
   vec3 tinted = mix(rock, color * dot(rock, LIGHT) / max(dot(color, LIGHT), 1e-4), 0.65);
-  color = mix(color, mix(tinted, color, 0.45), here.x * dry);
+  // Faces, and not their edges, set an outcrop apart from the ground.
+  color = mix(color, mix(tinted, color, 0.25), here.x * dry);
   color *= 1.0 + here.w * dry;
   loose *= 1.0 - here.x * dry;
 }
