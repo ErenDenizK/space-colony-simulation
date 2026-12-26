@@ -65,7 +65,8 @@ His choice reached us as descriptions, so each frame was looked for among our ow
 | `trappist-1e-town-dusk` | Not among the fifteen. He chose it on 25 December, and the light from the left is what he loved | Certain | TRAPPIST-1e, 3, 18, always dusk |
 
 - For `shore-walk` we looked through every sheet of that day and found nobody walking before a wooden porch. Our frame has three moments of a walk before an inflatable home, on ripples with patches of snow. If the owner can point to the picture, it takes the place of this one. What he could not read, sand or water, is a fault to repair and not to keep.
-- The six homes, the wind world, and Maren have been drawn again on today's code. The two lit windows and Neral differ from what he saw, because houses, footprints, and snow have changed since.
+- Drawn again on today's code, `wind-home`, `wind-hill`, `shore-bench`, and the homes show the same place in the same light. Details differ, because towns, footprints, tracks, and snow have changed since. The sky over `home-titan` is lighter than in the picture that he saw.
+- Two eyes had to be set anew. The boulder that `wind-low-sun` was aimed at has moved, so its old place is written down in numbers. No house on TRAPPIST-1e stands straight before the star any more, so `home-trappist-1e` looks at another house of the same kind from its corner.
 - `mars-space` and the two towns are drawn anew from the numbers of `docs/images/descent-mars.jpg`. Between that sheet and today lie new light, new ground, and new houses, so he has not seen exactly these.
 
 Draw them, and compare them with the kept ones in `tools/look/loved/`:
