@@ -67,6 +67,9 @@ void main() {
   );
 }
 
+/** What a place for a crate shows: a crate, a trace, or nothing, because none has ever been there. */
+export const CRATE_IS = { there: 1, gone: 0, unknown: -1 } as const;
+
 export const CRATE_VERTEX = /* glsl */ `
 precision highp float;
 uniform mat4 modelViewMatrix;
@@ -74,7 +77,8 @@ uniform mat4 projectionMatrix;
 in vec3 position; // from -0.5 to 0.5
 in vec3 normal;
 in mat4 instanceMatrix;
-in vec4 crate; // which store, meters below the surface, tone, how much of it is there
+in vec4 crate; // which store, meters below the surface, tone, and what is there, see CRATE_IS
+uniform float uShows;
 out vec3 vBox;
 out vec3 vSize;
 out vec3 vFace;
@@ -87,6 +91,8 @@ void main() {
   vNormal = mat3(instanceMatrix) * (normal / vSize);
   vCrate = crate;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  // Whatever shows something else falls together into a point outside of the picture.
+  if (abs(crate.w - uShows) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 
@@ -151,7 +157,7 @@ void main() {
   float up = vBox.y + 0.5;
   float side = 0.34 + 0.1 * dot(normalize(vNormal), normalize(vec3(0.5, 0.0, 0.85)));
   float light = lid ? mix(0.72, 1.0, open) : side * mix(0.35, 1.0, up * up) * mix(0.7, 1.0, open);
-  color *= light * reaching(vCrate.y + (1.0 - up) * vSize.y) * vCrate.w;
+  color *= light * reaching(vCrate.y + (1.0 - up) * vSize.y);
   outColor = vec4(color, ${CRATE});
 }
 `;
@@ -166,7 +172,7 @@ void main() {
   float drawn = line(edge, 0.045, pixel);
   float face = vFace.y > 0.5 ? 1.0 : vFace.y < -0.5 ? 0.0 : 0.3;
   vec3 color = mix(paint(), vec3(0.45, 0.6, 0.75), 0.35);
-  outColor = vec4(color * face * (1.0 * drawn + 0.07) * reaching(vCrate.y) * vCrate.w, 0.0);
+  outColor = vec4(color * face * (1.0 * drawn + 0.07) * reaching(vCrate.y), 0.0);
 }
 `;
 

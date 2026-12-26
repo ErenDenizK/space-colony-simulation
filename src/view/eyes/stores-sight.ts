@@ -5,6 +5,7 @@ import {
   CustomBlending,
   DataTexture,
   DataUtils,
+  DynamicDrawUsage,
   GLSL3,
   Group,
   HalfFloatType,
@@ -34,6 +35,7 @@ import {
   CRATE_FRAGMENT,
   CRATE_VERTEX,
   quietFragment,
+  CRATE_IS,
   STORES_FRAGMENT,
   TRACE_FRAGMENT,
 } from './stores-shaders.ts';
@@ -56,6 +58,8 @@ const FAR_OUT: ReadonlySet<ObjectKind> = new Set([
 const CLEAR = { full: 24, none: 78 };
 /** Side of the texture that says so, in texels. */
 const PLOT = 256;
+/** Hollows grow slowly, so they are drawn anew after so many days. */
+const DIGGING_DAYS = 200;
 
 /** What never changes about a colony. */
 interface Laid {
@@ -70,11 +74,13 @@ interface Laid {
 /** What each town was last told. */
 interface Told {
   colony: ShownColony;
-  key: string;
-  crates: InstancedMesh;
-  traces: InstancedMesh;
-  plot: DataTexture;
   laid: Laid;
+  key: string;
+  /** The crates, and the traces of those that are gone. */
+  meshes: InstancedMesh[];
+  /** What each place shows. */
+  crates: InstancedBufferAttribute;
+  plot: { dugOn: number; texture: DataTexture } | null;
   gives: Vector4;
 }
 
@@ -179,7 +185,6 @@ export class StoresSight implements Sight {
   private readonly laid = new WeakMap<ShownColony, Laid>();
   private readonly towns = new Map<Town, Told>();
   private readonly things = quietFragment();
-  private readonly box = new BoxGeometry(1, 1, 1);
   private readonly crate: RawShaderMaterial;
   private readonly trace: RawShaderMaterial;
 
@@ -195,13 +200,13 @@ export class StoresSight implements Sight {
       glslVersion: GLSL3,
       vertexShader: CRATE_VERTEX,
       fragmentShader: CRATE_FRAGMENT,
-      uniforms,
+      uniforms: { ...uniforms, uShows: { value: CRATE_IS.there } },
     });
     this.trace = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: CRATE_VERTEX,
       fragmentShader: TRACE_FRAGMENT,
-      uniforms,
+      uniforms: { ...uniforms, uShows: { value: CRATE_IS.gone } },
       transparent: true,
       depthWrite: false,
       blending: CustomBlending,
@@ -212,81 +217,94 @@ export class StoresSight implements Sight {
 
   tell(colony: ShownColony, { place, day }: Moment): void {
     const { town, plan } = colony;
-    const told = this.towns.get(town);
-    let laid = this.laid.get(colony);
-    if (!laid) {
-      laid = layOut(colony, place);
-      this.laid.set(colony, laid);
+    let told = this.towns.get(town);
+    if (told?.colony !== colony) {
+      this.forget(town);
+      let laid = this.laid.get(colony);
+      if (!laid) {
+        laid = layOut(colony, place);
+        this.laid.set(colony, laid);
+      }
+      told = { colony, laid, key: '', gives: givesOf(place.facts), plot: null, ...this.pile(laid) };
+      this.towns.set(town, told);
     }
+    const { laid, crates } = told;
     const left = laid.record.at(day);
     const most = laid.record.most(day);
-    const counts = STORES.map((store) => [cratesFor(left[store]), cratesFor(most[store])]);
-    const key = [...counts.flat(), Math.floor(day / 100)].join();
-    if (told?.colony === colony && told.key === key) return;
-    this.forget(town);
-    const rows = STORES.flatMap((store, kind) =>
-      laid.yards[store].slice(0, counts[kind]![1]).map((at, i) => ({
-        ...at,
-        kind,
-        size: CRATE[store],
-        isThere: i < counts[kind]![0]!,
-      })),
-    );
-    const meshOf = (isThere: boolean, material: RawShaderMaterial): InstancedMesh => {
-      const own = rows.filter((row) => row.isThere === isThere);
-      const mesh = new InstancedMesh(this.box.clone(), material, Math.max(1, own.length));
-      mesh.count = own.length;
-      mesh.frustumCulled = false;
-      const about = new Float32Array(Math.max(1, own.length) * 4);
-      const up = new Vector3(0, 1, 0);
-      own.forEach(({ x, y, z, heading, size, kind, depth, tone }, i) => {
-        const turn = new Quaternion().setFromAxisAngle(up, heading);
-        mesh.setMatrixAt(
-          i,
-          new Matrix4().compose(new Vector3(x, y, z), turn, new Vector3(...size)),
-        );
-        about.set([kind, depth, tone, 1], i * 4);
+    const counts = STORES.map((store) => [cratesFor(left[store]), cratesFor(most[store])] as const);
+    const key = counts.join();
+    if (told.key !== key) {
+      told.key = key;
+      let row = 0;
+      STORES.forEach((store, kind) => {
+        const [there, ever] = counts[kind]!;
+        laid.yards[store].forEach((_, i) => {
+          crates.setW(
+            row,
+            i < there ? CRATE_IS.there : i < ever ? CRATE_IS.gone : CRATE_IS.unknown,
+          );
+          row += 1;
+        });
       });
-      mesh.geometry.setAttribute('crate', new InstancedBufferAttribute(about, 4));
-      this.extra.add(mesh);
-      return mesh;
-    };
+      crates.needsUpdate = true;
+    }
+    const dugOn = Math.floor(day / DIGGING_DAYS);
+    if (told.plot?.dugOn === dugOn) return;
+    told.plot?.texture.dispose();
     const { facts, planet } = place;
     const isDug = facts.site.kind === 'ground' && facts.water !== 'sea' && !facts.landless;
     const share = facts.water === 'ice' ? 1 : planet.parameters.groundIceShare;
-    this.towns.set(town, {
-      colony,
-      key,
-      crates: meshOf(true, this.crate),
-      traces: meshOf(false, this.trace),
-      plot: plotOf(laid, plan.placements, day, share, isDug),
-      laid,
-      gives: givesOf(facts),
+    told.plot = { dugOn, texture: plotOf(laid, plan.placements, day, share, isDug) };
+  }
+
+  /** One box for every crate that a town ever has. What each of them shows follows later. */
+  private pile({ yards }: Laid): Pick<Told, 'meshes' | 'crates'> {
+    const rows = STORES.flatMap((store, kind) =>
+      yards[store].map((at) => ({ ...at, kind, size: new Vector3(...CRATE[store]) })),
+    );
+    const room = Math.max(1, rows.length);
+    const crates = new InstancedBufferAttribute(new Float32Array(room * 4), 4).setUsage(
+      DynamicDrawUsage,
+    ) as InstancedBufferAttribute;
+    const geometry = new BoxGeometry(1, 1, 1);
+    geometry.setAttribute('crate', crates);
+    const meshes = [this.crate, this.trace].map((material) => {
+      const mesh = new InstancedMesh(geometry, material, room);
+      mesh.count = rows.length;
+      mesh.frustumCulled = false;
+      return mesh;
     });
+    const up = new Vector3(0, 1, 0);
+    rows.forEach(({ x, y, z, heading, size, kind, depth, tone }, i) => {
+      const turn = new Quaternion().setFromAxisAngle(up, heading);
+      const matrix = new Matrix4().compose(new Vector3(x, y, z), turn, size);
+      for (const mesh of meshes) mesh.setMatrixAt(i, matrix);
+      crates.setXYZW(i, kind, depth, tone, CRATE_IS.unknown);
+    });
+    this.extra.add(...meshes);
+    return { meshes, crates };
   }
 
   forget(town: Town): void {
     const told = this.towns.get(town);
     if (!told) return;
-    for (const mesh of [told.crates, told.traces]) {
+    for (const mesh of told.meshes) {
       this.extra.remove(mesh);
       mesh.geometry.dispose();
       mesh.dispose();
     }
-    told.plot.dispose();
+    told.plot?.texture.dispose();
     this.towns.delete(town);
   }
 
   hold(town: Town): boolean {
     const own = this.towns.get(town);
-    for (const { crates, traces } of this.towns.values()) {
-      crates.visible = crates === own?.crates;
-      traces.visible = traces === own?.traces;
-    }
-    if (!own) return false;
+    for (const one of this.towns.values())
+      for (const mesh of one.meshes) mesh.visible = one === own;
+    if (!own?.plot) return false;
     const { middle, half } = own.laid;
     const { uPlot, uPlotHalf, uMiddle, uGives } = this.uniforms;
-    uPlot!.value = own.plot;
+    uPlot!.value = own.plot.texture;
     uPlotHalf!.value = half;
     (uMiddle!.value as Vector3).set(middle.x, middle.z, half);
     (uGives!.value as Vector4).copy(own.gives);
