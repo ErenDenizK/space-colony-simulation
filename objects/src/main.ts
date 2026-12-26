@@ -1,14 +1,17 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Vector3 } from 'three';
 import type { CameraShot } from './contract';
+import { makingOf } from './kit/making';
 import { loadDefinition, OBJECT_IDS } from './registry';
 import { findSettlement, SETTLEMENT_IDS } from './settlements';
 import { allShots, applyShot, roundShots } from './stage/cameras';
+import { showMaking } from './stage/making-view';
 import { findSetting, SETTING_IDS } from './stage/settings';
 import { type ObjectCost, Stage } from './stage/stage';
 
 /**
  * URL: ?object=<id>&setting=day|night|starless|ice|clouds&view=far|near|close&still=1&time=4&p.length=9
+ * `&work=0.4` shows an object while it is being built, from 0 (bare ground) to 1 (finished).
  * or ?settlement=soil&view=wide for many objects together.
  * or ?object=<id>&round=1 for one sheet with views from everywhere, see `roundShots`.
  * `still` draws one frame, hides the controls, and reports through `window.stageReport`.
@@ -73,7 +76,9 @@ async function objectScene(id: string, settingId: string): Promise<Scene> {
     build: async (stage) => {
       if (isCloud && !definition.floatsAtMeters) stage.addPlainDeck(definition.radiusMeters);
       const seed = Number(query.get('seed') ?? 1);
-      await stage.place(definition, readParameters(), { y, seed });
+      const built = await stage.place(definition, readParameters(), { y, seed });
+      const work = query.get('work');
+      if (work !== null) showMaking(built.root, makingOf(built))(Number(work));
     },
   };
 }

@@ -19,6 +19,8 @@ Take pictures without a graphics card, about 4 seconds each:
 node tools/shoot.mjs --object house --setting day,night,starless --view far,near,close --out .shots --sheet
 ```
 
+Any object can also be seen while it is being built: add `&work=0.4` to the address, and read `src/kit/MAKING.md` to say how it comes together.
+
 A free camera sees everything, so look at an object from everywhere before you call it done. One sheet shows eight directions, the same from above, and four each from 40 m and 150 m at the size they have in the page:
 
 ```sh
