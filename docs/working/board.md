@@ -177,7 +177,6 @@ Known faults that are small enough to mend in passing:
 - `npm run land` has ended only for Mars, where it found no unforeseen program among 56. Run it for all worlds, now that the objects lie in the cache, and then in CI.
 - The programs of the three eyes are still compiled when an eye is opened for the first time, which stops the page for more than 2 s on the MacBook. They can be prepared as those of the plain picture are.
 - Swapping the finer ground near the eye sends 1.7 MB in one picture. Send it in parts if the MacBook stutters there.
-- At night, from behind and from about 100 m on, the first houses (`house-0` to `house-5`) show up to 3 m² of their rooms through the back wall, because it tears in meshes that are off by 17 cm or more. The next bake can mend it: make such a mesh again with half the error whenever `roomsSeen` finds more light than in the finest one. `isKnown` in `tools/objects/thread/glow.test.ts` can go then.
 - Level tops of things on a deck at sea keep a white crust of salt. The handover of the 3D session takes it off where rain and feet reach (`saltedAt` in `objects/handover/sea-page.patch`), and that part is not in. Look at a deck with a weed rack first.
 - An addition to a house throws no soft shade on the ground (`CASTS_SHADE` in `town.ts`). Where it reaches beyond its house, look whether it seems to hover.
 - An inner door plays only while no outer door of that building is open, because a building has one motion at a time. Two groups at one greenhouse are worth a look.
