@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
@@ -237,5 +239,20 @@ describe('programs for the graphics card', () => {
       { type: 'sampler2D', size: 1 },
     ]);
     expect(sum(declared(preprocessed(hidden, {}), 'uniform'))).toBe(8);
+  });
+
+  it('ask for nothing that nobody sets', () => {
+    // A uniform without a value is 0, and the picture is only a little plain.
+    const folder = resolve(import.meta.dirname, '../../src/view');
+    const code = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.startsWith('shaders'))
+      .map((file) => readFileSync(resolve(folder, file), 'utf8'))
+      .join('\n');
+    const words = new Set(code.match(/\bu[A-Z]\w*/g));
+    const asked = programs.flatMap(([, source]) =>
+      [...source.matchAll(/^\s*uniform\b.*?(u[A-Z]\w*)(?:\[\w+\])?;/gm)].map(([, one]) => one!),
+    );
+    expect(asked.length).toBeGreaterThan(100);
+    expect([...new Set(asked)].filter((name) => !words.has(name))).toEqual([]);
   });
 });
