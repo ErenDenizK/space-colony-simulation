@@ -1,0 +1,90 @@
+/**
+ * Sorts the triangles of the ground by what the sea does to them.
+ *
+ * Dry land, the shore, and open water share almost nothing in how they look. A card that has to be
+ * ready for all three at once keeps room for all of it at every pixel. So each kind gets a program of
+ * its own, and all of them use the same corners, which keeps every seam closed.
+ */
+
+import { climateAt, type Look } from './look.ts';
+import { coastAt, type Lay } from './shore.ts';
+import type { SiteFrame } from './terrain.ts';
+import type { TerrainMeshData } from './terrain-mesh.ts';
+
+/**
+ * Still water that is deeper than this never shows its bed, in meters. The trough of a wave takes
+ * away 15 % of the depth at most, and below one and a half meters the bed is of one color.
+ */
+const COVERED = 2.2;
+/** Above this height, waves have not changed the ground, in meters and in climbs of the highest wave. */
+const DRY = { meters: 4.1, climbs: 1.6 };
+/** Seen from far away, the damp rim of the land is wider. See `wash` in `shaders/sea.ts`. */
+const DRY_FAR = { meters: 6.4, from: 1200 };
+/** Hills and weather move the border of the ice so far along the axis of the planet. */
+const RAGGED_ICE = 0.11;
+/** Less ice than this in the climate never makes a floe. See `floes` in `shaders/terrain.ts`. */
+const NO_FLOES = 0.24;
+
+/** What a corner belongs to. */
+export const LAND = 0;
+export const SHORE = 1;
+export const WATER = 2;
+
+/** Tells for every corner of the mesh what the sea can do to it. */
+export function kindsOf(
+  { positions, sea }: Pick<TerrainMeshData, 'positions' | 'sea'>,
+  { climate, sea: { stormReach } }: Pick<Look, 'climate' | 'sea'>,
+  { east, up, south, distance }: SiteFrame,
+  lay: Lay | null,
+): Uint8Array {
+  const dryAbove = Math.max(DRY.meters, DRY.climbs * stormReach);
+  /** Whether ice may lie on the water somewhere near this place along the axis. */
+  const freezes = (along: number): boolean => {
+    for (let k = -2; k <= 2; k += 1)
+      if (climateAt(climate.ice, along + (k / 2) * RAGGED_ICE) > NO_FLOES) return true;
+    return false;
+  };
+  return Uint8Array.from(sea, (height, i) => {
+    const [x, y, z] = [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!];
+    // Beside the town, the finer map of the shore decides where the water ends.
+    const coast = lay && coastAt(lay, x, z);
+    const [low, high] = coast
+      ? [Math.min(height, coast.sea), Math.max(height, coast.sea)]
+      : [height, height];
+    if (high < -COVERED) {
+      const [cx, cy, cz] = [x, y + distance, z];
+      const along =
+        (east[1] * cx + up[1] * cy + south[1] * cz) / Math.sqrt(cx * cx + cy * cy + cz * cz);
+      return freezes(along) ? SHORE : WATER;
+    }
+    const far = Math.hypot(x, z) > DRY_FAR.from ? DRY_FAR.meters : 0;
+    return low > Math.max(dryAbove, far) ? LAND : SHORE;
+  });
+}
+
+/** Puts dry triangles first in each patch and those of open water last. */
+export function sortByWater(mesh: TerrainMeshData, kinds: Uint8Array): TerrainMeshData {
+  const { indices, patches } = mesh;
+  const sorted = new Uint32Array(indices.length);
+  const kindOf = (at: number): number => {
+    const [a, b, c] = [kinds[indices[at]!]!, kinds[indices[at + 1]!]!, kinds[indices[at + 2]!]!];
+    return a === b && b === c ? a : SHORE;
+  };
+  return {
+    ...mesh,
+    indices: sorted,
+    patches: patches.map((patch) => {
+      const end = patch.start + patch.count;
+      const counts = [0, 0, 0];
+      for (let at = patch.start; at < end; at += 3) counts[kindOf(at)]! += 3;
+      const [land, shore, water] = counts as [number, number, number];
+      const to = [patch.start, patch.start + land, patch.start + land + shore];
+      for (let at = patch.start; at < end; at += 3) {
+        const kind = kindOf(at);
+        sorted.set(indices.subarray(at, at + 3), to[kind]!);
+        to[kind]! += 3;
+      }
+      return { ...patch, kinds: [land, shore, water] };
+    }),
+  };
+}

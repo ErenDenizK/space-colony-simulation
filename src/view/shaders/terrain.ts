@@ -8,7 +8,7 @@ import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
 import { MIDDLE_GROUND } from './middle.ts';
 import { ROCK } from './rock.ts';
-import { STONES, SURF, SWELL, WATER } from './sea.ts';
+import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 
@@ -38,6 +38,8 @@ centroid out vec4 vCover;
 out float vSea;
 centroid out float vHole;
 uniform vec3 uBodies; // around which place blocks are bodies of their own, and within how many meters
+// Dry land, shore, and open water share corners, but not programs. No gap may open between them.
+invariant gl_Position;
 void main() {
   vPosition = position;
   vNormal = normal;
@@ -540,6 +542,7 @@ ${ICE}
 ${SWELL}
 ${STONES}
 ${WATER}
+${BEACH}
 ${WASH}
 ${ICE_LOOK}
 in float vLift;
