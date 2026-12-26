@@ -562,7 +562,7 @@ export function nearPatch(
     z: on(eye.position.z + to.z * share),
     half,
     // It has faded out before the mesh would have to grow a second time.
-    relief: 1 - smoothstep(1.2, 1.6, wide / NEAR_HALF),
+    relief: 1 - smoothstep(1, 1.4, wide / NEAR_HALF),
   };
 }
 
