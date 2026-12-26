@@ -90,6 +90,8 @@ export interface LabShot {
    * compass direction, and how much steeper than usual it looks, both in degrees.
    */
   free?: { x?: number; z?: number; size: number; heading?: number; lean?: number };
+  /** A visitor takes hold of the eye where the film has it, some seconds ago. */
+  taken?: number;
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
@@ -210,6 +212,7 @@ export const lab = {
     );
     moment = { day: (shot.year ?? 20) * 365, clock };
     view.setMoment(moment.day, clock);
+    view.camera.leave();
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     if (shot.wait) {
@@ -221,6 +224,11 @@ export const lab = {
     if (shot.free) {
       const { x = 0, z = 0, size: high, heading = 0, lean } = shot.free;
       view.placeFree(x, z, high, heading, lean);
+    }
+    if (shot.taken !== undefined) {
+      view.pose(size.width / size.height);
+      view.camera.take();
+      for (let passed = 0; passed < shot.taken; passed += 0.1) view.camera.advance(0.1);
     }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
@@ -287,6 +295,7 @@ export const lab = {
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
+      ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,

@@ -91,6 +91,8 @@ export interface Surroundings {
   /** The way out, or null while there is none. */
   beyond: () => OutwardPath | null;
   whereIs: (target: CameraTarget) => Whereabouts | null;
+  /** What a visitor means who takes the eye now, if it is not what the film looks at. */
+  meant?: () => Vector3 | null;
   /** The eye of the film at this moment. */
   film: (aspect: number) => EyePose | null;
 }
@@ -102,6 +104,8 @@ const OVER_ROOF = 1.6;
 const BESIDE_WALL = 2.6;
 /** The eye never comes closer than for a picture of this height, in meters. */
 const CLOSEST = 1.9;
+/** What the film looks at counts as lying on the ground if it is this close to it, in meters. */
+const NEAR_GROUND = 30;
 /** How fast the eye follows what a visitor asks for, per second. */
 const ZOOMS = 9;
 const FOLLOWS = 5;
@@ -253,7 +257,7 @@ export class ViewCamera {
     if (this.free || !this.world) return;
     const film = this.world.film(this.aspect);
     if (!film) return;
-    this.orbit = this.fit(film);
+    this.orbit = this.fit({ ...film, target: this.world.meant?.() ?? film.target });
     this.wanted = this.orbit.size;
     this.free = true;
     this.settle();
@@ -826,12 +830,17 @@ export class ViewCamera {
     const isOver = from.length() < 3.2 * world.radius;
     let middle: Vector3;
     if (isOver) {
-      // The film looks at the town, a window, or past them. What counts is the ground there.
-      const along = -from.dot(look);
-      const nearest = from.clone().addScaledVector(look, along);
-      const inside = world.radius ** 2 - nearest.lengthSq();
-      const hit = along > 0 && inside > 0 ? along - Math.sqrt(inside) : Infinity;
-      middle = from.clone().addScaledVector(look, Math.min(length, Math.max(hit, 1)));
+      // The film looks at the town or a window, over whatever lies in front of them. Where it looks
+      // past everything, or through the ground, what counts is the ground in the middle.
+      middle = film.target.clone().sub(world.center);
+      const ground = world.ground(middle.clone().normalize(), 2);
+      if (Math.abs(middle.length() - ground) > Math.max(NEAR_GROUND, 0.2 * high * length)) {
+        const along = -from.dot(look);
+        const nearest = from.clone().addScaledVector(look, along);
+        const inside = ground ** 2 - nearest.lengthSq();
+        const hit = along > 0 && inside > 0 ? along - Math.sqrt(inside) : Infinity;
+        if (hit > 1 && hit < Infinity) middle = from.clone().addScaledVector(look, hit);
+      }
       orbit.size = high * from.distanceTo(middle);
     } else {
       middle = from.clone();

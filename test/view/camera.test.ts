@@ -38,9 +38,18 @@ function over({
   hills = 0,
   walls = [],
   whereIs = () => null,
-}: Partial<{ hills: number; walls: Wall[]; whereIs: Surroundings['whereIs'] }> = {}) {
+  level = 0,
+  film = FILM,
+}: Partial<{
+  hills: number;
+  walls: Wall[];
+  whereIs: Surroundings['whereIs'];
+  /** Height of the land above the ball that the planet is. */
+  level: number;
+  film: EyePose;
+}> = {}) {
   const ground: Surroundings['ground'] = (up) =>
-    RADIUS + hills * Math.sin(up.x * 900) * Math.cos(up.z * 700);
+    RADIUS + level + hills * Math.sin(up.x * 900) * Math.cos(up.z * 700);
   const camera = new ViewCamera();
   camera.setWorld({
     center: CENTER,
@@ -51,10 +60,18 @@ function over({
     walls: () => walls,
     beyond: () => PATH,
     whereIs,
-    film: () => FILM,
+    film: () => film,
   });
   return { camera, ground };
 }
+
+const lifted = (
+  { position, target }: EyePose,
+  by: number,
+): Pick<EyePose, 'position' | 'target'> => ({
+  position: position.clone().setY(position.y + by),
+  target: target.clone().setY(target.y + by),
+});
 
 const lookOf = ({ position, target }: EyePose): Vector3 => target.clone().sub(position).normalize();
 
@@ -243,6 +260,23 @@ describe('an eye that moves', () => {
     };
     expect(turned(400)).toBeLessThan(1e-6);
     expect(turned(2e9)).toBeGreaterThan(0.1);
+  });
+
+  it('takes hold of the town from the hill beside it, and not of the ground before its feet', () => {
+    const film: EyePose = {
+      ...FILM,
+      position: new Vector3(212, 17, -20),
+      target: new Vector3(0, 4, 0),
+      shift: [0, 0],
+    };
+    for (const level of [-40, 0, 15]) {
+      const { camera } = over({ level, film: { ...film, ...lifted(film, level) } });
+      camera.take();
+      expect(camera.at.scale).toBe('town');
+      expect(camera.at.size).toBeGreaterThan(100);
+      expect(camera.at.size).toBeLessThan(200);
+      expect(Math.hypot(camera.focus!.x, camera.focus!.z)).toBeLessThan(2);
+    }
   });
 
   it('stays with somebody who walks, while a visitor turns', () => {

@@ -732,6 +732,12 @@ export class ColonyView {
       walls: () => (this.walls ??= this.colonies.flatMap((colony) => colony.walls())),
       beyond: () => (this.around && this.colonies.length < 2 ? this.ways() : null),
       whereIs: (target) => this.whereIs(target),
+      // From the watch of a town in the air, the film looks past the town and into the clouds.
+      meant: () => {
+        const rest = this.path && look.cloudWorld ? restOn(this.path, 1.6) : null;
+        const isResting = rest !== null && (this.resting || Math.abs(this.way - rest) < 0.02);
+        return isResting ? (this.lead?.middle ?? null) : null;
+      },
       film: (aspect) => this.filmPose(aspect),
     };
   }
