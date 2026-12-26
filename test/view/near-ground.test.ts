@@ -1,7 +1,11 @@
+import { RawShaderMaterial, type BufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
 import { smoothstep } from '../../src/core/math.ts';
-import { triangleAt } from '../../src/view/near-ground.ts';
+import { NEAR_STEP } from '../../src/view/ground-map.ts';
+import { NearGround, triangleAt } from '../../src/view/near-ground.ts';
 import { SETTLED_VERTEX } from '../../src/view/shaders/settled.ts';
+import { QUALITIES } from '../../src/view/stage.ts';
+import type { TerrainMeshData } from '../../src/view/terrain-mesh.ts';
 
 /** Half the width of the finer mesh, about as in `stage.ts`, in meters. */
 const HALF = 32;
@@ -33,6 +37,70 @@ function meshOf(segments: number) {
   };
   return { ratio, rings, sinks };
 }
+
+/** Hills around a town, with all that each corner knows. */
+function hills(segments: number): TerrainMeshData {
+  const { rings } = meshOf(segments);
+  const count = 1 + rings.length * segments;
+  const positions = new Float32Array(count * 3);
+  for (let corner = 1; corner < count; corner += 1) {
+    const ring = Math.floor((corner - 1) / segments);
+    const turn = ((((corner - 1) % segments) + (ring % 2) / 2) / segments) * 2 * Math.PI;
+    const [x, z] = [Math.cos(turn) * rings[ring]!, Math.sin(turn) * rings[ring]!];
+    positions.set([x, 9 * Math.sin(x / 21) * Math.cos(z / 17), z], corner * 3);
+  }
+  const mixed = (size: number, most: number): number[] =>
+    Array.from({ length: count * size }, (_, i) => (i * 7919) % most);
+  return {
+    segments,
+    positions,
+    normals: Int16Array.from(mixed(3, 32_767)),
+    ground: Uint8Array.from(mixed(4, 255)),
+    cover: Uint8Array.from(mixed(4, 251)),
+    sea: Float32Array.from(mixed(1, 97)),
+    holes: Float32Array.from(mixed(1, 13)),
+    indices: new Uint32Array(),
+    patches: [],
+    blocks: [],
+  };
+}
+
+describe('the finer mesh around the eye', () => {
+  it('is the same after a walk as if it had been laid there', () => {
+    const land = hills(180);
+    const material = new RawShaderMaterial();
+    const laid = (places: readonly [number, number][]): NearGround => {
+      const patch = new NearGround(HALF, 1 / 3);
+      patch.setGround(land, material);
+      for (const [x, z] of places) patch.show(x, z);
+      return patch;
+    };
+    const walk: [number, number][] = [
+      [40, 80],
+      [44, 80],
+      [48, 76],
+      [40, 88],
+      [40, 60],
+      [140, 60],
+      [128, 64],
+    ];
+    for (const steps of [2, 3, 4, 5, 6, 7]) {
+      const [walked, fresh] = [laid(walk.slice(0, steps)), laid([walk[steps - 1]!])].map(
+        ({ mesh: { geometry } }) => geometry,
+      );
+      for (const name of Object.keys(fresh!.attributes))
+        expect((walked!.getAttribute(name) as BufferAttribute).array).toEqual(
+          (fresh!.getAttribute(name) as BufferAttribute).array,
+        );
+      expect(walked!.boundingSphere).toEqual(fresh!.boundingSphere);
+    }
+  });
+
+  it.each(Object.values(QUALITIES))('stays on its grid at $name quality', ({ nearStep }) => {
+    // The diagonals alternate, so an odd number would turn each of them.
+    expect((NEAR_STEP / nearStep) % 2).toBeCloseTo(0, 9);
+  });
+});
 
 describe('the mesh of the planet below the finer one', () => {
   // As many corners per ring as `QUALITIES` has.

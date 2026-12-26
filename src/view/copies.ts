@@ -28,12 +28,17 @@ import type { ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 
-/** Largest error of a mesh on the screen, in device pixels. */
-const ERROR_PIXELS = 1.5;
+/**
+ * Largest error of a mesh on the screen, in device pixels. At 1.5, layered walls a hundred meters
+ * away turn into stripes, because their light changes more than their outline.
+ */
+const ERROR_PIXELS = 1;
 /** The same for greenhouses. With plainer leaves behind it, their film turns from green to brown. */
 const FILMED_PIXELS = 0.75;
 /** Share of film in a mesh from which on it counts as a greenhouse. Windows have far less. */
 const FILMED = 0.05;
+/** Meshes with at least this error are cheap to load, in meters. */
+const PLAIN = 0.05;
 /** A program that can leave holes comes later, so that whatever is whole can hide things from it. */
 const AFTER_WHOLE = 1;
 /** What `rests` holds for a copy that stands still. */
@@ -67,6 +72,8 @@ export interface Copy {
   state: readonly [number, number, number, number];
   scale: number;
   motion: Movement | undefined;
+  /** Stays with the thing in every call of `set`, as long as it stands. */
+  key?: number;
 }
 
 /** What the graphics card gets to know about each copy that one mesh shows. */
@@ -109,14 +116,13 @@ interface Batch {
   /** Middle and radius of every copy. */
   spheres: Float32Array;
   scales: Float32Array;
-  /** The largest side of any copy, in meters. */
-  size: number;
   /**
    * For shadow maps, how often in a row each copy that moved was found resting, or `STILL`. Null for
    * what never moves. Beside it, the poses at the last look. See `sortOut`.
    */
   rests: Uint8Array | null;
   seenPoses: Float32Array;
+  keys: (number | undefined)[];
   levels: (Shown | null)[];
   /** Which mesh each copy showed last. */
   last: Int8Array;
@@ -157,15 +163,14 @@ export class Copies {
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
+      const seen = model.joints ? seenBefore(this.batches.get(model)) : null;
       const batch = this.batchFor(model, group.length);
       batch.count = group.length;
-      batch.size = 0;
       batch.stale = true;
       const half = Math.hypot(model.width, model.height, model.depth) / 2;
-      const side = Math.max(model.width, model.depth, model.height);
       const strays = model.joints?.strays ?? 0;
       batch.posesStale = true;
-      group.forEach(({ copy: { matrix, state, scale, motion }, number }, i) => {
+      group.forEach(({ copy: { matrix, state, scale, motion, key }, number }, i) => {
         matrix.toArray(batch.matrices.array, i * 16);
         batch.state.setXYZW(i, ...state);
         place.setFromMatrixPosition(matrix);
@@ -174,9 +179,14 @@ export class Copies {
           i * 4,
         );
         batch.scales[i] = scale;
-        batch.size = Math.max(batch.size, side * scale);
         if (!model.joints) return;
         batch.motions[i] = motion;
+        batch.keys[i] = key;
+        const before = key === undefined ? undefined : seen?.get(key);
+        batch.rests![i] = before?.rests ?? STILL;
+        // Nothing equals this, so whatever is new is looked at once before it counts as moving.
+        if (before) batch.seenPoses.set(before.pose, i * POSE);
+        else batch.seenPoses[i * POSE] = NaN;
         this.movers.set(number, { batch, row: i });
       });
     }
@@ -217,6 +227,7 @@ export class Copies {
       this.settle(batch);
       for (let i = 0; i < batch.count; i += 1) {
         const at = i * POSE;
+        const isNew = Number.isNaN(seenPoses[at]!);
         let hasMoved = batch.motions[i] !== undefined && 'live' in batch.motions[i]!;
         for (let k = at; k < at + POSE; k += 1)
           if (seenPoses[k] !== poses[k]) {
@@ -225,7 +236,7 @@ export class Copies {
           }
         const before = rests[i]!;
         // Where a whole map is drawn anew, a jump from one moment to another is no movement.
-        if (anew && before >= RESTED) rests[i] = STILL;
+        if ((anew || isNew) && before >= RESTED) rests[i] = STILL;
         else if (hasMoved) {
           if (before >= RESTED)
             left.push(new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]));
@@ -257,9 +268,9 @@ export class Copies {
       posesChanged: false,
       spheres: new Float32Array(capacity * 4),
       scales: new Float32Array(capacity),
-      size: 0,
       rests: model.joints ? new Uint8Array(capacity).fill(STILL) : null,
       seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
+      keys: [],
       levels: model.levels.map(() => null),
       last: new Int8Array(capacity),
       stale: true,
@@ -355,7 +366,10 @@ export class Copies {
     return shown;
   }
 
-  /** The mesh to draw for a wish: the plainest good one, or the closest to it that is there. */
+  /**
+   * The mesh to draw for a wish: the plainest good one, or the closest to it that is there. Without
+   * `ask`, large meshes are not asked for. The plain ones are small and come in one file.
+   */
   private available({ model }: Batch, error: number, ask: boolean): number {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
@@ -363,7 +377,7 @@ export class Copies {
     let wanted = 0;
     while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
     if (levels[wanted]!.mesh) return wanted;
-    if (ask) levels[wanted]!.request();
+    if (ask || levels[wanted]!.error >= PLAIN) levels[wanted]!.request();
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
     for (let i = wanted - 1; i >= 0; i -= 1) if (levels[i]!.mesh) return i;
     return -1;
@@ -431,28 +445,31 @@ export class Copies {
   /**
    * Chooses what a shadow map draws: only what lies in `beam`, and nothing smaller than `least`.
    * `texel` is the size of one point of the map. Both are in meters. Returns whether there is any.
+   * Stones have many sizes, so each copy gets the mesh that is good enough for its own.
    */
   chooseCasters(beam: Frustum, least: number, texel: number, which: Casters = 'all'): boolean {
     const sphere = new Sphere();
     let isAny = false;
     for (const batch of this.batches.values()) {
       this.settle(batch);
-      const rows: number[] = [];
-      if (batch.size >= least)
-        for (let i = 0; i < batch.count; i += 1) {
-          if (!isWanted(which, batch.rests?.[i] ?? STILL)) continue;
-          sphere.center.fromArray(batch.spheres, i * 4);
-          sphere.radius = batch.spheres[i * 4 + 3]!;
-          if (beam.intersectsSphere(sphere)) rows.push(i);
-        }
-      const level = rows.length > 0 ? this.available(batch, texel * 0.7, false) : -1;
-      const shown = level >= 0 ? this.shownAt(batch, level) : null;
-      if (shown) {
-        gather(batch, rows, shown.casters);
-        isAny = true;
+      const { spheres, scales, rests, model } = batch;
+      const side = Math.max(model.width, model.depth, model.height);
+      const rows: number[][] = model.levels.map(() => []);
+      for (let i = 0; i < batch.count; i += 1) {
+        if (side * scales[i]! < least || !isWanted(which, rests?.[i] ?? STILL)) continue;
+        sphere.center.fromArray(spheres, i * 4);
+        sphere.radius = spheres[i * 4 + 3]!;
+        if (!beam.intersectsSphere(sphere)) continue;
+        const level = this.available(batch, (texel * 0.7) / scales[i]!, false);
+        if (level >= 0) rows[level]!.push(i);
       }
-      for (const other of batch.levels)
-        if (other) show(other.depth, other === shown ? rows.length : 0);
+      rows.forEach((some, level) => {
+        const shown = batch.levels[level] ?? (some.length > 0 ? this.shownAt(batch, level) : null);
+        if (!shown) return;
+        gather(batch, some, shown.casters);
+        show(shown.depth, some.length);
+        isAny ||= some.length > 0;
+      });
     }
     return isAny;
   }
@@ -499,6 +516,17 @@ function dress(
 function show(mesh: InstancedMesh, count: number): void {
   mesh.count = count;
   mesh.visible = count > 0;
+}
+
+/** What is known about the copies of a batch that has a new set of them coming, by their key. */
+function seenBefore(batch: Batch | undefined): Map<number, { rests: number; pose: Float32Array }> {
+  const seen = new Map<number, { rests: number; pose: Float32Array }>();
+  if (!batch) return seen;
+  for (let i = 0; i < batch.count; i += 1) {
+    const pose = batch.seenPoses.slice(i * POSE, (i + 1) * POSE);
+    if (batch.keys[i] !== undefined) seen.set(batch.keys[i]!, { rests: batch.rests![i]!, pose });
+  }
+  return seen;
 }
 
 /** Copies some rows of a batch to the graphics card. */

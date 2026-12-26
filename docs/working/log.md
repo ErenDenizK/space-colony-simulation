@@ -9,6 +9,12 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Two versions were one house.** The designs offered two seeds of each home, and a comparison of all corners found hardly a millimeter between them. Baking both would have doubled the bytes for nothing. Compare the results before paying for variety.
 - **A new file landed on an old one.** A module for walking people was written to a name that already drew the planets in the sky. Only the status of the work tree showed it, and Git gave the old file back. Look whether a name is free before writing.
 - **The picture had the wrong label.** A sheet promised a home of the grandchildren and showed one of the first crew, because things are numbered by their place in the town and not by age. The tool can now ask for a version by its name.
+## 2026-12-25: A picture that a laptop can draw
+
+- **Triangles were cut by half, and the laptop hardly noticed.** On a real card, the pixels of the objects cost most. One line in their shader could leave holes, for the few buildings that are taken apart, and for its sake the card had to paint whatever stood hidden behind every house. Counting triangles needs no card, so it had been counted first. Ask early for one measurement on the machine that matters.
+- **Half of a change of days went into footprints that nobody saw.** Every print of the town was worked out, and then those near the eye were picked. A profile said so in one line.
+- **One byte in a shared file bakes every object again.** The recipes import `corners.ts` and `model.ts`, and the key of the cache covers all that they import. A small addition there would have cost each machine the baking of all objects, so it went to another file.
+- **A limit that was met exactly was missed by a rounding error.** Seven tenths of 0.02 is a little less than 0.014 for a computer. So the lamp's shadows took meshes that are off by 4 mm instead of 14, for up to 0.9 million triangles in one picture.
 
 ## 2026-12-25: Three looks, and the one that was chosen
 

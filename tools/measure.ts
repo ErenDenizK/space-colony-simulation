@@ -4,6 +4,7 @@
  *   npm run measure                  whole pictures, and what each part of them takes
  *   npm run measure -- <commit>      this version, and an older one next to it
  *   npm run measure -- --passes      how long each step takes when the card finishes it alone
+ *   npm run measure -- --ground      how much faster a picture is without each part of the ground
  *   npm run measure -- --reads       how often each step reads textures, the same on every machine
  *
  * `--only house` leaves the views with this in their names, and `--high` takes the best quality
@@ -45,6 +46,7 @@ const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as 
   .filter(({ shots }) => shots.length > 0);
 const wantsPasses = words.includes('--passes');
 const wantsReads = words.includes('--reads');
+const wantsGround = words.includes('--ground');
 
 const browser = await openBrowser();
 try {
@@ -122,6 +124,16 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
         }
         continue;
       }
+      if (wantsGround) {
+        console.log(
+          `${name}: milliseconds of a picture, and what it gains without a part of the ground`,
+        );
+        const timed = await page.evaluate(groundTimes, { shot, pictures: PICTURES });
+        const whole = timed[0]?.[1] ?? 0;
+        for (const [part, ms] of timed)
+          console.log(`  ${part.padEnd(34)}${inMilliseconds(ms)}${inMilliseconds(whole - ms)}`);
+        continue;
+      }
       if (wantsPasses) {
         console.log(`${name}: milliseconds of each step, finished alone`);
         for (const [pass, ms] of await page.evaluate(timePasses, { shot, pictures: PICTURES }))
@@ -158,6 +170,20 @@ function cardName(): string {
   const gl = document.querySelector('canvas')!.getContext('webgl2')!;
   const more = gl.getExtension('WEBGL_debug_renderer_info');
   return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
+/** Runs in the page, which has its own copy of the code. */
+async function groundTimes({
+  shot,
+  pictures,
+}: {
+  shot: Record<string, unknown>;
+  pictures: number;
+}): Promise<[string, number][]> {
+  const { timeGround } = (await import(
+    `${location.origin}/tools/measure/ground.ts`
+  )) as typeof import('./measure/ground.ts');
+  return timeGround(shot, pictures);
 }
 
 /**

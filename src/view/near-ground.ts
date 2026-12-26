@@ -5,7 +5,7 @@
  * foot of a wall. This one lies on it exactly: every corner takes its place, its light, and all else
  * from the triangle of the planet's mesh that it lies in. Only the map of what has settled lifts it
  * further. Its corners stay on one grid that is fixed to the ground, so nothing swims when the eye
- * moves on.
+ * moves on, and only the strip that comes into it has to be worked out.
  */
 
 import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type Material } from 'three';
@@ -14,18 +14,25 @@ import type { TerrainMeshData } from './terrain-mesh.ts';
 /** Beyond this distance from the middle of the town, the mesh of the planet is all there is. */
 const FARTHEST = 900;
 
+type Numbers = Record<number, number>;
+
 export class NearGround {
   readonly mesh: Mesh;
-  /** Middle of the patch, or null while there is none. */
-  private middle: [x: number, z: number] | null = null;
+  /** The first corner of the patch, counted in steps from the middle of the town, or null without one. */
+  private first: [i: number, row: number] | null = null;
   private readonly side: number;
   private readonly half: number;
+  private readonly step: number;
   private source: { mesh: TerrainMeshData; rings: Float64Array } | null = null;
   private readonly corners;
 
-  /** `half` is half the width of the patch and `step` the distance between two corners, in meters. */
+  /**
+   * `half` is half the width of the patch and `step` the distance between two corners, in meters.
+   * The patch can lie only where a whole and even number of steps leads.
+   */
   constructor(half: number, step: number) {
     this.half = half;
+    this.step = step;
     this.side = Math.round((2 * half) / step) + 1;
     const { side } = this;
     const count = side * side;
@@ -68,7 +75,7 @@ export class NearGround {
   setGround(mesh: TerrainMeshData, material: Material): void {
     this.mesh.material = material;
     this.source = { mesh, rings: ringsOf(mesh, FARTHEST * 1.2) };
-    this.middle = null;
+    this.first = null;
     this.mesh.visible = false;
   }
 
@@ -84,56 +91,69 @@ export class NearGround {
   /** Lays the patch around a place. Does nothing if it is there. */
   show(x: number, z: number): void {
     this.mesh.visible = true;
-    if (this.middle?.[0] === x && this.middle[1] === z) return;
-    this.middle = [x, z];
-    const { side, half } = this;
-    const { position, normal, ground, cover, sea, hole } = this.corners;
-    const { mesh, rings } = this.source!;
-    const from = [
-      mesh.positions,
-      mesh.normals,
-      mesh.ground,
-      mesh.cover,
-      mesh.sea,
-      mesh.holes,
-    ] as const;
-    const to = [
-      position.array,
-      normal.array,
-      ground.array,
-      cover.array,
-      sea.array,
-      hole.array,
-    ] as const;
-    const sizes = [3, 3, 4, 4, 1, 1] as const;
-    // From 8 bits to 16.
-    const scales = [1, 1, 257, 257, 1, 1] as const;
-    const step = (2 * half) / (side - 1);
+    const { side, half, step, first } = this;
+    const [left, top] = [x, z].map((at) => Math.round((at - half) / step)) as [number, number];
+    if (first?.[0] === left && first[1] === top) return;
+    this.first = [left, top];
+    const [right, down] = first ? [left - first[0], top - first[1]] : [side, side];
+    const isFar = Math.max(Math.abs(right), Math.abs(down)) >= side;
+    if (!isFar) this.slide(right, down);
+    for (let row = 0; row < side; row += 1) {
+      const isNew = isFar || row + down < 0 || row + down >= side;
+      // What was in the patch before has only moved in the arrays.
+      const from = isNew || right <= 0 ? 0 : side - right;
+      const to = isNew || right >= 0 ? side : -right;
+      if (isNew || right !== 0)
+        for (let i = from; i < to; i += 1) this.lay(row * side + i, left + i, top + row);
+    }
+    for (const attribute of Object.values(this.corners)) attribute.needsUpdate = true;
+    const heights = this.corners.position.array;
     let lowest = Infinity;
     let highest = -Infinity;
-    for (let row = 0; row < side; row += 1)
-      for (let i = 0; i < side; i += 1) {
-        const px = x - half + i * step;
-        const pz = z - half + row * step;
-        const at = row * side + i;
-        const [a, b, c, u, v, w] = triangleAt(px, pz, mesh.segments, rings);
-        for (let k = 0; k < sizes.length; k += 1) {
-          const [source, goal, size, scale] = [from[k]!, to[k]!, sizes[k]!, scales[k]!];
-          for (let n = 0; n < size; n += 1)
-            goal[at * size + n] =
-              (source[a * size + n]! * u + source[b * size + n]! * v + source[c * size + n]! * w) *
-              scale;
-        }
-        position.array[at * 3] = px;
-        position.array[at * 3 + 2] = pz;
-        const y = position.array[at * 3 + 1]!;
-        if (y < lowest) lowest = y;
-        if (y > highest) highest = y;
-      }
-    for (const attribute of Object.values(this.corners)) attribute.needsUpdate = true;
+    for (let at = 1; at < heights.length; at += 3) {
+      lowest = Math.min(lowest, heights[at]!);
+      highest = Math.max(highest, heights[at]!);
+    }
     const ball = this.mesh.geometry.boundingSphere!;
     ball.center.set(x, (lowest + highest) / 2, z);
     ball.radius = half * 1.5 + (highest - lowest) / 2 + 8;
+  }
+
+  /** Moves all corners that stay in the patch, which goes on by some steps along x and z. */
+  private slide(right: number, down: number): void {
+    const { side } = this;
+    const stays = side - Math.abs(right);
+    for (const { array, itemSize } of Object.values(this.corners))
+      for (let k = 0; k < side - Math.abs(down); k += 1) {
+        // Rows are taken in the order in which none is written before it has been read.
+        const row = down >= 0 ? k : side - 1 - k;
+        const goal = (row * side + Math.max(-right, 0)) * itemSize;
+        const source = ((row + down) * side + Math.max(right, 0)) * itemSize;
+        array.copyWithin(goal, source, source + stays * itemSize);
+      }
+  }
+
+  /** Works out one corner, some steps along x and z from the middle of the town. */
+  private lay(at: number, i: number, row: number): void {
+    const { position, normal, ground, cover, sea, hole } = this.corners;
+    const { mesh, rings } = this.source!;
+    const [x, z] = [i * this.step, row * this.step];
+    const [a, b, c, u, v, w] = triangleAt(x, z, mesh.segments, rings);
+    const mix = (goal: Numbers, source: Numbers, size: number, scale = 1): void => {
+      for (let n = 0; n < size; n += 1)
+        goal[at * size + n] =
+          (source[a * size + n]! * u + source[b * size + n]! * v + source[c * size + n]! * w) *
+          scale;
+    };
+    mix(position.array, mesh.positions, 3);
+    mix(normal.array, mesh.normals, 3);
+    // From 8 bits to 16.
+    mix(ground.array, mesh.ground, 4, 257);
+    mix(cover.array, mesh.cover, 4, 257);
+    mix(sea.array, mesh.sea, 1);
+    mix(hole.array, mesh.holes, 1);
+    position.array[at * 3] = x;
+    position.array[at * 3 + 2] = z;
   }
 }
 

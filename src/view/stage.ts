@@ -131,7 +131,10 @@ export interface Quality {
   terrainSegments: number;
   /** Texels along each half of the map of what has settled around things. */
   settledSize: number;
-  /** Distance between two corners of the fine ground around the eye, in meters. */
+  /**
+   * Distance between two corners of the fine ground around the eye, in meters. `NEAR_STEP` has to be
+   * an even number of them.
+   */
   nearStep: number;
 }
 
@@ -162,7 +165,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     floorSize: 1536,
     terrainSegments: 560,
     settledSize: 1024,
-    nearStep: 0.32,
+    nearStep: 1 / 3,
   },
   high: {
     name: 'high',

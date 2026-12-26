@@ -281,6 +281,20 @@ Between orbit and the window there is one place to stand: the heap of soil that 
 
 WebGL 2 promises 16 textures for each program, and a real card may allow no more. Software drawing allows 32, so pictures from a machine without a card hide a mistake. `test/view/shaders.test.ts` counts the textures of every version of every program.
 
+### What a picture may cost
+
+At medium quality in the window of a laptop, a picture of a living town draws at most three million triangles in 260 calls, all passes together. `tools/cost/budget.ts` holds these numbers, and `test/view/budget.test.ts` checks every view of `tools/measure.json`. It needs no graphics card: `tools/cost/card.ts` pretends to be one and counts what arrives.
+
+- `npm run cost` lists triangles, calls, and the work of the processor. With the name of a view, it also says which things cost the most in which pass.
+- `npm run measure` needs a real card and tells the time. It leaves out one part of the picture after the other, so it shows what each of them takes.
+
+Four things keep the cost down:
+
+- **Each copy shows the plainest mesh whose error stays below one pixel of the screen** (`copies.ts`). Greenhouses keep to three quarters of that, because plainer leaves turn their film from green to brown.
+- **Maps are drawn anew only when what they show has changed.** That holds for shadows, for the skin of the ground, and for what has settled.
+- **Whatever is whole is drawn by a program without `discard`.** Many cards find out what is hidden before they paint, but only if a program cannot leave holes. Only buildings with missing parts, greenhouses with cut beds, thick bars, and films use the program with `TORN`. Whoever adds a `discard` puts it inside of that switch and lets `Shown.isTorn` know.
+- **A shader looks up a shadow only where the light could arrive.** `starFrom` in `shaders/air.ts` tells `lightAt` how far a surface has to face the star.
+
 ### The descent
 
 `descentPose` maps one number, from 0 in orbit to 1 at the glass, to a place, a direction, and a field of view. The distance shrinks by a constant factor per step. `clearOf` raises the path just enough to pass over the roofs in front of the window, and the picture shifts so that the town lies in its lower third. A test checks that no step jumps.

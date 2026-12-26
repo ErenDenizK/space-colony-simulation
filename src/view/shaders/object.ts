@@ -404,7 +404,7 @@ vec3 shaded() {
       vec3 edge = toneOf(vState.w) > 1.5 ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
       color = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, n);
     } else {
-      color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
+      color = coveredGround(vPosition, planet, level, 1.0, climateAt(planet).r,
         mixed, 0.0, worn, n, soilOpen);
 #ifndef BAR
       skin = skinOf(vPosition, up, n, snowAt(color), worn, color, n, soilOpen);

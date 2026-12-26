@@ -103,6 +103,21 @@ describe('copies of a moving object', () => {
     expect((shadow.geometry.getAttribute('pose') as BufferAttribute).getX(0)).toBe(5001 + 2 * 8);
   });
 
+  it('throw it with the plainest mesh that is good enough for their size', () => {
+    const levels = [0, 0.01].map((error) => ({ ...modelWith(null).levels[0]!, error }));
+    const model = { ...modelWith(null), levels };
+    const copies = new Copies(() => materials);
+    copies.set([0.5, 1, 4].map((scale, i) => ({ ...copyOf(model, i, 0), scale })));
+    const counts = (least: number): number[] => {
+      copies.chooseCasters(beamOf(camera), least, 0.02);
+      return copies.depths.children.map((mesh) => (mesh as InstancedMesh).count);
+    };
+    // The error grows with the thing, and only the largest one would show it.
+    expect(counts(0)).toEqual([1, 2]);
+    expect(counts(2)).toEqual([1, 1]);
+    expect(counts(9)).toEqual([0, 0]);
+  });
+
   it('count as moving from their first change until they have rested for a while', () => {
     const model = modelWith({});
     const copies = new Copies(() => materials);
@@ -127,6 +142,27 @@ describe('copies of a moving object', () => {
     expect([casters('still'), casters('moving'), casters('rested')]).toEqual([2, 0, 1]);
     expect(copies.sortOut(false)).toEqual({ left: [], hasRested: false });
     expect(casters('rested')).toBe(0);
+  });
+
+  it('rest or move on with the same key when others come and go', () => {
+    const model = modelWith({});
+    const copies = new Copies(() => materials);
+    const still: Copy = { ...copyOf(model, 0, 0.3), key: 7 };
+    const moving = (share: number): Copy => ({ ...copyOf(model, 2, share), key: 9 });
+    const casters = (which: Casters): number => {
+      copies.chooseCasters(beamOf(camera), 0, 0.01, which);
+      return copies.depths.children.reduce((sum, mesh) => sum + (mesh as InstancedMesh).count, 0);
+    };
+    copies.set([still, moving(0.3)]);
+    copies.sortOut(true);
+    copies.move(1, { name: 'turn', share: 0.5 });
+    copies.sortOut(false);
+    expect([casters('still'), casters('moving')]).toEqual([1, 1]);
+
+    // Something new stands before them in the list. Whoever moved goes on, and nobody else starts.
+    copies.set([{ ...copyOf(model, 4, 0.9), key: 3 }, still, moving(0.6)]);
+    expect(copies.sortOut(false).left).toEqual([]);
+    expect([casters('still'), casters('moving')]).toEqual([2, 1]);
   });
 
   it('wait for their motions if their bones rest in no natural pose', () => {
