@@ -52,6 +52,19 @@ const KINDS: Partial<Record<DeedName, (change: Intervention) => boolean>> = {
   'all ships': ({ kind }) => kind === 'keep-ships',
 };
 
+/** The questions of the last day that somebody asked about. */
+let asked: { state: ColonyState; day: number; all: readonly Question[] } | null = null;
+
+/**
+ * Every tool asks about the same day, and finding its questions takes milliseconds. A colony with
+ * another experiment is another state, so the state and the day say enough.
+ */
+function questionsOn(state: ColonyState, experiment: Experiment, day: number): readonly Question[] {
+  if (asked?.state !== state || asked.day !== day)
+    asked = { state, day, all: questionsAt(state, experiment, day) };
+  return asked.all;
+}
+
 /** Finds out what a tool would do on a day, or null where it can do nothing. */
 export function deedOf(
   name: DeedName,
@@ -60,7 +73,7 @@ export function deedOf(
   experiment: Experiment,
   day: number,
 ): Question | null {
-  const all = questionsAt(state, experiment, day);
+  const all = questionsOn(state, experiment, day);
   const last = all.at(-1);
   if (!last) return null;
   // The last one is about luck, and it stands on the step of the shown day.
