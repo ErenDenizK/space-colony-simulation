@@ -36,14 +36,31 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| The newest push | `npm run measure -- --pages --only mars` | The skin of the land comes from pages that are drawn once and kept. The tool times pages and pixels one after the other. The ground on the hill should fall by more than half. Look at the count of triangles too: if it is far higher with pages, they are drawn again in every picture. This matters most |
-| The same | `npm run measure -- 838b24c` | The color of plates and gravel now comes from the maps of the floor, so Mars from the hill should be back at 80 ms or less instead of 140. Clouds shade the ground through a small map, which should save about 15 ms at sea |
-| The same | The sea from the hill once more | The pixel that was darker than black must be gone |
-| The same | `npm run measure -- --only hill --scale 0.7 --samples 1`, and the page with `?pace` | While the eye turns, no rows of dots should show anymore. If the picture is good, the page will use it |
-| The same | Eyes, keys 1 to 5 on the page | Heat, supplies, and the ground have new looks |
+| `3f56b05` or later | Open the page with an empty profile, on `?planet=mars` and on `?planet=maren`, and settle | No freeze on the first landing. Things whose program is not ready are left out for a moment, and the eye waits halfway down. This matters most, because no real card has seen it |
+| The same | `npm run measure -- c1d9211` | Lighter objects, shadows drawn once, and cheaper air should save a few milliseconds in every view. The older version is now unpacked into `output/measure/`, because Node 26 refused it where it lay before |
+| The same | `npm run measure -- --pages --only mars-from-the-hill` | The land from pages had a fixed price of 10 ms. Four of them, a search in the processor, are gone. If the rest is still there, set `pages: 768` to 256 in `src/view/stage.ts` and measure again: then memory is the reason |
+| The same | `npm run measure -- --change` | The wait and the stutter when another world is chosen. This has never run anywhere |
+| The same | `npm run measure -- --only hill --passes` | Which pass of the picture costs what |
+| The same | The eyes for heat, supplies, and ground, in the page with `?ui=edges` | All three draw. On `c1d9211`, heat was black and ground was gray on the MacBook |
+| The same | `?ui=edges`, `?ui=island`, `?ui=near`, with a mouse and with a trackpad | The three layouts of the new interface. Eren chooses |
 
 
 ### What it said
+
+On `c1d9211`, in milliseconds, at medium quality, in turns with `838b24c`:
+
+| View | Before | After |
+|---|---|---|
+| Mars from the hill | 141 and 139 | 70 and 82 |
+| Sea from the hill | 129 and 148 | 91 |
+| Mars from the hill, at 0.7 of the size with one sample | | 32 |
+| Sea from the hill, the same | | 53 |
+
+- Mars is back where it was on `82f5ca2`, with far richer ground. The sea takes about half of what it took a few hours earlier. The goal of 16.7 ms is still four to five times away.
+- With pages, the hill took 61.6 instead of 70.2 ms, halfway down 51.4 instead of 72.7, a house 79.1 instead of 86.8, and orbit 68.5 instead of 61.5.
+- The pixel that was darker than black is gone.
+- The eyes for heat and ground did not draw. Both programs failed after a merge, and only a real compile shows that. `npm run shaders` now does it before every push and in CI.
+- Plates of rock lay on the roofs of houses under soil. This is repaired, but nobody has seen it in a picture from close by.
 
 On `82f5ca2`, in milliseconds, at medium quality. The canvas was 1440 by 900 at a sharpness of 2. All numbers from before that commit were taken with coarse stand-in meshes, so do not compare with them. Gains below about 5 ms are noise.
 
@@ -108,6 +125,9 @@ Known faults that are small enough to mend in passing:
 - A short row of steps beside the landing pad on Mars, from 38 m.
 - The ripples before the wind turbine are gone under a low star, and the way there has become wider and lumpier than in the frame that Eren loved (`wind-low-sun`). Part of row 2.
 - Titan and TRAPPIST-1e have not been looked at from 14 to 95 m since the land between grain and hill was made.
+- `npm run land` has ended only for Mars, where it found no unforeseen program among 56. Run it for all worlds, now that the objects lie in the cache, and then in CI.
+- The programs of the three eyes are still compiled when an eye is opened for the first time.
+- Swapping the finer ground near the eye sends 1.7 MB in one picture. Send it in parts if the MacBook stutters there.
 - Snow lies on the sea ice of Neral in even patches.
 - By day, a town glows from afar as if it were night.
 - From orbit, the edge of the globe is a polygon on a world without air.
