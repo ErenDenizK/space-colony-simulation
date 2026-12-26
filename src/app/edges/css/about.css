@@ -101,9 +101,11 @@
 }
 
 .kin {
-  height: 20px;
-  padding: 2px 0 2px 5px;
+  display: inline-flex;
+  align-items: center;
+  padding-left: 5px;
   color: var(--quiet);
+  white-space: nowrap;
 }
 
 .name {

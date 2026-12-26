@@ -116,10 +116,11 @@ export class CardPage {
 
   private writeNear(near: readonly Near[]): void {
     const hidden = this.hasAll || near.length <= MOST_NAMES + 1 ? 0 : near.length - MOST_NAMES;
-    const nodes = inGroups(near.slice(0, near.length - hidden)).flatMap(({ word, members }) => [
-      word && make('span', { class: 'kin', text: word }),
-      ...members.map((one) => this.nameOf(one)),
-    ]);
+    const nodes = inGroups(near.slice(0, near.length - hidden)).flatMap(({ word, members }) => {
+      const [one, ...others] = members.map((member) => this.nameOf(member));
+      // A word never stands at the end of a line without the first name that it belongs to.
+      return [word ? make('span', { class: 'kin' }, word, one) : one!, ...others];
+    });
     const more = make('button', {
       class: 'name',
       text: `${hidden} more`,
@@ -131,10 +132,7 @@ export class CardPage {
         },
       },
     });
-    this.near.replaceChildren(
-      ...nodes.filter((node) => node !== ''),
-      ...(hidden > 0 ? [more] : []),
-    );
+    this.near.replaceChildren(...nodes, ...(hidden > 0 ? [more] : []));
     show(this.near, near.length > 0);
   }
 
