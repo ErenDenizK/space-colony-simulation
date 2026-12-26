@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
+import * as gather from '../../src/view/shaders/gather.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
@@ -102,11 +103,12 @@ function variants(source: string): Defines[] {
   return asks('HOSTED') ? shapes.flatMap((shape) => [shape, { ...shape, HOSTED: '1' }]) : shapes;
 }
 
-const programs = [bodies, floor, object, passes, settled, spray, terrain, unseen].flatMap((file) =>
-  Object.entries(file).filter(
-    (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && entry[1].includes('void main'),
-  ),
+const programs = [bodies, floor, gather, object, passes, settled, spray, terrain, unseen].flatMap(
+  (file) =>
+    Object.entries(file).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && entry[1].includes('void main'),
+    ),
 );
 
 describe('programs for the graphics card', () => {
