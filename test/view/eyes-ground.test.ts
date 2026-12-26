@@ -204,7 +204,9 @@ describe('the few colors', () => {
     // The same steps as in the shader, for ground that is lit from above.
     const byNight = (color: Rgb): Rgb => {
       const gray = 0.2126 * color[0]! + 0.7152 * color[1]! + 0.0722 * color[2]!;
-      const lit = color.map((one) => 0.8 * Math.max(gray + (one - gray) * NIGHT_CHROMA, 0));
+      const pure = 1 - Math.min(...color) / Math.max(...color);
+      const richer = NIGHT_CHROMA[0] - NIGHT_CHROMA[1] * pure;
+      const lit = color.map((one) => 0.8 * Math.max(gray + (one - gray) * richer, 0));
       const mean = (lit[0]! + lit[1]! + lit[2]!) / 3;
       return lit.map((one) => one / (1 + NIGHT_SHOULDER * mean));
     };
