@@ -100,7 +100,8 @@ float groundKelvin(vec3 p, vec3 planet, vec3 n, vec3 up, float slow, float open,
 
 /** Air between the eye and a place gives off its own warmth instead. */
 vec4 written(float kelvin, float watts, float cover, vec3 p, vec3 from) {
-  vec2 height = max(vec2(length(p - uCenter), length(from - uCenter)) - uRadius, 0.0) / uGasHeight;
+  // The air is known at the settlement, which may lie high or low on its world.
+  vec2 height = max(vec2(length(p - uCenter), length(from - uCenter)) - length(uCenter), 0.0) / uGasHeight;
   float apart = height.y - height.x;
   float thin = abs(apart) > 1e-3 ? (exp(-height.x) - exp(-height.y)) / apart : exp(-height.x);
   float kept = exp(-uAirNow.w * thin * distance(p, from) / uGasHeight);
@@ -189,7 +190,7 @@ void main() {
   float kelvin = groundKelvin(vPosition, planet, n, up, slow, open, lit);
   // Wet ground gives off heat with what dries.
   kelvin -= (uFeel.z * 0.4 + settled.damp * (1.0 - step(0.001, uFrost))) * smoothstep(0.35, 0.6, patchy.g) * min(0.6, uShade.x * 0.004 + 0.25);
-  kelvin -= uCloudTops.x * max(altitude, 0.0) * uAirNow.z / uShade.y;
+  kelvin -= uCloudTops.x * max(r - length(uCenter), 0.0) * uAirNow.z / uShade.y;
 #ifdef SEA
   float sea = coastAt(vPosition.xz, vSea).x;
   float edge = max(fwidth(sea), 0.05);
@@ -420,8 +421,8 @@ void main() {
       if (finish == ${FINISH.lamp}) watts += 25.0 * vKind.z;
       // Neither is it equally dry, and dry earth lets go of the day sooner (assumed).
       float holds = heavy ? uKinds.z * (0.35 + 1.3 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
-      // Whatever is strapped to such a wall is nearly as warm as that wall.
-      holds = max(holds, 0.6 * uKinds.z * uEarthen * smoothstep(1.4, 0.9, depth));
+      // Whatever is strapped to such a wall is nearly as warm. The wall hides half of its view.
+      holds = max(holds, 0.6 * uKinds.z * uEarthen * smoothstep(0.85, 0.6, vTrait.z));
       kelvin = balanced(n.y, open, watts + star, holds, uGroundNow.x);
       if (finish == ${FINISH.soil}) {
         // The soil against a wall is warm at the wall and as cold as the land at its foot.
@@ -505,17 +506,19 @@ float skyKelvin(vec3 ray) {
   vec3 from = uEye - uCenter;
   float r = length(from);
   float sine = dot(from, ray) / r;
-  float height = max(r - uRadius, 0.0);
+  float ground = length(uCenter);
+  float height = max(r - ground, 0.0);
   float air = exp(-height / uGasHeight) * airMass(max(sine, 0.0));
   if (sine < 0.0) {
     // From far above, one looks through the rim of the air, down to its lowest point and up again.
-    float lowest = max(r * sqrt(max(1.0 - sine * sine, 0.0)) - uRadius, 0.0);
+    float lowest = max(r * sqrt(max(1.0 - sine * sine, 0.0)) - ground, 0.0);
     air = 2.0 * airMass(0.0) * exp(-lowest / uGasHeight) - air;
   }
   float clear = fourth(uAirNow.x) * (1.0 - exp(-uAirNow.w * air));
-  if (uClouds.x > 0.0 && height < uClouds.z && sine > 0.0) {
+  float base = uClouds.z + uRadius - ground;
+  if (uClouds.x > 0.0 && height < base && sine > 0.0) {
     vec3 up = from / r;
-    float climb = (uClouds.z - height) / max(sine, 0.06);
+    float climb = (base - height) / max(sine, 0.06);
     float there = cloudField(up * r + ray * climb).x * smoothstep(0.0, 0.05, sine);
     clear = mix(clear, max(clear, uClouds.y), there * uClouds.x);
   }
@@ -579,9 +582,9 @@ void main() {
   }
   // First the ordinary picture loses its light and its color. Then the warmest things come up.
   vec3 before = texture(uBefore, vUv).rgb;
-  float closes = smoothstep(0.0, 0.45, uShare);
-  before = mix(before, vec3(0.1 * dot(before, vec3(0.299, 0.587, 0.114))), closes);
-  float comes = smoothstep(0.0, 0.35, (uShare - 0.12) / 0.88 * 1.35 - (1.0 - tone));
+  float closes = smoothstep(0.0, 0.6, uShare);
+  before = mix(before, vec3(0.22 * dot(before, vec3(0.299, 0.587, 0.114))), closes);
+  float comes = smoothstep(0.0, 0.35, (uShare - 0.06) / 0.94 * 1.35 - (1.0 - tone));
   color = mix(before, color, comes);
   outColor = vec4(color, dot(color, vec3(0.299, 0.587, 0.114)));
 }
