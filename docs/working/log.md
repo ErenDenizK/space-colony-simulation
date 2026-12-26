@@ -10,6 +10,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **One pixel said how high the whole beach was.** For a free eye, the air took the height of whatever a pixel sees for the height of all the ground before it. Toward a mountain, that put the whole way below the ground, and a flat lilac wall of mist stood in the bay. The film never looks at mountains from above, so no picture had shown it.
 - **A page that opens close to the houses shows what the way down hides.** The eye usually waits high in the air until the card has made its programs. The small window begins at the town, and for some moments its lamps shone on an empty beach.
 
+- **The flash of night in the film was an eclipse.** For three pictures in the middle of a morning, it was dark. It looked like a fault of the light, and it was the giant that covers the star over Maren every day for almost two hours. True in the world and wrong in the film, where a hundred mornings share one light. Ask what it is before you repair it: whoever watches live still gets the eclipse.
+- **Two families built on, and nobody wrote it down.** The film shows how one house gets a porch and another a new roof, better than any line of the log. But the log has no such line, because the view alone decides when a house grows. What is worth watching belongs into the record.
+
 ## 2026-12-26: One session gathers what six had made
 
 - **The other session had already solved it, and nobody had read that far.** The lead was about to build a closed wall that stands in for coils in the distance. The recipes of the 3D session had one, under the name `far`, and only the tool that bakes did not read it. Look into the newest state of a branch before you repair what an older one lacked.
