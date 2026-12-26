@@ -11,7 +11,6 @@
  */
 
 export const COVER = /* glsl */ `
-uniform vec3 uRubble; // mean color of all layers of rock, for what has fallen from them
 uniform float uDamp; // how wet the lowest ground is, from 0 to 1
 
 struct Cover {

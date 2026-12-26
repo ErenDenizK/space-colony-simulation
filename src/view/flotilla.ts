@@ -3,11 +3,13 @@
 import { Vector3 } from 'three';
 import { cellAt, placeOf } from '../core/colony/honeycomb.ts';
 import { smoothstep } from '../core/math.ts';
-import { anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
+import { airFrom, anchorAt, isAfloat, SINKING_DAYS, type Fleet } from './afloat.ts';
 import { Moorings, type Berth } from './berth.ts';
 import { DECK_HEIGHT } from './objects/rafts.ts';
+import { openSides, RimSpray } from './rim-spray.ts';
 import {
   indexOf,
+  liftAround,
   nearestCell,
   ride,
   RIDE_CELLS,
@@ -18,10 +20,13 @@ import {
 } from './riding.ts';
 import type { SeaState } from './sea.ts';
 import { Shelter } from './shelter.ts';
+import type { EyePose } from './stage.ts';
 import type { WorldData } from './world.ts';
 
-/** Heights between which the eye goes over from the air to a raft, in meters. */
+/** Heights between which the eye of the film goes over from the air to a raft, in meters. */
 const BOARDS = { from: 90, to: 14 };
+/** Heights of the picture between which a free eye does, in meters. */
+const HELD = { from: 60, to: 15 };
 
 /** The sea anchor stands in deep water, which is still, so it makes only this share of the motion. */
 const ANCHOR_FOLLOWS = 0.16;
@@ -34,7 +39,10 @@ export class Flotilla {
   readonly decks: [number, number];
   /** One bit for each cell in which a raft lies. */
   readonly cells = new Uint32Array(4);
+  /** For `uSinking`: where a raft goes down, and how much air rises from it. */
+  readonly sinking: [number, number, number] = [0, 0, 0];
   readonly shelter: Shelter;
+  readonly spray = new RimSpray();
   /** Where the ship lies on the day that is shown. */
   berth: Berth | null = null;
   private readonly fleet: Fleet;
@@ -62,6 +70,12 @@ export class Flotilla {
     this.decks = [DECK_HEIGHT, 1 / (2 * frame.distance)];
   }
 
+  /** Whether a raft lies in a cell on the day that is shown. */
+  hasRaft(cell: number): boolean {
+    const at = indexOf(placeOf(cell));
+    return ((this.cells[at >> 5]! >> (at & 31)) & 1) === 1;
+  }
+
   /** Moves to a day. */
   moveTo(day: number): void {
     this.day = day;
@@ -73,15 +87,26 @@ export class Flotilla {
       this.known = known;
       this.rafts = ridersOn(rafts, day, SINKING_DAYS, front, this.wind);
       this.shelter.setRafts(afloat, this.wind);
+      this.spray.setSides(openSides(afloat, front, this.wind));
       this.cells.fill(0);
       for (const { cell } of afloat) {
         const at = indexOf(placeOf(cell));
         this.cells[at >> 5]! |= 1 << (at & 31);
       }
     }
+    this.sinking[2] = 0;
+    for (const { x, z, until } of rafts) {
+      const air = airFrom(until, day);
+      if (air > this.sinking[2]) this.sinking.splice(0, 3, x, z, air);
+    }
     this.berth = this.moorings.on(day);
     this.riders = [this.anchor, ...this.rafts];
     if (this.berth) this.riders.unshift(this.shipIn(this.berth, afloat));
+    for (const { cell, x, z, since, until } of this.fleet.marks) {
+      if (day < since || day >= until) continue;
+      const rows = rowsBefore(afloat, x, z, this.wind);
+      this.riders.unshift({ cell, x, z, rows, until: Infinity, free: [0, 0], isSmall: true });
+    }
   }
 
   /** The ship rides like a raft of its own, in the free cell where it lies. */
@@ -102,8 +127,19 @@ export class Flotilla {
     ride(this.planes, this.riders, day, this.radius, this.fleet.front, sea);
   }
 
-  /** How far the raft under an eye is lifted, in meters. High above the town, nothing lifts it. */
-  aboard({ x, y, z }: Vector3): Vector3 {
+  /**
+   * Where an eye is that rides with the town. That of the film stands over the raft that it visits. A
+   * free one stands beside what it looks at, and rides with that, so the middle of its picture is
+   * still. High above the town, nothing lifts either.
+   */
+  aboard({ position, hand }: Pick<EyePose, 'position' | 'hand'>): Vector3 {
+    const { x, y, z } = position;
+    if (hand) {
+      const lift =
+        smoothstep(HELD.from, HELD.to, hand.size) *
+        liftAround(this.planes, this.fleet.front, hand.focus);
+      return new Vector3(x, y + lift, z);
+    }
     const steps = nearestCell(x, z, this.fleet.front);
     const share =
       this.planes[indexOf(steps) * 4 + 3] === 0 ? 0 : smoothstep(BOARDS.from, BOARDS.to, y);
@@ -114,5 +150,6 @@ export class Flotilla {
 
   dispose(): void {
     this.shelter.dispose();
+    this.spray.dispose();
   }
 }

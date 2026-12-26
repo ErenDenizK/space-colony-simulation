@@ -224,12 +224,15 @@ class Words {
     const last = cracks.at(-1);
     const cracked = !last
       ? ''
-      : cracks.length === 1
-        ? ` A quake cracked it in year ${yearOf(last.day)}.`
-        : ` Quakes cracked it ${cracks.length} times, the last time in year ${yearOf(last.day)}.`;
+      : !last.isQuake
+        ? ` A wall of it tore open in year ${yearOf(last.day)}.`
+        : cracks.length === 1
+          ? ` A quake cracked it in year ${yearOf(last.day)}.`
+          : ` Quakes cracked it ${cracks.length} times, the last time in year ${yearOf(last.day)}.`;
     if (statusAt(structure, day) === 'broken') {
       const since = ago(day - change!.day);
-      if (last?.day === change!.day) return `${name}. A quake cracked it ${since}.`;
+      if (last?.day === change!.day)
+        return `${name}. ${last.isQuake ? 'A quake cracked it' : 'A wall of it tore open'} ${since}.`;
       return `${name}. It broke ${since}.${cracked}`;
     }
     if (structure.kind !== 'house') return `${name}. ${built}${cracked}`;

@@ -5,6 +5,7 @@
  */
 
 import { LAY } from './air.ts';
+import { MIDDLE, MIDDLE_SHADES } from './middle.ts';
 import { SETTLED_MAP } from './settled.ts';
 
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
@@ -13,6 +14,31 @@ uniform vec4 uFeel; // loose, frozen, wet, snow
 uniform vec4 uSnowFeel; // crusted, meters that a boot sinks in, how well edges stand, how long prints last
 uniform vec4 uWindFeel; // how often wind lifts grains, meters between ripples, size of a grain in meters, air
 uniform vec2 uWind; // direction toward which the wind blows, along x and z
+`;
+
+export const RUNNELS = /* glsl */ `
+/**
+ * Where water has run down a slope, from 0 to 1: a few long, soft streaks that point downhill. The
+ * vector rises points uphill along x and z.
+ */
+float runnels(vec2 at, vec2 rises) {
+  // The direction changes from place to place, and turning the whole plane with it would tear the
+  // streaks. So they are read along two fixed directions next to it, and mixed.
+  float turn = atan(rises.y, rises.x) / 6.2831853 * 16.0;
+  float first = floor(turn);
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float angle = (first + float(i)) / 16.0 * 6.2831853;
+    vec2 down = vec2(cos(angle), sin(angle));
+    vec2 q = vec2(dot(at, down), dot(at, vec2(-down.y, down.x)));
+    // Without the finest parts of the noise, because water runs together.
+    float streak = textureLod(uNoise, vec3(q.x / 83.0, q.y / 9.0, 0.29), 2.0).g;
+    sum += (i == 0 ? 1.0 - (turn - first) : turn - first) * streak;
+  }
+  // Most of a slope drains without a trace.
+  float field = textureLod(uNoise, vec3(at / 97.0, 0.61), 1.0).r;
+  return smoothstep(0.48, 0.85, sum) * smoothstep(0.4, 0.7, field);
+}
 `;
 
 /** The outline of a boot, for everything that draws prints. */
@@ -29,6 +55,22 @@ float sole(vec2 p) {
 }
 `;
 
+const LAND = /* glsl */ `
+/**
+ * How steeply the land rises along x and z, and how far a place lies below the land around it, both
+ * in meters. Without a map of the land, 0.
+ */
+vec3 landAt(vec2 at) {
+  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
+  float here = layAt(at, 0.0);
+  vec2 e = vec2(4.0, 0.0);
+  vec2 rises = vec2(layAt(at + e.xy, 0.0) - layAt(at - e.xy, 0.0), layAt(at + e.yx, 0.0) - layAt(at - e.yx, 0.0)) / (2.0 * e.x);
+  float around = 0.0;
+  for (int i = 0; i < 6; i++) around += layAt(at + 22.0 * vec2(sin(float(i) * 1.0472), cos(float(i) * 1.0472)), 0.0) / 6.0;
+  return vec3(rises, around - here);
+}
+`;
+
 export const FLOOR_VERTEX = /* glsl */ `
 precision highp float;
 uniform vec3 uTile; // middle of the map in x and z, half its width
@@ -40,7 +82,10 @@ void main() {
 }
 `;
 
-/** Height in meters, how much people have pressed it, what lies on it, and stones. */
+/**
+ * Height in meters, how much people have pressed it, what lies on it, and stones: from 0 to 1 how much
+ * of the place is stone, and from 0 to -1 how much of the sky a stone beside it takes away.
+ */
 export const FLOOR_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform highp sampler3D uNoise;
@@ -49,6 +94,9 @@ uniform vec3 uTile;
 uniform float uTexel; // meters
 ${FEEL}
 ${LAY}
+${RUNNELS}
+${LAND}
+${MIDDLE}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
@@ -72,69 +120,62 @@ float wave(float phase) {
   float h = f < 0.68 ? f / 0.68 : (1.0 - f) / 0.32;
   return h * h * (3.0 - 2.0 * h);
 }
-float ripples(vec2 at, float size) {
+/** Crests lie across the wind. The number ahead is how far something holds them back, in meters. */
+float ripples(vec2 at, float size, float ahead) {
   if (size <= 0.0 || shows(size) <= 0.0) return 0.0;
-  vec2 way = withWind(at);
+  vec2 way = withWind(at) + vec2(ahead, 0.0);
   // Crests wind gently. Bent more, they would close into rings, like the grain of wood.
   vec4 wide = texture(uNoise, vec3(way / (size * vec2(150.0, 330.0)), 0.37));
-  vec4 bend = texture(uNoise, vec3(way / (size * vec2(34.0, 60.0)), 0.71));
-  float phase = way.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 1.1;
+  vec4 bend = texture(uNoise, vec3(way / (size * vec2(40.0, 110.0)), 0.71));
+  float phase = way.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 0.9;
   // Two rows that hardly differ meet in forks.
-  float other = way.x / (size * 1.17) + (wide.g - 0.5) * 6.5 + (bend.b - 0.5) * 1.1 + 0.4;
+  float other = way.x / (size * 1.17) + (wide.g - 0.5) * 6.5 + (bend.b - 0.5) * 0.9 + 0.4;
   float rows = mix(wave(phase), wave(other), smoothstep(0.42, 0.58, wide.a));
-  return (rows - 0.5) * smoothstep(0.12, 0.55, bend.a * 0.5 + wide.b * 0.6) * shows(size);
+  return (rows - 0.5) * shows(size);
 }
 
 /**
- * Stones, at most one in a cell, with what the wind has laid down behind them. Returns the
- * height and how much of the place is stone.
+ * Small stones, at most one in a cell, with what the wind has laid down behind them. Returns the
+ * height, and how much of the place is stone, or below 0 how much of the sky it loses to one.
+ * The share of the cells that hold a stone may change from place to place: toward the edge of a
+ * heap, the stones become smaller before there are none.
  */
 vec2 stones(vec2 at, float cell, float share, float round_, float tail) {
-  if (shows(cell * 0.16) <= 0.0 || share <= 0.0) return vec2(0.0);
+  if (shows(cell * 0.16) <= 0.0 || share <= 0.01) return vec2(0.0);
   vec2 home = floor(at / cell);
   float height = 0.0;
   float stone = 0.0;
+  float gap = 0.0;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       vec2 one = home + vec2(x, y);
       vec3 h = hash3(one + cell * 17.0);
       if (h.z > share) continue;
-      float luck = h.z / share;
-      float radius = cell * mix(0.05, 0.2, luck * luck);
+      float luck = 1.0 - h.z / share;
+      float radius = cell * mix(0.03, 0.21, luck * luck);
       vec2 to = at - (one + 0.1 + 0.8 * h.xy) * cell;
       vec2 way = withWind(to) / radius;
       // Broken rock has corners, and rolled stones have none.
       float turn = h.x * 6.28;
       vec2 own = vec2(cos(turn) * to.x + sin(turn) * to.y, (cos(turn) * to.y - sin(turn) * to.x) * (1.15 + 0.6 * h.y)) / radius;
       float ring = mix(max(max(abs(own.x), abs(own.y)) * 0.98, abs(own.x) * 0.62 + abs(own.y) * 0.8), length(own), 0.25 + 0.75 * round_);
+      float clear = shows(radius * 2.0);
       if (ring < 1.0) {
-        float top = radius * mix(0.8, 0.62, round_) * (round_ > 0.5 ? sqrt(1.0 - ring * ring) : min(1.0, (1.0 - ring) * 2.6) * (0.75 + 0.3 * own.x));
-        height = max(height, top * shows(radius * 2.0));
+        // The ground holds each of them, some by a third and some by two thirds.
+        float out_ = mix(0.3, 0.75, fract(h.y * 7.3));
+        float top = radius * out_ * (round_ > 0.5 ? sqrt(1.0 - ring * ring) : min(1.0, (1.0 - ring) * 2.6) * (0.85 + 0.3 * own.x));
+        height = max(height, top * clear);
         stone = max(stone, smoothstep(1.0, 0.86, ring));
       }
       if (tail > 0.0) {
         float behind = smoothstep(-0.2, 1.2, way.x) * exp(-max(way.x, 0.0) / 5.5) * exp(-way.y * way.y * (0.8 + 0.05 * max(way.x, 0.0)));
         float before = smoothstep(-2.6, -1.0, way.x) * smoothstep(0.4, -0.9, way.x) * exp(-way.y * way.y * 0.5);
-        height += tail * radius * shows(radius * 2.0) * (0.5 * behind - 0.3 * before) * (1.0 - stone);
+        height += tail * radius * clear * (0.5 * behind - 0.3 * before) * (1.0 - stone);
       }
-      // Loose ground leaves a dark gap around whatever stands in it.
-      height -= radius * 0.12 * smoothstep(1.5, 1.05, ring) * step(1.0, ring);
+      gap = max(gap, clear * smoothstep(1.55, 0.95, ring));
     }
-  return vec2(height, stone);
-}
-
-/**
- * How steeply the land rises along x and z, and how far a place lies below the land around it, both
- * in meters. Without a map of the land, 0.
- */
-vec3 landAt(vec2 at) {
-  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
-  float here = layAt(at, 0.0);
-  vec2 e = vec2(4.0, 0.0);
-  vec2 rises = vec2(layAt(at + e.xy, 0.0) - layAt(at - e.xy, 0.0), layAt(at + e.yx, 0.0) - layAt(at - e.yx, 0.0)) / (2.0 * e.x);
-  float around = 0.0;
-  for (int i = 0; i < 6; i++) around += layAt(at + 22.0 * vec2(sin(float(i) * 1.0472), cos(float(i) * 1.0472)), 0.0) / 6.0;
-  return vec3(rises, around - here);
+  height -= 0.004 * gap * (1.0 - stone);
+  return vec2(height, stone > 0.0 ? stone : -0.8 * gap);
 }
 
 /** Small craters, where no air stops small stones. */
@@ -167,11 +208,15 @@ ${SOLE}
  */
 vec2 churned(vec2 at, float much) {
   float keep = shows(0.3);
+  vec4 lumps = cut(at, 1.9);
+  // Toward the side of a way, prints lie in groups with open ground between them, down to single
+  // ones. So nothing there ends in a line, also where a print is too small for this map.
+  float groups = (lumps.g - 0.5) * 0.8 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
+  much = clamp(much + groups * 3.0 * much * (1.0 - much), 0.0, 1.0);
   vec2 all = vec2(-0.5 * much, much);
   if (keep <= 0.0) return all;
   // Dry sand runs back in from all sides, and what sticks together keeps its edges.
   float soft = max(mix(0.045, 0.024, uSnowFeel.z), 0.8 * uTexel);
-  vec4 lumps = cut(at, 1.9);
   vec2 sum = vec2(0.0);
   for (int layer = 0; layer < 4; layer++) {
     float cell = 0.24 + 0.03 * float(layer);
@@ -233,11 +278,29 @@ void main() {
   vec4 fine = cut(vAt, 0.83);
   float moved = smoothstep(0.7, 2.2, reach) * loose * (1.0 - wet) * (1.0 - crusted);
 
-  // Ripples, and the long low waves that the same wind draws where sand or snow lies deeper.
+  // The hollows of the land, without their finest parts and the same ones for every map, or the
+  // coarsest map would cut what gathers in them into steps. The slice through the noise is slanted,
+  // so it never repeats.
+  vec3 land = landAt(vAt);
+  float sag = clamp(land.z, -0.2, 0.2);
+  vec2 along = withWind(vAt);
+  float deep = 0.5 - textureLod(uNoise, vec3(along / vec2(71.0, 43.0), 0.45 + (along.x + 0.6 * along.y) / 290.0), 0.8).r;
+  float region = 0.5 - textureLod(uNoise, vec3(vAt / 330.0, 0.8), 0.0).g;
+
+  // Loose sand lies in pockets, most of them in hollows. Between them the wind has swept the ground
+  // hard and flat, and close to a stone it leaves only what is too heavy.
+  float heap = textureLod(uNoise, vec3(along / vec2(19.0, 12.0), 0.21 + (along.x - 0.4 * along.y) / 211.0), 1.6).b - 0.5;
+  // Fresh snow is loose everywhere.
+  float scarce = mix(mix(0.16, -0.2, smoothstep(0.5, 1.0, loose) * smoothstep(0.25, 3.5, reach)), -0.5, powder);
+  float pocket = smoothstep(scarce, scarce + 0.24, heap + 0.6 * deep) * (1.0 - smoothstep(0.08, 0.5, shape.coarse)) * (1.0 - 0.6 * laid);
+
+  // Ripples, and the long low waves that the same wind draws where sand or snow lies deeper. Around
+  // whatever stands in their way, they bend. In sand they are nearly as low as on Earth.
   float height = 0.0;
-  height += ripples(vAt, uWindFeel.y) * uWindFeel.y * mix(0.13, 0.2, moved) * (1.0 - wet) * (1.0 - 0.9 * crusted) * smoothstep(0.25, 0.8, reach);
-  height += ripples(vAt, 2.6) * 0.14 * moved;
-  height += (middle.r - 0.5) * 0.05 * moved * shows(0.4);
+  float ahead = 1.5 * shape.lift + min(1.2 * uWindFeel.y, 0.3) * shape.coarse;
+  height += ripples(vAt, uWindFeel.y, ahead) * uWindFeel.y * mix(mix(0.065, 0.1, moved), 0.13, powder) * pocket * (1.0 - wet) * (1.0 - 0.9 * crusted) * smoothstep(0.25, 0.8, reach);
+  height += ripples(vAt, 2.6, ahead) * 0.09 * moved * pocket;
+  height += (middle.r - 0.5) * mix(0.012, 0.04, pocket) * moved * shows(0.4);
 
   // Clods and crumbs, where damp or frost holds grains together. Flour only lies in soft lumps.
   float clods = bare * mix(0.35 * loose, 1.0, clamp(wet + 0.6 * frozen, 0.0, 1.0)) * (1.0 - 0.75 * moved);
@@ -250,22 +313,33 @@ void main() {
   height += powder * ((wide.r - 0.5) * 0.09 + (middle.g - 0.5) * 0.022);
   height += snow * crusted * (carved(vAt) + (fine.g - 0.5) * 0.006 * shows(0.1));
 
-  float show = bare + 0.16 * snow * crusted;
+  // Small stones come from somewhere, and something holds them: they lie around the rock that they
+  // broke off from, where the wind digs, and where water has run. Between them the ground is clean.
+  // None is wider than a hand. A larger one would look like a lid here, because this map only
+  // bends the light. Such stones are bodies, see near-stones.ts.
   float round_ = smoothstep(0.15, 0.4, wet) * smoothstep(0.1, 0.3, frozen + wet);
   float tail = moved + 0.8 * crusted * snow + 0.35 * powder;
-  float many = mix(0.35, 0.62, max(wet, frozen)) * mix(1.0, 0.55, still) * mix(1.0, 0.4, moved);
-  many = mix(many, 0.9, 0.8 * shape.coarse);
-  // Only what is no wider than a hand. A larger stone would look like a lid here, because this map
-  // only bends the light. Such stones are bodies, see near-stones.ts.
-  vec2 rock = stones(vAt, 0.24, many * 0.8 * show, round_, tail);
-  vec2 more = stones(vAt + 7.3, 0.3, many * 0.4 * show, round_, tail);
-  // Stones lie in fields, with open ground between.
-  float field = smoothstep(0.3, 0.75, wide.g);
-  field = max(field, shape.coarse);
-  float clear = (1.0 - worn) * (1.0 - laid);
-  height += (rock.x * field + more.x * mix(0.3, 1.0, field)) * clear;
-  float stone = clamp(rock.y * field + more.y * mix(0.3, 1.0, field), 0.0, 1.0) * clear;
-  stone *= smoothstep(-0.01, 0.012, height);
+  float ran = max(smoothstep(0.02, 0.3, wet), 0.7 * smoothstep(0.05, 0.3, frozen)) * (1.0 - moved);
+  float bed = 0.0;
+  if (ran > 0.0) bed = ran * smoothstep(0.015, 0.04, length(land.xy)) * runnels(vAt, land.xy + 1e-5);
+  float gathers = max(shape.coarse, 0.8 * bed) * (bare + 0.3 * snow * crusted) * mix(1.0, 0.75, still) * mix(1.0, 0.7, moved);
+  gathers *= (1.0 - worn) * (1.0 - laid);
+  vec2 rock = stones(vAt, 0.24, 0.85 * gathers, round_, tail);
+  vec2 more = stones(vAt + 7.3, 0.13, 0.9 * gathers, round_, tail);
+  height += rock.x + more.x;
+  float stone = max(rock.y, more.y) > 0.0 ? max(rock.y, more.y) : min(rock.y, more.y);
+
+  // The same place seen from a hill: rock, blocks, and ridges of sand. Feet and drifts cover them.
+  Middle wider = middleOf(vAt, uTexel, sag, shape.coarse, yardAt(vAt));
+  float free = (1.0 - worn) * (1.0 - laid);
+  if (wider.rock > 0.0) {
+    // Rock is not smooth. Its thinnest layers end in low steps, and sand has pitted them.
+    float t = 5.0 * (0.7 * middle.r + 0.3 * wide.a);
+    float etched = 0.06 * smoothstep(0.4, 0.75, wide.b) * ((floor(t) + smoothstep(0.75, 1.0, fract(t))) / 5.0 - 0.5) * shows(0.25) + (fine.g - 0.5) * 0.012 * shows(0.1);
+    height = mix(height, 0.25 * height + etched, wider.rock * free * (1.0 - powder));
+  }
+  height += wider.height * free;
+  if (abs(wider.stone) > abs(stone)) stone = wider.stone * free;
 
   // Many feet wipe out whatever lay there and leave their own. The lane that they dig belongs to
   // its shape. In the middle, where most go, even the edges of prints are ground down.
@@ -277,33 +351,85 @@ void main() {
     worn = mix(tread.y * mix(0.75, 1.0, clamp(-1.4 * tread.x, 0.0, 1.0)), 0.95, 0.6 * ground);
   }
 
-  // Water stands where the ground is low. A trace of snow lies there too, out of the wind.
+  // Water stands where the ground is low, and a trace of snow lies there too, out of the wind. Both
+  // gather in the same few hollows, with wide bare stretches between.
   float lying = 0.0;
   if (wet > 0.0) {
-    // Water runs together. So it stands in few hollows, most of them in the lower parts of the land,
-    // and along the ways. The hollows are read without their finest parts, the same ones for every
-    // map, or the coarsest map would cut their outlines into steps. Closer by, the ripples and lumps
-    // of the ground make them ragged. The slice through the noise is slanted, so it never repeats.
-    vec3 land = landAt(vAt);
-    vec2 way = withWind(vAt);
-    float deep = 0.5 - textureLod(uNoise, vec3(way / vec2(71.0, 43.0), 0.45 + (way.x + 0.6 * way.y) / 290.0), 0.8).r;
+    // Close by, the ripples and lumps of the ground make its outline ragged.
     float dent = 0.5 - textureLod(uNoise, vec3(vAt, dot(vAt, vec2(0.618, 0.414))) / 13.0, 2.5).r;
-    float region = 0.5 - textureLod(uNoise, vec3(vAt / 330.0, 0.8), 0.0).g;
-    float full = 2.1 * deep + 0.45 * dent + 1.6 * region + 1.5 * clamp(land.z, -0.2, 0.2) + 0.92 * wet - 0.72;
+    float full = 2.1 * deep + 0.45 * dent + 1.6 * region + 1.5 * sag + 0.92 * wet - 0.72;
     full += 0.4 * worn - 2.0 * shape.lift - 6.0 * height + (0.5 - middle.r) * 0.25 * shows(0.8);
     float there = smoothstep(0.02, 0.3, wet);
     lying = smoothstep(0.1, 1.5, full) * there;
     // The bank begins outside of the water. On a slope nothing stands, see skinOf.
     height -= 0.06 * there * (1.0 - smoothstep(0.035, 0.08, length(land.xy))) * smoothstep(0.0, 1.1, full);
-  } else if (snow < 0.98) {
-    // Wind sweeps open ground bare and leaves snow in long tongues, most of it in the same few hollows.
-    vec2 way = withWind(vAt + (middle.rg - 0.5) * 1.6);
-    float tongue = texture(uNoise, vec3(way / vec2(27.0, 5.5), 0.13)).r * 0.65 + texture(uNoise, vec3(way / vec2(9.0, 1.7), 0.57)).g * 0.35;
-    float hollow = texture(uNoise, vec3(withWind(vAt) / vec2(71.0, 43.0), 0.45)).r;
-    float gathered = (0.5 - hollow) * 2.6 + (tongue - 0.5) * 1.7 - height * 7.0 + snow * 0.75 + 0.7 * laid;
-    lying = smoothstep(0.42, 0.8, gathered + (fine.g - 0.5) * 0.35) * smoothstep(0.0, 0.1, snow) * (1.0 - worn);
+  } else if (snow > 0.0 && snow < 0.98) {
+    // The wind has dug long hollows and leaves snow in them, up to one level. So its edge follows
+    // the relief: first it fills the troughs between the ripples, and farther in it covers them.
+    // A trace of snow covers the floor of a crater, but does not fill it.
+    // Its tongues are read without what is finer than a step, or they would crumple the ground.
+    float tongue = (textureLod(uNoise, vec3(along / vec2(27.0, 5.5), 0.13), 2.5).r - 0.5) * 0.9
+      + (textureLod(uNoise, vec3(along / vec2(9.0, 1.7), 0.57), 3.5).g - 0.5) * 0.35 * shows(0.8);
+    float there = smoothstep(0.0, 0.1, snow);
+    float dug = 0.09 * tongue - 0.16 * deep;
+    float fill = mix(-0.055, 0.12, snow) - 0.06 * (1.0 - there) + 0.09 * region + 0.4 * sag - dug - 0.85 * clamp(height, -0.1, 0.4)
+      + 0.03 * laid + 0.5 * max(-shape.lift, 0.0) - 0.15 * max(worn, shape.damp);
+    // Where this map is too coarse for ripples, the edge shows the share between them.
+    float between = 0.12 * uWindFeel.y * (1.0 - shows(uWindFeel.y)) + 0.03 * uTexel;
+    lying = smoothstep(-0.002 - between, 0.014 + between, fill + (fine.g - 0.5) * 0.006 * shows(0.2));
+    // Toward its rim it grows thin, so the crests look through before it ends.
+    float own = ripples(vAt + 3.0, 1.7 * uWindFeel.y, ahead) * 0.05 * uWindFeel.y + (middle.g - 0.5) * 0.012;
+    height += 1.1 * dug * there + lying * (0.016 + max(fill, 0.0) + own);
   }
   outColor = vec4(height, worn, lying, stone);
+}
+`;
+
+/** What the color of the same ground needs. It is drawn once with each map and then only read. */
+export const SHADES_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform highp sampler3D uNoise;
+${SETTLED_MAP}
+uniform float uTexel; // meters
+${FEEL}
+${LAY}
+${LAND}
+${MIDDLE}
+${MIDDLE_SHADES}
+in vec2 vAt;
+layout(location = 0) out vec4 outColor;
+void main() {
+  Settled shape = settledAt(vAt);
+  float buried = smoothstep(0.02, 0.16, shape.lift) * (1.0 - shape.packed);
+  outColor = shadesAt(vAt, uTexel, clamp(landAt(vAt).z, -0.2, 0.2), shape, buried);
+}
+`;
+
+/** The foot of each stone that is a body, where it lets no light in. */
+export const CONTACT_VERTEX = /* glsl */ `
+precision highp float;
+uniform vec3 uTile;
+in vec2 corner;
+in vec3 stone; // x, z, and its size
+out vec2 vOn;
+flat out vec3 vStone;
+void main() {
+  vOn = corner;
+  vStone = stone;
+  gl_Position = vec4((stone.xy + corner * stone.z - uTile.xy) / uTile.z, 0.0, 1.0);
+}
+`;
+export const CONTACT_FRAGMENT = /* glsl */ `
+precision highp float;
+${SETTLED_MAP}
+in vec2 vOn; // in sizes of the stone, which is about half as wide as this rectangle
+flat in vec3 vStone;
+layout(location = 0) out vec4 outColor;
+void main() {
+  // A small stone in the lee of a large one can lie below its drift, and then no foot shows.
+  float shows = smoothstep(0.55, 0.25, settledLift(vStone.xy) / vStone.z);
+  // The darkest value counts, so two stones side by side share one shade.
+  outColor = vec4(0.0, 0.0, 0.0, -shows * smoothstep(0.85, 0.42, length(vOn)));
 }
 `;
 
@@ -408,13 +534,17 @@ void main() {
 /** How the ground reads the map, and how each kind of ground answers light. */
 export const ON_FLOOR = /* glsl */ `
 ${FEEL}
+${RUNNELS}
 uniform highp sampler2DArray uFloor;
 uniform vec3 uFloorTiles[3]; // middle in x and z, half its width; or 0 where nothing is drawn
 
-/** Reads the finest map that covers a place, and mixes in the next one toward its border. */
-vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
+/**
+ * Reads the finest map that covers a place, and mixes in the next one toward its border. The maps for
+ * the color lie behind the first three. The last number is the share that no map covers.
+ */
+vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
   vec4 sum = vec4(0.0);
-  float open = 1.0;
+  open = 1.0;
   for (int i = 0; i < 3; i++) {
     float half_ = uFloorTiles[i].z;
     if (half_ <= 0.0) continue;
@@ -422,11 +552,16 @@ vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
     float inside = 1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y)));
     if (inside <= 0.0) continue;
     float scale = 0.5 / half_;
-    sum += textureGrad(uFloor, vec3(q * 0.5 + 0.5, float(i)), dx * scale, dy * scale) * inside * open;
+    sum += textureGrad(uFloor, vec3(q * 0.5 + 0.5, float(i) + first), dx * scale, dy * scale) * inside * open;
     open *= 1.0 - inside;
     if (open < 0.02) break;
   }
   return sum;
+}
+/** Height in meters, how much people have pressed it, what lies on it, and stones. */
+vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
+  float open;
+  return mapAt(at, dx, dy, 0.0, open);
 }
 float floorTexel(vec2 at) {
   for (int i = 0; i < 3; i++) {

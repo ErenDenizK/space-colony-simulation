@@ -3,11 +3,17 @@
  *
  *   npm run measure                  whole pictures, and what each part of them takes
  *   npm run measure -- <commit>      this version, and an older one next to it
+ *   npm run measure -- --pages       the land read from pages, and next to it as each pixel works it out
+ *   npm run measure -- --change      how long the page stands still when another planet comes
  *   npm run measure -- --passes      how long each step takes when the card finishes it alone
+ *   npm run measure -- --ground      how much faster a picture is without each part of the ground
+ *   npm run measure -- --objects     the same for the parts of everything that people have built
  *   npm run measure -- --reads       how often each step reads textures, the same on every machine
  *
  * `--only house` leaves the views with this in their names, and `--high` takes the best quality
- * instead of the one that the page starts with on a laptop.
+ * instead of the one that the page starts with on a laptop. `--scale 0.5` draws pictures of half the
+ * width that add up to whole ones, as the page does where a card needs it. Without it, all are whole.
+ * `--samples 1` takes one sample for each pixel of the scene instead of several.
  *
  * The views are in `tools/measure.json`, in the form that `tools/shoot.ts` reads. Every view is
  * drawn at the size of a laptop while the sea, the people, and the rotors move. The first run
@@ -21,6 +27,7 @@ import { chromium, type Browser } from 'playwright';
 import type { Camera, Object3D, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { createServer } from 'vite';
 import { groupedBy } from './cost/shares.ts';
+import { timeChange } from './measure/change.ts';
 import { timePictures, type Measured, type Timed } from './measure/pictures.ts';
 import { readsOf, teachToCount } from './measure/reads.ts';
 
@@ -36,20 +43,35 @@ const SIZE = { width: 1440, height: 900, sharpness: 2 };
 const here = resolve(import.meta.dirname, '..');
 const words = process.argv.slice(2);
 const only = words.includes('--only') ? words.splice(words.indexOf('--only'), 2)[1]! : '';
+const numberAfter = (word: string): number | undefined =>
+  words.includes(word) ? Number(words.splice(words.indexOf(word), 2)[1]) : undefined;
+const [scale, samples] = [numberAfter('--scale'), numberAfter('--samples')];
 const older = words.find((word) => !word.startsWith('--'));
 const jobs = (JSON.parse(readFileSync(`${here}/tools/measure.json`, 'utf8')) as Job[])
   .map(({ load, shots }) => ({
-    load: { ...load, quality: words.includes('--high') ? 'high' : 'medium' },
+    load: {
+      ...load,
+      quality: words.includes('--high') ? 'high' : 'medium',
+      ...(scale && { scale }),
+      ...(samples && { samples }),
+    },
     shots: shots.filter(({ name }) => name.includes(only)),
   }))
   .filter(({ shots }) => shots.length > 0);
+const wantsPages = words.includes('--pages');
+const wantsChange = words.includes('--change');
 const wantsPasses = words.includes('--passes');
 const wantsReads = words.includes('--reads');
+const wantsParts = (['ground', 'objects'] as const).find((what) => words.includes(`--${what}`));
 
 const browser = await openBrowser();
 try {
-  const now = await measure(here);
-  const then = older === undefined ? null : await measureOlder(older);
+  const now = await measure(here, { land: wantsPages ? 'pages' : 'pixels' });
+  const then = wantsPages
+    ? await measure(here, { land: 'pixels' })
+    : older === undefined
+      ? null
+      : await measureOlder(older);
   if (then) compare(now, then);
   console.log('\nA picture has 16.7 ms on a screen with 60 pictures a second.');
 } finally {
@@ -81,7 +103,10 @@ async function measureOlder(commit: string): Promise<Map<string, Measured>> {
   }
 }
 
-async function measure(folder: string): Promise<Map<string, Measured>> {
+async function measure(
+  folder: string,
+  more: Record<string, unknown> = {},
+): Promise<Map<string, Measured>> {
   // Each version makes its own objects and serves its own page.
   const { makeObjects } = (await import(`${folder}/tools/objects/make.ts`)) as {
     makeObjects(): Promise<unknown>;
@@ -98,7 +123,8 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
   const address = server.httpServer!.address();
   if (address === null || typeof address === 'string') throw new Error('No port.');
   const found = new Map<string, Measured>();
-  for (const job of jobs) {
+  if (wantsChange) await followChanges(address.port, folder === here ? '' : ` in ${older}`);
+  for (const job of wantsChange ? [] : jobs) {
     const page = await browser.newPage({
       viewport: { width: SIZE.width, height: SIZE.height },
       deviceScaleFactor: SIZE.sharpness,
@@ -110,6 +136,7 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
     await page.waitForFunction(() => 'lab' in window);
     await page.evaluate((load) => (window as never as Lab).lab.load(load), {
       ...job.load,
+      ...more,
       width: SIZE.width,
       height: SIZE.height,
     });
@@ -120,6 +147,15 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
           const cells = [flat, solid, shadow].map((mean) => mean.toFixed(1).padStart(7));
           console.log(`  ${pass.padEnd(12)}${cells.join('')}   up to ${most.toFixed(0)}`);
         }
+        continue;
+      }
+      if (wantsParts) {
+        console.log(`${name}: milliseconds of a picture, and what it gains without a part`);
+        const what = { what: wantsParts, shot, pictures: PICTURES };
+        const timed = await page.evaluate(partTimes, what);
+        const whole = timed[0]?.[1] ?? 0;
+        for (const [part, ms] of timed)
+          console.log(`  ${part.padEnd(34)}${inMilliseconds(ms)}${inMilliseconds(whole - ms)}`);
         continue;
       }
       if (wantsPasses) {
@@ -133,7 +169,9 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
       } catch (error) {
         found.set(name, { timed: [], shares: [], error: String(error).slice(0, 200) });
       }
-      report(`${name}${folder === here ? '' : ` in ${older}`}`, found.get(name)!);
+      const which =
+        folder !== here ? ` in ${older}` : wantsPages ? ` with ${String(more.land)}` : '';
+      report(`${name}${which}`, found.get(name)!);
     }
     if (job === jobs[0] && folder === here)
       console.log(`Graphics card: ${await page.evaluate(cardName)}`);
@@ -142,6 +180,30 @@ async function measure(folder: string): Promise<Map<string, Measured>> {
   await server.close();
   process.chdir(before);
   return found;
+}
+
+/** Shows all planets one after the other in one page, and then once more. */
+async function followChanges(port: number, where: string): Promise<void> {
+  const page = await browser.newPage({
+    viewport: { width: SIZE.width, height: SIZE.height },
+    deviceScaleFactor: SIZE.sharpness,
+  });
+  page.setDefaultTimeout(300_000);
+  await page.goto(`http://127.0.0.1:${port}/lab.html`);
+  await page.waitForFunction(() => 'lab' in window);
+  for (const round of ['first time', 'once more']) {
+    console.log(`\nAnother planet${where}, ${round}`);
+    console.log('  view                        world     first   slowest     usual  programs');
+    for (const { load, shots } of jobs) {
+      const { name, ...shot } = shots[0]!;
+      const size = { width: SIZE.width, height: SIZE.height };
+      const change = await page.evaluate(timeChange, [{ ...load, ...size }, shot] as const);
+      const { world, first, slowest, usual, programs } = change;
+      const cells = [world, first, slowest, usual].map(inMilliseconds);
+      console.log(`  ${name.padEnd(24)}${cells.join('')}${String(programs).padStart(10)}`);
+    }
+  }
+  await page.close();
 }
 
 interface Lab {
@@ -158,6 +220,18 @@ function cardName(): string {
   const gl = document.querySelector('canvas')!.getContext('webgl2')!;
   const more = gl.getExtension('WEBGL_debug_renderer_info');
   return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
+/** Runs in the page, which has its own copy of the code. */
+async function partTimes(wanted: {
+  what: 'ground' | 'objects';
+  shot: Record<string, unknown>;
+  pictures: number;
+}): Promise<[string, number][]> {
+  const { timeParts } = (await import(
+    `${location.origin}/tools/measure/parts.ts`
+  )) as typeof import('./measure/parts.ts');
+  return timeParts(wanted.what, wanted.shot, wanted.pictures);
 }
 
 /**
@@ -255,7 +329,9 @@ function report(name: string, { timed, shares, error }: Measured): void {
 
 /** Puts two versions side by side. */
 function compare(now: Map<string, Measured>, then: Map<string, Measured>): void {
-  console.log(`\nThe whole picture${''.padEnd(13)}now${''.padStart(6)}${older}  slower by`);
+  console.log(
+    `\nThe whole picture${''.padEnd(13)}now${''.padStart(6)}${older ?? 'pixels'}  slower by`,
+  );
   for (const [name, { timed }] of now) {
     const [a, b] = [timed[0], then.get(name)?.timed[0]] as (Timed | undefined)[];
     if (!a || !b) continue;

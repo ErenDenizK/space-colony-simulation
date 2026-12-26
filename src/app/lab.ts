@@ -8,16 +8,19 @@ import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
+import type { CameraTarget } from '../view/camera/camera.ts';
 import type { ErrandKind } from '../view/errands.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
+import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
+import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -29,6 +32,15 @@ interface LabRequest {
   years?: number;
   crew?: number;
   quality?: Quality['name'];
+  /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
+  land?: 'pages' | 'pixels';
+  /**
+   * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
+   * picture is whole and complete by itself.
+   */
+  scale?: number;
+  /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
+  samples?: number;
   /** The moment that decides which window the pictures are about. */
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
@@ -84,6 +96,20 @@ export interface LabShot {
   };
   /** Shows the field and the rays that no eye can see, in the same scene. */
   unseen?: boolean;
+  /**
+   * The free camera: meters east and south of the town, height of the picture there in meters,
+   * compass direction, and how much steeper than usual it looks, both in degrees.
+   */
+  free?: { x?: number; z?: number; size: number; heading?: number; lean?: number };
+  /** A visitor takes hold of the eye where the film has it, some seconds ago. */
+  taken?: number;
+  /** Where a free eye goes before the picture, as with the key that brings it home to the town. */
+  goes?: CameraTarget;
+  /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
+  sight?: EyeKind;
+  opened?: number;
+  /** A free eye drawn by lot. See `tools/lots.ts`. */
+  look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
   space?: {
     /** Distance from the settlement, in radii of the planet. */
@@ -138,9 +164,23 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
+/** Height of an eye above the ground of the town, over the round of the planet, in meters. */
+function eyeAbove(eye: EyePose | null): number {
+  const radius = view!.radius;
+  return eye
+    ? eye.position
+        .clone()
+        .add(new Vector3(0, radius, 0))
+        .length() - radius
+    : 0;
+}
+
 export const lab = {
   load(request: LabRequest): Record<string, unknown> {
-    const quality = QUALITIES[request.quality ?? 'high'];
+    const known = QUALITIES[request.quality ?? 'high'];
+    const { samples = known.samples } = request;
+    // For three.js, a single one is an image that is never mixed, which it calls 0.
+    const quality: Quality = { ...known, samples: samples === 1 ? 0 : samples };
     const base = request.custom ?? planetByName(request.planet);
     planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
@@ -158,6 +198,9 @@ export const lab = {
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
+    view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
+    // A picture that is compared with another one waits for all of its pages.
+    view.stage.keepLand(request.land === 'pages', true);
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
@@ -177,11 +220,18 @@ export const lab = {
       this.shoot(shot);
     } while (meshesOnTheWay() > 0);
   },
+  /** Draws a picture as soon as all of its meshes are there, and gives null while some are not. */
+  async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
+    await allArrived();
+    const info = this.shoot(shot);
+    return meshesOnTheWay() > 0 ? null : info;
+  },
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = clockOf(shot, planet);
     const t0 = performance.now();
+    if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
     const host = shot.near && view.placeOf(shot.near);
@@ -200,6 +250,7 @@ export const lab = {
     );
     moment = { day: (shot.year ?? 20) * 365, clock };
     view.setMoment(moment.day, clock);
+    view.camera.leave();
     view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     if (shot.wait) {
@@ -208,8 +259,25 @@ export const lab = {
       for (let passed = 0; passed < shot.wait; passed += 0.1) view.advance(0.1);
       view.position = place;
     }
+    if (shot.free) {
+      const { x = 0, z = 0, size: high, heading = 0, lean } = shot.free;
+      view.placeFree(x, z, high, heading, lean);
+    }
+    if (shot.taken !== undefined) {
+      view.pose(size.width / size.height);
+      view.camera.take();
+      for (let passed = 0; passed < shot.taken; passed += 0.1) view.camera.advance(0.1);
+    }
+    if (shot.goes) {
+      view.pose(size.width / size.height);
+      view.camera.goTo(shot.goes);
+      for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
+    }
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
+    view.setEye(null, true);
+    view.setEye(shot.sight ?? null, shot.opened === undefined);
+    view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const aspect = size.width / size.height;
@@ -258,6 +326,16 @@ export const lab = {
         height: 0,
       };
     }
+    let found: Found | null = null;
+    if (shot.look && view.site) {
+      found = find(view.site, shot.look);
+      const { x, z, size: high } = found;
+      const { heading, lean } = shot.look;
+      // The free camera takes over as soon as this branch has it.
+      const hand = view as { placeFree?: (...eye: number[]) => void };
+      if (hand.placeFree) hand.placeFree(x, z, high, heading, lean);
+      else pose = plainEye(view.site, found, shot.look, view.radius);
+    }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
@@ -270,10 +348,14 @@ export const lab = {
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
+      ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
+      ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
+      star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
       textures,
+      ...(view.stage.pageCount && { pages: view.stage.pageCount }),
     };
   },
   /**
@@ -290,6 +372,24 @@ export const lab = {
     }
     view.advance(seconds);
     view.render(size.width / size.height, pose);
+  },
+  /** Draws the last picture again while nothing changes, until it does not get finer any more. */
+  rest(): void {
+    while (view?.stage.isUnfinished) this.restOnce();
+  },
+  /** Draws the last picture once more while nothing changes. */
+  restOnce(): void {
+    if (!view) throw new Error('Load a planet first.');
+    view.render(size.width / size.height, pose, true);
+  },
+  /** Moves a free eye by some meters, and turns it to its left, before the next picture. */
+  moveEye(x: number, y: number, z: number, turnDegrees = 0): void {
+    if (!pose) return;
+    const { position, target } = pose;
+    const turn = (turnDegrees * Math.PI) / 180;
+    target.sub(position).applyAxisAngle(new Vector3(0, 1, 0), turn);
+    position.add(new Vector3(x, y, z));
+    target.add(position);
   },
   /** Lets the next picture draw everything anew that is drawn once and kept. */
   forget(): void {

@@ -14,7 +14,8 @@
 import { cellAt, neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
-import { findSpot, type Spot } from './deck-layout.ts';
+import { findSpot, findSpotBeside, remembering, type Size, type Spot } from './deck-layout.ts';
+import { findTower } from './deck-tower.ts';
 import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
 import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
@@ -41,7 +42,7 @@ const CAST_DAYS = 40;
 const ANCHOR_SIDE = 2;
 /**
  * Direction in which the visitor looks, against that of the first neighbor. The outer rafts lie in
- * that direction one behind the other, and the view leaves them a little to the open side.
+ * that direction one behind the other, with the open sea on one side and the town on the other.
  */
 const VIEW_TURN = SPAR.front + (ANCHOR_SIDE * Math.PI) / 3;
 
@@ -67,10 +68,20 @@ const CROWDED: readonly Place[] = [
   { right: 0, ahead: -20, turn: Math.PI },
 ];
 
+/**
+ * The home of whoever keeps the watch, on the outermost raft beside the gangway. Its window looks at
+ * the sea anchor, so whoever stands there sees a light in the evening.
+ */
+const KEEPER = { right: 13.5, ahead: 4.5, slot: 0 };
+/** On the raft behind it, a home looks back along the rim. This is one of `PLACES`. */
+const NEXT_HOME = 2;
+/** The bench on the outermost raft, from which people see the evening over the open sea, in meters. */
+const BENCH = { right: 23.4, ahead: 0.4, turn: 0.62, wide: 2.6, long: 1.7 };
+
 /** How far the evening glow stands beside the middle of that view, over the open sea, in radians. */
 const GLOW_ASIDE = 0.2;
 /** From where the wind comes, against that view: over the open sea, almost straight at the rim. */
-const WIND_TURN = 1.4;
+const WIND_TURN = 1.56;
 
 /**
  * Direction of the first neighbor of the first raft, as an angle around y. A town at sea can turn as
@@ -97,12 +108,40 @@ export interface RaftLife {
 /** The ground that each structure covers on its raft, by the number of the raft, and until when. */
 export type Stands = ReadonlyMap<number, readonly { spot: Spot; until: number }[]>;
 
+/** Ground on a raft that waits for a home. Until one comes, only what finds no other place goes there. */
+interface Kept {
+  slot: number;
+  /** The exact spot for a home of a size, or null if it looks for one around the place of the slot. */
+  spot: ((size: { width: number; depth: number }) => Spot) | null;
+}
+
 /** Everything that the picture keeps in mind about a floating town besides what stands there. */
 export interface Fleet {
   front: number;
   /** The cell of the outermost raft to windward, at which the sea anchor lies. */
   corner: Steps;
   rafts: readonly RaftLife[];
+  benches: readonly Bench[];
+  /** The buoys over rafts that went down. */
+  marks: readonly Mark[];
+}
+
+/** A buoy where a raft was, as long as nothing else lies there. */
+export interface Mark extends RaftLife {
+  /** The raft from which somebody tends its light. */
+  tended: number;
+  /** The day on which nothing but open water is left there. */
+  since: number;
+}
+
+/** A bench on a deck, and the days on which it is there. */
+export interface Bench {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  from: number;
+  until: number;
 }
 
 /** Somewhere to stand, what one looks at from there, and the middle of the deck. As in `aloft.ts`. */
@@ -114,6 +153,82 @@ export interface Overlook {
 
 /** A tower would cut the view of the visitor in two, so it stands at the side. */
 const isTall = ({ kind }: Structure): boolean => kind === 'wind-turbine';
+
+/** The longest home, for which the ground beside the watch is kept. */
+const HOME: Size = { width: 16.8, depth: 7.7 };
+/** The largest hall and a greenhouse, which may still come to a raft with free places, in meters. */
+const HALL: Size = { width: 27.4, depth: 13.6 };
+const BEDS: Size = { width: 32.8, depth: 17.8 };
+/** Where a raft holds more halls than it has room for, the last ones are so small. */
+const SMALL_HALL: Size = { width: 0.72 * HALL.width, depth: 0.72 * HALL.depth };
+/** Between two halls, a greenhouse has to be this much smaller. */
+const FEW_BEDS: Size = { width: 0.85 * BEDS.width, depth: 0.85 * BEDS.depth };
+/**
+ * By the number of free places, what a new building leaves room for, best first. Each entry names
+ * things that come alone or in pairs, and has to suit all of them.
+ */
+const LEAVING: readonly (readonly (readonly (readonly Size[])[])[])[] = [
+  [[]],
+  [[[HALL]], [[SMALL_HALL]], []],
+  [[[BEDS]], [[FEW_BEDS]], [[HALL]], [[SMALL_HALL]], []],
+  [[[BEDS], [FEW_BEDS, HALL]], [[BEDS]], [[HALL]], []],
+];
+/** Where a raft is full, people build smaller. */
+const SHRINKS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.64, 0.6, 0.55, 0.5];
+
+/**
+ * A place for a building on its deck, and the scale at which it fits there. The rules count places
+ * and know no lengths, so a raft may get more than it holds.
+ */
+const roomFor = remembering(function (
+  { width, depth }: Size,
+  wish: Pick<Spot, 'right' | 'ahead' | 'turn'>,
+  others: readonly Spot[],
+  left: number,
+): readonly [Spot, number] {
+  // Room for what comes later is a wish. Room for the building itself is not.
+  for (const kept of LEAVING[left]!)
+    for (const shrunk of kept.length > 0 ? [1] : SHRINKS) {
+      const size = { width: width * shrunk, depth: depth * shrunk };
+      const spot = findSpotBeside(size, wish, others, kept);
+      if (spot) return [spot, shrunk];
+    }
+  const least = SHRINKS.at(-1)!;
+  return [findSpot({ width: width * least, depth: depth * least }, wish, others), least];
+});
+
+/** A place for a turbine. The answers are kept too. */
+const towerFor = remembering(findTower);
+
+/** The ground that waits for a home on a raft, or null. */
+function keptOn(cell: number, corner: Steps): Kept | null {
+  if (cell === cellAt(corner[0] + 1, corner[1])) return { slot: NEXT_HOME, spot: null };
+  if (cell !== cellAt(...corner)) return null;
+  const { right, ahead, slot } = KEEPER;
+  const angle = (ANCHOR_SIDE * Math.PI) / 3;
+  const [s, c] = [Math.sin(angle), Math.cos(angle)];
+  const out = RAFT_HALF + SPAR.out;
+  const [anchorRight, anchorAhead] = [out * s + SPAR.aside * c, out * c - SPAR.aside * s];
+  const turn = Math.atan2(anchorRight - right, anchorAhead - ahead);
+  return {
+    slot,
+    spot: ({ width, depth }) => ({ right, ahead, turn, wide: width, long: depth, tilt: turn }),
+  };
+}
+
+/** The ground between the home beside the watch and the edge, over which one sees its window. */
+function laneBefore({ spot }: Kept): Spot {
+  const home = spot!(HOME);
+  const long = 12;
+  const away = HOME.depth / 2 + long / 2;
+  return {
+    ...home,
+    right: home.right + away * Math.sin(home.turn),
+    ahead: home.ahead + away * Math.cos(home.turn),
+    wide: 10,
+    long,
+  };
+}
 
 /** Meters to the side and ahead, turned with the town. */
 function turned(front: number, right: number, ahead: number): { x: number; z: number } {
@@ -136,6 +251,8 @@ export function planAtSea(
     structure: Structure,
     at: { x: number; z: number; heading: number },
     y: number,
+    /** Below 1 where it has to be built a little smaller. */
+    shrunk: number,
   ) => Placement[],
   level: (x: number, z: number) => number,
   /** Width and depth of a structure on its deck, in meters. */
@@ -182,7 +299,6 @@ export function planAtSea(
       (a, b) =>
         a.builtDay - b.builtDay ||
         Number(isTall(b)) - Number(isTall(a)) ||
-        slotsOf(b.kind) - slotsOf(a.kind) ||
         areaOf(b) - areaOf(a) ||
         a.id - b.id,
     );
@@ -195,20 +311,39 @@ export function planAtSea(
     const way = Math.atan2(raft.x + at.x - eye[0], raft.z + at.z - eye[2]) - view;
     return Math.abs(Math.atan2(Math.sin(way), Math.cos(way)));
   };
+  // The bench stands there from the first day on.
+  for (const { id, cell } of rafts.values())
+    if (cell === cellAt(...corner)) stands.set(id, [{ spot: { ...BENCH }, until: Infinity }]);
+  /** Rafts on which more than homes stand. */
+  const works = new Set<number>();
   for (const structure of inOrder) {
     const raft = rafts.get(structure.raft!);
     if (!raft) continue;
     const until = taken.get(raft.id) ?? PLACES.map(() => -Infinity);
     taken.set(raft.id, until);
     const size = slotsOf(structure.kind);
-    const isFree = (i: number): boolean => until[i]! <= structure.builtDay;
-    const free = PLACES.map((_, i) => i).filter(
-      (i) => i % size === 0 && until.slice(i, i + size).every((_, k) => isFree(i + k)),
-    );
+    const kept = keptOn(raft.cell, corner);
+    const isHome = structure.kind === 'house';
+    const isEmpty = (i: number): boolean => until[i]! <= structure.builtDay;
+    const isFree = (i: number): boolean => isEmpty(i) && i !== kept?.slot;
+    const slotsWith = (isOpen: (i: number) => boolean): number[] =>
+      PLACES.map((_, i) => i).filter(
+        (i) => i % size === 0 && until.slice(i, i + size).every((_, k) => isOpen(i + k)),
+      );
+    const free = slotsWith(isFree);
+    const isShared = (i: number): boolean => size === 1 && !isFree(i ^ 1);
+    const isAside = (i: number): boolean => PLACES[i]!.right < 0;
     // Small things share a side, so that a large one finds the other side free.
-    const slot = isTall(structure)
-      ? free.sort((a, b) => beside(raft, b) - beside(raft, a))[0]
-      : (free.find((i) => size === 1 && !isFree(i ^ 1)) ?? free[0]);
+    const chosen = isTall(structure)
+      ? free.sort(
+          (a, b) =>
+            Number(isAside(b)) - Number(isAside(a)) ||
+            Number(isShared(b)) - Number(isShared(a)) ||
+            beside(raft, b) - beside(raft, a),
+        )[0]
+      : (free.find(isShared) ?? free[0]);
+    const takesKept = isHome && kept !== null && isEmpty(kept.slot);
+    const slot = takesKept ? kept.slot : (chosen ?? slotsWith(isEmpty)[0]);
     if (slot === undefined) crowded += 1;
     else until.fill(structure.clearedDay ?? Infinity, slot, slot + size);
     const own =
@@ -222,22 +357,43 @@ export function planAtSea(
     };
     const there = stands.get(raft.id) ?? [];
     stands.set(raft.id, there);
-    const spot = findSpot(
-      roomOf(structure),
-      wish,
-      there.filter((one) => one.until > structure.builtDay).map((one) => one.spot),
-    );
-    there.push({ spot, until: structure.clearedDay ?? Infinity });
-    const at = turned(front, spot.right, spot.ahead);
+    const others = there.filter((one) => one.until > structure.builtDay).map((one) => one.spot);
+    // Nothing else comes too close to the ground that waits for a home.
+    if (kept?.spot && !takesKept && isEmpty(kept.slot)) others.push(kept.spot(HOME));
+    // A house for a machine must not stand before the window that looks at the visitor.
+    if (isTall(structure) && raft.cell === cellAt(...corner)) others.push(laneBefore(kept!));
+    const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
+    const left = until.filter((day) => day <= structure.builtDay).length;
+    const tower = isTall(structure)
+      ? towerFor(wish, others, left > 0 ? [HALL, SMALL_HALL, null] : [null])
+      : null;
+    const [found, shrunk] = exact
+      ? [exact, 1]
+      : tower
+        ? [tower.parts[0]!, tower.scale]
+        : roomFor(roomOf(structure), wish, others, isHome && !works.has(raft.id) ? 0 : left);
+    if (!isHome) works.add(raft.id);
+    for (const part of tower?.parts ?? [found])
+      there.push({ spot: part, until: structure.clearedDay ?? Infinity });
+    const at = turned(front, found.right, found.ahead);
     placements.push(
       ...unitsOf(
         structure,
-        { x: raft.x + at.x, z: raft.z + at.z, heading: front + spot.turn },
+        { x: raft.x + at.x, z: raft.z + at.z, heading: front + found.turn },
         level(raft.x, raft.z) + DECK_HEIGHT,
+        shrunk,
       ),
     );
   }
-  return { placements, fleet: { front, corner, rafts: [...rafts.values()] }, stands };
+  const all = [...rafts.values()];
+  const benches = benchesOf(all, front, corner, level);
+  const marks = marksOf(all);
+  for (const { x, z, from, until, tended } of marks)
+    placements.push({
+      ...{ kind: 'wreck-buoy', variant: 0, structure: tended, x, y: level(x, z), z },
+      ...{ heading: 0, scale: 1, from, until },
+    });
+  return { placements, fleet: { front, corner, rafts: all, benches, marks }, stands };
 }
 
 /** A bridge with its joints for every two rafts that ever lay side by side. */
@@ -253,8 +409,8 @@ function linksOf(
     for (let side = 0; side < 3; side += 1) {
       for (const other of byCell.get(neighbors(raft.cell)[side]!) ?? []) {
         const from = Math.max(raft.from, other.from);
-        const until = Math.min(raft.until, other.until);
-        if (from >= until) continue;
+        if (from >= Math.min(raft.until, other.until)) continue;
+        const until = Math.min(raft.until, other.until) + TORN_DAYS;
         const [x, z] = [(raft.x + other.x) / 2, (raft.z + other.z) / 2];
         links.push({
           kind: 'raft-link',
@@ -284,9 +440,15 @@ export function sunkAt(until: number, day: number): { depth: number; lean: numbe
   if (share <= 0) return { depth: 0, lean: 0 };
   // It fills on one side, leans, hangs there for a while, and then goes down all at once.
   return {
-    depth: SINKS_METERS * Math.min(1.4, 0.12 * smoothstep(0, 0.4, share) + 0.9 * share ** 4),
-    lean: SINKS_LEAN * smoothstep(0, 0.62, share),
+    depth: SINKS_METERS * Math.min(1.4, 0.07 * smoothstep(0, 0.4, share) + 0.95 * share ** 4),
+    lean: SINKS_LEAN * (0.4 * smoothstep(0, 0.35, share) + 0.6 * smoothstep(0.45, 0.8, share)),
   };
+}
+
+/** How much air rises from a raft that goes down, from 0 to 1. Some of it comes later than the raft goes. */
+export function airFrom(until: number, day: number): number {
+  const share = (day - until) / SINKING_DAYS;
+  return smoothstep(0.1, 0.55, share) * smoothstep(1.7, 0.95, share);
 }
 
 /**
@@ -335,6 +497,59 @@ export function overlook(
   };
 }
 
+/** Days for which the bridges to a raft that sinks still hold, so that its people get off. */
+export const TORN_DAYS = 22;
+
+/** Days after which people have anchored a buoy where a raft has gone down. */
+const MARKED_DAYS = SINKING_DAYS + 30;
+/** From the middle of the gap toward the open sea, from where the boats come, in meters. */
+const MARK_OUT = 17;
+
+/** A buoy with a light over every gap. A new raft takes its place, if there ever is one. */
+export function marksOf(rafts: readonly RaftLife[]): Mark[] {
+  return rafts.flatMap((raft): Mark[] => {
+    if (raft.until === Infinity) return [];
+    const from = raft.until + MARKED_DAYS;
+    const beside = new Set(neighbors(raft.cell));
+    // Whoever lives longest beside the gap looks after the light.
+    const [host] = rafts
+      .filter((other) => beside.has(other.cell) && other.from <= from && other.until > from)
+      .sort((a, b) => b.until - a.until);
+    const next = Math.min(
+      ...rafts
+        .filter((other) => other.cell === raft.cell && other.from > raft.until)
+        .map((r) => r.from),
+      Infinity,
+    );
+    const until = Math.min(next - CAST_DAYS, host?.until ?? -Infinity);
+    if (!host || until <= from) return [];
+    const far = Math.hypot(raft.x, raft.z) || 1;
+    return [
+      {
+        ...raft,
+        ...{ x: raft.x * (1 + MARK_OUT / far), z: raft.z * (1 + MARK_OUT / far) },
+        ...{ from, until, tended: host.id, since: raft.until + SINKING_DAYS },
+      },
+    ];
+  });
+}
+
+/** The bench on every raft that ever lies at the watch. It stands where the deck ends in the open sea. */
+function benchesOf(
+  rafts: readonly RaftLife[],
+  front: number,
+  corner: Steps,
+  level: (x: number, z: number) => number,
+): Bench[] {
+  const at = turned(front, BENCH.right, BENCH.ahead);
+  return rafts
+    .filter(({ cell }) => cell === cellAt(...corner))
+    .map(({ x, z, from, until }) => ({
+      ...{ x: x + at.x, y: level(x, z) + DECK_HEIGHT, z: z + at.z },
+      ...{ heading: front + BENCH.turn, from, until },
+    }));
+}
+
 /** The sea anchor with the watch on it, and its gangway to each raft that ever lay beside it. */
 function anchorOf(
   rafts: readonly RaftLife[],
@@ -360,7 +575,7 @@ function anchorOf(
       const [atX, atZ] = [x + gate.x, z + gate.z];
       return {
         ...{ kind: 'spar-walk', variant: 0, structure: null, x: atX, y: level(atX, atZ), z: atZ },
-        ...{ heading, scale: 1, from, until },
+        ...{ heading, scale: 1, from, until: until + TORN_DAYS },
       };
     });
   return [watch, ...ways];

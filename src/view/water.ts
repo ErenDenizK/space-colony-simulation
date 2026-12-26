@@ -1,6 +1,6 @@
 /** The sea under the weather of one town, as numbers that the shaders read. */
 
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { SEA_WATER } from '../core/planet/waves.ts';
 import {
   BEYOND_DEPTH,
@@ -20,6 +20,7 @@ import {
   SWELL_WAVES,
   chopPlaces,
   deviationOf,
+  icePush,
   openDepth,
   phaseAt,
   seaScale,
@@ -35,6 +36,8 @@ import {
 
 /** Seconds after which torn foam has gone through all of its shapes (invented). */
 const FOAM_SECONDS = 48;
+/** Waves turn toward the shore from so many times the depth in which they break. See `shoreAt`. */
+const SURF_BEGINS = 4.5;
 /** Speed at which gusts push flakes of foam over the beach, in meters per second (invented). */
 const FLAKE_SPEED = 0.8;
 /**
@@ -62,6 +65,14 @@ function foamOf({ surfaceTensionNewtonsPerMeter }: SeaCauses['liquid']): number 
   return smoothstep(0, SEA_WATER.surfaceTensionNewtonsPerMeter, surfaceTensionNewtonsPerMeter);
 }
 
+/** Depth below which no wave of any storm feels the ground, in meters. */
+export function surfDepth(causes: SeaCauses, lay: Lay): number {
+  const water = new Water(causes, lay, 1, 0, { ratio: 1, least: 1 });
+  // A storm can grow a little stronger than the usual one. See `windIn`.
+  water.setStorm(causes.stormDepth * 1.25);
+  return SURF_BEGINS * water.uniforms.uTrain[3]!;
+}
+
 export class Water {
   readonly uniforms = {
     uWave: new Float32Array(SWELL_WAVES * 4),
@@ -77,6 +88,7 @@ export class Water {
     uSpray: new Float32Array(4),
     uSurfStep: new Float32Array(2),
     uIce: new Float32Array(4),
+    uSheet: new Float32Array(2),
     uSeaWind: new Float32Array(2),
     uFoamDrift: new Float32Array(2),
     uSwallow: new Float32Array(3),
@@ -96,7 +108,10 @@ export class Water {
   private surf: Surf;
   private seconds = 0;
 
-  /** `ice` is the share of the sea at the settlement that is frozen. Ice does not heave. */
+  /**
+   * `ice` is the share of the sea at the settlement that is frozen. Ice does not heave. `airless` is 1
+   * where no air protects it from space.
+   */
   constructor(
     causes: SeaCauses,
     lay: Lay,
@@ -104,6 +119,7 @@ export class Water {
     ice: number,
     meshStep: { ratio: number; least: number },
     surfStep: { ratio: number; least: number } = meshStep,
+    airless = 0,
   ) {
     this.causes = causes;
     this.lay = lay;
@@ -120,10 +136,13 @@ export class Water {
     this.uniforms.uSwallow.set(causes.swallow);
     this.uniforms.uSurfStep.set([surfStep.ratio, surfStep.least]);
     this.uniforms.uBeyond.set([...lay.beyond, BEYOND_DEPTH, BEYOND_REACH * this.open]);
-    // Wind piles up the ice that it pushes against the shore. Where a stone weighs less, it piles
-    // it higher. All of these numbers are invented.
-    const push = smoothstep(0, 60, causes.airDensity * causes.wind * causes.wind);
-    const heaps = (0.35 + 1.1 * push) * clamp(Math.sqrt(9.8 / causes.gravity), 0.7, 1.6);
+    // Wind piles up the ice that it pushes against the shore. Without wind, the sheet itself grows
+    // and lifts its rim, most of all without air, where noon and night are far apart. Where a stone
+    // weighs less, it lies higher. All of these numbers are invented.
+    const push = icePush(causes);
+    const heaps =
+      (lerp(0.35, 0.8, airless) + 1.1 * push) * clamp(Math.sqrt(9.8 / causes.gravity), 0.7, 1.6);
+    this.uniforms.uSheet.set([push, airless]);
     this.uniforms.uIce.set([smoothstep(0.75, 0.95, ice), heaps, 0.05 + 0.3 * push, 0]);
     this.setStorm(0);
   }

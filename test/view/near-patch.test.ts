@@ -1,0 +1,162 @@
+import { Vector3, Vector4, type WebGLRenderer } from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  GroundMap,
+  nearPatch,
+  NEAR_HALF,
+  NOTHING,
+  type NearPatch,
+} from '../../src/view/ground-map.ts';
+import { NearGround } from '../../src/view/near-ground.ts';
+
+/** An eye so high above level ground that looks down at an angle, in meters and degrees. */
+function patchFrom(height: number, down: number, fieldOfView = 50, x = 0): NearPatch {
+  const angle = (down * Math.PI) / 180;
+  const position = new Vector3(x, height, 0);
+  const target = new Vector3(0, -Math.sin(angle), -Math.cos(angle)).multiplyScalar(5).add(position);
+  return nearPatch({ position, target, fieldOfView }, 0);
+}
+
+describe('the ground that an eye sees in detail', () => {
+  it.each([14, 38, 95, 200])('holds the middle of the picture from %i m', (height) => {
+    for (const down of [35, 40, 45, 60, 89]) {
+      const { x, z, half } = patchFrom(height, down);
+      const ahead = height / Math.tan((down * Math.PI) / 180);
+      expect(Math.abs(x)).toBeLessThan(1);
+      expect(Math.abs(-z - ahead)).toBeLessThan(half / 8);
+    }
+  });
+
+  it('is about as wide as the picture, so a texel stays about as large as a pixel', () => {
+    for (const [height, fov] of [
+      [95, 50],
+      [200, 50],
+      [200, 20],
+      [400, 35],
+    ] as const) {
+      const { half } = patchFrom(height, 40, fov);
+      const away = height / Math.sin((40 * Math.PI) / 180);
+      const pixel = (2 * away * Math.tan((fov * Math.PI) / 360)) / 900;
+      expect((2 * half) / 1024 / pixel).toBeGreaterThan(0.7);
+      expect((2 * half) / 1024 / pixel).toBeLessThan(2.1);
+    }
+  });
+
+  it('stays around an eye close to the ground, wherever that one looks', () => {
+    for (const down of [-20, 0, 5, 30]) {
+      const { x, z, half } = patchFrom(1.7, down);
+      expect(half).toBe(NEAR_HALF);
+      // With room for what lies at its feet and behind them, and without the soft edge.
+      expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThan(0.7 * half - 5);
+    }
+  });
+
+  it('follows in steps that keep every corner and every texel on one grid', () => {
+    for (const height of [2, 95, 210])
+      for (const step of [0.5, 0.3125, 0.25]) {
+        const wide = patchFrom(height, 40).half;
+        const mesh = (wide / NEAR_HALF) * step;
+        for (let x = 0; x < 300; x += 7) {
+          const patch = patchFrom(height, 40, 50, x);
+          expect(patch.half).toBe(wide);
+          for (const size of [mesh, (2 * wide) / 1024])
+            expect(Math.abs(patch.x / size - Math.round(patch.x / size))).toBeLessThan(1e-6);
+        }
+        expect((2 * (25 / 32) * NEAR_HALF) / step).toBe(
+          Math.round((2 * 25 * NEAR_HALF) / 32 / step),
+        );
+      }
+  });
+});
+
+describe('the finer mesh', () => {
+  it('fades out on the way up before it would have to grow twice', () => {
+    expect(patchFrom(1.7, 5).relief).toBe(1);
+    expect(patchFrom(14, 40).relief).toBe(1);
+    expect(patchFrom(95, 40).relief).toBe(0);
+    let last = 1;
+    for (let height = 2; height < 200; height += 1) {
+      const { relief, half } = patchFrom(height, 40);
+      expect(relief).toBeLessThanOrEqual(last);
+      expect(last - relief).toBeLessThan(0.2);
+      if (relief > 0) expect(half).toBeLessThan(1.5 * NEAR_HALF);
+      last = relief;
+    }
+  });
+
+  it('has steps as long as the shader is told', () => {
+    for (const step of [0.5, 0.3125, 0.25]) {
+      const { mesh } = new NearGround((NEAR_HALF * 25) / 32, step);
+      const side = Math.sqrt(mesh.geometry.getAttribute('position').count);
+      expect(((25 / 32) * 2 * NEAR_HALF) / (side - 1)).toBe(step);
+    }
+  });
+});
+
+describe('the map of what has settled', () => {
+  const standing = (x: number) => ({
+    ...{ x, z: 0, heading: 0, halfWidth: 4, halfDepth: 4, round: 0, height: 3, chance: 0.5 },
+    ...{ grown: 1, buried: 0, isStone: false, banked: 0 },
+  });
+  function mapWithCount() {
+    const shared = { uNoise: { value: null }, uWind: { value: null } };
+    let drawn = 0;
+    const renderer = {
+      ...{ setRenderTarget: () => {}, setClearColor: () => {}, clear: () => {} },
+      render: () => (drawn += 1),
+    } as unknown as WebGLRenderer;
+    const map = new GroundMap(renderer, shared, 64);
+    const set = (...at: number[]): void =>
+      map.set(
+        { ...NOTHING, obstacles: at.map(standing) },
+        0,
+        new Vector4(),
+        { height: 0.1, reach: 1, snow: 0 },
+        { depth: 0, rim: 0, bowl: 0, sink: 0, walks: 0, pressing: 0 },
+      );
+    const count = (act: () => void): number => {
+      const before = drawn;
+      act();
+      return drawn - before;
+    };
+    return { map, set, count };
+  }
+
+  it('is drawn anew only when something in it has changed', () => {
+    const { map, set, count } = mapWithCount();
+    set(0, 100);
+    const near = { x: 0, z: 0, half: 40 };
+    expect(count(() => map.prepare(near))).toBe(2);
+    set(0, 100);
+    expect(count(() => map.prepare(near))).toBe(0);
+    set(0, 101);
+    expect(count(() => map.prepare(near))).toBe(2);
+    expect(count(() => map.prepare({ ...near, x: 5 }))).toBe(1);
+  });
+
+  it('keeps the squares of others until something changes there', () => {
+    const { map, set, count } = mapWithCount();
+    set(-300, 300);
+    const all = [0, 1, 2, 3, 4, 5].map((k) => [-300 + 60 * k, 0] as const);
+    const draw = (): void => all.forEach(([x, z]) => map.squareAround(x, z, 40));
+    expect(count(draw)).toBe(6);
+    expect(count(draw)).toBe(0);
+    const { version } = map;
+    expect(map.changedSince(version)).toBeNull();
+    set(-300, 302);
+    const [left, , right] = map.changedSince(version)!;
+    expect(left).toBeGreaterThan(100);
+    expect(right).toBeGreaterThan(302);
+    // Only the last one lies there.
+    expect(count(draw)).toBe(0);
+    set(-302, 302);
+    expect(count(draw)).toBeGreaterThan(0);
+    expect(count(draw)).toBe(0);
+    // Whichever half of an image a square lies in, only that one is read.
+    for (const [x, z] of all) {
+      const { town, near } = map.squareAround(x, z, 40);
+      expect([town.w, near.w].sort()).toEqual([0, 1]);
+      expect((town.w > 0 ? town : near).toArray()).toEqual([x, z, 40, 1]);
+    }
+  });
+});

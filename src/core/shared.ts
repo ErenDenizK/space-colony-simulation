@@ -23,7 +23,7 @@ import {
 } from './colony/types.ts';
 import { UPGRADES, upgradeColony, type Saved } from './colony/upgrade.ts';
 import { missingPart } from './colony/whole.ts';
-import { createExperiment } from './experiment.ts';
+import { createExperiment, ENDLESS_YEARS } from './experiment.ts';
 
 /** One real day is a month there. A step of ten days then takes eight hours, without a rest. */
 export const COLONY_DAYS_PER_DAY = 30;
@@ -31,8 +31,6 @@ const DAY_MILLIS = 86_400_000;
 export const MILLIS_PER_COLONY_DAY = DAY_MILLIS / COLONY_DAYS_PER_DAY;
 /** The ship lands at 18:00 UTC. */
 const LANDING_MILLIS = 18 * 3_600_000;
-/** Longer than anyone will watch, so the colony ends only when its people do. */
-const ENDLESS_YEARS = 1_000_000;
 
 export interface SharedPlan {
   /** The real date of the landing, such as `2027-03-20`. It is also the luck of the colony. */
@@ -162,8 +160,14 @@ function checkState(state: ColonyState): void {
   if (late) throw new Error(`Event ${late.id} is from day ${late.day}, after day ${day}.`);
 }
 
+/** The colony belongs to everybody, so what one visitor wants never gets into it. */
+function checkUntouched({ interventions }: Experiment): void {
+  if (interventions.length > 0) throw new Error('Nobody can change the shared colony.');
+}
+
 /** Writes a colony down. Refuses a number that the text could not give back. */
 export function writeCheckpoint({ experiment, state }: Saved, eras: readonly Era[]): string {
+  checkUntouched(experiment);
   checkState(state);
   const { day } = state.clock;
   const checkpoint: Checkpoint = { format: 1, eras: [...eras], day, experiment, state };
@@ -187,6 +191,7 @@ export function readCheckpoint(text: string): Checkpoint {
     throw new Error(`Unknown format of a checkpoint: ${String(checkpoint.format)}.`);
   }
   currentEra(checkpoint);
+  checkUntouched(checkpoint.experiment);
   checkState(checkpoint.state);
   if (checkpoint.day !== checkpoint.state.clock.day) {
     throw new Error(`The checkpoint says day ${checkpoint.day}, its colony lives on another day.`);

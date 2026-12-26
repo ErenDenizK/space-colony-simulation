@@ -59,10 +59,14 @@ vec4 settledTile(vec4 tile, float right, vec2 at) {
   vec4 here = settledRaw(tile, right, at);
   // Where the wind fills a way faster than feet can clear it, it leaves neither rim nor edge.
   float firm = clamp(2.4 * uTread.y / max(uTread.x, 1e-4), 0.0, 1.0);
-  float floor_ = uTread.z * smoothstep(mix(0.02, 0.26, firm), mix(1.0, 0.72, firm), here.g);
-  float rim = uTread.z * smoothstep(0.02, 0.2, here.g) * (1.0 - smoothstep(0.2, 0.46, here.g));
+  // It is a hollow and no trench: deepest in the middle, where most have gone.
+  float worn = smoothstep(0.82, 0.985, here.g);
+  float floor_ = uTread.z * (0.68 * smoothstep(mix(0.02, 0.26, firm), mix(1.0, 0.72, firm), here.g) + 0.32 * worn);
+  // Below 0.16 only a few have walked, all over the place, and nobody has pushed anything aside.
+  float rim = uTread.z * smoothstep(0.16, 0.28, here.g) * (1.0 - smoothstep(0.28, 0.5, here.g));
   here.r += rim * uTread.y - floor_ * uTread.x;
-  here.g = uTread.z * smoothstep(0.24, 0.7, here.g);
+  // Beyond 1, it says how smooth and hard the ground has become.
+  here.g = uTread.z * (0.3 * smoothstep(0.02, 0.16, here.g) + 0.7 * smoothstep(0.24, 0.7, here.g) + worn);
   return here;
 }
 /** How far a tile knows about a place, from 0 to 1. It fades out toward its edge. */
@@ -75,6 +79,7 @@ float settledShare(vec4 tile, vec2 at) {
 struct Settled {
   float lift; // meters above the open plain
   float packed; // pressed by feet and wheels, from 0 to 1
+  float firm; // so often that it is hard and smooth, from 0 to 1
   float coarse; // how much of the fine ground the wind has carried off
   float damp; // wet from what drips there, or, under frozen air, kept free of frost by warmth
   float dark; // black with soot, or so deep in a crack that no light comes back
@@ -87,7 +92,7 @@ Settled settledAt(vec2 at) {
   vec4 here = vec4(0.0);
   if (wide > 0.0) here += wide * settledTile(uSettledTown, 0.0, at);
   if (fine > 0.0) here += fine * settledTile(uSettledNear, 1.0, at);
-  return Settled(here.r, clamp(here.g, 0.0, 1.0), clamp(here.b, 0.0, 1.0), clamp(here.a, 0.0, 1.0),
+  return Settled(here.r, clamp(here.g, 0.0, 1.0), clamp(here.g - 1.0, 0.0, 1.0), clamp(here.b, 0.0, 1.0), clamp(here.a, 0.0, 1.0),
     clamp(-0.5 * here.a, 0.0, 1.0));
 }
 
@@ -101,6 +106,7 @@ float settledLift(vec2 at) {
 export const SETTLED_VERTEX = /* glsl */ `
 ${SETTLED_MAP}
 uniform vec4 uNearGround; // middle along x and z of the finer mesh, half its width, and its step in meters, 0 without one
+uniform float uNearRelief; // how much of the forms the finer mesh shows, from 0 to 1
 uniform float uGroundStep; // step of the planet's mesh per meter from the town
 /**
  * Width inside the border of the finer mesh in which the coarse one stays where it is, in meters. No
@@ -151,7 +157,8 @@ float settledHeight(vec2 at) {
   // relief only here, and farther away the light alone shows it. It has to end before the coarse
   // mesh comes up again, or that one would lie over the ways.
   float ends = uNearGround.z - nearMargin(at) - 1.0;
-  lift = mix(close, lift, smoothstep(ends - 7.0, ends, edge));
+  // From higher up it fades, so nothing jumps where the finer mesh is taken away.
+  lift = mix(lift, close, uNearRelief * (1.0 - smoothstep(ends - 7.0, ends, edge)));
 #endif
   return lift;
 }
@@ -185,7 +192,7 @@ vec2 settledSlope(vec2 at, float foot) {
 }
 
 /** A drift throws a shadow of its own, finer than any map of shadows. */
-float settledShade(vec2 at, float lift, float sine) {
+float settledShade(vec2 at, float lift, float sine, float foot) {
   vec2 toward = uStarDirection.xz;
   float flat_ = length(toward);
   if (flat_ < 0.05 || sine <= 0.0 || sine > 0.75) return 1.0;
@@ -193,10 +200,12 @@ float settledShade(vec2 at, float lift, float sine) {
   float climb = sine / flat_;
   float over = 0.0;
   float far = 0.22;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 6; i++, far *= 1.75) {
+    // Closer than a pixel nobody sees a shadow, and no drift is as high as the light is out there.
+    if (far < foot) continue;
+    if (climb * far > 1.5) break;
     float above = settledLift(at + toward * far) - lift - climb * far;
     over = max(over, above / (0.02 + 0.05 * far));
-    far *= 1.75;
   }
   return 1.0 - 0.92 * smoothstep(0.0, 1.0, over);
 }
@@ -209,7 +218,9 @@ ${BLACKENED}
 void settle(Settled s, vec3 even, inout vec3 n, inout Cover cover, inout Land land, inout vec3 color) {
   // What the wind lays down is clean, and covers whatever lay there.
   float laid = smoothstep(0.02, 0.16, s.lift) * (1.0 - s.packed);
-  color = mix(color, mix(uPlain, uFrostColor, uFrost * (1.0 - s.damp)) * 1.05, 0.5 * laid);
+  // A thin layer still shows what lies below it, so a drift has no rim of its own color.
+  float thick = smoothstep(0.03, 0.55, s.lift) * (1.0 - s.packed);
+  color = mix(color, mix(uPlain, uFrostColor, uFrost * (1.0 - s.damp)) * 1.05, 0.5 * mix(thick, laid, uFrost));
   n = normalize(mix(n, even, max(laid, 0.8 * s.packed)));
   land.stone *= 1.0 - max(laid, 0.9 * s.packed);
   cover.deep += s.lift;
@@ -219,7 +230,7 @@ void settle(Settled s, vec3 even, inout vec3 n, inout Cover cover, inout Land la
   cover.packed = max(cover.packed, s.packed);
   if (uFrost <= 0.0) {
     cover.damp = max(cover.damp, s.damp);
-#ifndef SEA
+#if !defined(SEA) && !defined(DRY)
     // At a sea, wash darkens all that is wet.
     color *= 1.0 - 0.3 * s.damp;
 #endif
@@ -265,7 +276,7 @@ void main() {
 #if defined(WAYS)
   // From one end of a stretch of the way to the other, with room for its rim.
   vec2 along = normalize(spot.zw - spot.xy + 1e-4);
-  float room = 5.6 * max(size.x, uTile.z / float(TILE)) + 1.0;
+  float room = 5.0 * max(size.x, uTile.z / float(TILE)) + 2.2;
   vec2 at = mix(spot.xy, spot.zw, 0.5 + 0.5 * corner.x) + (along * corner.x + vec2(-along.y, along.x) * corner.y) * room;
 #elif defined(PAD)
   vec2 at = spot.xy + corner * (length(size.xy) + 12.0);
@@ -320,7 +331,7 @@ uniform vec2 uWind;
 uniform float uRain; // how much drips from the roofs, from 0 to 1
 uniform vec4 uTread;
 uniform vec3 uBank; // height of loose ground along every wall and how far it runs out, in meters, and how much of it is snow
-uniform vec3 uPress; // how high ground is pushed up around a foot, in meters; walks to one house that the wind has not wiped out yet; and how deep feet dig before a step, in meters
+uniform vec3 uPress; // how high ground is pushed up around a foot, in meters; walks to one house that the ground still remembers; and how deep feet dig before a step, in meters
 #ifdef CONTACT
 uniform highp sampler2DArray uContact; // for each model, meters to whatever touches the ground, below 0 under it, and half the width of that; then the same for whatever hangs close above it
 #endif
@@ -383,7 +394,8 @@ vec4 traced(vec2 at) {
     vec2 to = at / max(away, 1e-3);
     float uneven = textureLod(uNoise, vec3(to * 0.21, vSize.w), 1.0).r - 0.5;
     float r = away / (vSize.x * (1.0 + 0.3 * uneven));
-    float tongue = smoothstep(-0.02, 0.16, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 0.0).g - 0.5);
+    // Their edges are frayed, or they would look like lines that somebody has drawn.
+    float tongue = smoothstep(-0.02, 0.2, textureLod(uNoise, vec3(to * 0.8 + 3.0, vSize.w), 2.0).g - 0.5 + 0.4 * wavy(vAt, 9.0));
     float thrown = smoothstep(${THROWN.toFixed(1)}, 1.0, r) * smoothstep(0.75, 1.1, r);
     thrown *= thrown * mix(tongue, 1.0, smoothstep(2.0, 1.1, r));
     float lumps = smoothstep(-0.08, 0.3, 0.6 * ragged(vAt, 5.0) + 0.5 * ragged(vAt, 1.7));
@@ -436,19 +448,39 @@ void main() {
   outColor = vec4(level * (1.0 - smoothstep(0.0, 1.0, bank)), 0.0, 0.0, 0.0);
 #elif defined(WAYS)
   vec2 to = vSpot.zw - vSpot.xy;
-  float t = clamp(dot(q, to) / max(dot(to, to), 1e-6), 0.0, 1.0);
+  float long_ = max(length(to), 1e-3);
+  to /= long_;
+  float ahead = dot(q, to);
+  float t = clamp(ahead, 0.0, long_);
   float texel = uTile.z / float(TILE);
-  // Nobody walks a straight line, and nobody steps on the same spot twice.
-  float d = length(q - to * t) + (0.35 + 0.4 * vSize.x) * (1.5 * wavy(vAt, 53.0) + 0.7 * wavy(vAt, 19.0));
-  float half_ = max(vSize.x, texel);
+  // Nobody walks a straight line, and nobody steps on the same spot twice. Wide ways wander more.
+  float sway = (0.35 + 0.4 * vSize.x) * (1.5 * wavy(vAt, 53.0) + 0.7 * wavy(vAt, 19.0));
+  float d = length(q - to * t) + sway;
+  // Whoever turns off cuts the corner.
+  float meets = max(vLife.x * exp(-t / 2.2), vLife.y * exp((t - long_) / 2.2));
+  float half_ = max(vSize.x * (1.0 + 0.7 * meets), 0.8 * texel);
 #ifdef CLEARS
-  clearAway(uTread.z * (1.0 - 0.42 * exp(-vSize.y / 1.4)), d - 0.7 * vSize.x);
+  clearAway(uTread.z * (1.0 - 0.42 * exp(-vSize.y / 1.4)), d - 0.7 * max(vSize.x, 0.6 * min(vSize.z, 1.0)));
 #else
   // Where many go, the middle has been trodden long ago, and those who step aside widen it.
   // They do so by different lengths, so the way has no edge: prints become fewer until none is left.
-  float aside = max(d + (0.15 + 0.5 * vSize.x) * 1.8 * wavy(vAt, 9.0), 0.0) / half_;
-  float walks = uPress.y * vSize.y / (1.0 + pow(aside / 0.85, 3.4));
-  trodden(trampled(walks) * mix(1.0, vSize.x / half_, 0.6) * (1.0 - smoothstep(3.2, 5.0, aside)));
+  // Along the way, too, it is wide here and narrow there.
+  float uneven = (0.5 + 0.5 * vSize.x) * (1.7 * wavy(vAt, 9.0) + 1.3 * wavy(vAt.yx, 3.7));
+  float aside = max(d + 1.3 * uneven * half_, 0.0) / (half_ * (1.0 + 0.8 * wavy(vAt, 29.0)));
+  // Those who come by a few times a day never press all of it.
+  float much = trampled(uPress.y * vSize.y) * (0.22 + 0.78 * vSize.y / (vSize.y + 0.8));
+  float feet = much * exp(-0.5 * aside * aside) * mix(1.0, vSize.x / half_, 0.6);
+  // Wind blows dust across a way, in tongues that begin at its side. Only many feet keep it off.
+  vec2 blown = vec2(dot(vAt, uWind), dot(vAt, vec2(-uWind.y, uWind.x)));
+  float tongue = textureLod(uNoise, vec3(blown.x / 31.0, vSize.w, blown.y / 6.5), 1.0).g;
+  feet *= 1.0 - 0.6 * uTread.w * smoothstep(0.42, 0.8, tongue) * (1.0 - 0.8 * vSize.y / (vSize.y + 4.0));
+  // Wheels keep to two ruts, and a rover presses as much as six people. Where one comes by once a
+  // month, its tracks are prints like others.
+  float gauge = abs(abs(dot(q, vec2(-to.y, to.x)) + sway) - 0.95);
+  float beyond = max(abs(ahead - 0.5 * long_) - 0.5 * long_, 0.0);
+  float rut = max(0.2, 0.8 * texel);
+  float wheels = 0.8 * smoothstep(0.08, 0.6, vSize.z) * trampled(uPress.y * 0.6 * vSize.z) * exp(-0.5 * gauge * gauge / (rut * rut)) * smoothstep(0.4, 0.1, beyond) * 0.2 / rut;
+  trodden(1.0 - (1.0 - feet) * (1.0 - wheels));
 #endif
 #elif defined(THAWED)
   // Two warm things together clear a wider place than each alone.
@@ -462,13 +494,16 @@ void main() {
 #elif defined(CLEARS)
   clearAway(uTread.z * vLife.x, (reach - 0.75) * vSize.x);
 #else
-  trodden(vLife.y * (1.0 - smoothstep(0.2, 0.95, reach + 0.3 * wavy(vAt, 11.0))));
+  // Everybody leaves by a different line, so what they tread has no outline, and only the way
+  // itself gets hard.
+  float strewn = 0.8 * wavy(vAt, 11.0) + 0.6 * wavy(vAt.yx, 4.3);
+  trodden(0.8 * vLife.y * (1.0 - smoothstep(0.05, 1.0, reach + strewn)));
 #endif
 #elif defined(BOWL)
   // In front of a step, feet turn, wait, and scrape. They dig a bowl wider than the step, and what
   // they push out lies around it. The way leaves it ahead, so there the rim is trodden down.
   vec2 at = vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw));
-  at += 0.55 * vec2(wavy(vAt, 13.0), wavy(vAt.yx, 11.0));
+  at += 0.8 * vec2(wavy(vAt, 13.0), wavy(vAt.yx, 11.0)) + 0.5 * vec2(wavy(vAt, 4.1), wavy(vAt.yx, 3.3));
   vec2 from = (at - vec2(0.0, 0.32)) / vec2(vSize.x, mix(0.62, 1.05, smoothstep(-0.2, 0.7, at.y)));
   float r = length(from);
 #if defined(CLEARS)
@@ -476,15 +511,15 @@ void main() {
   outColor = vec4(1.0 - 0.96 * uTread.z * vLife.x * (1.0 - smoothstep(0.9, 2.3, r)), 1.0, 1.0, 1.0);
 #elif defined(WORN)
   // Everybody passes here, so the ground is trodden from the step to where the ways part.
-  float passed = length((at - vec2(0.0, 1.0)) / vec2(1.5, 2.1));
-  trodden(vLife.y * (1.0 - smoothstep(0.45, 1.05, passed)));
+  float passed = length((at - vec2(0.0, 1.0)) / vec2(1.5, 2.1)) + 0.7 * wavy(vAt, 7.0);
+  trodden(0.93 * vLife.y * (1.0 - smoothstep(0.3, 1.15, passed)));
 #else
   float hollow = 1.0 - smoothstep(0.1, 1.0, r);
   float beside = 1.0 - 0.9 * smoothstep(0.35, 0.9, from.y / max(r, 0.1));
   // The step itself keeps feet from the ground below it.
   float rim = drift((r - 1.16) / 0.42) * beside * smoothstep(-1.1, -0.5, from.y);
   float dug = vLife.y * uPress.z * (1.0 - smoothstep(0.2, 0.6, uTile.z / float(TILE)));
-  outColor = vec4(dug * (0.42 * rim * (1.0 + 1.2 * wavy(vAt, 7.0)) - hollow), 0.0, 0.0, 0.0);
+  outColor = vec4(dug * (0.3 * rim * max(1.0 + 3.0 * wavy(vAt, 7.0), 0.0) - hollow), 0.0, 0.0, 0.0);
 #endif
 #elif defined(SILL)
   // Whoever lives behind a window digs it out, and throws the soil beside it. See sills.ts.
@@ -514,10 +549,11 @@ void main() {
   float edge = 1.0 - smoothstep(0.86, 1.0, max(abs(at.x - vLife.x) / vSize.x, abs(at.y - vLife.y) / vSize.y));
 #ifdef VISITED
   // Whoever built it has dug and driven all around it, and whoever mends it walks around it.
-  // Nobody keeps to a lane there, so it never gets as firm as a way.
-  float off = max(d + 1.3 * wavy(vAt, 13.0), 0.0) / 0.95;
-  float walks = uPress.y * vLife.w * max(1.0 + 2.4 * wavy(vAt, 29.0), 0.0) * exp(-off * off);
-  trodden(edge * 0.62 * trampled(walks));
+  // Nobody keeps to a lane there, so it never gets as firm as a way and has no rim: one would
+  // stand around the house like a curb.
+  float off = max(d + 2.6 * wavy(vAt, 13.0) + 1.2 * wavy(vAt.yx, 4.0), 0.0) / 3.0;
+  float walks = uPress.y * vLife.w * max(1.0 + 2.4 * wavy(vAt, 29.0), 0.0);
+  trodden(edge * 0.15 * trampled(walks) * max(1.0 - off, 0.0));
 #elif defined(PRESSED)
   // What is heavy sinks, and the ground that gives way stands around it as a low wall.
   float texel = uTile.z / float(TILE);
@@ -618,9 +654,14 @@ void main() {
     float t = clamp(behind / long_, 0.0, 1.0);
     float ridge = drift((c + 1.3 * bent * wide * t) / (wide * mix(1.15, 0.2, t)));
     lift += grown * 0.46 * h * ridge * (1.0 - t) * smoothstep(-0.9 * wide, 0.2 * wide, s);
-    float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces);
+    // At the very foot it is shallow, because the stone has settled into it.
+    float hollow = hump((d - 0.25 * wide) / (0.6 * wide)) * smoothstep(-0.1, 0.8, faces) * mix(0.4, 1.0, smoothstep(0.0, 0.25 * wide, d));
     lift += grown * h * (0.05 * drift((d - 1.1 * wide) / (0.8 * wide)) * smoothstep(0.0, 0.9, faces) - 0.15 * hollow);
     coarse += grown * hollow * smoothstep(-0.1, 0.3, ragged(vAt, 7.0)) * 0.6;
+    // Frost and heat break small pieces off it. They lie close by, and most of them where neither
+    // wind nor water comes.
+    float broken = d / ((0.5 + 0.9 * wide) * (1.0 - 0.4 * faces + 1.2 * ragged(vAt, 13.0)));
+    coarse += 0.75 * exp(-broken * broken);
     lift += 0.12 * h * exp(-d / (0.3 * wide)) * (1.0 - grown * smoothstep(-0.2, 0.5, faces));
     // Without wind, a low skirt lies all around, hollow like any slope that small impacts wear
     // down, and what they have broken off the stone lies in it.

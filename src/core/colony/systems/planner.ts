@@ -9,7 +9,7 @@
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
 import { berthsFor, isAfloat, raftsWanted } from '../afloat.ts';
-import { haltBuilding, isLastFoundry, metalCauses, partsToSpare } from '../metal.ts';
+import { endHalt, haltBuilding, isLastFoundry, metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
   nitrogenFromAir,
@@ -52,6 +52,7 @@ import {
 } from '../types.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
+import { answeredBy } from './interventions.ts';
 import { dailyNeeds } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
 import { generatorOutput, measurePowerDemand } from './power.ts';
@@ -542,8 +543,9 @@ export const plannerSystem: ColonySystem = {
     const upkeep = yearlyUpkeep(context);
     noticeTooFew(context, living(state).length);
     const patience = heldBack(state);
+    let isShort = false;
     for (const need of assessNeeds(context)) {
-      if (state.projects.length >= slots) return;
+      if (state.projects.length >= slots) break;
       if (need.kind === 'reactor' && state.supply.reactorKits < 1) continue;
       const type = STRUCTURE_TYPES[need.kind];
       const filled = roomsToFill(context, need.kind);
@@ -575,9 +577,9 @@ export const plannerSystem: ColonySystem = {
         ),
       );
       if (count < 1) {
-        if (metal < type.parts) haltBuilding(context, upkeep.parts);
+        if (metal < type.parts) isShort = true;
         // Save up for what matters most instead of spending on something smaller.
-        if (urgent) return;
+        if (urgent) break;
         continue;
       }
       move(state, 'building', {
@@ -586,7 +588,10 @@ export const plannerSystem: ColonySystem = {
         electronics: -electronics * count,
       });
       if (need.kind === 'reactor') state.supply.reactorKits -= count;
-      if (state.metal) state.metal.halted = null;
+      const left = {
+        parts: state.stocks.parts - keepParts,
+        electronics: state.stocks.electronics - keepElectronics,
+      };
       const first = need.have === 0;
       const before = state.structures.some((structure) => structure.kind === need.kind);
       const decision = record(state, {
@@ -597,7 +602,7 @@ export const plannerSystem: ColonySystem = {
             ? `${count}${first ? '' : ' more'} ${pluralOf(type.label)}`
             : `${first ? (before ? 'a new' : 'the first') : 'another'} ${type.label.toLowerCase()}`
         }.`,
-        causes: [...need.causes, { fact: need.reason }],
+        causes: [...answeredBy(context, need.kind, left), ...need.causes, { fact: need.reason }],
       });
       for (let i = 0; i < count; i += 1) {
         state.projects.push({
@@ -609,5 +614,8 @@ export const plannerSystem: ColonySystem = {
         state.counters.project += 1;
       }
     }
+    // While something is still being built, nobody would say that building has stopped.
+    if (isShort && state.projects.length === 0) haltBuilding(context, upkeep.parts);
+    else endHalt(context, upkeep.parts);
   },
 };

@@ -29,6 +29,8 @@ export type Intervention = { day: number } & (
       people?: number;
       /** Spare parts and electronics. */
       tonnes?: number;
+      /** Reactors that only have to be set up. */
+      reactors?: number;
     }
   /** From this day on, no ship comes any more, or none is ever canceled. */
   | { kind: 'end-ships' | 'keep-ships' }
@@ -40,7 +42,14 @@ export type Intervention = { day: number } & (
   | { kind: 'renew'; structure: number }
   /** What chance brings on this day does not happen. */
   | { kind: 'spare' }
-  | { kind: 'start-storm' | 'break-machine' }
+  /** The world strikes, and harder than it mostly does. */
+  | { kind: 'start-storm' | 'start-flare' | 'shake-ground' | 'start-outbreak' }
+  /** A machine stops. Without a number, chance picks one. */
+  | { kind: 'break-machine'; structure?: number }
+  /** All the air of a building is lost through a wall, or a stone from the sky destroys it. */
+  | { kind: 'tear-wall' | 'strike'; structure: number }
+  /** The next ship never lands. */
+  | { kind: 'lose-ship' }
   /** From this day on, chance falls out differently. The past stays as it was. */
   | { kind: 'other-luck'; seed: number }
 );
@@ -647,6 +656,11 @@ export interface Sample {
    * grows back, not even when a ship lands. Null where there is rock.
    */
   metalShare: number | null;
+  /**
+   * Warmth outside the walls on this day, in kelvin, with the season and the slow drift. Null in
+   * samples from before rules 18.
+   */
+  outsideKelvin: number | null;
 }
 
 /** Sums of `PowerState` since the last sample. */

@@ -10,6 +10,77 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **An ear that gets used to everything hears no storm.** Playing all worlds equally loud also made a storm as loud as a calm day. A test that compared both failed, and it was right.
 - **The first sample had almost nothing for a phone.** Hums and quakes live below 400 Hz. Loudness above 400 Hz is now measured on its own.
 
+## 2026-12-26: The price of a sea
+
+- **A black ball hung over the sea, and two good views had hidden it.** Light worked out at the corners of triangles fell below zero in one pixel at the horizon, and the glow spread it. The view from the hill looked right, and only a line in the log of the storm view warned of it. It was published before the view from above was drawn. A change of the ground is seen only when it has been seen from the hill and from above, and a warning about a broken pixel stops everything.
+- **"The same picture" was said too early.** Two views matched to 0.06 % of their pixels. The third one, from above, showed that damp ground had become lighter, because its line stood among those of the sea.
+- **A merge without a conflict took the clouds away from the water.** One branch had moved them into a block of their own, and the other had moved the code that reads them. No text overlapped. Only compiling every program showed it.
+
+## 2026-12-26: The land in pages
+
+- **A comparison with itself says nothing.** The pictures of the old version had been drawn from files that were being edited, so old and new agreed to the last bit. A difference of exactly zero is a reason to look at what was compared. A script now draws each version from its commit.
+- **Code that never runs still costs time.** On a laptop, craters took 20 to 30 ms of each picture on planets that have next to none. What a world does not have must not be in its program.
+- **The first page was half right, and the edge between the halves named the fault.** It ran straight through the town along one axis, so no texture could be the cause. A script counted the triangles above a point on the map: two instead of one, and the second came from the far side of the planet. That took a minute, and a picture took ten.
+- **Software drawing makes a page look broken that is only slow.** 115 pages of 128 texels take two minutes. A count of pages in the output of the tool tells the two apart.
+
+## 2026-12-26: Where people tread
+
+- **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
+- **A picture drawn by lot found a room full of snow.** No view for comparison showed that window. A test now buries every home on the worlds with the most wind, snow, and weight.
+- **A dark line was a trench, and a test for the wrong side had let it through.** The first test only asked that no ground comes in, so holding down too much was free. Whoever sets a limit also has to test what must stay.
+- **The curb around the houses got two wrong names.** It was taken for a bank and then for the rim of a trodden ring, and each repair cost a round of pictures. Drawing every layer of the map alone took two minutes and showed it at once: the ground had piled up against parts of the model that lie flat or buried.
+- **More detail from above cost 33 ms, and no count of texture reads showed it.** The likely cause was a mesh with triangles of a few pixels. Whatever grows with the picture needs a limit in pixels.
+
+## 2026-12-26: Small pictures
+
+- **The dots had another cause than expected.** Small pictures that add up left rows of dots while the eye turned. The usual suspect is the step that cuts old colors, and four rules for it changed nothing. The cause was the weight of the new samples: each counted for one pixel and hardly for the next. Recording the small pictures once, and replaying them through any version of the pass, gave five answers in one minute instead of one in five minutes (Opus 5.6).
+- **A smaller picture had a wider glow.** The glow is built by halving the picture again and again, so half the width meant twice the reach. Nobody would have seen it in a still. It would have shown as breathing light whenever the size changes. For each effect that is counted in pixels, ask whose pixels they are.
+- **A tool that waits must not hold the lock.** The first version of that player kept the shared lock for drawing while it waited for its next order, and another agent waited for four minutes. Take a lock for the work and not for the session.
+
+## 2026-12-26: A town at sea
+
+- **A change of the rules broke 22 of 24 towns in the picture.** Each building had taken the best place on its raft, and that was fine for the companies that the old rules made. The test knew three towns. It now also holds companies that no rule makes, because the picture has to stand whatever the rules send.
+- **The visitor stood in the town and saw no sea.** Three rounds went into railings and wet planks before the coordinator asked where the visitor stands. From the sea anchor outside the rim, the same town was readable at once. Choose the place of the eye before the details.
+- **People stood on the decks of a dead town, but only in the test pictures.** `tools/shoot.ts` shows the walkers of the first picture until a shot has `wait`. The rules were right. Ask the state before you mend the picture.
+- **Decks looked like camouflage.** The noise repeats after one unit, so a layer that is divided by 1.3 repeats every 1.3 meters. The same fault came back twice in other layers, as bricks and as stripes. Search for every small divisor at once.
+- **A test measured the foot of the mast and not the ropes.** All layout tests passed while the block of a rope hung in the air before the visitor. The size of a thing in a test should come from its mesh, not from the number that the layout uses.
+- **A raft sank and nobody saw it.** It leaned so early that the visitor had only water before the eyes. The state was right, and the moment was lost. It now hangs at the surface for some weeks.
+
+## 2026-12-26: The loved frames
+
+- **A frame that is tied to a thing moves with the thing.** Six hours after the owner had seen it, the eye beside a certain boulder showed houses and no sun, because the boulders had been laid anew. The picture came back only by asking the older code where that boulder had stood. A frame that somebody loves is now pinned in numbers and kept as a picture, too.
+- **Descriptions do not lead back to a picture for sure.** Of the frames that he described, one was not found at all and several fit more than one picture. Every sheet that he sees should carry the numbers that draw it again.
+- **Drawing twice cost half of the night's pictures.** The tool drew every picture until its meshes had arrived and then once more. Keeping the first complete picture was a change of ten lines.
+
+## 2026-12-25: Towns above the clouds
+
+- **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
+- **The day that stood for calm weather was a storm.** All pictures for comparison came from year 60.0, and a storm blew then. Look up the weather of a date before tuning anything by it.
+- **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
+- **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
+
+## 2026-12-26: The land between grain and hill
+
+- **A sketch in a minute decided the design.** Plates, ridges, and craters were drawn on an empty plain from five heights with the real shaders, before anything was wired into the page. Six rounds took one hour. One picture of the town takes four to ten minutes when the machine is shared.
+- **Silence is not success.** The script that compiles the shaders had its good lines filtered out. Under load it ran out of its time and printed nothing, which looked the same. So a ground that did not compile on any world with a sea was handed over as checked. A check now ends with a line that says it passed, and only that line counts.
+- **A dotted line is a jump.** Three times, a crack or a ledge broke up into dots. Each time, the two sides computed a different height for the same line. Both sides now use the mean of both plates.
+
+## 2026-12-25: What stands on the ground
+
+- **White scraps were a sampling fault.** Puddles far away looked like torn paper, and the first idea was to draw fewer. The rule set a hard limit on noise that was finer than the steps of the map, so every outline became a stair. A port of the formula to a script showed it in a minute, and counted the water as well: 8 to 15% of the ground instead of 2 to 4%. Before changing a rule, look at it at the size of the grid that carries it.
+- **The pattern came again every 71 meters.** Nobody saw it on foot, and from the hill it looked like a carpet. A slice through the noise that runs at a slant never repeats.
+- **Stones hung in the sky.** On an airless moon, 267 of 4,937 far blocks floated up to 3 m above a ridge. Each was laid on the exact ground, but the picture draws triangles between points that lie far apart. Whatever lies on the ground has to lie on the ground that is drawn.
+- **Even is what looks false.** Strangers called the pebbles strewn, although each one was well made. The same went for ripples. Both now lie where something holds them, and most places have none.
+- **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
+- **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
+- **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
+## 2026-12-26: A camera for heat
+
+- **Three strangers read it as heat, and it was still wrong.** The first heat eye painted warm things red, and everybody understood it at once. The owner saw a made-up camera. Asking whether a picture is understood does not ask whether it is true. Set it beside a real one of its kind before showing it.
+- **Shapes came from the physics, not from tricks.** Factors for angle, height, and folds had made round things look round. Solving one balance of heat for each pixel, with a cold sky above, did all of that better and took the factors away.
+- **Counting a picture in few numbers made steps.** The range of the camera jumped by 13 grays when something tiny and hot came into view, because each building counted as five sharp temperatures. A test that lets the hot thing grow slowly found it at once.
+- **A texture repeats, also for heat.** From above, the patches of dust lay in a grid of 41 meters. Any pattern has to fade before its copies can be counted.
+
 ## 2026-12-25: A colony that lives by the calendar
 
 - **One question was answered in four places.** Whether a visitor looks at today was put together from the day, the years, and the followed life, each time a little differently. A reader with scripts found four faults behind it: a picture that jumped eleven years, a button that did something else than it said, news that nobody was told, and a step that pulled people away. One function answers now. If a second place needs the same condition, give it a name first.

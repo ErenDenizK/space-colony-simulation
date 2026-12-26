@@ -28,6 +28,14 @@ const COLONY_NAMES: readonly string[] = [
   'Vesper',
 ];
 
+/** Longer than anyone will watch, so the shared colony ends only when its people do. */
+export const ENDLESS_YEARS = 1_000_000;
+
+/** Whether this is the one colony that belongs to everybody, and that nobody can change. */
+export function isShared({ years }: Pick<Experiment, 'years'>): boolean {
+  return years >= ENDLESS_YEARS;
+}
+
 /** A colony that suits the planet: larger and better stocked where nobody can help. */
 export function defaultColony(planet: Planet, seed: number): ColonyParameters {
   const alone = deriveSupply(planet.parameters) === null;

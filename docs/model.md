@@ -22,7 +22,7 @@ Every rule carries one of the four labels that the project uses:
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
-- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, and since when somebody has had their trade. No rule reads them.
+- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, how warm it was outside on the day of each sample, and since when somebody has had their trade. No rule reads them.
 - Who walks outside is read from the record, too: whose stone is new, who came by ship, what is broken, who goes to school, who is close to whom. The hours, and how many of those with a usual reason are on their way at one moment, are invented: 42% of builders, miners, and engineers, 12% of all others, and a third of those who are out in the evening and have somebody close in another house. No rule reads any of it.
 
 ### Interventions
@@ -119,7 +119,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Water | Sea, ice, ground ice, cloud droplets, or scarce, from 0.01 to 16 kWh/kg | Theoretical for ice. 4.5 for acid droplets, 1.6 for others, and 16 for scarce are invented; warming 100 kg of dry rock by 400 K for one liter takes about 9 kWh. Where a planet has much water and stays below 230 K, the ground itself is ice | Mars needs 0.85 kWh/kg; studies give [about 0.75][rodwell] to [2.8][ice-one] |
 | Waves, `planet/waves.ts` | Height 0.22 U²/g on an open sea, less near a shore or in thin air. Below a least wind there are none | [Measured on Earth][waves], from excerpts; growth near a shore is from memory. The step to other air and liquids is ours. It gives least winds of 2.7 m/s on Earth and 0.3 m/s on Titan, against [reported 2.2 on Lake Superior and 0.5][titan-waves] | Only the picture uses them so far. No currents or tides |
 | Surf, `src/view/shore.ts` | Speed by depth after Fenton and McKee 1990; height grows by Green's law, up to 0.8 of the depth (McCowan 1894 has 0.78 for a single wave); rise and run-up at the beach after Stockdon and others 2006 | Published forms, all from memory. Invented: sets of waves, how much gets behind a headland, the most that water may climb (1.7 m), and the shelf that makes the sea floor shallower near the land | Only the picture. Gravity sets the height of the waves at sea and their speed. When they break depends on their shape and not on it |
-| Frozen shores, `src/view/water.ts` | Heaps of ice from 0.25 to 2.3 m, higher with stronger wind and weaker gravity | **Invented** | Only the picture. Cracks open and close every 24 s, far faster than any tide |
+| Frozen shores, `src/view/sea.ts` and `water.ts` | Wind pushes the ice by air density × wind², in full from 60 kg/m/s² on. It lays drifts along itself, opens the cracks, and piles up slabs of ice. Heaps are 0.25 to 2.3 m high, and up to 1.3 m without air. There, ice goes off into space and leaves its dust behind | Water grows by 9% when it freezes (textbook value). All else is **invented** | Towns count on ice that climbs 2.2 m, also where no wind pushes it, so that they stand out against the plain. Cracks open and close every 24 s, far faster than any tide |
 
 ### Craters, in the picture only
 
@@ -171,10 +171,22 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Ways | People choose a line that costs less where others have walked, down to 0.6 of the open ground | Theoretical form by [Helbing and others 1997][trails]. The numbers are invented |
 | Depth of a way | Up to 3.5 times the depth of one step, at most 30 cm, and 12 cm where sand flies | Invented |
 | How trodden a way is | Walks / (walks + 13), counted since the wind last wiped out prints, over at most 30 days. Ten walks a day lead from a house to the square | Invented |
+| How wide a way is | Walkers spread to both sides by 0.38 m plus 0.13 m times the root of the traffic, at most 1.1 m, as a normal distribution. A rover leaves two ruts 1.9 m apart and presses as much as six walkers | Invented |
 | How heavy things sink | Four times as deep as a boot in loose ground, at most 13 cm for the bank at the foot. The thing itself goes down by 0.6 of that, and by no more than 6% of its height | Invented. That feet press harder than boots is estimated |
+| Windows and floors | What lies against a wall ends 0.4 m below every sill, 0.1 m where nobody lives any more, and rises from there by at most 0.8 m per meter. Inside, it stays 0.4 m below the floor | Invented |
 | Rovers at a gate | One to three a day at halls and plants, so that their lines are deeper than prints | Invented |
 | Once nobody comes any more | Single prints go with the next wind. Half of a way is gone after 30 times the life of a print, at least 4 years, and a bowl before a step in a third of that | Invented |
-| Stones around the eye | One in up to half of the cells of 3.3 m, and smaller ones in cells of 1.2 m. Fewer in moving sand, in snow, and without air. Twice as wide means a quarter as many | Invented |
+| Stones around the eye | Around a block, in patches where the wind has dug, and small ones around large ones. Between them lies none. A stone sits 0.12 to 0.3 of its size deep | Form from memory of deserts and beaches, numbers invented |
+| Pebbles | None is wider than a hand. They lie around blocks, in scoured ground, and in beds that water has left on slopes, sunk by a third to two thirds | Same |
+| Ripples | In pockets of loose sand, 10 to 15 times as long as high. Between the pockets the ground is flat | On Earth it is [15 to 20 times][ripple-index] (search excerpt, not opened). Ours are a little higher, or nobody would see them. The pockets are invented |
+| Thin snow | It fills hollows up to one level. The troughs of the ripples fill first | Theoretical form, depth of the hollows invented |
+| Foot of the soil heap | 0.15 of its height where the steep part ends, and it runs out over about half of that height | Form of old slopes from memory, numbers invented |
+| Rock on open ground | Plates look out on up to 30% of the land where wind can lift grains, 16% where much sand moves, 14% where it rains, and nowhere without air | The causes are theoretical, the shares invented. Without air, impacts have ground rock to dust many meters deep |
+| Width of a plate | About 3.4 m, and some have broken on into pieces of 1.2 m. They lie in sheets of 22 cm | Invented |
+| Ridges of sand | Across the wind, on 20 to 32% of the land. As far apart as the smallest dune: about 53 grains, times the density of a grain over that of the air, within 2.4 and 9 m | The law is by [Claudin and Andreotti 2006][dune-law] (abstract), its factor from memory. On Mars, ridges are mostly [30 to 60 m apart][ridges] (search excerpt), so ours are the small ones |
+| Nets over ice in the ground | 4.3 m wide, with troughs up to 17 cm deep. Only where water ice is near the surface and there are seasons | Measured on Mars by the Phoenix lander, after a [search excerpt][nets] about the landing site (not opened) |
+| Craters of the size of a room | Radius 0.5 to 12 m, and shallow old ones of up to 27 m, twice as wide means a quarter as many. None below air of more than about 0.03 bar. Where wind blows, sand fills them | Theoretical form, numbers invented |
+| Beds of rain on open land | 1.3 to 3.2 m wide and 24 cm deep, with gravel | Invented |
 | Steepest ground with loose rock | 37°, a height of 0.75 of the distance | Estimated from the slope at which loose rock comes to rest, from memory |
 | Water on the ground | It stands where the ground rises less than 3.5%, and up to 10% in ruts and prints. Steeper ground shows wet streaks | Invented |
 | Where puddles lie | In few hollows of 40 to 70 m, most of them in the low parts of the land, and along ways. After rain they cover 2 to 4% of the ground | Invented |
@@ -288,7 +300,7 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | Wind turbine: 900 m² rotor, 33% efficient, 1.9 for gusts | Derived form, invented size |
 | | High kite, `kites.ts`: a sail as large as the turbine's rotor, 33% efficient, at most 260 kW. 175 kW on Titan | Derived form, invented size, wear, and breakdowns. Kites are proposed for Titan by Hendrix and Yung 2017 (excerpt) |
 | | Reactors also give off three times their power as heat, and pipes bring up to 85% of the warmth that houses need, `heat.ts` | [About a quarter of the heat becomes power][kilopower]. The 85% is invented |
-| Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. With a little too much weight, a platform only sinks into denser air. Below 92% support, the crew throws out building material and cuts loose what is least missed. Below 80%, everyone dies | Derived lift, invented size and limits. Helium is free |
+| Lift, `lift.ts` | Each 58,000 m³ balloon lifts by the difference between the air and helium. With a little too much weight, a platform only sinks into denser air. Below 92% support, the crew makes it lighter, by a tonne at least: first with building material, then with scrap that no workshop can use within five years, then with what is broken, then with the rest of the scrap, and last with what works and is least missed. Below 80%, everyone dies | Derived lift, invented size and limits. Helium is free |
 | Ships, `supply.ts` and `planet/orbits.ts` | They fly when home and the world stand right for half an ellipse, which is every 2.13 years for Mars and 1.60 for Venus. Nobody builds and loads one in less than 1.2 years, so to Saturn they take every second window. Where home and the world have nearly the same year, windows are decades apart; after 12 years a ship takes a slower way (invented). 100 tonnes for Mars. Ships keep to whole windows, 3% early to 5% late | Derived; it agrees with the [780-day cycle][synodic]. The 1.2 years are invented; the cargo is a [vendor claim][starship] |
 | | A flight takes 259 days to Mars and 146 to Venus. A ship that has left lands, whatever happens at home | Derived. Orbits are circles, and nobody pays for a faster way |
 | | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20). A moon without air loses more, because the ship has to brake in the pull of the giant: 0.47 is left at Europa and 0.56 at Callisto | Invented. The direction is physical. The brake follows from the rocket equation with 5 km/s of arrival and 8.8 km/s of exhaust |
@@ -312,8 +324,8 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | Broken or less vital structures yield 40% of their parts, less when worn. After 900 days a broken one is given up | Invented |
 | Metal without rock, `metal.ts` | Where the nearest rock is out of reach, in clouds, on a deep shell of ice, or on a sea without land, there is no ore. 80% of a spare part is metal, and 40% once everything is known. Of a worn part, 70% to 95% of the metal comes back | Invented. At home, 18 of 60 metals come back to more than half ([UNEP 2011][recycling], read in an excerpt), and steel to 70% to 90% (from memory) |
 | | The empty hull of the first ship adds 5% of its load in metal. A wreck is taken apart within 400 days and gives back 55% of its metal. Reactors stay | Invented |
-| | A council that has no ore starts nothing new unless the stores could still keep up the town for 3 to 13 years, a careful one for longer. While ships come, it is one and a half years. For what is urgent, it is one year, or a third of one | Invented |
-| Rafts, `afloat.ts`, `honeycomb.ts` | A raft is 48 m across and carries one to four things, counted in quarters of its deck. Its hull is cast out of the sea; 0.9 tonnes of joints come out of the store of parts | Invented |
+| | A council that has no ore starts nothing new unless the stores could still keep up the town for 3 to 13 years, a careful one for longer. While ships come, it is one and a half years. For what is urgent, it is one year, or a third of one. While a ship is due, it waits for that ship. Without ships, it says that it stops building, and that is over only when the stores hold 1.6 times as much as it keeps back | Invented |
+| Rafts, `afloat.ts`, `honeycomb.ts` | A raft is 48 m across and carries one to four things, counted in quarters of its deck. Its hull is cast out of the sea; 0.9 tonnes of joints come out of the store of parts. A workshop, foundry, clinic, or school goes to the raft with the fewest of these, so that no storm takes them all | Invented |
 | | Waves tilt one raft against the next. Joints tire with the third power of that angle and the 3.5th of gravity; the second row gets less than a quarter of it, the third still less | The angle is our fit to a sum over the [spectrum of waves][waves] on rafts of this size. The rest is theoretical |
 | | An ordinary storm on Undine blows at 19 m/s. It breaks a sound joint of the outer row in 1.4% of all cases and one that is worn out in 15%. A raft whose joint is already broken is lost in 59%. In the second row, it is about a fifth of the first two and half of the last | Invented |
 | | Of the people who live on a raft, 12% drown when a storm takes it and 2% when it goes down in calm water | Invented |
@@ -405,30 +417,32 @@ Without ore, a town can only shrink its losses. The same worlds and seeds with t
 
 - **Without ships and without rock, a town shrinks but need not die.** Each round of use loses some metal, so four of six towns ended their century with 29 to 98 people and hardly any metal in store. Three of the four were still losing people.
 - **It is the counting that saves many of them.** In 28 pairs of runs, 12 towns lived where the council held no metal back, and 19 where it did. None lived only without it. They had grown on parts that nobody could replace.
-- **Parts need building material too.** The council never takes its last foundry apart for a workshop, because the workshop could then make nothing.
+- **Parts need building material too.** The council never takes its last foundry apart for a workshop, because the workshop could then make nothing. It may take its last workshop apart for a pump. With a rule against that, ten towns of 12 people on Venus lived no longer, because nobody could mend that workshop anyway.
 - On the ground of an ordinary world, the ledger is empty and changes nothing.
+- The rows above are from rules 16. Since then, a sinking platform on Venus throws scrap away before what works. The same seven of 12 towns live, with 407 people at the end in the middle instead of 400. Titan was not measured again.
 
 **How to ask the ledger.** Only `metal.ts` has numbers for metal. `hasOre(facts)` says whether there is rock in reach; `facts.farRock` says what lies above it and how deep, and is found in one place, `findFarRock` in `planet/water.ts`. A rule that uses up parts takes them with `move` and then calls `keepWorn(context, kilograms)`, so that their metal goes into `stocks.scrap`. A rule that makes parts asks `mostParts` and calls `makeParts`. `partsToSpare` is what the council may give away, and `metalCauses` is why there are no parts, if metal is the reason. For the picture, `Structure.clearedDay` is the day on which a wreck is gone, and `Sample.metalShare` the least metal so far as a share of what landed.
 
 ### What the sea decides
 
-The preset Undine is a sea without land. All of it is invented. Water, power, and room come from the sea, and no iron does. Twelve seeds for each row, over 100 years:
+The preset Undine is a sea without land. All of it is invented. Water, power, and room come from the sea, and no iron does. Twelve seeds for each row, over 100 years. The row in bold was measured with rules 18, and all others with rules 17, before the halls stood apart:
 
 | People and cargo at the landing | Alive | People at the end, middle | Alive if no wave ever worked a joint |
 | --- | --- | --- | --- |
 | 24, 600 tonnes | 11 | 52 | 12 |
 | 40, 600 tonnes | 11 | 66 | 11 |
-| 60, 600 tonnes, as the preset has it | 8 | 48 | 12 |
+| **60, 600 tonnes, as the preset has it** | **11** | **57** | 12 |
 | 80, 600 tonnes | 7 | 24 | 7 |
 | 24, 240 tonnes | 0 | 0 | 0 |
 | 40, 400 tonnes | 1 | 0 | not run |
 | 60, 240 tonnes | 0 | 0 | not run |
 | 80, 800 tonnes | 10 | 96 | not run |
 
-- **Metal decides, and a small town needs more of it for each person.** The 24 people with 240 tonnes all die, in the middle after 58 years. Give the same towns 100 tonnes more of nothing but spare parts, and 7 of 12 live. With ten tonnes for each person, 0, 1, 8, and 10 of 12 towns live as they grow from 24 to 80 people, probably because each needs some machines whatever its size.
-- **Lost rafts are what a visitor can see, and their weight in the outcome is not proven.** In the 48 pairs with 600 tonnes, 8 towns live only without waves and 4 only with them. That may be luck.
+- **Metal decides, and a small town needs more of it for each person.** The 24 people with 240 tonnes all die, in the middle after 58 years. Give the same towns 100 tonnes more of nothing but spare parts, and 7 of 12 live. With ten tonnes for each person, 0, 1, 8, and 10 of 12 towns lived as they grew from 24 to 80 people (rules 17), probably because each needs some machines whatever its size.
+- **Not everything on one raft.** Until rules 18, the foundry, the clinic, and both workshops landed on one raft in every run. With the same seeds and the halls apart, 11 of 12 towns live instead of 8, and none lives only the old way. The direction fits the reason. The size is not known: of the four towns that did better, only two had lost such halls before.
+- **Lost rafts are what a visitor can see, and their weight in the outcome is not proven.** In the 48 pairs with 600 tonnes (rules 17), 8 towns live only without waves and 4 only with them. That may be luck.
 - **To be alive after 100 years is not to be safe.** Towns of 60 have used up their ship after 34 to 59 years. From then on, they live on worn parts and on houses that they take apart. Six towns of 60 people were run for 200 years. All were gone by year 140.
-- **Of the 11 dead towns with 600 tonnes, the trail of each leads to a lost raft or to spare parts that nobody could make,** and four of them pass a raft.
+- **Of the 11 dead towns with 600 tonnes (rules 17), the trail of each leads to a lost raft or to spare parts that nobody could make,** and four of them pass a raft.
 
 **How it is told.** The log names whatever goes down with a raft. A shortage at sea names the last loss that nobody made up for, even if the tanks lasted for years after it. On land, the log looks back three years.
 
@@ -662,6 +676,10 @@ The table shows, for each planet, how many colonies survive, their size, their c
 [drift-size]: https://doi.org/10.1016/j.coastaleng.2021.103866
 [drift-cube]: https://www.jstage.jst.go.jp/article/jsse1986/15/4/15_4_283/_article/-char/en
 [trails]: https://doi.org/10.1038/40353
+[ripple-index]: https://personal.math.ubc.ca/~njb/Research/ripples.pdf
+[dune-law]: https://arxiv.org/abs/cond-mat/0603656
+[ridges]: https://hirise.lpl.arizona.edu/ESP_038227_2020
+[nets]: https://hirise.lpl.arizona.edu/PSP_008301_2480
 [repose]: https://en.wikipedia.org/wiki/Angle_of_repose
 [fillets]: https://arxiv.org/abs/2109.00052
 [layers]: https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/

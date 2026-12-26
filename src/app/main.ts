@@ -22,8 +22,10 @@ import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { arrivalClock, eclipseClock, eveningClock } from '../view/sky.ts';
+import { Pace, SCALES } from '../view/pace.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
-import type { Pointer } from '../view/asking.ts';
+import { targetOf, type Pointer } from '../view/asking.ts';
+import { bindGestures } from '../view/camera/gestures.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
@@ -56,8 +58,6 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
-/** Pause, in milliseconds, after which the wheel begins a new pull. */
-const PULL_PAUSE = 250;
 /** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
 const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
@@ -93,6 +93,7 @@ view.stage.onRefusal = (reason) => {
   console.error('The graphics card refuses a program.', reason);
   purpose.textContent = 'Your graphics card cannot draw a part of this picture.';
 };
+view.stage.keepLand(options.get('land') === 'pages');
 view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Whether the sheet lies below the picture, as in style.css. */
 const upright = matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)');
@@ -1509,53 +1510,6 @@ function keepLastFrame(): void {
   still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in-out' });
 }
 
-/** The stretch of the way that one pull of the wheel or the finger may cover. */
-let reach: [number, number] = [0, 1];
-let lastWheel = -Infinity;
-
-/**
- * A pull ends in orbit. Only a new one goes on to the other side, so that nobody falls out of
- * orbit, or down from it, without wanting to.
- */
-function reachFrom(by: number): [number, number] {
-  const outward = view.position < 0 || (view.position === 0 && by < 0);
-  if (outward) return mayGoOut() ? [-1, 0] : [0, 0];
-  return run ? [0, 1] : [0, 0];
-}
-
-/** Moves the eye along its way by hand. */
-function pullBy(by: number): void {
-  say(null);
-  stopYears();
-  heading = null;
-  passing = false;
-  view.resting = false;
-  drift = 0;
-  if (view.position === 0 && by > 0 && reach[1] > 0) chooseWindow();
-  // A pull covers the same part of a distance on both sides of the orbit.
-  const pace = reach[0] < 0 ? DESCENT_SECONDS / view.outwardSeconds(innerWidth / innerHeight) : 1;
-  view.position = clamp(view.position + by * pace, ...reach);
-}
-
-canvas.addEventListener(
-  'wheel',
-  (event) => {
-    event.preventDefault();
-    if (!worldReady) return;
-    const now = performance.now();
-    if (now - lastWheel > PULL_PAUSE) reach = reachFrom(event.deltaY);
-    lastWheel = now;
-    const lines = event.deltaMode === 1 ? 30 : 1;
-    pullBy(event.deltaY * lines * 0.00016);
-    showResident();
-    showActions();
-    dirty = true;
-  },
-  { passive: false },
-);
-
-/** Way that a finger may tremble while it points at something, in pixels. */
-const TREMBLE = 6;
 /** Pause between two looks at what lies under the mouse, in milliseconds. */
 const HOVER_PAUSE = 80;
 let lastHover = -Infinity;
@@ -1577,85 +1531,71 @@ function answerAt(event: PointerEvent): void {
   dirty = true;
 }
 
-/**
- * The finger or mouse that pulls the eye up and down. Others are ignored. It pulls once it has
- * moved further than a finger trembles.
- */
-let pull: {
-  id: number;
-  from: [x: number, y: number];
-  y: number;
-  pulls: boolean;
-  reach: [number, number] | null;
-} | null = null;
-canvas.addEventListener('pointerdown', (event) => {
-  // A touch alone is enough to be free, on any way. The eye glides to a stop.
-  if (awaited || heading !== null) {
-    stopYears();
+/** Whoever moves the eye by hand ends the film, wherever it is. */
+view.camera.onChange = () => {
+  if (view.camera.isFree) {
+    // This may end the opening, which would send the eye to the hill, so it comes first.
+    if (awaited || opening.isOn) stopYears();
     heading = null;
     passing = false;
-    showActions();
+    view.resting = false;
+    drift = 0;
+    say(null);
   }
-  if (pull) return;
-  const { pointerId: id, clientX, clientY: y } = event;
-  pull = { id, from: [clientX, y], y, pulls: false, reach: null };
-  canvas.setPointerCapture(event.pointerId);
-});
-canvas.addEventListener('pointermove', (event) => {
-  if (!pull && event.pointerType === 'mouse' && run && event.timeStamp - lastHover > HOVER_PAUSE) {
+  showActions();
+  dirty = true;
+};
+bindGestures(canvas, view.camera, {
+  isReady: () => worldReady,
+  onMove: () => {
+    dirty = true;
+  },
+  onTap: answerAt,
+  // Goes to the building that somebody points at, or goes along with a person.
+  onDouble: (event) => {
+    const asked = run && worldReady ? view.ask(pointerOf(event), false)?.asked : undefined;
+    const target = asked ? targetOf(asked) : null;
+    if (!target) return false;
+    return 'person' in target ? view.camera.follow(target) : view.camera.goTo(target);
+  },
+  onHover: (event) => {
+    if (!run || event.timeStamp - lastHover <= HOVER_PAUSE) return;
     lastHover = event.timeStamp;
     canvas.classList.toggle('answers', view.ask(pointerOf(event), false) !== null);
-  }
-  if (pull?.id !== event.pointerId || !worldReady || event.clientY === pull.y) return;
-  const [x, y] = pull.from;
-  pull.pulls ||= Math.hypot(event.clientX - x, event.clientY - y) >= TREMBLE;
-  if (!pull.pulls) return;
-  const by = ((pull.y - event.clientY) / innerHeight) * 0.6;
-  reach = pull.reach ??= reachFrom(by);
-  pullBy(by);
-  pull.y = event.clientY;
-  dirty = true;
-  showActions();
+  },
 });
-for (const end of ['pointerup', 'pointercancel'] as const) {
-  canvas.addEventListener(end, (event) => {
-    if (pull?.id !== event.pointerId) return;
-    const { pulls } = pull;
-    pull = null;
-    if (end === 'pointerup' && !pulls) answerAt(event);
-  });
-}
-
-let scale = 1;
-const frameTimes: number[] = [];
-
-function resize(): void {
-  view.stage.resize(
-    innerWidth,
-    innerHeight,
-    Math.min(devicePixelRatio, quality.pixelRatio) * scale,
-  );
-  dirty = true;
-}
 
 /**
- * Draws fewer pixels when frames take too long. Only judged while everything moves.
- *
- * One long frame says nothing: a program was made ready, or the page lay behind another. The
- * frame in the middle counts, and a very slow machine does not have to wait for 24 of them.
+ * How fine the pictures are while things move. It works only for those who ask for `pace` in the
+ * address, because small pictures still leave rows of dots while the eye moves. `scale` there holds
+ * one size, to look at it.
  */
-function adapt(elapsed: number): void {
-  // Whoever asks for a quality in the address gets it.
-  if (options.has('quality') || elapsed > 1000) return;
-  frameTimes.push(elapsed);
-  const spent = frameTimes.reduce((sum, time) => sum + time, 0);
-  if (frameTimes.length < (spent > 1500 ? 9 : 24)) return;
-  const middle = frameTimes.sort((a, b) => a - b)[frameTimes.length >> 1]!;
-  frameTimes.length = 0;
-  if (middle > 30 && scale > 0.5) {
-    scale = Math.max(0.5, scale * clamp(Math.sqrt(24 / middle), 0.6, 0.85));
-    resize();
+const pace = options.has('pace') ? new Pace() : null;
+/** Whether the last step of the clock drew a picture in which something moved. */
+let hasMoved = false;
+/** Where the eye was when the pace began to learn what the card can do there. */
+let pacedAt = 0;
+
+function resize(): void {
+  view.stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, quality.pixelRatio));
+  dirty = true;
+}
+
+function setScale(): void {
+  const asked = Number(options.get('scale')) || 1;
+  const scale = pace?.scale ?? clamp(asked, SCALES.at(-1)!, 1);
+  view.stage.setScale(scale, pace !== null || options.has('scale'));
+}
+
+/** Learns from the time since the last picture how fine the next ones can be. */
+function keepPace(elapsed: number): void {
+  if (!pace) return;
+  if (Math.abs(view.position - pacedAt) > 0.15) {
+    pacedAt = view.position;
+    pace.forget();
   }
+  if (!hasMoved) pace.pause();
+  else if (pace.take(elapsed)) setScale();
 }
 
 let said: Remark[] = [];
@@ -1810,13 +1750,15 @@ function frame(now: number): void {
     placeBorder();
     view.render(innerWidth / innerHeight);
     showChart();
-    if (moving) adapt(elapsed);
+    if (moving) keepPace(elapsed);
     dirty = false;
-  }
+  } else if (view.stage.isUnfinished) view.render(innerWidth / innerHeight, undefined, true);
+  hasMoved = moving;
   requestAnimationFrame(frame);
 }
 
 addEventListener('resize', resize);
+setScale();
 resize();
 canvas.addEventListener('webglcontextrestored', () => {
   dirty = true;

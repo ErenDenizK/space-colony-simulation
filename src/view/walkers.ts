@@ -24,7 +24,7 @@ import type { Outsider } from './traffic.ts';
 
 /** Most people who get a body of their own, and how far away they may be, in meters. */
 const MOST = 24;
-const REACH = 110;
+export const WALKERS_REACH = 110;
 /** From this share of the way on, the body fades into the walk that everybody has. */
 const FADES_FROM = 0.75;
 /** Seconds in which somebody goes over to a body of their own. */
@@ -159,7 +159,7 @@ export class Walkers {
     eye: Vector3,
     seconds: number,
     height: HeightProbe,
-    atOnce = false,
+    { atOnce = false, reach: widest = WALKERS_REACH }: { atOnce?: boolean; reach?: number } = {},
   ): Map<number, Movement> {
     const began = performance.now();
     const moves = new Map<number, Movement>();
@@ -170,7 +170,7 @@ export class Walkers {
         row,
         away: Math.hypot(one.x - eye.x, one.y - eye.y, one.z - eye.z),
       }))
-      .filter(({ one, away }) => one.kind === 'walker' && one.person >= 0 && away < REACH)
+      .filter(({ one, away }) => one.kind === 'walker' && one.person >= 0 && away < widest)
       .sort((a, b) => a.away - b.away);
     if (!joints?.binds || joints.address === null || near.length === 0) {
       this.letGo(new Set());
@@ -178,7 +178,7 @@ export class Walkers {
     }
     this.places ??= MOTIONS.claim(MOST);
     // Whoever is next in line has a share of zero, so nobody notices when they come in.
-    const reach = Math.min(REACH, near[MOST]?.away ?? REACH);
+    const reach = Math.min(widest, near[MOST]?.away ?? widest);
     const chosen = near.slice(0, MOST);
     this.letGo(new Set(chosen.map(({ one }) => one.figure)));
     this.lessons = atOnce ? Infinity : 1;

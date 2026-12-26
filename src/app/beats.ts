@@ -10,10 +10,9 @@
 
 import { countOf, spokenDays } from '../core/colony/colony.ts';
 import { hasTwin } from '../core/colony/compare.ts';
-import { EVENT_TYPES } from '../core/colony/events.ts';
+import { EVENT_TYPES, isYours } from '../core/colony/events.ts';
 import type { Question } from '../core/colony/questions.ts';
 import { HOW_THEY_DIE, traceCauses } from '../core/colony/report.ts';
-import { YOURS } from '../core/colony/systems/interventions.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -265,7 +264,8 @@ export function chooseBeats(state: ColonyState, founding = ''): Beat[] {
     const famous =
       event.kind === 'death' && event.people.length === 1 && record.known.has(event.people[0]!);
     if (event.weight === 0 && !famous) continue;
-    if (event.kind === 'intervention') continue;
+    // The change itself is told by whoever tells of both futures.
+    if (event.kind === 'intervention' || isYours(event)) continue;
     const toll = tollOf(record, event);
     const first = !seen.has(event.kind);
     seen.add(event.kind);
@@ -356,10 +356,7 @@ const lower = (text: string): string => text[0]!.toLowerCase() + text.slice(1);
 
 /** The change itself, as the first moment that only one of the two futures has. */
 function changeOf(now: ColonyState, { intervention, label }: Question): Beat {
-  const event = now.log.find(
-    ({ day, causes }) =>
-      day === intervention.day && causes.some((cause) => 'fact' in cause && cause.fact === YOURS),
-  );
+  const event = now.log.find((one) => one.day === intervention.day && isYours(one));
   return {
     day: intervention.day,
     event: null,
