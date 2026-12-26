@@ -144,7 +144,7 @@ void main() {
     color *= isLoad ? 1.0 : 0.35;
   } else if (vCrate.x < 1.5) {
     // The wheel and the bars are bare metal, and the case below them is dull.
-    color *= isLoad ? 1.3 : 0.4 * (1.0 - 0.45 * line(abs(abs(vAt.x) - 0.5), 0.05, pixel));
+    color *= isLoad ? 1.3 : 0.55 * (1.0 - 0.45 * line(abs(abs(vAt.x) - 0.5), 0.05, pixel));
     shine = isLoad ? 0.35 : 0.0;
   } else if (vCrate.x < 2.5) {
     color *= isLoad ? 1.0 - 0.35 * line(abs(abs(vAt.y + 0.02) - 0.18), 0.03, pixel) : 0.4;
@@ -180,7 +180,7 @@ void main() {
   float pixel = max(length(fwidth(vAt.xz)) * 0.7, 1e-4);
   // An outline that is thinner than a pixel becomes a dull floor of the same color.
   float drawn = line(abs(edge - 0.07), 0.07, pixel);
-  float cover = clamp(0.95 * drawn + 0.16 + 0.12 * smoothstep(0.1, 0.5, pixel), 0.0, 1.0);
+  float cover = clamp(0.95 * drawn + 0.16 + 0.22 * smoothstep(0.1, 0.5, pixel), 0.0, 1.0);
   vec3 color = paint() * vec3(0.62, 0.55, 0.52) * (0.85 + 0.3 * vCrate.z) * reaching(vCrate.y);
   outColor = vec4(color * cover, ${CRATE} * cover);
 }
