@@ -1,20 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as bodies from '../../src/view/shaders/bodies.ts';
-import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
-import * as floor from '../../src/view/shaders/floor.ts';
-import * as land from '../../src/view/shaders/land.ts';
-import * as gather from '../../src/view/shaders/gather.ts';
-import * as mirroredSky from '../../src/view/shaders/mirrored-sky.ts';
-import * as object from '../../src/view/shaders/object.ts';
-import * as openSea from '../../src/view/shaders/open-sea.ts';
-import * as pages from '../../src/view/shaders/pages.ts';
-import * as passes from '../../src/view/shaders/passes.ts';
-import * as spray from '../../src/view/shaders/spray.ts';
-import * as rimSpray from '../../src/view/shaders/rim-spray.ts';
-import * as settled from '../../src/view/shaders/settled.ts';
-import * as terrain from '../../src/view/shaders/terrain.ts';
-import * as unseen from '../../src/view/shaders/unseen.ts';
-import { preprocessed, type Defines } from '../../tools/cost/shader-text.ts';
+import { filled, links, PROGRAMS, variantsOf } from '../../tools/cost/programs.ts';
+import { preprocessed } from '../../tools/cost/shader-text.ts';
 
 /**
  * What every browser with WebGL 2 has to offer, and what a program can count on. Software drawing
@@ -94,61 +82,7 @@ function sameNames(source: string): string[] {
 
 const sum = (list: { size: number }[]): number => list.reduce((total, { size }) => total + size, 0);
 
-/** Every way in which a program is built: each switch that it asks for, on and off. */
-function variants(source: string): Defines[] {
-  const asks = (word: string): boolean => new RegExp(`#.*\\b${word}\\b`).test(source);
-  const shapes: Defines[] = [{}];
-  if (asks('BAR')) shapes.push({ BAR: 'NEAR' }, { BAR: 'FAR' });
-  if (asks('FILM')) shapes.push({ FILM: '1' });
-  if (asks('CLOUD_DECK')) shapes.push({ CLOUD_DECK: '1' });
-  if (asks('TORN')) shapes.push({ TORN: '1' });
-  if (asks('SEA')) shapes.push({ SEA: '1' });
-  if (asks('DRY')) shapes.push({ DRY: '1' });
-  if (asks('DEEP')) shapes.push({ DEEP: '1' });
-  if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
-  if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
-  // Whoever reads pages is never drawn into one.
-  if (asks('PAGE') && !source.includes('uPageTable'))
-    shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
-  for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
-    if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
-  if (asks('CONTACT'))
-    shapes.push(...['PRESSED', 'VISITED', 'CLOSE'].map((one) => ({ CONTACT: '1', [one]: '1' })));
-  if (asks('CLOSE')) shapes.push({ CONTACT: '1', CLOSE: '1', CLEARS: '1' });
-  if (asks('BOWL')) shapes.push({ BOWL: '1', WORN: '1' });
-  if (asks('SILL')) shapes.push({ SILL: '1', LIMITS: '1' });
-  if (asks('INDOORS')) shapes.push({ CONTACT: '1', INDOORS: '1' });
-  if (asks('EVER')) shapes.push({ SWEPT: '1', CLEARS: '1', EVER: '1' });
-  // What a planet has is built in for all of its ground.
-  const planets = asks('CRATERS') ? [{}, { CRATERS: '1', VENTS: '1' }] : [{}];
-  const hosts = asks('HOSTED') ? [{}, { HOSTED: '1' }] : [{}];
-  return shapes.flatMap((shape) =>
-    planets.flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
-  );
-}
-
-const programs = [
-  bodies,
-  cloudShade,
-  floor,
-  gather,
-  land,
-  mirroredSky,
-  object,
-  openSea,
-  pages,
-  passes,
-  rimSpray,
-  settled,
-  spray,
-  terrain,
-  unseen,
-].flatMap((file) =>
-  Object.entries(file).filter(
-    (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && entry[1].includes('void main'),
-  ),
-);
+const programs = [...PROGRAMS];
 
 describe('programs for the graphics card', () => {
   it('are all looked at', () => {
@@ -164,9 +98,31 @@ describe('programs for the graphics card', () => {
           expect(known, `${name} has a switch that this test does not try`).toContain(word);
   });
 
+  it('are on the list, whichever file they come from', () => {
+    const folder = new URL('../../src/view/', import.meta.url);
+    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' });
+    const written = files
+      .filter((name) => /shaders(?:\/[\w-]+)?\.ts$/.test(name))
+      .flatMap((name) => [
+        ...readFileSync(new URL(name, folder), 'utf8').matchAll(
+          /^export const (\w+) = \/\* glsl \*\/ `$([\s\S]*?)^`/gm,
+        ),
+      ])
+      .filter(([, , text]) => text!.includes('void main'))
+      .map(([, name]) => name!);
+    expect(written.length).toBeGreaterThan(20);
+    expect(written.filter((name) => !PROGRAMS.has(name))).toEqual([]);
+    const linked = links().map(({ name }) => name);
+    for (const name of PROGRAMS.keys())
+      expect(
+        linked.some((one) => one.includes(name)),
+        `${name} is linked nowhere`,
+      ).toBe(true);
+  });
+
   it.each(programs)('%s asks for no more than every browser offers', (name, source) => {
-    for (const defines of variants(source)) {
-      const text = preprocessed(source.replaceAll(/__\w+__/g, '8'), defines);
+    for (const defines of variantsOf(source)) {
+      const text = preprocessed(filled(source), defines);
       const uniforms = declared(text, 'uniform');
       const isTexture = ({ type }: { type: string }): boolean => type.includes('sampler');
       const isVertex = name.includes('VERTEX');
