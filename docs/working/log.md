@@ -4,6 +4,15 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: Light and air
+
+- **The first hour that anybody sees was never looked at from above.** The page opens at half past six in the evening. All comparisons from above were made at noon, and the evening was judged from the ground, where it is beautiful. Now the list of views needs the opening hour from every height.
+- **The bright side of the sky faded just when it mattered.** The rule for it ended as the star sank, though in nature the last light gathers there more and more. Reading the numbers of one picture showed it in a minute: three quarters of the light came from the even glow of the night.
+- **Limits in the wrong place made slabs of the clouds.** Cover was cut to 0 to 1 before it was blended between two samples, so every edge fell on a sample. Blend first and cut afterwards.
+- **Counting reads was better than measuring time.** On a machine that many helpers share, times moved by ten percent and more. A program that counts its own reads of textures gave the same number each time, and showed that at the shore clear air cost more reads than the clouds in it.
+- **A pattern that repeats turns into wallpaper from above.** Drifts of snow on the ice repeated every 90 m, and from above the ice looked like cloth.
+- **A guess about contrast was half right.** Less of it at a low star lets the ground of Mars be seen, but the sky stays burnt out. The trial was taken back, because nobody had seen what it does to TRAPPIST-1e.
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
