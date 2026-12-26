@@ -254,7 +254,8 @@ function addTall(crew: Crew): Piece {
     brace: ({ x, z }, angle) => {
       const lip = HOLD.depth / 2 + 0.03;
       const below = x - (z - lip) * Math.tan(angle);
-      return v(Math.max(-4, Math.min(4.2, below)), HOLD.top - 0.62, lip);
+      // The last one hangs from the jib alone, since nothing of the hold is below it.
+      return Math.abs(below) < 4.3 ? v(below, HOLD.top - 0.62, lip) : null;
     },
   });
   addUmbrella(parts, { ...base, ribs: fan(1.17, 2.1, 3, () => [7, 2.35]) });
@@ -334,7 +335,7 @@ function addBeside(crew: Crew): Piece {
   const base = { ...girth(place, 0, place.ring + 3.0), wear, random };
   const raised = addUmbrella(parts, {
     ...base,
-    ribs: fan(-0.5, 1.06, 4, () => [7.3, place.ring + 3.15]),
+    ribs: fan(-0.5, 1.06, 4, () => [7.3, place.ring + 3.55]),
     brace: bracesOn(place, -0.72, place.ring + 2.38, [
       [0.1, 0.42],
       [0.74, 0.34],
@@ -502,7 +503,7 @@ function addWings(crew: Crew): Piece {
   });
   const front = addUmbrella(parts, {
     ...over(second, 'large'),
-    ribs: fan(-0.52, 1.02, 4, () => [8.5, second.ring + 3.3]),
+    ribs: fan(-0.52, 1.02, 4, () => [8.5, second.ring + 3.75]),
     brace: bracesOn(second, COMMONS.large.to - 0.72, second.ring + 2.33, [
       [0.03, 0.34],
       [0.62, 0.34],
@@ -510,7 +511,7 @@ function addWings(crew: Crew): Piece {
   });
   addUmbrella(parts, {
     ...over(third, 'small'),
-    ribs: fan(-0.2, 0.78, 3, () => [7, third.ring + 3.1]),
+    ribs: fan(-0.2, 0.78, 3, () => [7, third.ring + 3.5]),
     brace: bracesOn(third, COMMONS.small.to - 0.72, third.ring + 2.28, [[0.3, 0.36]]),
   });
   const ropes = addMast(parts, {

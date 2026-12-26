@@ -343,7 +343,10 @@ export function shipParts(
     }
   }
   if (size !== 12)
-    parts.push({ id: `home-ship-hold-${step(CARGO_STEPS)}`, at: [cargoAside(size), 0, 0] });
+    parts.push({
+      id: `home-ship-hold-${step(CARGO_STEPS)}`,
+      at: [cargoAside(size), HOLD.floor, 0],
+    });
   else if (step(YARD_STEPS) < YARD_STEPS - 1)
     parts.push({ id: `home-ship-yard-${step(YARD_STEPS)}`, at: [0, 0, 0] });
   return parts;

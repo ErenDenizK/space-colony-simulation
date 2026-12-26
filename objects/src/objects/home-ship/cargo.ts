@@ -329,7 +329,7 @@ export function addCargo(
 export function cargoSpots(step: number): Spot[] {
   const { left, right, front } = ROOM;
   const spots: Spot[] = [];
-  if (step >= 2)
+  if (step >= 1)
     spots.push({ at: v(right - 1.6, FLOOR, front - 1.1), heading: 0.3, seated: false });
   if (step >= 3)
     spots.push({ at: v(left + 2.4, FLOOR, front - 1.9), heading: -0.4, seated: false });

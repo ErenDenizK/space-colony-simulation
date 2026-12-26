@@ -2,6 +2,14 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-26: A ship to live in
+
+- **Three rough models at dusk beside a house settled the shape in an hour.** Two of them were more sensible on paper. Only one looked like something that the people of these houses would make.
+- **A small renderer without a browser changed how often one looks.** Ten helpers shared one browser, and a picture could wait for a quarter of an hour. Triangles drawn by the processor, with a sun and its shadow, took a minute and showed nearly every fault.
+- **A wall was gone for two hours and nobody missed it.** A careless edit had removed the wall around the doors. The hold was open, lit, and full, so every picture of it looked good. Compare with an earlier picture, not only with what you hope to see.
+- **Lines through things are easy to find by machine.** A script asked for every rod whether its middle line crosses a triangle of another part. It found a leg that went through the mast, crates in crates, and braces through a window. Eyes had found none of them.
+- **A thing with more windows than lamps wants to be several things.** Pieces that stand on each other gave each cabin a lamp of its own, and made the load and the years cheap as well.
+
 ## 2026-12-26: Every side, every stage, every door
 
 - **A repair that saves light hid a wall of plants.** The page puts a lit card where a plain mesh dims a window. A greenhouse is one large window, so from 60 m on a flat green slab stood before it. Only a picture from far away showed it. Look at every object from its middle distance too.

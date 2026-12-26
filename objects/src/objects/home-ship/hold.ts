@@ -175,8 +175,9 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
   const { width, top, bottom, radius, door, lock } = plan;
   const y = (top + bottom) / 2;
   const plate = new Outline(roundedRectangle(width - 0.3, top - bottom - 0.3, radius - 0.15, 8));
-  const hole = roundedRectangle(door.width, door.height, door.radius, 8).map((p) =>
-    p.set(p.x + door.x, p.y + DOOR_Y - y),
+  // The frame covers the edge of the plate, which would lie in the same place otherwise.
+  const hole = roundedRectangle(door.width + 0.12, door.height + 0.12, door.radius + 0.06, 8).map(
+    (p) => p.set(p.x + door.x, p.y + DOOR_Y - y),
   );
   plate.holes.push(new Path(hole.reverse()));
   if (lock) {
@@ -185,6 +186,11 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
     );
     plate.holes.push(new Path(small.reverse()));
   }
+  parts.add(
+    'hard',
+    new ExtrudeGeometry(plate, { depth: 0.16, bevelEnabled: false }).translate(0, y, WALL - 0.16),
+    blend(PALETTE.shellInside, PALETTE.shell, 0.25),
+  );
   // The frame of the wide door has a seat for its leaf and a seal that is still good.
   const at = (x: number, up: number, z: number): Vector3 => v(door.x + x, DOOR_Y + up, WALL + z);
   parts.add(

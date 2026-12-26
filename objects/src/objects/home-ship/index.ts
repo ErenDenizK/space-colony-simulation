@@ -5,6 +5,7 @@ import { PartBin } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { addBerths, BERTHS } from './berths';
 import { addCargo, addYard, cargoSpots } from './cargo';
+import { MovedBin } from './cloak';
 import { addHull, type Piece } from './hull';
 import {
   CARGO_STEPS,
@@ -13,6 +14,7 @@ import {
   cloakHeight,
   CLOAKS,
   COMMONS,
+  HOLD,
   SHIP_SIZES,
   SHIPS,
   type ShipSize,
@@ -158,8 +160,11 @@ export const definition: ObjectDefinition = {
         addYard(parts, Math.min(cargo, YARD_STEPS - 1), random);
         return { rooms: [], outside: [], entry: null, ropes: [] };
       }
-      const lamp = addCargo(parts, veils, cargo, random);
-      const spots = cargoSpots(cargo);
+      // It is drawn in the space of the ship, but stands on the floor of the hold.
+      const down = new Vector3(0, -HOLD.floor, 0);
+      const lamp = addCargo(new MovedBin(parts, down), veils, cargo, random).add(down);
+      veils.move('holdlamps', down);
+      const spots = cargoSpots(cargo).map((spot) => ({ ...spot, at: spot.at.add(down) }));
       const room = { mesh: 'hold', shines: 'holdlamps', lamps: [lamp], panes: [], spots };
       return { rooms: [room], outside: [], entry: null, ropes: [] };
     };
@@ -177,7 +182,7 @@ export const definition: ObjectDefinition = {
       }
       if (size === 200) root.add(make(hull(80)));
       if (size !== 12 || cargo < YARD_STEPS - 1)
-        root.add(make(load, new Vector3(cargoAside(size), 0, 0)));
+        root.add(make(load, new Vector3(cargoAside(size), size === 12 ? 0 : HOLD.floor, 0)));
     }
     const lamps: Lamp[] = describeShip(root).outside.map((position) => ({
       position,

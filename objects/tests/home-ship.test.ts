@@ -1,4 +1,4 @@
-import { Box3, Color, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, Color, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BuildContext, ParameterValues } from '../src/contract';
 import { createRandom } from '../src/kit/random';
@@ -112,6 +112,24 @@ describe('what the ship tells the page', () => {
       expect(entry!.threshold.y).toBeCloseTo(HOLD.floor, 1);
       expect(motions).toHaveProperty('door');
       expect(new Box3().setFromObject(root).min.y).toBeLessThan(0.01);
+    },
+    SLOW_MILLISECONDS,
+  );
+
+  it.each([
+    [36, -2.5],
+    [80, 2.55],
+  ] as const)(
+    'has a wall around the doors of its hold: ship for %s',
+    async (size, x) => {
+      const { root } = await build({
+        crew: SHIP_SIZES.indexOf(size),
+        piece: PIECES.indexOf('hull'),
+      });
+      root.updateMatrixWorld(true);
+      const start = new Vector3(SHIPS[size].hold.x + x, HOLD.top - 1, 12);
+      const [hit] = new Raycaster(start, new Vector3(0, 0, -1)).intersectObject(root);
+      expect(hit!.point.z).toBeCloseTo(HOLD.depth / 2 - HOLD.set, 1);
     },
     SLOW_MILLISECONDS,
   );
