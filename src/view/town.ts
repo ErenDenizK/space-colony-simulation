@@ -96,6 +96,8 @@ const CASTS_SHADE = {
     kind !== 'name-plate' &&
     kind !== 'ship-hull' &&
     kind !== 'skiff' &&
+    kind !== 'raft-edge' &&
+    kind !== 'breakwater' &&
     kind !== 'deck-lamp',
 };
 
