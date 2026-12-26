@@ -5,7 +5,7 @@
 
 import { countOf, listOf, structureName } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
-import { robotsFoundry } from '../core/colony/founding.ts';
+import { isRobotsFoundry } from '../core/colony/founding.ts';
 import { crewOn, shareDone } from '../core/colony/sites.ts';
 import {
   DAYS_PER_YEAR,
@@ -39,7 +39,7 @@ export function howItBegan(state: ColonyState, structure: Structure): string {
       .filter((words) => words !== '')
       .join(' ');
   if (!state.ship) return 'It came with the first ship.';
-  if (structure !== robotsFoundry({ state })) return 'Robots set it up before anybody came.';
+  if (!isRobotsFoundry(state, structure)) return 'Robots set it up before anybody came.';
   const panels = Math.round((state.flows['cast by robots']?.material ?? 0) / 1000);
   return `Robots cast ${panels} tonnes of wall panels with it, and then it was worn out.`;
 }

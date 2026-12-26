@@ -113,6 +113,12 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       (one) => one.day,
       (one) => one,
     ),
+    halts: kept(
+      ship?.halts,
+      day,
+      ({ from }) => from,
+      ({ until, ...halt }) => ({ ...halt, until: over(until) }),
+    ),
     rules: upTo(state.rules, day, (rule) => rule.since).map(({ kind, since, event, until }) => ({
       kind,
       since,

@@ -57,12 +57,16 @@ import { stakeOut } from '../sites.ts';
 import {
   foundryBeforeTheLastPanels,
   isAheadOfPlan,
+  isSlowedByPanels,
   mayUseKeptPanels,
+  NO_PANELS,
   noteNoPanels,
   notePutOff,
+  panelsInHouses,
   panelsKept,
   storesOf,
   urgencyIn,
+  type Stores,
 } from '../waiting.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
@@ -167,8 +171,13 @@ export function isPoorInPower(context: ColonyContext): boolean {
 
 /** Greenhouses that grow so many kilograms of food a day, with what the colony knows. */
 export function greenhousesFor(state: ColonyState, foodPerDay: number): number {
-  const knowledge = 1 + 0.35 * state.society.technology;
-  return Math.ceil(foodPerDay / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge));
+  return Math.ceil(foodPerDay / greenhouseOutput(state));
+}
+
+/** Kilograms of food that a council counts on from one greenhouse in a day. */
+function greenhouseOutput({ society }: ColonyState): number {
+  const knowledge = 1 + 0.35 * society.technology;
+  return GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge;
 }
 
 export function assessNeeds(context: ColonyContext): Need[] {
@@ -234,7 +243,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     'greenhouse',
     greenhousesFor(state, foodNeed),
     4 * urgency.food,
-    `${Math.round(expected)} people will need ${Math.round(foodNeed)} kg of food a day.`,
+    state.ship
+      ? whyMoreFood(state, expected, foodNeed, stores)
+      : `${Math.round(expected)} people will need ${Math.round(foodNeed)} kg of food a day.`,
     shortageCause(state, 'food'),
   );
 
@@ -248,7 +259,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     2.4 * urgency.homes,
     state.ship && state.ship.aboard > 0 && shipBeds(state) > 0
       ? `${countOf(state.ship.aboard, 'person sleeps', 'people sleep')} aboard the ship. The air filters there last another ${spokenDays(filtersLast(state))}, and longer with every house.`
-      : `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
+      : state.ship
+        ? `There are good beds for ${standing(state, 'house').length * HOUSE_CAPACITY} people. ${people} live here, and the council plans for ${Math.round(expected)}.`
+        : `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
   );
   if (facts.site.kind === 'floating') {
     add(
@@ -272,11 +285,14 @@ export function assessNeeds(context: ColonyContext): Need[] {
     if (wanted === 'planner.ts') continue;
     const needed = people >= wanted.from && (children || !wanted.forChildren);
     const idle = !staffed && Object.keys(crew).length > 0;
+    const isSlow = kind === 'foundry' && staffed && isSlowedByPanels(state);
     add(
       kind,
-      needed ? 1 + (idle ? 0 : Math.floor(people / wanted.each)) : 0,
-      wanted.weight * (kind === 'foundry' ? urgency.walls : 1),
-      whyInAShip(context, kind) ?? wanted.reason,
+      needed ? 1 + (idle ? 0 : Math.floor(people / wanted.each)) + (isSlow ? 1 : 0) : 0,
+      wanted.weight * (kind === 'foundry' ? (isSlow ? NO_PANELS : urgency.walls) : 1),
+      (isSlow
+        ? 'People stand idle, because the foundry casts wall panels more slowly than they build.'
+        : whyInAShip(context, kind)) ?? wanted.reason,
     );
   }
   add(
@@ -349,14 +365,37 @@ function addRafts(context: ColonyContext, needs: readonly Need[]): Need[] {
 function whyInAShip(context: ColonyContext, kind: StructureKind): string | null {
   const { state } = context;
   if (kind === 'clinic' && isSickBayOpen(state))
-    return 'The sick bay of the ship has beds for half of them, and medicine for two years.';
+    return 'The sick bay of the ship can care for only half of them.';
   if (kind === 'foundry' && state.ship) {
-    const houses = Math.floor(state.stocks.material / materialFor(context, 'house'));
+    const houses = panelsInHouses(context);
     return houses === 0
-      ? 'There are no wall panels left for another house.'
-      : `The wall panels that are left are enough for ${countOf(houses, 'more house', 'more houses')}.`;
+      ? 'There are no wall panels left for another house, and only a foundry can make new ones.'
+      : `There are wall panels for ${countOf(houses, 'more house', 'more houses')}, and only a foundry can make new ones.`;
   }
   return null;
+}
+
+/** Compares the greenhouses with the people that the council plans for, as the rule does. */
+function whyMoreFood(
+  state: ColonyState,
+  expected: number,
+  foodNeed: number,
+  { food }: Stores,
+): string {
+  const built = standing(state, 'greenhouse').length;
+  const coming = state.projects.filter(({ kind }) => kind === 'greenhouse').length;
+  const stores = `The food in store lasts ${spokenDays(food)}.`;
+  if (built + coming === 0)
+    return `Nothing grows here yet, and the council plans for ${Math.round(expected)} people. ${stores}`;
+  const each = foodNeed / greenhouseOutput(state);
+  const fed = Math.floor(((built + coming) * expected) / each);
+  const which =
+    coming > 0
+      ? 'With those that are being built, the greenhouses'
+      : built > 1
+        ? 'The greenhouses'
+        : 'The greenhouse';
+  return `${which} can feed ${fed} people, and the council plans for ${Math.round(expected)}. ${stores}`;
 }
 
 type AddNeed = (

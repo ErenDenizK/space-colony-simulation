@@ -1,8 +1,9 @@
 /** Turns spare hands into finished buildings. */
 
+import { clamp } from '../../math.ts';
 import { addStructure, countOf, record, spokenDays, structureName } from '../colony.ts';
 import { STRUCTURE_TYPES } from '../content.ts';
-import { HAULING_PER_TONNE } from '../home-ship.ts';
+import { HAULING_PER_TONNE, unload } from '../home-ship.ts';
 import { firstKite } from '../kites.ts';
 import type { ColonyState, ColonySystem, Project } from '../types.ts';
 import { forgetLargeCrews } from '../sites.ts';
@@ -10,14 +11,24 @@ import { sendCrews, type Shift } from './roster.ts';
 
 /** Person-days in one step for which there is room on the ramp of the ship (invented). */
 const RAMP_DAYS = 40;
+/** The most free hands that carry crates, as a share, because building matters more (invented). */
+const CARRIERS = 0.25;
 
-/** Carries crates out of the ship. At most half of the free hands do so, and the rest build. */
+/** Free person-days in one step up to which nobody can be spared for the crates (invented). */
+const FEW_HANDS = 20;
+
+/**
+ * Carries crates out of the ship, while the rest of the free hands build. A handful of people
+ * leave them in the hold until they need them, because their food runs out before a greenhouse
+ * stands if they do both.
+ */
 function emptyHold({ ship }: ColonyState, hands: number): Shift | null {
   if (!ship || ship.hold <= 0) return null;
   const needed = (ship.hold / 1000) * HAULING_PER_TONNE;
-  const days = Math.min(hands * 0.5, RAMP_DAYS, needed);
+  const share = CARRIERS * clamp((hands - FEW_HANDS) / (2 * FEW_HANDS), 0, 1);
+  const days = Math.min(hands * share, RAMP_DAYS, needed);
   if (days <= 0) return null;
-  ship.hold = days < needed ? ship.hold - (days / HAULING_PER_TONNE) * 1000 : 0;
+  unload(ship, days < needed ? (days / HAULING_PER_TONNE) * 1000 : ship.hold);
   return { site: null, spells: ship.unloading, days, done: 0, most: days };
 }
 

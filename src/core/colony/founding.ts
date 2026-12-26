@@ -19,7 +19,14 @@ import {
 import { FOUNDRY_OUTPUT, GENERATORS, STRUCTURE_TYPES } from './content.ts';
 import { landedShip } from './home-ship.ts';
 import { measurePowerDemand, measurePowerSupply, usablePower } from './systems/power.ts';
-import type { ColonyContext, EventCause, HomeShip, Structure, StructureKind } from './types.ts';
+import type {
+  ColonyContext,
+  ColonyState,
+  EventCause,
+  HomeShip,
+  Structure,
+  StructureKind,
+} from './types.ts';
 
 /** Days that the robots worked before anybody came. */
 const ROBOT_DAYS = 730;
@@ -115,12 +122,26 @@ function leaveFoundry(context: ColonyContext): void {
   foundry.timeline.at(-1)!.ending = 'spent';
 }
 
-/** The foundry that robots have worn out, or null where nobody left one. */
+/** Whether a structure is the foundry that robots wore out before anybody came. */
+export function isRobotsFoundry({ ship }: ColonyState, structure: Structure): boolean {
+  const { kind, builtDay, timeline } = structure;
+  const last = timeline.at(-1);
+  return ship !== null && kind === 'foundry' && builtDay === 0 && isSpent(last);
+}
+
+const isSpent = (last: Structure['timeline'][number] | undefined): boolean =>
+  last?.ending === 'spent' && last.day === 0;
+
+/**
+ * The foundry that robots have worn out, for as long as it stands there. Null where nobody left
+ * one, and once people have taken it apart for its metal (see `clearedDay`).
+ */
 export function robotsFoundry({ state }: Pick<ColonyContext, 'state'>): Structure | null {
-  if (!state.ship) return null;
-  const isTheirs = ({ builtDay, timeline }: Structure): boolean =>
-    builtDay === 0 && timeline.at(-1)?.ending === 'spent' && timeline.at(-1)!.day === 0;
-  return structuresOf(state, 'foundry', 'ruined').find(isTheirs) ?? null;
+  return (
+    structuresOf(state, 'foundry', 'ruined').find(
+      (one) => one.clearedDay === null && isRobotsFoundry(state, one),
+    ) ?? null
+  );
 }
 
 /** The first line of a gradual founding, and what people find where they land. */
@@ -134,7 +155,9 @@ export function describeLanding({ experiment, facts, state }: ColonyContext): {
     const label = STRUCTURE_TYPES[kind].label.toLowerCase();
     return count === 0 ? [] : [count === 1 ? `one ${label}` : `${count} ${pluralOf(label)}`];
   });
-  const panels = Math.round((state.flows['cast by robots']?.material ?? 0) / 1000);
+  const tonnes = (kilograms = 0): number => Math.round(kilograms / 1000);
+  const panels = tonnes(state.flows['cast by robots']?.material);
+  const brought = tonnes(state.ship?.panels);
   const where = facts.site.kind === 'sea' ? 'tie their ship to the first raft of' : 'land at';
   return {
     text: `${countOf(crew, 'person', 'people')} ${where} ${name}. They will live in their ship until they have built houses.`,
@@ -145,7 +168,9 @@ export function describeLanding({ experiment, facts, state }: ColonyContext): {
       ...(robotsFoundry({ state })
         ? [{ fact: 'The foundry that cast the panels is worn out and stands still.' }]
         : []),
-      { fact: 'Everything else for the town lies in crates in the hold of the ship.' },
+      {
+        fact: `Everything else for the town lies in the hold of the ship${brought > 0 ? `, with ${brought} tonnes of wall panels from home` : ''}.`,
+      },
     ],
   };
 }

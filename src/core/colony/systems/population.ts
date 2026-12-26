@@ -6,6 +6,7 @@ import { HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
 import { happensWithin } from '../../random.ts';
 import {
   ageYears,
+  currentHome,
   fate,
   living,
   luckOfEach,
@@ -16,7 +17,7 @@ import {
   takeUpTrade,
 } from '../colony.ts';
 import { FIRST_NAMES_FEMALE, FIRST_NAMES_MALE, HOUSE_CAPACITY, LAST_NAMES } from '../content.ts';
-import { shipBeds } from '../home-ship.ts';
+import { peopleAboard, shipBeds } from '../home-ship.ts';
 import { updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -218,6 +219,9 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
     });
     mother.children.push(child.id);
     father.children.push(child.id);
+    // Where a night without a house is a night in the ship, a newborn has its parents' place.
+    if (state.ship)
+      child.homes.push({ day: state.clock.day, house: currentHome(mother) ?? currentHome(father) });
     const first = !state.people.some((person) => person.bornHere && person.id !== child.id);
     record(state, {
       kind: 'birth',
@@ -300,7 +304,10 @@ export const populationSystem: ColonySystem = {
       kind: 'housing',
       depth: clamp(1 - beds / people.length, 0, 1),
       threshold: 0.18,
-      begins: 'There are not enough homes. Families share rooms.',
+      begins:
+        state.ship && peopleAboard(state).length > shipBeds(state)
+          ? 'There are more people than beds. They sleep in turns aboard the ship.'
+          : 'There are not enough homes. Families share rooms.',
       ends: 'Everyone has a home again.',
       causes: () =>
         state.air.noNewRooms === null

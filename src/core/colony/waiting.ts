@@ -9,8 +9,8 @@
 
 import { clamp } from '../math.ts';
 import { berthsFor } from './afloat.ts';
-import { materialFor, record, spokenDays, standing, structuresOf } from './colony.ts';
-import { HOUSE_CAPACITY, STRUCTURE_TYPES } from './content.ts';
+import { living, materialFor, record, spokenDays, standing, structuresOf } from './colony.ts';
+import { HOUSE_CAPACITY, HOUSE_CROWDED, STRUCTURE_TYPES } from './content.ts';
 import { filtersLast, shipBeds } from './home-ship.ts';
 import {
   DAYS_PER_YEAR,
@@ -18,6 +18,7 @@ import {
   type ColonyContext,
   type ColonyState,
   type EventCause,
+  type Halt,
   type HomeShip,
   type StructureKind,
 } from './types.ts';
@@ -68,7 +69,8 @@ const CANNOT_WAIT = 1.6;
 const SPARE_DAYS = 60;
 
 /**
- * Weighs what lies in store against the time that it takes to replace it. What lasts long can
+ * Weighs what lies in store against the time that it takes to replace it, with the hands that the
+ * town has. What lasts long can
  * wait, and homes cannot once the filters aboard would run out before the last house is built.
  */
 export function urgencyIn(state: ColonyState, stores: Stores, foodTargetDays: number): Urgency {
@@ -77,7 +79,7 @@ export function urgencyIn(state: ColonyState, stores: Stores, foodTargetDays: nu
   const press = (lead: number, lasts: number): number =>
     clamp(lead / Math.max(1, lasts), CAN_WAIT, 1);
   return {
-    food: press(Math.max(LEAD.food, foodTargetDays), stores.food),
+    food: press(Math.max(LEAD.food, foodTargetDays) + daysToBuild(state, FIRST_FOOD), stores.food),
     parts: press(LEAD.parts, stores.parts),
     electronics: press(LEAD.electronics, stores.electronics),
     walls: press(HOUSES_AHEAD, state.stocks.material / HOUSE_PANELS),
@@ -85,12 +87,21 @@ export function urgencyIn(state: ColonyState, stores: Stores, foodTargetDays: nu
   };
 }
 
+/** What stands between a landing and the first harvest: a greenhouse, and one site before it. */
+const FIRST_FOOD = STRUCTURE_TYPES.greenhouse.labor + STRUCTURE_TYPES.house.labor;
+
+/** Days that the free hands of the town take for so many person-days of building. */
+function daysToBuild({ labor }: ColonyState, work: number): number {
+  return work / Math.max(0.5, labor.spare / STEP_DAYS);
+}
+
 function pressForHomes(state: ColonyState, ship: HomeShip): number {
+  // Where people sleep on the floor, nothing but air, water, and food comes before a house.
+  if (living(state).length > standing(state, 'house').length * HOUSE_CROWDED && !shipBeds(state))
+    return CANNOT_WAIT;
   if (ship.aboard === 0) return 1;
-  if (shipBeds(state) === 0) return CANNOT_WAIT;
-  const handsPerDay = Math.max(1, state.labor.spare / STEP_DAYS);
-  const work = (ship.aboard / HOUSE_CAPACITY) * STRUCTURE_TYPES.house.labor;
-  return clamp((SPARE_DAYS + work / handsPerDay) / filtersLast(state), CAN_WAIT, CANNOT_WAIT);
+  const work = daysToBuild(state, (ship.aboard / HOUSE_CAPACITY) * STRUCTURE_TYPES.house.labor);
+  return clamp((SPARE_DAYS + work) / filtersLast(state), CAN_WAIT, CANNOT_WAIT);
 }
 
 /**
@@ -163,26 +174,34 @@ const LONG_DAYS = 10 * DAYS_PER_YEAR;
 const spoken = (days: number): string =>
   days > LONG_DAYS ? 'more than ten years' : spokenDays(days);
 
-/** Why something can wait, up to the comma, or null when nothing in store says so. */
+/** Why something is less urgent than what is being built, or null when nothing in store says so. */
 function whyItCanWait(context: ColonyContext, kind: StructureKind, stores: Stores): string | null {
   const { state } = context;
   if (kind === 'foundry') {
-    const houses = Math.floor(state.stocks.material / materialFor(context, 'house'));
-    return houses >= ENOUGH_HOUSES ? `There are wall panels for ${houses} more houses` : null;
+    const houses = panelsInHouses(context);
+    return houses >= ENOUGH_HOUSES ? `there are wall panels for ${houses} more houses` : null;
   }
   if (kind === 'house') {
     const days = filtersLast(state);
     if (shipBeds(state) === 0 || days < ENOUGH_DAYS) return null;
-    return `The air filters aboard last another ${spoken(days)}`;
+    return `the air filters aboard last another ${spoken(days)}`;
   }
   const [store, words] = FILLS[kind] ?? [];
   if (!store || stores[store] < ENOUGH_DAYS) return null;
-  return `There ${words} for ${spoken(stores[store])}`;
+  return `there ${words} for ${spoken(stores[store])}`;
 }
+
+/** Houses that could be built out of the wall panels in store. */
+export function panelsInHouses(context: ColonyContext): number {
+  return Math.floor(context.state.stocks.material / materialFor(context, 'house'));
+}
+
+/** Days in which nobody says again why the same thing can wait. */
+const SAID_DAYS = 300;
 
 /**
  * Keeps what a meeting wanted next and put off, with every decision that it made. If what is in
- * store explains why that can wait, the last of these decisions says so.
+ * store explains why that is less urgent, the last of these decisions says so, once in a while.
  */
 export function notePutOff(
   context: ColonyContext,
@@ -203,8 +222,15 @@ export function notePutOff(
   const why = whyItCanWait(context, second.kind, stores);
   if (!why) return;
   const label = STRUCTURE_TYPES[second.kind].label.toLowerCase();
-  const which = second.have > 0 ? 'another' : second.kind === 'foundry' ? 'a new' : 'the first';
-  state.log[last.decision]!.causes.push({ fact: `${why}, so ${which} ${label} can wait.` });
+  const which = second.have > 0 ? 'Another' : second.kind === 'foundry' ? 'A new' : 'The first';
+  const lead = `${which} ${label} is less urgent: `;
+  const wasSaid = state.log.some(
+    ({ kind, day, causes }) =>
+      kind === 'decision' &&
+      day > state.clock.day - SAID_DAYS &&
+      causes.some((cause) => 'fact' in cause && cause.fact.startsWith(lead)),
+  );
+  if (!wasSaid) state.log[last.decision]!.causes.push({ fact: `${lead}${why}.` });
 }
 
 /** Whether a town still has fewer buildings than were planned for it at home. */
@@ -215,37 +241,61 @@ function isFirstTown({ ship, structures }: ColonyState): boolean {
 }
 
 /**
- * Says why nobody builds, when a council would and the wall panels are gone. It is said once for
- * each time in which all sites are closed. `next` is what the council would build first.
+ * Keeps the times in which nobody builds, when a council would and the wall panels are gone. The
+ * log tells of the first one, and of each that has another cause than the one before. `next` is
+ * what the council wants most.
  */
 export function noteNoPanels(context: ColonyContext, next: StructureKind | undefined): void {
   const { state } = context;
-  const { ship, projects, stocks } = state;
+  const { ship, projects, stocks, clock } = state;
   if (!ship) return;
-  if (projects.length > 0) ship.waits = null;
-  if (projects.length > 0 || ship.waits !== null || !next || !isFirstTown(state)) return;
+  const last = ship.halts.at(-1);
+  if (projects.length > 0) {
+    if (last?.until === null) last.until = clock.day;
+    return;
+  }
+  if (last?.until === null || !next || !isFirstTown(state)) return;
   const needed = materialFor(context, next);
-  if (stocks.material >= needed) return;
-  const inTonnes = (kilograms: number): string => `${Math.round(kilograms / 1000)}`;
+  if (stocks.material - (mayUseKeptPanels(next) ? 0 : panelsKept(context)) >= needed) return;
+  const why = whyNoPanels(state);
+  ship.halts.push({ from: clock.day, until: null, kind: next, needed, why });
+  if (last?.why === why) return;
   const label = STRUCTURE_TYPES[next].label.toLowerCase();
-  ship.waits = record(state, {
+  const inTonnes = (kilograms: number): number => Math.round(kilograms / 1000);
+  record(state, {
     kind: 'milestone',
     weight: 0,
     text: 'Nobody can build now. There are not enough wall panels.',
     causes: [
-      ...whyNoPanels(state),
+      causeOfHalt(state, why),
       {
-        fact: `The next building should be ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}. It takes ${inTonnes(needed)} tonnes of panels, and ${inTonnes(stocks.material)} are there.`,
+        fact: `The council would like ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label} most. It takes ${inTonnes(needed)} tonnes of panels, and ${inTonnes(stocks.material)} are there. Something smaller may come first.`,
       },
     ],
   });
 }
 
-/** What became of the foundry that should cast them. */
-function whyNoPanels(state: ColonyState): EventCause[] {
-  if (structuresOf(state, 'foundry').length > 0)
-    return [{ fact: 'The foundry casts new ones every day, but slower than people build.' }];
-  const broken = structuresOf(state, 'foundry', 'broken').at(-1);
-  if (broken && broken.brokenBy !== null) return [{ event: broken.brokenBy }];
-  return [{ fact: 'There is no foundry here yet that casts new ones.' }];
+/** Days after a time without panels in which a council still wants another foundry (invented). */
+const REMEMBERED_DAYS = 90;
+/** How much more another foundry weighs then. It pays for its own panels in 50 days. */
+export const NO_PANELS = 2.5;
+
+/** Whether hands lie idle in the first town because its foundry casts too little. */
+export function isSlowedByPanels(state: ColonyState): boolean {
+  const last = state.ship?.halts.at(-1);
+  if (!last || last.why !== 'slow' || !isFirstTown(state)) return false;
+  return (last.until ?? state.clock.day) > state.clock.day - REMEMBERED_DAYS;
+}
+
+/** What became of the foundry that should cast new panels. */
+function whyNoPanels(state: ColonyState): Halt['why'] {
+  if (structuresOf(state, 'foundry').length > 0) return 'slow';
+  return standing(state, 'foundry').length > 0 ? 'broken' : 'no foundry';
+}
+
+function causeOfHalt(state: ColonyState, why: Halt['why']): EventCause {
+  if (why === 'slow')
+    return { fact: 'The foundry casts new ones every day, but slower than people build.' };
+  const event = structuresOf(state, 'foundry', 'broken').at(-1)?.brokenBy ?? null;
+  return event === null ? { fact: 'There is no foundry here yet that casts new ones.' } : { event };
 }

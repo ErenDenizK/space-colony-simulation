@@ -562,10 +562,16 @@ export interface HomeShip {
   kilowatts: number;
   /** The day on which it flies home, or on which its reactor has burned its fuel. */
   until: number;
+  /** Which of the two will happen on that day. Nobody can change it after the landing. */
+  leaves: 'home' | 'fuel';
+  /** Whether that day has come. From then on, the ship gives nothing any more. */
+  isOver: boolean;
   /** Days for which the filters would last one person. Without them, nobody can sleep there. */
   filterDays: number;
   /** Kilograms of the stocks that nobody has carried out yet. */
   hold: number;
+  /** How many of them are wall panels, which are carried out last. */
+  panels: number;
   /** The town that was planned at home, as a number for each kind of building. */
   plan: Partial<Record<StructureKind, number>>;
   /** How many people sleep there. */
@@ -576,10 +582,25 @@ export interface HomeShip {
   unloading: Spell[];
   /** The event that said how long people can still sleep there. */
   warned: number | null;
-  /** The event that said why nobody can build now, until the council starts something again. */
-  waits: number | null;
-  /** The event of the first night on which nobody slept there. */
+  /** The times in which nobody could build, because the wall panels were gone. The oldest first. */
+  halts: Halt[];
+  /**
+   * The event that ended the nights aboard, or null while people sleep there. While there are
+   * beds, somebody can come back, for example when a house breaks.
+   */
   ended: number | null;
+}
+
+/** A time without a building site, although the council wanted one. */
+export interface Halt {
+  from: number;
+  /** The day on which people began to build again, or null while they wait. */
+  until: number | null;
+  /** What the council would have built first, and the panels that this takes, in kilograms. */
+  kind: StructureKind;
+  needed: number;
+  /** Why there were no panels: no foundry yet, one that is too slow, or one that is broken. */
+  why: 'no foundry' | 'slow' | 'broken';
 }
 
 /** A building that is not finished yet. */

@@ -61,14 +61,17 @@ const SHIP: HomeShip = {
   beds: 0,
   kilowatts: 0,
   until: 0,
+  leaves: 'home',
+  isOver: false,
   filterDays: 0,
   hold: 0,
+  panels: 0,
   plan: {},
   aboard: 0,
   days: [{ day: 0, aboard: 0, filterDays: 0, holdTonnes: 0 }],
   unloading: [SPELL],
   warned: null,
-  waits: null,
+  halts: [{ from: 0, until: null, kind: 'house', needed: 0, why: 'slow' }],
   ended: null,
 };
 const PROJECT: Project = {

@@ -213,9 +213,16 @@ describe('the first years in a ship', () => {
       const house = state.structures[first!.structures[0]!]!;
       expect(house.builtDay).toBe(first!.day);
       expect(new Set(house.spells.map(({ person }) => person)).size).toBe(house.crew);
-      const least = Math.min(...first!.people.map((person) => workOn(house, person)));
+      const work = first!.people.map((person) => ({ person, days: workOn(house, person) }));
+      // Whoever worked on it takes a partner along who may have worked somewhere else.
+      const alone = work.filter(({ person }) => {
+        const [bond] = state.people[person]!.partners;
+        return !bond || bond.from > first!.day;
+      });
+      const least = Math.min(...alone.map(({ days }) => days));
       const others = state.people.filter(({ id }) => !first!.people.includes(id));
-      for (const { id } of others) expect(workOn(house, id)).toBeLessThanOrEqual(least);
+      const taken = others.filter(({ partners }) => (partners[0]?.from ?? Infinity) > first!.day);
+      for (const { id } of taken) expect(workOn(house, id)).toBeLessThanOrEqual(least);
     }
   });
 
@@ -231,15 +238,18 @@ describe('the first years in a ship', () => {
           const home = currentHome(person);
           if (home !== null) load.set(home, (load.get(home) ?? 0) + 1);
         }
-        // Two people who found each other squeeze in.
-        for (const count of load.values()) expect(count).toBeLessThanOrEqual(HOUSE_CAPACITY + 1);
+        // Two people who found each other squeeze in. On the last day aboard, everybody does.
+        const most = shipBeds(state) > 0 ? HOUSE_CAPACITY + 1 : 2 * HOUSE_CAPACITY;
+        for (const count of load.values()) expect(count).toBeLessThanOrEqual(most);
         const told = state.log.filter(
           ({ kind, day }) => kind === 'moved' && day === state.clock.day,
         );
         const left = [...aboard].filter(
           (id) => state.people[id]!.end === null && currentHome(state.people[id]!) !== null,
         );
-        expect(told.flatMap(({ people }) => people).sort((a, b) => a - b)).toEqual(
+        // The log also names whoever comes from another house to live with one of them.
+        const names = told.flatMap(({ people }) => people);
+        expect(names.filter((id) => aboard.has(id)).sort((a, b) => a - b)).toEqual(
           left.sort((a, b) => a - b),
         );
       }
@@ -266,7 +276,9 @@ describe('the first years in a ship', () => {
       expect(decisions.length).toBeGreaterThan(10);
       expect(decisions.filter(({ second }) => second).length).toBeGreaterThan(decisions.length / 2);
       expect(
-        decisions.some(({ causes }) => causes.some((c) => 'fact' in c && /can wait/.test(c.fact))),
+        decisions.some(({ causes }) =>
+          causes.some((c) => 'fact' in c && /is less urgent/.test(c.fact)),
+        ),
       ).toBe(true);
     }
   });

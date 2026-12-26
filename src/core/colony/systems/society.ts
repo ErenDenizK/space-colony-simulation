@@ -6,6 +6,7 @@ import { holdElection } from './council.ts';
 import { roomForAll } from './supply.ts';
 import { exodus, griefOf } from './ties.ts';
 import { WORKING_AGE } from './labor.ts';
+import { HOUSE_CROWDED } from '../content.ts';
 import { shipBeds } from '../home-ship.ts';
 import {
   ageYears,
@@ -96,11 +97,13 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   const shared = 0.68 - load * 0.55 - emptiness - 0.18 * society.rationing - dark - alone;
   // A bunk in the ship is not a home, but it is dry, warm, and one's own.
   const without = shipBeds(state) > 0 ? -0.06 : -0.12;
+  const onFloor = shareOnFloor(state, people);
   let total = 0;
   for (const person of people) {
     const bonds =
       (person.partner === null ? -0.02 : 0.05) + Math.min(person.children.length, 3) * 0.015;
-    const home = currentHome(person) === null ? without : 0;
+    const house = currentHome(person);
+    const home = house === null ? without : -0.12 * (onFloor.get(house) ?? 0);
     const target = clamp(
       shared + bonds + home + person.temperament - griefOf(state, person, people.length),
       0,
@@ -110,6 +113,23 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
     total += person.morale;
   }
   society.morale = total / people.length;
+}
+
+/**
+ * How many of those in a house have no bed, as a share, for each house in which people sleep on
+ * the floor. That happens only where a ship was the first home, and its beds are gone.
+ */
+function shareOnFloor(state: ColonyState, people: readonly Person[]): ReadonlyMap<number, number> {
+  const shares = new Map<number, number>();
+  if (!state.ship) return shares;
+  const load = new Map<number, number>();
+  for (const person of people) {
+    const house = currentHome(person);
+    if (house !== null) load.set(house, (load.get(house) ?? 0) + 1);
+  }
+  for (const [house, there] of load)
+    if (there > HOUSE_CROWDED) shares.set(house, 1 - HOUSE_CROWDED / there);
+  return shares;
 }
 
 /** Disasters teach caution, and quiet years unlearn it. */
