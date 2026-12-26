@@ -154,10 +154,6 @@ function offersAt({ state, facts, day }: Scene, id: number): (Offer | false)[] {
       order: 'Let a stone from the sky hit it',
       intervention: { day: next, kind: 'strike', structure: id },
     },
-    isMachine(structure) && {
-      order: 'Replace it with a new one',
-      intervention: { day: next, kind: 'renew', structure: id },
-    },
   ];
 }
 

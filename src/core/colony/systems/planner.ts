@@ -52,6 +52,7 @@ import {
 } from '../types.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
+import { answeredBy } from './interventions.ts';
 import { dailyNeeds } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
 import { generatorOutput, measurePowerDemand } from './power.ts';
@@ -587,6 +588,10 @@ export const plannerSystem: ColonySystem = {
         electronics: -electronics * count,
       });
       if (need.kind === 'reactor') state.supply.reactorKits -= count;
+      const left = {
+        parts: state.stocks.parts - keepParts,
+        electronics: state.stocks.electronics - keepElectronics,
+      };
       const first = need.have === 0;
       const before = state.structures.some((structure) => structure.kind === need.kind);
       const decision = record(state, {
@@ -597,7 +602,7 @@ export const plannerSystem: ColonySystem = {
             ? `${count}${first ? '' : ' more'} ${pluralOf(type.label)}`
             : `${first ? (before ? 'a new' : 'the first') : 'another'} ${type.label.toLowerCase()}`
         }.`,
-        causes: [...need.causes, { fact: need.reason }],
+        causes: [...answeredBy(context, need.kind, left), ...need.causes, { fact: need.reason }],
       });
       for (let i = 0; i < count; i += 1) {
         state.projects.push({

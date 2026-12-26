@@ -12,11 +12,20 @@ import {
   structureName,
 } from '../colony.ts';
 import { airEscapes, nitrogenFor } from '../air.ts';
-import { YOURS } from '../events.ts';
+import { isYours, YOURS } from '../events.ts';
 import { keepWorn } from '../metal.ts';
 import { breakStructure, tearWall } from '../trouble.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
-import type { ColonyContext, ColonySystem, Intervention, Person, Structure } from '../types.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyContext,
+  type ColonySystem,
+  type EventCause,
+  type Intervention,
+  type Person,
+  type Structure,
+  type StructureKind,
+} from '../types.ts';
 import { addPerson, scarcestTrade } from './population.ts';
 import { departureDay, loseNextShip, receiveShip, travelParties } from './supply.ts';
 
@@ -160,6 +169,36 @@ function breakMachine(context: ColonyContext, id: number | undefined): void {
 /** Whether a wall of this could tear and let air out. */
 export function canTear(facts: PlanetFacts, { kind }: Pick<Structure, 'kind'>): boolean {
   return airEscapes(facts) && nitrogenFor(kind) > 0;
+}
+
+/** For how long the council still answers what a visitor did. */
+const ANSWERED_DAYS = 3 * DAYS_PER_YEAR;
+
+/**
+ * What a visitor destroyed or brought, if the council answers it with a building of this kind.
+ * `left` is what stays above the reserve once it is paid for: less than the ship has brought
+ * means that it could not have been built without the ship.
+ */
+export function answeredBy(
+  { experiment, state }: ColonyContext,
+  kind: StructureKind,
+  left: { parts: number; electronics: number },
+): EventCause[] {
+  const { day } = state.clock;
+  const reason = experiment.interventions.findLast((item) => {
+    if (item.day > day || day - item.day > ANSWERED_DAYS) return false;
+    if (item.kind === 'strike') return state.structures[item.structure]?.kind === kind;
+    if (item.kind !== 'send-ship') return false;
+    const { people = 0, tonnes = 0, reactors = 0 } = item;
+    const electronics = tonnes * 1000 * ELECTRONICS_SHARE;
+    return (
+      (people > 0 && (kind === 'house' || kind === 'greenhouse')) ||
+      (reactors > 0 && kind === 'reactor') ||
+      (tonnes > 0 && (left.parts < tonnes * 1000 - electronics || left.electronics < electronics))
+    );
+  });
+  const event = reason && state.log.find((one) => one.day === reason.day && isYours(one));
+  return event ? [{ event: event.id }] : [];
 }
 
 export const interventionSystem: ColonySystem = {
