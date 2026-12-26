@@ -1,3 +1,4 @@
+import { DataTexture, RawShaderMaterial, type Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
@@ -11,8 +12,20 @@ import {
   waterShown,
   type GroundMakeup,
 } from '../../src/view/eyes/ground.ts';
-import { GROUND_OVER, groundFragment, PALETTE } from '../../src/view/eyes/ground-shaders.ts';
+import {
+  DECK_TINT,
+  GROUND_OVER,
+  groundFragment,
+  NIGHT_CHROMA,
+  NIGHT_SHOULDER,
+  PALETTE,
+  thingFragment,
+} from '../../src/view/eyes/ground-shaders.ts';
+import { GroundSight } from '../../src/view/eyes/ground-sight.ts';
+import type { Moment } from '../../src/view/eyes/sight.ts';
 import { createLook } from '../../src/view/look.ts';
+import { OBJECT_VERTEX } from '../../src/view/shaders/object.ts';
+import { TERRAIN_VERTEX } from '../../src/view/shaders/terrain.ts';
 
 function madeOf(planet: Planet): GroundMakeup {
   const facts = derivePlanet(planet.parameters);
@@ -187,18 +200,122 @@ describe('the few colors', () => {
     }
   });
 
+  it('stay apart by night, when film holds back what is bright', () => {
+    // The same steps as in the shader, for ground that is lit from above.
+    const byNight = (color: Rgb): Rgb => {
+      const gray = 0.2126 * color[0]! + 0.7152 * color[1]! + 0.0722 * color[2]!;
+      const lit = color.map((one) => 0.8 * Math.max(gray + (one - gray) * NIGHT_CHROMA, 0));
+      const mean = (lit[0]! + lit[1]! + lit[2]!) / 3;
+      return lit.map((one) => one / (1 + NIGHT_SHOULDER * mean));
+    };
+    const kinds = [ICE, AIR_ICE, WINE, LOOSE_ON_ROCK].map(byNight);
+    kinds.forEach((a, i) =>
+      kinds.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(0.13)),
+    );
+    // Frozen air is brighter than dust, and night is still no day.
+    expect(okLab(byNight(AIR_ICE))[0]).toBeGreaterThan(okLab(byNight(LOOSE_ON_ROCK))[0]! + 0.1);
+    expect(Math.max(...byNight(AIR_ICE))).toBeLessThan(0.5 * AIR_ICE[0]);
+  });
+
   it('keep the hue of lamps for people', () => {
-    for (const [r, , b] of Object.values(PALETTE)) expect(r - b).toBeLessThan(0.3);
+    for (const [r, , b] of Object.values(PALETTE)) expect(b / r).toBeGreaterThan(0.3);
   });
 });
 
 describe('shaders of the eye for the ground', () => {
   it('stay within the textures that every graphics card offers', () => {
-    for (const shader of [groundFragment(), GROUND_OVER]) {
+    for (const shader of [groundFragment(), thingFragment(), GROUND_OVER]) {
       const textures = shader.match(/uniform\s+(?:highp\s+)?sampler\w+/g) ?? [];
       expect(textures.length).toBeLessThanOrEqual(16);
       expect(shader.match(/void main\(\)/g)).toHaveLength(1);
       expect(shader.split('{').length).toBe(shader.split('}').length);
     }
+  });
+});
+
+describe('the numbers on their way to the shaders', () => {
+  const momentOn = (planet: Planet): Moment => {
+    const facts = derivePlanet(planet.parameters);
+    const world = { look: createLook(planet, facts) };
+    return { place: { planet, facts, world }, day: 0, clock: 0 } as unknown as Moment;
+  };
+  const strata = (): DataTexture => new DataTexture(new Uint8Array(8 * 4), 1, 8);
+  const ground = (uStrata = strata()): RawShaderMaterial =>
+    new RawShaderMaterial({
+      vertexShader: TERRAIN_VERTEX,
+      uniforms: { uStrata: { value: uStrata } },
+    });
+
+  it('change with the world, and leave nothing of the one before', () => {
+    const sight = new GroundSight();
+    const light = ground();
+    const { uniforms } = sight.materialFor(light)!;
+    expect(sight.hold()).toBe(false);
+    const wet = generatePlanet(2);
+    sight.look(momentOn(wet));
+    expect(sight.hold()).toBe(true);
+    const first = uniforms.uMakeup!.value as DataTexture;
+    const firstStrata = uniforms.uStrata!.value as DataTexture;
+    expect((uniforms.uTownMakeup!.value as Vector4).x).toBeGreaterThan(0.9);
+
+    const gone: DataTexture[] = [];
+    for (const one of [first, firstStrata])
+      one.addEventListener('dispose', ({ target }) => gone.push(target as DataTexture));
+    sight.look(momentOn(changed(wet, { groundIceShare: 0 })));
+    light.uniforms.uStrata!.value = strata();
+    expect(sight.hold()).toBe(true);
+    expect(gone).toEqual([first, firstStrata]);
+    expect(uniforms.uMakeup!.value).not.toBe(first);
+    expect((uniforms.uTownMakeup!.value as Vector4).x).toBe(0);
+    expect(Math.max(...((uniforms.uMakeup!.value as DataTexture).image.data as Float32Array))).toBe(
+      0,
+    );
+  });
+
+  it('are made once for each world', () => {
+    const sight = new GroundSight();
+    const { uniforms } = sight.materialFor(ground())!;
+    const moment = momentOn(findPreset('mars'));
+    sight.look(moment);
+    const first: unknown = uniforms.uMakeup!.value;
+    sight.look({ ...moment, day: 900 });
+    expect(uniforms.uMakeup!.value).toBe(first);
+  });
+
+  it('color a deck of clouds in the pass that sees it, by what its droplets hold', () => {
+    const sight = new GroundSight();
+    const deck = sight.uniforms.uDeck.value;
+    sight.look(momentOn(findPreset('mars')));
+    expect(deck.toArray()).toEqual([0, 0]);
+    // Both stand on clouds. Water costs 1.6 kWh/kg on the first, and is scarce on the second.
+    const [wet, dry] = [97, 179].map((number) => {
+      sight.look(momentOn(generatePlanet(number)));
+      return deck.toArray();
+    });
+    expect(wet![0]).toBe(1);
+    expect(wet![1]).toBeGreaterThan(0.7);
+    expect(dry).toEqual([1, 0]);
+    expect(GROUND_OVER).toContain('uDeck.y');
+    // The pass that draws the ground draws none on such a world.
+    expect(groundFragment()).not.toContain('uCloudWorld >');
+    expect(DECK_TINT[2]).toBeGreaterThan(DECK_TINT[0] + 0.4);
+  });
+
+  it('all reach something that is drawn', () => {
+    const shaders = groundFragment() + thingFragment();
+    const { uniforms } = new GroundSight().materialFor(ground())!;
+    for (const name of ['uMakeup', 'uTownMakeup', 'uLiquid', 'uLocked']) {
+      expect(Object.keys(uniforms)).toContain(name);
+      expect(shaders.split(name).length).toBeGreaterThan(2);
+    }
+  });
+
+  it('leave a hole where a thing stands before the ground', () => {
+    const sight = new GroundSight();
+    const solid = new RawShaderMaterial({ vertexShader: OBJECT_VERTEX });
+    const hole = sight.materialFor(solid)!;
+    expect(hole.depthWrite).toBe(true);
+    expect(hole.fragmentShader).toContain('outColor = vec4(0.0);');
+    expect(sight.materialFor(new RawShaderMaterial({ vertexShader: 'void main() {}' }))).toBeNull();
   });
 });
