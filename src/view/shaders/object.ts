@@ -8,7 +8,7 @@ import { BROWN_LOAM, FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
 import { MAX_VENTS } from '../vents.ts';
 import { DECK_FINISH } from '../objects/shape.ts';
-import { AIR, LAY, LIGHT } from './air.ts';
+import { AIR, LAY, LIGHT, WEATHER } from './air.ts';
 import { MOTION } from './motion.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
@@ -119,7 +119,6 @@ vec3 dyeOf(int part, float packed) {
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
-uniform float uCloudWorld;
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 projectionMatrix;
@@ -133,7 +132,10 @@ in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a hea
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
-flat out mat4x3 vPlace;
+flat out vec3 vFoot; // where it stands
+flat out vec3 vAlong; // its own x axis, as long as its scale
+out vec4 vDirect; // light from above at the corner, see \`Weather\`: that of the star, how overcast it is
+out vec3 vSky;
 out vec3 vColor;
 flat out vec3 vKind; // finish, room, how bright the room is
 out vec4 vTrait; // gloss, height up to which soil clings, share of the light around, lamp light from outside
@@ -151,6 +153,8 @@ ${MARKS}
 ${LAY}
 ${MOTION}
 ${RIDING}
+${AIR}
+${WEATHER}
 #ifdef HOSTED
 ${DYE}
 #endif
@@ -238,7 +242,12 @@ void main() {
   }
   vPosition = world.xyz;
   vLocal = position;
-  vPlace = mat4x3(instanceMatrix);
+  vFoot = instanceMatrix[3].xyz;
+  vAlong = instanceMatrix[0].xyz;
+  // Most triangles are smaller than the block of pixels that a card shades for each of them.
+  Weather weather = weatherAt(vPosition, dot(normalize(vPosition - uCenter), uStarDirection));
+  vDirect = vec4(weather.direct, weather.overcast);
+  vSky = weather.sky;
   vColor = paint.rgb * paint.rgb;
 #ifdef HOSTED
   if (finish >= ${FINISH.skin}) {
@@ -294,7 +303,10 @@ uniform vec3 uSoil; // share of the second soil at the settlement, and its slope
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vLocal;
-flat in mat4x3 vPlace;
+flat in vec3 vFoot;
+flat in vec3 vAlong;
+in vec4 vDirect;
+in vec3 vSky;
 in vec3 vColor;
 flat in vec3 vKind;
 in vec4 vTrait;
@@ -310,6 +322,9 @@ ${WEAR}
 // Read from the state again, because a card has to store all that passes from a corner to a pixel.
 vec4 aging; // neglect, wreckage, straw, cut plants
 float hoar; // frost on the walls
+
+/** Light from above. At the rim of a triangle, a card may go on a little beyond its corners. */
+Weather arriving() { return Weather(max(vDirect.rgb, 0.0), max(vSky, 0.0), vDirect.a); }
 
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
 
@@ -436,6 +451,12 @@ vec3 fadedPaint(vec3 color, vec3 tone) {
 /** Light from all lamps that burn in a room, for a surface that stands so free. */
 vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
   vec3 sum = vec3(0.0);
+#ifndef HOSTED
+  // Things only turn around the vertical and roll around their own z axis, so that one stays level.
+  float size = length(vAlong);
+  vec3 deep = normalize(vec3(-vAlong.z, 0.0, vAlong.x));
+  mat3 axes = mat3(vAlong, cross(deep, vAlong), deep * size);
+#endif
   for (int i = 0; i < 8; i++) {
     int row = int(vState.x + 0.5);
     vec4 at = lampAt(i, row);
@@ -447,11 +468,11 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
     vec3 tint = vec3(1.0);
     vec3 to = lamp - p;
 #else
-    vec3 lamp = vPlace * vec4(at.xyz, 1.0);
+    vec3 lamp = vFoot + axes * at.xyz;
     vec3 tint = uLampShape[i].rgb;
     vec3 to = lamp - p;
     // A row of lamps shines from its nearest place.
-    vec3 along = normalize(vPlace[0]);
+    vec3 along = axes[0] / size;
     to -= along * clamp(dot(to, along), -uLampShape[i].w, uLampShape[i].w);
 #endif
     float d2 = dot(to, to);
@@ -499,7 +520,7 @@ vec3 shaded() {
   }
   int room = int(vKind.y + 0.5);
   vec3 n = unit(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-  vec3 toEye = seenFrom(vPlace[3].xz, cameraPosition) - vPosition;
+  vec3 toEye = seenFrom(vFoot.xz, cameraPosition) - vPosition;
   float away = length(toEye);
   vec3 eye = toEye / away;
   float neglect = aging.x;
@@ -530,7 +551,7 @@ vec3 shaded() {
     // What comes in through the window falls on what faces it. The star reaches in as well, but
     // only the finest shadow map can tell where, so far from a window it does not count.
     starFrom = vTrait.z > 0.02 ? 0.0 : 2.0;
-    Light light = lightAt(vPosition, n, vTrait.z, uPlain);
+    Light light = lightIn(arriving(), vPosition, n, vTrait.z, uPlain);
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
@@ -561,13 +582,13 @@ vec3 shaded() {
     float dug = vTrait.x > 0.5 ? 1.0 : 0.0;
     // Wind and rain have long made the foot of the heap a part of the plain again.
     if (dug > 0.5 && !isLoad)
-      dug = smoothstep(0.2, 2.2, vLocal.y * length(vPlace[0]) + 2.6 * (texture(uNoise, vPosition / 37.0).r - 0.5));
+      dug = smoothstep(0.2, 2.2, vLocal.y * length(vAlong) + 2.6 * (texture(uNoise, vPosition / 37.0).r - 0.5));
     vec3 soil = vec3(0.0);
     vec3 dugNormal = n;
     if (dug > 0.0) {
       // The object has its origin in the middle of the ramp, and its size changes.
       vec3 edge = isLoad ? vec3(-9.0, 0.0, 12.0) : vec3(0.0, 0.0, ${DUG_EDGE.toFixed(1)});
-      soil = dugSoil(vPosition, planet, (vLocal - edge) * length(vPlace[0]), altitude, level, away, dugNormal);
+      soil = dugSoil(vPosition, planet, (vLocal - edge) * length(vAlong), altitude, level, away, dugNormal);
     }
     if (dug < 1.0) {
       color = coveredGround(vPosition, planet, altitude, level, 0.0, 1.0,
@@ -593,8 +614,8 @@ vec3 shaded() {
 #endif
     }
   } else if (finish == 5) {
-    float size = length(vPlace[0]);
-    color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
+    float size = length(vAlong);
+    color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vFoot.y - 0.12 * size, vState.z, away, n);
   } else {
     bool cloud = uCloudWorld > 0.5;
     vec3 grime = settling();
@@ -680,7 +701,7 @@ vec3 shaded() {
   if (uAfloat.z > 0.5) {
     if (deck) weathered(vPosition, n.y, away, age, aging.w, color, gloss);
     // A raft at rest is level, while the sea bends away with the planet.
-    vec2 middle = cellAt(vPlace[3].xz).zw;
+    vec2 middle = cellAt(vFoot.xz).zw;
     float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
     saltedAt(vPosition.y - still, exposureAt(middle), deck ? 0.3 + 0.7 * age : 0.0, color, gloss);
   }
@@ -700,7 +721,7 @@ vec3 shaded() {
   // Houses stand on a deck as they do on the ground, and take some of its sky away.
   if (uAfloat.z > 0.5 && n.y > 0.6 && aboveGround(vPosition) < 0.2) open *= standingShade(vPosition);
   if (finish != 1) starFrom = 0.0;
-  Light light = lightAt(vPosition, n, open, uPlain);
+  Light light = lightIn(arriving(), vPosition, n, open, uPlain);
 #ifndef BAR
   if (finish == 1)
     return answered(skin, color, vPosition, n, up, eye, light);
@@ -761,7 +782,7 @@ vec3 throughAir(vec3 color, float away) {
 /** Clear film and glass: what they mirror, what dust on them scatters, and nothing else. */
 vec4 filmed() {
   vec3 n = unit(vNormal);
-  vec3 eye = normalize(seenFrom(vPlace[3].xz, cameraPosition) - vPosition);
+  vec3 eye = normalize(seenFrom(vFoot.xz, cameraPosition) - vPosition);
   if (dot(n, eye) < 0.0) n = -n;
   bool glass = vTrait.x > 0.9;
   float neglect = aging.x;
@@ -786,7 +807,7 @@ vec4 filmed() {
   vec3 mirrored = reflect(-eye, n);
   float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
   starFrom = 0.0;
-  Light light = lightAt(vPosition, n, 1.0, uPlain);
+  Light light = lightIn(arriving(), vPosition, n, 1.0, uPlain);
   vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);
   vec3 seen = mix(below, above, smoothstep(-0.05, 0.08, dot(mirrored, up)));
@@ -839,7 +860,7 @@ void main() {
   if (vBar.w < 1.0) discard;
   outColor = vec4(shaded(), 1.0);
 #else
-  vec3 ray = vPosition - seenFrom(vPlace[3].xz, cameraPosition);
+  vec3 ray = vPosition - seenFrom(vFoot.xz, cameraPosition);
   float cover = covered(normalize(ray));
   float ahead = uAfloat.z > 0.5 ? axisDistance(gl_FragCoord.z) : dot(ray, uForward);
   float behind = axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
