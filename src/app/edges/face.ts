@@ -55,7 +55,7 @@ import './css/story.css';
 import './css/over.css';
 import './css/film.css';
 import { PlayFace } from '../play/play-face.ts';
-import { atAGlance } from '../play/measures.ts';
+import { atAGlance, measuresOn } from '../play/measures.ts';
 import { INVITATION, type Visit } from '../visit.ts';
 import { Beside } from './about.ts';
 import type { Reach } from './detail.ts';
@@ -112,6 +112,11 @@ export class Edges extends PlayFace {
     this.beside = new Beside(this.room, visit, play, marks);
     const reach: Reach = {
       goTo: (day) => visit.jumpTo(day),
+      on: (name, day, future) => {
+        const run = future === 1 ? visit.other : visit.run;
+        if (!run) return null;
+        return measuresOn(run.state, visit.facts, day).find((one) => one.name === name) ?? null;
+      },
       thingsOf: ({ now }) => (visit.run ? thingsOf(now.name, visit.run.state, visit.day) : []),
       choose: (thing) => play.choose(thing),
     };
@@ -243,13 +248,14 @@ export class Edges extends PlayFace {
     // It reads sizes, and the room writes them. In this order nothing is laid out twice.
     this.beside.place(seconds);
     this.distance.advance(now, seconds);
-    this.state.advance(seconds);
-    this.readings.advance(seconds);
     this.time.advance(now, seconds);
     this.dock.advance(seconds);
     this.world.advance(seconds);
     this.told.advance(seconds);
     this.room.advance(seconds);
+    // Their words come once the glass of this very picture has room for them.
+    this.state.advance(seconds);
+    this.readings.advance(seconds);
     this.pointing.advance(now);
     this.tip.advance(now);
     const { visit, play } = this;

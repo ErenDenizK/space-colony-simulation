@@ -1,61 +1,125 @@
-/* One reading in full */
+/*
+ * One reading that opens in its own place. `--open` goes from 0, a row, to 1, all of it. The number
+ * and the line of the past grow with it, and whatever stands below them has its place already.
+ */
 
 .detail {
+  --open: 0;
   position: relative;
-  padding: 10px 12px 11px;
+  left: 0;
+  top: 0;
+}
+
+.detail > * {
+  position: absolute;
 }
 
 .detail-head,
-.detail-foot {
-  position: relative;
+.detail-head.key {
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: var(--row);
+  border-radius: 0;
+  color: inherit;
+  background: none;
 }
 
-/* What gives way to other words lies over them until it has faded. */
-.detail .leaving {
+.detail-page {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0 12px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: calc((var(--row) - 16px) / 2);
 }
 
-.detail header {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: end;
-  column-gap: 12px;
+.detail .label {
+  color: color-mix(in srgb, var(--text) calc(var(--open) * 100%), var(--quiet));
 }
 
-.detail h2 {
-  grid-column: 1 / -1;
-  font-weight: 560;
-  color: var(--quiet);
+.detail-head.key:hover .label {
+  color: var(--text);
 }
 
-.detail .value {
-  line-height: 24px;
+/* Its line keeps the height of a small number, so that nothing moves while it grows. */
+.detail-page .value {
+  white-space: nowrap;
 }
 
-.detail .value b {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.detail-page .value b {
+  font-size: calc(12px + 8px * var(--open));
+  line-height: 16px;
+  letter-spacing: calc(-0.01em * var(--open));
 }
 
-.detail .when {
-  max-width: 132px;
-  justify-self: end;
-  padding-bottom: 2px;
+.about-number {
+  position: absolute;
+  top: calc(var(--row) - 1px);
+  left: 0;
   font-size: 11px;
-  line-height: 13px;
-  text-align: right;
+  line-height: 14px;
+  white-space: nowrap;
 }
 
 .detail .lead {
-  position: absolute;
-  top: 7px;
-  right: 6px;
+  right: 7px;
 }
 
-.detail-foot p {
-  padding-top: 8px;
+.why {
+  left: 12px;
+  right: 12px;
+}
+
+.family {
+  left: 0;
+  right: 0;
+}
+
+.key.member {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: var(--small);
+  padding: 0 12px;
+  border-radius: 0;
+  background: none;
+}
+
+.member .label {
+  color: inherit;
+}
+
+.member .value,
+.member:disabled .value {
+  color: var(--text);
+}
+
+.member .value b {
+  font-weight: 560;
+}
+
+.key.member:hover:not(:disabled),
+.key.member[aria-pressed='true'] {
+  color: var(--text);
+  background: none;
+}
+
+.key.member[aria-pressed='true'] .label,
+.key.member[aria-pressed='true'] b {
+  font-weight: 640;
+}
+
+.key.member:disabled {
+  color: var(--quiet);
+}
+
+/* What is inside of a closed row is not there for anybody. */
+.detail:not(.opened) > :not(.detail-head) {
+  pointer-events: none;
 }
 
 /* The line of the past */
@@ -96,9 +160,25 @@
 
 /* The whole height answers, down to the words below. */
 .past-plot {
-  padding: 8px 0 1px;
+  left: 12px;
+  right: 12px;
   cursor: pointer;
   touch-action: pan-y;
+}
+
+.past-plot .past-line {
+  vector-effect: non-scaling-stroke;
+  stroke-width: calc(1px + 0.3px * var(--open));
+}
+
+/* A tiny line is quieter than its number. */
+.past-plot > .past {
+  opacity: calc(0.66 + 0.34 * var(--open));
+}
+
+.past-plot .past-ground,
+.past-plot .past-end {
+  opacity: var(--open);
 }
 
 .past-rest {
@@ -121,10 +201,25 @@
   --radius: 13px;
 }
 
-/* Only a phone that lies on its side is lower than this window. */
+/* Words need a darker ground than keys, above all under a bright sky. */
+.pane.window,
+.pane.flyout.below,
+.pane.corner {
+  --body: rgb(18 21 28 / 0.4);
+}
+
+.readings {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Only a phone that lies on its side is lower than this window, between the bars at its edges. */
 @media (max-height: 460px) {
   .readings {
-    max-height: calc(100vh - 28px);
+    max-height: calc(100vh - 102px);
+  }
+
+  .reading-pages {
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -137,6 +232,7 @@
 }
 
 .window-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -146,123 +242,112 @@
   touch-action: none;
 }
 
+.large .window-head {
+  height: 44px;
+  padding: 0;
+}
+
 .reading-tabs {
-  position: relative;
   display: flex;
 }
 
 .reading-tabs .key {
   position: relative;
+  display: grid;
+  align-content: center;
+  gap: 0;
   height: 22px;
-  padding: 0 8px;
+  padding: 0 7px;
   color: var(--quiet);
+  background: none;
+}
+
+.large .reading-tabs .key {
+  height: 44px;
+  padding: 0 12px;
+}
+
+.window-head .small {
+  color: var(--quiet);
+}
+
+.large .window-head .small {
+  width: 44px;
+  height: 44px;
+}
+
+/* The question that is asked is said louder. All of them keep the room that this needs. */
+.reading-tabs .key::after {
+  content: attr(data-words);
+  height: 0;
+  overflow: hidden;
+  font-weight: 640;
+  visibility: hidden;
+}
+
+.reading-tabs .key > span {
+  transition: font-weight 0.12s;
 }
 
 .reading-tabs .key[aria-pressed='true'] {
   color: var(--text);
 }
 
+.reading-tabs .key[aria-pressed='true'] > span {
+  font-weight: 640;
+}
+
 .reading-tabs .key:disabled {
   color: var(--faint);
 }
 
-.reading-tabs .key:not(:disabled):hover,
-.reading-cell.key:not(:disabled):hover {
-  background: none;
+.reading-tabs .key:not(:disabled):hover {
   color: var(--text);
 }
 
-/* Something is wrong behind this key. */
-.reading-tabs .troubled::after {
+/* Something is wrong behind this key, or in what this row keeps inside. */
+.reading-tabs .troubled::before,
+.detail-head.troubled .label::after {
   content: '';
   position: absolute;
   top: 4px;
-  right: 3px;
+  right: 2px;
   width: 4px;
   height: 4px;
   border-radius: 2px;
   background: #fff;
 }
 
-.key-light {
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 11px;
-  background: var(--press);
+.detail-head.troubled .label {
+  position: relative;
+}
+
+.detail-head.troubled .label::after {
+  top: 1px;
+  right: -6px;
 }
 
 .reading-pages {
   position: relative;
-  padding: 0 4px;
+  flex: 1;
+  min-height: 0;
 }
 
-.reading-cells {
-  position: relative;
-  display: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.reading-cells.on {
-  display: grid;
-}
-
-.reading-cells.leaving {
+/* Hidden pages keep their size, so that a new one knows its height before anybody sees it. */
+.reading-page {
   position: absolute;
-  inset: 0 4px auto;
+  inset: 0 0 auto;
+  visibility: hidden;
 }
 
-.reading-cells .key-light {
-  border-radius: 7px;
+.reading-page.on {
+  visibility: visible;
 }
 
-.reading-cell {
-  position: relative;
-  justify-content: space-between;
-  gap: 4px;
-  width: 100%;
-  height: 26px;
-  padding: 0 8px 5px;
-  border-radius: 7px;
-}
-
-.reading-cell .label {
-  color: inherit;
-}
-
-.reading-cell:disabled .value {
-  color: inherit;
+.reading-page .detail {
+  position: absolute;
 }
 
 .pulled .key:active {
   background: none;
-}
-
-/* Its past lies under the words like a line that somebody has drawn by hand. */
-.reading-cell .past {
-  position: absolute;
-  left: 8px;
-  bottom: 1px;
-  width: calc(100% - 16px);
-}
-
-.reading-cell .past-line {
-  vector-effect: non-scaling-stroke;
-  stroke-width: 1;
-  opacity: 0.46;
-}
-
-.reading-cell .past-end,
-.reading-cell .past-ground {
-  display: none;
-}
-
-.reading-cell > span {
-  position: relative;
-}
-
-.reading-cell .value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

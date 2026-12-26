@@ -167,7 +167,7 @@ function readWorld({ facts }: Moment): Draft[] {
         site.radiationMilliSievertPerYear + site.beltMilliSievertPerDay * DAYS_PER_YEAR,
       ),
       unit: 'mSv a year',
-      when: `${MEAN}, without cover`,
+      when: 'without cover',
     },
     {
       name: 'starlight',

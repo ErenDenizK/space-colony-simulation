@@ -179,7 +179,7 @@ const HEADINGS: readonly (readonly [Field, string])[] = [
   ['outside', 'World'],
 ];
 const isAbout = (field: Field, { name }: Measure): boolean =>
-  (FIELDS[field] as readonly MeasureName[]).includes(name);
+  (FIELDS[field].flat() as readonly MeasureName[]).includes(name);
 /** Size of the small line that shows the past of a reading, in pixels. */
 const SPARK = { width: 52, height: 16 };
 

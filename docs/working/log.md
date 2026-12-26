@@ -10,6 +10,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A dry run of the merge found what no picture could.** The free camera and sixty readings were being built elsewhere. A trial merge, thrown away afterward, showed a pane that followed its house out of the window, and units that ran into the curves.
 - **Pictures looked right, and the page took 15 ms for each.** Every key asked for the same list of tools. The studio moves the clock by hand, so it never notices. Run a face once on its own clock, and count what it costs and what it writes while nothing moves.
 
+## 2026-12-26: A window that stuck to the mouse
+
+- **A test that clicks politely found nothing.** A quick hand is out of a small window before its first movement arrives, so the window never heard that it was let go, and from then on it followed a mouse that held nothing. One long throw in the running page showed it, and with it two more faults: Space pressed the key by which somebody had pulled, and Enter did nothing after a pull. Use a piece carelessly before calling it done.
+- **Two pieces that are finished apart have to be tried together.** The new glass looks after every word by itself, and so do the rows of the readings. A trial merge, filmed and then undone, showed in a minute where both did the same work.
+
 ## 2026-12-26: A planet as large as a thumbnail
 
 - **The first run of code is another program.** Drawing a globe took 8 ms, but 40 ms the first time in a page, and a third less work hardly changed that. The browser had not translated the code yet. Measure the first run on its own, in a new page. What helped was to cut the work into two steps.

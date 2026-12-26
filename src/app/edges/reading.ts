@@ -1,13 +1,13 @@
 /**
- * One reading in its small forms: a key in the corner, and a cell among all readings. What it was
- * before, and why it is as it is, stands in `detail.ts`.
+ * What all readings share, wherever they stand: a value on a day, how it is written, and how
+ * trouble shows. The small form is a key in the corner. The one in full is in `detail.ts`.
  */
 
 import { make } from '../dom.ts';
 import type { Measure, MeasureName, Words } from '../play/measures.ts';
 import { ASKS, DANGER } from '../play/measuring/alarms.ts';
 import { key, mark, say, show } from './parts.ts';
-import { PastLine, type Past } from './past-line.ts';
+import type { Past } from './past.ts';
 
 /** A reading on the shown day, and the same one in another future if two are shown. */
 export interface Shown {
@@ -34,10 +34,11 @@ export const shownOf = (now: Measure, other: Measure | null): Shown => ({
   now,
   other,
   seen: seenOf(now.past),
-  otherSeen: seenOf(other?.past ?? NOTHING),
+  otherSeen: seenOf(other?.past ?? []),
 });
 
-const NOTHING: Past = [];
+// -------------------------------------------------------------------------
+// Trouble
 
 /** What is left of an alarm counts as long as there is hardly anything there. */
 const HARDLY_ANY = 0.25;
@@ -49,16 +50,29 @@ const HARDLY_ANY = 0.25;
 export const isTrouble = ({ alarm, level }: Measure): boolean =>
   alarm > ASKS || (alarm === ASKS && level !== null && level < HARDLY_ANY);
 
+/** These are only there while something is wrong. */
+const ALWAYS_TROUBLE: ReadonlySet<MeasureName> = new Set([
+  'illness',
+  'strike',
+  'leaving',
+  'crops',
+  'frost',
+]);
+
 /** Trouble shows in the number itself: it stands on light, and on more of it if people die. */
 function markTrouble(node: Element, now: Measure | null): void {
-  node.classList.toggle('worrying', now !== null && isTrouble(now));
+  const isWrong = now !== null && (isTrouble(now) || ALWAYS_TROUBLE.has(now.name));
+  node.classList.toggle('worrying', isWrong);
   node.classList.toggle('dire', now !== null && now.alarm >= DANGER);
 }
+
+// -------------------------------------------------------------------------
+// Words
 
 /** Units that belong to the number, and need no space before them. */
 const CLOSE = /^[%°]/;
 /** What is left of a unit where the name of the reading says the rest: "%", "of 290", "days". */
-const BRIEF = /^(?:%|of \d+(?!,)|mSv|[^\s]+$)/;
+const BRIEF = /^(?:%|of \d+(?!\d*,)|mSv|[^\s]+$)/;
 /** Beside another future, a number stands alone where its unit only counts what there is. */
 const ALONE = /^of /;
 
@@ -66,40 +80,61 @@ const briefly = (unit: string): string => (unit === 'tonnes' ? 't' : (BRIEF.exec
 
 const spaced = (unit: string): string => unit && (CLOSE.test(unit) ? unit : ` ${unit}`);
 
-/** A number with its unit, and that of another future behind a line between both. */
+/** What the short unit has left out, and when the number holds, as one line below it. */
+export function aboutOf({ unit, when }: Measure): string {
+  const rest = unit === 'tonnes' ? '' : unit.slice(briefly(unit).length).trim();
+  const words = [rest, when === 'now' ? '' : when].filter(Boolean).join(', ');
+  return words && `${words[0]!.toUpperCase()}${words.slice(1)}`;
+}
+
+/** The number of one future with its unit. */
+class Part {
+  readonly node: HTMLElement;
+  readonly number = make('b');
+  private readonly unit = make('span', { class: 'unit' });
+
+  constructor(className: string) {
+    this.node = make('span', { class: className }, this.number, this.unit);
+  }
+
+  write({ value }: Words, unit: string, trouble: Measure | null): void {
+    say(this.number, value);
+    say(this.unit, spaced(unit));
+    markTrouble(this.node, trouble);
+  }
+}
+
+/** A number with its unit, and that of another future beside it, on a line like that of its past. */
 export class Value {
   readonly node: HTMLElement;
-  private readonly number = make('b');
-  private readonly unit = make('span', { class: 'unit' });
-  private readonly other = make('span', { class: 'other' });
-  private readonly otherNumber = make('b');
-  private readonly otherUnit = make('span', { class: 'unit' });
-  private readonly isBrief: boolean;
+  private readonly one = new Part('part');
+  private readonly other = new Part('part other');
   /** Room that is kept for digits, so that nothing beside them moves while they change. */
   private room = 0;
 
-  constructor(isBrief: boolean) {
-    this.isBrief = isBrief;
-    this.other.append(this.otherNumber, this.otherUnit);
-    this.node = make('span', { class: 'value' }, this.number, this.unit, this.other);
+  constructor() {
+    this.node = make('span', { class: 'value' }, this.one.node, this.other.node);
   }
 
-  write(now: Words, other: Words | null): void {
+  /** `trouble` holds the readings of the day of which the words speak, which may be long ago. */
+  write(
+    now: Words,
+    other: Words | null,
+    trouble: { now: Measure | null; other: Measure | null },
+    isBrief = true,
+  ): void {
     // Where both futures agree, there is nothing to compare.
     const isTwo = other !== null && (other.value !== now.value || other.unit !== now.unit);
     const unitOf = ({ unit }: Words): string => {
       const brief = briefly(unit);
       if (isTwo) return ALONE.test(brief) ? '' : brief;
-      return this.isBrief ? brief : unit;
+      return isBrief ? brief : unit;
     };
-    say(this.number, now.value);
-    show(this.other, isTwo);
     // A unit that both share is said once.
-    say(this.unit, isTwo && unitOf(other) === unitOf(now) ? '' : spaced(unitOf(now)));
-    if (isTwo) {
-      say(this.otherNumber, other.value);
-      say(this.otherUnit, spaced(unitOf(other)));
-    }
+    const isShared = isTwo && unitOf(other) === unitOf(now);
+    this.one.write(now, isShared ? '' : unitOf(now), trouble.now);
+    show(this.other.node, isTwo);
+    if (isTwo) this.other.write(other, unitOf(other), trouble.other);
     this.keepRoom(now.value);
   }
 
@@ -110,9 +145,12 @@ export class Value {
     if (room === this.room) return;
     this.room = room;
     // The style writes these digits where nobody sees them. No unit is as wide as a real one.
-    mark(this.number, 'data-room', '0'.repeat(room));
+    mark(this.one.number, 'data-room', '0'.repeat(room));
   }
 }
+
+// -------------------------------------------------------------------------
+// In the corner
 
 /** How full something is, as a small column. It says more at a glance than its number. */
 class Gauge {
@@ -142,7 +180,7 @@ export class ReadingKey {
   readonly node: HTMLButtonElement;
   private readonly gauge = new Gauge();
   private readonly label = make('span', { class: 'label' });
-  private readonly value = new Value(true);
+  private readonly value = new Value();
   shown: Shown;
 
   constructor(shown: Shown, act: (one: ReadingKey) => void) {
@@ -159,58 +197,9 @@ export class ReadingKey {
 
   write(shown: Shown): void {
     this.shown = shown;
-    this.gauge.write(shown.now);
-    say(this.label, shown.now.label);
-    this.value.write(shown.now, shown.other);
-    markTrouble(this.node, shown.now);
-  }
-}
-
-/** Width of the past in a cell, in pixels. */
-const CELL_LINE = 130;
-
-/** What stands where nothing is measured on the shown day, such as a storm in calm weather. */
-const NONE: Words = { value: '–', unit: '' };
-
-/** A reading among all of them: its name, its value, and its past as the ground below both. */
-export class ReadingCell {
-  readonly node: HTMLButtonElement;
-  private readonly label = make('span', { class: 'label' });
-  private readonly line = new PastLine({ width: CELL_LINE, height: 8 });
-  private readonly value = new Value(true);
-
-  /** `label` stands there until something is measured. */
-  constructor(name: MeasureName, label: string, act: () => void) {
-    this.node = key({ class: 'reading-cell', data: { cell: name }, act });
-    say(this.label, label);
-    this.node.append(this.line.node, this.label, this.value.node);
-  }
-
-  /** Its line is only drawn where somebody sees it. */
-  write({ now, other, seen, otherSeen }: Shown, isSeen: boolean): void {
+    const { now, other } = shown;
+    this.gauge.write(now);
     say(this.label, now.label);
-    this.value.write(now, other);
-    if (isSeen)
-      this.line.show(now.past, other?.past, {
-        until: Math.max(seen.at(-1)?.day ?? 1, otherSeen.at(-1)?.day ?? 1),
-        fits: true,
-      });
-    markTrouble(this.node, now);
-    this.node.disabled = false;
-  }
-
-  /** It keeps its place, so that no other reading has to move. */
-  rest(): void {
-    this.value.write(NONE, null);
-    this.line.show(NOTHING);
-    markTrouble(this.node, null);
-    this.node.disabled = true;
-  }
-
-  choose(isChosen: boolean): void {
-    mark(this.node, 'aria-pressed', String(isChosen));
+    this.value.write(now, other, { now, other });
   }
 }
-
-/** A share is seen against the whole, and anything else against the most that it has been. */
-export const leastOf = ({ unit }: Measure): number => (unit.startsWith('%') ? 1 : 0);

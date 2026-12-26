@@ -203,7 +203,7 @@ const HEADINGS: readonly (readonly [Field, string])[] = [
   ['outside', 'World'],
 ];
 const isAbout = (field: Field, { name }: Measure): boolean =>
-  (FIELDS[field] as readonly MeasureName[]).includes(name);
+  (FIELDS[field].flat() as readonly MeasureName[]).includes(name);
 
 interface Cell {
   readonly reading: Reading;

@@ -480,14 +480,16 @@ const FILMS: readonly Place[] = [
     backdrop: 'mars-young',
     steps: ON_THE_HILL,
     film: {
-      // Opens all readings, goes to another question, chooses a reading there, and closes them.
+      // Opens all readings, goes to another question, opens a row there, and then one of its family,
+      // and closes them.
       acts: [
         { at: 1, step: { click: '[data-open="readings"]' } },
         { at: 14, step: { click: '[data-field="machines"]' } },
-        { at: 27, step: { click: '[data-cell="parts"]' } },
-        { at: 39, step: { press: 'Escape' } },
+        { at: 28, step: { click: '[data-tells="buildings"] .detail-head' } },
+        { at: 42, step: { click: '[data-cell="breakdowns"]' } },
+        { at: 54, step: { press: 'Escape' } },
       ],
-      frames: 49,
+      frames: 63,
       every: 34,
     },
   },

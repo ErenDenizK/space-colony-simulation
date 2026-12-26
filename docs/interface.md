@@ -122,7 +122,7 @@ Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes h
 | `play/past-of.ts` | The small past of one thing |
 | `play/commands.ts` | What can be done to a thing. The one place where the commands of the core are plugged in |
 | `play/tools.ts` | Ways of seeing, and ways of stepping in |
-| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. `FIELDS` puts them under four questions. How each is read, its alarm, and its reason are in `play/measuring/` |
+| `play/measures.ts` | Every reading of a day: value, unit, when it holds, its past, and why. `atAGlance` chooses the few that count now. `FIELDS` puts them under four questions, in families. How each is read, its alarm, and its reason are in `play/measuring/` |
 | `play/eye.ts` | Where the eye is and can go: window, town, planet, system |
 | `frost/` | The material, the springs, the panes, the signs, and the planet itself in place of an icon |
 | `frost/globe.ts` | `globe.show(planet, facts, clock, view.sideOf(planet))`. It may be called for every picture. [Decision 0049](decisions/0049-the-planet-as-its-own-sign.md) says how it is drawn and what it leaves out |

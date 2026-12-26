@@ -305,13 +305,11 @@
   }
 }
 
-.facts,
-.reading-facts {
+.facts {
   display: grid;
 }
 
-.facts div,
-.reading-facts div {
+.facts div {
   display: flex;
   justify-content: space-between;
   gap: 12px;

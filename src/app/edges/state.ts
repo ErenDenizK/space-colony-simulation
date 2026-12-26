@@ -9,7 +9,7 @@ import { make } from '../dom.ts';
 import { Globe } from '../frost/globe.ts';
 import { icon } from '../frost/icons.ts';
 import type { Pane } from '../frost/pane.ts';
-import { Detail, type Reach } from './detail.ts';
+import { Detail, type Reach, type Size } from './detail.ts';
 import { Flyout } from './flyout.ts';
 import { Glance } from './glance.ts';
 import { key, mark, say, show } from './parts.ts';
@@ -19,8 +19,8 @@ import { EDGE, underTop, type Room } from './room.ts';
 
 /** Parts of a day after which the light on the small planet is drawn anew. */
 const HOURS = 48;
-/** Width of the glass with one reading in full, in pixels. */
-const DETAIL_WIDTH = 220;
+/** Size of the glass with one reading in full. */
+const DETAIL: Size = { width: 220, row: 30, small: 0, number: 0 };
 
 export class State {
   readonly pane: Pane;
@@ -61,15 +61,21 @@ export class State {
       data: { open: 'readings' },
       act: (own) => this.toggleAll(own),
     });
-    this.glance = new Glance(room, this.allKey, (own) => this.toggle(own));
-    this.detail = new Detail(room, DETAIL_WIDTH, reach);
+    this.glance = new Glance(
+      room,
+      this.allKey,
+      (own) => this.toggle(own),
+      () => this.fit(),
+    );
+    this.detail = new Detail(room, reach, () => this.fitPast());
     this.past = new Flyout(room, 'below', (box) => {
       const left = Math.max(EDGE, box.left);
       return { left, top: underTop(), x: 0, y: 0 };
     });
     this.past.onClose = () => (this.open = null);
+    this.detail.fit(DETAIL);
     const row = make('div', { class: 'bar state' }, this.worldKey, this.glance.node, this.allKey);
-    this.pane = room.pane('piece');
+    this.pane = room.pane('piece corner');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'The state of the world');
     this.pane.fill(row);
@@ -110,11 +116,25 @@ export class State {
     this.day = day;
     this.glance.write(glance);
     show(this.allKey, hasMore);
-    this.pane.measure();
-    this.glance.settle();
+    this.fit();
     if (!this.open) return;
     if (this.glance.keyOf(this.open.shown.now.name)) this.detail.write(this.open.shown, day, true);
     else this.past.close();
+  }
+
+  /** The glass and the keys go to their new places together. */
+  private fit(): void {
+    this.pane.measure();
+    this.glance.settle();
+  }
+
+  private fitPast(): void {
+    const { detail, past } = this;
+    detail.aim(true, true);
+    detail.settleDown();
+    // The glass wants to know where all of it stands before it opens.
+    detail.draw(0, Infinity);
+    past.pane.measure();
   }
 
   private toggle(own: ReadingKey): void {
@@ -129,6 +149,8 @@ export class State {
     // From one reading to the next, the numbers fade and the line bends.
     this.detail.write(own.shown, this.day, this.past.isOpen);
     this.past.open(own.node, this.detail.node);
+    // Only on the page can its words tell how much room they need.
+    this.detail.renew();
     this.open = own;
   }
 
@@ -144,7 +166,10 @@ export class State {
 
   advance(seconds: number): void {
     this.glance.advance(seconds);
+    const { height, opacity } = this.past.pane.node.style;
+    if (!this.past.isOpen && Number(opacity) < 0.01) return;
     this.detail.advance(seconds);
+    this.detail.draw(0, parseFloat(height));
   }
 
   /** Closes what stands open here. Returns whether something did. */

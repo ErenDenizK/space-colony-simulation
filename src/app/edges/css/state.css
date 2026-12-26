@@ -51,20 +51,16 @@
   padding: 0 8px;
 }
 
-/* One that has made room for another fades where it stood. */
-.reading-key.leaving {
-  position: absolute;
-  top: 1px;
-}
-
-/* It comes up on a light that goes out by itself, so that a change is seen without a sound. */
-.reading-key.arrives {
-  animation: arrive 2.6s 0.3s ease-out backwards;
+/* The number of a new one stands on a light that goes out by itself. It is seen without a sound. */
+.reading-key.arrives.seen .part:not(.worrying) {
+  border-radius: 3px;
+  animation: arrive 2.4s 0.4s ease-out backwards;
 }
 
 @keyframes arrive {
   from {
     background-color: rgb(255 255 255 / 0.2);
+    box-shadow: 0 0 0 3px rgb(255 255 255 / 0.2);
   }
 }
 
@@ -73,7 +69,14 @@
 }
 
 .value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
   color: var(--text);
+}
+
+.part {
+  border-radius: 6px;
   transition:
     background-color 0.4s,
     color 0.4s;
@@ -86,7 +89,7 @@
 }
 
 /* Digits that nobody sees keep the room of the widest number, so that nothing beside it moves. */
-.reading-key b[data-room]::before {
+.reading-key .part:first-child > b[data-room]::before {
   content: attr(data-room);
   display: block;
   height: 0;
@@ -94,7 +97,7 @@
 }
 
 /* On its own ground, a number needs its own width. */
-.reading-key.worrying b::before {
+.worrying > b::before {
   display: none;
 }
 
@@ -103,10 +106,14 @@
   color: var(--quiet);
 }
 
-.value .other {
-  margin-left: 5px;
-  padding-left: 5px;
-  box-shadow: -1px 0 var(--faint);
+/* The other future is quieter, and stands on a line like that of its past. */
+.part.other:not(.worrying) {
+  color: var(--quiet);
+}
+
+.part.other > b {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 3px;
 }
 
 .gauge {
@@ -129,26 +136,17 @@
  * Trouble shows in the number itself. It stands on a light ground, and where people die of it, on a
  * white one. The eye finds that before it reads, and the one color stays free for what is chosen.
  */
-.worrying > .label {
-  color: var(--text);
-}
-
-.worrying > .value {
+.part.worrying {
   margin-right: -2px;
   padding: 0 5px;
-  border-radius: 6px;
   background: rgb(255 255 255 / 0.22);
 }
 
-.worrying > .value .unit {
+.part.worrying .unit {
   color: inherit;
 }
 
-.dire > .value {
+.part.dire {
   color: #171a20;
   background: rgb(255 255 255 / 0.92);
-}
-
-.dire > .value .other {
-  box-shadow: -1px 0 rgb(0 0 0 / 0.3);
 }

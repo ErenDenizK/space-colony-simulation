@@ -2,13 +2,19 @@
 
 import { clamp } from '../../core/math.ts';
 import { svg } from '../dom.ts';
-import { valueAt, type Past } from './past-line.ts';
+import { valueAt, type Past } from './past.ts';
 
 /** The line itself, and the ground that is light: from its upper edge down to its lower one. */
 interface Heights {
   readonly line: readonly number[];
   readonly upper: readonly number[];
   readonly lower: readonly number[];
+}
+
+/** How large a line is drawn, as shares of its full size. */
+export interface Shape {
+  readonly wide: number;
+  readonly high: number;
 }
 
 const NOTHING: Heights = { line: [], upper: [], lower: [] };
@@ -100,13 +106,13 @@ export class Curve {
     this.ground.setAttribute('d', path && `${pathOf(upper)}${back.join('')}Z`);
   }
 
-  /** Puts its point at a place of its width. */
-  stand(x: number): void {
+  /** Puts its point at a place of its width. The point stays round, however small the line is. */
+  stand(x: number, { wide, high }: Shape): void {
     const { line } = this.now;
     const y = line[clamp(Math.round(x), 0, line.length - 1)];
     this.point.toggleAttribute('hidden', y === undefined);
     if (y === undefined) return;
-    this.point.setAttribute('cx', x.toFixed(1));
-    this.point.setAttribute('cy', y.toFixed(1));
+    this.point.setAttribute('cx', (x * wide).toFixed(1));
+    this.point.setAttribute('cy', (y * high).toFixed(1));
   }
 }

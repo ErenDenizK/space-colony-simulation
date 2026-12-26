@@ -2,23 +2,24 @@
  * Every reading there is, in one small instrument that can be pulled anywhere. It stays until
  * somebody closes it, so that the town can be watched beside its numbers.
  *
- * Its keys are the four questions that people ask. Each has a page of cells, and one of them, at
- * first the most telling, stands below in full. Nothing here moves while the years pass but the
- * numbers and the lines themselves.
+ * Its keys are the four questions that people ask. Each has a page of a few rows, and one row, at
+ * first the most telling, stands open. Whatever says more about a reading stands inside of its row.
+ * Nothing here moves while the years pass but the numbers and the lines themselves, and what comes
+ * and goes, such as an illness, has its row at the end.
  */
 
 import { clamp } from '../../core/math.ts';
 import { make } from '../dom.ts';
 import type { Fade } from '../frost/fade.ts';
 import type { Pane, Place } from '../frost/pane.ts';
-import { OPENING, Spring } from '../frost/spring.ts';
+import { CLOSING, OPENING, type Feel } from '../frost/spring.ts';
 import { FIELDS, type Field, type MeasureName } from '../play/measures.ts';
-import { Detail, type Reach } from './detail.ts';
-import { Light } from './light.ts';
+import { asideOf } from './aside.ts';
+import { Detail, type Reach, type Size } from './detail.ts';
 import { key, mark, originOf } from './parts.ts';
-import { isTrouble, ReadingCell, type Shown } from './reading.ts';
-import type { Room } from './room.ts';
-import { EDGE, underTop } from './room.ts';
+import { isTrouble, type Shown } from './reading.ts';
+import { EDGE, isNarrow, underTop, type Room } from './room.ts';
+import { Turn } from './one-line.ts';
 
 const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }> = {
   people: { words: 'Life', asks: 'How do they fare?' },
@@ -28,126 +29,179 @@ const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }
 };
 const ALL_FIELDS = Object.keys(QUESTIONS) as Field[];
 
-/** Width of the window, in pixels, and the one that two numbers for each reading need. */
-const WIDTH = 300;
-const DOUBLE_WIDTH = 374;
-/** How far a page comes from the side of its key, in pixels. */
-const SLIDE = 12;
+/** For a mouse. Two futures need room for two numbers in each row. */
+const SIZE: Size = { width: 240, row: 24, small: 18, number: 72 };
+const DOUBLE: Partial<Size> = { width: 300, number: 128 };
+/** For a finger. */
+const LARGE: Partial<Size> = { row: 44, small: 36 };
+const WIDEST = 420;
+/** Height of the questions above the rows, for a mouse, and room below the rows. */
+const HEAD = 32;
+const FOOT = 6;
 /** How far a pointer has to go before it pulls the window and no longer means a key. */
 const PULL = 4;
 
-/**
- * What comes and goes, its name, and the reading beside which it stands from the first day on. So a
- * storm fills a cell that was there before, and moves nothing.
- */
-const COMES_AND_GOES: Partial<Record<MeasureName, readonly [string, MeasureName]>> = {
-  illness: ['Illness', 'mood'],
-  strike: ['Strike', 'mood'],
-  crops: ['Crop disease', 'greenhouses'],
-  frost: ['Frost indoors', 'houses'],
-  storm: ['Storm', 'wind'],
-  'storm-strength': ['Storm force', 'wind'],
-};
+type All = ReadonlyMap<MeasureName, Shown>;
+
+/** One reading that people ask for, with all that says more about it. */
+class Row {
+  readonly names: readonly MeasureName[];
+  readonly detail: Detail;
+  /** Which of them it tells of, if that is not the one that leads. */
+  told: MeasureName | null = null;
+  isThere = false;
+
+  constructor(names: readonly MeasureName[], detail: Detail) {
+    this.names = names;
+    this.detail = detail;
+  }
+
+  write(family: readonly Shown[], day: number, flows: boolean): void {
+    const told = family.find(({ now }) => now.name === this.told);
+    if (!told) this.told = null;
+    const [lead, ...others] = family;
+    this.detail.write(told ?? lead!, day, flows, family);
+    const isHidden = others.some(({ now }) => isTrouble(now)) && !told;
+    this.detail.head.classList.toggle('troubled', isHidden);
+  }
+}
 
 /** All readings that answer one question. */
 class Page {
-  readonly node = make('ul', { class: 'reading-cells' });
+  readonly node = make('div', { class: 'reading-page', attributes: { role: 'group' } });
   readonly tab: HTMLButtonElement;
   readonly fade: Fade;
-  readonly x = new Spring(0);
-  readonly light = new Light();
-  readonly cells = new Map<MeasureName, ReadingCell>();
-  chosen: MeasureName | null = null;
-  private readonly names: readonly MeasureName[];
+  readonly rows: Row[] = [];
+  opened: Row | null = null;
+  /** Whether somebody has closed every row, and wants to see it like that. */
+  private isShut = false;
+  private readonly field: Field;
+  private readonly born: (names: readonly MeasureName[], page: Page) => Row;
 
-  constructor(room: Room, field: Field, open: () => void) {
-    this.names = FIELDS[field];
+  constructor(
+    room: Room,
+    field: Field,
+    show: () => void,
+    born: (names: readonly MeasureName[], page: Page) => Row,
+  ) {
+    this.field = field;
+    this.born = born;
     const { words, asks } = QUESTIONS[field];
-    this.tab = key({ words, name: asks, data: { field }, act: open });
-    this.node.setAttribute('aria-label', words);
-    this.node.append(this.light.node);
-    // It follows the one that goes at once, so that the glass is never empty between them.
+    this.tab = key({ words, name: asks, data: { field, words }, act: show });
+    this.node.setAttribute('aria-label', asks);
+    this.node.inert = true;
+    // It waits for the page before it, and then nothing else has to keep it.
     this.fade = room.fade(this.node, 0);
   }
 
-  /** Forgets what it has shown, because it now belongs to another colony. */
-  clear(): void {
-    for (const { node } of this.cells.values()) node.parentElement!.remove();
-    this.cells.clear();
+  /** Whether there is anything to say, and whether some of it is trouble. */
+  look(all: All): void {
+    const there = FIELDS[this.field].flat().flatMap((name) => all.get(name)?.now ?? []);
+    this.tab.classList.toggle('troubled', there.some(isTrouble));
+    this.tab.disabled = there.length === 0;
   }
 
-  write(
-    readings: ReadonlyMap<MeasureName, Shown>,
-    isSeen: boolean,
-    choose: (name: MeasureName) => void,
-  ): void {
-    let isTroubled = false;
-    for (const name of this.names) {
-      const shown = readings.get(name);
-      const [label = '', beside = name] = COMES_AND_GOES[name] ?? [];
-      if (!this.cells.has(name) && (shown || readings.has(beside))) {
-        this.cells.set(name, new ReadingCell(name, label, () => choose(name)));
-        this.order();
+  write(all: All, day: number, flows: boolean): void {
+    for (const names of FIELDS[this.field]) {
+      const family = names.flatMap((name) => all.get(name) ?? []);
+      let row = this.rows.find((one) => one.names === names);
+      if (!row && family.length > 0) {
+        row = this.born(names, this);
+        this.rows.push(row);
+        this.rows.sort((a, b) => this.placeOf(a) - this.placeOf(b));
+        this.node.insertBefore(
+          row.detail.node,
+          this.rows[this.rows.indexOf(row) + 1]?.detail.node ?? null,
+        );
       }
-      const cell = this.cells.get(name);
-      if (shown) cell!.write(shown, isSeen);
-      else cell?.rest();
-      isTroubled ||= shown !== undefined && isTrouble(shown.now);
+      if (!row) continue;
+      row.isThere = family.length > 0;
+      if (row.isThere) row.write(family, day, flows);
+      else if (this.opened === row) this.opened = null;
     }
-    this.tab.classList.toggle('troubled', isTroubled);
-    this.tab.disabled = this.cells.size === 0;
-    if (!this.chosen || !readings.has(this.chosen)) this.chosen = this.mostTelling(readings);
+    if (!this.opened && !this.isShut) this.openMostTelling(all);
+  }
+
+  private placeOf(row: Row): number {
+    return (FIELDS[this.field] as readonly (readonly MeasureName[])[]).indexOf(row.names);
   }
 
   /** What is worst, or else what comes first. */
-  mostTelling(readings: ReadonlyMap<MeasureName, Shown>): MeasureName | null {
-    const there = this.names.flatMap((name) => readings.get(name)?.now ?? []);
-    const worst = there.reduce((a, b) => (b.alarm > a.alarm ? b : a), there[0]!);
-    if (!worst) return null;
-    return isTrouble(worst) ? worst.name : there[0]!.name;
+  private openMostTelling(all: All): void {
+    const there = this.rows
+      .filter(({ isThere }) => isThere)
+      .flatMap((row) => row.names.flatMap((name) => ({ row, now: all.get(name)?.now })));
+    const worst = there.reduce(
+      (a, b) => ((b.now?.alarm ?? 0) > (a.now?.alarm ?? 0) ? b : a),
+      there[0]!,
+    );
+    this.open(worst?.now && isTrouble(worst.now) ? worst.row : (there[0]?.row ?? null), null);
   }
 
-  private order(): void {
-    for (const name of this.names) {
-      const node = this.cells.get(name)?.node;
-      if (node) this.node.append(node.parentElement ?? make('li', {}, node));
+  /** Opens one row, and closes the one that was open. */
+  open(row: Row | null, told: MeasureName | null): void {
+    const isNew = this.opened !== row;
+    if (this.opened && isNew) this.opened.told = null;
+    this.opened = row;
+    this.isShut = row === null;
+    if (!row) return;
+    row.told = told === row.names[0] ? null : told;
+    if (isNew) row.detail.renew();
+  }
+
+  /** Height of all rows once they have come to rest. */
+  get height(): number {
+    return this.rows.reduce(
+      (sum, row) => sum + (row.isThere ? row.detail.heightWhen(row === this.opened) : 0),
+      0,
+    );
+  }
+
+  aim(flows: boolean, feel: Feel): void {
+    for (const row of this.rows) {
+      row.detail.aim(row === this.opened && row.isThere, row.isThere, feel);
+      if (!flows) row.detail.settleDown();
     }
+    // They have their places before anybody asks where their words are.
+    if (!flows) this.advance(0, Infinity);
   }
 
-  /** Puts the light behind the chosen cell. */
-  lightUp(flows: boolean): void {
-    for (const [name, cell] of this.cells) cell.choose(name === this.chosen);
-    this.light.to(this.cells.get(this.chosen!)?.node.parentElement ?? null, flows);
-  }
-
-  advance(seconds: number): void {
-    this.light.advance(seconds);
-    if (!this.x.advance(seconds, 0.05)) return;
-    this.node.style.transform = this.x.rests ? '' : `translateX(${this.x.value.toFixed(1)}px)`;
+  /** Lets time pass. `room` is how far the glass goes on below its upper edge. */
+  advance(seconds: number, room: number): void {
+    let top = 0;
+    for (const { detail } of this.rows) {
+      const height = detail.advance(seconds);
+      detail.draw(top, room - top);
+      top += height;
+    }
   }
 }
 
 export class Readings {
   readonly pane: Pane;
+  private readonly reach: Reach;
+  private readonly room: Room;
   private readonly content: HTMLElement;
   private readonly head: HTMLElement;
-  /** Holds the page that is shown, and the one that fades. */
-  private readonly room: HTMLElement;
-  private readonly tabs = new Light();
+  /** Holds the pages, and lets them scroll where the window has to be lower than they are. */
+  private readonly list: HTMLElement;
   private readonly pages: Record<Field, Page>;
-  private readonly detail: Detail;
-  /** Where the reading in full stands under its page, and how far from there it is still seen. */
-  private detailTop = 0;
-  private readonly detailAway = new Spring(0, OPENING);
-  private field: Field | null = null;
-  private readings: ReadonlyMap<MeasureName, Shown> = new Map();
+  /** The question that was asked last, and the page that is seen until its words are gone. */
+  private field: Field = 'people';
+  private seen: Page;
+  private readonly turn = new Turn();
+  private readings: All = new Map();
   private day = 0;
-  /** What the shown past begins with. Another colony has another one. */
-  private colony: object | undefined;
+  private size = SIZE;
+  private height = 0;
+  private isDouble = false;
+  /** While everything is written, its height is found out once, at the end. */
+  private isWriting = false;
+  private isAsked = false;
   private origin: HTMLElement | null = null;
   /** Where its upper left corner stands. */
   private left = EDGE;
-  private top = underTop();
+  private top = EDGE;
   /** Whether somebody has pulled it to a place of its own. */
   isMoved = false;
 
@@ -155,27 +209,51 @@ export class Readings {
   private readonly refresh: () => void;
 
   constructor(room: Room, reach: Reach, refresh: () => void) {
+    this.room = room;
+    this.reach = reach;
     this.refresh = refresh;
     this.pane = room.pane('window');
-    const page = (field: Field): Page => new Page(room, field, () => this.show(field));
+    const page = (field: Field): Page =>
+      new Page(
+        room,
+        field,
+        () => this.show(field),
+        (names, own) => this.born(names, own),
+      );
     this.pages = {
       people: page('people'),
       needs: page('needs'),
       machines: page('machines'),
       outside: page('outside'),
     };
+    this.seen = this.pages[this.field];
     const pages = ALL_FIELDS.map((field) => this.pages[field]);
     this.head = make(
       'header',
       { class: 'window-head' },
-      make('div', { class: 'reading-tabs' }, this.tabs.node, ...pages.map(({ tab }) => tab)),
+      make('div', { class: 'reading-tabs' }, ...pages.map(({ tab }) => tab)),
       key({ class: 'small', sign: 'close', name: 'Close', act: () => this.close() }),
     );
-    this.detail = new Detail(room, WIDTH, reach);
-    this.room = make('div', { class: 'reading-pages' }, ...pages.map(({ node }) => node));
-    this.content = make('section', { class: 'readings' }, this.head, this.room, this.detail.node);
+    this.list = make('div', { class: 'reading-pages' }, ...pages.map(({ node }) => node));
+    this.content = make('section', { class: 'readings' }, this.head, this.list);
     this.pane.fill(this.content);
+    this.swap();
     this.takePulls();
+  }
+
+  private born(names: readonly MeasureName[], page: Page): Row {
+    const row: Row = new Row(
+      names,
+      new Detail(
+        this.room,
+        this.reach,
+        () => page === this.pages[this.field] && this.settleRows(true),
+        () => this.touch(page, row),
+        (name) => this.tell(page, row, name === row.told ? null : name),
+      ),
+    );
+    row.detail.fit(this.size);
+    return row;
   }
 
   get isOpen(): boolean {
@@ -187,114 +265,147 @@ export class Readings {
     this.origin = from;
     this.refresh();
     if (name) this.choose(name);
-    this.pane.open(originOf(from), this.place);
+    this.pages[this.field].opened?.detail.renew();
+    if (!this.isMoved) {
+      // It hangs below its key, and ends where the glass with the key does.
+      this.left = isNarrow() ? EDGE : from.getBoundingClientRect().right + 1 - this.size.width;
+      this.top = underTop();
+    }
+    this.stepAside();
+    this.uncover(() => this.pane.open(originOf(from), this.place));
   }
 
   close(): void {
     const { origin, pane } = this;
     if (pane.node.contains(document.activeElement)) origin?.focus({ preventScroll: true });
-    pane.close(origin?.isConnected ? originOf(origin) : undefined);
+    this.uncover(() => pane.close(origin?.isConnected ? originOf(origin) : undefined));
+  }
+
+  /**
+   * The glass looks after all words that take room on its page. While it stands open, the rows take
+   * none, because they move by themselves and know best what there is room for.
+   */
+  private uncover(act: () => void): void {
+    const { style } = this.seen.node;
+    style.height = `${this.seen.height}px`;
+    act();
+    style.height = '';
   }
 
   write(readings: readonly Shown[], day: number): void {
     this.readings = new Map(readings.map((one) => [one.now.name, one]));
     this.day = day;
-    const people = readings[0]?.now;
-    const colony = people?.past[0];
-    // After the last death nobody measures any more, and what they measured goes with them.
-    const isOther = colony !== this.colony || (people?.value === '0') !== this.isEmpty;
-    this.colony = colony;
-    this.isEmpty = people?.value === '0';
-    for (const field of ALL_FIELDS) {
-      if (isOther) this.pages[field].clear();
-      this.writePage(field);
-    }
-    this.fit(readings.some(({ other }) => other !== null) ? DOUBLE_WIDTH : WIDTH);
-    if (!this.field || this.pages[this.field].tab.disabled) this.show(this.mostTelling());
-    else this.showChosen(false);
-    this.keepInside();
+    this.isDouble = readings.some(({ other }) => other !== null);
+    for (const field of ALL_FIELDS) this.pages[field].look(this.readings);
+    this.fit();
+    if (!this.isAsked || this.pages[this.field].tab.disabled) {
+      this.isAsked = true;
+      this.show(this.mostTelling());
+    } else this.writePage(this.isOpen);
   }
 
-  private isEmpty = false;
-
-  private writePage(field: Field): void {
-    this.pages[field].write(this.readings, field === this.field, (name) => this.choose(name));
+  private writePage(flows: boolean): void {
+    this.isWriting = true;
+    this.pages[this.field].write(this.readings, this.day, flows);
+    this.isWriting = false;
+    this.settleRows(flows);
   }
 
   /** The question to begin with: where something is wrong, or how the people are. */
   private mostTelling(): Field {
-    const worst = [...this.readings.values()].reduce((a, b) =>
-      b.now.alarm > a.now.alarm ? b : a,
-    ).now;
+    const all = [...this.readings.values()].map(({ now }) => now);
+    const worst = all.reduce((a, b) => (b.alarm > a.alarm ? b : a));
     if (!isTrouble(worst)) return 'people';
-    return ALL_FIELDS.find((field) => this.pages[field].cells.has(worst.name)) ?? 'people';
+    return this.fieldOf(worst.name);
   }
 
-  private fit(width: number): void {
-    // A phone held upright has no room for more.
-    const free = Math.min(width, innerWidth - 2 * EDGE);
-    this.content.style.width = `${free}px`;
-    this.detail.fit(free);
+  private fieldOf(name: MeasureName): Field {
+    return ALL_FIELDS.find((field) => FIELDS[field].flat().includes(name as never))!;
   }
+
+  /** Takes the size that the window of the browser and the number of futures ask for. */
+  private fit(): void {
+    const width = Math.min(innerWidth - 2 * EDGE, WIDEST);
+    const { content, isDouble } = this;
+    const size = { ...SIZE, ...(isDouble && DOUBLE), ...(isNarrow() && { ...LARGE, width }) };
+    this.size = size;
+    this.isWriting = true;
+    content.classList.toggle('large', isNarrow());
+    content.style.width = `${size.width}px`;
+    for (const { rows } of Object.values(this.pages))
+      for (const { detail } of rows) detail.fit(size);
+    this.isWriting = false;
+  }
+
+  // -------------------------------------------------------------------------
+  // What it shows
 
   /** Shows one reading in full, wherever it stands. */
   choose(name: MeasureName): void {
-    const field = ALL_FIELDS.find((one) => this.pages[one].cells.has(name));
-    if (!field) return;
-    this.pages[field].chosen = name;
-    if (field === this.field) this.showChosen(this.isOpen);
-    else this.show(field);
-    this.keepInside();
+    const field = this.fieldOf(name);
+    if (field !== this.field) this.show(field);
+    const page = this.pages[field];
+    const row = page.rows.find(({ names }) => names.includes(name));
+    if (row) this.tell(page, row, name);
   }
 
-  /** Goes to another question. Its page comes from the side on which its key stands. */
+  /** A row that is touched opens. One that is open goes back to what leads it, and then closes. */
+  private touch(page: Page, row: Row): void {
+    if (page.opened !== row || row.told) this.tell(page, row, null);
+    else this.tell(page, null, null);
+  }
+
+  private tell(page: Page, row: Row | null, told: MeasureName | null): void {
+    page.open(row, told);
+    this.writePage(this.isOpen);
+  }
+
+  /** Goes to another question. Its words come when those before them are gone. */
   private show(field: Field): void {
-    const old = this.field && this.pages[this.field];
-    const page = this.pages[field];
-    if (old === page) return;
-    const way = this.field && ALL_FIELDS.indexOf(field) < ALL_FIELDS.indexOf(this.field) ? -1 : 1;
     this.field = field;
-    this.writePage(field);
-    if (old) {
-      old.node.classList.add('leaving');
-      old.node.inert = true;
-      old.fade.go(() => old.node.classList.remove('on'));
-      old.x.aim(-way * SLIDE);
-    }
-    page.node.classList.remove('leaving');
-    page.node.classList.add('on');
-    page.node.inert = false;
-    page.fade.come();
-    page.x.jump(this.isOpen ? way * SLIDE : 0);
-    page.x.aim(0);
+    const page = this.pages[field];
     for (const one of Object.values(this.pages))
       mark(one.tab, 'aria-pressed', String(one === page));
-    this.tabs.to(page.tab, this.isOpen);
-    this.showChosen(false);
+    this.writePage(this.isOpen && page === this.seen);
+    if (page === this.seen) this.turn.stay(page.fade);
+    else if (this.isOpen) this.turn.after(this.seen.fade, () => this.swap());
+    else this.swap();
+  }
+
+  private swap(): void {
+    this.seen.node.classList.remove('on');
+    this.seen.node.inert = true;
+    this.seen = this.pages[this.field];
+    this.list.scrollTop = 0;
+    this.seen.node.classList.add('on');
+    this.seen.node.inert = false;
+    this.turn.stay(this.seen.fade);
+  }
+
+  /** Lets every row and the glass go to their new height together. */
+  private settleRows(flows: boolean): void {
+    if (this.isWriting) return;
+    const page = this.pages[this.field];
+    const height = this.headHeight + page.height + FOOT;
+    const feel = height < this.height ? CLOSING : OPENING;
+    page.aim(flows && this.isOpen, feel);
+    if (height === this.height) return;
+    this.height = height;
+    this.content.style.height = `${height}px`;
     this.keepInside();
   }
 
-  private showChosen(flows: boolean): void {
-    const page = this.pages[this.field!];
-    page.lightUp(flows);
-    const shown = page.chosen && this.readings.get(page.chosen);
-    if (shown) this.detail.write(shown, this.day, this.isOpen);
-  }
-
-  /** The page above ends where the reading in full begins, so that no words lie on others. */
-  private drawDetail(): void {
-    const { detail, detailAway, room } = this;
-    const { value, rests } = detailAway;
-    detail.node.style.transform = rests ? '' : `translateY(${value.toFixed(1)}px)`;
-    room.style.clipPath = rests ? '' : `inset(0 -${SLIDE}px ${(-value).toFixed(1)}px)`;
+  private get headHeight(): number {
+    return Math.max(HEAD, this.size.row);
   }
 
   advance(seconds: number): void {
-    if (!this.isOpen) return;
-    if (this.detailAway.advance(seconds, 0.05)) this.drawDetail();
-    this.tabs.advance(seconds);
-    this.detail.advance(seconds);
-    for (const page of Object.values(this.pages)) page.advance(seconds);
+    const { pane, list } = this;
+    const { height, opacity } = pane.node.style;
+    if (!this.isOpen && Number(opacity) < 0.01) return;
+    const glass = parseFloat(height) + list.scrollTop;
+    this.turn.look(this.seen.fade);
+    this.seen.advance(seconds, glass - this.headHeight);
   }
 
   // -------------------------------------------------------------------------
@@ -306,23 +417,35 @@ export class Readings {
 
   /** Keeps it inside of a window that has become smaller. */
   settle(): void {
+    if (!this.isOpen) return;
+    this.fit();
+    this.settleRows(false);
+    if (isNarrow() && !this.isMoved) this.left = EDGE;
     this.moveTo(this.left, this.top);
     this.pane.follow(this.place);
   }
 
-  /** Takes its new size after a change. Whatever finds another place flows there with the glass. */
+  /** Takes its new size after a change. If that needs another place, the glass flows there. */
   private keepInside(): void {
-    const { left, top, detailAway } = this;
     this.pane.measure();
-    const { offsetTop } = this.detail.node;
-    if (offsetTop !== this.detailTop) {
-      detailAway.jump(this.isOpen ? detailAway.value + this.detailTop - offsetTop : 0);
-      detailAway.aim(0);
-      this.detailTop = offsetTop;
-      this.drawDetail();
-    }
+    this.stepAside();
+  }
+
+  /** Flows to where no other piece lies over its words. */
+  private stepAside(): void {
+    const { offsetWidth: width, offsetHeight: height } = this.content;
+    this.moveTo(this.left, this.top);
+    // A narrow window has no other place for it.
+    if (isNarrow()) return;
+    const pieces = [...document.querySelectorAll('.pane.piece.open')];
+    const { left, top } = asideOf(
+      { left: this.left, top: this.top, width, height },
+      pieces.map((piece) => piece.getBoundingClientRect()),
+      innerWidth,
+      innerHeight,
+    );
     this.moveTo(left, top);
-    if (left !== this.left || top !== this.top) this.pane.glide(this.place);
+    this.pane.glide(this.place);
   }
 
   private moveTo(left: number, top: number): void {
@@ -352,23 +475,33 @@ export class Readings {
       if (pointerType === 'mouse' || head.contains(target))
         from = { x: clientX - this.left, y: clientY - this.top };
     });
-    content.addEventListener('pointermove', ({ clientX, clientY, pointerId }) => {
+    // A quick hand is out of the window before it has moved, so the whole page listens.
+    addEventListener('pointermove', ({ clientX, clientY, pointerId }) => {
       if (!from) return;
       const left = clientX - from.x;
       const top = clientY - from.y;
       if (!pulls && Math.hypot(left - this.left, top - this.top) < PULL) return;
-      if (!pulls) content.setPointerCapture(pointerId);
+      if (!pulls) {
+        content.setPointerCapture(pointerId);
+        // The key below the hand is only a handle now, and Space must not press it afterwards.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      }
       pulls = true;
       content.classList.add('pulled');
       this.pullTo(left, top);
     });
     for (const end of ['pointerup', 'pointercancel'] as const)
-      content.addEventListener(end, () => {
+      addEventListener(end, () => {
+        if (from && pulls) this.stepAside();
         from = null;
         content.classList.remove('pulled');
       });
-    // Whoever has pulled at a key did not mean the key.
-    content.addEventListener('click', (event) => pulls && event.stopPropagation(), true);
+    // Whoever has pulled at a key did not mean the key. The keyboard always does.
+    content.addEventListener(
+      'click',
+      (event) => pulls && event.detail > 0 && event.stopPropagation(),
+      true,
+    );
     head.addEventListener('keydown', (event) => {
       const way = {
         ArrowLeft: [-1, 0],
