@@ -7,6 +7,14 @@
 
 import type { ColonyEvent, EventKind } from './types.ts';
 
+/** The cause of everything that a visitor did. */
+export const YOURS = 'You changed this.';
+
+/** Whether a visitor made something happen, and not the world or the people. */
+export function isYours({ causes }: Pick<ColonyEvent, 'causes'>): boolean {
+  return causes.some((cause) => 'fact' in cause && cause.fact === YOURS);
+}
+
 export interface EventType {
   /** The first one is news of its own, so the telling sooner stops the clock for it. */
   first: boolean;

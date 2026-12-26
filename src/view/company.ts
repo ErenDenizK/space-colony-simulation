@@ -5,6 +5,7 @@
 
 import { Matrix4, Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { isYours } from '../core/colony/events.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
@@ -89,6 +90,8 @@ function ownColor({ cloudWorld, ground, sea, cloud }: Look): Rgb {
 export function landingsOf(state: ColonyState, flightDays: number): number[] {
   const landed = state.log
     .filter(({ kind }) => kind === 'ship-arrived' || kind === 'ship-lost')
+    // What a visitor sends is there at once, and what they take away is gone at once.
+    .filter((event) => !isYours(event))
     .filter(({ causes }) => !causes.some((one) => 'fact' in one && one.fact.startsWith('You sent')))
     .map(({ day }) => day);
   // A record may stop, because its years are over or nobody is left, while a ship is on its way.
@@ -133,6 +136,8 @@ export class Surroundings {
   private landings: readonly number[] = [];
   /** How far this world has gone around its star while the eye was outside. */
   private spun = 0;
+  /** Angle by which the last step has turned the eye with the fixed stars. */
+  turnedBy = 0;
 
   constructor(planet: Planet, facts: PlanetFacts, look: Look) {
     const { parameters } = planet;
@@ -200,7 +205,8 @@ export class Surroundings {
     );
     if (calm || left < 0.002) share = 1;
     this.angles = glide(before, goal, share);
-    if (follow) this.spun = shortWay(0, this.spun + shortWay(before.own, this.angles.own));
+    this.turnedBy = follow ? shortWay(before.own, this.angles.own) : 0;
+    this.spun = shortWay(0, this.spun + this.turnedBy);
     this.settled = share === 1;
     return true;
   }

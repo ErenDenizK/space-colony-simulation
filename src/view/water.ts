@@ -36,6 +36,8 @@ import {
 
 /** Seconds after which torn foam has gone through all of its shapes (invented). */
 const FOAM_SECONDS = 48;
+/** Waves turn toward the shore from so many times the depth in which they break. See `shoreAt`. */
+const SURF_BEGINS = 4.5;
 /** Speed at which gusts push flakes of foam over the beach, in meters per second (invented). */
 const FLAKE_SPEED = 0.8;
 /**
@@ -61,6 +63,14 @@ const BREATH_SECONDS = 24;
  */
 function foamOf({ surfaceTensionNewtonsPerMeter }: SeaCauses['liquid']): number {
   return smoothstep(0, SEA_WATER.surfaceTensionNewtonsPerMeter, surfaceTensionNewtonsPerMeter);
+}
+
+/** Depth below which no wave of any storm feels the ground, in meters. */
+export function surfDepth(causes: SeaCauses, lay: Lay): number {
+  const water = new Water(causes, lay, 1, 0, { ratio: 1, least: 1 });
+  // A storm can grow a little stronger than the usual one. See `windIn`.
+  water.setStorm(causes.stormDepth * 1.25);
+  return SURF_BEGINS * water.uniforms.uTrain[3]!;
 }
 
 export class Water {

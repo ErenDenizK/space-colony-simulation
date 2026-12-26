@@ -236,13 +236,13 @@ export class GroundMap {
     rain: number,
     tread: Vector4,
     { height, reach, snow }: Bank,
-    { sink, walks, bowl }: Treading,
+    { sink, pressing, bowl }: Treading,
   ): void {
     const { pads, obstacles, doorsteps, touching, sills, traces } = settling;
     const before = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
       one.toArray(),
     );
-    this.press.value.set(sink, walks, bowl);
+    this.press.value.set(sink, pressing, bowl);
     this.standing = settling;
     this.uniforms.uTread.copy(tread);
     this.bank.value.set(height, reach, snow);
@@ -342,10 +342,10 @@ export class GroundMap {
     this.lay(
       this.ways,
       null,
-      stretches.map(({ from, to, half, load }) => [
+      stretches.map(({ from, to, half, load, loads, meets }) => [
         ...[from[0], from[1], to[0], to[1]],
-        ...[half, load, 0, 0.37],
-        ...[0, 0, 0, 0],
+        ...[half, load, loads, 0.37],
+        ...[...meets, 0, 0],
       ]),
     );
     this.measure();

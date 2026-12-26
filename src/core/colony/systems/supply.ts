@@ -29,6 +29,7 @@ import {
   type Person,
 } from '../types.ts';
 import { tellWhoStays, whoGoes, whyTheFirstGoes } from './ties.ts';
+import { YOURS } from '../events.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
@@ -126,6 +127,23 @@ function cutShips(context: ColonyContext, missed: number): number {
     scheduleNext(context);
   }
   return underWay;
+}
+
+/** A visitor takes the next ship away, on its way here or before it has left. */
+export function loseNextShip(context: ColonyContext): void {
+  const { state } = context;
+  const { supply } = state;
+  if (supply.nextShipDay === null) return;
+  const flies = departureDay(context, supply.window) <= state.clock.day;
+  supply.trouble = record(state, {
+    kind: 'ship-lost',
+    weight: 2,
+    text: flies
+      ? 'The ship that is on its way falls silent. It will never land.'
+      : 'The next ship burns at home before it can leave.',
+    causes: [{ fact: YOURS }],
+  });
+  scheduleNext(context);
 }
 
 function updateSupport(context: ColonyContext): void {

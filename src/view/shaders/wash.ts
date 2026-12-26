@@ -11,6 +11,7 @@ import { CELLS } from './riding.ts';
 export const WASH = /* glsl */ `
 ${CELLS}
 uniform uvec4 uRafts; // one bit for each cell in which a raft lies
+uniform vec3 uSinking; // x and z of a raft that goes down, and how much air rises from it
 /** Whether a raft lies in a cell. */
 bool isRaft(vec2 steps) {
   if (max(abs(steps.x), abs(steps.y)) > ${(RIDE_RINGS + 0.5).toFixed(1)}) return false;
@@ -54,6 +55,13 @@ vec3 nearestSide(vec2 at) {
  * its way down between them.
  */
 float washed(vec2 at, float lift, float foot, inout Shore shore) {
+  float sunk = length(at - uSinking.xy);
+  if (uSinking.z > 0.0 && sunk < 44.0) {
+    // The air of its floats boils up in patches, which join where the raft has gone.
+    float boils = noiseAt(vec3(at.x / 13.0, uCaps.w * 6.0, at.y / 13.0), foot / 13.0).g;
+    float air = uSinking.z * smoothstep(36.0, 13.0, sunk + 20.0 * (boils - 0.5));
+    shore.foam = max(shore.foam, 0.9 * netOf(at, air * mix(0.45, 1.0, smoothstep(0.35, 0.65, boils)), 1.1, 0.71, foot));
+  }
   vec3 side = nearestSide(at);
   float off = side.z + 0.25;
   if (off > 24.0) return 1.0;
@@ -61,11 +69,11 @@ float washed(vec2 at, float lift, float foot, inout Shore shore) {
   float tall = uTrain.y * shore.free;
   float beats = smoothstep(-0.45, 0.6, lift / max(tall, 0.05) + 0.25 * (noiseAt(vec3(at.x / 11.0, uCaps.w * 8.0, at.y / 11.0), foot / 11.0).r - 0.5));
   float wide = 0.45 + 2.6 * tall * meets * (0.4 + 0.9 * beats);
-  float power = smoothstep(0.25, 2.2, tall) * meets * (0.35 + 0.65 * beats);
+  float power = smoothstep(0.1, 1.5, tall) * meets * (0.35 + 0.65 * beats);
   float share = max(0.42 * exp(-max(off, 0.0) / 0.22), 0.95 * power * exp(-max(off, 0.0) / wide));
   // What the waves have torn off drifts away in patches.
   float drift = noiseAt(vec3(at.x / 17.0, uCaps.w * 2.0, at.y / 17.0), foot / 17.0).g;
-  share = max(share, 0.5 * smoothstep(0.4, 2.4, tall) * meets * smoothstep(0.5, 0.75, drift) * exp(-max(off, 0.0) / (3.0 * wide)));
+  share = max(share, 0.6 * smoothstep(0.3, 1.8, tall) * meets * smoothstep(0.5, 0.75, drift) * exp(-max(off, 0.0) / (3.0 * wide)));
   shore.foam = max(shore.foam, 0.9 * netOf(at, share, 0.8, 0.33, foot) * smoothstep(-0.9, 0.0, off));
   // Under a deck it is dark, and between two of them half of the sky is hidden.
   return mix(0.1, 1.0, smoothstep(-${DECK_HEIGHT.toFixed(1)}, 0.1, off)) * mix(0.62, 1.0, smoothstep(0.0, 4.5, off));

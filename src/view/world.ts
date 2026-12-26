@@ -12,6 +12,8 @@ import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
+import { kindsOf, sortByWater } from './open-sea.ts';
+import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
@@ -96,14 +98,17 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
       ? null
       : layAround(terrain, frame, sea);
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
-  const mesh = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
+  const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
+  const mesh = sea && lay && segments >= FINE_SEGMENTS ? refineSurf(rings, lay) : rings;
   return {
     look,
     air,
     adapted: adaptedTo(look, air),
     adaptedInSpace: look.star ? adaptedBy(look.star.color, ADAPTATION) : [1, 1, 1],
     frame,
-    mesh: sea && lay && segments >= FINE_SEGMENTS ? refineSurf(mesh, lay) : mesh,
+    mesh: sea
+      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
+      : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),

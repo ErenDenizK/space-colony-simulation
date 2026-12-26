@@ -5,6 +5,7 @@
  */
 
 import { LAY } from './air.ts';
+import { MIDDLE, MIDDLE_SHADES } from './middle.ts';
 import { SETTLED_MAP } from './settled.ts';
 
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
@@ -54,6 +55,22 @@ float sole(vec2 p) {
 }
 `;
 
+const LAND = /* glsl */ `
+/**
+ * How steeply the land rises along x and z, and how far a place lies below the land around it, both
+ * in meters. Without a map of the land, 0.
+ */
+vec3 landAt(vec2 at) {
+  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
+  float here = layAt(at, 0.0);
+  vec2 e = vec2(4.0, 0.0);
+  vec2 rises = vec2(layAt(at + e.xy, 0.0) - layAt(at - e.xy, 0.0), layAt(at + e.yx, 0.0) - layAt(at - e.yx, 0.0)) / (2.0 * e.x);
+  float around = 0.0;
+  for (int i = 0; i < 6; i++) around += layAt(at + 22.0 * vec2(sin(float(i) * 1.0472), cos(float(i) * 1.0472)), 0.0) / 6.0;
+  return vec3(rises, around - here);
+}
+`;
+
 export const FLOOR_VERTEX = /* glsl */ `
 precision highp float;
 uniform vec3 uTile; // middle of the map in x and z, half its width
@@ -78,6 +95,8 @@ uniform float uTexel; // meters
 ${FEEL}
 ${LAY}
 ${RUNNELS}
+${LAND}
+${MIDDLE}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
@@ -159,20 +178,6 @@ vec2 stones(vec2 at, float cell, float share, float round_, float tail) {
   return vec2(height, stone > 0.0 ? stone : -0.8 * gap);
 }
 
-/**
- * How steeply the land rises along x and z, and how far a place lies below the land around it, both
- * in meters. Without a map of the land, 0.
- */
-vec3 landAt(vec2 at) {
-  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
-  float here = layAt(at, 0.0);
-  vec2 e = vec2(4.0, 0.0);
-  vec2 rises = vec2(layAt(at + e.xy, 0.0) - layAt(at - e.xy, 0.0), layAt(at + e.yx, 0.0) - layAt(at - e.yx, 0.0)) / (2.0 * e.x);
-  float around = 0.0;
-  for (int i = 0; i < 6; i++) around += layAt(at + 22.0 * vec2(sin(float(i) * 1.0472), cos(float(i) * 1.0472)), 0.0) / 6.0;
-  return vec3(rises, around - here);
-}
-
 /** Small craters, where no air stops small stones. */
 float craters(vec2 at, float cell, float share) {
   if (shows(cell * 0.3) <= 0.0) return 0.0;
@@ -206,8 +211,8 @@ vec2 churned(vec2 at, float much) {
   vec4 lumps = cut(at, 1.9);
   // Toward the side of a way, prints lie in groups with open ground between them, down to single
   // ones. So nothing there ends in a line, also where a print is too small for this map.
-  float groups = (lumps.g - 0.5) * 1.5 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
-  much = clamp(much + groups * 4.0 * much * (1.0 - much), 0.0, 1.0);
+  float groups = (lumps.g - 0.5) * 0.8 * shows(0.6) + (cut(at, 0.7).a - 0.5) * 1.1 * shows(0.2);
+  much = clamp(much + groups * 3.0 * much * (1.0 - much), 0.0, 1.0);
   vec2 all = vec2(-0.5 * much, much);
   if (keep <= 0.0) return all;
   // Dry sand runs back in from all sides, and what sticks together keeps its edges.
@@ -324,6 +329,18 @@ void main() {
   height += rock.x + more.x;
   float stone = max(rock.y, more.y) > 0.0 ? max(rock.y, more.y) : min(rock.y, more.y);
 
+  // The same place seen from a hill: rock, blocks, and ridges of sand. Feet and drifts cover them.
+  Middle wider = middleOf(vAt, uTexel, sag, shape.coarse, yardAt(vAt));
+  float free = (1.0 - worn) * (1.0 - laid);
+  if (wider.rock > 0.0) {
+    // Rock is not smooth. Its thinnest layers end in low steps, and sand has pitted them.
+    float t = 5.0 * (0.7 * middle.r + 0.3 * wide.a);
+    float etched = 0.06 * smoothstep(0.4, 0.75, wide.b) * ((floor(t) + smoothstep(0.75, 1.0, fract(t))) / 5.0 - 0.5) * shows(0.25) + (fine.g - 0.5) * 0.012 * shows(0.1);
+    height = mix(height, 0.25 * height + etched, wider.rock * free * (1.0 - powder));
+  }
+  height += wider.height * free;
+  if (abs(wider.stone) > abs(stone)) stone = wider.stone * free;
+
   // Many feet wipe out whatever lay there and leave their own. The lane that they dig belongs to
   // its shape. In the middle, where most go, even the edges of prints are ground down.
   if (worn > 0.0) {
@@ -364,6 +381,26 @@ void main() {
     height += 1.1 * dug * there + lying * (0.016 + max(fill, 0.0) + own);
   }
   outColor = vec4(height, worn, lying, stone);
+}
+`;
+
+/** What the color of the same ground needs. It is drawn once with each map and then only read. */
+export const SHADES_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform highp sampler3D uNoise;
+${SETTLED_MAP}
+uniform float uTexel; // meters
+${FEEL}
+${LAY}
+${LAND}
+${MIDDLE}
+${MIDDLE_SHADES}
+in vec2 vAt;
+layout(location = 0) out vec4 outColor;
+void main() {
+  Settled shape = settledAt(vAt);
+  float buried = smoothstep(0.02, 0.16, shape.lift) * (1.0 - shape.packed);
+  outColor = shadesAt(vAt, uTexel, clamp(landAt(vAt).z, -0.2, 0.2), shape, buried);
 }
 `;
 
@@ -500,10 +537,13 @@ ${RUNNELS}
 uniform highp sampler2DArray uFloor;
 uniform vec3 uFloorTiles[3]; // middle in x and z, half its width; or 0 where nothing is drawn
 
-/** Reads the finest map that covers a place, and mixes in the next one toward its border. */
-vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
+/**
+ * Reads the finest map that covers a place, and mixes in the next one toward its border. The maps for
+ * the color lie behind the first three. The last number is the share that no map covers.
+ */
+vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
   vec4 sum = vec4(0.0);
-  float open = 1.0;
+  open = 1.0;
   for (int i = 0; i < 3; i++) {
     float half_ = uFloorTiles[i].z;
     if (half_ <= 0.0) continue;
@@ -511,11 +551,16 @@ vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
     float inside = 1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y)));
     if (inside <= 0.0) continue;
     float scale = 0.5 / half_;
-    sum += textureGrad(uFloor, vec3(q * 0.5 + 0.5, float(i)), dx * scale, dy * scale) * inside * open;
+    sum += textureGrad(uFloor, vec3(q * 0.5 + 0.5, float(i) + first), dx * scale, dy * scale) * inside * open;
     open *= 1.0 - inside;
     if (open < 0.02) break;
   }
   return sum;
+}
+/** Height in meters, how much people have pressed it, what lies on it, and stones. */
+vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
+  float open;
+  return mapAt(at, dx, dy, 0.0, open);
 }
 float floorTexel(vec2 at) {
   for (int i = 0; i < 3; i++) {
