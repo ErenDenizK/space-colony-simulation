@@ -9,7 +9,7 @@ import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { homesOf } from './homes.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
-import { blockedBy, inFrame } from './aloft.ts';
+import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
 import { fitPattern, highestReach } from './look.ts';
 import { Leaning, standAmong } from './graves.ts';
@@ -18,6 +18,7 @@ import type { Answering, Asked } from './asking.ts';
 import { shipAt } from './berth.ts';
 import { deckAt } from './deck-ways.ts';
 import { ErrandRecord } from './errands.ts';
+import type { Wall } from './camera/camera.ts';
 import {
   benchAloft,
   benchOn,
@@ -832,10 +833,29 @@ export class ShownColony {
 
   /** Height of whatever one stands on at a place: the ground, a deck, or the heap. */
   floorAt(x: number, z: number): number {
-    const { lookout } = this.plan;
+    const { lookout, aloft } = this.plan;
+    if (this.place.world.look.cloudWorld)
+      return levelAt(aloft ? [aloft.deck, ...aloft.town] : this.decks, x, z);
     return lookout && this.heap > 0.05
       ? heightWithHeap(lookout, this.heap, x, z, this.floor)
       : this.floor(x, z);
+  }
+
+  /** Decks of a town in the air that hang there on the shown day. */
+  private get decks(): Placement[] {
+    return this.plan.placements.filter((p) => p.kind === 'platform' && this.growthOf(p) > 0.3);
+  }
+
+  /** What the eye may not go through: buildings, and the envelopes above decks in the air. */
+  walls(): Wall[] {
+    const built = this.answering().flatMap(({ asked, size: [width, height, depth], ...at }) =>
+      asked.kind === 'structure' ? [{ ...at, width, height, depth }] : [],
+    );
+    const envelopes = this.decks.map(({ x, y, z, heading }) => ({
+      ...{ x, y: y + BELLY, z, heading, hangs: true },
+      ...{ width: DECK.length + 4, height: DECK_TOP - BELLY, depth: DECK.depth },
+    }));
+    return [...built, ...envelopes];
   }
 
   /** Where somebody is just now: outside, or behind the window of their room. */

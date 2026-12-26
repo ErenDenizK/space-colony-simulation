@@ -41,6 +41,8 @@ export interface Wall {
   width: number;
   height: number;
   depth: number;
+  /** Whether it hangs in the air, so that the eye may also pass below it. */
+  hangs?: boolean;
 }
 
 /** Where something is that the eye goes to or stays with. */
@@ -682,6 +684,7 @@ export class ViewCamera {
     const soft = Math.min(12, eye.distance * 0.12);
     const missing = floor - away;
     let rise = missing > soft ? missing : missing > -soft ? (missing + soft) ** 2 / (4 * soft) : 0;
+    let fall = 0;
     if (eye.position.lengthSq() < 4e6)
       for (const wall of world.walls()) {
         const dx = eye.position.x - wall.x;
@@ -692,11 +695,17 @@ export class ViewCamera {
           Math.max(0, Math.abs(sin * dx + cos * dz) - wall.depth / 2),
         );
         if (gap >= BESIDE_WALL) continue;
+        const isBelow = wall.hangs && eye.position.y < wall.y + wall.height / 2;
+        if (isBelow) {
+          const under = eye.position.y - (wall.y - OVER_ROOF);
+          if (under > 0) fall = Math.max(fall, under * smoothstep(BESIDE_WALL, 0.8, gap));
+          continue;
+        }
         const over = wall.y + wall.height + OVER_ROOF - eye.position.y;
         if (over > 0) rise = Math.max(rise, over * smoothstep(BESIDE_WALL, 0.8, gap));
       }
-    if (rise <= 0) return;
-    eye.position.addScaledVector(up, rise);
+    if (rise <= 0 && fall === 0) return;
+    eye.position.addScaledVector(up, rise > 0 ? rise : -fall);
     const look = middle.clone().sub(eye.position);
     eye.distance = look.length();
     eye.look.copy(look.divideScalar(eye.distance));

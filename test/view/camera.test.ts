@@ -175,6 +175,17 @@ describe('an eye that moves', () => {
     }
   });
 
+  it('passes below what hangs in the air, and above it', () => {
+    const envelope = { x: 0, y: 11, z: 0, heading: 0, width: 400, height: 13, depth: 400 };
+    const heights = [12, 200].map((size) => {
+      const { camera } = over({ walls: [{ ...envelope, hangs: true }] });
+      camera.place(0, 0, size, 0);
+      return camera.pose(ASPECT)!.position.y;
+    });
+    expect(heights[0]).toBeLessThan(11);
+    expect(heights[1]).toBeGreaterThan(24);
+  });
+
   it('takes over from the film and gives back to it without a jump', () => {
     const { camera } = over();
     let changes = 0;
