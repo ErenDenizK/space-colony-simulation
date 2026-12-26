@@ -220,7 +220,8 @@ void main() {
     // Plains under dust are smooth, and bare ground is rough.
     rough = calm * mix(0.2, 1.0, clamp(0.45 + 1.6 * broad.y + 0.8 * swept + 0.4 * share.r - 0.3 * frost, 0.0, 1.0)) * (1.0 - 0.8 * settled.packed);
     vec3 loose = mix(LOOSE, LOOSE_ON_ROCK, uTownMakeup.y);
-    loose *= 1.0 + broad.x * vec3(0.28, 0.0, -0.28) * uTownMakeup.y;
+    // Never cooler than gray, or dry ground would seem to hold ice.
+    loose *= 1.0 + clamp(broad.x, -0.12, 0.5) * vec3(0.28, 0.0, -0.28) * uTownMakeup.y;
     vec3 below = uTownMakeup.z > 0.5 ? ICE * 0.95 : WINE * mix(0.75, 1.3, land.bed) * (1.0 + 0.7 * calm * fine.y);
     vec3 rime = mix(RIME, AIR_ICE, makeup.y);
     color = (mix(loose, ICE, ice) * rest + below * rock + rime * clamp(0.93 + 0.5 * broad.x, 0.75, 1.05) * frost) * light;
@@ -261,7 +262,7 @@ void main() {
   sun *= mix(1.0, clamp(shaped, 0.15, 1.9), 0.75 * smoothstep(0.2, 0.7, sine));
   float raised = clamp(1.0 + 0.13 * rough * small, 0.35, 1.7);
   sun *= raised;
-  vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.17, 0.19, 0.22) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
+  vec3 byDay = mix(1.0, raised, 0.3) * vec3(0.18, 0.187, 0.2) * sky + vec3(1.0, 0.98, 0.94) * 1.0 * sun;
   float side = max(dot(n, moon), 0.0);
   vec3 byNight = vec3(0.74, 0.9, 1.12) * (0.07 * sky + 0.34 * raised * side * side * mix(craters.lit, 1.0, 0.3) * mix(0.4, 1.0, open));
   vec3 light = mix(byNight, byDay, dayTime);
