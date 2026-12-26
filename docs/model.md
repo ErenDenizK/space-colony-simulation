@@ -18,7 +18,7 @@ Every rule carries one of the four labels that the project uses:
 ## How a run works
 
 - An experiment is a planet, a colony, a seed, a duration, and dated interventions. `foundColony` in `src/core/colony/engine.ts` lands the first ship.
-- Time advances in steps of ten Earth days. In each step, the 24 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, afloat, planner, health, population, ties, society, council, rules, retreat, chronicle.
+- Time advances in steps of ten Earth days. In each step, the 25 systems listed in `SYSTEMS` run in a fixed order: interventions, environment, giant, supply, labor, power, farm, life support, lift, industry, maintenance, nitrogen, fire, construction, afloat, planner, health, population, ship, ties, society, council, rules, retreat, chronicle.
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
@@ -325,6 +325,45 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 
 The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. Reactors come along where the sun is weak, the night lasts more than 60 hours, or nothing else gives 25 kW a piece: 11 kW per person, or 17 where nothing else will ever make power. The crew is 23 to 41 years old, with skills that vary around its training. An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
 
+### A founding that takes time
+
+`foundColony` can begin in two ways. A finished founding is the one described above. In a gradual one (`Experiment.founding` is `'gradual'`), the same loop still plans the same town, but `founding.ts` packs it again: its parts and electronics lie in the hold, and people build it themselves. Only the trial colony begins like this for now. [Decision 0067](decisions/0067-a-founding-that-takes-time.md) has the reasons.
+
+| Rule and file | Numbers that matter most | Label and source |
+|---|---|---|
+| What robots set up, `founding.ts` | All rafts or balloons, one water plant, one oxygen plant, and then generators in the order of the plan until life support is covered by day and night. On the ground, their worn-out foundry stands there as a ruin | Invented |
+| Panels, `founding.ts` | The walls of the planned town and 40 tonnes more, but at most 241 tonnes | Derived: one foundry at 330 kg a day for 730 days. The 330 kg are invented, see [Work and machines](#work-and-machines) |
+| Power of the ship, `home-ship.ts` | 1.7 kW for each bed, until the next ship is due, or for 14 years where none comes. The council never counts on it | Invented: living power and the life of a reactor are the same as in the town |
+| Air aboard, `home-ship.ts` | Filters for 300 days and bed. They last longer the fewer people sleep there. At zero, the beds are gone | Invented |
+| | Half of the oxygen that people breathe aboard is won back | Theoretical, from memory: a reactor that makes water and methane out of carbon dioxide and hydrogen gives back about half, because the hydrogen in the methane is lost |
+| Sick bay, `home-ship.ts` | Half of what a clinic with room for everybody does, for 730 days | Invented |
+| Crates, `construction.ts` | 0.7 person-days for each tonne, out of the hold and to the site. At most 40 person-days in ten days, and at most half of the free hands, empty the hold | Invented. It is work that one can see, and never the reason for a delay |
+| Weights of the council, `waiting.ts` | A wish weighs its usual weight times the lead divided by the days that the store lasts, from 0.3 to 1. Leads: food 300 days or the target, parts 6 years, electronics 8 years, panels for 8 houses | Invented |
+| | A house weighs from 0.3 to 1.6 times as much: 60 days and the work on all missing houses, divided by the days for which the filters last | Invented |
+| When the council meets, `planner.ts` | On the day of the landing, every 30 days, and as soon as 45 person-days lie idle. While people sleep aboard, it opens one site for every 90 person-days of ten days, and otherwise for every 45 | Invented |
+| | No more oxygen plants than planned while there is air for 30 days | Invented |
+| Beds, `homes.ts` | Five to a house while the ship has beds. Whoever worked longest on a house goes first, with partner and children | Invented |
+| Mood, `society.ts` | A bunk costs 0.06 of morale, and no home at all 0.12 | Invented |
+
+**What comes of it in the trial,** 80 people on Maren without other ships, 24 rehearsals: 7 buildings after 90 days, 12 after half a year, 20 after 340 days, and 29 after two years, in the middle. The last night aboard is around day 420, because the filters are used up then, and about 30 people move in with others. All 24 live after five years.
+
+**What comes of it elsewhere.** `node tools/gate.ts --seeds 24 --century 8` counts the colonies that are alive, in a town that stood finished and in one that people build. Eight of the 24 were followed for a century. That shows large differences only, so read the last column as a hint.
+
+| World | Alive after 5 years, finished / gradual | After 30 years | After 100 years, of 8 | Deaths in the first three years, all 24 together |
+|---|---|---|---|---|
+| Trial | 24 / 24 | 24 / 24 | 8 / 8 | 24 / 25 |
+| Mars | 23 / 22 | 21 / 21 | 7 / 5 | 28 / 28 |
+| Venus | 24 / 24 | 17 / 17 | 4 / 4 | 5 / 5 |
+| TRAPPIST-1e | 24 / 24 | 24 / 24 | 7 / 6 | 3 / 3 |
+| Titan | 24 / 24 | 20 / 23 | 4 / 5 | 9 / 13 |
+| Starless | 24 / 24 | 24 / 24 | 2 / 0 | 67 / 100 |
+| Maren | 24 / 24 | 23 / 24 | 4 / 3 | 5 / 5 |
+| Undine | 24 / 24 | 24 / 24 | 7 / 8 | 16 / 19 |
+
+**These deaths do not show that building is safe.** The 24 people who die in the finished trial also die in the gradual one, on the same days of the same causes, and one more does. Everybody has a luck of their own, and the risk of an accident depends on the trade, the skill, and the world. No rule says that a building site is more dangerous than a finished town, or that a cook who carries walls is in more danger than one who cooks. So the numbers only show what crowding, care, and shortages change. On the starless world that is a lot. In two of its 24 colonies, a lung fever killed 8 and 36 people, where it killed none and one in a finished town. About 100 people had 8 houses and no clinic there, one of the two towns still after 970 days.
+
+**Who works where** (`roster.ts`) is worked out for both kinds of founding. The hands that `labor.ts` has left over are shared out by name: a site gets a builder as its lead, or a miner for a well, then whoever was there before, then the most skilled. Outside their trade, people do 55% as much. The days of all of them add up to what was spent. Where the town stood finished, no rule reads any of it.
+
 ### Work and machines
 
 | System and file | Numbers that matter most | Label and source |
@@ -551,7 +590,8 @@ We checked each item against the code.
 - **Hardly any politics.** Elections change two numbers, caution and ambition, and a council can drop a rule. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
 - **No mental illness, disability, or maternal death.** Morale stands in for the mind.
 - **Radiation sickness comes only from flares,** and only as sudden death or lost health. It has no course or treatment.
-- **No robots that work.** They appear only in the story of the landing and its first drill holes.
+- **No robots that work.** They appear only in the story of the landing, in its first drill holes, and in the worn-out foundry that they leave in [a founding that takes time](#a-founding-that-takes-time).
+- **A building site is no more dangerous than a finished town.** Accidents depend on the trade, the skill, and the world, and not on who carries walls or stands on a scaffold.
 - **Technology is one number.** Nobody discovers a new kind of machine.
 - **Panels ignore the star's color.** Crops do get less usable light from a red star.
 - **People are always individuals.** Large populations aren't grouped, which costs time in big colonies.
@@ -562,7 +602,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 18, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 19, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -571,6 +611,8 @@ We checked each item against the code.
 | `smog.test.ts` | Titan against Huygens; where smog forms and where it does not; Pluto, the Moon, Mercury, and Europa; the warmth in the clouds of Venus; the wind that kites reach |
 | `titan.test.ts` | Legs, kites, warmth from reactors, the long night, and the warning before the last reactor goes dark |
 | `seasons.test.ts` | Yearly means, tilt, stretched orbits, and polar night |
+| `gradual.test.ts` | A founding that takes time: the same cargo, at most the panels of one foundry, every free day spent or idle, nothing dated after its step, who moves out first, names that change no number, and the same colony from a checkpoint |
+| `sites.test.ts`, `under-way.test.ts` | Who built what: names and days that add up to the work, and a page that shows the running step without telling what comes |
 | `colony.test.ts` | Same seed, same result; balanced books; no electronics or reactors from nothing; causes; every person accounted for; what each system may read and write |
 | `structures.test.ts` | That every kind of structure is wanted somewhere, draws its power, and does something |
 | `events.test.ts` | That a visitor can take away what chance brings, and that great blows have a name |

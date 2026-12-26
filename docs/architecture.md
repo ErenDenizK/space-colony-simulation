@@ -33,7 +33,7 @@ Two consequences matter most:
 
 ## The simulation
 
-`runColony` founds a colony and steps it ten days at a time. In every step, 23 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
+`runColony` founds a colony and steps it ten days at a time. In every step, 25 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
@@ -43,6 +43,15 @@ Two consequences matter most:
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.
 
 To add a world, a structure, a system, or an event, see [Adding something](#adding-something).
+
+### Building sites
+
+A site has a life of its own, from the stake in the ground to the finished building. `Site` in `types.ts` is what both have in common: the plot, which never changes, the number of its name, the decision behind it, its first day, who leads, how many came, what each of them did (`spells`), and how the work grew (`growth`). `Project` is a site that is still open, and `Structure` is one that is finished on `doneDay`.
+
+- **`src/core/colony/sites.ts` answers what a picture asks:** `openSites(state, day)`, `crewOn(site, day)`, and `shareDone(site, day, labor)`.
+- **The rules think in steps of ten days, and the page does not.** `withWorkUnderWay` in `src/core/shared.ts` lives the next step on a copy and takes only its open sites. So the page can show who works there at this hour, and nothing else that is dated after now.
+- **A founding that takes time** is packed in `src/core/colony/founding.ts`. `home-ship.ts` holds what the ship gives, `waiting.ts` what can wait and why, and `systems/ship.ts` writes down every step aboard in `state.ship.days`. `src/app/building-words.ts` has the words for all of it.
+- **`node tools/first-days.ts`** prints the first days of the trial hour by hour. **`node tools/gate.ts`** compares both foundings on every world. **`node tools/same.ts <folder>`** shows whether another version of the core still gives the same colonies.
 
 ### Forks
 

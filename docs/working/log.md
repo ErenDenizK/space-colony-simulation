@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-26: A town that people build themselves
+
+- **The log said something true of nobody.** "Whoever worked longest on a house goes first", it said, and the first beds went to the lowest numbers. A large crew was cut down to its lead in the step in which the house was finished, just before the rule asked who had worked there. The test had skipped every house whose names were cut, and those were nearly all of them. A test that leaves cases out has to count how many are left.
+- **A timeline as text found more than the tests.** Printed line by line, the first two weeks showed a crew that shrank to one person on its last day, a council that built nothing for hours without a word, and electronics that last for 280 years as a reason. Every number had been right. Read what a visitor would read before it is called done.
+- **Two numbers were too equal.** The gate counted 24 deaths in the finished trial and 25 in the gradual one, and that looked like proof that the slow founding is safe. Seed by seed, the numbers were the same in 23 of 24. A list of the names showed the same people on the same days, and one more. No rule ties accidents to building, so the count could not have come out otherwise. Ask of a good result what would have had to happen for it to be bad.
+- **Three stronger wishes for a foundry changed nothing.** The filters of the ship run out before the last house in every rehearsal, so the council was told to want panels up to three times as much. The day moved by a month at most, because hands are short as well. Try the lever before arguing about its number.
+
 ## 2026-12-26: A window that stays open
 
 - **Nobody builds the town.** The first film of two days in the colony showed the same houses from beginning to end. A count of the days on which they were built gave the reason: 47 of 57 stand on the day of the landing. For months, everybody had looked at decades and never at the first week. Ask of each new way to watch what it will find in the numbers, before it is drawn.
