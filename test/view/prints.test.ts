@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import type { Footing } from '../../src/core/planet/footing.ts';
 import { RandomStream } from '../../src/core/random.ts';
 import { doorstepOf } from '../../src/view/doors.ts';
-import { changedWalks, printsOf, walksOf, type Walk } from '../../src/view/prints.ts';
+import {
+  changedWalks,
+  printsOf,
+  walksOf,
+  type KnownTracks,
+  type Walk,
+} from '../../src/view/prints.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 
 const footing: Footing = {
@@ -68,6 +74,16 @@ describe('prints in a tile', () => {
     // Boots come after all wheels, so what is new lies in between.
     const presses = new Set(after.presses);
     expect(before.presses.filter((one) => !presses.has(one))).toEqual([]);
+  });
+
+  it('are the same whether or not the tracks of earlier walks are kept', () => {
+    const tile = { x: 20, y: -30, z: 62 };
+    const [first, second, third, ...others] = walks();
+    const known: KnownTracks = new Map();
+    printsOf([first!, second!, ...others], footing, tile, known);
+    const now = [{ ...second!, walkers: second!.walkers + 2 }, third!, ...others];
+    expect(printsOf(now, footing, tile, known)).toEqual(printsOf(now, footing, tile));
+    expect(known.has(first!.key)).toBe(false);
   });
 
   it('differ from each other, left and right, and deeper under a load', () => {

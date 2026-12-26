@@ -276,7 +276,7 @@ The traces are drawn into the map of the ground (`ground-map.ts`) by the program
 
 `ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. `sills.ts` keeps the ground below every window sill and below every floor. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
 
-That map has two halves: one for the whole town, and a finer one for the place that the eye looks at (`nearPatch` in `ground-map.ts`). The finer half grows with the distance to that place, from 80 m across at the door to some hundred from high above, and the finer mesh of `near-ground.ts` grows with it. `GroundMap.squareAround` draws the same map for any other square, and `changedSince` says where it has changed.
+That map has two halves: one for the whole town, and a finer one for the place that the eye looks at (`nearPatch` in `ground-map.ts`). The finer half grows with the distance to that place, from 80 m across at the door to some hundred from high above. The finer mesh of `near-ground.ts` grows with it until its triangles would be only a few pixels wide. `GroundMap.squareAround` draws the same map for any other square, and `changedSince` says where it has changed.
 
 ### Storms
 
