@@ -222,6 +222,8 @@ describe('the lining of a room', () => {
   it('is not found where nobody heats', () => {
     expect(liningOf(house(2, 1.5, 3), 3)).toBeNull();
     expect(liningOf(house(2, 1.5, 3), 2)).not.toBeNull();
+    // A lock of 1.6 by 1.6 meters has no heater of its own.
+    expect(liningOf(house(2, 0.8), null)).toBeNull();
   });
 });
 

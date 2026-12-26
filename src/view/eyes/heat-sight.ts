@@ -277,6 +277,11 @@ export class HeatSight implements Sight {
     if (!told) return;
     this.dispose(told);
     this.towns.delete(town);
+    if (this.towns.size > 0) return;
+    // The graphics card gives back what no hour changes, too. It is sent again when the eye opens.
+    for (const { uniforms } of this.designs.values()) uniforms.uLining.value.dispose();
+    this.uniforms.uTones.value.dispose();
+    (this.own.uGroundDay!.value as DataTexture | null)?.dispose();
   }
 
   private dispose({ tables: { uWarmth, uHosts, uWarmGround } }: Told): void {
@@ -358,10 +363,10 @@ export class HeatSight implements Sight {
         continue;
       }
       design.isMeasured = true;
-      // The front door leads into a lock that nobody heats. Halls are one room.
+      // The last lamp hangs over the front door, unless all belong to one hall.
       const rooms = new Set(model.lamps.map(({ room }) => room));
-      const lock = model.outside ?? model.lamps.at(-1)?.room ?? null;
-      const lining = liningOf(level.mesh.geometry, rooms.size > 1 ? lock : null);
+      const porch = model.outside ?? model.lamps.at(-1)?.room ?? null;
+      const lining = liningOf(level.mesh.geometry, rooms.size > 1 ? porch : null);
       if (!lining) continue;
       design.lining = lining;
       const { uniforms } = design;
