@@ -264,8 +264,8 @@ void main() {
   ground = ground * (1.0 - hides) + crates;
   // By night, a little of the light that falls from the windows still lies on the ice.
   vec3 warm = max(seen - vec3(seen.b * 1.4), 0.0) * vec3(1.0, 0.8, 0.0) * night;
-  ground += warm * 0.16;
-  vec3 color = mix(ground, ink * 0.8, isThing);
+  ground += warm * 0.34;
+  vec3 color = mix(ground, ink * 1.15 + warm * 0.12, isThing);
   color = mix(color, seen * mix(0.85, 1.0, night), keeps);
   color = mix(texture(uBefore, vUv).rgb, color, max(smoothstep(0.0, 0.45, uShare), 0.0));
   outColor = vec4(color, dot(color, vec3(0.299, 0.587, 0.114)));
