@@ -307,8 +307,8 @@ const LOOPS: Record<LoopName, () => Sample> = {
     ]),
   pumps: () => {
     const loop = machine(8, 61, { share: 0.42, power: 1.2, below: 1_000 }, [
-      [48.5, 0.9],
-      [49, 0.7],
+      [48.5, 0.5],
+      [49, 0.4],
       [97, 1],
       [98, 0.6],
       [145.5, 0.5],
@@ -325,10 +325,12 @@ const LOOPS: Record<LoopName, () => Sample> = {
   },
   works: () => {
     const loop = machine(9, 71, { share: 0.8, power: 1.7, below: 500 }, [
-      [37, 0.8],
-      [74, 1],
-      [111, 0.5],
-      [148, 0.3],
+      [37, 0.4],
+      [74, 0.9],
+      [111, 0.6],
+      [148, 0.4],
+      [222, 0.25],
+      [444, 0.12],
     ]);
     // Rollers turn unevenly.
     for (let i = 0; i < loop.length; i += 1)

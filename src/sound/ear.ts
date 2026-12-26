@@ -7,10 +7,10 @@
  * loud ones, and inside of one scene most of the difference stays.
  */
 
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 
 /** Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. */
-const LOUD = { scene: 85, played: -17 };
+const LOUD = { scene: 85, played: -15 };
 /**
  * Decibels played for each one of a scene. An ear gets used to almost everything, but only down to
  * a quiet room. What is quieter stays quiet, or nobody would notice that a hum has stopped.
@@ -19,6 +19,8 @@ const BETWEEN_SCENES = 0.04;
 const QUIET = { scene: 24, slope: 0.9 };
 /** Decibels played for each one between two things in a scene (invented). */
 const WITHIN_SCENE = 0.75;
+/** Share of its depth by which a deep sound is played louder than it seems (invented). */
+const DEEP = 0.5;
 /** Below the first level nobody hears anything, and above the second one all of it (invented). */
 const FADES = [-18, 4] as const;
 /** Seconds in which an ear takes on a louder scene, and in which it opens again to a quiet one. */
@@ -71,10 +73,8 @@ export class Adapting {
     if (loud <= FADES[0]) return 0;
     const level = this.level ?? 0;
     // What is far louder than all the rest is not played as if the ear had never heard it.
-    const played = Math.min(
-      playedAt(level) + WITHIN_SCENE * (decibels - level),
-      playedAt(decibels) + 3,
-    );
+    const seems = lerp(loud, decibels, DEEP);
+    const played = Math.min(playedAt(level) + WITHIN_SCENE * (seems - level), playedAt(seems) + 3);
     return 10 ** (played / 20) * smoothstep(FADES[0], FADES[1], loud);
   }
 }

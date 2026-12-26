@@ -126,7 +126,7 @@ const LANDING_SECONDS = 9;
 /** Height at which one begins to hear it, in meters. */
 const SHIP_TOP_METERS = 900;
 /** Share of what a storm adds to the wind that no ear gets used to (invented). */
-const STORM_STAYS = 0.4;
+const STORM_STAYS = 0.3;
 /** Seconds in which machines run down, and in which they start. */
 const DOWN_SECONDS = 2.4;
 const UP_SECONDS = 3.5;

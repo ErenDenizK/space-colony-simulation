@@ -660,18 +660,21 @@ export class ColonyView {
 
   /** What there is to hear where the eye was in the last picture, or null without a world. */
   heard(): Moment | null {
-    const { place, lead } = this;
+    const { place, lead, calm } = this;
     if (!place) return null;
     if (this.hearing?.place !== place)
       this.hearing = { place, ear: new Hearing(place.facts, place.world, place.terrain) };
-    const { x, y, z } = this.stage.camera.position;
+    const { position } = this.stage.camera;
     const ahead = this.stage.camera.getWorldDirection(new Vector3());
+    const town = lead?.heard(this.walked) ?? null;
+    // Whoever wants a picture that rests still hears waves arrive and blades pass.
+    const seconds = calm ? performance.now() / 1000 : null;
     return this.hearing.ear.at({
-      town: lead?.heard(this.walked) ?? null,
-      eye: { x, y, z },
+      town: town && { ...town, walked: seconds ?? this.walked },
+      eye: { x: position.x, y: position.y, z: position.z },
       facing: Math.atan2(ahead.x, ahead.z),
       storm: this.storms[lead ? this.colonies.indexOf(lead) : 0] ?? 0,
-      seaSeconds: this.seaSeconds,
+      seaSeconds: seconds ?? this.seaSeconds,
       playing: this.playing,
     });
   }
