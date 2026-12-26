@@ -86,13 +86,6 @@ describe('a command', () => {
       const later = log.filter(({ causes }) =>
         causes.some((cause) => 'event' in cause && cause.event === id),
       );
-      console.log(
-        command.order,
-        '|',
-        log[id]!.text,
-        '|',
-        later.slice(0, 5).map((e) => e.text),
-      );
       if (later.length === 0) unnamed.push(command.order);
     }
     expect(unnamed).toEqual([]);

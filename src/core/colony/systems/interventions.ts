@@ -163,6 +163,7 @@ function breakMachine(context: ColonyContext, id: number | undefined): void {
     target,
     [{ fact: YOURS }],
     `Something inside ${target.kind.replace('-', ' ')} ${target.number} snaps.`,
+    2,
   );
 }
 
@@ -170,6 +171,14 @@ function breakMachine(context: ColonyContext, id: number | undefined): void {
 export function canTear(facts: PlanetFacts, { kind }: Pick<Structure, 'kind'>): boolean {
   return airEscapes(facts) && nitrogenFor(kind) > 0;
 }
+
+/** What a town needs more of when it has more people. */
+const FOR_EACH_HEAD: ReadonlySet<StructureKind> = new Set([
+  'house',
+  'greenhouse',
+  'water-plant',
+  'oxygen-plant',
+]);
 
 /** For how long the council still answers what a visitor did. */
 const ANSWERED_DAYS = 3 * DAYS_PER_YEAR;
@@ -192,7 +201,7 @@ export function answeredBy(
     const { people = 0, tonnes = 0, reactors = 0 } = item;
     const electronics = tonnes * 1000 * ELECTRONICS_SHARE;
     return (
-      (people > 0 && (kind === 'house' || kind === 'greenhouse')) ||
+      (people > 0 && FOR_EACH_HEAD.has(kind)) ||
       (reactors > 0 && kind === 'reactor') ||
       (tonnes > 0 && (left.parts < tonnes * 1000 - electronics || left.electronics < electronics))
     );
