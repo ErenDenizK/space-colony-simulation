@@ -151,7 +151,7 @@ const milestone: Reason = (past, day) => {
   const about = /people live here now/;
   const event = past.last('milestone', day, 3 * YEAR, ({ text }) => about.test(text));
   if (!event) return null;
-  return told(past, event).replace(
+  return told(past, event, day).replace(
     about,
     `people lived here in year ${Math.floor(event.day / YEAR)}`,
   );
