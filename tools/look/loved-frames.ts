@@ -102,7 +102,7 @@ export const LOVED: readonly LovedFrame[] = [
       year: 40,
       clock: 0.62,
       seconds: 20,
-      near: { kind: 'boulder', nth: 3, from: [5, 1.7, 5], to: [0, 0.2, 0], fov: 50 },
+      eye: { from: [40.61, 1.65, -36.1], to: [42.11, 0.15, -43.02], fov: 50, clearance: 2 },
     },
   },
   {
@@ -122,7 +122,9 @@ export const LOVED: readonly LovedFrame[] = [
   },
   WALK,
   home('mars', 924, 79, { nth: -1, like: 'strata-born' }, { sine: 0.5 }),
-  home('trappist-1e', 1, 79, { nth: -1 }, { sine: 0.5 }),
+  // The house that he saw stood before the star. The town is laid out anew since, and no house does
+  // so now, so this eye stands at the corner from which the star is behind the roof again.
+  home('trappist-1e', 1, 79, { id: 33, from: [-7.5, 1.75, 13.5] }, { sine: 0.5 }),
   home('titan', 1, 79, { nth: 9 }, { sine: 0.5 }),
   home('maren', 1, 79, { nth: 1, like: 'born' }, { sine: 0.5 }),
   home('starless', 1, 40, { nth: 1, like: 'born' }, { clock: 0.5 }),
