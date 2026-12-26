@@ -330,23 +330,59 @@ interface Deck {
   from: number;
 }
 
+/** Meters between two yards below one raft, and the ring in which they lie. */
+const RAFT = { apart: 9.4, reach: 15, step: 2.5 };
+
 /**
- * Below the rafts, each kind has its own side, so all three lie under every deck. The rafts of the
+ * Where the three yards of a raft lie, from its middle: below the open deck, so that the homes on it
+ * hide them for as few looks as possible.
+ */
+function openDeck(
+  { x, z, heading }: Deck,
+  standing: readonly Circle[],
+): { x: number; z: number }[] {
+  const near = standing.filter((one) => Math.hypot(one.x - x, one.z - z) < RAFT_HALF * 1.2);
+  const at = axes(heading);
+  const spots: { x: number; z: number; room: number }[] = [];
+  for (let right = -RAFT.reach; right <= RAFT.reach; right += RAFT.step)
+    for (let ahead = -RAFT.reach; ahead <= RAFT.reach; ahead += RAFT.step) {
+      if (Math.hypot(right, ahead) > RAFT.reach) continue;
+      const off = at(right, ahead);
+      const room = Math.min(
+        12,
+        ...near.map((one) => Math.hypot(one.x - x - off.x, one.z - z - off.z) - one.r),
+      );
+      spots.push({ ...off, room });
+    }
+  spots.sort((a, b) => b.room - a.room);
+  const chosen: { x: number; z: number }[] = [];
+  for (const apart of [RAFT.apart, RAFT.apart * 0.8, 0])
+    for (const spot of spots)
+      if (
+        chosen.length < STORES.length &&
+        chosen.every((one) => Math.hypot(one.x - spot.x, one.z - spot.z) > apart)
+      )
+        chosen.push(spot);
+  return chosen;
+}
+
+/**
+ * Below the rafts, all three kinds lie under every deck. The rafts of the
  * first day carry two loads, one below the other, because much of what a ship brings lies there
  * before the town has grown.
  */
-function belowRafts(rafts: readonly Deck[], most: Kilograms, key: string): Yards {
+function belowRafts(
+  rafts: readonly Deck[],
+  standing: readonly Circle[],
+  most: Kilograms,
+  key: string,
+): Yards {
   const yards = nothing();
-  const out = RAFT_HALF * 0.48;
-  const offsets: Record<Store, readonly [right: number, ahead: number]> = {
-    food: [-out, out * 0.4],
-    parts: [0, -out * 0.95],
-    water: [out, out * 0.4],
-  };
-  loadsOf(rafts, [0, 1], 6).forEach(({ x, y, z, heading, below }, n) => {
-    for (const store of STORES) {
+  const open = rafts.map((raft) => ({ ...raft, offsets: openDeck(raft, standing) }));
+  loadsOf(open, [0, 1], 6).forEach(({ x, y, z, heading, below, offsets }, n) => {
+    STORES.forEach((store, kind) => {
       const random = new RandomStream(key, store, n);
-      const off = axes(heading)(...offsets[store]);
+      const off = offsets[kind]!;
       const spot: Spot = {
         x: x + off.x,
         z: z + off.z,
@@ -356,7 +392,7 @@ function belowRafts(rafts: readonly Deck[], most: Kilograms, key: string): Yards
         rows: 4,
       };
       stack(spot, random, yards[store], cratesFor(most[store]));
-    }
+    });
   });
   return yards;
 }
@@ -453,7 +489,8 @@ export function layYards(
       .filter(({ until }) => until === Infinity)
       .sort((a, b) => a.from - b.from || a.id - b.id)
       .map(({ x, z, from }) => ({ x, y: heightAt(x, z), z, heading: plan.front, from }));
-    return belowRafts(rafts, most, key);
+    const onDecks = plan.placements.filter(({ kind }) => kind !== 'raft' && kind !== 'raft-link');
+    return belowRafts(rafts, obstacles(onDecks), most, key);
   }
   if (plan.aloft || plan.placements.some(({ kind }) => kind === 'platform')) {
     const decks = plan.placements
