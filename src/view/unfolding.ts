@@ -6,6 +6,7 @@
  * than somebody can follow, however the speed of the years changes on the way.
  */
 
+import { STEP_DAYS } from '../core/colony/types.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 
@@ -69,6 +70,11 @@ export const secondsFor = (kind: ObjectKind): number =>
   isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
 /** While the years stand still, what changes is drawn again so soon, in seconds. */
 const FIRST_STEP = 0.1;
+/**
+ * While the years stand still, the picture goes on as long as the day is as close as this to the
+ * last one. A colony that lives by the calendar may tell of one step before or after its clock.
+ */
+const SAME_TIME_DAYS = STEP_DAYS;
 /** After a longer pause, the years have stood still, in seconds. */
 const PAUSE_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */
@@ -95,7 +101,9 @@ export class Pace {
     this.day = day;
     this.passed = passed;
     const isNew =
-      before === null || waited < 0 || (isPlaying ? day < before : Math.abs(day - before) > 1);
+      before === null ||
+      waited < 0 ||
+      (isPlaying ? day < before : Math.abs(day - before) > SAME_TIME_DAYS);
     if (isNew) {
       this.speed = 0;
       return null;

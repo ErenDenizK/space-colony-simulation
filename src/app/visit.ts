@@ -1332,7 +1332,7 @@ export class Visit {
     this.day = clamp(target, 0, last);
     // Whoever is gone leaves the room to others.
     if (this.host !== null && this.host !== this.hostToday()) this.leaveHost();
-    this.view.setMoment(this.day, this.clock);
+    this.view.setMoment(this.dayInView, this.clock);
     this.face.move(this.day);
     this.face.showSummary();
     this.face.showResident();
@@ -1348,6 +1348,11 @@ export class Visit {
   /** Whether the shared colony is shown as it is at this moment, or is still on its way. */
   private get isToday(): boolean {
     return isNow(this.watching);
+  }
+
+  /** The day that the picture shows. Today goes on between two steps of the colony. */
+  private get dayInView(): number {
+    return this.shared && this.isToday ? this.shared.day : this.day;
   }
 
   /** Shows the shared colony as it is now: at first, and after each step that it has taken since. */
@@ -1394,7 +1399,7 @@ export class Visit {
     this.lastWhole = now;
     if (isLive && shared.hasNews) void this.liveOn();
     if (isLive) shared.remember(view.position > 0.95 && view.isAtWindow ? this.whoIsThere() : null);
-    view.setMoment(isLive ? shared.day : this.day, this.clock);
+    view.setMoment(this.dayInView, this.clock);
     this.redraw();
   }
 
