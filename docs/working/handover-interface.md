@@ -4,7 +4,7 @@ Branch `claude/interface`. The old interface, the sheet, is the default. Others 
 
 ## How to open it
 
-Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands in a town of 235 people that stands still in its 25th year, on its hill. `?ui=island` and `?ui=near` are the other two layouts. Without `ui`, the old page opens.
+Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. `?ui=island` and `?ui=near` are the other two layouts. Without `ui`, the old page opens.
 
 **What the owner should try first:** the row of small planets before the landing; "Settle here"; a click on a house, and then on a name in its card; the line of the years, with the mouse resting on it; "Step in", then "Quake" or "Tear open", and "If you had not" to see both lives; the key with three bars, where everything is measured; C for the film.
 
