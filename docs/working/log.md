@@ -15,6 +15,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A test that clicks politely found nothing.** A quick hand is out of a small window before its first movement arrives, so the window never heard that it was let go, and from then on it followed a mouse that held nothing. One long throw in the running page showed it, and with it two more faults: Space pressed the key by which somebody had pulled, and Enter did nothing after a pull. Use a piece carelessly before calling it done.
 - **Two pieces that are finished apart have to be tried together.** The new glass looks after every word by itself, and so do the rows of the readings. A trial merge, filmed and then undone, showed in a minute where both did the same work.
 
+## 2026-12-26: A judge who saw the stage and not the play
+
+- **A photograph behind the page looked like a fault of the page.** Films without `--real` keep one photograph of the land while the eye turns. A reviewer saw a card that ran away from its house, and corners around nobody, because the photograph has no people on the bench. Six pictures of 640 by 400, drawn for real, settled both in five minutes. Film whatever moves with the land in a small window with `--real`, or say what stands still.
+- **One wrong number was invisible and looked like a matter of taste.** A distance read from an element that had just left the page was `NaN`, and the browser ignores that in a style without a word. The name simply did not travel, and it could have passed for a dull animation.
+
 ## 2026-12-26: A planet as large as a thumbnail
 
 - **The first run of code is another program.** Drawing a globe took 8 ms, but 40 ms the first time in a page, and a third less work hardly changed that. The browser had not translated the code yet. Measure the first run on its own, in a new page. What helped was to cut the work into two steps.
