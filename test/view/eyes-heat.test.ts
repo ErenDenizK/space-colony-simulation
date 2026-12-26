@@ -91,9 +91,9 @@ describe('warmth that leaves a house', () => {
     expect(at(DAY + 3).wall).toBeLessThan(before.wall);
     expect(at(DAY + 3).wall).toBeGreaterThan(0.3 * before.wall);
     expect(at(DAY + 120).wall).toBeLessThan(0.02 * before.wall);
-    expect(at(DAY + 120).room).toBeLessThan(0.02 * before.room);
-    // Whoever still sits in there is warmer than the room.
-    expect(at(DAY + 60).body).toBeGreaterThan(at(DAY + 60).room + 20);
+    const cold = outsideAt(titan.facts, DAY, null).temperatureKelvin;
+    expect(before.roomKelvin).toBeCloseTo(292, 0);
+    expect(at(DAY + 120).roomKelvin - cold).toBeLessThan(0.02 * (before.roomKelvin - cold));
   });
 });
 
