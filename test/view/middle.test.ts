@@ -59,4 +59,10 @@ describe('land between half a meter and ten meters', () => {
     expect(TERRAIN_FRAGMENT).not.toMatch(search);
     expect(OBJECT_FRAGMENT).not.toMatch(search);
   });
+
+  it('does not show rock or craters on soil that people have heaped up', () => {
+    // The maps know only the plain, so plates once lay on the roofs of houses under soil.
+    expect(TERRAIN_FRAGMENT).toMatch(/shades\.xw \*= 1\.0 - heaped;/);
+    expect(OBJECT_FRAGMENT).toMatch(/skinOf\([^;]*\bheaped\b[^;]*;/);
+  });
 });
