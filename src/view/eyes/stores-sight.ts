@@ -12,6 +12,7 @@ import {
   InstancedMesh,
   LinearFilter,
   Matrix4,
+  NoBlending,
   OneFactor,
   Quaternion,
   RawShaderMaterial,
@@ -82,19 +83,18 @@ function givesOf(facts: PlanetFacts): Vector4 {
   const light = iceLight(facts.waterKilowattHoursPerKilogram);
   if (facts.site.kind === 'floating') return new Vector4();
   // Clear water has no lumps, and nobody sees a floor.
-  if (facts.landless) return new Vector4(0.16, 0, 16, 0.12);
+  if (facts.landless) return new Vector4(0.1, 0, 16, 0.12);
   if (facts.water === 'sea') return new Vector4();
-  if (facts.water === 'scarce') return new Vector4(0.5 * light, 6, 9, 1);
-  return new Vector4(0.42 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
+  if (facts.water === 'scarce') return new Vector4(0.24 * light, 6, 9, 1);
+  return new Vector4(0.2 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
 }
 
 function layOut(colony: ShownColony, place: Place): Laid {
   const { state, plan } = colony;
   const { world, terrain, planet } = place;
   const record = new StoreRecord(state);
-  const heightAt = (x: number, z: number): number =>
-    world.look.landless ? groundAt(world, terrain, x, z) : groundAt(world, terrain, x, z);
-  const yards = layYards(plan, state, record.most(), heightAt, planet.id);
+  const heightAt = (x: number, z: number): number => groundAt(world, terrain, x, z);
+  const yards = layYards(plan, record.most(), heightAt, planet.id);
   const centers = [
     ...plan.placements.filter(({ kind }) => !FAR_OUT.has(kind)),
     ...STORES.flatMap((store) => yards[store].filter((_, i) => i % 9 === 0)),
@@ -305,6 +305,7 @@ export class StoresSight implements Sight {
     // A film in front of a dark thing is a part of that thing.
     quiet.transparent = false;
     quiet.depthWrite = true;
+    quiet.blending = NoBlending;
     return quiet;
   }
 

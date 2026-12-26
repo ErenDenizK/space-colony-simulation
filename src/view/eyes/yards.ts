@@ -7,7 +7,6 @@
  * and the last ones to be filled, which are the first to be emptied, lie farthest from the heap.
  */
 
-import type { ColonyState } from '../../core/colony/types.ts';
 import { RandomStream } from '../../core/random.ts';
 import { RAFT_HALF } from '../honeycomb.ts';
 import { objectModel } from '../objects/catalog.ts';
@@ -29,17 +28,18 @@ export interface CratePlace {
 export type Yards = Record<Store, CratePlace[]>;
 
 /**
- * Size of a crate in meters: across, up, and along. A tonne of dried food in sacks takes 1.7 cubic
- * meters, and so do spare parts in their packing. A tank of water of that weight is smaller.
+ * Size of a crate in meters: across, up, and along. Dried food and spare parts are bulky: packed for
+ * a long time, a tonne of either takes about 2.5 cubic meters (from memory, as ships reckon with 2
+ * to 3). A tonne of water takes one, and its tank stands in a cage with a foot.
  */
 export const CRATE: Record<Store, readonly [number, number, number]> = {
-  food: [1.5, 1, 1.12],
-  parts: [1.5, 1, 1.12],
-  water: [1.12, 1.04, 1],
+  food: [1.8, 1.1, 1.25],
+  parts: [1.8, 1.1, 1.25],
+  water: [1.36, 1.14, 1.16],
 };
-const STEP = { across: 1.72, along: 1.34, up: 1.03, aisle: 1.25 };
+const STEP = { across: 2.15, along: 1.62, up: 1.14, aisle: 1.5 };
 /** Radius of the ground that a yard takes, in meters. */
-const YARD = 5.2;
+const YARD = 6.2;
 /** From the ground to the lids of the upper crates, in meters. */
 const COVER = 1.1;
 
@@ -62,7 +62,7 @@ function stack(spot: Spot, random: RandomStream, into: CratePlace[], room: numbe
     return (i + 0.5) * STEP.across + Math.floor(i / 2) * STEP.aisle - wide / 2;
   });
   const slips = across.map(() => random.between(-0.35, 0.35));
-  const upper = across.map(() => Math.floor(random.between(1, rows)));
+  const upper = across.map(() => Math.floor(random.between(0, rows - 1)));
   const [s, c] = [Math.sin(spot.heading), Math.cos(spot.heading)];
   const put = (column: number, row: number, layer: number): void => {
     if (into.length >= room) return;
@@ -72,7 +72,7 @@ function stack(spot: Spot, random: RandomStream, into: CratePlace[], room: numbe
     const depth = spot.cover + (1 - layer) * STEP.up;
     into.push({
       x: spot.x + right * c + ahead * s,
-      y: spot.top - depth - 0.5,
+      y: spot.top - depth - CRATE.food[1] / 2,
       z: spot.z + ahead * c - right * s,
       heading: spot.heading + random.between(-0.05, 0.05),
       depth,
@@ -109,10 +109,14 @@ function obstacles(placements: readonly Placement[]): { x: number; z: number; r:
 }
 
 /** Meters to the right of the line from the heap to the town where the yards of a kind begin. */
-const SIDE: Record<Store, number> = { food: -25, parts: 0, water: 25 };
-/** Meters ahead of the edge of the heap where they begin. */
-const FIRST = 34;
-const REACH = { side: 330, far: 620, step: 3 };
+const SIDE: Record<Store, number> = { food: -34, parts: 0, water: 34 };
+/**
+ * Where they begin on the way from the heap to the middle of the town. Closer to the heap, its own
+ * edge hides the ground from whoever stands on it, below this angle in radians.
+ */
+const FIRST = 0.55;
+const EDGE = 0.2;
+const REACH = { side: 330, back: 60, far: 520, step: 3 };
 
 function onGround(
   { placements, lookout, front }: SettlementPlan,
@@ -125,14 +129,22 @@ function onGround(
   const heading = lookout?.heading ?? front;
   const [s, c] = [Math.sin(heading), Math.cos(heading)];
   const from = lookout ?? { x: -s * 90, z: -c * 90 };
+  const [middle, eye] = lookout
+    ? [Math.hypot(lookout.middle.x - from.x, lookout.middle.z - from.z), 20]
+    : [90, 0];
+  const first = Math.max(FIRST * middle, eye / Math.tan(EDGE) + 15);
   const houses = placements.filter(({ kind }) => kind === 'house');
   const taken = obstacles(placements);
   const spots: { x: number; z: number; far: number; store: Store }[] = [];
-  for (let ahead = FIRST - 4; ahead < REACH.far; ahead += REACH.step)
+  for (let ahead = first - REACH.back; ahead < first + REACH.far; ahead += REACH.step)
     for (let right = -REACH.side; right <= REACH.side; right += REACH.step) {
       const [atRight, atAhead] = [right + random.between(-1, 1), ahead + random.between(-1, 1)];
       const [store, far] = STORES.map(
-        (one) => [one, Math.hypot(atRight - SIDE[one], (atAhead - FIRST) * 0.8)] as const,
+        (one) =>
+          [
+            one,
+            Math.hypot(atRight - SIDE[one], (atAhead - first) * (atAhead > first ? 1 : 1.8)),
+          ] as const,
       ).reduce((best, one) => (one[1] < best[1] ? one : best));
       const [x, z] = [from.x + atRight * c + atAhead * s, from.z + atAhead * c - atRight * s];
       spots.push({ x, z, far, store });
@@ -199,14 +211,13 @@ function underDecks(
 /** Lays out a place for every crate that a town ever has. `most` is that much of each. */
 export function layYards(
   plan: SettlementPlan,
-  state: ColonyState,
   most: Kilograms,
   heightAt: (x: number, z: number) => number,
   key: string,
 ): Yards {
   if (plan.fleet) {
     const rafts = plan.fleet.rafts
-      .filter(({ until }) => until > (state.outcome?.day ?? state.clock.day))
+      .filter(({ until }) => until === Infinity)
       .sort((a, b) => a.from - b.from || a.id - b.id)
       .map(({ x, z }) => ({ x, y: heightAt(x, z), z, heading: plan.front }));
     const out = RAFT_HALF * 0.48;

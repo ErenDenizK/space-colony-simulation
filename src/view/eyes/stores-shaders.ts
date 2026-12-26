@@ -12,10 +12,11 @@ import { pruned } from './prune.ts';
 const MAIN = 'void main() {';
 
 /**
- * Alpha says what a pixel shows: 0 for the ground and what lies in it, 0.5 for a thing that people
+ * Alpha says what a pixel shows: 0 for the ground, 0.2 for a crate in it, 0.5 for a thing that people
  * built, and 1 for a window, which keeps its ordinary picture. A mean of two of them at an edge is
  * harmless. Only crates have a color.
  */
+const CRATE = '0.2';
 const THING = '0.5';
 
 /** Things without color. Where they are broken, torn, or carried away, they are so here as well. */
@@ -98,8 +99,8 @@ in vec3 vFace;
 in vec3 vNormal;
 flat in vec4 vCrate;
 layout(location = 0) out vec4 outColor;
-const vec3 STRAW = vec3(0.86, 0.72, 0.46);
-const vec3 COPPER = vec3(0.74, 0.37, 0.19);
+const vec3 STRAW = vec3(0.80, 0.68, 0.45);
+const vec3 COPPER = vec3(0.68, 0.36, 0.21);
 const vec3 WATER = vec3(0.60, 0.77, 0.90);
 vec3 paint() { return vCrate.x < 0.5 ? STRAW : vCrate.x < 1.5 ? COPPER : WATER; }
 /** Light comes from above, and little of it gets far down. */
@@ -129,7 +130,7 @@ void main() {
   float pixel = max(length(vec2(length(dFdx(at)), length(dFdy(at)))) * 0.6, 1e-4);
   bool lid = vFace.y > 0.5;
   float grain = texture(uNoise, vec3(at * vec2(0.35, 1.7), vCrate.z * 7.0)).r;
-  vec3 color = paint() * (0.84 + 0.3 * vCrate.z) * (0.88 + 0.24 * grain);
+  vec3 color = paint() * (0.74 + 0.36 * vCrate.z) * (0.88 + 0.24 * grain);
   float dark = 0.0;
   if (vCrate.x < 0.5) {
     // Boards with gaps, and a batten along the rim.
@@ -151,7 +152,7 @@ void main() {
   float side = 0.34 + 0.1 * dot(normalize(vNormal), normalize(vec3(0.5, 0.0, 0.85)));
   float light = lid ? mix(0.72, 1.0, open) : side * mix(0.35, 1.0, up * up) * mix(0.7, 1.0, open);
   color *= light * reaching(vCrate.y + (1.0 - up) * vSize.y) * vCrate.w;
-  outColor = vec4(color, 0.0);
+  outColor = vec4(color, ${CRATE});
 }
 `;
 
@@ -165,7 +166,7 @@ void main() {
   float drawn = line(edge, 0.045, pixel);
   float face = vFace.y > 0.5 ? 1.0 : vFace.y < -0.5 ? 0.0 : 0.3;
   vec3 color = mix(paint(), vec3(0.45, 0.6, 0.75), 0.35);
-  outColor = vec4(color * face * (0.34 * drawn + 0.03) * reaching(vCrate.y) * vCrate.w, 0.0);
+  outColor = vec4(color * face * (1.0 * drawn + 0.07) * reaching(vCrate.y) * vCrate.w, 0.0);
 }
 `;
 
@@ -208,12 +209,17 @@ float iceBelow(vec3 from, vec3 look) {
   for (int i = 0; i < STEPS; i++) {
     float into = (float(i) + 0.5) * deep;
     vec3 at = from + down * ((uGives.y + into) / max(-down.y, 0.3));
-    vec3 grain = texture(uNoise, at / vec3(83.0, 41.0, 83.0)).rgb;
-    float lumps = grain.r * 0.7 + 0.3 * texture(uNoise, at / 19.0).g;
+    // Turned against each other and of no common length, so that no pattern comes back.
+    vec3 other = vec3(0.8 * at.x + 0.6 * at.z, at.y, 0.8 * at.z - 0.6 * at.x);
+    vec4 wide = texture(uNoise, at / vec3(231.0, 90.0, 231.0));
+    vec4 near = texture(uNoise, other / vec3(74.0, 38.0, 74.0));
+    float lumps = 0.45 * wide.r + 0.35 * near.g + 0.2 * texture(uNoise, at / 27.0).b;
+    // Where old ice has torn and frozen again, it is white.
+    float seam = pow(1.0 - abs(2.0 * near.r - 1.0), 14.0) * smoothstep(0.35, 0.6, wide.g);
     float hollow = texture(uPlot, at.xz / uPlotHalf * 0.5 + 0.5).g;
     // Nobody digs a clean ball.
     float isLeft = smoothstep(-2.0, 2.5, into - hollow * (0.75 + 0.6 * lumps));
-    float body = mix(1.0, 0.12 + 1.6 * smoothstep(0.34, 0.68, lumps), uGives.w);
+    float body = mix(1.0, 0.3 + 1.1 * smoothstep(0.32, 0.68, lumps) + 1.1 * seam, uGives.w);
     float shown = 1.0 - smoothstep(-6.0, 0.0, into - 40.0 * smoothstep(0.62, 1.0, uShare));
     sum += body * isLeft * shown * exp(-into / uGives.z);
   }
@@ -223,7 +229,7 @@ float iceBelow(vec3 from, vec3 look) {
 void main() {
   vec3 seen = texture(uImage, vUv).rgb;
   vec4 drawn = texture(uDrawn, vUv);
-  float isThing = smoothstep(0.03, 0.45, drawn.a);
+  float isThing = smoothstep(0.22, 0.48, drawn.a);
   float keeps = smoothstep(0.55, 0.98, drawn.a);
   float light = dot(seen, vec3(0.299, 0.587, 0.114));
   float night = uShadowOn > 0.5 ? 1.0 - smoothstep(-0.1, 0.12, uStarDirection.y) : 1.0;
@@ -250,12 +256,12 @@ void main() {
   float air = mix(0.2, 1.0, sqrt(clamp(kept, 0.0, 1.0)));
   float shows = smoothstep(0.3, 0.7, uShare);
   vec3 crates = drawn.rgb * shows * air * mix(clear, 1.0, uCloudWorld);
-  float hides = clamp(max(crates.r, crates.b) * 9.0, 0.0, 1.0);
+  float hides = smoothstep(0.0, 0.19, drawn.a) * shows * mix(clear, 1.0, uCloudWorld);
 
   // The surface stays as a thin film with its stones and tracks.
   vec3 ground = mix(ink, CLEAR + ink * 0.24, clear);
   if (clear > 0.01 && uGives.x > 0.0) ground += ICE * uGives.x * iceBelow(at, ray) * clear * air * (1.0 - hides);
-  ground = mix(ground, crates, hides);
+  ground = ground * (1.0 - hides) + crates;
   // By night, a little of the light that falls from the windows still lies on the ice.
   vec3 warm = max(seen - vec3(seen.b * 1.4), 0.0) * vec3(1.0, 0.8, 0.0) * night;
   ground += warm * 0.16;
