@@ -7,6 +7,7 @@
  * fade while the new ones come up, and both keep their size.
  */
 
+import { smoothstep } from '../../core/math.ts';
 import { make } from '../dom.ts';
 import { CLOSING, OPENING, Spring, type Feel } from './spring.ts';
 
@@ -49,6 +50,8 @@ export class Pane {
   private readonly watch: ResizeObserver;
   private size = { width: 0, height: 0 };
   isOpen = false;
+  /** Whether it is on its way between its origin and its full size. */
+  private grows = false;
   /** With less motion, it is where it should be at once, and only fades. */
   private readonly calm: boolean;
 
@@ -73,6 +76,8 @@ export class Pane {
     this.content = content;
     content.classList.add('pane-content');
     content.inert = false;
+    if (!this.grows) content.style.opacity = '';
+    this.anchor();
     this.node.append(content);
     if (this.isOpen && old)
       content.animate(
@@ -82,7 +87,8 @@ export class Pane {
         ],
         { duration: 220, delay: 60, fill: 'backwards', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
       );
-    this.watch.observe(content);
+    // Room that words keep around them counts as well.
+    this.watch.observe(content, { box: 'border-box' });
     this.measure();
   }
 
@@ -92,6 +98,21 @@ export class Pane {
     if (width === this.size.width && height === this.size.height) return;
     this.size = { width, height };
     if (this.isOpen) this.aim(OPENING);
+  }
+
+  /**
+   * Is there without having been called, such as a piece that stands at an edge all the time. It
+   * comes up in its own place and in its own size.
+   */
+  stand(place: Place): void {
+    if (this.isOpen) {
+      this.follow(place);
+      return;
+    }
+    this.place = place;
+    this.measure();
+    const [x, y] = this.middle();
+    this.open({ x, y, ...this.size }, place);
   }
 
   /** Grows out of an origin to its place. */
@@ -104,6 +125,7 @@ export class Pane {
       this.y.jump(origin.y);
       this.width.jump(width);
       this.height.jump(height);
+      this.grows = true;
     }
     this.isOpen = true;
     this.node.inert = false;
@@ -118,6 +140,7 @@ export class Pane {
     if (!this.isOpen) return;
     this.origin = origin;
     this.isOpen = false;
+    this.grows = true;
     this.node.inert = true;
     this.node.classList.remove('open');
     const { x, y, width = 0, height = 0 } = origin;
@@ -128,22 +151,36 @@ export class Pane {
     this.shown.aim(0, { seconds: 0.24, damping: 1 });
   }
 
+  /** Fades in its place, because what it told is over and no key called it. */
+  vanish(): void {
+    const [x, y] = this.middle();
+    this.close({ x, y, ...this.size });
+  }
+
   /**
    * Follows something that moves, such as a house while the eye turns. While it is still opening,
    * the spring leads it there. Then it holds on to the thing without a delay.
    */
   follow(place: Place): void {
     const wasThere = this.x.rests && this.y.rests;
+    const isSame = place.left === this.place.left && place.top === this.place.top;
     this.place = place;
-    if (!this.isOpen) return;
+    if (!this.isOpen || isSame) return;
     const [x, y] = this.middle();
     if (wasThere) {
       this.x.jump(x);
       this.y.jump(y);
+      this.draw();
     } else {
       this.x.aim(x);
       this.y.aim(y);
     }
+  }
+
+  /** Goes to another place on its springs, such as the other side of a thing near an edge. */
+  glide(place: Place): void {
+    this.place = place;
+    if (this.isOpen) this.aim(OPENING);
   }
 
   private middle(): [number, number] {
@@ -152,14 +189,25 @@ export class Pane {
     return [left + (0.5 - x) * width, top + (0.5 - y) * height];
   }
 
+  /**
+   * What stays in its place while the pane grows keeps the words beside it in theirs. The browser
+   * holds them there by itself, so words that grow never jump before their new size is known.
+   */
+  private anchor(): void {
+    if (!this.content) return;
+    const { style } = this.content;
+    const { x, y } = this.place;
+    const share = (value: number): string => `${value * 100}%`;
+    style.left = x === 1 ? 'auto' : share(x);
+    style.right = x === 1 ? '0' : 'auto';
+    style.top = y === 1 ? 'auto' : share(y);
+    style.bottom = y === 1 ? '0' : 'auto';
+    style.translate = `${x === 1 ? 0 : share(-x)} ${y === 1 ? 0 : share(-y)}`;
+  }
+
   private aim(feel: Feel): void {
     const [x, y] = this.middle();
-    if (this.content) {
-      // What stays in its place while the pane grows keeps the words beside it in theirs.
-      const { style } = this.content;
-      style.left = `calc((100% - ${this.size.width}px) * ${this.place.x})`;
-      style.top = `calc((100% - ${this.size.height}px) * ${this.place.y})`;
-    }
+    this.anchor();
     this.x.aim(x, feel);
     this.y.aim(y, feel);
     this.width.aim(this.size.width, feel);
@@ -178,6 +226,18 @@ export class Pane {
     return moved || faded;
   }
 
+  /**
+   * The glass goes ahead, and the words come once there is room for them. On the way back they are
+   * gone before the glass is small. So nobody ever sees half a word at an edge.
+   */
+  private drawWords(width: number, height: number): void {
+    if (!this.content || !this.grows) return;
+    const { size } = this;
+    const share = Math.min(1, width / Math.max(1, size.width), height / Math.max(1, size.height));
+    this.content.style.opacity = smoothstep(0.66, 0.98, share).toFixed(3);
+    if (this.isOpen && share >= 0.98) this.grows = false;
+  }
+
   private draw(): void {
     const { style } = this.node;
     const shown = Math.min(1, Math.max(0, this.shown.value));
@@ -187,8 +247,12 @@ export class Pane {
     style.opacity = String(shown);
     style.width = `${width.toFixed(1)}px`;
     style.height = `${height.toFixed(1)}px`;
+    this.drawWords(width, height);
     const left = this.x.value - width / 2;
     const top = this.y.value - height / 2;
-    style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    // On its way, a tenth of a pixel keeps it smooth. At rest, whole pixels keep its words sharp.
+    const rests = this.x.rests && this.y.rests && this.width.rests && this.height.rests;
+    const digits = rests ? 0 : 1;
+    style.transform = `translate(${left.toFixed(digits)}px, ${top.toFixed(digits)}px)`;
   }
 }

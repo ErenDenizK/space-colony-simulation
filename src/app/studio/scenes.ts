@@ -16,6 +16,8 @@ export type Step =
   | { click: string }
   | { press: string }
   | { hover: [x: number, y: number] }
+  /** Rests on an element of the page, at a share of its width. */
+  | { over: string; at: number }
   /** Clicks on a place of the picture, as shares of its width and height. */
   | { point: [x: number, y: number] }
   /** Clicks on the largest thing of a kind that is in the picture, wherever that is. */
@@ -126,6 +128,24 @@ const DOINGS: readonly Place[] = [
     query: 'planet=titan&seed=3',
     backdrop: 'titan-new',
     steps: [{ wait: 1000 }, { click: '[data-open="world"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'one-reading',
+    query: town('starless', 1, 54.7),
+    backdrop: 'starless-dying',
+    steps: [...ON_THE_HILL, { click: '[data-reading="food"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'all-readings',
+    query: town('starless', 1, 54.7),
+    backdrop: 'starless-dying',
+    steps: [...ON_THE_HILL, { click: '[data-open="readings"]' }, { wait: 1000 }],
+  },
+  {
+    name: 'point-at-year',
+    query: YOUNG,
+    backdrop: 'mars-young',
+    steps: [...ON_THE_HILL, { over: '[aria-label="Year"]', at: 0.224 }, { wait: 1000 }],
   },
   {
     name: 'two-futures',
