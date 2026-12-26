@@ -14,7 +14,8 @@
 import { cellAt, neighbors, placeOf, slotsOf } from '../core/colony/honeycomb.ts';
 import type { Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
-import { findSpot, findSpotBeside, type Size, type Spot } from './deck-layout.ts';
+import { findSpot, findSpotBeside, remembering, type Size, type Spot } from './deck-layout.ts';
+import { findTower } from './deck-tower.ts';
 import { PITCH, placeOfCell, RAFT_HALF, type Steps } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
 import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
@@ -179,7 +180,7 @@ const SHRINKS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.64, 0.6, 0.55, 0.5];
  * A place for a building on its deck, and the scale at which it fits there. The rules count places
  * and know no lengths, so a raft may get more than it holds.
  */
-function roomFor(
+const roomFor = remembering(function (
   { width, depth }: Size,
   wish: Pick<Spot, 'right' | 'ahead' | 'turn'>,
   others: readonly Spot[],
@@ -194,7 +195,10 @@ function roomFor(
     }
   const least = SHRINKS.at(-1)!;
   return [findSpot({ width: width * least, depth: depth * least }, wish, others), least];
-}
+});
+
+/** A place for a turbine. The answers are kept too. */
+const towerFor = remembering(findTower);
 
 /** The ground that waits for a home on a raft, or null. */
 function keptOn(cell: number, corner: Steps): Kept | null {
@@ -209,6 +213,20 @@ function keptOn(cell: number, corner: Steps): Kept | null {
   return {
     slot,
     spot: ({ width, depth }) => ({ right, ahead, turn, wide: width, long: depth, tilt: turn }),
+  };
+}
+
+/** The ground between the home beside the watch and the edge, over which one sees its window. */
+function laneBefore({ spot }: Kept): Spot {
+  const home = spot!(HOME);
+  const long = 12;
+  const away = HOME.depth / 2 + long / 2;
+  return {
+    ...home,
+    right: home.right + away * Math.sin(home.turn),
+    ahead: home.ahead + away * Math.cos(home.turn),
+    wide: 10,
+    long,
   };
 }
 
@@ -342,18 +360,26 @@ export function planAtSea(
     const others = there.filter((one) => one.until > structure.builtDay).map((one) => one.spot);
     // Nothing else comes too close to the ground that waits for a home.
     if (kept?.spot && !takesKept && isEmpty(kept.slot)) others.push(kept.spot(HOME));
+    // A house for a machine must not stand before the window that looks at the visitor.
+    if (isTall(structure) && raft.cell === cellAt(...corner)) others.push(laneBefore(kept!));
     const exact = takesKept ? kept.spot?.(roomOf(structure)) : undefined;
     const left = until.filter((day) => day <= structure.builtDay).length;
-    const [spot, shrunk] = exact
+    const tower = isTall(structure)
+      ? towerFor(wish, others, left > 0 ? [HALL, SMALL_HALL, null] : [null])
+      : null;
+    const [found, shrunk] = exact
       ? [exact, 1]
-      : roomFor(roomOf(structure), wish, others, isHome && !works.has(raft.id) ? 0 : left);
+      : tower
+        ? [tower.parts[0]!, tower.scale]
+        : roomFor(roomOf(structure), wish, others, isHome && !works.has(raft.id) ? 0 : left);
     if (!isHome) works.add(raft.id);
-    there.push({ spot, until: structure.clearedDay ?? Infinity });
-    const at = turned(front, spot.right, spot.ahead);
+    for (const part of tower?.parts ?? [found])
+      there.push({ spot: part, until: structure.clearedDay ?? Infinity });
+    const at = turned(front, found.right, found.ahead);
     placements.push(
       ...unitsOf(
         structure,
-        { x: raft.x + at.x, z: raft.z + at.z, heading: front + spot.turn },
+        { x: raft.x + at.x, z: raft.z + at.z, heading: front + found.turn },
         level(raft.x, raft.z) + DECK_HEIGHT,
         shrunk,
       ),

@@ -58,7 +58,6 @@ describe('a command', () => {
       'break-machine',
       'end-ships',
       'lose-ship',
-      'renew',
       'send-ship',
       'shake-ground',
       'start-flare',
@@ -71,13 +70,25 @@ describe('a command', () => {
 
   it('stands in the log on its day with the visitor as its first cause', () => {
     for (const command of all) {
-      const { day, kind } = command.intervention;
+      const { day } = command.intervention;
       const events = live(command).log.filter((event) => event.day === day && isYours(event));
       expect(events, command.order).toHaveLength(1);
-      expect(events[0]!.weight, command.order).toBeGreaterThan(0);
+      expect(events[0]!.weight, command.order).toBeGreaterThan(1);
       expect(questionAbout(was, events[0]!)).toBeNull();
-      expect(kind === 'renew' || events[0]!.text.length > 10).toBe(true);
     }
+  });
+
+  it('is a reason that later entries name', () => {
+    const unnamed: string[] = [];
+    for (const command of all) {
+      const { log } = live(command);
+      const id = log.findIndex((one) => one.day === command.intervention.day && isYours(one));
+      const later = log.filter(({ causes }) =>
+        causes.some((cause) => 'event' in cause && cause.event === id),
+      );
+      if (later.length === 0) unnamed.push(command.order);
+    }
+    expect(unnamed).toEqual([]);
   });
 
   it('leaves the time before it as it was', () => {

@@ -764,7 +764,10 @@ export class ColonyView {
   private whereIs(target: CameraTarget): Whereabouts | null {
     const { lead } = this;
     if (!lead) return target === 'town' ? { position: new Vector3(), size: 400 } : null;
-    if (target === 'town') return { position: lead.middle, size: 260 };
+    if (target === 'town') {
+      const among = lead.livedIn();
+      return { position: lead.middle, size: among.length > 0 ? 60 : 260, among };
+    }
     if (typeof target !== 'object') return null;
     if ('person' in target) {
       const there = lead.whereIs(target.person);

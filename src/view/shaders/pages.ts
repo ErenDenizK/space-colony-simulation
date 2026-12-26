@@ -23,6 +23,8 @@ export const PAGE_LEVELS = 18;
 export const TABLE_SIDE = 64;
 /** Texels around a page that its relief is drawn for, because hollows and shadows look farther. */
 export const SKETCH_MARGIN = 32;
+/** Reliefs that are drawn at once, before the pages that need them. As many layers for the color follow. */
+export const SKETCHES = 8;
 export const SKETCH_SIDE = PAGE_TEXELS + 2 * SKETCH_MARGIN;
 /** Longest pixel, in widths, that is read sharp. The graphics card takes as many samples along it. */
 export const PAGE_STRETCH = 8;
@@ -107,14 +109,17 @@ vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
   float wide = max(length(dx), length(dy)) / uPage.w;
   return textureLod(uSketch, vec3(q, uSketchLayer), log2(max(wide, 1.0)));
 }
-/** The sketch of a page holds no shares of rock and gravel yet, so the ground takes their means. */
-vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
-  open = 1.0;
-  return vec4(0.0);
-}
 float floorTexel(vec2 at) { return uPage.w; }
 /** How much of the relief there is, from 0 to 1. */
 float floorShare(vec2 at) { return 1.0 - smoothstep(${(SKETCHED_TO * 0.3).toFixed(2)}, ${SKETCHED_TO.toFixed(2)}, uPage.w); }
+/** What the color of the ground needs, as the map of the floor keeps it, and the share that is missing. */
+vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
+  float share = floorShare(at);
+  open = 1.0 - share;
+  if (share <= 0.0) return vec4(0.0);
+  vec2 q = (at - uPage.xy) / (uPage.w * ${SKETCH_SIDE.toFixed(1)}) + 0.5;
+  return textureLod(uSketch, vec3(q, uSketchLayer + ${SKETCHES.toFixed(1)}), 0.0) * share;
+}
 /** The place by which the skin of the ground is known. */
 vec2 skinPlace(vec3 p) { return vMap; }
 /** How far the eye would be from which a texel looks like a pixel. */

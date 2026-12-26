@@ -16,6 +16,12 @@ export type Asked =
   | { readonly kind: 'stone'; readonly person: number }
   | { readonly kind: 'structure'; readonly structure: number };
 
+/** Where a camera goes for whoever wants to see more of it, or null if it is not one thing. */
+export function targetOf(asked: Asked): { person: number } | { structure: number } | null {
+  if (asked.kind === 'walker') return { person: asked.person };
+  return asked.kind === 'structure' ? { structure: asked.structure } : null;
+}
+
 /** Something in the picture that can be asked about, as a box that stands on the ground. */
 export interface Answering {
   readonly asked: Asked;

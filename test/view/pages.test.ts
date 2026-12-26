@@ -9,7 +9,12 @@ import {
   widthOf,
   type Sight,
 } from '../../src/view/pages.ts';
+import { cornersOnMap, piecesOf } from '../../src/view/ground-pages.ts';
+import { buildWorld } from '../../src/view/world.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
 import { PAGE_LEVELS, TABLE_SIDE } from '../../src/view/shaders/pages.ts';
+
+type Triangle = [number, number, number];
 
 const RADIUS = 34_000;
 const HEIGHT = 1350;
@@ -131,5 +136,40 @@ describe('pages of the land', () => {
     expect(widthOf(PAGE_LEVELS - 1)).toBeGreaterThan(2 * 2 * RADIUS);
     expect(texelOf(0)).toBeCloseTo(0.01);
     expect(squareAt(3, -1, 5).key).not.toBe(squareAt(3, 5, -1).key);
+  });
+});
+
+describe('the ground on the map of the pages', () => {
+  it('covers each place once, although a planet has a far side', () => {
+    const { mesh, frame, look } = buildWorld(
+      PRESETS.find(({ id }) => id === 'mars')!,
+      64,
+    );
+    const corners = cornersOnMap(mesh, frame.distance);
+    const pieces = piecesOf(mesh, corners, look.radius);
+    const covers = (x: number, z: number): number => {
+      let found = 0;
+      for (const { start, count, low, high } of pieces) {
+        if (x < low[0] || x > high[0] || z < low[1] || z > high[1]) continue;
+        for (let i = start; i < start + count; i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => mesh.indices[i + k]! * 2) as Triangle;
+          const side = (from: number, to: number): number =>
+            (corners[to]! - corners[from]!) * (z - corners[from + 1]!) -
+            (corners[to + 1]! - corners[from + 1]!) * (x - corners[from]!);
+          const sides = [side(a, b), side(b, c), side(c, a)].map(Math.sign);
+          if (sides.every((one) => one === sides[0])) found += 1;
+        }
+      }
+      return found;
+    };
+    const places = [
+      [5.1, 5.3],
+      [-5.2, -5.7],
+      [40.3, -41.7],
+      [-303, 291],
+      [9000, -12_345],
+      [-45_000, 1234],
+    ] as const;
+    for (const [x, z] of places) expect(covers(x, z), `${x}, ${z}`).toBe(1);
   });
 });
