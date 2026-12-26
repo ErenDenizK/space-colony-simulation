@@ -421,7 +421,7 @@ void main() {
       bool heavy = finish == ${DECK_FINISH} || finish == ${FINISH.membrane} || (vTrait.x > 0.025 && vTrait.x < 0.035);
       if (finish == ${FINISH.lamp}) watts += 25.0 * vKind.z;
       // Neither is it equally dry, and dry earth lets go of the day sooner (assumed).
-      float holds = heavy ? uKinds.z * (0.35 + 1.3 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
+      float holds = heavy ? uKinds.z * (0.55 + 0.9 * mix(texture(uNoise, vLocal / 7.1 + vState.z).g, texture(uNoise, vLocal.zyx / 1.7).r, 0.4)) : 0.0;
       // Bands around such a wall, and frames set into it, are nearly as warm. What stands in a niche
       // is not a part of it.
       float touches = max(smoothstep(0.7, 0.4, depth), smoothstep(0.7, 0.85, vTrait.z) * smoothstep(2.0, 1.8, depth));
