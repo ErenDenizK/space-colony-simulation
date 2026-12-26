@@ -6,7 +6,7 @@
  * rules, must agree about every day that both have lived.
  */
 
-import type { ColonyState, TiesState } from './types.ts';
+import type { ColonyState, TiesState, Site } from './types.ts';
 
 /** Entries that were there on a day. Older rules may not have kept such a list at all. */
 function upTo<T>(list: readonly T[] | undefined, day: number, dayOf: (entry: T) => number): T[] {
@@ -21,6 +21,14 @@ function kept<T, U>(
   shown: (entry: T) => U,
 ): U[] | undefined {
   return list && upTo(list, day, dayOf).map(shown);
+}
+
+/** What was open at the end of the step that ends on a day. Under old rules, nobody kept the past. */
+function sitesOn(state: ColonyState, day: number): Site[] {
+  const decidedBy = ({ decision }: Site): boolean =>
+    typeof decision === 'number' && state.log[decision]!.day <= day;
+  const later = state.structures.filter(({ builtDay }) => builtDay > day);
+  return [...later, ...state.projects].filter(decidedBy).sort((a, b) => a.plot - b.plot);
 }
 
 /** What a visitor who comes on some day can learn about that day and all days before it. */
@@ -62,11 +70,19 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
       end: person.end && person.end.day <= day ? person.end : null,
     })),
     structures: upTo(state.structures, day, (structure) => structure.builtDay).map(
-      ({ id, kind, number, builtDay, clearedDay, raft, cell, sunkDay, timeline }) => ({
+      ({ id, kind, number, builtDay, clearedDay, raft, cell, sunkDay, timeline, ...site }) => ({
         id,
         kind,
         number,
+        plot: site.plot,
+        decision: site.decision,
+        begunDay: site.begunDay,
         builtDay,
+        doneDay: site.doneDay,
+        lead: site.lead,
+        crew: site.crew,
+        spells: site.spells,
+        growth: site.growth,
         clearedDay: over(clearedDay),
         raft,
         cell,
@@ -74,6 +90,17 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
         timeline: upTo(timeline, day, (change) => change.day),
       }),
     ),
+    sites: sitesOn(state, seen).map(({ kind, plot, number, decision, begunDay, growth }) => ({
+      kind,
+      plot,
+      number,
+      decision,
+      begunDay: begunDay !== null && begunDay < seen ? begunDay : null,
+      // A mark without new work only says that nobody came, which is known when the next one comes.
+      growth: growth?.filter(
+        ({ day: on, labor }, i) => on <= seen && labor > (growth[i - 1]?.labor ?? 0),
+      ),
+    })),
     rules: upTo(state.rules, day, (rule) => rule.since).map(({ kind, since, event, until }) => ({
       kind,
       since,

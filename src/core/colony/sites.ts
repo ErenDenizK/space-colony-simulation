@@ -1,0 +1,97 @@
+/**
+ * Building sites: where a building will stand, what it is called from its first day on, and what
+ * anyone can ask about the people who built it.
+ */
+
+import { clamp } from '../math.ts';
+import type { ColonyState, Project, Site, Spell, Structure, StructureKind } from './types.ts';
+
+/** A finished building names everybody who worked on it, up to this many (invented). */
+export const MOST_NAMES = 30;
+
+/** Days of the colony with two digits, which is a quarter of an hour. More would only fill files. */
+export function roundDay(day: number): number {
+  return Math.round(day * 100) / 100;
+}
+
+/** Stakes out a place for a building, and gives it the name that it will keep. */
+export function stakeOut(
+  state: ColonyState,
+  kind: StructureKind,
+  decision: number | null = null,
+): Site {
+  const same = ({ kind: other }: Site): boolean => other === kind;
+  const plot = state.counters.plot;
+  state.counters.plot += 1;
+  return {
+    kind,
+    plot,
+    number: 1 + state.structures.filter(same).length + state.projects.filter(same).length,
+    decision,
+    begunDay: null,
+    lead: null,
+    crew: 0,
+    spells: [],
+    growth: [],
+  };
+}
+
+/** Writes down a stretch of work. Whoever simply stays goes on with the last one. */
+export function addSpell(spells: Spell[], { person, from, until, days }: Spell): void {
+  const work = roundDay(days);
+  if (work <= 0) return;
+  const last = spells.findLast((one) => one.person === person);
+  if (last && last.until >= roundDay(from)) {
+    last.until = roundDay(until);
+    last.days = roundDay(last.days + work);
+  } else spells.push({ person, from: roundDay(from), until: roundDay(until), days: work });
+}
+
+/** Writes down how far a site is. `from` is the day on which this stretch of work began. */
+export function addGrowth({ growth }: Site, from: number, day: number, labor: number): void {
+  const last = growth.at(-1);
+  // Nobody came in between, so nothing grew.
+  if (last && last.day < from) growth.push({ day: from, labor: last.labor });
+  growth.push({ day, labor: roundDay(labor) });
+}
+
+/** What a building keeps of the people who built it, once it is finished. */
+export function namesToKeep({ spells, lead, crew }: Site): Spell[] {
+  return crew > MOST_NAMES ? spells.filter(({ person }) => person === lead) : spells;
+}
+
+/** Everybody who worked on something on a day, in the order in which they came. */
+export function crewOn({ spells }: Pick<Site, 'spells'>, day: number): number[] {
+  return spells.flatMap(({ person, from, until }) => (from <= day && day < until ? [person] : []));
+}
+
+/**
+ * Share of the work on a site that was done on a day, from 0 to 1. `labor` is all the work that
+ * it takes, in person-days.
+ */
+export function shareDone(
+  site: Pick<Site, 'begunDay' | 'growth'>,
+  day: number,
+  labor: number,
+): number {
+  const { begunDay, growth } = site;
+  const next = growth.findIndex((mark) => mark.day > day);
+  if (next < 0) return clamp((growth.at(-1)?.labor ?? 0) / labor, 0, 1);
+  const to = growth[next]!;
+  const from = growth[next - 1] ?? { day: begunDay ?? to.day, labor: 0 };
+  if (day <= from.day) return clamp(from.labor / labor, 0, 1);
+  const part = (day - from.day) / (to.day - from.day);
+  return clamp((from.labor + (to.labor - from.labor) * part) / labor, 0, 1);
+}
+
+/**
+ * Every site that was staked out on a day and not finished yet, in the order of the plots. What
+ * stood before the first landing never was one.
+ */
+export function openSites(state: ColonyState, day: number): (Project | Structure)[] {
+  const isOpen = (site: Project | Structure): boolean =>
+    site.decision !== null &&
+    state.log[site.decision]!.day <= day &&
+    !('doneDay' in site && site.doneDay <= day);
+  return [...state.structures, ...state.projects].filter(isOpen).sort((a, b) => a.plot - b.plot);
+}

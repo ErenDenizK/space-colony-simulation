@@ -281,6 +281,12 @@ describe('the past of the shared colony', () => {
       'a house that was built earlier': ({ state }) => {
         state.structures.at(-1)!.builtDay -= 400;
       },
+      'a house that others built': ({ state }) => {
+        state.structures.findLast(({ spells }) => spells.length > 0)!.spells[0]!.person += 1;
+      },
+      'a house that somebody else led': ({ state }) => {
+        state.structures.findLast(({ lead }) => lead !== null)!.lead! += 1;
+      },
       'an extra house from long ago': ({ state }) => {
         state.structures.push({
           ...structuredClone(state.structures[0]!),

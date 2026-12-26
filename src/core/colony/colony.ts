@@ -2,6 +2,7 @@
 
 import { clamp, exp, smoothstep } from '../math.ts';
 import { RandomStream, openKey, type KeyPart } from '../random.ts';
+import { namesToKeep, stakeOut } from './sites.ts';
 import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -18,6 +19,7 @@ import {
   type Experiment,
   type Person,
   type ShortageKind,
+  type Site,
   type Stocks,
   type Structure,
   type StructureKind,
@@ -338,13 +340,30 @@ export function endStructure(
   structure.brokenBy = event;
 }
 
-export function addStructure(context: ColonyContext, kind: StructureKind): Structure {
+/**
+ * Puts up a structure. Without a site, it stands there at once, with nobody who built it: robots
+ * set it up before anyone came.
+ */
+export function addStructure(
+  context: ColonyContext,
+  kind: StructureKind,
+  site: Site = stakeOut(context.state, kind),
+  doneDay = context.state.clock.day,
+): Structure {
   const { state } = context;
   const structure: Structure = {
     id: state.counters.structure,
     kind,
-    number: 1 + state.structures.filter((other) => other.kind === kind).length,
+    plot: site.plot,
+    number: site.number,
+    decision: site.decision,
+    begunDay: site.begunDay,
     builtDay: state.clock.day,
+    doneDay,
+    lead: site.lead,
+    crew: site.crew,
+    spells: namesToKeep(site),
+    growth: site.growth,
     status: 'working',
     condition: 1,
     durability: clamp(

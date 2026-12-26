@@ -166,7 +166,7 @@ export class SharedColony {
     this.before = lastVisit(kept, plan.begins, this.day);
     this.told = this.hasLanded
       ? catchingUp(this.day - (this.before?.day ?? 0))
-      : greetBeforeLanding(this.world, plan.begins, plan.daysPerDay);
+      : greetBeforeLanding(this.world, plan, plan.daysPerDay);
     this.greeting = this.told;
   }
 
@@ -181,11 +181,11 @@ export class SharedColony {
 
   /** The day there at this moment, with its fraction. */
   get day(): number {
-    return sharedDay(this.plan.begins, this.now, this.plan.daysPerDay);
+    return sharedDay(this.plan, this.now, this.plan.daysPerDay);
   }
 
   get hasLanded(): boolean {
-    return this.now >= landingMillis(this.plan.begins);
+    return this.now >= landingMillis(this.plan);
   }
 
   /** Days that pass there in one real day. */
@@ -241,9 +241,9 @@ export class SharedColony {
     this.state = state;
     const { day } = state.clock;
     this.lastDay = endOf(state) === null ? day : Math.max(day, lastStepDay(this.day));
-    const { begins, daysPerDay } = this.plan;
-    const now = millisOfDay(begins, this.day, daysPerDay);
-    this.told = greet({ state, world: this.world, begins, now, before: last, daysPerDay });
+    const { plan, world, daysPerDay } = this;
+    const now = millisOfDay(plan, this.day, daysPerDay);
+    this.told = greet({ ...plan, state, world, now, before: last, daysPerDay });
     this.speak();
     return news;
   }
@@ -277,13 +277,13 @@ export class SharedColony {
   /** This page cannot know what has happened since, so it only says when the visitor was here. */
   private stop(halt: 'changed' | 'missing'): void {
     this.halt = halt;
-    const { begins, daysPerDay } = this.plan;
+    const { plan, daysPerDay } = this;
     const last = this.hasLeft ? this.seen : (this.before?.day ?? null);
     if (last !== null)
       this.told = {
         opening: whenItWas(
-          millisOfDay(begins, last, daysPerDay),
-          millisOfDay(begins, this.day, daysPerDay),
+          millisOfDay(plan, last, daysPerDay),
+          millisOfDay(plan, this.day, daysPerDay),
         ),
         lines: [],
       };
@@ -346,7 +346,7 @@ type Planned = Omit<SharedPlan, 'begins'> & { begins: string | null };
 /** The words that lead to the shared colony, or null while nobody has landed there. */
 export function wayIn(planned = file as Planned, now = Date.now()): string | null {
   const { begins, ...place } = planned;
-  if (begins === null || now < landingMillis(begins)) return null;
+  if (begins === null || now < landingMillis({ begins, ...place })) return null;
   return `${sharedExperiment({ begins, ...place }).colony.name}, as it is today`;
 }
 

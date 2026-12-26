@@ -12,7 +12,8 @@ import { derivePlanet } from './planet/physics.ts';
 import { findPreset } from './planet/presets.ts';
 import { hashKey } from './random.ts';
 import { isStepping } from './colony/colony.ts';
-import { foundColony, livingUntil, RULES_VERSION } from './colony/engine.ts';
+import { STRUCTURE_TYPES } from './colony/content.ts';
+import { foundColony, livingUntil, RULES_VERSION, stepColony } from './colony/engine.ts';
 import { changedPast } from './colony/past.ts';
 import {
   DAYS_PER_YEAR,
@@ -20,6 +21,7 @@ import {
   type ColonyContext,
   type ColonyState,
   type Experiment,
+  type Project,
 } from './colony/types.ts';
 import { UPGRADES, upgradeColony, type Saved } from './colony/upgrade.ts';
 import { missingPart } from './colony/whole.ts';
@@ -28,12 +30,19 @@ import { createExperiment, ENDLESS_YEARS } from './experiment.ts';
 /** One real day is a month there. A step of ten days then takes eight hours, without a rest. */
 export const COLONY_DAYS_PER_DAY = 30;
 const DAY_MILLIS = 86_400_000;
-/** The ship lands at 18:00 UTC. */
-const LANDING_MILLIS = 18 * 3_600_000;
+const HOUR_MILLIS = 3_600_000;
+/** Without a wish of its own, a ship lands at this hour, UTC. */
+const LANDING_HOUR = 18;
 
-export interface SharedPlan {
+/** The real moment at which a ship lands. */
+export interface Landing {
   /** The real date of the landing, such as `2027-03-20`. It is also the luck of the colony. */
   begins: string;
+  /** The hour of the landing, UTC. Without it, `LANDING_HOUR`. */
+  landsAtHour?: number;
+}
+
+export interface SharedPlan extends Landing {
   /** The preset that it lands on. */
   world: string;
   crew: number;
@@ -81,7 +90,10 @@ function daysSince1970(year: number, month: number, day: number): number {
 }
 
 /** The moment of the landing, in milliseconds since 1970. The visitor's time zone has no say. */
-export function landingMillis(begins: string): number {
+export function landingMillis(landing: string | Landing): number {
+  const { begins, landsAtHour = LANDING_HOUR } =
+    typeof landing === 'string' ? { begins: landing } : landing;
+  if (!(landsAtHour >= 0 && landsAtHour < 24)) throw new Error(`${landsAtHour} is not an hour.`);
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(begins);
   const [year = 0, month = 0, day = 0] = (parts ?? []).slice(1).map(Number);
   const next = month === 12 ? daysSince1970(year + 1, 1, 1) : daysSince1970(year, month + 1, 1);
@@ -89,21 +101,25 @@ export function landingMillis(begins: string): number {
   if (!parts || month < 1 || month > 12 || day < 1 || day > inMonth) {
     throw new Error(`"${begins}" is not a date like 2027-03-20.`);
   }
-  return daysSince1970(year, month, day) * DAY_MILLIS + LANDING_MILLIS;
+  return daysSince1970(year, month, day) * DAY_MILLIS + landsAtHour * HOUR_MILLIS;
 }
 
 /** The day of the colony at a real moment, with its fraction. 0 until the ship has landed. */
 export function sharedDay(
-  begins: string,
+  landing: string | Landing,
   nowMillis: number,
   daysPerDay = COLONY_DAYS_PER_DAY,
 ): number {
-  return Math.max(0, ((nowMillis - landingMillis(begins)) * daysPerDay) / DAY_MILLIS);
+  return Math.max(0, ((nowMillis - landingMillis(landing)) * daysPerDay) / DAY_MILLIS);
 }
 
 /** The real moment at which a day of the colony begins. */
-export function millisOfDay(begins: string, day: number, daysPerDay = COLONY_DAYS_PER_DAY): number {
-  return landingMillis(begins) + (day * DAY_MILLIS) / daysPerDay;
+export function millisOfDay(
+  landing: string | Landing,
+  day: number,
+  daysPerDay = COLONY_DAYS_PER_DAY,
+): number {
+  return landingMillis(landing) + (day * DAY_MILLIS) / daysPerDay;
 }
 
 /** The last day up to which everything is decided. The next step has not happened yet. */
@@ -119,6 +135,36 @@ export function sharedExperiment(plan: SharedPlan): Experiment {
       : hashKey('shared', 'rehearsal', plan.rehearsal);
   const { crew, cargoTonnes } = plan;
   return createExperiment(findPreset(plan.world), seed, { crew, cargoTonnes }, ENDLESS_YEARS);
+}
+
+/**
+ * What a page may show while a step is under way: the colony after its last full step, and the
+ * work on its sites up to the end of the step that runs.
+ *
+ * A step is long for somebody who watches, so the page has to know today who works where until
+ * the next one. That is all it learns. Whatever else the running step brings, such as a line of
+ * the log, a birth, or a finished house, comes when the step is over, so nobody can list it,
+ * count it, or hear it before it happens. `shareDone` and `crewOn` in `colony/sites.ts` read a
+ * site at any moment.
+ */
+export function withWorkUnderWay(context: ColonyContext): ColonyState {
+  const { state } = context;
+  if (state.outcome || state.projects.length === 0) return state;
+  const next = { ...context, state: structuredClone(state) };
+  stepColony(next);
+  return { ...state, projects: state.projects.map((project) => siteAfter(next.state, project)) };
+}
+
+/** A site at the end of the next step. If it is finished by then, all of its work is done. */
+function siteAfter({ projects, structures }: ColonyState, project: Project): Project {
+  const { plot, id, decision } = project;
+  const open = projects.find((other) => other.plot === plot);
+  if (open) return open;
+  const done = structures.findLast((other) => other.plot === plot);
+  if (!done) return project;
+  const { kind, number, begunDay, lead, crew, spells, growth } = done;
+  const laborDone = STRUCTURE_TYPES[kind].labor;
+  return { id, kind, plot, number, decision, begunDay, lead, crew, spells, growth, laborDone };
 }
 
 export function foundShared(plan: SharedPlan): ColonyContext {

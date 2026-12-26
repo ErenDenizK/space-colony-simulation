@@ -8,6 +8,7 @@
 import { PRESETS } from '../planet/presets.ts';
 import { runColonyUntil } from './engine.ts';
 import type {
+  Growth,
   AfloatState,
   Blight,
   ColonyEvent,
@@ -23,6 +24,7 @@ import type {
   Quarrel,
   Rule,
   Shortage,
+  Spell,
   Spores,
   Storm,
 } from './types.ts';
@@ -52,7 +54,21 @@ const BLIGHT: Blight = {
 const PAST_BLIGHT: PastBlight = { source: 0, event: 0, startDay: 0, endDay: 0, share: 0 };
 const SPORES: Spores = { disease: '', event: 0, endDay: 0 };
 const OUTBREAK: Outbreak = { event: 0, name: '', endDay: 0, spread: 0, lethality: 0 };
-const PROJECT: Project = { id: 0, kind: 'house', laborDone: 0, decision: 0 };
+const SPELL: Spell = { person: 0, from: 0, until: 0, days: 0 };
+const GROWTH: Growth = { day: 0, labor: 0 };
+const PROJECT: Project = {
+  id: 0,
+  kind: 'house',
+  plot: 0,
+  number: 1,
+  begunDay: 0,
+  lead: 0,
+  crew: 1,
+  spells: [SPELL],
+  growth: [GROWTH],
+  laborDone: 0,
+  decision: 0,
+};
 const RULE: Rule = {
   kind: 'distance',
   since: 0,
@@ -97,7 +113,7 @@ function bookLike<T>(book: object, entry: T): Record<string, T> {
  */
 export function exampleFor(experiment: Experiment, state: ColonyState): ColonyState {
   const example = runColonyUntil(experiment, EXAMPLE_DAYS).state;
-  const { environment, farm, people, society, stocks, ties } = example;
+  const { environment, farm, people, society, stocks, structures, ties } = example;
   return {
     ...example,
     environment: { ...environment, storm: STORM, storms: [STORM] },
@@ -112,6 +128,7 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
       },
     ],
     flows: bookLike(state.flows, stocks),
+    structures: [{ ...structures[0]!, spells: [SPELL], growth: [GROWTH] }],
     projects: [PROJECT],
     society: { ...society, strike: { event: 0, endDay: 0 }, outbreak: OUTBREAK },
     rules: [RULE],

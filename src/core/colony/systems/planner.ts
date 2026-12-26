@@ -50,6 +50,7 @@ import {
   type EventCause,
   type StructureKind,
 } from '../types.ts';
+import { stakeOut } from '../sites.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
@@ -606,8 +607,8 @@ export const plannerSystem: ColonySystem = {
       });
       for (let i = 0; i < count; i += 1) {
         state.projects.push({
+          ...stakeOut(state, need.kind, decision),
           id: state.counters.project,
-          kind: need.kind,
           laborDone: 0,
           decision,
         });

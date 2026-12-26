@@ -133,12 +133,55 @@ export interface StatusChange {
   ending?: Ending;
 }
 
-export interface Structure {
-  id: number;
+/** A stretch of time in which somebody worked on one site. Its days are those of the colony. */
+export interface Spell {
+  person: number;
+  from: number;
+  until: number;
+  /** Person-days of work that they gave. Skill, health, and an unfamiliar trade count. */
+  days: number;
+}
+
+/** How far a site was on a day. */
+export interface Growth {
+  day: number;
+  /** Person-days of work so far. */
+  labor: number;
+}
+
+/**
+ * A place where something is built, from the stakes to the finished building, which keeps all of
+ * it. Only for the picture and the account, so forgetting any of it changes no rule.
+ */
+export interface Site {
   kind: StructureKind;
+  /**
+   * Its place in the order in which sites were staked out. Whoever lays out the town in this order
+   * never has to move a site, whichever is finished first.
+   */
+  plot: number;
   /** Counts structures of one kind, for names such as "Greenhouse 3". */
   number: number;
+  /** The log entry of the council's decision. Null for what stood when the first people came. */
+  decision: number | null;
+  /** The day on which work began. Null while nobody has come yet, and where nobody wrote it down. */
+  begunDay: number | null;
+  /** Who leads the work, or led it last. */
+  lead: number | null;
+  /** How many people have worked here. */
+  crew: number;
+  /** Who worked here and when. A finished building with a large crew names only its lead. */
+  spells: Spell[];
+  /** How much work was done by which day, one mark for each step in which somebody came. */
+  growth: Growth[];
+}
+
+export interface Structure extends Site {
+  id: number;
+  /** The end of the step in which it was finished. Rules and the log go by this day. */
   builtDay: number;
+  /** The day on which it was really finished, at most one step before. For the picture. */
+  doneDay: number;
   status: StructureStatus;
   /** 1 is new, 0 is worn out. */
   condition: number;
@@ -483,12 +526,15 @@ export interface LaborState {
   workshops: number;
   /** Person-days per step that are left for building. */
   spare: number;
+  /** The same by trade. What people do outside their own trade counts for less already. */
+  free: Record<Occupation, number>;
 }
 
-export interface Project {
+/** A building that is not finished yet. */
+export interface Project extends Site {
   id: number;
-  kind: StructureKind;
   laborDone: number;
+  /** The log entry of the council's decision. */
   decision: number;
 }
 
@@ -709,7 +755,7 @@ export interface ColonyState {
   history: Sample[];
   /** What the next sample is the mean of. */
   tally: PowerTally;
-  counters: { person: number; structure: number; project: number };
+  counters: { person: number; structure: number; project: number; plot: number };
   outcome: Outcome | null;
 }
 
