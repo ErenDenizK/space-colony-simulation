@@ -36,16 +36,23 @@ There is no graphics card where the lead works. Whoever has the MacBook measures
 
 | Commit | What to do | What should be seen |
 |---|---|---|
-| `3f56b05` or later | Open the page with an empty profile, on `?planet=mars` and on `?planet=maren`, and settle | No freeze on the first landing. Things whose program is not ready are left out for a moment, and the eye waits halfway down. This matters most, because no real card has seen it |
+| `3f56b05` or later | Open the page with an empty profile on `?planet=maren`, and settle. Then once more on Mars without settling | No freeze. With a town on Mars it is gone |
 | The same | `npm run measure -- c1d9211` | Lighter objects, shadows drawn once, and cheaper air should save a few milliseconds in every view. The older version is now unpacked into `output/measure/`, because Node 26 refused it where it lay before |
 | The same | `npm run measure -- --pages --only mars-from-the-hill` | The land from pages had a fixed price of 10 ms. Four of them, a search in the processor, are gone. If the rest is still there, set `pages: 768` to 256 in `src/view/stage.ts` and measure again: then memory is the reason |
 | The same | `npm run measure -- --change` | The wait and the stutter when another world is chosen. This has never run anywhere |
 | The same | `npm run measure -- --only hill --passes` | Which pass of the picture costs what |
-| The same | The eyes for heat, supplies, and ground, in the page with `?ui=edges` | All three draw. On `c1d9211`, heat was black and ground was gray on the MacBook |
 | The same | `?ui=edges`, `?ui=island`, `?ui=near`, with a mouse and with a trackpad | The three layouts of the new interface. Eren chooses |
 
 
 ### What it said
+
+On `1c1220e`, with an empty browser profile, on Mars (seed 924, year 40), at medium quality:
+
+- **The freeze on the first landing is gone.** The longest picture took 0.7 s, against 1.8 s on `838b24c`. Mars without a town, which had frozen for 9.3 s, was not tried by itself, and neither was Maren.
+- While the eye moves, the middle picture takes 52 to 70 ms, against 73 to 131 ms.
+- All five looks of the eyes draw, and no program is refused. The first time, warmth stops the page for 2.3 s and ground for 2.2 s.
+- `H` puts the whole town into the frame, and no plates of rock lie on the roofs.
+- In the evening at 18:30, the ground from above is still one dark brown.
 
 On `c1d9211`, in milliseconds, at medium quality, in turns with `838b24c`:
 
@@ -60,7 +67,7 @@ On `c1d9211`, in milliseconds, at medium quality, in turns with `838b24c`:
 - With pages, the hill took 61.6 instead of 70.2 ms, halfway down 51.4 instead of 72.7, a house 79.1 instead of 86.8, and orbit 68.5 instead of 61.5.
 - The pixel that was darker than black is gone.
 - The eyes for heat and ground did not draw. Both programs failed after a merge, and only a real compile shows that. `npm run shaders` now does it before every push and in CI.
-- Plates of rock lay on the roofs of houses under soil. This is repaired, but nobody has seen it in a picture from close by.
+- Plates of rock lay on the roofs of houses under soil. This is repaired.
 
 On `82f5ca2`, in milliseconds, at medium quality. The canvas was 1440 by 900 at a sharpness of 2. All numbers from before that commit were taken with coarse stand-in meshes, so do not compare with them. Gains below about 5 ms are noise.
 
@@ -126,7 +133,7 @@ Known faults that are small enough to mend in passing:
 - The ripples before the wind turbine are gone under a low star, and the way there has become wider and lumpier than in the frame that Eren loved (`wind-low-sun`). Part of row 2.
 - Titan and TRAPPIST-1e have not been looked at from 14 to 95 m since the land between grain and hill was made.
 - `npm run land` has ended only for Mars, where it found no unforeseen program among 56. Run it for all worlds, now that the objects lie in the cache, and then in CI.
-- The programs of the three eyes are still compiled when an eye is opened for the first time.
+- The programs of the three eyes are still compiled when an eye is opened for the first time, which stops the page for more than 2 s on the MacBook. They can be prepared as those of the plain picture are.
 - Swapping the finer ground near the eye sends 1.7 MB in one picture. Send it in parts if the MacBook stutters there.
 - Snow lies on the sea ice of Neral in even patches.
 - By day, a town glows from afar as if it were night.
