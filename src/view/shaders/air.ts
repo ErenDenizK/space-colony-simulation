@@ -118,40 +118,51 @@ float cloudRelief(vec3 onSphere) {
 }
 
 /**
- * Cloud cover over a point on the ground, seen from the planet's center, and how high the
- * clouds tower there, both from 0 to 1.
+ * Where clouds end to the side over a point on the ground, seen from the planet's center: 0 at the
+ * border, 1 where the cover is whole. It goes on below 0 and above 1, so a line between two samples
+ * crosses the border where the cloud does. The second number says how high clouds tower there, from
+ * 0 to 1. \`grain\` is the distance between samples in meters: what is smaller is left out.
  */
-vec2 cloudField(vec3 onSphere) {
-  if (uCloud.x <= 0.0) return vec2(0.0);
-  float n = textureLod(uCloudMap, cloudPlace(onSphere), 0.0).r;
+vec2 cloudBorder(vec3 onSphere, float grain) {
+  if (uCloud.x <= 0.0) return vec2(-1.0, 0.0);
+  float n = textureLod(uCloudMap, cloudPlace(onSphere), log2(max(grain / 400.0, 1.0))).r;
   float edge = 1.0 - uCloud.x;
   // The map ends at a few hundred meters. Below that, borders curl in ever smaller steps, except
   // around the town, where the map has promised a gap.
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
-  float fair = 0.0;
+  float fine = log2(max(grain, 1.0));
+  float fair = -1.0;
   if (uFairClouds > 0.0 && free < 1.0) {
     // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
     vec3 adrift = q + uDrift * 1.3;
-    float puffs = textureLod(uNoise, adrift / 3100.0, 0.0).r * 0.65 + textureLod(uNoise, adrift / 1150.0, 0.0).g * 0.35;
-    fair = (1.0 - free) * smoothstep(0.63 - 0.15 * uFairClouds, 0.76 - 0.15 * uFairClouds, puffs) * 0.8;
+    float puffs = textureLod(uNoise, adrift / 3100.0, max(fine - 5.6, 0.0)).r * 0.65
+      + textureLod(uNoise, adrift / 1150.0, max(fine - 4.2, 0.0)).g * 0.35;
+    fair = min((puffs - 0.63 + 0.15 * uFairClouds) / 0.13, 0.72) - free * 2.0;
   }
   if (free > 0.0) {
-    vec4 swirl = textureLod(uNoise, q / 13700.0, 0.0);
+    vec4 swirl = textureLod(uNoise, q / 13700.0, max(fine - 7.7, 0.0));
     q += (swirl.rgb - 0.5) * 2600.0;
-    float curl = (textureLod(uNoise, q / 6100.0, 0.0).r - 0.5) * 0.62 + (textureLod(uNoise, q / 2170.0, 0.0).r - 0.5) * 0.38;
+    float curl = (textureLod(uNoise, q / 6100.0, max(fine - 6.6, 0.0)).r - 0.5) * 0.62
+      + (textureLod(uNoise, q / 2170.0, max(fine - 5.1, 0.0)).r - 0.5) * 0.38;
     n += free * curl * 0.27 * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
-  float cover = max(smoothstep(edge - 0.06, edge + 0.4, n), fair);
+  float border = max((n - edge + 0.06) / 0.46, fair);
   // The thickest clouds close the last gaps. Left open, they would end like torn paper.
   float closed = smoothstep(0.98, 0.998, uCloud.x);
-  cover = mix(cover, 1.0, closed);
+  border = mix(border, 1.0, closed);
   // A closed deck covers everything, so only its hills and valleys tell where the weather is.
   float over = smoothstep(0.4, 0.8, uCloud.x);
-  float top = mix(0.3 + 0.7 * cover, 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
-  return vec2(cover, mix(top, 0.8 + 0.2 * top, closed));
+  float top = mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
+  return vec2(border, mix(top, 0.8 + 0.2 * top, closed));
+}
+
+/** Cloud cover over a point on the ground and how high the clouds tower there, both from 0 to 1. */
+vec2 cloudField(vec3 onSphere) {
+  vec2 field = cloudBorder(onSphere, 0.0);
+  return vec2(smoothstep(0.0, 1.0, field.x), field.y);
 }
 
 /** Optical depth, straight up, of the sheet of ice crystals high above all other clouds. */

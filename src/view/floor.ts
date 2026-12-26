@@ -230,9 +230,9 @@ export class Floor {
     if (height > SEEN_FROM) return;
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
-    const looked = lookedAt(eye, target, height);
     // From high above, a pixel is wider, and the maps grow with it.
     const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
+    const looked = lookedAt(eye, target, height);
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;

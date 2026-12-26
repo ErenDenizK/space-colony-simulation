@@ -29,6 +29,13 @@ interface LabRequest {
   years?: number;
   crew?: number;
   quality?: Quality['name'];
+  /**
+   * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
+   * picture is whole and complete by itself.
+   */
+  scale?: number;
+  /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
+  samples?: number;
   /** The moment that decides which window the pictures are about. */
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
@@ -140,7 +147,10 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
 
 export const lab = {
   load(request: LabRequest): Record<string, unknown> {
-    const quality = QUALITIES[request.quality ?? 'high'];
+    const known = QUALITIES[request.quality ?? 'high'];
+    const { samples = known.samples } = request;
+    // For three.js, a single one is an image that is never mixed, which it calls 0.
+    const quality: Quality = { ...known, samples: samples === 1 ? 0 : samples };
     const base = request.custom ?? planetByName(request.planet);
     planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
@@ -158,6 +168,7 @@ export const lab = {
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
+    view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     view.setWorld(planet, world);
     view.setStormAir(planet, buildStormAir(world.look));
     view.setRun(context.state);
@@ -290,6 +301,24 @@ export const lab = {
     }
     view.advance(seconds);
     view.render(size.width / size.height, pose);
+  },
+  /** Draws the last picture again while nothing changes, until it does not get finer any more. */
+  rest(): void {
+    while (view?.stage.isUnfinished) this.restOnce();
+  },
+  /** Draws the last picture once more while nothing changes. */
+  restOnce(): void {
+    if (!view) throw new Error('Load a planet first.');
+    view.render(size.width / size.height, pose, true);
+  },
+  /** Moves a free eye by some meters, and turns it to its left, before the next picture. */
+  moveEye(x: number, y: number, z: number, turnDegrees = 0): void {
+    if (!pose) return;
+    const { position, target } = pose;
+    const turn = (turnDegrees * Math.PI) / 180;
+    target.sub(position).applyAxisAngle(new Vector3(0, 1, 0), turn);
+    position.add(new Vector3(x, y, z));
+    target.add(position);
   },
   /** Lets the next picture draw everything anew that is drawn once and kept. */
   forget(): void {

@@ -3,6 +3,7 @@ import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
 import * as land from '../../src/view/shaders/land.ts';
+import * as gather from '../../src/view/shaders/gather.ts';
 import * as object from '../../src/view/shaders/object.ts';
 import * as pages from '../../src/view/shaders/pages.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
@@ -116,6 +117,7 @@ const files = [
   bodies,
   cloudShade,
   floor,
+  gather,
   land,
   object,
   pages,

@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-25: Towns above the clouds
+
+- **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
+- **The day that stood for calm weather was a storm.** All pictures for comparison came from year 60.0, and a storm blew then. Look up the weather of a date before tuning anything by it.
+- **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
+- **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
+
 ## 2026-12-25: What stands on the ground
 
 - **White scraps were a sampling fault.** Puddles far away looked like torn paper, and the first idea was to draw fewer. The rule set a hard limit on noise that was finer than the steps of the map, so every outline became a stair. A port of the formula to a script showed it in a minute, and counted the water as well: 8 to 15% of the ground instead of 2 to 4%. Before changing a rule, look at it at the size of the grid that carries it.
@@ -13,12 +20,6 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A shader that did not compile looked almost right.** A merge had brought one function twice, so the map of the ground stayed empty. The picture was only a little plain, and the tool reported nothing before its end. A script that compiles the shaders in a browser without a window takes 7 seconds, and a drawing took 8 minutes.
 - **The real shader on a flat plain is a good sketch.** The skin of the ground now has a preview that runs its own shader without a world. It answers in half a minute, so ten trials cost less than one picture of the town.
 - **Two faults had the wrong name.** The lid on the horizon was the town's own heap of soil, and the pale band below a mountain was a row of houses. Find out what a thing is before repairing what it looks like.
-## 2026-12-25: Towns above the clouds
-
-- **The preview showed deep clouds and the picture pale ones.** A small program had drawn the new deck first, with good shadows. In the real picture, mist that creeps over the ground was also drawn below a town that has no ground, and it filled 900 m of air. When a part looks right alone and wrong in place, look for what lies between it and the eye.
-- **The day that stood for calm weather was a storm.** All pictures for comparison came from year 60.0, and a storm blew then. Look up the weather of a date before tuning anything by it.
-- **A reason thinned out a hundred lines.** A net hung from every raft with works, because the rule was written per raft. The question "what is it for?" gave the right number at once: one for each water plant, and other things elsewhere.
-- **The ring of light was in the picture before anybody could see it.** It is centered on the shadow of the eye, and no view looked there. An effect that depends on where one stands needs a place to stand as well.
 
 ## 2026-12-25: A colony that lives by the calendar
 

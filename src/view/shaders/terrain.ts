@@ -171,19 +171,29 @@ vec3 hash3(vec2 p) {
   return fract((q.xxy + q.yzz) * q.zyx);
 }
 
-/** Distance to the nearest line of an irregular net, as a share of its cells. */
+/** Twice the distance to the nearest line of an irregular net, as a share of its cells. */
 float net(vec2 p) {
   vec2 home = floor(p);
-  float first = 8.0;
-  float second = 8.0;
+  vec2 toFirst = vec2(8.0);
+  vec2 toSecond = vec2(8.0);
+  float first = 64.0;
+  float second = 64.0;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       vec2 cell = home + vec2(x, y);
       vec2 to = cell + 0.15 + 0.7 * hash3(cell).xy - p;
-      float d = length(to);
-      if (d < first) { second = first; first = d; } else second = min(second, d);
+      float d = dot(to, to);
+      if (d < first) {
+        second = first;
+        toSecond = toFirst;
+        first = d;
+        toFirst = to;
+      } else if (d < second) {
+        second = d;
+        toSecond = to;
+      }
     }
-  return second - first;
+  return (second - first) / max(length(toSecond - toFirst), 1e-4);
 }
 
 /**
@@ -211,12 +221,15 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
     soft += uGrain.x * (streak - 0.42) * 0.8;
   }
   if (uGrain.z > 0.0) {
-    // Large nets split into smaller ones.
+    // Large nets split into smaller ones. What is narrower than a pixel is drawn wider and paler, or
+    // cracks far away would lie on the ground as dark bands.
     vec2 bent = at + (middle.rg - 0.5) * 22.0;
     float big = net(bent / 84.0) * 84.0;
     float small = net(bent / 23.0 + 5.0) * 23.0;
-    float seams = smoothstep(max(7.0, foot * 1.6), 0.0, big) * (1.0 - smoothstep(5.0, 16.0, foot))
-      + 0.55 * smoothstep(max(2.2, foot * 1.6), 0.0, small) * (1.0 - smoothstep(1.2, 4.5, foot));
+    float wideBig = max(3.0, fwidth(big) * 1.6);
+    float wideSmall = max(1.1, fwidth(small) * 1.6);
+    float seams = smoothstep(wideBig, 0.0, big) * 3.0 / wideBig * (1.0 - smoothstep(5.0, 16.0, foot))
+      + 0.55 * smoothstep(wideSmall, 0.0, small) * 1.1 / wideSmall * (1.0 - smoothstep(1.2, 4.5, foot));
     seams *= near * uGrain.z * smoothstep(0.25, 0.7, wide.b);
     tone -= seams * 0.17;
     open *= 1.0 - 0.12 * seams;
@@ -856,11 +869,14 @@ void main() {
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
   float cracks = 0.0;
+  float dust = 0.0;
   if (ice * wet > 0.0) {
     vec3 bent = n;
-    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks);
+    vec3 top = iceLook(vPosition, planet, landward, frozen, coast.x, away, up, bent, open, cracks, dust);
     n = normalize(mix(n, bent, ice * wet));
-    color = mix(color, mix(top, uSeaColor * 1.6, cracks), wet);
+    // What stays behind from the ice is finer than the dust of the land, and grayer.
+    vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
+    color = mix(color, mix(mix(top, uSeaColor * 1.6, cracks), left, dust), wet);
   }
 #endif
 
@@ -886,7 +902,8 @@ void main() {
   if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
 #endif
 #ifdef SEA
-  dug = 1.0 - wet;
+  // Small stones hit old ice as they hit the land.
+  dug = 1.0 - wet * (1.0 - ice * uSheet.y);
 #endif
   if (block) {
     craters.slope = vec3(0.0);
@@ -912,7 +929,7 @@ void main() {
     float low = pow(clamp(1.0 - dot(mirrored, up), 0.0, 1.0), 3.0);
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
-    vec3 sent = wet * ice * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
+    vec3 sent = wet * ice * (1.0 - dust) * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
     result += sent;
     imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }
