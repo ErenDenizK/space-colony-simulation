@@ -43,9 +43,10 @@ export class Veils {
     return this;
   }
 
-  /** Moves everything that a group has so far. */
-  move(group: string, { x, y, z }: Vector3): void {
-    for (const { geometry } of this.groups.get(group) ?? []) geometry.translate(x, y, z);
+  /** Turns everything that a group has so far to the left, and moves it. */
+  move(group: string, { x, y, z }: Vector3, turn = 0): void {
+    for (const { geometry } of this.groups.get(group) ?? [])
+      geometry.rotateY(turn).translate(x, y, z);
   }
 
   /**

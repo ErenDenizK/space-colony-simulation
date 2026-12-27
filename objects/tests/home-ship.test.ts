@@ -3,17 +3,21 @@ import { describe, expect, it } from 'vitest';
 import type { BuildContext, ParameterValues } from '../src/contract';
 import { createRandom } from '../src/kit/random';
 import { SurfaceKit } from '../src/kit/surfaces';
-import { Shape } from '../src/objects/home-ship/cloak';
+import { placeIn } from '../src/objects/home-ship/cabin';
+import { outward, Shape } from '../src/objects/home-ship/cloak';
 import { definition, describeShip, PIECES } from '../src/objects/home-ship/index';
 import {
   airIn,
   AIR_PER_PERSON,
   bedsOf,
+  BUNKS,
+  cabinWalls,
   cloakHeight,
   CLOAKS,
   COMMONS,
   HOLD,
   loadingOf,
+  peopleIn,
   SHIP_SIZES,
   shipFor,
   shipParts,
@@ -21,6 +25,9 @@ import {
   type ShipPlan,
   type ShipSize,
   TENT,
+  WINDOWS,
+  windowsByCabin,
+  windowUp,
 } from '../src/objects/home-ship/plan';
 import { rod } from '../src/objects/home-ship/shapes';
 
@@ -65,6 +72,20 @@ describe('sizes of the ship', () => {
     expect(placesOf(1, true)).toEqual(placesOf(0, false));
   });
 
+  it('is mended piece by piece, from the ground up', () => {
+    const wornOf = (worn: number): string[] =>
+      shipParts(80, { worn }).flatMap(({ id }) => (id.endsWith('-worn') ? [id] : []));
+    const [hull, wide, narrow] = ['home-ship-80', 'home-ship-wide', 'home-ship-narrow'].map(
+      (id) => `${id}-worn`,
+    );
+    expect([0, 1 / 3, 2 / 3, 1].map(wornOf)).toEqual([
+      [],
+      [hull],
+      [hull, wide],
+      [hull, wide, narrow],
+    ]);
+  });
+
   it('puts the load down clear of the ramp and of its own feet', () => {
     for (const size of SHIP_SIZES) {
       const { from, to, crates } = loadingOf(size);
@@ -94,6 +115,26 @@ function clearance(size: ShipSize, from: Vector3, to: Vector3): number {
   return Math.min(...distances);
 }
 
+describe('the windows of the cabins', () => {
+  const NAMES = ['wide', 'narrow', 'slim', 'tent'] as const;
+
+  it.each(NAMES)('give each cabin a view, also behind a plate: %s', (name) => {
+    for (const isWorn of [false, true])
+      for (const cabin of windowsByCabin(name, isWorn)) expect(cabin.length).toBeGreaterThan(0);
+  });
+
+  it.each(NAMES)('stand in uneven rows that climb with the cloth: %s', (name) => {
+    const { lobes } = name === 'tent' ? TENT : CLOAKS[name];
+    for (const row of WINDOWS[name].filter(({ length }) => length > 0)) {
+      const ups = row.map((window) => windowUp(lobes, window));
+      expect(Math.max(...ups) - Math.min(...ups)).toBeGreaterThan(0.4);
+      // Somewhere on each deck, a wide piece of the cloth has none.
+      const gaps = row.map(({ lobe }, i) => (row[(i + 1) % row.length]!.lobe - lobe + lobes) % lobes);
+      expect(Math.max(...gaps) / Math.min(...gaps)).toBeGreaterThanOrEqual(5 / 3);
+    }
+  });
+});
+
 describe('what the ship tells the page', () => {
   it.each([0, 1, 2, 3])(
     'has windows for its rooms, and a way in that ends on the ground: ship %s',
@@ -114,6 +155,40 @@ describe('what the ship tells the page', () => {
       expect(entry!.threshold.y).toBeCloseTo(HOLD.floor, 1);
       expect(motions).toHaveProperty('door');
       expect(new Box3().setFromObject(root).min.y).toBeLessThan(0.01);
+    },
+    SLOW_MILLISECONDS,
+  );
+
+  it.each(['wide', 'narrow', 'slim'] as const)(
+    'draws a bed for everybody who sleeps there: %s',
+    async (name) => {
+      const { root } = await build({ piece: PIECES.indexOf(name) });
+      root.updateMatrixWorld(true);
+      const { from, to, lobes, decks } = CLOAKS[name];
+      const shape = new Shape(from, to, lobes);
+      let beds = 0;
+      decks.forEach((deck, index) => {
+        const walls = cabinWalls(lobes, deck, index);
+        walls.slice(0, -1).forEach((wall, cabin) => {
+          const sides = [wall / lobes, walls[cabin + 1]! / lobes] as const;
+          const place = placeIn({
+            ...{ shape, from: sides[0], to: sides[1], floor: deck.floor, height: deck.height },
+            ...{ room: '', veil: '' },
+          });
+          // Down along both walls of the cabin: under every bunk is another one, or the floor.
+          BUNKS[deck.bunks].forEach((heights, side) => {
+            const along = outward(shape.angle(sides[side]!));
+            const into = new Vector3(along.z, 0, -along.x).multiplyScalar(side === 0 ? 1 : -1);
+            const foot = place(side, 1, 0).addScaledVector(along, -1.3).addScaledVector(into, 0.46);
+            for (const height of heights) {
+              const start = foot.clone().setY(deck.floor + height + 0.3);
+              const down = new Raycaster(start, new Vector3(0, -1, 0), 0, 0.35);
+              if (down.intersectObject(root).length > 0) beds += 1;
+            }
+          });
+        });
+      });
+      expect(beds).toBe(8 * peopleIn('five'));
     },
     SLOW_MILLISECONDS,
   );
@@ -153,7 +228,7 @@ describe('what the ship tells the page', () => {
     SLOW_MILLISECONDS,
   );
 
-  it.each(['wide', 'narrow'] as const)(
+  it.each(['wide', 'narrow', 'slim'] as const)(
     'has a window, a lamp, and a place to look out for each cabin: %s',
     async (name) => {
       const { root } = await build({ piece: PIECES.indexOf(name) });

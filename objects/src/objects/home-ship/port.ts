@@ -1,8 +1,15 @@
 import { type Color, Shape as Outline, ShapeGeometry, Vector3 } from 'three';
 import type { Solid } from '../../kit/hall/trim';
-import { PALETTE, wornEdges } from '../../kit/palette';
-import { gridSurface, lerp, type PartBin, profileRing, roundedRectangle } from '../../kit/shapes';
-import { outward, type Shape } from './cloak';
+import { blend, PALETTE, shade } from '../../kit/palette';
+import {
+  button,
+  gridSurface,
+  lerp,
+  type PartBin,
+  profileRing,
+  roundedRectangle,
+} from '../../kit/shapes';
+import { outward, type Shape, SMALL } from './cloak';
 import { MAST_ANGLE } from './plan';
 import type { Veils } from './veils';
 import { rod } from './shapes';
@@ -27,15 +34,26 @@ export interface Port extends PortPlan {
   deep: number;
   /** From the space of the window (x right, y up, z out of its face) to that of the cloak. */
   space: (x: number, y: number, z: number) => Vector3;
+  /** Moves a place along the sleeve until it lies between the cloth and the lining of the room. */
+  behindCloth: (point: Vector3) => Vector3;
   solid: Solid;
 }
 
 const FRAME = 0.17;
+/** So far behind the cloth a sleeve ends, before the lining of the room begins. */
+const BEHIND = 0.22;
 /** The cloth ends within the frame, so that no lit wall shows between them from afar. */
 const HEM = 0.09;
 
 /** Radius of the corners of an opening, one third of its shorter side. */
-const cornerOf = (width: number, height: number): number => Math.min(width, height) * 0.32;
+export const cornerOf = (width: number, height: number): number => Math.min(width, height) * 0.32;
+
+/** Dark green like the crates. Hands and grit have rubbed its outer edge thin. */
+const SLEEVE = blend(PALETTE.shellDark, PALETTE.shell, 0.5);
+const EDGE = blend(PALETTE.shell, PALETTE.shellInside, 0.55);
+
+/** Lids hang in the light of the room, but only near the eye: from afar they would float as dashes. */
+export const browOf = (room: string): string => `${room}-brow`;
 
 export function portAt(shape: Shape, plan: PortPlan): Port {
   const { lobe, y, width, height, stand = 0 } = plan;
@@ -63,6 +81,13 @@ export function portAt(shape: Shape, plan: PortPlan): Port {
         .addScaledVector(right, x)
         .addScaledVector(out, z)
         .setY(origin.y + up),
+    behindCloth: (point) => {
+      const away = point.clone().sub(shape.middle(point.y));
+      const outside = away.lengthSq() - (shape.radius(point.y) - BEHIND) ** 2;
+      const toward = away.dot(out);
+      const root = Math.sqrt(Math.max(0, toward ** 2 - outside));
+      return point.addScaledVector(out, root - toward);
+    },
     solid: (point) => {
       from.copy(point).sub(origin);
       const qx = Math.abs(from.dot(right)) - halfX + radius;
@@ -84,13 +109,17 @@ export interface PortDress {
   paint?: Color;
   /** The lid that kept the pane safe on the way, raised by this many radians from closed. */
   lid?: number;
+  /** The hinges are left of a lid that is gone. */
+  hasLostLid?: boolean;
   detail?: number;
+  /** The reveal ends at the lining that it was made with, and not in the room. */
+  isLined?: boolean;
 }
 
 /** The sleeve with its deep reveal, the pane, and the curtain that people sewed behind it. */
 export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
-  const { width, height, space, deep } = port;
-  const { room, veil, curtain, paint = PALETTE.shellDark, lid, detail = 1 } = dress;
+  const { width, height, space, behindCloth, deep } = port;
+  const { room, veil, curtain, paint = SLEEVE, lid, detail = 1 } = dress;
   const shape = {
     width,
     height,
@@ -113,10 +142,26 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
         [FRAME, 0.1 - deep],
         [FRAME + 0.18, 0.1 - deep],
       ] as [number, number][],
+      (x, y, z) => (z > 0.11 - deep ? space(x, y, z) : behindCloth(space(x, y, z))),
+      { orient: false },
+    ),
+    paint,
+  );
+  // A bead around its outer edge catches the light of the sky, so that the sleeve is no black hole.
+  parts.add(
+    'hard',
+    profileRing(
+      shape,
+      [
+        [FRAME - 0.05, 0.001],
+        [FRAME - 0.032, 0.013],
+        [FRAME - 0.012, 0.008],
+        [FRAME + 0.002, -0.016],
+      ],
       space,
       { orient: false },
     ),
-    wornEdges(paint),
+    paint === SLEEVE ? EDGE : blend(paint, EDGE, 0.5),
   );
   // The gasket keeps the pane in, and the lining behind it takes the light of the room.
   parts.add(
@@ -133,20 +178,22 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     ),
     PALETTE.rubber,
   );
-  parts.add(
-    room,
-    profileRing(
-      shape,
-      [
-        [-0.02, -0.205],
-        [0.0, -0.215],
-        [0.01, -0.24 - deep],
-      ],
-      space,
-      { orient: false },
-    ),
-    PALETTE.shellInside,
-  );
+  if (!dress.isLined)
+    parts.add(
+      room,
+      profileRing(
+        shape,
+        [
+          [-0.02, -0.205],
+          [0.0, -0.215],
+          [0.05, 0.08 - deep],
+          [0.09, -deep],
+        ],
+        space,
+        { orient: false },
+      ),
+      PALETTE.shellInside,
+    );
   const pane = new ShapeGeometry(
     new Outline(roundedRectangle(width - 0.03, height - 0.03, shape.radius - 0.015, 3)),
   );
@@ -157,8 +204,49 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
   }
   pane.computeVertexNormals();
   parts.add('glass', pane, PALETTE.linen);
-  if (lid !== undefined) addLid(parts, port, room, paint, lid);
+  if (lid !== undefined && !dress.hasLostLid) addLid(parts, port, room, paint, lid);
+  else if (dress.hasLostLid)
+    for (const side of [-1, 1])
+      parts.add(
+        SMALL,
+        rod(
+          space(side * width * 0.3 - 0.05, height / 2 + 0.085, 0.035),
+          space(side * width * 0.3 + 0.05, height / 2 + 0.085, 0.035),
+          0.018,
+          8,
+        ),
+        PALETTE.woodDark,
+      );
   if (curtain) addCurtain(veils, port, veil, curtain);
+}
+
+/** A window that has lost its pane is closed with the lid of a tank, screwed to its sleeve. */
+export function addPlate(parts: PartBin, { width, height, space }: Port): void {
+  const radius = cornerOf(width, height) + 0.12;
+  const plate = { width: width + 0.24, height: height + 0.24, radius, cornerSteps: 4 };
+  const steel = blend(PALETTE.steel, PALETTE.shellInside, 0.4);
+  parts.add(
+    'hard',
+    profileRing(
+      plate,
+      [
+        [-0.004, -0.02],
+        [0, 0.014],
+        [-0.012, 0.028],
+        [-0.13, 0.034],
+        [-0.17, 0.052],
+      ],
+      space,
+      { capEnd: true, orient: false },
+    ),
+    steel,
+  );
+  for (const x of [-1, 1])
+    for (const y of [-1, 0, 1]) {
+      const at = space(x * (width / 2 + 0.05), y * (height / 2 - 0.08), 0.03);
+      const out = space(0, 0, 1).sub(space(0, 0, 0));
+      parts.add(SMALL, button(at, out, 0.026, 0.02, 6), shade(PALETTE.steel, 0.7));
+    }
 }
 
 /** The lid hangs above its window like a brow. Its pale lower side catches the light of the room. */
@@ -187,10 +275,13 @@ function addLid(parts: PartBin, port: Port, room: string, paint: Color, raised: 
       onLid,
       { capEnd: true, orient: false },
     ),
-    wornEdges(paint),
+    (position, normal) =>
+      Math.min(Math.abs(normal.y), Math.hypot(normal.x, normal.z)) > 0.45
+        ? blend(paint, EDGE, 0.35)
+        : shade(paint, 1 + 0.05 * Math.sin(position.x * 7)),
   );
   parts.add(
-    room,
+    browOf(room),
     profileRing(
       shape,
       [
@@ -204,12 +295,11 @@ function addLid(parts: PartBin, port: Port, room: string, paint: Color, raised: 
   );
   for (const side of [-1, 1])
     parts.add(
-      'hard',
+      SMALL,
       rod(
         space(side * (w / 2 - 0.03), -height * 0.1, 0.01),
         onLid(side * (w / 2 - 0.03), -h * 0.18, 0),
         0.011,
-        5,
       ),
       PALETTE.steel,
     );

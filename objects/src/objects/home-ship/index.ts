@@ -5,7 +5,7 @@ import { PartBin } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { addBerths, BERTHS } from './berths';
 import { addCargo, addYard, cargoSpots, mouthPanes } from './cargo';
-import { MovedBin } from './cloak';
+import { MovedBin, PLAIN, QUILT, SMALL } from './cloak';
 import { addHull, type Piece } from './hull';
 import {
   CARGO_STEPS,
@@ -20,13 +20,14 @@ import {
   type ShipSize,
   YARD_STEPS,
 } from './plan';
+import { browOf } from './port';
 import { Veils } from './veils';
 
 const WARM = new Color(1, 0.72, 0.42);
 const NEUTRAL = new Color(1, 0.9, 0.76);
 
 /** The pieces that a ship is made of, by the number that the parameter `piece` has. */
-export const PIECES = ['whole', 'hull', 'wide', 'narrow', 'cargo'] as const;
+export const PIECES = ['whole', 'hull', 'wide', 'narrow', 'cargo', 'slim'] as const;
 
 const descriptions = new WeakMap<Object3D, Piece>();
 
@@ -59,7 +60,7 @@ function dress(
     leaf?.dress(name, material, shadows);
   };
   for (const name of Object.keys(parts.count())) {
-    const room = piece.rooms.find(({ mesh }) => mesh === name);
+    const room = piece.rooms.find(({ mesh }) => mesh === name || browOf(mesh) === name);
     if (room)
       add(
         name,
@@ -68,18 +69,24 @@ function dress(
           dust: 0,
           room: {
             position: room.lamps[0]!,
-            color: name === 'lock' ? NEUTRAL : WARM,
+            color: room.mesh === 'lock' ? NEUTRAL : WARM,
             intensity: 1,
           },
         }),
       );
-    else if (name === 'canvas')
-      add(name, surface({ roughness: 0.86, dust: 0.16, variation: 0.12 + 0.2 * wear }));
-    else if (name === 'hard')
+    else if (name === 'canvas' || name === QUILT || name === PLAIN)
+      add(name, surface({ roughness: 0.86, dust: 0.16, variation: 0.12 + 0.12 * wear }));
+    else if (name === 'hard' || name === SMALL)
       add(
         name,
-        surface({ roughness: 0.62, metalness: 0.05, dust: 0.2, variation: 0.14 + 0.25 * wear }),
+        surface({ roughness: 0.62, metalness: 0.05, dust: 0.2, variation: 0.14 + 0.2 * wear }),
       );
+    // Metal and boards that boots keep clean. What dust there is has been laid out as a drift, so
+    // the page must not put its own on them: it is as bright as the open ground.
+    else if (name === 'footing')
+      add(name, surface({ roughness: 0.5, metalness: 0.5, dust: 0, variation: 0.2 }));
+    else if (name === 'drift')
+      add(name, surface({ roughness: 0.95, dust: 0, color: surfaces.world.worldDust.value }));
     else if (name === 'fittings')
       add(name, surface({ roughness: 0.38, metalness: 0.55, dust: 0.1 }));
     else if (name === 'glass') add(name, surfaces.createGlass({ dust: 0.1 }), false);
@@ -90,6 +97,9 @@ function dress(
     else throw new Error(`No material for ${name}`);
   }
   for (const mesh of veils.meshes(surfaces, WARM, 2.4, isWhole)) root.add(mesh);
+  // The page shows it from afar, in place of what it stands for. This stage is always near.
+  const plain = root.getObjectByName(PLAIN);
+  if (plain) plain.visible = false;
   if (leaf) root.add(leaf.hinge);
   descriptions.set(root, piece);
   return root;
@@ -169,15 +179,18 @@ export const definition: ObjectDefinition = {
       const room = { mesh: 'hold', shines: 'holdlamps', lamps: [lamp], panes, spots };
       return { rooms: [room], beams: [], entry: null, ropes: [] };
     };
-    if (piece === 'wide' || piece === 'narrow') return { root: make(berths(piece)) };
+    if (piece === 'wide' || piece === 'narrow' || piece === 'slim')
+      return { root: make(berths(piece)) };
     if (piece === 'cargo') return { root: make(load) };
     const root = make(hull(size));
     const { entry } = describeShip(root);
     if (piece === 'whole') {
-      for (const { x, z, ring, common, cloaks } of SHIPS[size].towers) {
+      for (const { x, z, ring, common, cloaks, turn } of SHIPS[size].towers) {
         let foot = ring + (size === 12 ? 0 : cloakHeight(COMMONS[common]));
         for (const name of cloaks) {
-          root.add(make(berths(name), new Vector3(x, foot, z)));
+          const cabins = make(berths(name), new Vector3(x, foot, z));
+          cabins.rotation.y = turn;
+          root.add(cabins);
           foot += cloakHeight(CLOAKS[name]);
         }
       }

@@ -2,10 +2,29 @@ import { type Color, Vector3 } from 'three';
 import { blend, PALETTE } from '../../kit/palette';
 import { gridSurface, type PartBin, softBox } from '../../kit/shapes';
 import { addCabin, lampIn, type Slice } from './cabin';
-import { addCloak, addLacing, addRing, type CloakWear, outward, Shape } from './cloak';
+import {
+  addBuckles,
+  addCloak,
+  addLacing,
+  addRing,
+  type CloakWear,
+  type Mend,
+  outward,
+  Shape,
+} from './cloak';
 import { addMullions, type CommonPlan, furnish } from './common';
-import { type Cloak, CLOAKS, type CloakName, type Deck } from './plan';
-import { addPort, type Port, portAt, type PortDress, type PortPlan } from './port';
+import {
+  cabinAt,
+  cabinWalls,
+  type Cloak,
+  CLOAKS,
+  type CloakName,
+  TENT,
+  WINDOW_SIZES,
+  windowUp,
+  WINDOWS,
+} from './plan';
+import { addPlate, addPort, type Port, portAt, type PortDress } from './port';
 import type { Spot } from './shapes';
 import type { Veils } from './veils';
 
@@ -17,18 +36,12 @@ export interface Pane {
   height: number;
 }
 
-const TALL = { width: 0.56, height: 0.88 };
-const SMALL = { width: 0.5, height: 0.52 };
-
-/** The cushion, how much higher or lower the window is than its neighbors, and `s` for a small one. */
-type Window = readonly [lobe: number, up: number, size?: 's'];
-
 export interface BerthPlan {
-  cloak: Cloak;
-  /** Of each deck. Bunks and pipes are where they are, so the rows are never quite straight. */
-  windows: readonly (readonly Window[])[];
+  name: CloakName | 'tent';
   /** Whether the cloth ends here in the point with the water tank. */
   isPoint: boolean;
+  /** Cushions that later hands have sewn: on the side that the wind blows at, and around windows. */
+  mends: readonly Mend[];
   /** For a deck without cabins, which is the room for everybody. */
   common?: Omit<CommonPlan, 'cloak' | 'wear' | 'random'>;
 }
@@ -36,62 +49,39 @@ export interface BerthPlan {
 /** The pieces that ships are made of, with eight cabins each. */
 export const BERTHS: Record<CloakName, BerthPlan> = {
   wide: {
-    cloak: CLOAKS.wide,
+    name: 'wide',
     isPoint: false,
-    windows: [
-      [
-        [3, 0],
-        [5, 0],
-        [8, 0.1, 's'],
-        [10, 0],
-        [13, 0],
-        [14, 0],
-        [17, 0.12, 's'],
-        [19, 0],
-        [22, 0],
-        [24, 0.1, 's'],
-      ],
-      [
-        [2, 0],
-        [6, 0],
-        [7, 0],
-        [9, 0.14, 's'],
-        [12, 0],
-        [15, 0.05],
-        [18, 0],
-        [21, 0.1, 's'],
-        [25, 0],
-      ],
+    mends: [
+      { lobe: 9, row: 0, cloth: 'linen' },
+      { lobe: 10, row: 0, cloth: 'green' },
+      { lobe: 13, row: 1, cloth: 'scorched' },
+      { lobe: 14, row: 1, cloth: 'scorched' },
+      { lobe: 11, row: 2, cloth: 'green' },
+      { lobe: 7, row: 3, cloth: 'linen' },
+      { lobe: 5, row: 2, cloth: 'green' },
     ],
   },
   narrow: {
-    cloak: CLOAKS.narrow,
+    name: 'narrow',
     isPoint: true,
-    windows: [
-      [
-        [2, 0],
-        [4, 0.12, 's'],
-        [6, 0],
-        [9, 0],
-        [11, 0],
-        [14, 0.1, 's'],
-        [16, 0],
-      ],
-      [
-        [3, 0],
-        [7, 0],
-        [8, 0.1, 's'],
-        [10, 0],
-        [13, 0],
-        [17, 0],
-      ],
-      [
-        [4, 0],
-        [6, 0.08, 's'],
-        [9, 0],
-        [12, 0],
-        [15, 0],
-      ],
+    mends: [
+      { lobe: 8, row: 0, cloth: 'green' },
+      { lobe: 10, row: 1, cloth: 'scorched' },
+      { lobe: 6, row: 1, cloth: 'linen' },
+      { lobe: 7, row: 2, cloth: 'scorched' },
+      { lobe: 9, row: 3, cloth: 'green' },
+      { lobe: 4, row: 4, cloth: 'linen' },
+    ],
+  },
+  slim: {
+    name: 'slim',
+    isPoint: true,
+    mends: [
+      { lobe: 5, row: 0, cloth: 'scorched' },
+      { lobe: 6, row: 0, cloth: 'green' },
+      { lobe: 9, row: 2, cloth: 'green' },
+      { lobe: 11, row: 1, cloth: 'scorched' },
+      { lobe: 8, row: 3, cloth: 'linen' },
     ],
   },
 };
@@ -105,12 +95,6 @@ const CURTAINS: readonly Color[] = [
   blend(PALETTE.wool, PALETTE.linen, 0.35),
 ];
 
-/** Where the walls between the cabins of a deck stand, as cushions counted from the mast. */
-function wallsOf(lobes: number, deck: Deck, index: number): number[] {
-  const step = lobes / deck.cabins;
-  return Array.from({ length: deck.cabins + 1 }, (_, i) => Math.round(i * step + (index % 2)));
-}
-
 export interface Berths {
   shape: Shape;
   /** One for each cabin: its groups of parts, its lamp, and its windows. */
@@ -123,13 +107,15 @@ export interface Berths {
 export function addBerths(
   parts: PartBin,
   veils: Veils,
-  { cloak, windows, isPoint, common }: BerthPlan,
+  { name, isPoint, mends, common }: BerthPlan,
   { wear, random }: CloakWear,
 ): Berths {
-  const { from, to, lobes, decks } = cloak;
+  const { from, to, lobes, decks }: Cloak = name === 'tent' ? TENT : CLOAKS[name];
+  const isWorn = wear > 0.5;
   const shape = new Shape(from, to, lobes);
   const rooms: Berths['rooms'] = [];
   const ports: { port: Port; dress: PortDress; room: number; floor: number }[] = [];
+  const plates: Port[] = [];
   const commonPorts = (common?.ports ?? []).map((plan) => portAt(shape, plan));
   const shared: Berths['common'] = { lamps: [], spots: [], panes: commonPorts.map(paneOf) };
   let room = 0;
@@ -138,11 +124,19 @@ export function addBerths(
       if (!common) throw new Error('A deck without cabins needs a plan');
       const { floor, height } = deck;
       const slice = { shape, from: 0, to: 1, floor, height, room: common.room, veil: common.veil };
-      const inCloth = [...commonPorts.map(({ solid }) => solid), ...(common.solids ?? [])];
-      Object.assign(shared, furnish(parts, veils, slice, { ...common, random }, inCloth));
+      Object.assign(
+        shared,
+        furnish(
+          parts,
+          veils,
+          slice,
+          { ...common, ports: commonPorts, random },
+          common.solids ?? [],
+        ),
+      );
       return;
     }
-    const walls = wallsOf(lobes, deck, d);
+    const walls = cabinWalls(lobes, deck, d);
     const first = room;
     for (let i = 0; i < deck.cabins; i += 1) {
       const slice: Slice = {
@@ -154,28 +148,31 @@ export function addBerths(
         room: `cabin${room}`,
         veil: `veil${room}`,
       };
-      addCabin(parts, veils, slice, random);
+      addCabin(parts, veils, slice, deck.bunks, random);
       rooms.push({ mesh: slice.room, veil: slice.veil, lamp: lampIn(slice), panes: [], spots: [] });
       room += 1;
     }
-    for (const [lobe, up, small] of windows[d]!) {
-      const plan: PortPlan = { lobe, y: deck.floor + 1.42 + up, ...(small ? SMALL : TALL) };
-      // The last cabin goes on past the mast.
-      const counted = lobe < walls[0]! ? lobe + lobes : lobe;
-      const cabin = first + walls.findLastIndex((wall) => wall <= counted);
-      const draw = random();
+    for (const window of WINDOWS[name][d]!) {
+      const { lobe, size, curtain = 0, lid, later } = window;
+      const y = deck.floor + windowUp(lobes, window) + (random() - 0.5) * 0.1;
+      const port = portAt(shape, { lobe, y, ...WINDOW_SIZES[size] });
+      if (isWorn && later === 'plate') {
+        plates.push(port);
+        continue;
+      }
+      const cabin = first + cabinAt(lobes, deck, d, lobe);
       ports.push({
-        port: portAt(shape, plan),
+        port,
         room: cabin,
         floor: deck.floor,
         dress: {
           room: `cabin${cabin}`,
           veil: `veil${cabin}`,
-          paint: wear > 0.5 && draw > 0.8 ? PALETTE.shell : PALETTE.shellDark,
-          ...(random() < 0.34 && { lid: 0.7 + random() * 0.35 }),
-          ...(draw < 0.72 && {
+          ...(lid !== undefined && { lid }),
+          hasLostLid: isWorn && later === 'lost lid',
+          ...(curtain > 0 && {
             curtain: {
-              share: draw < 0.2 ? 1 : 0.28 + draw * 0.5,
+              share: curtain,
               color: CURTAINS[(cabin * 5 + lobe) % CURTAINS.length]!,
               from: lobe % 2 ? 1 : -1,
             },
@@ -184,31 +181,33 @@ export function addBerths(
       });
     }
   });
-  addCloak(parts, {
+  const openings = [...ports.map(({ port }) => port), ...plates, ...commonPorts];
+  const skin = addCloak(parts, {
     shape,
     belts: decks
       .map(({ floor }) => floor)
       .slice(1)
       .concat(isPoint ? [to - from - 2.95] : []),
-    solids: [
-      ...[...ports.map(({ port }) => port), ...commonPorts].map(({ solid }) => solid),
-      ...(common?.solids ?? []),
-    ],
-    ports: [...ports.map(({ port }) => port), ...commonPorts],
-    wear,
-    random,
+    solids: [...openings.map(({ solid }) => solid), ...(common?.solids ?? [])],
+    ports: openings,
+    ...{ mends, wear, random, isNear: common !== undefined },
+    ...(common?.print && { print: common.print }),
   });
   for (const { port, dress } of ports) addPort(parts, veils, port, dress);
+  for (const port of plates) addPlate(parts, port);
   commonPorts.forEach((port, i) => {
     const { lid } = common!.ports[i]!;
     addPort(parts, veils, port, {
       room: common!.room,
       veil: common!.veil,
+      isLined: true,
+      ...(i === 0 && { detail: 1.6 }),
       ...(lid !== undefined && { lid }),
     });
     if (i === 0) addMullions(parts, port);
   });
   addRing(parts, shape, 0.1, { height: 0.26, clamps: lobes });
+  if (common) addBuckles(parts, skin, shape, 0.36);
   addLacing(parts, shape);
   if (isPoint) addPoint(parts, shape);
   else closeTop(parts, shape);

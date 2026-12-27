@@ -1,14 +1,30 @@
-import { type Color, ExtrudeGeometry, Path, Shape as Outline, Vector3 } from 'three';
+import {
+  CatmullRomCurve3,
+  type Color,
+  ExtrudeGeometry,
+  Path,
+  Shape as Outline,
+  Vector3,
+} from 'three';
 import type { Footing } from '../../contract';
 import { hangingDoor, type Leaf } from '../../kit/hall/door';
 import { crateShell, doorHole, grabRail, lampStrip } from '../../kit/hard-parts';
 import { blend, PALETTE, shade, wornEdges } from '../../kit/palette';
-import { gridSurface, type PartBin, profileRing, roundedRectangle, smoothstep, softBox } from '../../kit/shapes';
+import {
+  gridSurface,
+  lerp,
+  type PartBin,
+  profileRing,
+  roundedRectangle,
+  smoothstep,
+  softBox,
+} from '../../kit/shapes';
 import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
-import { HOLD, type HoldPlan, STAIR } from './plan';
+import { HOLD, type HoldPlan, POD_ASIDE, STAIR } from './plan';
 import type { Shape } from './cloak';
-import { MovedBin, outward } from './cloak';
-import { type Beam, rod } from './shapes';
+import { MovedBin, outward, SMALL } from './cloak';
+import { addDrift } from './legs';
+import { type Beam, cord, rod } from './shapes';
 
 const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const FRONT = HOLD.depth / 2;
@@ -110,7 +126,8 @@ export function addHold(
   addBelly(parts, plan);
   addRadiators(parts, plan);
   addDoorside(parts, plan);
-  addNets(parts, plan, random);
+  addRack(parts, plan);
+  addBelow(parts, plan, footing);
   if (!lock) return null;
   const leaf = hangingDoor(parts, {
     at: { position: [lock.x, lockY(lock), WALL] },
@@ -121,7 +138,7 @@ export function addHold(
   });
   for (const side of [-1, 1])
     grabRail(parts, { at: { position: [lock.x + side * 0.8, HOLD.floor + 1.2, WALL] } });
-  addLock(parts, lock);
+  addLock(parts, lock, true);
   addStair(parts, lock, footing);
   addBoard(parts, lock.x + 1.32, random);
   return {
@@ -253,7 +270,11 @@ function addCovers(parts: PartBin, { width, door, lock }: HoldPlan): void {
   covers.forEach(([from, to, low, high], i) =>
     parts.add(
       'hard',
-      softBox([to - from, high - low, 0.06], [(from + to) / 2, (low + high) / 2, WALL - 0.008], 0.012),
+      softBox(
+        [to - from, high - low, 0.06],
+        [(from + to) / 2, (low + high) / 2, WALL - 0.008],
+        0.012,
+      ),
       shade(blend(PALETTE.shellInside, PALETTE.shell, 0.25), i % 3 ? 1.04 : 0.97),
     ),
   );
@@ -345,7 +366,7 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
 }
 
 /** The room behind the small door, in which people leave their suits. */
-function addLock(parts: PartBin, lock: Lock): void {
+function addLock(parts: PartBin, lock: Lock, hasStair = false): void {
   const { floor } = HOLD;
   const [near, far] = [WALL - 0.17, WALL - 1.95];
   // Well within the crate, or its walls would shine past the edge of the plate from afar.
@@ -360,7 +381,7 @@ function addLock(parts: PartBin, lock: Lock): void {
   };
   for (const side of [-1, 1])
     add([0.03, h, near - far], [lock.x + (side * w) / 2, floor + h / 2, z]);
-  add([w, h, 0.03], [lock.x, floor + h / 2, far]);
+  addInnerDoor(parts, lock, far, hasStair);
   add([w, 0.03, near - far], [lock.x, floor + h, z]);
   add([w, 0.04, near - far], [lock.x, floor + 0.04, z], PALETTE.fitting);
   // Suits on their hooks, in the colors of the bands that tell whose they are.
@@ -372,11 +393,59 @@ function addLock(parts: PartBin, lock: Lock): void {
       [PALETTE.wool, PALETTE.ink, PALETTE.accent][i]!,
     );
   });
-  add([0.6, 1.3, 0.05], [lock.x + 0.16, floor + 1.1, far + 0.04], PALETTE.shell);
   lampStrip(parts, {
     at: { position: [lock.x, floor + 2.24, WALL + 0.12], facing: [0, -0.8, 0.6] },
     groups: { glow: 'doorlamp', lining: 'hard' },
   });
+}
+
+/**
+ * The door from the lock into the ship. It stays closed while the outer one opens, so it has a pane,
+ * and behind that one sees where people go: up to the others, or into the room of the kitchen.
+ */
+function addInnerDoor(parts: PartBin, { x }: Lock, z: number, hasStair: boolean): void {
+  const { floor } = HOLD;
+  const add = (
+    size: [number, number, number],
+    [ax, ay, az]: [number, number, number],
+    color: Color,
+    turn: [number, number, number] = [0, 0, 0],
+  ): void => {
+    parts.add('lock', softBox(size, [x + ax, floor + ay, z + az], 0, turn), color);
+  };
+  const wall = PALETTE.shellInside;
+  const [w, h] = [1.6, 2.16];
+  // Beside the suits, so that these do not hide it.
+  const at = 0.2;
+  const [half, top] = [0.42, 1.98];
+  const [left, right] = [at - half - 0.05, at + half + 0.05];
+  add([left + w / 2, h, 0.03], [(left - w / 2) / 2, h / 2, 0], wall);
+  add([w / 2 - right, h, 0.03], [(right + w / 2) / 2, h / 2, 0], wall);
+  add([right - left, h - top, 0.03], [at, (h + top) / 2, 0], wall);
+  for (const side of [-1, 1])
+    add([0.05, top, 0.09], [at + side * (half + 0.03), top / 2, 0.03], PALETTE.shellDark);
+  add([right - left, 0.05, 0.09], [at, top, 0.03], PALETTE.shellDark);
+  // The leaf around its tall pane.
+  const [pane, low, high] = [0.25, 0.62, 1.72];
+  const green = blend(PALETTE.shell, PALETTE.shellInside, 0.15);
+  for (const side of [-1, 1])
+    add([half - pane, top, 0.05], [at + (side * (half + pane)) / 2, top / 2, 0.01], green);
+  add([pane * 2, low, 0.05], [at, low / 2, 0.01], green);
+  add([pane * 2, top - high, 0.05], [at, (top + high) / 2, 0.01], green);
+  add([0.05, 0.26, 0.06], [at - half + 0.1, 1.05, 0.06], PALETTE.accent);
+  // What lies behind it.
+  const deep = hasStair ? 1.15 : 0.45;
+  const warm = blend(PALETTE.lining, PALETTE.accent, 0.12);
+  add([w, h, 0.03], [0, h / 2, -deep], warm);
+  add([w, 0.04, deep], [0, 0.02, -deep / 2], blend(PALETTE.wood, PALETTE.ballast, 0.35));
+  for (const side of [-1, 1]) add([0.03, h, deep], [(side * w) / 2, h / 2, -deep / 2], warm);
+  if (!hasStair) return;
+  for (let i = 0; i < 9; i += 1)
+    add([0.2, 0.045, 0.62], [at + 0.42 - i * 0.13, 0.2 + i * 0.23, -0.62], PALETTE.wood);
+  const slope = Math.atan2(0.23, 0.13);
+  for (const side of [-0.93, -0.31])
+    add([2.3, 0.05, 0.05], [at - 0.12, 1.12, side], PALETTE.woodDark, [0, 0, -slope]);
+  add([2, 0.04, 0.04], [at - 0.02, 1.85, -0.3], PALETTE.accent, [0, 0, -slope]);
 }
 
 /** The leaf of the wide door lies on the ground. Its cleats are bright where wheels have run. */
@@ -419,7 +488,14 @@ function addRamp(parts: PartBin, { door, floor }: HoldPlan, footing: Footing, we
       position.setXYZ(i + 1, ...a);
     }
   plate.computeVertexNormals();
-  parts.add('hard', plate, blend(PALETTE.shellDark, PALETTE.shell, 0.4));
+  // Its paint has gone where chains and wheels have rubbed it, and the bare metal is gray.
+  parts.add('footing', plate, (position) =>
+    blend(
+      blend(PALETTE.shell, PALETTE.shellInside, 0.25),
+      PALETTE.steel,
+      0.45 * smoothstep(0.35, 0.9, 0.5 + 0.5 * Math.sin(position.x * 3.1 + position.z * 1.7)),
+    ),
+  );
   // Boards between the cleats, paler where people walk and wheels run.
   const boards = 21;
   const pitch = (length - 0.3) / boards;
@@ -434,20 +510,50 @@ function addRamp(parts: PartBin, { door, floor }: HoldPlan, footing: Footing, we
       at(x, 0.02, z + pitch * 0.44),
     ];
     const xs = [-1, -0.62, -0.42, -0.2, 0.2, 0.42, 0.62, 1].map((u) => u * w);
-    parts.add('hard', gridSurface(xs.map(row)), (_p, _n, k) => {
+    parts.add('footing', gridSurface(xs.map(row)), (_p, _n, k) => {
       const x = xs[Math.floor(k / 4)]!;
       const track = Math.exp(-(((Math.abs(x) - 0.85) / 0.35) ** 2));
-      const tone = 0.9 + 0.12 * Math.sin(i * 5.3);
+      const tone = 0.92 + 0.1 * Math.sin(i * 5.3);
       return blend(
-        shade(blend(PALETTE.wood, PALETTE.ballast, 0.55), tone * 0.8),
+        shade(blend(PALETTE.ballast, PALETTE.shellInside, 0.5), tone * 0.92),
         PALETTE.linen,
-        (0.18 + 0.25 * wear) * track,
+        (0.2 + 0.25 * wear) * track,
       );
     });
   }
+  // Dust that boots and wheels have carried up lies along both edges, and thick at the foot. Between
+  // them, some is left in the gaps of the boards.
+  for (const side of [-1, 1])
+    addDrift(
+      parts,
+      (along, out) => {
+        const wide = 0.05 + 0.4 * (1 - along) ** 1.6;
+        return at(side * (half - 0.1 - (1 - out) * wide), 0.052, length - 0.3 - 2.9 * along);
+      },
+      { seed: side, steps: 17, fray: 0.5 },
+    );
+  addDrift(
+    parts,
+    (along, out) => {
+      const x = (along - 0.5) * 2 * (half - 0.16);
+      const deep = 0.3 + 0.24 * Math.abs(2 * along - 1) ** 2 + 0.07 * Math.sin(along * 7);
+      const bend = Math.max(0, Math.abs(x) - (half - r)) * 0.5;
+      return at(x, 0.056, length - 0.14 - bend - (1 - out) * deep);
+    },
+    { seed: 4, steps: 27, fray: 0.45 },
+  );
+  for (let i = 1; i < 9; i += 1) {
+    const z = 0.12 + (boards - i) * pitch;
+    const [from, to] = [Math.sin(i * 7.3), Math.sin(i * 3.1 + 2)].sort((one, two) => one - two);
+    addDrift(
+      parts,
+      (along, out) => at((half - 0.3) * lerp(from!, to!, along), 0.047, z + (out - 0.5) * 0.075),
+      { seed: i, steps: 7, fray: 0.4 },
+    );
+  }
   for (const side of [-1, 1]) {
     parts.add(
-      'hard',
+      'footing',
       rod(
         at(side * (half - 0.05), 0.05, 0.1),
         at(side * (half - 0.05), 0.05, length - r),
@@ -460,7 +566,7 @@ function addRamp(parts: PartBin, { door, floor }: HoldPlan, footing: Footing, we
     const eye = at(side * (half + 0.02), 0.06, length * 0.62);
     parts.add('fittings', softBox([0.08, 0.1, 0.12], eye.toArray(), 0), PALETTE.steel);
     const high = v(hinge.x + side * (door.width / 2 + 0.14), floor + 2.9, WALL + 0.1);
-    parts.add('fittings', rod(high, eye, 0.018, 5), PALETTE.steel);
+    parts.add('fittings', rod(high, eye, 0.018), PALETTE.steel);
     parts.add('fittings', softBox([0.12, 0.16, 0.12], high.toArray(), 0.02), PALETTE.fitting);
   }
   const end = hinge.z + length * cos;
@@ -489,8 +595,9 @@ function addStair(parts: PartBin, { x }: Lock, footing: Footing): void {
     at: [number, number, number],
     color: Color,
     radius = 0,
+    group = 'hard',
   ): void => {
-    parts.add('hard', softBox(size, at, radius), color);
+    parts.add(group, softBox(size, at, radius), color);
   };
   const boards = (from: number, to: number, y: number, wide: number, count: number): void => {
     const pitch = (to - from) / count;
@@ -498,7 +605,9 @@ function addStair(parts: PartBin, { x }: Lock, footing: Footing): void {
       box(
         [wide, 0.045, pitch - 0.018],
         [x, y - 0.022, from + (i + 0.5) * pitch],
-        shade(blend(PALETTE.wood, PALETTE.ballast, 0.5), 0.86 + 0.1 * Math.sin(i * 4.1)),
+        shade(blend(PALETTE.wood, PALETTE.shellInside, 0.6), 0.86 + 0.1 * Math.sin(i * 4.1)),
+        0,
+        'footing',
       );
   };
   const top = floor + 0.02;
@@ -555,7 +664,7 @@ function addStair(parts: PartBin, { x }: Lock, footing: Footing): void {
     // The landing stands on two legs of its own.
     const leg = v(post - side * 0.08, 0, z1 - 0.1);
     rail(leg.clone().setY(0.04), leg.clone().setY(top - 0.1), 0.045, PALETTE.shellDark);
-    box([0.3, 0.05, 0.3], [leg.x, 0.02, leg.z], PALETTE.fitting);
+    box([0.3, 0.09, 0.3], [leg.x, 0, leg.z], PALETTE.steel, 0, 'footing');
     soilLip(parts, footing, boxLoop(leg, 0.3, 0.3, 0.04, 0), {
       heightMeters: 0.07,
       reachMeters: 0.16,
@@ -671,32 +780,166 @@ function addBelly(parts: PartBin, { width, depth, bottom }: HoldPlan): void {
     parts.add('hard', softBox([width - 1.6, 0.16, 0.16], [0, bottom - 0.07, z], 0), soot);
 }
 
-/** Nets with rolled mats and spare webbing on the wall toward the mast. */
-function addNets(parts: PartBin, { width }: HoldPlan, random: () => number): void {
-  const x = -width / 2 - 0.02;
-  for (let i = 0; i < 3; i += 1) {
-    const z = 0.2 + i * 0.62;
-    const y = 2.05;
-    const color = [PALETTE.canvas, PALETTE.ballast, PALETTE.canvasSoil][i]!;
+/** Spare cloth on a rack, on the wall toward the mast: rolls that stand on its board, and one lies. */
+function addRack(parts: PartBin, { width }: HoldPlan): void {
+  const wall = -width / 2 - 0.02;
+  const [front, back] = [2.36, 0.1];
+  const y = 1.5;
+  const box = (
+    size: [number, number, number],
+    x: number,
+    up: number,
+    z: number,
+    color: Color,
+    group = 'hard',
+  ): void => {
+    parts.add(group, softBox(size, [wall - x, y + up, z], 0), color);
+  };
+  const iron = blend(PALETTE.shellDark, PALETTE.fitting, 0.3);
+  const middle = (front + back) / 2;
+  box([0.5, 0.05, front - back], 0.27, 0, middle, blend(PALETTE.wood, PALETTE.ballast, 0.4));
+  box([0.05, 0.12, front - back + 0.06], 0.53, 0.03, middle, iron);
+  box([0.05, 0.08, front - back + 0.06], 0.03, 0.95, middle, iron);
+  for (const z of [back + 0.12, middle, front - 0.12]) {
+    box([0.06, 1.3, 0.07], 0.03, 0.42, z, iron);
+    parts.add('hard', rod(v(wall - 0.04, y - 0.42, z), v(wall - 0.5, y - 0.03, z), 0.024), iron);
+  }
+  const sand = blend(PALETTE.canvasSoil, PALETTE.webbing, 0.45);
+  const rolls = [
+    { z: 0.4, high: 1.28, radius: 0.19, color: sand },
+    { z: 0.83, high: 1.05, radius: 0.17, color: blend(PALETTE.ballast, PALETTE.webbing, 0.35) },
+  ];
+  for (const { z, high, radius, color } of rolls) {
     parts.add(
       'canvas',
-      rod(v(x - 0.2, y - 0.65, z), v(x - 0.2, y + 0.55 + random() * 0.2, z), 0.19, 10),
+      rod(v(wall - 0.27, y + 0.04, z), v(wall - 0.27, y + high, z), radius, 12),
       color,
     );
-    for (const up of [-0.35, 0.25])
+    parts.add(
+      SMALL,
+      rod(v(wall - 0.27, y + high, z), v(wall - 0.27, y + high + 0.012, z), radius * 0.45, 9),
+      shade(color, 0.55),
+    );
+  }
+  parts.add(
+    'canvas',
+    rod(v(wall - 0.27, y + 0.2, 1.16), v(wall - 0.27, y + 0.2, 2.24), 0.17, 12),
+    shade(sand, 0.9),
+  );
+  // Each strap runs from a ring in the wall around the roll and back to the next ring.
+  const strap = shade(PALETTE.webbing, 0.8);
+  for (const { z, radius } of rolls) {
+    const out = 0.27 + radius + 0.012;
+    box([0.014, 0.06, radius * 1.5], out, 0.78, z, strap, 'canvas');
+    for (const side of [-1, 1]) {
+      const [from, to] = [
+        v(wall - out, y + 0.78, z + side * radius * 0.74),
+        v(wall - 0.05, y + 0.78, z + side * (radius + 0.03)),
+      ];
+      const long = from.distanceTo(to);
+      const turn = Math.atan2(to.x - from.x, to.z - from.z);
       parts.add(
         'canvas',
-        rod(v(x - 0.2, y + up - 0.03, z), v(x - 0.2, y + up + 0.03, z), 0.2, 10),
-        PALETTE.webbing,
+        softBox([0.014, 0.06, long], from.clone().lerp(to, 0.5).toArray(), 0, [0, turn, 0]),
+        strap,
+      );
+      box([0.04, 0.09, 0.03], 0.05, 0.78, z + side * (radius + 0.03), PALETTE.steel, SMALL);
+    }
+  }
+  for (const z of [1.42, 1.98])
+    parts.add(
+      'canvas',
+      rod(v(wall - 0.27, y + 0.2, z - 0.03), v(wall - 0.27, y + 0.2, z + 0.03), 0.182, 12),
+      strap,
+    );
+}
+
+/** What was put down below the ship and has stayed there: hoses, pallets, and what holds it down. */
+function addBelow(parts: PartBin, { width, depth, bottom }: HoldPlan, footing: Footing): void {
+  const half = width / 2;
+  // From each tank a hose runs to one valve below the floor. They hold the water of the town later.
+  const valve = v(half * 0.16, bottom - 0.42, -0.6);
+  parts.add(
+    'hard',
+    softBox([0.5, 0.5, 0.36], [valve.x, bottom - 0.3, valve.z], 0.04),
+    blend(PALETTE.shell, PALETTE.shellInside, 0.3),
+  );
+  for (const side of width > 8 ? [-1, 1] : [-1])
+    for (const end of [-1, 1]) {
+      const from = v(side * (half + 0.42), 1.5, end * (POD_ASIDE - 0.5));
+      const line = [
+        from,
+        v(side * (half + 0.2), 0.7, end * 2.9),
+        v(side * (half - 0.25), 0.1, end * 2.45),
+        v(side * (half - 1.3), 0.05, end * 1.9 + side * 0.25),
+        v(side * (half - 2.4), 0.05, end * 1.1 - side * 0.12),
+        v(valve.x + side * 0.7, 0.07, valve.z + end * 0.42),
+        v(valve.x + side * 0.34, 0.4, valve.z + end * 0.12),
+        v(valve.x + side * 0.2, valve.y, valve.z + end * 0.08),
+      ];
+      const smooth = new CatmullRomCurve3(line).getPoints(26);
+      parts.add('hard', cord(smooth, 0.042), blend(PALETTE.rubber, PALETTE.fitting, 0.5));
+    }
+  // Boards on which the first crates came down, in a stack that nobody has needed since.
+  const wood = blend(PALETTE.wood, PALETTE.ballast, 0.45);
+  const [px, pz] = [-half + 0.75, depth / 2 - 0.55];
+  for (let i = 0; i < 4; i += 1) {
+    const turn = [0.12, 0.05, 0.16, -0.06][i]!;
+    const y = -0.02 + i * 0.15;
+    parts.add(
+      'footing',
+      softBox([1.15, 0.035, 0.85], [px, y + 0.13, pz], 0, [0, turn, 0]),
+      shade(wood, [0.78, 0.9, 0.84, 0.96][i]!),
+    );
+    for (const off of [-0.5, 0, 0.5])
+      parts.add(
+        'footing',
+        softBox(
+          [0.1, 0.12, 0.83],
+          [px + off * Math.cos(turn), y + 0.055, pz - off * Math.sin(turn)],
+          0,
+          [0, turn, 0],
+        ),
+        shade(wood, 0.62),
       );
   }
+  // Its weight is little here, and the wind is strong, so cables hold the crate to the ground.
+  for (const side of width > 8 ? [-1, 1] : [-1])
+    for (const z of [-1.5, 1.35]) {
+      const high = v(side * (half - 0.05), bottom + 0.5, z);
+      const low = v(side * (half + 1.55), 0.16, z * 1.18);
+      parts.add('fittings', rod(high, low, 0.017), PALETTE.steel);
+      parts.add('hard', softBox([0.14, 0.2, 0.18], high.toArray(), 0.02), PALETTE.shellDark);
+      parts.add(
+        'footing',
+        rod(
+          low.clone().add(v(-side * 0.06, 0.1, 0)),
+          low.clone().add(v(side * 0.22, -0.4, 0)),
+          0.032,
+          8,
+        ),
+        PALETTE.steel,
+      );
+      parts.add(
+        'footing',
+        softBox([0.36, 0.05, 0.36], [low.x + side * 0.05, 0.02, low.z], 0.01, [0, 0.3, 0]),
+        blend(PALETTE.shell, PALETTE.shellInside, 0.35),
+      );
+      soilLip(parts, footing, boxLoop(v(low.x + side * 0.05, 0, low.z), 0.36, 0.36, 0.05, 0.3), {
+        heightMeters: 0.06,
+        reachMeters: 0.2,
+        overlapMeters: 0.04,
+        detail: 0.2,
+        seed: z,
+      });
+    }
 }
 
 /** Beams that carry the ring of the cloak out over the walls of the hold. */
-export function addRingBeams(parts: PartBin, shape: Shape, origin: Vector3): void {
-  const center = shape.middle(0).add(origin);
+export function addRingBeams(parts: PartBin, shape: Shape): void {
+  const center = shape.middle(0);
   const reach = shape.radius(0);
-  const y = origin.y - 0.17;
+  const y = -0.17;
   const around = 40;
   const ring = (r: number, up: number): Vector3[] =>
     Array.from({ length: around }, (_, i) =>

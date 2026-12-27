@@ -61,8 +61,23 @@ export const PITCH_METERS = 2.65;
 export const WALL_METERS = 0.38;
 /** Radius of the well in the middle, with the stairs and the pipes. */
 export const WELL_METERS = 1.05;
+/**
+ * Heights of the bunks along both walls of a cabin, in meters above its floor. Five people share a
+ * room 2.38 m high, so three of them lie above each other on one side. The first crew has it wider.
+ */
+export const BUNKS = {
+  five: [
+    [0.34, 1.02, 1.7],
+    [0.42, 1.42],
+  ],
+  four: [
+    [0.42, 1.42],
+    [0.42, 1.42],
+  ],
+} as const satisfies Record<string, readonly (readonly number[])[]>;
+export type CabinName = keyof typeof BUNKS;
 /** People in one cabin. When a house is ready, a cabin moves out. */
-export const CABIN_PEOPLE = 5;
+export const peopleIn = (cabin: CabinName): number => BUNKS[cabin].flat().length;
 /** Below this, somebody who lives in a room for months begins to suffer. */
 export const AIR_PER_PERSON = 10;
 
@@ -74,6 +89,8 @@ export interface Deck {
   height: number;
   /** Cabins on it. 0 is a room for everybody. */
   cabins: number;
+  /** What stands in each of them. */
+  bunks: CabinName;
 }
 
 export interface Cloak {
@@ -86,7 +103,12 @@ export interface Cloak {
   decks: readonly Deck[];
 }
 
-const deck = (floor: number, cabins: number, height = 2.38): Deck => ({ floor, height, cabins });
+const deck = (floor: number, cabins: number, height = 2.38, bunks: CabinName = 'five'): Deck => ({
+  floor,
+  height,
+  cabins,
+  bunks,
+});
 
 /** The cabins that every ship is made of. Each piece has eight, one for each of its lamps. */
 export const CLOAKS = {
@@ -94,6 +116,13 @@ export const CLOAKS = {
   wide: { from: -5.4, to: 0, lobes: 28, decks: [deck(0.12, 4), deck(0.12 + PITCH_METERS, 4)] },
   /** Three decks, and the drinking water in the point above them, so that it runs by itself. */
   narrow: {
+    from: 0,
+    to: 10.9,
+    lobes: 20,
+    decks: [deck(0.12, 3), deck(0.12 + PITCH_METERS, 3), deck(0.12 + PITCH_METERS * 2, 2)],
+  },
+  /** The same cut, sewn and furnished by others: two of them side by side are no copies. */
+  slim: {
     from: 0,
     to: 10.9,
     lobes: 20,
@@ -117,8 +146,139 @@ export const TENT = {
   from: 2.65,
   to: 10.9,
   lobes: 18,
-  decks: [deck(0.12, 0), deck(0.12 + PITCH_METERS, 3)],
+  decks: [deck(0.12, 0), deck(0.12 + PITCH_METERS, 3, 2.38, 'four')],
 } as const satisfies Cloak;
+
+/** A window of a cabin, in the middle of a cushion. */
+export interface WindowPlan {
+  /** The cushion, counted from the mast. */
+  lobe: number;
+  size: keyof typeof WINDOW_SIZES;
+  /** Share of it that a curtain covers, from 0 to 1. */
+  curtain?: number;
+  /** Its lid hangs above it, raised by this many radians from closed. */
+  lid?: number;
+  /** What years have made of it: a plate where the pane was, or hinges that have lost their lid. */
+  later?: 'plate' | 'lost lid';
+}
+
+export const WINDOW_SIZES = {
+  tall: { width: 0.56, height: 0.88 },
+  small: { width: 0.5, height: 0.52 },
+} as const;
+/** Lowest and highest place for the middle of a window, above its floor. */
+const WINDOW_UP = { tall: [0.92, 1.62], small: [0.86, 1.86] } as const;
+
+const tall = (lobe: number, more: Partial<WindowPlan> = {}): WindowPlan => ({
+  lobe,
+  size: 'tall',
+  ...more,
+});
+const small = (lobe: number, more: Partial<WindowPlan> = {}): WindowPlan => ({
+  lobe,
+  size: 'small',
+  ...more,
+});
+
+/**
+ * The windows of each deck. Cabins sleep some people and wake others, so there are few of them, one
+ * or two for each cabin, and every deck has a gap or two where only bunks are. In even rows they
+ * would make a block of flats of the ship.
+ */
+export const WINDOWS: Record<CloakName | 'tent', readonly (readonly WindowPlan[])[]> = {
+  wide: [
+    [
+      tall(2),
+      small(5, { curtain: 1 }),
+      tall(9, { curtain: 0.35, lid: 0.9 }),
+      tall(12, { later: 'plate' }),
+      small(16),
+      tall(19, { curtain: 1 }),
+      tall(25, { lid: 0.8 }),
+    ],
+    [
+      tall(4, { curtain: 0.45 }),
+      small(10, { curtain: 1 }),
+      tall(13, { lid: 0.78, later: 'lost lid' }),
+      tall(18, { lid: 0.85 }),
+      small(23, { curtain: 0.6 }),
+      tall(26),
+    ],
+  ],
+  narrow: [
+    [
+      tall(3, { lid: 0.8 }),
+      small(8, { curtain: 1 }),
+      tall(11, { curtain: 0.3 }),
+      tall(15, { curtain: 0.45, lid: 0.95 }),
+      small(18),
+    ],
+    [
+      small(2, { curtain: 1 }),
+      tall(6, { lid: 0.72 }),
+      tall(9, { curtain: 0.5 }),
+      small(12),
+      tall(17),
+    ],
+    [tall(2), small(7, { curtain: 0.7 }), tall(13, { curtain: 1, lid: 0.9 })],
+  ],
+  slim: [
+    [small(1, { curtain: 1 }), tall(5, { curtain: 0.3 }), tall(9, { lid: 0.85 }), tall(16)],
+    [
+      tall(3, { curtain: 1 }),
+      small(7),
+      tall(11, { curtain: 0.4, lid: 0.7 }),
+      small(15),
+      tall(18, { curtain: 0.6 }),
+    ],
+    [tall(2, { lid: 0.9 }), tall(8, { curtain: 0.35 }), small(11, { curtain: 1 }), tall(17)],
+  ],
+  tent: [
+    [],
+    [tall(3), tall(8, { curtain: 0.3, lid: 0.8 }), small(11), tall(14, { curtain: 1 }), small(17)],
+  ],
+};
+
+/**
+ * Middle of a window above its floor. The cloth is cut along the straps, which all run up to the
+ * masthead. So windows stand low where the cloak sweeps out and high beside the mast, and from afar
+ * their rows climb with it.
+ */
+export function windowUp(lobes: number, { lobe, size }: WindowPlan): number {
+  const [low, high] = WINDOW_UP[size];
+  const nearMast = 0.5 + 0.5 * Math.cos((2 * Math.PI * (lobe + 0.5)) / lobes);
+  return low + (high - low) * nearMast;
+}
+
+/** Where the walls between the cabins of a deck stand, as cushions counted from the mast. */
+export function cabinWalls(lobes: number, { cabins }: Deck, index: number): number[] {
+  return Array.from({ length: cabins + 1 }, (_, i) =>
+    Math.round((i * lobes) / cabins + (index % 2)),
+  );
+}
+
+/** The cabin that a cushion belongs to, counted on its deck. The last one goes on past the mast. */
+export function cabinAt(lobes: number, deck: Deck, index: number, lobe: number): number {
+  const walls = cabinWalls(lobes, deck, index);
+  const counted = lobe < walls[0]! ? lobe + lobes : lobe;
+  return walls.findLastIndex((wall) => wall <= counted);
+}
+
+/** The windows that let light out, for each cabin in turn. */
+export function windowsByCabin(name: CloakName | 'tent', worn = false): WindowPlan[][] {
+  const { lobes, decks }: Cloak = name === 'tent' ? TENT : CLOAKS[name];
+  return decks.flatMap((deck, index) =>
+    Array.from({ length: deck.cabins }, (_, cabin) =>
+      WINDOWS[name][index]!.filter(
+        ({ lobe, later }) =>
+          cabinAt(lobes, deck, index, lobe) === cabin && !(worn && later === 'plate'),
+      ),
+    ),
+  );
+}
+
+/** Light that comes through a window, against one without a curtain. Cloth lets a third through. */
+export const lightThrough = ({ curtain = 0 }: WindowPlan): number => 1 - (2 / 3) * curtain;
 
 export interface HoldPlan {
   width: number;
@@ -168,6 +328,8 @@ export const LOW_RING_METERS = HOLD.floor - 0.12;
 
 /** One mast with its cloak. */
 export interface TowerPlace {
+  /** How far it is turned to the left around its mast, in radians. */
+  turn: number;
   /** Middle of the mast. */
   x: number;
   z: number;
@@ -194,10 +356,11 @@ function tower(
   ring: number,
   common: CommonName,
   cloaks: readonly CloakName[],
+  turn = 0,
 ): TowerPlace {
   const tall = [COMMONS[common], ...cloaks.map((name) => CLOAKS[name])];
   const top = tall.reduce((sum, cloak) => sum + cloakHeight(cloak), ring + HEAD_METERS);
-  return { x, z, top, ring, common, cloaks };
+  return { x, z, top, ring, common, cloaks, turn };
 }
 
 const TALL = tower([-5.2, -2.41], 6.55, 'large', ['wide', 'narrow']);
@@ -211,7 +374,10 @@ export const SHIPS = {
   12: {
     hold: null,
     towers: [
-      { x: -4.083, z: -1.892, top: 11.85, ring: LOW_RING_METERS, common: 'small', cloaks: [] },
+      {
+        ...{ x: -4.083, z: -1.892, top: 11.85, ring: LOW_RING_METERS, turn: 0 },
+        ...{ common: 'small', cloaks: [] },
+      },
     ],
   },
   36: { hold: { x: -4.6 }, towers: [tower([-0.75, -1], LOW_RING_METERS, 'small', ['narrow'])] },
@@ -220,8 +386,9 @@ export const SHIPS = {
     hold: { x: 0 },
     towers: [
       TALL,
-      tower([9.185, -3.88], LOW_RING_METERS, 'large', ['wide', 'narrow']),
-      tower([23.27, -1.29], LOW_RING_METERS, 'small', ['narrow']),
+      tower([9.185, -3.88], LOW_RING_METERS, 'large', ['wide', 'slim']),
+      // Turned toward the ramp, so that the three stand around a yard.
+      tower([23.27, -1.29], LOW_RING_METERS, 'small', ['narrow'], -0.45),
     ],
   },
 } as const satisfies Record<number, ShipPlan>;
@@ -243,11 +410,13 @@ function airOf({ from, decks }: Cloak): number {
 
 /** People that a ship has beds for. */
 export function bedsOf(size: ShipSize): number {
-  if (size === 12) return 12;
-  const cabins = SHIPS[size].towers.flatMap(({ cloaks }) =>
-    cloaks.flatMap((name) => CLOAKS[name].decks.map((one) => one.cabins)),
-  );
-  return cabins.reduce((sum, count) => sum + count, 0) * CABIN_PEOPLE;
+  const cloaks: readonly Cloak[] =
+    size === 12
+      ? [TENT]
+      : SHIPS[size].towers.flatMap((tower) => tower.cloaks.map((name) => CLOAKS[name]));
+  return cloaks
+    .flatMap(({ decks }) => decks)
+    .reduce((sum, { cabins, bunks }) => sum + cabins * peopleIn(bunks), 0);
 }
 
 /** Air in the rooms that people live in, in cubic meters. The hold is not one of them. */
@@ -310,10 +479,75 @@ export function loadingOf(size: ShipSize): LoadingPlace {
   };
 }
 
+/** Middle of a cloak at a height on its line, in plan, in the space of the whole ship. */
+export function middleOf({ x, z, turn }: TowerPlace, height: number): readonly [number, number] {
+  const reach = radiusAt(height) + MAST_GAP;
+  const angle = BELLY_ANGLE + turn;
+  return [x + Math.sin(angle) * reach, z + Math.cos(angle) * reach];
+}
+
+type Ground = readonly [x: number, z: number];
+
+/** How far a tank beside a cloak on the ground stands from the cloth. */
+const POD_GAP = 0.24;
+/** Along the wall of a hold, tanks stand this far to the front and to the back of its middle. */
+export const POD_ASIDE = 3.75;
+/** Directions of the tanks around a cloak that stands on the ground, without its own turn. */
+export const PODS_AROUND = {
+  12: [1.34, 2.86, -1.32],
+  36: [1.44, 2.5],
+  200: [
+    [1.95, 2.8],
+    [0.98, 2.3],
+  ],
+} as const;
+
+/** Middles of the tanks around a cloak that stands on the ground, in plan. */
+export const podsAround = (
+  place: TowerPlace,
+  height: number,
+  angles: readonly number[],
+): Ground[] => {
+  const [x, z] = middleOf(place, height);
+  const reach = radiusAt(height) + POD_GAP + POD_RADIUS;
+  return angles.map((angle) => [
+    x + Math.sin(angle + place.turn) * reach,
+    z + Math.cos(angle + place.turn) * reach,
+  ]);
+};
+/** Middles of the tanks along the walls of a hold on these sides, in plan. */
+export const podsAlong = (middle: number, width: number, sides: readonly number[]): Ground[] =>
+  sides.flatMap((side) =>
+    [-1, 1].map((end): Ground => [
+      middle + side * (width / 2 + POD_RADIUS + 0.08),
+      end * POD_ASIDE,
+    ]),
+  );
+
+/** Where engines blew at the ground while the ship came down, in its own space. */
+export function enginesOf(size: ShipSize): readonly Ground[] {
+  const { towers } = SHIPS[size];
+  if (size === 12) return podsAround(towers[0], TENT.from, PODS_AROUND[12]);
+  if (size === 36)
+    return [
+      ...podsAlong(SHIPS[36].hold.x, NARROW_HOLD.width, [-1]),
+      ...podsAround(towers[0], COMMONS.small.from, PODS_AROUND[36]),
+    ];
+  if (size === 80) return podsAlong(0, HOLD.width, [-1, 1]);
+  const [, second, last] = SHIPS[200].towers;
+  return [
+    ...enginesOf(80),
+    ...podsAround(second, COMMONS.large.from, PODS_AROUND[200][0]),
+    ...podsAround(last, COMMONS.small.from, PODS_AROUND[200][1]),
+  ];
+}
+
 /** One object that a ship is made of, and where it stands in the space of the whole. */
 export interface ShipPart {
   id: string;
   at: Place;
+  /** How far it is turned to the left in that space, in radians. */
+  turn: number;
 }
 
 /** Steps from a full hold to an empty one, and of the load that stands below the smallest ship. */
@@ -321,33 +555,38 @@ export const CARGO_STEPS = 6;
 export const YARD_STEPS = 4;
 
 /**
- * All objects of a ship. `unloaded` goes from 0 to 1. Every one of them faces the same way, and each
- * keeps its place when the load goes or when the cloth has been patched.
+ * All objects of a ship. `unloaded` goes from 0 to 1. So does `worn`, or it is one of both ends:
+ * people mend a ship from below, so the lowest pieces change first. Every piece keeps its place when
+ * the load goes or when its cloth has been patched.
  */
 export function shipParts(
   size: ShipSize,
-  { unloaded = 0, worn = false }: { unloaded?: number; worn?: boolean } = {},
+  { unloaded = 0, worn = 0 }: { unloaded?: number; worn?: boolean | number } = {},
 ): ShipPart[] {
-  const cloth = (id: string): string => (worn ? `${id}-worn` : id);
   const step = (steps: number): number =>
     Math.round(Math.min(1, Math.max(0, unloaded)) * (steps - 1));
-  const parts: ShipPart[] =
-    size === 200
-      ? [80, 'wings'].map((name) => ({ id: cloth(`home-ship-${name}`), at: [0, 0, 0] }))
-      : [{ id: cloth(`home-ship-${size}`), at: [0, 0, 0] }];
-  for (const { x, z, ring, common, cloaks } of SHIPS[size].towers) {
+  const cloth: ShipPart[] = (size === 200 ? [80, 'wings'] : [size]).map((name) => ({
+    ...{ id: `home-ship-${name}`, at: [0, 0, 0], turn: 0 },
+  }));
+  for (const { x, z, ring, common, cloaks, turn } of SHIPS[size].towers) {
     let foot = ring + cloakHeight(COMMONS[common]);
     for (const name of cloaks) {
-      parts.push({ id: cloth(`home-ship-${name}`), at: [x, foot, z] });
+      cloth.push({ id: `home-ship-${name}`, at: [x, foot, z], turn });
       foot += cloakHeight(CLOAKS[name]);
     }
   }
+  const mended = Math.round(Number(worn) * cloth.length);
+  const byHeight = cloth.toSorted((one, other) => one.at[1] - other.at[1]);
+  const parts = cloth.map((part) =>
+    byHeight.indexOf(part) < mended ? { ...part, id: `${part.id}-worn` } : part,
+  );
   if (size !== 12)
     parts.push({
       id: `home-ship-hold-${step(CARGO_STEPS)}`,
       at: [cargoAside(size), HOLD.floor, 0],
+      turn: 0,
     });
   else if (step(YARD_STEPS) < YARD_STEPS - 1)
-    parts.push({ id: `home-ship-yard-${step(YARD_STEPS)}`, at: [0, 0, 0] });
+    parts.push({ id: `home-ship-yard-${step(YARD_STEPS)}`, at: [0, 0, 0], turn: 0 });
   return parts;
 }

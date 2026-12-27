@@ -10,24 +10,25 @@ import { MovedBin, outward, Shape } from './cloak';
 import { addCommon, type CommonPlan } from './common';
 import { addGate, addHold, addRingBeams, type Entry, GATE, rampBeams } from './hold';
 import { addPod, type PodPlan } from './legs';
-import { addMast, mastSpace, type Rope } from './mast';
+import { addMast, type Rope } from './mast';
 import {
-  BELLY,
   BELLY_ANGLE,
   cloakHeight,
   COMMONS,
   HOLD,
   MAST_ANGLE,
-  MAST_GAP,
+  middleOf,
   NARROW_HOLD,
-  POD_RADIUS,
+  PODS_AROUND,
+  podsAlong,
+  podsAround,
   radiusAt,
   SHIPS,
   TENT,
   type TowerPlace,
 } from './plan';
-import { addUmbrella, type Rib } from './umbrella';
-import type { Beam, Spot } from './shapes';
+import { addBay, addUmbrella, type Rib } from './umbrella';
+import { type Beam, cord, type Spot } from './shapes';
 import type { Veils } from './veils';
 
 const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
@@ -90,16 +91,13 @@ function addTower(
   common: Omit<CommonPlan, 'cloak' | 'wear' | 'random'>,
 ): Tower {
   const { footing, random } = context;
+  const { turn } = place;
   const origin = v(place.x, place.ring, place.z);
   // Curtains and lamps are kept apart from the other parts, so they are moved apart from them too.
-  const built = addCommon(new MovedBin(parts, origin), veils, {
-    ...common,
-    cloak: place.common,
-    wear,
-    random,
-  });
-  veils.move(common.veil, origin);
-  addRingBeams(parts, built.shape, origin);
+  const moved = new MovedBin(parts, origin, turn);
+  const built = addCommon(moved, veils, { ...common, cloak: place.common, wear, random });
+  veils.move(common.veil, origin, turn);
+  addRingBeams(moved, built.shape);
   addMastFoot(parts, footing, place);
   return {
     origin,
@@ -107,22 +105,34 @@ function addTower(
     room: {
       mesh: common.room,
       shines: common.veil,
-      lamps: built.lamps.map((lamp) => lamp.add(origin)),
-      panes: built.ports.map((port) => {
-        const pane = paneOf(port);
-        return { ...pane, center: pane.center.add(origin) };
-      }),
-      spots: built.spots.map((spot) => ({ ...spot, at: spot.at.add(origin) })),
+      ...inShip(place, { ...built, panes: built.ports.map(paneOf) }),
     },
+  };
+}
+
+type Contents = Pick<Room, 'lamps' | 'panes' | 'spots'>;
+
+/** Lamps, windows, and places of a tower, from its own space to that of the ship. */
+function inShip({ x, z, ring, turn }: TowerPlace, { lamps, panes, spots }: Contents): Contents {
+  const up = v(0, 1, 0);
+  const moved = (at: Vector3): Vector3 => at.applyAxisAngle(up, turn).add(v(x, ring, z));
+  return {
+    lamps: lamps.map(moved),
+    panes: panes.map((pane) => ({
+      ...pane,
+      center: moved(pane.center),
+      heading: pane.heading + turn,
+    })),
+    spots: spots.map((spot) => ({ ...spot, at: moved(spot.at), heading: spot.heading + turn })),
   };
 }
 
 function addMastFoot(
   parts: PartBin,
   footing: BuildContext['footing'],
-  { x, z }: { x: number; z: number },
+  { x, z, turn }: TowerPlace,
 ): void {
-  soilLip(parts, footing, boxLoop(v(x, 0, z), 0.9, 1, 0.1, BELLY_ANGLE), {
+  soilLip(parts, footing, boxLoop(v(x, 0, z), 0.9, 1, 0.1, BELLY_ANGLE + turn), {
     heightMeters: 0.13,
     reachMeters: 0.35,
     overlapMeters: 0.08,
@@ -132,10 +142,9 @@ function addMastFoot(
 }
 
 /** Middle and radius of a cloak at a height above the ground. */
-function girth({ x, z }: { x: number; z: number }, height: number, y: number) {
-  const radius = radiusAt(height);
-  const reach = radius + MAST_GAP;
-  return { middle: v(x + BELLY.x * reach, y, z + BELLY.z * reach), radius: radius + 0.24 };
+function girth(place: TowerPlace, height: number, y: number) {
+  const [x, z] = middleOf(place, height);
+  return { middle: v(x, y, z), radius: radiusAt(height) + 0.24 };
 }
 
 /**
@@ -143,7 +152,7 @@ function girth({ x, z }: { x: number; z: number }, height: number, y: number) {
  * a window is. `height` is that of the place on the cloak.
  */
 function bracesOn(
-  place: { x: number; z: number },
+  place: TowerPlace,
   height: number,
   y: number,
   taken: readonly [angle: number, half: number][],
@@ -155,64 +164,60 @@ function bracesOn(
       : middle.clone().addScaledVector(outward(angle), radius - 0.1);
 }
 
-/** A tank beside a round cloak that stands on the ground. */
-function podBeside(
-  middle: Vector3,
-  radius: number,
-  angle: number,
+/** Tanks beside a round cloak that stands on the ground. Their feet are so far out from the cloth. */
+function podsBeside(
+  place: TowerPlace,
+  height: number,
+  angles: readonly number[],
   out: number,
   top = 3.95,
-): PodPlan {
-  const at = (reach: number, turn = 0): [number, number] => [
-    middle.x + Math.sin(angle + turn) * reach,
-    middle.z + Math.cos(angle + turn) * reach,
-  ];
-  const [x, z] = at(radius + 0.24 + POD_RADIUS);
-  const brace = (turn: number): Vector3 => {
-    const [bx, bz] = at(radius - 0.1, turn);
-    return v(bx, middle.y - 0.3, bz);
-  };
-  const wide = 1.9 / radius;
-  return {
-    x,
-    z,
-    bottom: 1.42,
-    top,
-    foot: at(radius + out),
-    wall: at(radius),
-    braces: [brace(-wide), brace(wide)],
-  };
+): PodPlan[] {
+  const [mx, mz] = middleOf(place, height);
+  const radius = radiusAt(height);
+  return podsAround(place, height, angles).map(([x, z], i) => {
+    const at = (reach: number, aside = 0): [number, number] => {
+      const angle = angles[i]! + place.turn + aside;
+      return [mx + Math.sin(angle) * reach, mz + Math.cos(angle) * reach];
+    };
+    const brace = (aside: number): Vector3 => {
+      const [bx, bz] = at(radius - 0.1, aside);
+      return v(bx, place.ring - 0.3, bz);
+    };
+    const wide = 1.9 / radius;
+    return {
+      ...{ x, z, bottom: 1.42, top },
+      foot: at(radius + out),
+      wall: at(radius),
+      braces: [brace(-wide), brace(wide)],
+    };
+  });
 }
 
 /** Tanks beside the straight walls of a hold. */
-const podsBeside = (
+const podsAtHold = (
   sides: readonly (1 | -1)[],
   middle: number,
   width: number,
   foot: readonly [x: number, z: number],
   mast?: { x: number; z: number },
 ): PodPlan[] =>
-  sides.flatMap((sx) =>
-    ([-1, 1] as const).map((sz) => {
-      const wall = middle + (sx * width) / 2;
-      const z = sz * 3.75;
-      return {
-        x: wall + sx * (POD_RADIUS + 0.08),
-        z,
-        bottom: 1.75,
-        top: 6.05,
-        foot: [middle + sx * foot[0], sz * foot[1]] as const,
-        wall: [wall, z] as const,
-        braces: [
-          v(wall + sx * 0.05, HOLD.bottom + 0.35, sz * (HOLD.depth / 2 - 0.35)),
-          // One of them ends at the mast, which stands where the frame would hold it.
-          mast && Math.sign(mast.x) === sx && Math.sign(mast.z) === sz
-            ? v(mast.x + sx * 0.3, HOLD.bottom + 0.2, mast.z + sz * 0.36)
-            : v(wall + sx * 0.05, HOLD.bottom + 0.35, sz * 1.9),
-        ],
-      };
-    }),
-  );
+  podsAlong(middle, width, sides).map(([x, z]) => {
+    const sx = Math.sign(x - middle);
+    const sz = Math.sign(z);
+    const wall = middle + (sx * width) / 2;
+    return {
+      ...{ x, z, bottom: 1.75, top: 6.05 },
+      foot: [middle + sx * foot[0], sz * foot[1]] as const,
+      wall: [wall, z] as const,
+      braces: [
+        v(wall + sx * 0.05, HOLD.bottom + 0.35, sz * (HOLD.depth / 2 - 0.35)),
+        // One of them ends at the mast, which stands where the frame would hold it.
+        mast && Math.sign(mast.x) === sx && Math.sign(mast.z) === sz
+          ? v(mast.x + sx * 0.3, HOLD.bottom + 0.2, mast.z + sz * 0.36)
+          : v(wall + sx * 0.05, HOLD.bottom + 0.35, sz * 1.9),
+      ],
+    };
+  });
 
 const lockRoom = ({ inside }: Entry): Room => ({
   mesh: 'lock',
@@ -231,16 +236,18 @@ function addTall(crew: Crew): Piece {
     room: 'common',
     veil: 'pendants',
     ports: [
-      { lobe: 11, angle: 0.16, y: 1.66, width: 3.3, height: 1.36, stand: 0.42, lid: 1.05 },
+      { lobe: 11, angle: 0.16, y: 1.64, width: 4, height: 1.56, stand: 0.26, lid: 1.05 },
       { lobe: 5, y: 1.5, width: 0.92, height: 0.92 },
       { lobe: 16, y: 1.5, width: 0.92, height: 0.92, lid: 0.9 },
       { lobe: 18, y: 1.5, width: 0.92, height: 0.92 },
       { lobe: 24, y: 1.62, width: 0.6, height: 0.6 },
     ],
     tables: [0.16, 0.74, -0.42, 1.62, 2.2, -1.1],
+    print: { lobe: 6, y: 1.3, text: '80' },
+    mends: [{ lobe: 15, row: 0, cloth: 'linen' }],
   });
   const entry = addHold(parts, HOLD, footing, wear, random)!;
-  for (const pod of podsBeside([-1, 1], 0, HOLD.width, [8.5, 7.1], place))
+  for (const pod of podsAtHold([-1, 1], 0, HOLD.width, [8.5, 7.1], place))
     addPod(parts, footing, pod, wear);
   const base = {
     middle: shape
@@ -271,8 +278,7 @@ function addTall(crew: Crew): Piece {
     cut: wear > 0.5 ? [1] : [],
   });
   const ropes = addMast(parts, {
-    at: mastSpace(place.x, place.z),
-    top: place.top,
+    place,
     brackets: { heights: [1.7, 3.8, 5.8], reach: 0.4 },
     // None of them hangs in front of the large window.
     stays: [raised[3]!, raised[4]!],
@@ -319,12 +325,14 @@ function addBeside(crew: Crew): Piece {
     room: 'common',
     veil: 'pendants',
     ports: [
-      { lobe: 10, angle: 0.74, y: 1.5, width: 2.3, height: 1.24, stand: 0.2 },
+      { lobe: 10, angle: 0.8, y: 1.56, width: 2.7, height: 1.42, stand: 0.2 },
       { lobe: 6, angle: -0.46, y: 1.5, width: 0.7, height: 0.9 },
       { lobe: 14, angle: 1.86, y: 1.5, width: 0.92, height: 0.92, lid: 0.9 },
     ],
-    tables: [0.74, 1.55, 2.4, 3.2],
+    tables: [0.8, 1.6, 2.4, 3.2],
     solids: [gate.solid],
+    print: { lobe: 11, y: 1.35, text: '36' },
+    mends: [{ lobe: 12, row: 0, cloth: 'linen' }],
   });
   addHold(new MovedBin(parts, v(hold.x, 0, 0)), NARROW_HOLD, footing, wear, random);
   // A short passage, so that nobody needs a suit to fetch something from the hold.
@@ -333,9 +341,8 @@ function addBeside(crew: Crew): Piece {
   parts.add('hard', softBox([reach, 2.35, 1.3], [wall + reach / 2, 2.6, 2.3], 0.12), PALETTE.shell);
   parts.add('hard', softBox([0.14, 2.5, 1.46], [wall + 0.12, 2.6, 2.3], 0.06), PALETTE.shellDark);
   for (const pod of [
-    ...podsBeside([-1], hold.x, NARROW_HOLD.width, [6.8, 6.6]),
-    podBeside(foot.middle, 4.89, 1.36, 4.1),
-    podBeside(foot.middle, 4.89, 2.5, 4.1),
+    ...podsAtHold([-1], hold.x, NARROW_HOLD.width, [6.8, 6.6]),
+    ...podsBeside(place, COMMONS.small.from, PODS_AROUND[36], 4.1),
   ])
     addPod(parts, footing, pod, wear);
   const base = { ...girth(place, 0, place.ring + 3.0), wear, random };
@@ -344,7 +351,7 @@ function addBeside(crew: Crew): Piece {
     ribs: fan(-0.5, 1.06, 4, () => [7.3, place.ring + 3.55]),
     brace: bracesOn(place, -0.72, place.ring + 2.38, [
       [0.1, 0.42],
-      [0.74, 0.34],
+      [0.8, 0.38],
     ]),
   });
   addUmbrella(parts, {
@@ -353,8 +360,7 @@ function addBeside(crew: Crew): Piece {
     cut: wear > 0.5 ? [1] : [],
   });
   const ropes = addMast(parts, {
-    at: mastSpace(place.x, place.z),
-    top: place.top,
+    place,
     stays: [raised[2]!, raised[4]!],
     sideStays: [raised[0]!],
   });
@@ -378,40 +384,36 @@ function addParasol(crew: Crew): Piece {
     new MovedBin(parts, origin),
     veils,
     {
-      cloak: TENT,
+      name: 'tent',
       isPoint: true,
-      windows: [
-        [],
-        [
-          [2, 0],
-          [5, 0.1, 's'],
-          [7, 0],
-          [9, 0],
-          [11, 0.1, 's'],
-          [14, 0],
-          [16, 0],
-        ],
+      mends: [
+        { lobe: 7, row: 0, cloth: 'green' },
+        { lobe: 9, row: 1, cloth: 'linen' },
+        { lobe: 5, row: 2, cloth: 'scorched' },
+        { lobe: 8, row: 3, cloth: 'green' },
       ],
       common: {
         room: 'common',
         veil: 'pendants',
+        // Beside the door, as in the next larger ship, so that it has a face in the evening.
         ports: [
-          { lobe: 4, angle: -0.68, y: 1.5, width: 1.9, height: 1.16, stand: 0.15 },
-          { lobe: 8, angle: 0.72, y: 1.5, width: 0.7, height: 0.9 },
+          { lobe: 8, angle: 0.72, y: 1.52, width: 2.1, height: 1.3, stand: 0.16 },
+          { lobe: 4, angle: -0.68, y: 1.5, width: 0.7, height: 0.9 },
           { lobe: 12, angle: 2.1, y: 1.5, width: 0.9, height: 0.9 },
         ],
-        tables: [-0.68, 0.95, 2.1],
+        tables: [0.72, -0.68, 2.1],
         solids: [gate.solid],
+        print: { lobe: 10, y: 1.3, text: '12' },
       },
     },
     { wear, random },
   );
   const cabins = berths.rooms.map(({ veil }) => veil);
   for (const veil of ['pendants', ...cabins]) veils.move(veil, origin);
-  addRingBeams(parts, berths.shape, origin);
+  addRingBeams(new MovedBin(parts, origin), berths.shape);
   addMastFoot(parts, footing, place);
-  for (const angle of [1.24, 2.86, -1.32])
-    addPod(parts, footing, podBeside(foot.middle, 3.95, angle, 4.3, 3.45), wear);
+  for (const pod of podsBeside(place, TENT.from, PODS_AROUND[12], 4.3, 3.45))
+    addPod(parts, footing, pod, wear);
   const height = 5.5;
   const base = { ...girth(place, height, place.ring + height - TENT.from), wear, random };
   const from = MAST_ANGLE + 0.4;
@@ -420,42 +422,60 @@ function addParasol(crew: Crew): Piece {
     ribs: fan(from, from + Math.PI * 2 - 0.8, 12, () => [7.5, 3.75]),
     brace: bracesOn(place, height - 0.62, place.ring + height - 0.62 - TENT.from, [
       [0.08, 0.5],
-      [-0.68, 0.36],
-      [0.72, 0.2],
+      [0.72, 0.42],
+      [-0.68, 0.2],
       [2.1, 0.24],
     ]),
     cut: wear > 0.5 ? [9] : [],
   });
+  const lit = addUmbrellaLamps(parts, base.middle, base.radius);
   const ropes = addMast(parts, {
-    at: mastSpace(place.x, place.z),
-    top: place.top,
+    place,
     jibShare: 0.8,
     stays: [raised[4]!, raised[6]!, raised[8]!],
     sideStays: [raised[2]!],
   });
-  const roomOf = (
-    mesh: string,
-    shines: string,
-    { lamps, panes, spots }: Pick<Room, 'lamps' | 'panes' | 'spots'>,
-  ): Room => ({
-    mesh,
-    shines,
-    lamps: lamps.map((lamp) => lamp.add(origin)),
-    panes: panes.map((pane) => ({ ...pane, center: pane.center.add(origin) })),
-    spots: spots.map((spot) => ({ ...spot, at: spot.at.add(origin) })),
-  });
   return {
     rooms: [
-      roomOf('common', 'pendants', berths.common),
+      { mesh: 'common', shines: 'pendants', ...inShip(place, berths.common) },
       lockRoom(gate.entry),
-      ...berths.rooms.map(({ mesh, veil, lamp, panes, spots }) =>
-        roomOf(mesh, veil, { lamps: [lamp], panes, spots }),
-      ),
+      ...berths.rooms.map(({ mesh, veil, lamp, panes, spots }) => ({
+        ...{ mesh, shines: veil },
+        ...inShip(place, { lamps: [lamp], panes, spots }),
+      })),
     ],
-    beams: gate.entry.beams,
+    beams: lampsFirst([...gate.entry.beams, ...lit]),
     entry: gate.entry,
     ropes,
   };
+}
+
+/**
+ * Lamps below the umbrella that go on with the one over the door. The scorched cloth takes their
+ * light, and its ring is how one knows this ship by night.
+ */
+function addUmbrellaLamps(parts: PartBin, middle: Vector3, radius: number): Beam[] {
+  const count = 7;
+  return Array.from({ length: count }, (_, i): Beam => {
+    const angle = MAST_ANGLE + ((i + 1) / (count + 1)) * Math.PI * 2;
+    const out = outward(angle);
+    const at = middle
+      .clone()
+      .addScaledVector(out, radius + 0.1)
+      .setY(middle.y - 0.52);
+    const [x, y, z] = at.toArray();
+    parts.add('hard', softBox([0.5, 0.09, 0.16], [x, y, z], 0.012, [0, angle, 0]), PALETTE.fitting);
+    parts.add(
+      'doorlamp',
+      softBox([0.42, 0.03, 0.1], [x, y + 0.06, z], 0, [0, angle, 0]),
+      PALETTE.linen,
+    );
+    return {
+      position: at.clone().addScaledVector(out, 0.4),
+      target: middle.clone().addScaledVector(out, 6).setY(middle.y),
+      ...{ halfAngle: 1.1, intensity: 7, isLamp: false },
+    };
+  });
 }
 
 /** What a ship for 200 has more than one for 80: two lower cloaks beside it, each with its room. */
@@ -463,40 +483,56 @@ function addWings(crew: Crew): Piece {
   const { parts, context, wear } = crew;
   const { footing, random } = context;
   const [, second, third] = SHIPS[200].towers;
-  const middle = girth(second, COMMONS.large.from, second.ring).middle;
-  const last = girth(third, COMMONS.small.from, third.ring).middle;
+  const { middle } = girth(second, COMMONS.large.from, second.ring);
   const gate = addWayIn(crew, v(second.x, second.ring, second.z), middle.x + 0.2, middle.z + 7.1);
   const rooms = [
     addTower(crew, second, {
       room: 'common',
       veil: 'pendants',
       ports: [
-        { lobe: 13, angle: 0.62, y: 1.52, width: 2.9, height: 1.3, stand: 0.25 },
+        { lobe: 13, angle: 0.62, y: 1.6, width: 3.4, height: 1.48, stand: 0.24 },
         { lobe: 7, angle: -0.5, y: 1.5, width: 0.92, height: 0.92 },
         { lobe: 21, y: 1.5, width: 0.92, height: 0.92 },
       ],
       tables: [0.62, 1.4, 2.2, -0.75, 3],
       solids: [gate.solid],
+      print: { lobe: 16, y: 1.3, text: '200' },
+      mends: [
+        { lobe: 8, row: 0, cloth: 'green' },
+        { lobe: 15, row: 0, cloth: 'linen' },
+      ],
     }).room,
     addTower(crew, third, {
       room: 'common-last',
       veil: 'pendants-last',
       ports: [
-        { lobe: 9, angle: 0.3, y: 1.5, width: 2.3, height: 1.24, stand: 0.2, lid: 1 },
+        { lobe: 9, angle: 0.3, y: 1.54, width: 2.6, height: 1.38, stand: 0.2, lid: 1 },
         { lobe: 5, angle: -0.6, y: 1.5, width: 0.7, height: 0.9 },
         { lobe: 13, angle: 1.62, y: 1.5, width: 0.92, height: 0.92 },
       ],
       tables: [0.3, 1.1, 1.9, 2.7],
+      mends: [{ lobe: 11, row: 0, cloth: 'scorched' }],
     }).room,
   ];
   // Passages: high from the room of the tall cloak to the second, and on the ground to the last.
-  addPassage(parts, [6.2, 10], [6.95, 9.15], 0);
-  addPassage(parts, [middle.x + 5.75, last.x - 4.5], [second.ring + 0.05, second.ring + 2.45], 0.7);
+  addPassage(parts, v(6.2, 6.95, 0), v(10, 6.95, 0), 2.2);
+  const [second0, last0] = [
+    middleOf(second, COMMONS.large.from),
+    middleOf(third, COMMONS.small.from),
+  ];
+  const toLast = v(last0[0] - second0[0], 0, last0[1] - second0[1]);
+  const apart = toLast.length();
+  toLast.normalize();
+  const from = v(second0[0], second.ring + 0.05, second0[1]);
+  addPassage(
+    parts,
+    from.clone().addScaledVector(toLast, radiusAt(COMMONS.large.from) - 0.45),
+    from.clone().addScaledVector(toLast, apart - radiusAt(COMMONS.small.from) + 0.45),
+    2.4,
+  );
   for (const pod of [
-    podBeside(middle, 6.3, 0.96, 4.2),
-    podBeside(middle, 6.3, 2.8, 4.2),
-    podBeside(last, 4.89, 0.98, 4.1),
-    podBeside(last, 4.89, 2.3, 4.1),
+    ...podsBeside(second, COMMONS.large.from, PODS_AROUND[200][0], 4.2),
+    ...podsBeside(third, COMMONS.small.from, PODS_AROUND[200][1], 4.1),
   ])
     addPod(parts, footing, pod, wear);
   const over = (place: TowerPlace, cloak: keyof typeof COMMONS) => ({
@@ -506,24 +542,38 @@ function addWings(crew: Crew): Piece {
   });
   const front = addUmbrella(parts, {
     ...over(second, 'large'),
-    ribs: fan(-0.52, 1.02, 4, () => [8.5, second.ring + 3.75]),
+    ribs: fan(-0.52, 0.84, 4, () => [8.5, second.ring + 3.75]),
     brace: bracesOn(second, COMMONS.large.to - 0.72, second.ring + 2.33, [
       [0.03, 0.34],
-      [0.62, 0.34],
+      [0.62, 0.4],
     ]),
   });
-  addUmbrella(parts, {
+  const beyond = addUmbrella(parts, {
     ...over(third, 'small'),
-    ribs: fan(-0.2, 0.78, 3, () => [7, third.ring + 3.5]),
-    brace: bracesOn(third, COMMONS.small.to - 0.72, third.ring + 2.28, [[0.3, 0.36]]),
+    ribs: fan(-0.2 + third.turn, 0.78 + third.turn, 3, () => [7, third.ring + 3.5]),
+    brace: bracesOn(third, COMMONS.small.to - 0.72, third.ring + 2.28, [[0.3 + third.turn, 0.42]]),
   });
+  const ribOf = (
+    { middle, radius }: { middle: Vector3; radius: number },
+    angle: number,
+    tip: Vector3,
+  ): readonly [Vector3, Vector3] => [
+    middle.clone().addScaledVector(outward(angle), radius).lerp(tip, 0.4),
+    tip.clone(),
+  ];
+  addBay(
+    parts,
+    ribOf(over(second, 'large'), 0.84, front[4]!),
+    ribOf(over(third, 'small'), -0.2 + third.turn, beyond[0]!),
+    { outer: v(0, 1, 0), wear, tint: 0.7, number: 7 },
+  );
+  addLampString(parts, [front[2]!, front[3]!, front[4]!, beyond[0]!, beyond[1]!, beyond[2]!]);
   const ropes = addMast(parts, {
-    at: mastSpace(second.x, second.z),
-    top: second.top,
+    place: second,
     stays: [front[2]!, front[4]!],
     sideStays: [front[0]!],
   });
-  addMast(parts, { at: mastSpace(third.x, third.z), top: third.top, stays: [], sideStays: [] });
+  addMast(parts, { place: third, stays: [], sideStays: [] });
   return {
     rooms: [...rooms, lockRoom(gate.entry)],
     beams: gate.entry.beams,
@@ -532,30 +582,48 @@ function addWings(crew: Crew): Piece {
   };
 }
 
-/** A tube along x of hoops and cloth. */
-function addPassage(
-  parts: PartBin,
-  [x0, x1]: readonly [number, number],
-  [y0, y1]: readonly [number, number],
-  z: number,
-): void {
-  const long = x1 - x0;
-  const size = (x: number, more: number): [number, number, number] => [
-    x,
-    y1 - y0 + more,
-    1.6 + more,
-  ];
-  const y = (y0 + y1) / 2;
-  parts.add(
-    'canvas',
-    softBox(size(long, 0), [(x0 + x1) / 2, y, z], 0.4, [0, 0, 0], 2),
-    PALETTE.canvas,
+/** A string of lamps from tip to tip, for a yard that so many people cross in the evening. */
+function addLampString(parts: PartBin, tips: readonly Vector3[]): void {
+  const steps = 6;
+  const line = tips.slice(1).flatMap((to, i) =>
+    Array.from({ length: steps }, (_, k) => {
+      const share = (k + (i > 0 ? 1 : 0)) / (i > 0 ? steps : steps - 1);
+      return tips[i]!.clone()
+        .lerp(to, share)
+        .add(v(0, -0.14 - 0.4 * Math.sin(Math.PI * share), 0));
+    }),
   );
+  parts.add('canvas', cord(line, 0.012), PALETTE.fitting);
+  line.forEach((at, i) => {
+    if (i % 2 === 0) return;
+    parts.add('hard', softBox([0.06, 0.07, 0.06], [at.x, at.y - 0.05, at.z], 0), PALETTE.fitting);
+    parts.add(
+      'doorlamp',
+      softBox([0.1, 0.12, 0.1], [at.x, at.y - 0.14, at.z], 0.03),
+      PALETTE.linen,
+    );
+  });
+}
+
+/** A tube of hoops and cloth between two places on its floor. */
+function addPassage(parts: PartBin, from: Vector3, to: Vector3, height: number): void {
+  const way = to.clone().sub(from);
+  const long = way.length();
+  const angle = Math.atan2(way.x, way.z);
+  const at = (share: number): [number, number, number] =>
+    from
+      .clone()
+      .lerp(to, share)
+      .setY(from.y + height / 2)
+      .toArray();
+  const box = (length: number, more: number, share: number, radius: number, segments = 1) =>
+    softBox([1.6 + more, height + more, length], at(share), radius, [0, angle, 0], segments);
+  parts.add('canvas', box(long, 0, 0.5, 0.4, 2), PALETTE.canvas);
   const hoops = Math.max(2, Math.round(long / 0.62));
   for (let i = 0; i <= hoops; i += 1)
     parts.add(
       'hard',
-      softBox(size(0.11, 0.16), [x0 + 0.1 + ((long - 0.2) * i) / hoops, y, z], 0.05),
+      box(0.11, 0.16, (0.1 + ((long - 0.2) * i) / hoops) / long, 0.05),
       PALETTE.shellDark,
     );
 }

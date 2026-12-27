@@ -1,9 +1,10 @@
 import { type Color, Vector3 } from 'three';
 import { type Solid, TrimmingBin } from '../../kit/hall/trim';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, type PartBin, softBox } from '../../kit/shapes';
+import { gridSurface, lerp, type PartBin, roundedRectangle, softBox } from '../../kit/shapes';
 import { outward, type Shape } from './cloak';
-import { WALL_METERS, WELL_METERS } from './plan';
+import { BUNKS, type CabinName, WALL_METERS, WELL_METERS } from './plan';
+import { cornerOf, type Port } from './port';
 import type { Veils } from './veils';
 
 /** A room of the ship: a slice of a deck between two places around it. */
@@ -85,23 +86,147 @@ const BLANKETS = [
 
 /** Where that cloth hangs between the well and the wall: far enough in not to shine through it. */
 const LINED = 0.94;
+/** How much wider a window is where the room begins, so that one looks in from the side too. */
+const FLARE = { side: 0.22, top: 0.08, bottom: 0.02 } as const;
 
-/** The cloth that lines the outer wall of a room for everybody, but for what stands in it. */
+/** The cloth that lines the outer wall of a room for everybody, as a surface around the room. */
+function liningOf(slice: Slice) {
+  const { shape, floor } = slice;
+  const well = shape.middle(floor + 1);
+  /** At one height it is a circle. */
+  const circleAt = (y: number): { middle: Vector3; radius: number } => ({
+    middle: well
+      .clone()
+      .lerp(shape.middle(floor + y), LINED)
+      .setY(floor + y),
+    radius: lerp(WELL_METERS, shape.radius(floor + y) - WALL_METERS, LINED),
+  });
+  return {
+    /** By the angle around the cloak, in radians, and the height above the floor. */
+    at: (angle: number, y: number): Vector3 => {
+      const { middle, radius } = circleAt(y);
+      return middle.addScaledVector(outward(angle), radius);
+    },
+    /** Angle at which a line from `from` along `into` first meets it. */
+    hit: (from: Vector3, into: Vector3): number => {
+      const { middle, radius } = circleAt(from.y - floor);
+      const away = from.clone().sub(middle).setY(0);
+      const half = away.dot(into);
+      const root = Math.sqrt(Math.max(0, half * half - away.lengthSq() + radius * radius));
+      const met = away.addScaledVector(into, -half - root);
+      return Math.atan2(met.x, met.z);
+    },
+  };
+}
+
+/** Turns a surface so that its front looks at the middle of the room, where the light is. */
+function facingIn(rows: Vector3[][], middle: Vector3): ReturnType<typeof gridSurface> {
+  const [a, b, c] = [rows[0]![0]!, rows[0]![1]!, rows[1]![0]!];
+  const normal = b.clone().sub(a).cross(c.clone().sub(a));
+  return gridSurface(rows, { flip: normal.dot(middle.clone().sub(a).setY(0)) < 0 });
+}
+
+const nearest = (angle: number, to: number): number =>
+  angle + Math.PI * 2 * Math.round((to - angle) / (Math.PI * 2));
+
+/**
+ * The cloth that lines the outer wall of a room for everybody, but for what stands in it. It runs
+ * out to the pane of each window, so nothing of it hangs before one.
+ */
 export function addLining(
   parts: PartBin,
   slice: Slice,
-  solids: readonly Solid[],
-  color: Color,
+  { ports, solids, color }: { ports: readonly Port[]; solids: readonly Solid[]; color: Color },
 ): void {
-  const at = placeIn(slice);
-  const rows = [1, 0.5, 0].map((v) =>
-    Array.from({ length: 29 }, (_, i) => at(i / 28, LINED, v * slice.height)),
-  );
-  new TrimmingBin(parts, solids).add(slice.room, gridSurface(rows), color);
+  const { shape, floor, height, room } = slice;
+  const lining = liningOf(slice);
+  const middle = shape.middle(floor + 1);
+  const cut = new TrimmingBin(parts, solids);
+  const spans: [from: number, to: number][] = [];
+  for (const { width, height: high, angle, space } of ports) {
+    const into = outward(angle).negate();
+    const steps = high > 1 ? 5 : 3;
+    const outline = (flare: number): { x: number; y: number }[] =>
+      roundedRectangle(
+        width + 2 * FLARE.side * flare,
+        high + (FLARE.top + FLARE.bottom) * flare,
+        cornerOf(width, high) + 0.06 * flare,
+        steps,
+        3,
+      ).map(({ x, y }) => ({ x, y: y + ((FLARE.top - FLARE.bottom) / 2) * flare }));
+    const rim = outline(0).map(({ x, y }) => space(x, y, -0.205));
+    // Where the reveal meets the cloth of the room, by angle and height.
+    const loop = outline(1).map(({ x, y }) => {
+      const from = space(x, y, -0.205);
+      return { a: nearest(lining.hit(from, into), angle), y: from.y - floor };
+    });
+    const inner = loop.map(({ a, y }) => lining.at(a, y));
+    const reveal = [rim, rim.map((point, i) => point.clone().lerp(inner[i]!, 0.5)), inner];
+    const sheet = gridSurface(reveal, { closed: true });
+    parts.add(room, sheet, shade(PALETTE.shellInside, 1.04));
+    const [a0, a1] = [Math.min(...loop.map(({ a }) => a)), Math.max(...loop.map(({ a }) => a))];
+    const [y0, y1] = [Math.min(...loop.map(({ y }) => y)), Math.max(...loop.map(({ y }) => y))];
+    const margin = 0.35 / shape.radius(floor + 1);
+    const [from, to] = [a0 - margin, a1 + margin];
+    spans.push([from, to]);
+    // The cloth between the window and the edges of its panel, whose corners it has to reach.
+    const [aMid, yMid] = [(a0 + a1) / 2, (y0 + y1) / 2];
+    const edge = loop.map(({ a, y }) => {
+      const [da, dy] = [a - aMid, y - yMid];
+      const sideways =
+        Math.abs(da) > 1e-6 ? (da > 0 ? to - aMid : aMid - from) / Math.abs(da) : 1e9;
+      const up = Math.abs(dy) > 1e-6 ? (dy > 0 ? height - yMid : yMid) / Math.abs(dy) : 1e9;
+      const reach = Math.min(sideways, up);
+      return { a: aMid + da * reach, y: yMid + dy * reach };
+    });
+    for (const [a, y] of [
+      [from, 0],
+      [from, height],
+      [to, 0],
+      [to, height],
+    ] as const) {
+      const off = (p: { a: number; y: number }): number =>
+        ((p.a - a) * shape.radius(floor + 1)) ** 2 + (p.y - y) ** 2;
+      const corner = edge.reduce((best, p) => (off(p) < off(best) ? p : best));
+      Object.assign(corner, { a, y });
+    }
+    const between = [0, 0.5, 1].map((share) =>
+      [...loop.keys(), 0].map((i) =>
+        lining.at(lerp(loop[i]!.a, edge[i]!.a, share), lerp(loop[i]!.y, edge[i]!.y, share)),
+      ),
+    );
+    cut.add(room, facingIn(between, middle), color);
+  }
+  spans.sort(([one], [other]) => one - other);
+  if (spans.length === 0) spans.push([0, 0]);
+  spans.forEach(([, from], i) => {
+    const next = spans[(i + 1) % spans.length]![0] + (i + 1 === spans.length ? Math.PI * 2 : 0);
+    const columns = Math.max(1, Math.round(((next - from) * shape.radius(floor + 1)) / 0.45));
+    const rows = [1, 0.75, 0.5, 0.25, 0].map((v) =>
+      Array.from({ length: columns + 1 }, (_, k) =>
+        lining.at(lerp(from, next, k / columns), v * height),
+      ),
+    );
+    cut.add(room, facingIn(rows, middle), color);
+  });
 }
 
-/** What five people keep in a room for some months: bunks, a table, and what they hung up. */
-export function addCabin(parts: PartBin, veils: Veils, slice: Slice, random: () => number): void {
+/** Where the lining stands behind a window, from its pane, along the way into the room. */
+export function depthOf(slice: Slice, { space, height, angle }: Port): number {
+  const from = space(0, -height / 2, -0.205);
+  const lining = liningOf(slice);
+  const met = lining.at(lining.hit(from, outward(angle).negate()), from.y - slice.floor);
+  return met.distanceTo(from);
+}
+
+/** What people keep in a room for some months: bunks, a table, and what they hung up. */
+export function addCabin(
+  parts: PartBin,
+  veils: Veils,
+  slice: Slice,
+  cabin: CabinName,
+  random: () => number,
+): void {
   const { room, height, shape, floor } = slice;
   addSliceWalls(parts, slice, {
     wall: blend(
@@ -128,7 +253,8 @@ export function addCabin(parts: PartBin, veils: Veils, slice: Slice, random: () 
     const length = Math.min(2, reach - 0.5);
     const middle = reach - 0.3 - length / 2;
     const turn: [number, number, number] = [0, angle, 0];
-    for (const y of [0.42, 1.42]) {
+    const tiers = BUNKS[cabin][side];
+    for (const y of tiers) {
       parts.add(room, softBox([0.8, 0.1, length], bunk(middle, 0.46, y), 0, turn), PALETTE.wood);
       parts.add(
         room,
@@ -144,9 +270,17 @@ export function addCabin(parts: PartBin, veils: Veils, slice: Slice, random: () 
     for (const end of [-1, 1])
       parts.add(
         room,
-        softBox([0.06, 1.95, 0.06], bunk(middle + (end * length) / 2, 0.84, 0.98), 0, turn),
+        softBox([0.06, 2.05, 0.06], bunk(middle + (end * length) / 2, 0.84, 1.03), 0, turn),
         PALETTE.wood,
       );
+    // Rungs up to the third one, at the end near the window, where one sees them.
+    if (tiers.length > 2)
+      for (const y of [0.68, 1.36])
+        parts.add(
+          room,
+          softBox([0.05, 0.05, 0.36], bunk(middle + length / 2 - 0.2, 0.86, y), 0, turn),
+          PALETTE.woodDark,
+        );
   }
   // One looks through the window at the wall of the stairs, so that is where things hang.
   const middle = shape.angle((slice.from + slice.to) / 2);

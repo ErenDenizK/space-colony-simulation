@@ -1,9 +1,9 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, type PartBin, rope, softBox } from '../../kit/shapes';
+import { gridSurface, type PartBin, softBox } from '../../kit/shapes';
 import type { Pane } from './berths';
 import { CARGO_STEPS, HOLD, YARD_STEPS } from './plan';
-import { type Spot, upright, rod } from './shapes';
+import { cord, rod, type Spot, upright } from './shapes';
 import type { Veils } from './veils';
 
 const FLOOR = HOLD.floor;
@@ -167,6 +167,7 @@ function addRoom(parts: PartBin, veils: Veils): Vector3 {
   for (const y of [0.7, 1.7, 2.7])
     for (const x of [left + 0.12, right - 0.12])
       stow.box([0.05, 0.08, front - back], [x, y, (front + back) / 2], PALETTE.steel);
+  addWayUp(stow);
   // Rails in the floor, bright from use, on which everything rolls toward the door.
   for (const x of [-2.5, -1.25, 0])
     stow.box([0.1, 0.012, front - back], [x, 0.008, (front + back) / 2], PALETTE.steel);
@@ -182,13 +183,45 @@ function addRoom(parts: PartBin, veils: Veils): Vector3 {
   return v(-1.3, top - 0.45, (front + back) / 2 + 0.6);
 }
 
+/**
+ * How one gets out of the hold and up without a suit: a ladder at the back wall to a hatch in the
+ * roof, and beside it the door to the lock. The load hides the door until nearly all of it is gone.
+ */
+function addWayUp(stow: Stow): void {
+  const { back, top } = ROOM;
+  const [x, z, high] = [-1.42, back + 0.16, top - FLOOR];
+  const iron = PALETTE.steel;
+  for (const side of [-1, 1]) {
+    stow.box([0.05, high, 0.05], [x + side * 0.23, high / 2, z], PALETTE.accent);
+    for (const y of [1, 2.6, 4.2])
+      stow.box([0.05, 0.05, 0.14], [x + side * 0.23, y, z - 0.08], PALETTE.shellDark);
+  }
+  for (let y = 0.3; y < high - 0.1; y += 0.32)
+    stow.rod([x - 0.23, y, z], [x + 0.23, y, z], 0.018, iron);
+  // The hatch stands a hand below the roof, with a wheel in its middle.
+  stow.box([1.06, 0.1, 1.06], [x, high - 0.05, z + 0.42], PALETTE.shellDark, 0.04);
+  stow.box([0.86, 0.06, 0.86], [x, high - 0.12, z + 0.42], PALETTE.shell, 0.02);
+  stow.rod([x, high - 0.22, z + 0.42], [x, high - 0.12, z + 0.42], 0.15, PALETTE.accent, 10);
+  const [door, wide, tall] = [-0.1, 0.96, 2.02];
+  stow.box(
+    [wide + 0.2, tall + 0.12, 0.06],
+    [door, (tall + 0.12) / 2, back + 0.03],
+    PALETTE.shellDark,
+    0.02,
+  );
+  stow.box([wide, tall, 0.06], [door, tall / 2 + 0.02, back + 0.07], PALETTE.shell, 0.02);
+  stow.box([0.3, 0.44, 0.02], [door, 1.52, back + 0.11], PALETTE.shellDark);
+  stow.box([0.24, 0.38, 0.02], [door, 1.52, back + 0.116], PALETTE.linen);
+  stow.box([0.26, 0.05, 0.05], [door + 0.3, 1.02, back + 0.13], PALETTE.accent);
+}
+
 /** Crates between the legs of the ship for 12. Those beside the door leave first. */
 export function addYard(parts: PartBin, step: number, random: () => number): void {
   const stow = new Stow(parts, 'hard', 0);
   const colors = [PALETTE.shell, PALETTE.shellInside, PALETTE.ballast, shade(PALETTE.shell, 0.8)];
   const at = (angle: number, reach: number): [number, number, number] => [
     Math.sin(angle) * reach,
-    0.1,
+    0.09,
     Math.cos(angle) * reach,
   ];
   const piles = [3.45, 3.8, 1.93, 2.28, 4.12, 4.46];
@@ -197,11 +230,11 @@ export function addYard(parts: PartBin, step: number, random: () => number): voi
     .forEach((angle, i) => {
       const [x, y, z] = at(angle, 5.7);
       const turn = angle + (random() - 0.5) * 0.12;
-      // Boards keep the crates off the cold ground.
+      // Boards keep the crates off the cold ground, and have sunk into it.
       for (const side of [-0.45, 0.45])
         stow.box(
-          [1.5, 0.1, 0.14],
-          [x + Math.sin(angle) * side, 0.05, z + Math.cos(angle) * side],
+          [1.62, 0.26, 0.16],
+          [x + Math.sin(angle) * side, -0.04, z + Math.cos(angle) * side],
           PALETTE.woodDark,
           0,
           turn,
@@ -266,20 +299,8 @@ export function addCargo(
   for (let i = 0; i < Math.min(step + 1, 5); i += 1) {
     const z = front - 0.5 - i * 1.15;
     const long = 0.7 + random() * 0.6;
-    parts.add(
-      'hold',
-      rope(
-        [
-          v(right - 0.15, FLOOR + 2.7, z),
-          v(right - 0.19, FLOOR + 2.7 - long, z + 0.04),
-          v(right - 0.17, FLOOR + 2.62 - long, z + 0.12),
-          v(right - 0.15, FLOOR + 2.7, z + 0.2),
-        ],
-        0.022,
-        4,
-      ),
-      PALETTE.webbing,
-    );
+    stow.box([0.02, long, 0.06], [right - 0.17, 2.7 - long / 2, z], PALETTE.webbing);
+    stow.box([0.05, 0.08, 0.08], [right - 0.17, 2.66 - long, z], PALETTE.steel);
   }
   if (step >= 4) {
     stow.box([0.75, 0.07, 2.2], [left + 0.62, 0.92, front - 1.7], PALETTE.wood);
@@ -311,7 +332,7 @@ export function addCargo(
         front - 0.9 - 1.8 * u,
       );
     });
-    parts.add('hold', rope(line, 0.01, 3), PALETTE.fitting);
+    parts.add('hold', cord(line, 0.01), PALETTE.fitting);
     line
       .slice(1, -1)
       .forEach((at) =>

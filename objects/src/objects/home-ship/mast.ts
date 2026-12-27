@@ -1,20 +1,22 @@
 import { Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, rope, softBox, turned } from '../../kit/shapes';
-import { ARM, BELLY, BELLY_ANGLE, JIB } from './plan';
+import { type PartBin, softBox, turned } from '../../kit/shapes';
+import { SMALL } from './cloak';
+import { ARM, BELLY_ANGLE, JIB, type TowerPlace } from './plan';
 import { rod } from './shapes';
 
 /** From the space of a mast (x across, y up, z toward the cloak) to that of the ship. */
 export type MastSpace = (x: number, y: number, z: number) => Vector3;
 
 export const mastSpace =
-  (x0: number, z0: number): MastSpace =>
-  (x, y, z) =>
-    new Vector3(x0 + x * BELLY.z + z * BELLY.x, y, z0 - x * BELLY.x + z * BELLY.z);
+  ({ x: x0, z: z0, turn }: Pick<TowerPlace, 'x' | 'z' | 'turn'>): MastSpace =>
+  (x, y, z) => {
+    const [sin, cos] = [Math.sin(BELLY_ANGLE + turn), Math.cos(BELLY_ANGLE + turn)];
+    return new Vector3(x0 + x * cos + z * sin, y, z0 - x * sin + z * cos);
+  };
 
 export interface MastOptions {
-  at: MastSpace;
-  top: number;
+  place: TowerPlace;
   /** Where ropes from the end of the jib go, and those from the arm at the side of the head. */
   stays: readonly Vector3[];
   sideStays: readonly Vector3[];
@@ -36,9 +38,12 @@ export interface Rope {
  */
 export function addMast(
   parts: PartBin,
-  { at, top, stays, sideStays, jibShare = 1, brackets }: MastOptions,
+  { place, stays, sideStays, jibShare = 1, brackets }: MastOptions,
 ): Rope[] {
-  const turn: [number, number, number] = [0, BELLY_ANGLE, 0];
+  const at = mastSpace(place);
+  const { top } = place;
+  const heading = BELLY_ANGLE + place.turn;
+  const turn: [number, number, number] = [0, heading, 0];
   const box = (
     size: [number, number, number],
     x: number,
@@ -57,7 +62,7 @@ export function addMast(
   }
   parts.add('hard', box([0.44, height, 0.05], 0, middle, 0.13), shade(worn, 0.8));
   for (let y = foot + 0.35; y < top - 0.4; y += 0.4)
-    parts.add('fittings', rod(at(-0.22, y, -0.17), at(0.22, y, -0.17), 0.019, 5), PALETTE.steel);
+    parts.add(SMALL, rod(at(-0.22, y, -0.17), at(0.22, y, -0.17), 0.019), PALETTE.steel);
   for (let y = foot + 5.6; y < top - 2; y += 6)
     parts.add('hard', box([0.78, 0.34, 0.62], 0, y, -0.03, 0.03), PALETTE.shellDark);
   parts.add('hard', box([1, 0.1, 0.9], 0, foot + 0.05, 0, 0.03), PALETTE.shellDark);
@@ -87,11 +92,7 @@ export function addMast(
   );
   const arm = at(ARM.across, top + ARM.up, ARM.out);
   parts.add('hard', rod(at(0, top + ARM.up, 0), arm, 0.055, 7), PALETTE.shellDark);
-  parts.add(
-    'fittings',
-    rod(at(0, top - 1.2, 0), arm.clone().lerp(root, 0.3), 0.02, 5),
-    PALETTE.steel,
-  );
+  parts.add('fittings', rod(at(0, top - 1.2, 0), arm.clone().lerp(root, 0.3), 0.02), PALETTE.steel);
   parts.add(
     'fittings',
     turned(
@@ -106,15 +107,15 @@ export function addMast(
       14,
     )
       .rotateX(Math.PI / 2)
-      .rotateY(BELLY_ANGLE + Math.PI / 2)
+      .rotateY(heading + Math.PI / 2)
       .translate(jib.x, jib.y - 0.12, jib.z),
     PALETTE.steel,
   );
   const hook = jib.clone().setY(jib.y - 1.7);
-  parts.add('canvas', rope([jib.clone().setY(jib.y - 0.2), hook], 0.014, 4), PALETTE.rope);
+  parts.add('canvas', rod(jib.clone().setY(jib.y - 0.2), hook, 0.014), PALETTE.rope);
   parts.add('hard', softBox([0.16, 0.3, 0.12], hook.toArray(), 0.03, turn), PALETTE.accent);
   // Whip and dish: the only things that still talk to the ship that brought them.
-  parts.add('fittings', rod(at(-0.3, top, 0), at(-0.3, top + 2.1, 0), 0.016, 5), PALETTE.steel);
+  parts.add('fittings', rod(at(-0.3, top, 0), at(-0.3, top + 2.1, 0), 0.016), PALETTE.steel);
   parts.add(
     'hard',
     turned(
@@ -129,7 +130,7 @@ export function addMast(
       18,
     )
       .rotateX(0.9)
-      .rotateY(BELLY_ANGLE + 2.4)
+      .rotateY(heading + 2.4)
       .translate(...at(0.3, top + 0.55, -0.1).toArray()),
     PALETTE.shellInside,
   );
@@ -137,16 +138,16 @@ export function addMast(
   // The jib carries the canopy, and a rope back to the head carries the jib.
   const king = at(0, top + 1.5, -0.05);
   parts.add('hard', rod(at(0, top, -0.05), king, 0.05, 7), PALETTE.shellDark);
-  parts.add('canvas', rod(king, jib, 0.02, 5), PALETTE.webbing);
+  parts.add('canvas', rod(king, jib, 0.02), PALETTE.webbing);
   const ropes = [
     ...stays.map((to): Rope => ({ from: jib, to })),
     ...sideStays.map((to): Rope => ({ from: arm, to })),
   ];
   for (const { from, to } of ropes) {
-    parts.add('canvas', rod(from, to, 0.028, 5), PALETTE.webbing);
+    parts.add('canvas', rod(from, to, 0.028, 7), PALETTE.webbing);
     const along = from.clone().sub(to).normalize();
     const screw = (meters: number): Vector3 => to.clone().addScaledVector(along, meters);
-    parts.add('fittings', rod(screw(0.25), screw(0.75), 0.045, 7), PALETTE.fitting);
+    parts.add(SMALL, rod(screw(0.25), screw(0.75), 0.045, 7), PALETTE.fitting);
   }
   return ropes;
 }

@@ -1,7 +1,15 @@
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { type PartBin, smoothstep, softBox, turned } from '../../kit/shapes';
+import {
+  button,
+  gridSurface,
+  lerp,
+  type PartBin,
+  smoothstep,
+  softBox,
+  turned,
+} from '../../kit/shapes';
 import { circleLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { POD_RADIUS } from './plan';
 import { upright, rod } from './shapes';
@@ -132,59 +140,119 @@ function addLeg(parts: PartBin, footing: Footing, plan: PodPlan, wear: number): 
     softBox([0.46, 0.5, 0.46], hip.toArray(), 0.05, [0, turn, 0]),
     PALETTE.shellDark,
   );
+  // A shoe of bare metal around the ankle.
+  parts.add(
+    'footing',
+    rod(ankle.clone().setY(0.2), ankle.clone().setY(0.42), 0.15, 12),
+    PALETTE.steel,
+  );
   // Braces to the frame of the ship keep the foot from sliding out.
   const low = ankle.clone().lerp(hip, 0.16);
   for (const end of plan.braces) {
     parts.add('hard', rod(end, low, 0.075, 8), PALETTE.shellDark);
     parts.add('hard', softBox([0.22, 0.26, 0.22], end.toArray(), 0.02), PALETTE.fitting);
   }
-  const lift = { soil: -0.03, ice: 0.05, deck: 0.015 }[footing];
+  // The blow has pressed the plate a hand deep into the soil.
+  const lift = { soil: -0.07, ice: 0.04, deck: 0.015 }[footing];
+  const paint = blend(PALETTE.shell, PALETTE.shellInside, 0.42 + 0.2 * wear);
+  const bare = blend(PALETTE.steel, PALETTE.fitting, 0.25);
+  const at = (a: number, r: number, y: number): Vector3 =>
+    v(foot.x + Math.sin(a) * r, lift + y, foot.z + Math.cos(a) * r);
   parts.add(
-    'hard',
+    'footing',
     upright(
       [
-        [0.02, lift],
-        [0.86, lift],
-        [0.9, lift + 0.05],
-        [0.84, lift + 0.12],
-        [0.4, lift + 0.18],
-        [0.24, lift + 0.32],
-        [0.02, lift + 0.36],
-      ],
+        [0.02, 0],
+        [0.86, 0],
+        [0.9, 0.05],
+        [0.9, 0.1],
+        [0.87, 0.125],
+        [0.84, 0.125],
+        [0.42, 0.18],
+        [0.25, 0.31],
+        [0.02, 0.36],
+      ].map(([r, y]) => [r!, y! + lift] as [number, number]),
       [foot.x, 0, foot.z],
-      24,
+      28,
     ),
-    (position) =>
-      blend(
-        PALETTE.shellDark,
-        PALETTE.canvasSoil,
-        (0.3 + 0.3 * wear) * (1 - smoothstep(0, 0.3, position.y)),
-      ),
+    // The rim has lost its paint to stones, and the ankle to grease.
+    (position) => {
+      const r = Math.hypot(position.x - foot.x, position.z - foot.z);
+      return blend(
+        paint,
+        bare,
+        Math.max(smoothstep(0.82, 0.89, r), 0.6 * smoothstep(0.34, 0.2, r)),
+      );
+    },
   );
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    const at = (r: number, y: number): Vector3 =>
-      v(foot.x + Math.sin(a) * r, lift + y, foot.z + Math.cos(a) * r);
-    parts.add('hard', rod(at(0.8, 0.13), at(0.2, 0.3), 0.028, 5), PALETTE.fitting);
+  const spokes = 6;
+  for (let i = 0; i < spokes; i += 1) {
+    const a = (i / spokes) * Math.PI * 2 + 0.3;
+    const [out, up] = [at(a, 0.83, 0.155), at(a, 0.22, 0.33)];
+    const long = out.distanceTo(up);
+    const tilt = Math.atan2(up.y - out.y, 0.61);
+    parts.add(
+      'footing',
+      softBox([0.05, 0.075, long], out.clone().lerp(up, 0.5).toArray(), 0.004, [tilt, a, 0]),
+      blend(bare, PALETTE.shellInside, 0.3),
+    );
+    // Wind lays dust into the hollows between the ribs, thickest along the rim.
+    addDrift(
+      parts,
+      (across, share) => {
+        const turn = a + (Math.PI / spokes) * (1 + (across - 0.5) * lerp(0.9, 1.72, share));
+        const r = lerp(0.5 + 0.1 * Math.sin(i * 2.4), 0.845, share);
+        const high = 0.022 * Math.sin(Math.PI * across) * share;
+        return at(turn, r, 0.18 - ((r - 0.42) / 0.42) * 0.055 + 0.006 + high);
+      },
+      { seed: i },
+    );
   }
   // In weak gravity and strong wind the weight alone is not enough, so each foot is screwed down.
-  for (const turn of [-0.7, 0.7]) {
+  for (const turn of [-0.62, 0.62]) {
     const a = Math.atan2(away.x, away.z) + turn;
-    const at = v(foot.x + Math.sin(a) * 0.66, 0, foot.z + Math.cos(a) * 0.66);
+    const screw = at(a, 0.62, 0);
     parts.add(
-      'fittings',
-      rod(at.clone().setY(lift + 0.05), at.clone().setY(lift + 0.36), 0.035, 7),
-      PALETTE.steel,
+      'footing',
+      rod(screw.clone().setY(lift + 0.1), screw.clone().setY(lift + 0.4), 0.03, 8),
+      bare,
     );
-    parts.add('hard', softBox([0.13, 0.06, 0.13], [at.x, lift + 0.3, at.z], 0), PALETTE.accent);
+    parts.add(
+      'footing',
+      button(screw.clone().setY(lift + 0.15), v(0, 1, 0), 0.085, 0.05, 6),
+      blend(PALETTE.steel, PALETTE.accent, 0.12),
+    );
   }
   const loop = circleLoop(foot, 0.9);
   soilLip(parts, footing, loop, {
-    heightMeters: 0.13,
+    heightMeters: 0.1,
     reachMeters: 0.5,
-    overlapMeters: 0.12,
+    overlapMeters: 0.05,
     detail: 0.3,
     seed: foot.x + foot.z * 2,
   });
   contactShade(parts, loop, { reachMeters: 0.5, strength: 0.7, detail: 0.4, steps: 3 });
+}
+
+/**
+ * A thin sheet of blown dust. Both shares go from 0 to 1, along the edge that holds it and out to it.
+ * Its other edge is frayed, by a number that differs from sheet to sheet.
+ */
+export function addDrift(
+  parts: PartBin,
+  at: (along: number, out: number) => Vector3,
+  { seed, steps = 5, fray = 0.12 }: { seed: number; steps?: number; fray?: number },
+): void {
+  const alongs = Array.from({ length: steps }, (_, i) => i / (steps - 1));
+  const frayed = (i: number): number =>
+    fray * (0.6 * Math.sin(i * 2.1 + seed * 3.7) + 0.4 * Math.sin(i * 4.9 + seed * 1.3));
+  const rows = [0, 0.45, 1].map((out) =>
+    alongs.map((along, i) => at(along, out + (1 - out) * frayed(i))),
+  );
+  const up = rows[0]![1]!.clone().sub(rows[0]![0]!).cross(rows[1]![0]!.clone().sub(rows[0]![0]!));
+  parts.add(
+    'drift',
+    gridSurface(rows, { flip: up.y < 0 }),
+    new Color(1, 1, 1).multiplyScalar(0.9 + 0.05 * Math.sin(seed)),
+  );
 }
