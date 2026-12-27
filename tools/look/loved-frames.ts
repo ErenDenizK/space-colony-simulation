@@ -123,7 +123,7 @@ export const LOVED: readonly LovedFrame[] = [
   WALK,
   // Small craters near the town are filled farther out, so the town is laid out anew. This is the
   // house of the same kind that now stands before the light, with a lamp behind its window.
-  home('mars', 924, 79, { id: 409, like: 'strata-born' }, { sine: 0.5 }),
+  home('mars', 924, 79, { id: 637, like: 'strata-born' }, { sine: 0.5 }),
   // The house that he saw stood before the star. The town is laid out anew since, and no house does
   // so now, so this eye stands at the corner from which the star is behind the roof again.
   home('trappist-1e', 1, 79, { id: 33, from: [-7.5, 1.75, 13.5] }, { sine: 0.5 }),
