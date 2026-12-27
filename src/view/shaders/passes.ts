@@ -1176,6 +1176,22 @@ vec3 pictured(vec2 spot) {
   }
   return (light + min(texture(uScene, spot).rgb, vec3(4.0 / uExposure)) * kept) / sum;
 }
+/**
+ * The picture at a place, or past its edge. Nobody knows what stands there, but it is much like what
+ * stands near the edge. So the picture is turned back there, and gets softer the farther it is.
+ */
+vec3 picturedPast(vec2 at) {
+  vec2 over = max(abs(at - 0.5) - 0.496, 0.0);
+  if (over.x + over.y <= 0.0) return pictured(at);
+  vec2 spot = 0.5 + sign(at - 0.5) * (min(abs(at - 0.5), vec2(0.496)) - min(0.4 * over, vec2(0.2)));
+  float wide = 0.3 * min(over.x + over.y, 0.5);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    float turn = float(i) * 1.047 + 0.4;
+    sum += pictured(spot + vec2(cos(turn), 0.45 * sin(turn)) * wide * (i % 2 == 0 ? 1.0 : 0.5));
+  }
+  return sum / 6.0;
+}
 /** What a mirror at a place shows in one direction: whatever the picture holds along that way, or the sky. */
 vec3 imageAlong(vec3 p, vec3 way) {
   float t = 0.15;
@@ -1213,7 +1229,7 @@ vec3 imageAlong(vec3 p, vec3 way) {
     if (depth >= 1.0 || axisDistance(depth) > 1200.0) break;
     at.y += 0.007;
   }
-  return pictured(at.xy);
+  return picturedPast(at.xy);
 }
 /**
  * The bed of a sea that has left, see BED_MARK: pools show an image, and sand that is full of water

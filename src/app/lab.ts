@@ -66,6 +66,8 @@ export interface LabShot {
   seconds?: number;
   /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
   blown?: number;
+  /** The dial of the photographer: how many times the light is doubled, or halved below zero. */
+  stops?: number;
   /** Seconds that people walk on before the picture, from where the day has put them. */
   wait?: number;
   /** A free eye: position and target in meters around the settlement. */
@@ -341,6 +343,7 @@ export const lab = {
     view.setEye(shot.sight ?? null, shot.opened === undefined);
     view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
+    view.stage.stops = shot.stops ?? 0;
     // Clouds are read this far upwind of where they are drawn.
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };

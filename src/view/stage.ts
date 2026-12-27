@@ -627,6 +627,8 @@ export class Stage {
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
   private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** How many times whoever takes a picture doubles its light. Below zero, it is halved. */
+  stops = 0;
   private company: Company | null = null;
   private world: WorldData | null = null;
   private storms: StormAir = [];
@@ -2115,7 +2117,9 @@ export class Stage {
       Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
     const exposure =
-      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
+      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) *
+      Math.exp(-2.6 * veil) *
+      2 ** this.stops;
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.

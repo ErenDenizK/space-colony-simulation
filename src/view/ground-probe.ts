@@ -43,6 +43,7 @@ function lookAt(world: WorldData, terrain: Terrain): GroundProbe {
       steep: lean > 5 || aboveSea < 0.75 || hollow,
       wet,
       aboveSea,
+      bared: world.bed !== null,
       flooded: aboveSea < dry,
       blocks: () => (blocks ??= terrain.blocksAt(directionFromSite(frame, x, 0, z))),
     };
