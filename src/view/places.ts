@@ -25,8 +25,6 @@ export interface Place {
   readonly heading: number;
   /** Seconds that they spend here. */
   readonly staySeconds: number;
-  /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
-  readonly isExact?: true;
   /** Rows of the rafts that ever lie below this place. While none is there, nobody goes. */
   readonly rafts?: readonly number[];
 }

@@ -1,0 +1,174 @@
+/**
+ * Water that lies on the ground, whoever has brought it: a shower, or the sea that has left. Later a
+ * melting patch of ice or the wash of a wave can tell it the same way.
+ *
+ * Whoever brings water says how high it stands against the ground, in meters. From there on all of it
+ * goes one way: `wetAt` says what is under water and what is only damp, `moistened` how dark that is,
+ * `wetLight` what it sends to the eye, and `COMPOSE_FRAGMENT` adds what it mirrors.
+ */
+
+/** How water sends light on. For the ground, the sea, and what joins the picture. */
+export const GLINT = /* glsl */ `
+/**
+ * Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton, Neyret, and
+ * Holzschuch 2010). The number least is what it mirrors where one looks straight down.
+ */
+float mirrorOf(float least, float cosine, float spread) {
+  // Two directions that are nearly the same can have a cosine a little above 1.
+  float grazing = pow(clamp(1.0 - cosine, 0.0, 1.0), 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
+  return least + (1.0 - least) * grazing;
+}
+/** Image of a small light in water whose slopes differ by variance. */
+float glintOf(float least, vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) {
+  vec3 middle = normalize(eye + toLight);
+  float c = clamp(dot(middle, n), 1e-3, 1.0);
+  float c2 = c * c;
+  float lean = (1.0 - c2) / c2;
+  float crowd = exp(-min(lean / (2.0 * variance), 60.0)) / (2.0 * 3.14159265 * variance * c2 * c2);
+  float fresnel = least + (1.0 - least) * pow(clamp(1.0 - dot(eye, middle), 0.0, 1.0), 5.0);
+  // Waves hide behind each other where the way is low.
+  float low = max(dot(n, toLight), 0.0);
+  float hidden = sqrt(variance) * 0.8;
+  float seen = ahead / (ahead + hidden) * low / (low + hidden);
+  return fresnel * crowd * seen / (4.0 * max(ahead, 0.015));
+}
+/** What water mirrors of light that comes from straight above: 0.02, and a little less for methane. */
+const float WATER_LEAST = 0.02;
+`;
+
+/** How wet a place is, and how that looks. Needs `AIR`, `LIGHT`, and `GLINT`. */
+export const WET = /* glsl */ `
+/** Water at one place of the ground. */
+struct Wet {
+  float under; // share of the pixel that lies under standing water
+  float depth; // of that water, in meters
+  float gloss; // share of the rest where water fills the gaps between the grains up to their top
+  float moist; // how much water the grains hold, from 0 to 1
+};
+Wet wetness = Wet(0.0, 0.0, 0.0, 0.0);
+float ruled = 0.0; // share of this place whose water \`wetness\` tells. The rest has only its own damp.
+
+// What a shower has brought here. Whoever draws the ground sets these before \`skinOf\`.
+float told = 0.0; // water of a shower at this place, in mm
+vec2 stirred = vec2(0.0); // slopes that drops leave on standing water
+float hollow = 0.0; // meters by which the ground a few steps around is higher than here
+float lifted = 0.0; // meters that have been heaped up here, below 0 where feet and wheels have dug
+float closed = 0.0; // 1 below the cloud of a shower
+
+/** What the tide has left here. */
+struct Tide {
+  float share; // of this place that it has bared
+  float level; // of the water that has stayed, above the ground without its ripples, in meters
+  float mud;
+  float climbs; // height above the water at which the sand begins to look dry, in meters
+  float hidden; // height of the ripples that this pixel cannot show, in meters
+};
+Tide tide = Tide(0.0, 0.0, 0.0, 1.0, 0.0);
+
+/**
+ * How wet the ground is where water stands \`deep\` meters above it, or below it. That height differs by
+ * \`soft\` within the pixel, and by \`hidden\` between grains and ripples that nobody sees. Fine ground
+ * holds water longest, and even ground lets it shine. \`soaked\` is how far rain has wetted it from above.
+ */
+Wet wetAt(float deep, float soft, float hidden, float climbs, float fine, float even, float soaked) {
+  Wet wet;
+  wet.under = smoothstep(-soft, soft, deep);
+  wet.depth = max(deep, 0.0) + 0.3 * soft;
+  float above = max(-deep, 0.0);
+  // Ground full of water shines. A few millimeters higher the water has sunk between the grains, and
+  // a hand's width higher only the lowest places between them still hold some.
+  wet.gloss = (0.62 * exp(-above / (0.006 + hidden)) + 0.38 * exp(-above / (0.03 + 0.12 * fine))) * mix(0.8, 0.95, fine) * even;
+  // While it rains, water has no time to sink in, and lies on the grains as a skin.
+  wet.gloss = max(wet.gloss, 0.5 * soaked * closed * even);
+  // Higher up it holds less and less (van Genuchten 1980, with numbers for fine sand).
+  float held = pow(1.0 + pow(above / climbs, 2.7), -0.63);
+  // Mud is so fine that it stays full of water until more comes.
+  held = mix(held, 1.0, 0.9 * smoothstep(0.05, 0.5, fine));
+  wet.moist = max(held, soaked);
+  return wet;
+}
+Wet blended(Wet a, Wet b, float share) {
+  return Wet(mix(a.under, b.under, share), mix(a.depth, b.depth, share), mix(a.gloss, b.gloss, share), mix(a.moist, b.moist, share));
+}
+
+/**
+ * How dark wet matter is. Water between its grains sends light back in (Lekner and Dorf 1988), which
+ * also strengthens its color. Loam sends back 0.30 of the light dry and 0.14 wet (Idso and others 1975).
+ * About 0.02 of that is shine, which \`wetSheen\` adds. Fuller ground is darker by a little more.
+ */
+vec3 moistened(vec3 color, float moist, float gloss) {
+  float mean = max(dot(color, vec3(0.3, 0.5, 0.2)), 1e-3);
+  return mix(color, color * mix(vec3(1.0), color / mean, 0.3) * mix(0.42, 0.32, gloss), moist);
+}
+
+/** Sky that a wet place mirrors. It is brightest low above the horizon and toward the star. */
+vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
+  // Below a closed cloud, the sky is darkest along the horizon. See \`AIR_FRAGMENT\`.
+  if (closed > 0.0) return sky / PI * 3.0 / 7.0 * (1.0 + 2.0 * max(dot(way, up), 0.0));
+  float low = pow(clamp(1.0 - dot(way, up), 0.0, 1.0), 3.0);
+  float near = max(dot(way, uStarDirection), 0.0);
+  return sky / PI * (0.8 + 0.9 * low + 2.2 * pow(near, 6.0));
+}
+
+/**
+ * Shine of damp ground. Every grain has a skin of water, and they face all ways. Seen along the
+ * ground, one hides the other. The more water fills the gaps between them, the smoother it is.
+ */
+vec3 wetSheen(float moist, float gloss, vec3 n, vec3 up, vec3 eye, vec3 sky, vec3 beam) {
+  float rough = mix(0.62, 0.26, gloss);
+  float ahead = clamp(dot(n, eye), 0.03, 1.0);
+  float grazes = WATER_LEAST + max(0.98 - rough, 0.0) * pow(1.0 - ahead, 5.0);
+  float half_ = 0.125 * (1.0 + rough) * (1.0 + rough);
+  grazes *= ahead / (ahead * (1.0 - half_) + half_);
+  vec3 way = reflect(-eye, n);
+  float climb = dot(way, up);
+  vec3 above = skyOnWet(normalize(way + up * (max(climb, 0.0) - climb + 0.15 * rough)), up, sky);
+  above *= smoothstep(-0.5, 0.3, climb);
+  float power = 2.0 / pow(rough, 4.0) - 2.0;
+  float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 60.0 * nightSharp();
+  return moist * grazes * (above + beam * shine);
+}
+
+/** Image of the star, or of the lamp of the night, in still water. */
+vec3 keyOnWater(vec3 n, vec3 up, vec3 eye, float variance, float ahead, Light level) {
+  if (dot(up, key.to) <= 0.002) return vec3(0.0);
+  return level.beam * nightSharp() * glintOf(WATER_LEAST, n, eye, key.to, variance + 0.25 * key.wide * key.wide, ahead);
+}
+
+/**
+ * Light from wet ground. \`ground\` is what it would send in the open without any water on it, with all
+ * of its ripples, and level the light on level ground. Of all that water mirrors, only the star is in it.
+ * The rest is added out of the picture itself, see \`waterMirror\`, and \`mirrors\` says for how much of the
+ * pixel. A meter of the water swallows \`swallow\` of the light, and where nothing comes up from its
+ * floor it has the color \`body\`.
+ */
+vec3 wetLight(vec3 ground, vec3 body, vec3 swallow, float windy, vec3 p, vec3 n, vec3 up, vec3 eye, float foot, Light level, out float mirrors) {
+  float film = wetness.gloss * (1.0 - wetness.under);
+  mirrors = wetness.under + film;
+  vec3 result = ground;
+  if (film > 0.0) {
+    vec3 calm = normalize(mix(up, n, 0.4));
+    float ahead = clamp(dot(calm, eye), 0.02, 1.0);
+    float rough = mix(0.13, 0.06, wetness.gloss);
+    result += film * (keyOnWater(calm, up, eye, rough * rough, ahead, level) - ground * mirrorOf(WATER_LEAST, ahead, rough));
+  }
+  if (wetness.under > 0.0) {
+    vec2 at = p.xz;
+    // The wind only gets hold of water that is deep enough, and leaves some of it alone.
+    float gust = windy * smoothstep(0.42, 0.7, texture(uNoise, cutAt(at / 47.0 + 17.0)).r) * smoothstep(0.02, 0.12, wetness.depth);
+    vec2 lean = (texture(uNoise, vec3(at / vec2(0.55, 0.9), 0.3)).rg - 0.5) * 0.035 + (texture(uNoise, vec3(at / vec2(0.17, 0.26), 0.7)).gb - 0.5) * 0.03;
+    float shown = 1.0 - smoothstep(0.04, 0.3, foot / sqrt(max(dot(eye, up), 0.03)));
+    lean = lean * gust * shown + stirred;
+    vec3 calm = normalize(up + vec3(lean.x, 0.0, lean.y));
+    float spread = 0.004 + 0.03 * gust * (1.0 - shown) + 0.02 * closed;
+    float ahead = clamp(dot(calm, eye), 0.02, 1.0);
+    // The light crosses the water on its way down, and again on its way to the eye.
+    float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / 1.78);
+    vec3 clear = exp(-swallow * wetness.depth * (1.0 + 1.0 / cosine));
+    vec3 pool = mix(reflected(body, level), ground, clear) * (1.0 - mirrorOf(WATER_LEAST, ahead, spread));
+    pool += keyOnWater(calm, up, eye, spread * spread + 6e-5, ahead, level);
+    result = mix(result, pool, wetness.under);
+  }
+  return result;
+}
+`;
