@@ -214,6 +214,50 @@ A link holds the planet and the luck, but it opens a menu. It should open the ye
 
 Wind after the density and speed of sound of each air, pumps that hum as long as there is power, and a warm room behind the glass. It stays off until asked for.
 
+## Views of our own
+
+On 27 December, Eren asked us to go on producing views in every area, also on what nobody has opened. Seven models thought through one field each: the ground, a planet with a history, knowing, culture, gifts and movement, the hand of the visitor, and what nobody had opened. An eighth doubted all of it with runs of its own, and the lead checked the claims that decide something. No picture has been drawn for any of them, and no person has been asked.
+
+None of this goes ahead of the [work that is begun](plan.md#now).
+
+**The test that sorted them: when does somebody see it?** In a colony of one's own, one real hour is a week, so ten years take 22 real days. By real day 14, 139 of 140 drawn colonies have had a birth, 64 a storm, 20 a violent quake, 13 a rule made from deaths, and none a new field of water. By then the middle town has three quarters of all houses that it will have by day 130. A view that needs decades of the colony belongs to the laboratory, where years pass fast, or it waits.
+
+### What stays
+
+| View | What one sees | What speaks against it | When |
+|---|---|---|---|
+| **The picture you left waits for you** | Whoever comes back finds the last thing that they saw, at the same hour. It stands still for a second and then lives on to now: a cloth comes down, a house stands, a window lights. Any key goes to now | Half of what is built stands outside the picture, and 51 of 288 looks bring nothing new. So it plays only when something in the picture has changed. Safari may forget the last visit after a week without a touch | It is the form of "coming back" |
+| **Who comes down the ramp** | Today everybody is between 23 and 41 years old and single. With families, a child walks down the ramp. Who lands also becomes a setting for experiments: with the same ship and luck, 28 people on TRAPPIST-1e lived for 60 years in 39 of 40 colonies with today's crew, in 40 with families, and in 19 with a crew of 20 to 62 years | Children can die in the first years. On Maren, 2.7 people died in the first three years instead of 0.7, and 0.3 of them were children, but all 12 colonies lived on | Decide before the trial colony lands |
+| **People keep 24 hours on any world** | On Maren, people sleep for 19 hours today, because they follow a sun that turns in 60. With a clock of their own, the town sometimes sleeps at noon behind closed shutters and walks home under lamps in the dark. Two clocks that drift hardly repeat an evening | It costs lit evenings: if lamps follow the beds, only 28% of dusks on Maren have more than half of the homes lit. So beds follow people, and lamps at doors and streets follow the dark. The clock stands still while years play | After the night is repaired |
+| **One window that does not sleep** | A window goes on and off through the night, because a child was born there last week. It is true on every world, and it gives a quiet night something that begins | Not tried. The windows do not know the age of who lives behind them | With the clock |
+| **The sun follows the date** | The log of Titan says that the sun goes down for years, while the picture lets it stand 18 degrees high at noon, because every day is drawn as an equinox (`trueDirection` in `src/view/sky.ts`). Of 1,000 drawn worlds, 389 should see the noon sun rise and fall by more than 30 degrees in a year | Frames that Eren loves change with the date, so each of them needs a fixed one. It is a repair and not an idea | After noon and night |
+| **Lamps that nobody turned off** | When everybody is dead, all lamps go out on the same day today. But 50 of 53 towns that starved or ran out of water or air still had power. Their lamps would burn on and go out one by one, over 2.6 years in the middle, so for about six real days. A town that froze is dark at once | A lit town looks alive at first. Everything else in it has to be still | A small repair |
+| **Walls remember longer than people** | After a violent quake, new houses get props at their corners. Thirty years later the props are thinner, because fewer remember. Each house carries one number: how well the town remembered its last blow on the day when it was begun. That is a culture made by a place, without a list of customs | In a trial of nine pairs, it decided which house cracks and not whether the town lives. Without knowing the past, one may take the props for style | The first new rule after the founding |
+| **The reason comes later** | A greenhouse turns yellow, and the answer is: "Nobody here knows why yet." By evening somebody has found it, by name. Touch what you suspect, and see later whether you were right | Rare: about one open question in eleven real days. The marks in the picture have to tell the truth first. Today a lot decides where the yellow begins | With names for repairs and nursing |
+| **A storm is somewhere before it is here,** and a day without wind | One wind with a direction and a strength for each day. A storm shows from space, comes nearer, and may pass. On a still day the flag hangs, and far mountains show | It needs the common wind that the storm scene plans anyway | With the storm and the quake |
+| **Take hold of the star** | A drag on the sky turns the sky. Once people live there, it swings back to their hour when one lets go, and nobody can pull it past now. After the last one has died, it stays where it is put | Most views from above show no sky, so a key has to stay | With the one interface |
+| **A colony is an address** | World, crew, luck, and commands fit into a link of 1.2 kB. Whoever has it sees the same lamp go out in the same second | Old rules have to stay available for good, or the past changes when the rules do | With "coming back" |
+| **What hangs, swings, and flies up** | The swing beside the school hangs still. There and back takes 5 s on Venus and 13 s on Titan. Dust behind a wheel tells weight, air, and wetness at once | Worlds of equal weight look the same in it | Small, beside other work |
+
+### What lies under the ground, tried
+
+The view that a deposit has a place stands, and Eren wants it. Four things came out differently than the lead had said:
+
+- **A surface mostly hides what lies below.** On Mars, the drill of a rover brought up gray powder from under red ground. What tells is where the skin is broken: a crater, a cliff, the track of a wheel, a pit. That is better for us, because something is left to find out.
+- **Our heap of soil has the wrong size on dry worlds.** Water from dry rock takes about 100 kg of rock for a liter. After 60 years the hill would stand 91 m high instead of 32. Its color is too close to the plain on nearly every world. What color a meter down should have is not settled, since we found a source for drilled stone and none for loose soil.
+- **Salt in the beds is a slow story.** With a fifth less harvest, as many towns lived as before. On a dry world it is the other way round: the white floor of a lost sea holds several times as much water as common ground. On the four worlds tried that would have one, 8 of 8 towns lived instead of 4.
+- **Ore beside danger is a real choice.** Ore lies where the ground is cracked, and the same cracks shake. Far from it, a town stays half as large. Beside it, a town grows and is hit more often. In 20 pairs, neither was clearly right. It needs places that the rules do not know yet, and it should be the first of the large new rules.
+
+### What the lead had wrong
+
+- *What people know has to be won, and forecasts improve with each storm.* Our storms have no signs, so people learn how often and how hard, and never when.
+- *A second landing on the same planet.* In 114 pairs, the ruins of the first town changed nothing: 25 lived on untouched ground, and 25 in ruins. It waits until the ground remembers more.
+- *A notebook for the experimenter.* One more thing to read. Only a guess stays: while twenty colonies are counted, one touches where the count will stop.
+
+### Dropped
+
+A dial that holds the hand back at the edge of danger, because one edge alone does not kill: 84% of drawn colonies live for 60 years without a warning, 66% with one, and 4% with two or more. A row of test plates beside the road, whose effect may be luck. Moss where a greenhouse leaks water waits for one account of water.
+
 ## Raised and not worked out yet
 
 Eren named these in conversation. Nobody has designed them, and none of them is promised.

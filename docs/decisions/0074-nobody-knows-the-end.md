@@ -35,4 +35,15 @@ A colony is computed up to the present moment of whoever watches it, and no furt
 - The report about an end is written when the colony ends.
 - What reads the finished century today has to be found and changed: the story, the beats, the time bar, and the comparison. Nobody has listed all of it yet.
 - Some records know their own end from the first day, such as a storm with its `endDay`. The page must not tell it before.
+- Before the trial colony lands, the record keeps how strong a quake was, which today is only a word in its text, and in which direction a new field of water lies. A past that nobody wrote down would have to be computed again, with rules that may be gone by then.
 - A colony that lives on for weeks has to survive new rules. The shared colony already does, with checkpoints, and one's own colony takes the same way.
+
+## Where the log knows too much
+
+Found on the same day by reading the rules. Each of these tells what nobody in the town can know at that moment, and has to go:
+
+- **A storm is called great on its first day** because it will last long (`heavy` in `src/core/colony/systems/environment.ts`). That was so for 10 of 24 great storms on Mars. Its strength may be told at once, its length only when it is over.
+- **The first storm and the first quake already come with their true rate** ("about once in 4 years here", `describeRate`). Whoever has seen one knows of one. The town should say what it has counted.
+- **A disease of the crops is told with its whole loss on its first day** (`farm.ts`), while the picture lets it spread.
+
+A log that repeats itself hides what is new. On Maren, 85 of 91 quakes told in 180 years repeated an earlier sentence, and ten were stronger than any before. So a blow of a known kind is news when it is the hardest so far.

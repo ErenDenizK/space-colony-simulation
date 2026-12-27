@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: Views of our own
+
+- **A finished town had only single people in it.** The plan for the founding wants couples and families together in the cabins of the ship. The rules land nobody but single people between 23 and 41 years, and nobody had compared the two. A model that was asked what nobody had opened yet found it by counting words: "dead" stands eleven times as often as "born" in our pages, although more than two children are born on Maren for each death.
+- **A view that Eren praised was half wrong.** The lead had told Eren that the color of a surface tells what lies below, and that salt spoils a harvest. Runs and a drill on Mars said otherwise: dust hides the ground, and a fifth less harvest changes nothing. A view that sounds true needs a run before it is told.
+- **Two thinkers found the same wrong clock** without knowing of each other, one from culture and one from movement: a town with a day of 60 hours also sleeps by it. What two find alone is worth building early.
+
 ## 2026-12-27: All worlds side by side
 
 - **Calm and storm were the same picture, and both were a storm.** The lead sent Eren two pictures of Maren, one as a calm day and one as a great storm. The day that he called calm lay in the middle of a storm of 160 days, by the log of that very colony. Nobody had noticed, because the picture hides a wet storm behind white fog. Ask the state what a picture shows before you write a caption.
