@@ -11,6 +11,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { Craters } from './craters.ts';
 import { climateAt, highestReach, safeHeight, type Look } from './look.ts';
 import { Noise } from './noise.ts';
+import { bedAt, type SeaBed } from './sea-bed.ts';
 
 export type Vector = readonly [number, number, number];
 
@@ -19,6 +20,8 @@ export interface GroundSample {
   height: number;
   /** The part of the height that craters add. Light on them is worked out by itself. */
   crater: number;
+  /** The part of the height by which mesas and volcanoes stand on the land around them. */
+  raised: number;
   /** 0 is open ground, 1 is bare rock wall. */
   rock: number;
   /** 0 to 1, how much of a dune crest this is, or of a seam in the ice. */
@@ -196,6 +199,8 @@ export class Terrain {
 
   private grade: Grade | null = null;
   private frame: SiteFrame | null = null;
+  /** What the tide bares in front of the town, and how far it has fallen now. */
+  bed: { map: SeaBed; frame: SiteFrame } | null = null;
 
   constructor(look: Look) {
     this.look = look;
@@ -277,6 +282,7 @@ export class Terrain {
   private rock = 0;
   /** Height without walls, craters, and dunes: the swell of the ground and the aprons on it. */
   private plain = 0;
+  private raised = 0;
   private deep = 0;
   private coarse = 0;
   private fall = 0.5;
@@ -358,6 +364,7 @@ export class Terrain {
     const slope = Math.max(Math.sqrt(gx * gx + gy * gy + gz * gz), 0.00006);
 
     this.rock = 0;
+    this.raised = 0;
     this.seam = 0;
     this.deep = 1.9;
     this.coarse = 0;
@@ -411,6 +418,7 @@ export class Terrain {
         const piled = clamp(0.8 + 1.1 * cone * visible(120, spacing), 0.35, 1.5);
         height += rise * this.wall(distance, rise, spacing, i === 0 ? high / rise : 0, piled);
       }
+      this.raised = height - swell;
       this.rock *= smoothstep(0, 0.3, mesas);
     }
     if (ranges > 0.01) {
@@ -419,7 +427,9 @@ export class Terrain {
       if (!rough) this.coverRange(crest * ranges);
     }
     if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
-    height += this.volcanoHeight(x, y, z);
+    const cone = this.volcanoHeight(x, y, z);
+    height += cone;
+    this.raised += cone;
 
     this.dune = 0;
     if (look.longDunes > 0.01) height += this.longDune(d, x, y, z, spacing, ranges);
@@ -940,7 +950,7 @@ export class Terrain {
     const R = this.look.radius;
     let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
-    const { fall } = this;
+    const { fall, raised } = this;
     const basin = this.basin;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
@@ -1000,6 +1010,14 @@ export class Terrain {
       const bed = -SAND_SHARE * Math.pow(out, 2 / 3) - 0.05;
       aboveSea = lerp(aboveSea, Math.max(aboveSea, bed), sand);
     }
+    const ebb = this.bed?.map.ebb ?? 0;
+    if (this.bed && aboveSea < 0) {
+      const { map, frame } = this.bed;
+      const along = (axis: Vector): number =>
+        (d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]) * frame.distance;
+      if (along(frame.up) > 0)
+        aboveSea = bedAt(map, along(frame.east), along(frame.south)) ?? aboveSea;
+    }
     const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
@@ -1010,7 +1028,7 @@ export class Terrain {
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level, and so is ice. Below air, the shader draws its ridges. Others in the triangles
       // would throw shadows without a cause. Without air, the sheet lies under dust like the land.
-      let surface = this.seaLevel;
+      let surface = this.seaLevel + Math.max(aboveSea, -ebb);
       const dusty = climateAt(this.look.climate.ice, d[1]) * this.look.grain.pits;
       if (dusty > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * dusty;
       height = surface;
@@ -1028,9 +1046,10 @@ export class Terrain {
     return {
       height,
       crater,
+      raised,
       rock,
       dune,
-      aboveSea: sea === 'none' ? 1e4 : aboveSea,
+      aboveSea: sea === 'none' ? 1e4 : aboveSea + ebb,
       deep,
       coarse,
       fall,
@@ -1051,7 +1070,7 @@ export class Terrain {
    */
   blocksAt(d: Vector): Blocks {
     const { coarse, deep, rock, aboveSea, fall } = this.sample(d, 4);
-    if (aboveSea < 0) return { likely: 0, meters: 0, from: 'rock' };
+    if (aboveSea < (this.bed?.map.ebb ?? 0)) return { likely: 0, meters: 0, from: 'rock' };
     const thrown = this.craters.blocksAt(d);
     if (thrown.likely > Math.max(coarse, 0.02)) return { ...thrown, from: 'rock' };
     if (coarse > 0.08) {
