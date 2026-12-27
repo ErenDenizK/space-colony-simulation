@@ -1,6 +1,0 @@
-{"name":"Mars","worldMs":4619,"runMs":264,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
-k1 {"ms":84,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":6514670,"calls":664,"textures":13}
-k2 {"ms":64,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":1595046,"calls":207,"textures":13}
-k3 {"ms":83,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":6491687,"calls":668,"textures":15}
-o1 {"ms":186,"eye":[-15051,25866,15338],"star":0.56,"error":0,"triangles":4734610,"calls":549,"textures":15}
-o2 {"ms":36,"eye":[-15051,25866,15338],"star":0.56,"error":0,"triangles":1611127,"calls":214,"textures":15}
