@@ -150,8 +150,12 @@ interface Settled {
 function keyOf({ state, homes, growing }: Known, isAtSea: boolean): string {
   const structures = state.structures.map(({ timeline, ...structure }) => ({
     ...Object.fromEntries(Object.entries(structure).filter(([name]) => !WEARS.has(name))),
-    // On land, a wreck makes room for another building. At sea, also a joint that breaks counts.
-    timeline: isAtSea ? timeline : timeline.filter(({ status }) => status === 'ruined'),
+    // On land, a wreck makes room for another building. At sea, also a joint of rafts that breaks
+    // counts.
+    timeline:
+      isAtSea && structure.kind === 'raft'
+        ? timeline
+        : timeline.filter(({ status }) => status === 'ruined'),
   }));
   return JSON.stringify([growing, structures, [...homes], stonesOf(state)]);
 }

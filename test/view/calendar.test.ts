@@ -5,7 +5,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ColonyState } from '../../src/core/colony/types.ts';
-import { foundShared, SharedLife, TRIAL } from '../../src/core/shared.ts';
+import { foundShared, rehearsalOf, SharedLife, TRIAL } from '../../src/core/shared.ts';
 import { atOnce, Reading, type Grounds, type Place } from '../../src/view/reading.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -176,4 +176,22 @@ describe('a step of the calendar', () => {
     expect(later.plan.placements).toEqual(fresh.plan.placements);
     expect(later.names).toEqual(fresh.names);
   }, 120_000);
+
+  it('leaves a town at sea alone when only a machine breaks', () => {
+    const sea = rehearsalOf({ world: 'undine', crew: 80, cargoTonnes: 900 });
+    const { state } = new SharedLife(sea).on(0);
+    const there = placeOn(foundShared(sea).experiment.planet);
+    const grounds: Grounds = { lift: () => 0, floor: () => 0 };
+    const reading = atOnce(Reading.of(there, state, true, grounds));
+    const layoutWhen = (isBroken: (kind: string) => boolean): unknown => {
+      const later = structuredClone(state);
+      const broken = later.structures.find(({ kind }) => isBroken(kind))!;
+      broken.timeline.push({ day: 0, status: 'broken' });
+      const earlier = { reading, isThere: () => false };
+      return atOnce(Reading.of(there, later, true, grounds, earlier)).layout;
+    };
+    expect(layoutWhen((kind) => kind === 'greenhouse')).toBe(reading.layout);
+    // The joints of a raft hang loose then.
+    expect(layoutWhen((kind) => kind === 'raft')).not.toBe(reading.layout);
+  }, 60_000);
 });
