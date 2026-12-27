@@ -487,24 +487,41 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   // From above, the texture knows only whole crests, and each would be one white scrap as large as a
   // block of houses. But a crest breaks in a few places on its front. So a finer pattern joins in, by a
   // sum of deviations that keeps the share of foam. Where a pixel is wider than it, it is only blur.
-  float tornApart = SPLIT * smoothstep(250.0, 1200.0, away * uFree.x);
+  // It is a thin bright line where the crest breaks, and a pale patch that stays behind and fades: for an
+  // eye above, most of the white is old.
+  float aged = smoothstep(0.12, 0.4, dot(eye, up)) * smoothstep(60.0, 350.0, away * uFree.x);
+  float tornApart = SPLIT * max(smoothstep(250.0, 1200.0, away * uFree.x), aged);
   float blind = waves.blind * waves.blind;
+  float passed = -9.0;
   if (tornApart > 0.0 && uCaps.y > 1e-5) {
     float crests = 1.0 / (7.0 * length(uChopPlace[CHOPS].xy));
     vec2 patch_ = crests * vec2(0.09, 0.3);
     float wide = middle / patch_.x;
     float some = noiseAt(cutAt(lee / patch_ + 9.0) + vec3(0.0, uCaps.w * 2.0, 0.0), wide).g;
     float norm = 1.0 / sqrt(1.0 + tornApart * tornApart);
+    if (aged > 0.0) {
+      vec2 trail = patch_ * vec2(3.2, 1.3);
+      float left = noiseAt(cutAt((lee + vec2(0.7 * trail.x, 0.0)) / trail + 9.0) + vec3(0.0, uCaps.w * 2.0, 0.0), max(middle / trail.x, 0.1)).g;
+      passed = (waves.crest + tornApart * (left - 0.5) / 0.14) * norm;
+    }
     waves.crest = (waves.crest + tornApart * (some - 0.5) / 0.16) * norm;
     float gone = smoothstep(0.15, 1.0, wide);
     blind = (blind + tornApart * tornApart * gone) * norm * norm;
   }
   float blur = sqrt(blind + 0.02);
-  if (uCaps.y > 1e-5 && bellAbove(uCaps.x, waves.crest + 0.57, blur) > 0.002) {
+  if (uCaps.y > 1e-5 && bellAbove(uCaps.x, max(waves.crest, passed) + 0.57, blur) > 0.002) {
     vec4 fine = noiseAt(cutAt(lee / vec2(2.3, 3.1)) + vec3(0.0, uCaps.w * 4.0, 0.0), middle / 2.3);
     float torn = noiseAt(cutAt(lee / vec2(9.0, 21.0) + 5.0) + vec3(0.0, uCaps.w * 2.0, 0.0), middle / 9.0).r * 0.55 + fine.g * 0.45;
     // It is thick at the crest and thin at its torn edge.
     foam = bellAbove(uCaps.x, waves.crest + (torn - 0.62) * 1.5, blur) * gust * (0.45 + 0.7 * smoothstep(0.15, 0.85, fine.a));
+    if (aged > 0.0) {
+      float pale = bellAbove(uCaps.x, passed + (torn - 0.62) * 1.2, max(blur, 0.45)) * gust * (0.25 + 1.1 * smoothstep(0.25, 0.8, fine.a));
+      float front = bellAbove(uCaps.x + 0.45, waves.crest + (torn - 0.62) * 2.6, max(blur, 0.3)) * gust;
+      // What is left behind is a net that thins out.
+      float lace = noiseAt(cutAt(lee / vec2(11.0, 7.0) + 2.0) + vec3(0.0, uCaps.w * 2.0, 0.0), middle / 7.0).b;
+      pale *= mix(1.0, 1.5 * smoothstep(0.75, 0.3, lace), smoothstep(7.0, 2.0, middle));
+      foam = mix(foam, front * (0.35 + 0.65 * smoothstep(0.2, 0.75, fine.a)) + 0.52 * pale * (1.0 - 0.6 * front), aged);
+    }
     // Close by, foam is a net of bubbles with holes in it.
     float holes = noiseAt(cutAt(lee / vec2(0.9, 0.6)) + vec3(0.0, uCaps.w * 6.0, 0.0), middle / 0.6).b * 0.6
       + noiseAt(cutAt(lee / vec2(0.23, 0.17) + 5.0), middle / 0.17).g * 0.4;
