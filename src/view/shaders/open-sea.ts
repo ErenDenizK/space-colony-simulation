@@ -10,7 +10,6 @@
 import { AIR, CLOUDS, LAY, LIGHT, WEATHER } from './air.ts';
 import { ICE } from './ice.ts';
 import { GUSTS, STONES, SURF, SWELL, WATER } from './sea.ts';
-import { GLINT } from './wet.ts';
 import { SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 
@@ -85,7 +84,6 @@ ${ICE}
 ${SWELL}
 ${STONES}
 ${CLOUDS}
-${GLINT}
 ${WATER}
 ${WASH}
 in vec3 vPosition;
