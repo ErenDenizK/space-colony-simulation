@@ -24,9 +24,9 @@ import type { Look } from '../src/app/lab-places.ts';
 import { RandomStream } from '../src/core/random.ts';
 import { PRESETS } from '../src/core/planet/presets.ts';
 import { drawSheet } from './look/compare.ts';
+import { drawnAt, typeOf } from './look/drawn.ts';
 import { takeTurn } from './turns.ts';
-
-await takeTurn();
+import { drawAway, NOT_YET } from './workshop/send.ts';
 
 const YEARS = 100;
 /** Share of the draws that take a known world. The others are imagined. */
@@ -113,7 +113,15 @@ const all = Array.from({ length: number('worlds', 8) }, (_, i): Job => {
 
 mkdirSync(`${folder}/judge`, { recursive: true });
 writeFileSync(`${folder}/lots.json`, JSON.stringify(all, null, 2));
-if (options.sheets !== 'only') {
+const away =
+  options.sheets === 'only' ? 0 : await drawAway(folder, all.slice(number('from', 1) - 1));
+if (away === NOT_YET) {
+  console.log('And then run this again with sheets=only.');
+  process.exit(away);
+}
+// What did not come through at the workshop is missing from the sheets, as it would be here.
+if (away === null) {
+  await takeTurn();
   for (const [i, job] of all.entries()) {
     if (i < number('from', 1) - 1) continue;
     writeFileSync(`${folder}/job.json`, JSON.stringify(job, null, 2));
@@ -147,7 +155,7 @@ const said = JSON.parse(readFileSync(`${folder}/said.json`, 'utf8')) as Record<
 >;
 const drawn = all
   .flatMap(({ shots }) => shots)
-  .filter(({ name }) => existsSync(`${folder}/${name}.png`));
+  .filter(({ name }) => drawnAt(folder, name) !== null);
 const pairs = drawn.map(({ name }, i) => {
   const size = said[name]?.found?.size ?? 300;
   const row = LOVED.find(({ most }) => size <= most)!;
@@ -157,7 +165,7 @@ const pairs = drawn.map(({ name }, i) => {
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const picture = (path: string): string =>
-  `data:image/${path.endsWith('png') ? 'png' : 'jpeg'};base64,${readFileSync(path, 'base64')}`;
+  `data:image/${typeOf(path)};base64,${readFileSync(path, 'base64')}`;
 /** What the owner saw is the floor, so it goes first where today's frame shows something else. */
 const lovedPath = (name: string): string => {
   const seen = `tools/look/loved/as-seen/${name}.jpg`;
@@ -167,7 +175,7 @@ for (let i = 0; i < pairs.length; i += PER_SHEET) {
   const rows = pairs
     .slice(i, i + PER_SHEET)
     .map(({ name, loved }) => [
-      picture(`${folder}/${name}.png`),
+      picture(drawnAt(folder, name)!),
       ...(existsSync(lovedPath(loved)) ? [picture(lovedPath(loved))] : []),
     ]);
   const path = `${folder}/sheet-${i / PER_SHEET + 1}.jpg`;
@@ -179,7 +187,7 @@ const loved = [...new Set(pairs.map((pair) => pair.loved))].filter((name) =>
 );
 const order = new RandomStream('judge', lot);
 const mixed = [
-  ...drawn.map(({ name }) => ({ name, path: `${folder}/${name}.png` })),
+  ...drawn.map(({ name }) => ({ name, path: drawnAt(folder, name)! })),
   ...loved.map((name) => ({ name, path: lovedPath(name) })),
 ]
   .map((one) => ({ ...one, at: order.uniform() }))

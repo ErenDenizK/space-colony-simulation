@@ -1,7 +1,12 @@
 /**
- * Takes pictures of the real scene, without a window or a graphics card.
+ * Takes pictures of the real scene, without a window. On a Mac, its graphics card draws them, and
+ * elsewhere the processor does.
  *
- *   node tools/shoot.ts <folder> '<json>'
+ *   node tools/shoot.ts <folder> '<json>' [png | jpg]
+ *
+ * In the cloud, the workshop on a real graphics card draws them if it is open, and the pictures then come as
+ * JPG. Pictures of the two are not the same to the bit, so take both of a pair with the same one.
+ * `DRAW=here` keeps the work on this machine, and `PICTURES=png` asks for pictures without any loss.
  *
  * The JSON, or the file that it names, holds `load` (what to show) and `shots`
  * (a name and an eye for each picture). See `src/app/lab.ts` for the fields.
@@ -11,8 +16,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { dropTwin } from './look/drawn.ts';
 import { makeObjects } from './objects/make.ts';
 import { takeTurn } from './turns.ts';
+import { drawAway } from './workshop/send.ts';
 
 interface Job {
   load: Record<string, unknown> & { width?: number; height?: number };
@@ -20,10 +27,13 @@ interface Job {
   scale?: number;
 }
 
-const [folder, json] = process.argv.slice(2);
-if (!folder || !json) throw new Error('Usage: node tools/shoot.ts <folder> <json>');
+const [folder, json, kind = 'png'] = process.argv.slice(2);
+if (!folder || !json || !['png', 'jpg'].includes(kind))
+  throw new Error('Usage: node tools/shoot.ts <folder> <json> [png | jpg]');
 const text = json.endsWith('.json') ? readFileSync(json, 'utf8') : json;
 const jobs = JSON.parse(text) as Job | Job[];
+const away = await drawAway(folder, jobs);
+if (away !== null) process.exit(away);
 await takeTurn();
 mkdirSync(folder, { recursive: true });
 
@@ -35,9 +45,13 @@ const server = await createServer({
 await server.listen();
 const address = server.httpServer!.address();
 if (address === null || typeof address === 'string') throw new Error('No port.');
-const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const browser = await chromium.launch(
+  process.platform === 'darwin'
+    ? { channel: 'chrome' }
+    : {
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+      },
+);
 // Making the objects can take longer than a page waits.
 await makeObjects();
 /** What the lab says about each picture, for tools that go on from there. */
@@ -80,13 +94,18 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
     // The first tries ask for meshes. Drawing is slow without a graphics card, so the first picture
     // that has all of them is the one that is kept.
     while (!result)
-      result = await page.evaluate(async (request) => {
-        type Lab = { tryToShoot(r: unknown): Promise<Record<string, unknown> | null> };
-        const info = await (window as never as { lab: Lab }).lab.tryToShoot(request);
-        // Read in the same task, so that the browser cannot clear the canvas in between.
-        return info && { info, url: document.querySelector('canvas')!.toDataURL('image/png') };
-      }, shot);
-    writeFileSync(`${folder}/${name}.png`, Buffer.from(result.url.split(',')[1]!, 'base64'));
+      result = await page.evaluate(
+        async ({ request, type }) => {
+          type Lab = { tryToShoot(r: unknown): Promise<Record<string, unknown> | null> };
+          const info = await (window as never as { lab: Lab }).lab.tryToShoot(request);
+          // Read in the same task, so that the browser cannot clear the canvas in between.
+          return info && { info, url: document.querySelector('canvas')!.toDataURL(type, 0.95) };
+        },
+        { request: shot, type: kind === 'png' ? 'image/png' : 'image/jpeg' },
+      );
+    const path = `${folder}/${name}.${kind}`;
+    writeFileSync(path, Buffer.from(result.url.split(',')[1]!, 'base64'));
+    dropTwin(path);
     console.log(name, JSON.stringify(result.info));
     said[name] = result.info;
     writeFileSync(heard, JSON.stringify(said, null, 2));
