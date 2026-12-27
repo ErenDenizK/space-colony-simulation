@@ -42,7 +42,6 @@ out vec2 vAt; // pixels from the middle of the streak, across and along
 flat out vec4 vSize; // half its width and half its length in pixels, how soft its rim is, and how much of the light behind it hides
 flat out vec3 vLight;
 flat out float vAway;
-flat out vec2 vBeads; // how many drops the streak stands for, and a number by lot
 /** Spreads balls that move from one place to another during the exposure over the pixels that they cross. */
 vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 light) {
   vec4 a = projectionMatrix * viewMatrix * vec4(from, 1.0);
@@ -63,7 +62,6 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
   float soft = max(0.6, 0.45 * blur);
   vSize = vec4(0.5 * wide, 0.5 * tall, soft, min(hides, 0.95));
   vLight = light;
-  vBeads = vec2(many, fract(from.x * 7.3 + from.z * 3.1 + to.y));
   vAway = far;
   vAt = corner * (vec2(wide, tall) + 2.0 * soft);
   vec2 at = 0.5 * (start + end) + along * vAt.y + vec2(along.y, -along.x) * vAt.x;
@@ -107,7 +105,6 @@ void main() {
   // Those within an arm's length pass out of focus, and would be lost without more light. Invented.
   float near = 1.0 + 0.9 * smoothstep(2.2, 0.6, dot(p - uEye, uForward));
   gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)} * near, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
-  vBeads.x = 1.0; // the light is stronger, but it is one drop
 }
 `;
 
@@ -150,18 +147,20 @@ void main() {
   if (any(greaterThan(abs(spot - 0.5), vec2(0.5)))) return;
   vec3 ray = rayAt(spot);
   vec3 seen = uEye + ray * axisDistance(textureLod(uDepth, spot, 0.0).r) / dot(ray, uForward);
-  if (abs(seen.y - p.y) > 0.35 || length(seen - p) > 0.05 * clip.w + 0.25) return;
+  // It does not know the mounds in a street at all, but whatever is out in the rain gets hit.
+  if (length(seen - p) > 0.05 * clip.w + 1.2 || rainAt(seen + vec3(0.0, 0.08, 0.0)) < 0.5) return;
   p = seen;
   float meters = min(uDrops.x - log(max(1.0 - lot.z, 1e-6)) * uDrops.y, uDrops.z);
   // The crown of a drop is about four times as wide and high as the drop, and its droplets fly higher.
-  float high = meters * 14.0;
+  float high = meters * 18.0;
   float pixel = clip.w / uPixelsPerRadian;
   float size = max(high, 1.6 * pixel);
   vec2 corner = position.xy + vec2(0.0, 0.5);
   p.y += size * corner.y;
   p += vec3(-uForward.z, 0.0, uForward.x) * size * corner.x * 1.2;
   clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  float share = high / size;
+  // The field has no border that one could see.
+  float share = high / size * smoothstep(1.0, 0.6, length(lot.xy * 2.0 - 1.0));
   vAt = corner;
   vSize = vec4(share * share, size / pixel, 0.0, 0.0);
   vLight = uDropLight + lampsIn(p, 0.0);
@@ -185,10 +184,10 @@ void main() {
   if (vAway > axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r)) discard;
   float up = 4.0 * vBeat * (1.0 - vBeat);
   // Seen from afar, a splash is a soft spot that stands on the ground.
-  vec2 to = vec2(vAt.x * 2.4, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
-  float spot = 0.085 * exp(-dot(to, to));
+  vec2 to = vec2(vAt.x * 5.0, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
+  float spot = 0.2 * exp(-dot(to, to));
   // Close by, the crown opens and sinks, and droplets fly on from its rim.
-  float close = smoothstep(7.0, 16.0, vSize.y);
+  float close = smoothstep(5.0, 11.0, vSize.y);
   if (close > 0.0) {
     float wall = 0.12 + 0.3 * vBeat;
     float sum = 0.55 * smoothstep(0.1, 0.02, abs(abs(vAt.x) - wall)) * smoothstep(0.42 * up + 0.03, 0.1 * up, vAt.y);
@@ -198,7 +197,7 @@ void main() {
       vec2 off = vAt - vec2((lot.x - 0.5) * (0.3 + 0.9 * vBeat), up * (0.45 + 0.5 * lot.y));
       sum += 0.6 * smoothstep(round_ * 1.8, round_ * 0.4, length(off));
     }
-    spot = mix(spot, min(sum, 1.0) * 0.3, close);
+    spot = mix(spot, min(sum, 1.0) * 0.38, close);
   }
   float hides = spot * vSize.x * smoothstep(0.0, 0.12, vBeat) * smoothstep(1.0, 0.75, vBeat);
   outColor = vec4(vLight * hides, hides);
@@ -219,6 +218,8 @@ ${RAINED}
 ${FALLING}
 uniform vec4 uField;
 uniform float uFieldScale; // share of the map that a meter takes
+/** Seconds for which one sees where a large drop has landed. */
+const float SPLASHES = 0.09;
 uniform vec4 uDrip; // sites, streaks in the air for each, seconds between two drops, diameter in meters
 vec3 landsAt(vec2 at) { return (uShelterBack * vec4(at, textureLod(uShelter, at, 0.0).r, 1.0)).xyz; }
 void main() {
@@ -229,10 +230,19 @@ void main() {
   vec3 lot = lotAt(ivec3(site, 41, 7));
   vec3 more = lotAt(ivec3(site, 43, 7));
   vec2 at = uField.xy + (lot.xy * 2.0 - 1.0) * uField.z;
-  float angle = lot.z * 6.2831853;
+  vec3 before = landsAt(at);
+  // Water runs the way that the roof falls, and a little to the side, for no roof is quite even.
+  const float WIDE = 0.35;
+  vec2 falls_ = vec2(0.0);
+  for (int k = 0; k < 3; k++) {
+    float turn_ = float(k) * 2.0943951;
+    vec2 one = vec2(cos(turn_), sin(turn_));
+    falls_ -= one * (landsAt(at + one * WIDE * uFieldScale).y - before.y);
+  }
+  if (length(falls_) < 0.02) return;
+  float angle = atan(falls_.y, falls_.x) + 0.5 * (lot.z - 0.5);
   // Steps of about 0.14 m on the ground.
   vec2 way = vec2(cos(angle), sin(angle)) * 0.14 * uFieldScale;
-  vec3 before = landsAt(at);
   float first = before.y;
   vec3 next = before;
   bool found = false;
@@ -262,15 +272,14 @@ void main() {
   float falls = before.y - ground;
   if (falls < 1.2) return;
   // Each valley between tiles sheds its own share, in surges.
-  float gap = uDrip.z * (0.5 + 1.5 * more.x * more.x);
   float lasts = sqrt(2.0 * falls / uFall.w);
-  // Where more drops are in the air than there are streaks for them, a streak stands for a few in a row.
-  float many = max(1.0, floor(lasts / (gap * uDrip.y)) + 1.0);
-  float whole = many * gap * uDrip.y;
+  // No more drops are drawn than there are streaks for them, and no two follow each other evenly.
+  float gap = max(uDrip.z * (0.4 + 2.6 * more.x * more.x * more.x), (lasts + SPLASHES) / uDrip.y);
+  float whole = gap * uDrip.y;
   float beat = uRain.z / whole + (float(turn) + more.y * 7.0) / uDrip.y;
   vec3 each = lotAt(ivec3(site, turn, int(floor(beat))));
-  float age = fract(beat) * whole - 0.6 * gap * each.x;
-  float ends = age + uFall.z + (many - 1.0) * gap;
+  float age = fract(beat) * whole - 0.9 * gap * each.x;
+  float ends = age + uFall.z;
   vec3 rim = before + normalize(vec3(next.x - before.x, 0.0, next.z - before.z) + 1e-5) * 0.03;
   if (turn == 0 && age > lasts) {
     // The next one hangs at the edge and grows until it lets go. It holds the whole sky.
@@ -278,14 +287,24 @@ void main() {
     gl_Position = streak(position.xy, rim, rim, uDrip.w * (0.6 + 0.6 * each.y), 1.8, 1.5 * uDropLight + lampsIn(rim, rim.y - ground));
     return;
   }
+  // The wind takes hold of a large drop slowly.
+  vec3 blown = vec3(uFall.x, 0.0, uFall.y) * 0.35;
+  if (age > lasts && age < lasts + SPLASHES) {
+    // Where it lands, it throws up a crown and a spray of droplets.
+    float since = (age - lasts) / SPLASHES;
+    vec3 lands = rim + blown * lasts * lasts;
+    lands.y = ground;
+    float high = 14.0 * uDrip.w * since * (1.0 - since) * 4.0;
+    vec3 side = vec3(-uForward.z, 0.0, uForward.x) * (each.x - 0.5) * 6.0 * uDrip.w;
+    gl_Position = streak(position.xy, lands, lands + vec3(0.0, high, 0.0) + side, 9.0 * uDrip.w, 0.5 * (1.0 - since), uDropLight + lampsIn(lands, 0.0));
+    return;
+  }
   if (ends < 0.0 || age > lasts) return;
   age = clamp(age, 0.0, lasts);
   ends = clamp(ends, 0.0, lasts);
-  // The wind takes hold of a large drop slowly.
-  vec3 blown = vec3(uFall.x, 0.0, uFall.y) * 0.35;
   vec3 p = rim + vec3(0.0, -0.5 * uFall.w * age * age - 0.03, 0.0) + blown * age * age;
   vec3 q = rim + vec3(0.0, -0.5 * uFall.w * ends * ends - 0.03, 0.0) + blown * ends * ends;
-  gl_Position = streak(position.xy, p, q, uDrip.w * (0.8 + 0.4 * each.y), many * (0.4 + 1.2 * each.z), uDropLight + lampsIn(p, p.y - ground));
+  gl_Position = streak(position.xy, p, q, uDrip.w * (0.8 + 0.4 * each.y), 0.6 + 1.4 * each.z, uDropLight + lampsIn(p, p.y - ground));
 }
 `;
 
@@ -297,19 +316,12 @@ in vec2 vAt;
 flat in vec4 vSize;
 flat in vec3 vLight;
 flat in float vAway;
-flat in vec2 vBeads;
 layout(location = 0) out vec4 outColor;
 void main() {
   if (vAway > axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r)) discard;
   // A ball that moves covers a strip with round ends.
   float off = length(vec2(vAt.x, max(abs(vAt.y) - (vSize.y - vSize.x), 0.0)));
   float hides = vSize.w * smoothstep(vSize.x + vSize.z, vSize.x - vSize.z, off);
-  if (vBeads.x > 2.0) {
-    // No two drops of a string are alike, and gaps open between them.
-    float at = (vAt.y / vSize.y * 0.5 + 0.5) * vBeads.x + vBeads.y * 64.0;
-    float lot = fract(sin(floor(at) * 12.9898 + vBeads.y * 78.233) * 43758.5453);
-    hides *= 2.2 * lot * lot * smoothstep(0.0, 0.25, fract(at)) * smoothstep(1.0, 0.6, fract(at)) + 0.12;
-  }
   outColor = vec4(vLight * hides, hides);
 }
 `;
