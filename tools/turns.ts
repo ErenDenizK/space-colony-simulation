@@ -10,7 +10,8 @@
  * this ends with `NOT_YET` before that, while the command goes on by itself, and the session can do
  * something else meanwhile.
  *
- * Tools that draw call `takeTurn`, and so go through the queue even if nobody thinks of it.
+ * Tools that draw call `takeTurn`, and so go through the queue even if nobody thinks of it. The ones that
+ * ask the workshop on a stronger computer first are run at once, and take their turn only without it.
  *
  * All worktrees share one queue. It lies in the common folder of git, where nobody commits it.
  */
@@ -170,6 +171,19 @@ export async function takeTurn(): Promise<void> {
     process.exit(await ask([process.execPath, ...process.argv.slice(1)]));
 }
 
+/**
+ * These ask the workshop first, and take their turn here by themselves if nobody is there. In the queue, they
+ * would draw on this machine in any case, and slowly.
+ */
+const ASKS_FIRST = /(^|\/)tools\/(shoot|lots|look\/loved|workshop)\.ts$/;
+
+const runNow = (command: string, words: string[]): Promise<number> =>
+  new Promise((done, fail) => {
+    const child = spawn(command, words, { stdio: 'inherit' });
+    child.on('error', fail);
+    child.on('exit', (code) => done(code ?? 1));
+  });
+
 async function main([first, ...others]: string[]): Promise<number> {
   if (first === undefined)
     throw new Error('Usage: node tools/turns.ts <command> | wait <ticket> | list');
@@ -183,6 +197,7 @@ async function main([first, ...others]: string[]): Promise<number> {
         folder,
         command.join(' ').slice(0, 120),
       );
+  else if ([first, ...others].some((word) => ASKS_FIRST.test(word))) return runNow(first, others);
   else return ask([first, ...others]);
   return 0;
 }
