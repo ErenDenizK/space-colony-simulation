@@ -7,7 +7,7 @@
 
 import type { Placement } from './settlement.ts';
 
-type Named = Pick<Placement, 'kind' | 'structure' | 'plot' | 'on' | 'from' | 'x' | 'z'>;
+type Named = Pick<Placement, 'kind' | 'structure' | 'on' | 'from' | 'x' | 'z'>;
 
 /** What a thing is on its own: the structure that it belongs to, or else the spot where it lies. */
 export const ownerOrSpot = ({
@@ -20,19 +20,15 @@ export const ownerOrSpot = ({
 /**
  * The name of each placement, by row. Things of one kind that belong to the same structure count
  * up in the order of the plan, which never changes, and so do the stages of what a household adds.
- * Where people stake out a plot first, its number is the name, so a building keeps it from the first
- * pole on.
  */
 export function namesOf(placements: readonly Named[]): string[] {
   const used = new Map<string, number>();
-  const ownerOf = (placement: Named): number | string =>
-    placement.plot === undefined ? ownerOrSpot(placement) : `plot ${placement.plot}`;
   return placements.map((placement): string => {
     const { kind, on, from = '' } = placement;
     const name =
       on === undefined
-        ? `${kind} ${ownerOf(placement)} ${from}`
-        : `${kind} on ${ownerOf(placements[on]!)}`;
+        ? `${kind} ${ownerOrSpot(placement)} ${from}`
+        : `${kind} on ${ownerOrSpot(placements[on]!)}`;
     const count = used.get(name) ?? 0;
     used.set(name, count + 1);
     return count === 0 ? name : `${name} #${count}`;
