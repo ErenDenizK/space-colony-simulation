@@ -535,6 +535,7 @@ export class Town {
     this.copies.choose(camera, perRadian);
     this.traffic.choose(camera, perRadian);
     this.strewn.choose(camera, perRadian);
+    this.strewn.solids.visible = false;
   }
 
   /** Stones that waves reach. */
@@ -663,7 +664,7 @@ export class Town {
   /** See `Copies.chooseCasters`. What is outside always counts as moving. */
   private chooseCasters(beam: Frustum, least: number, texel: number, which: Casters): boolean {
     const isAny = this.copies.chooseCasters(beam, least, texel, which);
-    const others = [this.traffic];
+    const others = [this.traffic, this.strewn];
     for (const { depths } of others) depths.visible = which === 'all' || which === 'moving';
     return others
       .map((other) => other.depths.visible && other.chooseCasters(beam, least, texel))
