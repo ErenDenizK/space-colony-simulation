@@ -26,7 +26,7 @@ import { MAX_LAMPS } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Rotor } from './rotors.ts';
 import { seaScale, seaState, surfPeriod, type SeaScale, type SeaState } from './sea.ts';
-import { footprint, isSite, type Placement } from './settlement.ts';
+import { footprint, type Placement } from './settlement.ts';
 import { coastAt, surfOf, tallOf } from './shore.ts';
 import type { SignRecord } from './signs.ts';
 import type { Terrain } from './terrain.ts';
@@ -196,10 +196,7 @@ export class Hearing {
     if (known && playing && (known.asked += 1) < RECOUNTS) return known;
     // Years may pass between two counts. Whatever happened in them is still news.
     const since = Math.min(day, playing && known ? known.day : Infinity) - RECENT_DAYS;
-    const homes = town.placements.filter((p) => p.kind === 'house' && !isSite(p));
-    // Before there are houses, people live in their ship, and it has a bell too.
-    const houses =
-      homes.length > 0 ? homes : town.placements.filter(({ kind }) => kind === 'home-ship');
+    const houses = town.placements.filter(({ kind }) => kind === 'house');
     this.counted = {
       lights,
       day,

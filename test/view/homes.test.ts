@@ -91,6 +91,17 @@ describe('a home', () => {
     }
   });
 
+  it('looks like its neighbors in height only now and then', () => {
+    const plan = { way: 'coil', matter: 'soil', hands: 'landed', weight: 'light', frigid: true };
+    const names = Array.from(
+      { length: 12 },
+      (_, i) => HOUSES[homeVariant(plan as Parameters<typeof homeVariant>[0], i)]!,
+    );
+    const asPlanned = names.filter((name) => name.includes('frozen-light'));
+    expect(asPlanned).toHaveLength(8);
+    expect(new Set(names).size).toBeGreaterThan(3);
+  });
+
   it('is entered from in front of its door', () => {
     HOUSES.slice(CRATES).forEach((name, i) => {
       const { door } = objectModel('house', CRATES + i);
