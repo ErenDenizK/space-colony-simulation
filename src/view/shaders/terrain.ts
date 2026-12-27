@@ -1320,7 +1320,9 @@ void main() {
   float imaged = 0.0; // share of this light that is a mirror image in ice
 #ifdef WETTED
   if (ruled * max(wetness.under, wetness.gloss) > 0.01) {
-    Light level_ = lightAt(vPosition, up, openSea, uPlain);
+    // A skin of water lies as the ground does, and so does its light. Only what stands is level.
+    Light level_ = light;
+    if (wetness.under > 0.01) level_ = lightAt(vPosition, up, openSea, uPlain);
     // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
     vec3 body = uPlain * 0.3;
     vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
