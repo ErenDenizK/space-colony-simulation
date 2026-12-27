@@ -126,12 +126,9 @@ let busy = 0;
 
 /** One browser that takes programs until none is left. */
 async function serve(): Promise<void> {
-  // On a Mac, the browser that people use asks the real card, which refuses what software lets pass.
-  const browser = await chromium.launch(
-    process.platform === 'darwin'
-      ? { channel: 'chrome', args: ['--ignore-gpu-blocklist'] }
-      : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
-  );
+  const browser = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
   const page = await browser.newPage();
   for (let link = waiting.shift(); link; link = waiting.shift()) {
     const { textures, faults, milliseconds } = await page.evaluate(compile, link);
