@@ -45,7 +45,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -645,6 +645,22 @@ export class Town {
   }
 
   /**
+   * Changes a few rows of `setSettlement`: how much of each stands, and which version it is. Nothing
+   * is laid out anew for that, so people may do it in any picture.
+   */
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    if (rows.size === 0) return;
+    this.placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      if (!now) return p;
+      this.grown[row] = now.grown;
+      return now.variant === p.variant ? p : { ...p, variant: now.variant };
+    });
+    this.copiesStale = true;
+    this.shadowsStale = true;
+  }
+
+  /**
    * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
    * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
    */
@@ -663,7 +679,7 @@ export class Town {
   /** See `Copies.chooseCasters`. What is outside always counts as moving. */
   private chooseCasters(beam: Frustum, least: number, texel: number, which: Casters): boolean {
     const isAny = this.copies.chooseCasters(beam, least, texel, which);
-    const others = [this.traffic];
+    const others = [this.traffic, this.strewn];
     for (const { depths } of others) depths.visible = which === 'all' || which === 'moving';
     return others
       .map((other) => other.depths.visible && other.chooseCasters(beam, least, texel))
@@ -680,7 +696,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        p.dug ? 2 : 1,
+        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,
       motion: p.motion,
@@ -710,7 +726,7 @@ export class Town {
     this.strewn.set(
       this.stones.map((p) => ({
         model: objectModel(p.kind, p.variant),
-        matrix: placed(p, turn, p.flat),
+        matrix: placed(p, turn),
         state: [this.placements.length, 0, p.chance, 1],
         scale: p.scale,
         motion: undefined,
