@@ -670,9 +670,13 @@ export class Town {
       .reduce((any, one) => any || one, isAny);
   }
 
-  /** Draws what stands in the way of the rain, as seen along its way, into the target that is set. */
+  /**
+   * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
+   * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
+   */
   drawShelter(camera: Camera): void {
     this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
+    this.traffic.depths.visible = false;
     this.tools.renderer.render(this.tools.shadows, camera);
     // What the star's maps have chosen is no longer what is shown.
     this.shadowsStale = true;
