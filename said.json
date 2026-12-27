@@ -1,161 +1,262 @@
 {
-  "01-trappist-eye": {
-    "ms": 133,
+  "wind-home": {
+    "ms": 94,
     "eye": [
-      27747,
-      33929,
-      5027
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 3644798,
+    "calls": 644,
+    "textures": 15
+  },
+  "wind-low-sun": {
+    "ms": 103,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 716171,
+    "calls": 175,
+    "textures": 15
+  },
+  "wind-hill": {
+    "ms": 97,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 3030734,
+    "calls": 516,
+    "textures": 15
+  },
+  "shore-bench": {
+    "ms": 83,
+    "eye": [
+      12,
+      12,
+      226
     ],
     "star": 0.16,
     "error": 0,
-    "triangles": 3931052,
-    "calls": 667,
+    "triangles": 2634344,
+    "calls": 677,
     "textures": 15
   },
-  "02-maren-hill": {
-    "ms": 118,
+  "shore-walk": {
+    "ms": 126,
     "eye": [
-      -245,
-      6,
-      -108
+      27703,
+      33928,
+      5091
     ],
-    "star": 0.75,
+    "star": 0.16,
     "error": 0,
-    "triangles": 3648257,
-    "calls": 658,
-    "textures": 15
-  },
-  "03-titan-eye": {
-    "ms": 165,
-    "eye": [
-      -55656,
-      9487,
-      -34511
-    ],
-    "star": 0.25,
-    "error": 0,
-    "triangles": 5203673,
-    "calls": 627,
-    "textures": 15
-  },
-  "04-venus-hill": {
-    "ms": 28,
-    "eye": [
-      161,
-      7,
-      -43
-    ],
-    "star": 0.8,
-    "error": 0,
-    "triangles": 3020822,
-    "calls": 335,
-    "textures": 15
-  },
-  "05-airless-eye": {
-    "ms": 173,
-    "eye": [
-      15972,
-      30635,
-      -19693
-    ],
-    "star": 0.42,
-    "error": 0,
-    "triangles": 5185206,
-    "calls": 603,
-    "textures": 15
-  },
-  "06-r12-hill": {
-    "ms": 117,
-    "eye": [
-      125,
-      20,
-      270
-    ],
-    "star": 0.28,
-    "error": 0,
-    "triangles": 5325492,
-    "calls": 737,
-    "textures": 15
-  },
-  "07-r69-eye": {
-    "ms": 173,
-    "eye": [
-      -2170,
-      32987,
-      -27250
-    ],
-    "star": 0.47,
-    "error": 0,
-    "triangles": 5159300,
-    "calls": 701,
-    "textures": 15
-  },
-  "08-founding-day10": {
-    "ms": 128,
-    "eye": [
-      -160,
-      16,
-      -56
-    ],
-    "hand": "town, 93.9 m",
-    "star": 0.68,
-    "error": 0,
-    "triangles": 3808554,
-    "calls": 701,
-    "textures": 15
-  },
-  "09-mars-night": {
-    "ms": 154,
-    "eye": [
-      214,
-      17,
-      -13
-    ],
-    "star": -0.94,
-    "error": 0,
-    "triangles": 5047189,
+    "triangles": 3271890,
     "calls": 731,
     "textures": 15
   },
-  "10-mars-700m": {
-    "ms": 81,
+  "home-mars": {
+    "ms": 301,
     "eye": [
-      0,
-      1145,
-      1390
+      13751,
+      25865,
+      16750
     ],
-    "hand": "town, 700.0 m",
-    "star": 0.56,
+    "star": 0.5,
     "error": 0,
-    "triangles": 5923170,
-    "calls": 733,
+    "triangles": 5863836,
+    "calls": 685,
     "textures": 15
   },
-  "11-mars-9km": {
-    "ms": 242,
+  "home-trappist-1e": {
+    "ms": 82,
     "eye": [
-      0,
-      13150,
-      9062
+      27753,
+      33929,
+      5006
     ],
-    "hand": "land, 9000.0 m",
-    "star": 0.56,
+    "star": 0.16,
     "error": 0,
-    "triangles": 3164546,
-    "calls": 323,
+    "triangles": 2704788,
+    "calls": 601,
     "textures": 15
   },
-  "12-mars-orbit": {
+  "home-titan": {
+    "ms": 154,
+    "eye": [
+      -55464,
+      9485,
+      -34702
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 4952888,
+    "calls": 576,
+    "textures": 15
+  },
+  "home-maren": {
+    "ms": 96,
+    "eye": [
+      -84408,
+      12220,
+      1650
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 3547023,
+    "calls": 586,
+    "textures": 15
+  },
+  "home-starless": {
     "ms": 89,
     "eye": [
-      -15051,
-      25866,
-      15338
+      32790,
+      39860,
+      2866
     ],
-    "star": 0.56,
+    "star": 1,
     "error": 0,
-    "triangles": 2625523,
-    "calls": 378,
+    "triangles": 3431894,
+    "calls": 507,
     "textures": 15
+  },
+  "night-round-window": {
+    "ms": 80,
+    "eye": [
+      32790,
+      39860,
+      2866
+    ],
+    "star": 1,
+    "error": 0,
+    "triangles": 3408638,
+    "calls": 473,
+    "textures": 15
+  },
+  "home-venus": {
+    "ms": 22,
+    "eye": [
+      8121,
+      33961,
+      28095
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 2561084,
+    "calls": 202,
+    "textures": 15
+  },
+  "neral-window-night": {
+    "ms": 96,
+    "eye": [
+      24718,
+      38752,
+      -20293
+    ],
+    "star": -0.6,
+    "error": 0,
+    "triangles": 4511129,
+    "calls": 548,
+    "textures": 15
+  },
+  "trappist-1e-town-dusk": {
+    "ms": 93,
+    "eye": [
+      27714,
+      33928,
+      5076
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2733513,
+    "calls": 604,
+    "textures": 15
+  },
+  "volcano-morning": {
+    "ms": 93,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 3261604,
+    "calls": 687,
+    "textures": 15
+  },
+  "volcano-noon": {
+    "ms": 86,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": 0.93,
+    "error": 0,
+    "triangles": 2655082,
+    "calls": 573,
+    "textures": 15
+  },
+  "volcano-evening": {
+    "ms": 118,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": -0.15,
+    "error": 0,
+    "triangles": 3199946,
+    "calls": 683,
+    "textures": 15
+  },
+  "volcano-night": {
+    "ms": 48,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": -0.98,
+    "error": 0,
+    "triangles": 3083610,
+    "calls": 620,
+    "textures": 15
+  },
+  "mars-space": {
+    "ms": 75,
+    "eye": [
+      5731,
+      25595,
+      20593
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 4002586,
+    "calls": 621,
+    "textures": 13
+  },
+  "mars-above": {
+    "ms": 151,
+    "eye": [
+      1174,
+      1845,
+      2449
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 1131237,
+    "calls": 213,
+    "textures": 13
   }
 }
