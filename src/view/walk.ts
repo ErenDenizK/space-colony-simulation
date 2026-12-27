@@ -342,12 +342,22 @@ export function metersLeft({ trip, began }: Walk, seconds: number): number {
 export function stepAside(
   figure: Figure,
   { left, right: most }: Advice,
-  { right, speed, passed }: { right: number; speed: number; passed: number },
+  {
+    right,
+    speed,
+    passed,
+    room,
+  }: { right: number; speed: number; passed: number; room: { left: number; right: number } },
 ): void {
   const { aside, drift } = figure;
   const low = Math.min(aside - left, MOST_ASIDE - right);
   const high = Math.max(aside + most, -MOST_ASIDE - right);
-  const target = Math.max(low, Math.min(0, high));
+  // Nobody makes room by going into a wall. Their own way is always free.
+  const target = clamp(
+    Math.max(low, Math.min(0, high)),
+    Math.min(0, aside - room.left),
+    Math.max(0, aside + room.right),
+  );
   const { away, back } = ASIDE_SPEED;
   const fastest = Math.abs(target) > Math.abs(aside) ? away : back;
   // Whoever stands cannot glide to the side.
