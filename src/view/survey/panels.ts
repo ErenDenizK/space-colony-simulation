@@ -9,7 +9,7 @@
 import { STRUCTURE_TYPES } from '../../core/colony/content.ts';
 import { HAULING_PER_TONNE } from '../../core/colony/home-ship.ts';
 import { shareDone } from '../../core/colony/sites.ts';
-import { STEP_DAYS, type ColonyState, type Project, type Site } from '../../core/colony/types.ts';
+import { STEP_DAYS, type ColonyState, type Project } from '../../core/colony/types.ts';
 import { clamp } from '../../core/math.ts';
 import { PANEL, PANELS_IN_STACK } from '../objects/plots.ts';
 
@@ -18,16 +18,6 @@ import { PANEL, PANELS_IN_STACK } from '../objects/plots.ts';
  * that, the scaffold goes up, and after that, it comes down.
  */
 const BUILT_IN = { from: 0.35, to: 0.9 };
-
-/**
- * Whether a building goes up act by act, see `works.ts`: a house for which others waited in the ship
- * when the council decided to build it. That stays so until it is done, also after the ship is empty.
- */
-export function isByHand({ log, ship }: ColonyState, { kind, decision }: Site): boolean {
-  if (kind !== 'house' || !ship) return false;
-  const day = decision === null ? 0 : (log[decision]?.day ?? Infinity);
-  return ship.aboard > 0 || (ship.days.findLast((one) => one.day <= day)?.aboard ?? 0) > 0;
-}
 
 /** The step of the calendar that a state stands at. Its sites know already where they end up. */
 type Now = Pick<ColonyState, 'clock'>;
