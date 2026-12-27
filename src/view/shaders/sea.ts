@@ -241,30 +241,13 @@ uniform vec4 uFree; // see RAY
 uniform vec3 uEmberPath; // x and z of the way to molten rock behind the sea, y how bright it shines on it
 
 
-/** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
-float mirrorShare(float cosine, float spread) {
-  // Two directions that are nearly the same can have a cosine a little above 1.
-  float grazing = pow(clamp(1.0 - cosine, 0.0, 1.0), 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
-  return uRipple.y + (1.0 - uRipple.y) * grazing;
-}
-
+/** The same as in \`GLINT\`, for the liquid of this sea. */
+float mirrorShare(float cosine, float spread) { return mirrorOf(uRipple.y, cosine, spread); }
 /**
  * How much of a small light reaches the eye from countless little mirrors that lean by chance.
  * \`variance\` is the mean square slope along one axis.
  */
-float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) {
-  vec3 middle = normalize(eye + toLight);
-  float c = clamp(dot(middle, n), 1e-3, 1.0);
-  float c2 = c * c;
-  float lean = (1.0 - c2) / c2;
-  float crowd = exp(-min(lean / (2.0 * variance), 60.0)) / (2.0 * PI * variance * c2 * c2);
-  float fresnel = uRipple.y + (1.0 - uRipple.y) * pow(clamp(1.0 - dot(eye, middle), 0.0, 1.0), 5.0);
-  // Waves hide behind each other where the way is low.
-  float low = max(dot(n, toLight), 0.0);
-  float hidden = sqrt(variance) * 0.8;
-  float seen = ahead / (ahead + hidden) * low / (low + hidden);
-  return fresnel * crowd * seen / (4.0 * max(ahead, 0.015));
-}
+float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) { return glintOf(uRipple.y, n, eye, toLight, variance, ahead); }
 
 /** Share of a bell curve above a border, for a curve of a certain width. */
 float bellAbove(float border, float middle, float width) {
