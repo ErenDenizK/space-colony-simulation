@@ -367,11 +367,11 @@ function placeHomeless(town: Town, people: readonly Person[]): void {
     const alive = all.filter(({ end }) => end === null);
     return town.hasFamilies ? (alive.find((one) => !homeless(one)) ?? alive[0]) : all[0];
   };
-  const turns = !state.ship
-    ? people
-    : town.hasFamilies
-      ? largestFirst(state, people, homeless)
-      : familiesFirst(state, people);
+  const turns = town.hasFamilies
+    ? largestFirst(state, people, homeless)
+    : state.ship
+      ? familiesFirst(state, people)
+      : people;
   for (const person of turns) {
     if (!homeless(person)) continue;
     const partner = person.partner === null ? null : state.people[person.partner];
@@ -384,6 +384,8 @@ function placeHomeless(town: Town, people: readonly Person[]): void {
         if (house === null || load[house] === NO_HOUSE) return false;
         // Nobody leaves a newborn alone in the ship, however full the house is.
         if (isNewborn && state.ship) return true;
+        // Families keep every child: it squeezes in with its parent, and all move on together.
+        if (town.hasFamilies && goesWithParents(state, person)) return true;
         if (state.ship && !hasBunks) return load[house]! < HOUSE_CROWDED;
         return load[house]! < (hasBunks ? HOUSE_CAPACITY : HOUSE_CROWDED - 1);
       });
@@ -529,39 +531,67 @@ function swap(town: Town, change: Swap): void {
 
 /**
  * The same for a family that is spread over houses. They come together where the most people of the
- * house can go, and children come first, so that none of them waits alone.
+ * house can go, and children whose parent is there come first. Nobody is taken away from a partner or
+ * a parent beside them: those of the family who share that house move together, or not at all.
  */
 function makeRoom(town: Town, household: readonly Person[]): void {
   const { state, load } = town;
   const isGrown = (one: Person): boolean => ageYears(state, one) >= GROWN_UP;
+  const membersIn = (house: number): Person[] =>
+    household.filter((one) => currentHome(one) === house);
+  const hasParentIn = ({ parents }: Person, house: number): boolean =>
+    (parents ?? []).some((id) => membersIn(house).some((one) => one.id === id));
   const homes = [...new Set(household.map(currentHome))].filter(
     (house): house is number => house !== null && load[house] !== NO_HOUSE,
   );
   const places = homes
-    .filter((house) => household.some((one) => isGrown(one) && currentHome(one) === house))
+    .filter((house) => membersIn(house).some(isGrown))
     .map((house) => {
-      const comers = household.filter((member) => {
-        const home = currentHome(member);
-        return home !== null && home !== house && load[home] !== NO_HOUSE;
-      });
-      return { house, comers, givers: giversIn(town, house, household) };
-    })
-    .filter(({ comers, givers }) => comers.length > 0 && givers.length > 0);
-  const missing = ({ comers, givers }: (typeof places)[number]): number =>
-    Math.max(0, comers.length - givers.length);
-  const [place] = places.sort(
-    (a, b) => missing(a) - missing(b) || a.comers.length - b.comers.length || a.house - b.house,
+      const groups = homes
+        .filter((home) => home !== house)
+        .flatMap((home) => {
+          const members = membersIn(home);
+          const isSettled = members.some(
+            (one) =>
+              members.some(({ id }) => id === one.partner) ||
+              (!isGrown(one) && hasParentIn(one, home)),
+          );
+          return isSettled ? [members] : members.map((one) => [one]);
+        });
+      return { house, groups, givers: giversIn(town, house, household) };
+    });
+  const missing = ({ groups, givers }: (typeof places)[number]): number =>
+    Math.max(0, groups.flat().length - givers.length);
+  places.sort(
+    (a, b) =>
+      missing(a) - missing(b) ||
+      a.groups.flat().length - b.groups.flat().length ||
+      a.house - b.house,
   );
-  if (!place) return;
-  const { house, comers, givers } = place;
-  comers.sort((a, b) => Number(isGrown(a)) - Number(isGrown(b)) || a.id - b.id);
-  comers.slice(0, givers.length).forEach((comes, i) => {
-    const stays =
-      household.find(
-        (one) => currentHome(one) === house && (comes.parents ?? []).includes(one.id),
-      ) ?? household.find((one) => currentHome(one) === house)!;
-    swap(town, { stays, comes, giver: givers[i]!, house, free: currentHome(comes)! });
-  });
+  for (const { house, groups, givers } of places) {
+    const comers: Person[] = [];
+    // A child who sleeps apart from every parent is brought to one, and to nobody else.
+    const isLoneChild = ([one, other]: readonly Person[]): boolean => !other && !isGrown(one!);
+    const rank = (group: readonly Person[]): number =>
+      !isLoneChild(group) ? 1 : hasParentIn(group[0]!, house) ? 0 : 2;
+    groups.sort((a, b) => rank(a) - rank(b) || a[0]!.id - b[0]!.id);
+    for (const group of groups) {
+      if (comers.length + group.length > givers.length) continue;
+      const parents = group[0]!.parents ?? [];
+      if (rank(group) === 2 && !comers.some(({ id }) => parents.includes(id))) continue;
+      comers.push(...group);
+    }
+    if (comers.length === 0) continue;
+    const there = membersIn(house);
+    comers.forEach((comes, i) => {
+      const stays =
+        there.find(({ id }) => (comes.parents ?? []).includes(id)) ??
+        there.find(({ id }) => comes.partner === id) ??
+        there.find(isGrown)!;
+      swap(town, { stays, comes, giver: givers[i]!, house, free: currentHome(comes)! });
+    });
+    return;
+  }
 }
 
 /**

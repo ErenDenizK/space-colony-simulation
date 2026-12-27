@@ -217,6 +217,104 @@ describe('families that land', () => {
   });
 });
 
+/** The living parents of somebody. */
+const parentsOf = ({ people }: ColonyState, { parents }: Person): Person[] =>
+  (parents ?? []).map((id) => people[id]!).filter(({ end }) => end === null);
+/** A child who lives elsewhere than every living parent. */
+const isApart = (state: ColonyState, person: Person): boolean => {
+  const parents = parentsOf(state, person);
+  return (
+    parents.length > 0 && !parents.some((parent) => currentHome(parent) === currentHome(person))
+  );
+};
+
+describe('families in their houses', () => {
+  it('begin together in a town that stands ready, also where it is too small for them', () => {
+    // The usual cargo pays for too few houses here.
+    for (const world of ['maren', 'trappist-1e'])
+      for (const crew of [80, 100])
+        for (const seed of LUCKS) {
+          const { state } = foundColony(
+            createExperiment(findPreset(world), seed, { crew, party: 'families' }),
+          );
+          const apart = state.people.filter(
+            (person) => isChild(state, person) && isApart(state, person),
+          );
+          expect(apart, `${world}, ${crew} people, luck ${seed}`).toEqual([]);
+        }
+  });
+
+  it('take a child with them when the ship is closed, however full the house is', () => {
+    // In these colonies, a child slept among strangers for weeks while its parent had a new home.
+    for (const seed of [5101, 5102, 5103, 5108]) {
+      const context = land(80, seed, { cargoTonnes: 900 });
+      const { state } = context;
+      while (state.clock.day < 600) {
+        stepColony(context);
+        const apart = living(state).filter(
+          (person) => isChild(state, person) && isApart(state, person),
+        );
+        expect(apart, `luck ${seed}, day ${state.clock.day}`).toEqual([]);
+      }
+    }
+  });
+
+  it('never take a child from a parent to live with somebody else, nor anybody to and fro', () => {
+    // Each of these did one or the other when it brought a new family under one roof.
+    let moves = 0;
+    for (const [world, seed] of [
+      ['starless', 308],
+      ['venus', 306],
+      ['mars', 310],
+    ] as const) {
+      const context = foundColony({
+        ...createExperiment(findPreset(world), seed, { party: 'families' }),
+        founding: 'gradual',
+      });
+      const { state } = context;
+      while (state.clock.day < 1500) {
+        const before = new Map(living(state).map((person) => [person, currentHome(person)]));
+        stepColony(context);
+        for (const [person, house] of before) {
+          if (person.end || !isChild(state, person) || house === null) continue;
+          if (currentHome(person) === house || !isApart(state, person)) continue;
+          const had = parentsOf(state, person).some((parent) => before.get(parent) === house);
+          expect(had, `${world}, day ${state.clock.day}, ${person.name}`).toBe(false);
+        }
+      }
+      const texts = state.log.filter(({ kind }) => kind === 'moved').map(({ text }) => text);
+      const swaps = texts.filter((text) => !text.includes('from the ship'));
+      expect(new Set(swaps).size).toBe(swaps.length);
+      moves += swaps.length;
+    }
+    expect(moves).toBeGreaterThan(3);
+  });
+
+  it('are told with their own people, and nobody else is taken for one of their children', () => {
+    let families = 0;
+    for (const seed of [23, 101, 102, 103]) {
+      const { log, people } = runColonyUntil(experimentWith(80, seed), 500).state;
+      for (const { kind, text, people: moved } of log) {
+        if (kind !== 'moved') continue;
+        // The names between "with their children" and the verb.
+        for (const [, list] of text.matchAll(
+          /with (?:his|her|their) (?:son|daughter|children) ([^.]*?) moves? /g,
+        )) {
+          families += 1;
+          const listed = moved.map((id) => people[id]!).filter(({ name }) => list!.includes(name));
+          expect(listed.length).toBeGreaterThan(0);
+          for (const one of listed)
+            expect(
+              moved.some((id) => areKin(one, people[id]!)),
+              text,
+            ).toBe(true);
+        }
+      }
+    }
+    expect(families).toBeGreaterThan(40);
+  });
+});
+
 describe('who really lands', () => {
   it('is a work crew where nobody says anything, and with very few people', () => {
     expect(partyOf({ crew: 80 })).toBe('crew');

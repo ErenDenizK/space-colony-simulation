@@ -40,14 +40,21 @@ function whose(person: Person, partner: Person | undefined, old: Person): string
   return `${isOwn || !partner ? her : `${partner.name.split(' ')[0]}'s`} ${old.female ? 'mother' : 'father'}`;
 }
 
-/** Names with who belongs to whom, such as "Ada Kim and her partner Luca Sato, and Mei Khan". */
-function household(state: ColonyState, moved: readonly Person[]): string {
+/** People who belong together, in words, and whether a child or an old parent is among them. */
+interface Group {
+  words: string;
+  people: number;
+  isFamily: boolean;
+}
+
+/** Who belongs to whom, such as "Ada Kim and her partner Luca Sato with their son Ben Kim". */
+function groupsOf(state: ColonyState, moved: readonly Person[]): Group[] {
   const told = new Set<Person>();
   // An old parent comes after the child they landed with.
   const isOld = (person: Person): number =>
     moved.some((one) => person.children.includes(one.id) && ageYears(state, one) >= 18) ? 1 : 0;
   const inOrder = [...moved].sort((a, b) => isOld(a) - isOld(b));
-  const groups = inOrder.flatMap((person) => {
+  return inOrder.flatMap((person) => {
     if (told.has(person)) return [];
     told.add(person);
     const partner = moved.find(({ id }) => id === person.partner && !told.has(state.people[id]!));
@@ -69,19 +76,42 @@ function household(state: ColonyState, moved: readonly Person[]): string {
     const her = person.female ? 'her' : 'his';
     const their = partner ? 'their' : her;
     const word = children.length > 1 ? 'children' : children[0]?.female ? 'daughter' : 'son';
-    return [
-      [
-        `${person.name}${partner ? ` and ${her} partner ${partner.name}` : ''}`,
-        children.length > 0
-          ? ` with ${their} ${word} ${listOf(children.map(({ name }) => name))}`
-          : '',
-        old
-          ? `${children.length > 0 ? ', and' : ' with'} ${whose(person, partner, old)} ${old.name}`
-          : '',
-      ].join(''),
-    ];
+    const words = [
+      `${person.name}${partner ? ` and ${her} partner ${partner.name}` : ''}`,
+      children.length > 0
+        ? ` with ${their} ${word} ${listOf(children.map(({ name }) => name))}`
+        : '',
+      old
+        ? `${children.length > 0 ? ', and' : ' with'} ${whose(person, partner, old)} ${old.name}`
+        : '',
+    ].join('');
+    const people = 1 + (partner ? 1 : 0) + children.length + (old ? 1 : 0);
+    return [{ words, people, isFamily: children.length > 0 || old !== undefined }];
   });
-  return listOf(groups);
+}
+
+const moves = (people: number): string => (people === 1 ? 'moves' : 'move');
+
+/**
+ * Who moves where, in one sentence or more. Behind a list of children, every other name would sound
+ * like one more child, so whoever comes along with a family has a sentence of their own.
+ */
+function whoMoves(state: ColonyState, moved: readonly Person[], where: string): string {
+  const groups = groupsOf(state, moved);
+  const [family, ...families] = groups.filter(({ isFamily }) => isFamily);
+  const others = groups.filter(({ isFamily }) => !isFamily);
+  const [first, second] = others;
+  const people = others.reduce((sum, one) => sum + one.people, 0);
+  const names =
+    second && others.length === 2 && people > 2
+      ? `${first!.words}, and ${second.words}`
+      : listOf(others.map(({ words }) => words));
+  if (!family) return `${names} ${moves(people)} ${where}`;
+  return [
+    `${family.words} move ${where}`,
+    ...families.map(({ words }) => `${words} move in with them.`),
+    ...(first ? [`${names} ${moves(people)} in with them.`] : []),
+  ].join(' ');
 }
 
 /** Why it was the turn of these people, as a sentence. */
@@ -164,23 +194,74 @@ export function tellOfMove(
   record(state, {
     kind: 'moved',
     weight: eventsOf(state, 'moved').length === 0 ? 2 : 0,
-    text: `${household(state, moved)} ${moved.length === 1 ? 'moves' : 'move'} ${from}into ${structureName(house)}${others}.`,
+    text: whoMoves(state, moved, `${from}into ${structureName(house)}${others}.`),
     causes,
     people: [...moved, ...along].map(({ id }) => id),
     structures: [house.id],
   });
 }
 
-/** "They are a couple.", or whose child it is. */
-function whyTogether({ stays, comes }: Swap): string {
-  const word = wordFor(stays, comes);
-  if (word === 'partner') return 'They are a couple.';
-  return word === ''
-    ? 'They are one family.'
-    : `${firstOf(comes)} is ${stays.female ? 'her' : 'his'} ${word}.`;
+const firstOf = ({ name }: Person): string => name.split(' ')[0]!;
+const their = ({ female }: Person): string => (female ? 'her' : 'his');
+
+/**
+ * What `other` is to somebody, such as "daughter of Ada Kim", also through a partner: a child whom
+ * the partner has brought is no relative of theirs in the record.
+ */
+function tieTo(state: ColonyState, person: Person, other: Person): string {
+  const word = wordFor(person, other);
+  if (word) return `${word} of ${person.name}`;
+  const partner = person.partner === null ? undefined : state.people[person.partner];
+  const through = partner ? wordFor(partner, other) : '';
+  return through ? `${through} of ${partner!.name}` : `relative of ${person.name}`;
 }
 
-const firstOf = ({ name }: Person): string => name.split(' ')[0]!;
+/** "They are a couple.", or whose child it is. */
+function whyTogether(state: ColonyState, { stays, comes }: Swap): string {
+  const word = wordFor(stays, comes);
+  if (word === 'partner') return 'They are a couple.';
+  if (word) return `${firstOf(comes)} is ${their(stays)} ${word}.`;
+  const partner = stays.partner === null ? undefined : state.people[stays.partner];
+  const through = partner ? wordFor(partner, comes) : '';
+  return through
+    ? `${firstOf(comes)} is the ${through} of ${their(stays)} partner ${firstOf(partner!)}.`
+    : 'They are one family.';
+}
+
+/** "Luca and his children Nadia and Hiro move in with his partner Zofia." */
+function tellOfFamily(swaps: readonly Swap[]): string {
+  const { stays } = swaps[0]!;
+  const comers = swaps.map(({ comes }) => comes);
+  const childrenOf = ({ children }: Person): Person[] =>
+    comers.filter(({ id }) => children.includes(id));
+  const lead =
+    comers.find(({ id }) => id === stays.partner) ??
+    comers.find((one) => childrenOf(one).length > 0);
+  if (!lead) {
+    const [tie, ...ties] = [...new Set(comers.map((one) => wordFor(one, stays)))];
+    const whom = tie && ties.length === 0 ? `their ${tie} ${firstOf(stays)}` : stays.name;
+    return `${listOf(comers.map(firstOf))} move in with ${whom}.`;
+  }
+  const children = childrenOf(lead);
+  const word = children.length > 1 ? 'children' : children[0]?.female ? 'daughter' : 'son';
+  const old = comers.filter(({ id }) => lead.parents?.includes(id));
+  const who = [
+    firstOf(lead),
+    ...old.map((one) => `${their(lead)} ${wordFor(lead, one)} ${firstOf(one)}`),
+    ...(children.length > 0 ? [`${their(lead)} ${word} ${listOf(children.map(firstOf))}`] : []),
+  ];
+  const tie = wordFor(lead, stays);
+  const whom = tie ? `${their(lead)} ${tie} ${firstOf(stays)}` : stays.name;
+  const others = comers.filter(
+    (one) => one !== lead && !children.includes(one) && !old.includes(one),
+  );
+  return [
+    `${listOf(who)} ${moves(who.length + children.length)} in with ${whom}.`,
+    ...(others.length > 0
+      ? [`${listOf(others.map(firstOf))} ${moves(others.length)} in as well.`]
+      : []),
+  ].join(' ');
+}
 
 /** Writes down that couples and families live together at last, and who made room for them. */
 export function tellOfSwaps(state: ColonyState, swaps: readonly Swap[]): void {
@@ -188,20 +269,26 @@ export function tellOfSwaps(state: ColonyState, swaps: readonly Swap[]): void {
   const [first] = swaps;
   const at = (id: number): string => structureName(state.structures[id]!);
   const areCouples = swaps.every(({ stays, comes }) => stays.partner === comes.id);
+  const houses = [...new Set(swaps.map(({ house }) => house))];
+  const alone = (swap: Swap): string =>
+    `${swap.comes.name} moves into ${at(swap.house)} to ${swap.stays.name}. ${whyTogether(state, swap)}`;
   record(state, {
     kind: 'moved',
     weight: 0,
     text:
       swaps.length === 1
-        ? `${first!.comes.name} moves into ${at(first!.house)} to ${first!.stays.name}. ${whyTogether(first!)}`
+        ? alone(first!)
         : areCouples
           ? `${countOf(swaps.length, 'couple')} who lived apart move together.`
-          : `${listOf(swaps.map(({ comes }) => firstOf(comes)))} move in with their families, who lived in other houses.`,
+          : houses
+              .map((house) => swaps.filter((swap) => swap.house === house))
+              .map((here) => (here.length === 1 ? alone(here[0]!) : tellOfFamily(here)))
+              .join(' '),
     causes: swaps.slice(0, 4).map(({ stays, comes, giver, house, free }) => ({
       fact:
         swaps.length === 1
           ? `Nobody had a free bed, so ${giver.name} went to ${at(free)} and gave them this one.`
-          : `${giver.name} left a bed in ${at(house)} to ${comes.name}, the ${wordFor(stays, comes) || 'relative'} of ${stays.name}, and went to ${at(free)}.`,
+          : `${giver.name} left a bed in ${at(house)} to ${comes.name}, the ${tieTo(state, stays, comes)}, and went to ${at(free)}.`,
     })),
     people: swaps.flatMap(({ stays, comes, giver }) => [stays.id, comes.id, giver.id]),
     structures: [...new Set(swaps.flatMap(({ house, free }) => [house, free]))],
