@@ -1,302 +1,262 @@
 {
-  "g00": {
-    "ms": 17410,
-    "day": 9541.204,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.47202122899708,
-    "maps": 30
+  "wind-home": {
+    "ms": 181,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 3609306,
+    "calls": 632,
+    "textures": 15
   },
-  "g01": {
-    "ms": 8,
-    "day": 9541.204,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228952258,
-    "maps": 30
+  "wind-low-sun": {
+    "ms": 172,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 690561,
+    "calls": 154,
+    "textures": 15
   },
-  "g02": {
-    "ms": 7,
-    "day": 9541.204,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228907371,
-    "maps": 30
+  "wind-hill": {
+    "ms": 139,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 3026082,
+    "calls": 511,
+    "textures": 15
   },
-  "g03": {
-    "ms": 7,
-    "day": 9541.204,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228862419,
-    "maps": 30
+  "shore-bench": {
+    "ms": 156,
+    "eye": [
+      12,
+      12,
+      226
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2630606,
+    "calls": 670,
+    "textures": 15
   },
-  "g04": {
-    "ms": 6,
-    "day": 9541.204,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228817392,
-    "maps": 30
+  "shore-walk": {
+    "ms": 129,
+    "eye": [
+      27703,
+      33928,
+      5091
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 3189948,
+    "calls": 705,
+    "textures": 15
   },
-  "g05": {
-    "ms": 7,
-    "day": 9541.205,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228772306,
-    "maps": 30
+  "home-mars": {
+    "ms": 234,
+    "eye": [
+      13516,
+      25866,
+      16875
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 7682234,
+    "calls": 771,
+    "textures": 15
   },
-  "g06": {
-    "ms": 7,
-    "day": 9541.205,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228727153,
-    "maps": 30
+  "home-trappist-1e": {
+    "ms": 81,
+    "eye": [
+      27753,
+      33929,
+      5006
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2662818,
+    "calls": 564,
+    "textures": 15
   },
-  "g07": {
-    "ms": 7,
-    "day": 9541.205,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.472021228681935,
-    "maps": 30
+  "home-titan": {
+    "ms": 150,
+    "eye": [
+      -55464,
+      9485,
+      -34702
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 4952888,
+    "calls": 576,
+    "textures": 15
   },
-  "g08": {
-    "ms": 9,
-    "day": 9541.205,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269618586,
-    "maps": 30
+  "home-maren": {
+    "ms": 97,
+    "eye": [
+      -84408,
+      12220,
+      1650
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 3547023,
+    "calls": 586,
+    "textures": 15
   },
-  "g09": {
-    "ms": 7,
-    "day": 9541.205,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269573238,
-    "maps": 30
+  "home-starless": {
+    "ms": 93,
+    "eye": [
+      32394,
+      39860,
+      5050
+    ],
+    "star": 1,
+    "error": 0,
+    "triangles": 4417173,
+    "calls": 673,
+    "textures": 15
   },
-  "g10": {
-    "ms": 7,
-    "day": 9541.205,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269527827,
-    "maps": 30
+  "night-round-window": {
+    "ms": 84,
+    "eye": [
+      32394,
+      39860,
+      5050
+    ],
+    "star": 1,
+    "error": 0,
+    "triangles": 4032700,
+    "calls": 587,
+    "textures": 15
   },
-  "g11": {
-    "ms": 8,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269482349,
-    "maps": 30
+  "home-venus": {
+    "ms": 23,
+    "eye": [
+      8121,
+      33961,
+      28095
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 2561084,
+    "calls": 202,
+    "textures": 15
   },
-  "g12": {
-    "ms": 7,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269436812,
-    "maps": 30
+  "neral-window-night": {
+    "ms": 165,
+    "eye": [
+      -15999,
+      38753,
+      27853
+    ],
+    "star": -0.6,
+    "error": 0,
+    "triangles": 3552811,
+    "calls": 683,
+    "textures": 16
   },
-  "g13": {
-    "ms": 7,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269391206,
-    "maps": 30
+  "trappist-1e-town-dusk": {
+    "ms": 89,
+    "eye": [
+      27714,
+      33928,
+      5076
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2682865,
+    "calls": 580,
+    "textures": 15
   },
-  "g14": {
-    "ms": 7,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269345532,
-    "maps": 30
+  "volcano-morning": {
+    "ms": 78,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 3261604,
+    "calls": 687,
+    "textures": 15
   },
-  "g15": {
-    "ms": 7,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269299798,
-    "maps": 30
+  "volcano-noon": {
+    "ms": 81,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": 0.93,
+    "error": 0,
+    "triangles": 2655082,
+    "calls": 573,
+    "textures": 15
   },
-  "g16": {
-    "ms": 7,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269254,
-    "maps": 30
+  "volcano-evening": {
+    "ms": 79,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": -0.15,
+    "error": 0,
+    "triangles": 3199946,
+    "calls": 683,
+    "textures": 15
   },
-  "g17": {
-    "ms": 7,
-    "day": 9541.206,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773269208133,
-    "maps": 30
+  "volcano-night": {
+    "ms": 43,
+    "eye": [
+      -225,
+      7,
+      -90
+    ],
+    "star": -0.98,
+    "error": 0,
+    "triangles": 3083610,
+    "calls": 620,
+    "textures": 15
   },
-  "g18": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.4707732691622,
-    "maps": 30
+  "mars-space": {
+    "ms": 92,
+    "eye": [
+      5731,
+      25595,
+      20593
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5800852,
+    "calls": 691,
+    "textures": 15
   },
-  "g19": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.47077326911621,
-    "maps": 30
-  },
-  "g20": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.47077326907015,
-    "maps": 30
-  },
-  "g21": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.47077326902403,
-    "maps": 30
-  },
-  "g22": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773268977847,
-    "maps": 30
-  },
-  "g23": {
-    "ms": 6,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773268931604,
-    "maps": 30
-  },
-  "h0": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773268931547,
-    "maps": 30
-  },
-  "h1": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.47077326893149,
-    "maps": 30
-  },
-  "h2": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773268931433,
-    "maps": 30
-  },
-  "h3": {
-    "ms": 6,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.47077326893138,
-    "maps": 30
-  },
-  "h4": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773268931318,
-    "maps": 30
-  },
-  "h5": {
-    "ms": 7,
-    "day": 9541.207,
-    "clock": 0.5,
-    "rain": 0,
-    "programs": 75,
-    "unforeseen": [],
-    "exposure": 8.470773268931271,
-    "maps": 30
+  "mars-above": {
+    "ms": 152,
+    "eye": [
+      1177,
+      1845,
+      2448
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 1789840,
+    "calls": 233,
+    "textures": 15
   }
 }
