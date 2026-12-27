@@ -75,8 +75,9 @@ float rows(vec2 at, vec2 way, float size) {
   vec2 q = vec2(dot(at, way), dot(at, vec2(-way.y, way.x)));
   vec4 wide = texture(uNoise, cutAt(q / (size * vec2(170.0, 210.0)) + 2.0));
   vec4 bend = texture(uNoise, cutAt(q / (size * vec2(34.0, 47.0)) + 7.0));
-  float phase = q.x / size + (wide.r - 0.5) * 15.0 + (bend.g - 0.5) * 1.6;
-  float other = q.x / (size * 1.13) + (wide.g - 0.5) * 15.0 + (bend.b - 0.5) * 1.6 + 0.4;
+  // Rows bend by less than their own distance from one to the next, or they would close to rings.
+  float phase = q.x / size + (wide.r - 0.5) * 7.0 + (bend.g - 0.5) * 1.5;
+  float other = q.x / (size * 1.24) + (wide.g - 0.5) * 7.0 + (bend.b - 0.5) * 1.5 + 0.4;
   float a = 0.5 + 0.5 * cos(6.2831853 * phase);
   float b = 0.5 + 0.5 * cos(6.2831853 * other);
   // Narrow crests and wide troughs, as waves that swing to and fro leave them.
@@ -84,7 +85,9 @@ float rows(vec2 at, vec2 way, float size) {
   // Where the last thin water ran over them, their crests are worn flat.
   float crest = pow(both, 1.6);
   crest = mix(crest, min(crest, 0.55), smoothstep(0.52, 0.68, bend.a * 0.4 + wide.b * 0.6));
-  return (crest - 0.4) * shows(size) * mix(0.7, 1.15, bend.r);
+  // Here and there a few of them run out.
+  float runs = mix(0.35, 1.0, smoothstep(0.3, 0.5, wide.b));
+  return (crest - 0.4) * shows(size) * mix(0.6, 1.25, bend.r) * runs;
 }
 /** Height in meters above the bed of the map, and stones. */
 vec2 bedSkin(vec2 at, vec4 bed) {
