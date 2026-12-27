@@ -1,7 +1,9 @@
 /** A bare page for tools: it draws exactly what a script asks for, with no interface around it. */
 
+import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
+import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
@@ -16,6 +18,8 @@ import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
+import type { Survey } from '../view/survey/survey.ts';
+import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
@@ -25,6 +29,13 @@ import { find, plainEye, type Found, type Look } from './lab-places.ts';
 interface LabRequest {
   /** A preset's id, or `r` and a number for an imagined planet. */
   planet: string;
+  /**
+   * Shows the trial whose people build their town themselves, on this day of its life. The other
+   * wishes about a planet and its colony then count for nothing.
+   */
+  founding?: number;
+  /** Another sheet for that town than the one in `shared/`. */
+  survey?: Survey;
   /** A planet that is neither a preset nor drawn at random. It takes the place of `planet`. */
   custom?: Planet;
   changes?: Partial<PlanetParameters>;
@@ -113,6 +124,8 @@ export interface LabShot {
    * compass direction, and how much steeper than usual it looks, both in degrees.
    */
   free?: { x?: number; z?: number; size: number; heading?: number; lean?: number };
+  /** The eye of the small window in a surveyed town, or one that differs from it in some way. */
+  tripod?: Partial<Tripod>;
   /** A visitor takes hold of the eye where the film has it, some seconds ago. */
   taken?: number;
   /** Where a free eye goes before the picture, as with the key that brings it home to the town. */
@@ -140,6 +153,8 @@ export interface LabShot {
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 let view: ColonyView | null = null;
 let planet: Planet | null = null;
+/** The day on which the founding trial is shown, or null for any other colony. */
+let founded: number | null = null;
 let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
@@ -201,15 +216,20 @@ export const lab = {
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
     const quality: Quality = { ...known, samples: samples === 1 ? 0 : samples };
+    founded = request.founding ?? null;
+    const life = founded === null ? null : new SharedLife(FOUNDING_REHEARSAL).on(founded);
+    const drawn = life && (request.survey ?? (sheet as unknown as Survey));
     const base = request.custom ?? planetByName(request.planet);
-    planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
+    planet = life
+      ? life.experiment.planet
+      : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
     const world = buildWorld(planet, quality.terrainSegments);
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
-    const context = runColony(
-      createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40),
-    );
+    const state = life
+      ? withWorkUnderWay(life)
+      : runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40)).state;
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
     view.stage.onRefusal = (reason) =>
@@ -222,16 +242,17 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land === 'pages', true);
     if (request.foresees) view.stage.foresee();
-    view.setWorld(planet, world);
+    view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
-    view.setRun(context.state);
+    if (life) view.grow(state);
+    else view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
       worldMs: Math.round(t1 - t0),
       runMs: Math.round(t2 - t1),
-      outcome: context.state.outcome,
-      structures: context.state.structures.length,
+      outcome: state.outcome,
+      structures: state.structures.length,
     };
   },
   /**
@@ -276,7 +297,7 @@ export const lab = {
     if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
     view.position = 0;
-    const day = (shot.year ?? 20) * 365;
+    const day = founded ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -311,6 +332,10 @@ export const lab = {
     if (shot.free) {
       const { x = 0, z = 0, size: high, heading = 0, lean } = shot.free;
       view.placeFree(x, z, high, heading, lean);
+    }
+    if (shot.tripod) {
+      if (!view.surveyed) throw new Error('Nobody has surveyed this town.');
+      view.standOn({ ...view.surveyed, ...shot.tripod }, size.width / size.height);
     }
     if (shot.taken !== undefined) {
       view.pose(size.width / size.height);

@@ -23,6 +23,7 @@ import {
   type SharedIndex,
   type SharedPlan,
 } from '../core/shared.ts';
+import type { Survey } from '../view/survey/survey.ts';
 import { make } from './dom.ts';
 import { endOf } from './timeline.ts';
 import {
@@ -169,6 +170,16 @@ export class SharedColony {
       ? catchingUp(this.day - (this.before?.day ?? 0))
       : greetBeforeLanding(this.world, plan, plan.daysPerDay);
     this.greeting = this.told;
+  }
+
+  /**
+   * Where everything goes in a town that its people build themselves, or null for any other. Only
+   * the trial has one, and a page that shows another colony does not load it.
+   */
+  async survey(): Promise<Survey | null> {
+    if (this.plan.founding !== 'gradual') return null;
+    const { default: drawn } = await import('../../shared/founding-trial.json');
+    return drawn as unknown as Survey;
   }
 
   private get world(): string {

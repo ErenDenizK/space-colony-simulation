@@ -26,6 +26,7 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform float uAirTop;
 uniform float uGasHeight;
+uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
 uniform float uHazeHeight;
 uniform vec3 uGas;
 uniform vec3 uHaze;
@@ -43,12 +44,12 @@ uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec3 uCloudColor;
-uniform vec3 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet
+uniform vec2 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow
 uniform float uCloudWorld;
 uniform float uCloudGrowth; // how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
-uniform vec3 uSkyHalo; // glow around the star, as a share of its beam
-uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
+uniform float uCloudTurn;
+uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
@@ -68,6 +69,15 @@ vec3 turned(vec3 q) {
 }
 const float LOWEST_SINE = -0.5;
 
+/**
+ * Height in the air of the ground for a height in the picture. For an eye in space, all air has sunk
+ * closer to the ground, see \`rim.ts\`. The tables and the scale heights belong to the air as it is
+ * from the ground, so everybody who asks them goes through this.
+ */
+float airHeight(float height) { return max(height * uThin.x - uThin.y, 0.0); }
+/** The way back. */
+float shownHeight(float height) { return (height + uThin.y) / uThin.x; }
+
 /** Reads one of the tables. Its texels never mix with those of its neighbors. */
 vec3 airTable(vec2 uv, vec4 table) {
   uv = clamp(uv, 0.0, 1.0) * (table.xy - 1.0) + 0.5;
@@ -76,7 +86,7 @@ vec3 airTable(vec2 uv, vec4 table) {
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
 vec3 starlightAt(float height, float sine) {
-  float r = uRadius + clamp(height, 0.0, uAirTop - 1.0);
+  float r = uRadius + min(airHeight(height), uAirTop - 1.0);
   float top = uRadius + uAirTop;
   float horizon = sqrt(max(top * top - uRadius * uRadius, 0.0));
   float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
@@ -95,7 +105,7 @@ vec3 starlightAt(float height, float sine) {
  * the surface below is land and not open sea, because a good part of this light has come from there.
  */
 vec3 scatteredAt(float height, float sine, float bright) {
-  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(clamp(height / uAirTop, 0.0, 1.0)));
+  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirTop, 1.0)));
   vec3 overLand = airTable(uv, ${place('scatter')});
   return bright >= 1.0 ? overLand : mix(airTable(uv, ${place('scatterOverDark')}), overLand, bright);
 }
@@ -104,7 +114,7 @@ vec3 scatteredAt(float height, float sine, float bright) {
 vec3 skyAt(float height, float sine) {
   vec2 uv = vec2(
     (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
-    sqrt(clamp(height / (uAirTop * 0.6), 0.0, 1.0))
+    sqrt(min(airHeight(height) / (uAirTop * 0.6), 1.0))
   );
   return airTable(uv, ${place('sky')});
 }
@@ -139,6 +149,10 @@ float unevenDepth(float depth, float uneven) {
 float lobe(float g, float cosine) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
 }
+/** How the light that went astray in the air differs between the side of a low star and the other. */
+vec3 skySide(float cosine) {
+  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
+}
 /**
  * How the last light differs between surfaces, 1 on level ground. After the star has set, most of what is
  * left comes from a wide band above the place where it went down. Even a slope of a few degrees then
@@ -172,7 +186,7 @@ uniform sampler2D uCloudMap;
 vec2 cloudPlace(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
-  return vec2((atan(d.z, d.x) + uShadeLeft.z) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
+  return vec2((atan(d.z, d.x) + uCloudTurn) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
 
 /** Width of a texel of that map, in meters. */
@@ -186,11 +200,14 @@ vec2 cloudWeather(vec3 onSphere, float meters) {
   return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(meters / cloudTexel(), 1.0))).rg;
 }
 
-/** How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. */
-float cloudRelief(vec3 onSphere) {
+/**
+ * How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. What is smaller than
+ * \`grain\` is left out.
+ */
+float cloudRelief(vec3 onSphere, float grain) {
   vec2 uv = cloudPlace(onSphere);
-  float here = cloudSmooth(uv, 0.0);
-  return (here - cloudSmooth(uv, 2100.0)) + 0.7 * (here - cloudSmooth(uv, 8500.0));
+  float here = cloudSmooth(uv, grain);
+  return (here - cloudSmooth(uv, max(grain, 2100.0))) + 0.7 * (here - cloudSmooth(uv, 8500.0));
 }
 
 /** From this level on, the noise is flat. Every channel has a mean of one half. */
@@ -219,6 +236,12 @@ float cloudThrough(float depth, float sine) {
  */
 const vec3 CURLS = vec3(60.0, 140.0, 0.2);
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
+/**
+ * How far inside of a small cloud of a fair day the place lies that \`cloudBorder\` was last asked for: about
+ * 0 at its rim and 0.2 in its middle, and 1 where there are no such clouds. Their border stops to grow at
+ * 0.09 on this scale, too early to tell the middle from the rim.
+ */
+float fairHeap = 1.0;
 
 /**
  * Where clouds end to the side over a point on the ground, seen from the planet's center: 0 at the
@@ -240,11 +263,15 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
   float fair = -1.0;
+  fairHeap = 1.0;
   if (uFair.x * uFair.y > 0.0 && free < 1.0) {
     // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
     vec3 adrift = q + uDrift * 1.3;
     float puffs = noiseLevel(adrift / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(adrift / 1150.0, fine - 4.2).g * 0.35;
-    fair = min((puffs - 0.63 + 0.15 * uFair.x) / 0.13, 0.72) - free * 2.0 - (1.0 - uFair.y);
+    float inside = puffs - 0.63 + 0.15 * uFair.x;
+    fair = min(inside / 0.13, 0.72) - free * 2.0 - (1.0 - uFair.y);
+    // Where the weather has a cloud of its own, that one counts.
+    fairHeap = max(inside, 0.5 * (n - edge + 0.06)) + 0.4 * free;
   }
   free *= 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
   if (free > 0.0) {
@@ -370,9 +397,12 @@ Weather weatherAt(vec3 p, float sine) {
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
   if (uCloud.x <= 0.0) return weather;
   float thin = 0.0;
-  if (height < uCloud.z) {
+  // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
+  // bit by bit, or a line would run around every summit.
+  float below = clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0);
+  if (below > 0.0) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
-    float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
+    float climb = max(0.5 * (uCloud.z + uCloud.w) - height, 0.0) / max(sine, 0.12);
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     float open = exp(-field.x * depth * 0.55 * uShadeLeft.x);
@@ -402,8 +432,8 @@ Weather weatherAt(vec3 p, float sine) {
     // stains that their shade has left behind. This is its mean: the map is spread evenly, and a cloud
     // begins 0.17 inside of its share.
     field.y = mix(0.9 * max(uCloud.x - 0.17, 0.0), field.y, uShadeLeft.x);
-    weather.direct *= open * veiled;
-    weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
+    weather.direct *= mix(1.0, open * veiled, below);
+    weather.overcast = below * uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y;
   }
   // Clouds trade direct light for a soft gray light from everywhere.
@@ -419,30 +449,7 @@ float domeOver(vec3 n, vec3 up, float sine, float overcast) {
   return mix(0.5 + 0.5 * dot(n, up), 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
 }
 
-/**
- * How much of the clear sky's light a surface gets, 1 on level ground. By day the sky toward a low star
- * is many times brighter than behind it, and the numbers for it are integrals of the sky that is drawn.
- * See \`sideTable\` in \`air.ts\`. Between the four faces that it knows, this agrees with the
- * integral to about a tenth.
- */
-float skyOver(vec3 n, vec3 up, float sine, float overcast) {
-  float rise = dot(n, up);
-  float ahead = (dot(n, uStarDirection) - rise * sine) / sqrt(max(1.0 - sine * sine, 1e-3));
-  float beside = uSkyFaces.z;
-  float even = 0.5 * (uSkyFaces.x + uSkyFaces.y) - beside;
-  float clear = beside + rise * (0.5 + (0.5 - beside) * rise) + ahead * (0.5 * (uSkyFaces.x - uSkyFaces.y) * (1.0 + rise) + even * ahead);
-  return mix(max(clear, 0.0), domeOver(n, up, sine, 1.0), overcast);
-}
-
 ${NIGHT}
-`;
-
-/** How the light that went astray in the air differs between the side of a low star and the other. */
-export const SKY_SIDE = /* glsl */ `
-uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
-vec3 skySide(float cosine) {
-  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
-}
 `;
 
 /** Everything that lights a surface: star, sky, night, and the colony itself. See `night-light.ts`. */
@@ -632,24 +639,20 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   if (key.night <= 0.0) {
     float facing = max(dot(n, uStarDirection), 0.0);
     float shade = facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
-    // What stands before the star also hides the glow around it. So a shadow is deeper than the beam alone
-    // would leave it, and a rim that faces the star is brighter.
-    vec3 halo = weather.direct * uSkyHalo;
-    light.beam = uStarLight * (weather.direct + halo) * shade;
+    light.beam = uStarLight * weather.direct * shade;
     light.star = light.beam * facing;
-    weather.sky = max(weather.sky - halo * max(sine, 0.0), 0.0);
   } else byNight(light, p, n, up, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
-  vec3 sky = weather.sky * last;
+  vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection)) * last;
   float upward = dot(n, up);
   float dome = domeOver(n, up, sine, weather.overcast);
-  vec3 bounce = (weather.direct * (1.0 + uSkyHalo) * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
+  vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   // The night sky is brightest low above the horizon, and a hole loses that part first.
   light.night = nightOver(n, up, dome) * evenShare() * last * open * mix(open, 1.0, 0.5);
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
-  light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
+  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
   light.colony = colonyAt(p, n, upward);
   return light;
 }
