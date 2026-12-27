@@ -120,7 +120,12 @@ export function buildTerrainMesh(
     // The site's frame has its origin at the settlement, so the center is far below.
     const direction = directionFromSite(frame, x, y - frame.distance, z);
     const s = terrain.sample(direction, spacing);
-    if (atWaterline) Object.assign(s, { height: terrain.seaLevel, aboveSea: 0, crater: 0 });
+    if (atWaterline)
+      Object.assign(s, {
+        height: terrain.seaLevel - (terrain.bed?.map.ebb ?? 0),
+        aboveSea: 0,
+        crater: 0,
+      });
     const distance = R + s.height;
     const length = Math.sqrt(x * x + y * y + z * z);
     positions[index * 3] = (x / length) * distance;
