@@ -12,6 +12,9 @@ const LEVELS = [
   { rows: 30, columns: 50, error: 0 },
   { rows: 15, columns: 24, error: 0.012 },
   { rows: 7, columns: 11, error: 0.05 },
+  // Hundreds of stones are only a few pixels wide.
+  { rows: 4, columns: 6, error: 0.13 },
+  { rows: 3, columns: 5, error: 0.2 },
 ] as const;
 
 /** A loose block of rock, about a meter across. See `RockForm`. */
