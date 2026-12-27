@@ -122,8 +122,7 @@ export function showerOf(
     largestDiameter,
     crowd: CROWD,
     largestSpeed: Math.sqrt(
-      (4 * DENSITY[liquid] * facts.gravity * largestDiameter) /
-        (3 * facts.airDensity * DROP_DRAG),
+      (4 * DENSITY[liquid] * facts.gravity * largestDiameter) / (3 * facts.airDensity * DROP_DRAG),
     ),
     wind: facts.windMetersPerSecond * BETWEEN_HOUSES,
     extinction: 0,

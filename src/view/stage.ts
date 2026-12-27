@@ -2190,7 +2190,9 @@ export class Stage {
       const lets = raining ? raining.cloudLets / RAIN_SHADES : 1;
       // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
       const gray = luminance(seen);
-      const tint = raining ? (seen.map((c) => lerp(c, gray, CLOSED_WHITE)) as unknown as Rgb) : seen;
+      const tint = raining
+        ? (seen.map((c) => lerp(c, gray, CLOSED_WHITE)) as unknown as Rgb)
+        : seen;
       (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share * lets));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the

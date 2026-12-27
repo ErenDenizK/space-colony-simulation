@@ -148,7 +148,12 @@ export class Rainfall {
   look(
     renderer: WebGLRenderer,
     town: Town,
-    { eye, target, seconds, wind }: { eye: Vector3; target: Vector3; seconds: number; wind: Vector2 },
+    {
+      eye,
+      target,
+      seconds,
+      wind,
+    }: { eye: Vector3; target: Vector3; seconds: number; wind: Vector2 },
   ): void {
     const { shared, shower } = this;
     const rain = shared.uRain!.value as Vector4;
@@ -164,7 +169,9 @@ export class Rainfall {
     const way = new Vector3(wind.x * shower.wind, -fall, wind.y * shower.wind).normalize();
     rain.set(
       shower.water,
-      shower.rate > 0 ? Math.min(1, hitsAbove(RING_LEAST * largestDiameter, shower) / RING_BEATS) : 0,
+      shower.rate > 0
+        ? Math.min(1, hitsAbove(RING_LEAST * largestDiameter, shower) / RING_BEATS)
+        : 0,
       seconds,
       shower.rate > 0 ? Math.min(1, shower.rate / 20) : 0,
     );

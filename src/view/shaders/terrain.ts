@@ -493,7 +493,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     // sheds it. Where a pixel holds many dents, only their share is known.
     float over = here.x - around;
     float full = 1.0 - exp(-told / 3.0);
-    float brims = smoothstep(0.004, -0.003, over - mix(-0.03, -0.001, full));
+    float brims = smoothstep(0.004, -0.003, over - mix(-0.03, -0.006, full)) * smoothstep(-0.05, -0.008, hollow);
     brims = mix(brims, 0.3 * full, smoothstep(0.02, 0.09, wide));
     brims *= 0.9 * covered * stands * (1.0 - cover) * (1.0 - stone);
     color *= 1.0 - 0.3 * brims;
