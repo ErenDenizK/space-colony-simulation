@@ -17,6 +17,8 @@ const LETS_OUT = 4;
 const APART = 1.2;
 /** Whoever comes this close to the end of a line is in it, in meters. */
 const JOINS = 3;
+/** The last of a group has gone so long when the next ones are out of the door, in seconds. */
+const LETS_GO = 1.5;
 /** Nobody sets out for a door where they would wait longer than this, in seconds. */
 const MAY_WAIT = 6;
 
@@ -38,7 +40,14 @@ const timed = (walk: Walk, seconds: number): Timed => ({
 
 /** Whether somebody comes out of a door just now. */
 const comesOut = ({ walk, t, out }: Timed, { key }: Place): boolean =>
-  walk.trip.outMeters > 0 && walk.from.key === key && t > 0 && t < out;
+  walk.trip.outMeters > 0 && walk.from.key === key && t >= 0 && t < out;
+
+/**
+ * Whether a group still gathers in front of the door that it came out of, or will do so in some
+ * seconds. Whoever comes out behind them would stand in their middle.
+ */
+const gathers = ({ walk, t, gathered }: Timed, { key }: Place, later = 0): boolean =>
+  walk.trip.outMeters > 0 && walk.from.key === key && t >= 0 && t < gathered - later;
 
 /** Whether somebody is on the way to a door, or goes in there. */
 const goesIn = ({ walk, t, settled }: Timed, { key }: Place): boolean =>
@@ -97,8 +106,9 @@ export class Doorways {
     const { trip, from } = walk;
     const { gathered: takes, there } = timesOf(trip);
     const others = othersOf(walk, walks, seconds);
+    const reaches = Math.max(0, trip.outMeters / trip.speed - LETS_GO);
     const isFree = others.every((one) => {
-      if (comesOut(one, from)) return false;
+      if (comesOut(one, from) || gathers(one, from, reaches)) return false;
       // Whoever comes to this door goes first.
       return !goesIn(one, from) || takes < one.there - one.t - LETS_OUT / one.walk.trip.speed;
     });
@@ -111,7 +121,7 @@ export class Doorways {
     const others = othersOf(walk, walks, seconds);
     const { trip, from, to } = walk;
     const uses = (who: Timed, door: Place): boolean =>
-      comesOut(who, door) || (goesIn(who, door) && who.t >= who.there);
+      gathers(who, door) || (goesIn(who, door) && who.t >= who.there);
     const isIn = (door: Place): boolean => uses(one, door) && others.some((who) => uses(who, door));
     if (isIn(from) || isIn(to)) return true;
     return trip.inMeters > 0 && goesIn(one, to) && waitOf(walk, one.there - one.t, others) > 0;
