@@ -21,6 +21,7 @@ import type { Town } from '../../src/view/town.ts';
 import type { Outsider } from '../../src/view/traffic.ts';
 import { isCovered } from '../../src/view/unfolding.ts';
 import type { Ring } from '../../src/view/warmth.ts';
+import { stretchesOf, waysOf, type Stretch } from '../../src/view/ways.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 
 /** Seconds between two pictures of the small window. */
@@ -186,27 +187,45 @@ export class Living {
   }
 }
 
-/** One number about one thing in the picture. */
-type Numbers = ReadonlyMap<string, number>;
+/** What the picture shows of each thing that stands in the town. */
+const FIELDS = [
+  ...(['risen', 'walls', 'wreck', 'taken', 'up', 'heading', 'size', 'lean', 'ground'] as const),
+  ...Array.from({ length: MAX_LAMPS }, (_, lamp) => `lamp ${lamp}` as const),
+] as const;
 
 /** The most that a number may change from one picture to the next. */
 const LIMITS: Readonly<Record<string, number>> = {
   // How far a thing has risen, burns, or has fallen in, from 0 to 1.
   risen: 0.2,
+  walls: 0.2,
+  hall: 0.12,
   lamp: 0.5,
   wreck: 0.1,
+  taken: 0.1,
+  size: 0.01,
   // How far a door is open, and turns of a rotor.
   door: 0.12,
   turns: 0.12,
   // Radians.
+  heading: 0.001,
   lean: 0.01,
   // Meters.
+  up: 0.02,
   ground: 0.02,
   frost: 0.3,
-  walks: 0.35,
+};
+/** The same for whatever moves: meters over the ground and upward, and radians. */
+const MOVES: Readonly<Record<string, { goes: number; rises: number; turns: number }>> = {
+  walker: { goes: 0.35, rises: 0.2, turns: 0.36 },
+  rover: { goes: 0.45, rises: 0.2, turns: 0.5 },
+  other: { goes: 0.35, rises: 0.2, turns: 0.5 },
 };
 /** This close to a door, somebody may come out of it, in meters. */
 const AT_DOOR = 2.5;
+/** Streets may bend this close to what is new, and nowhere else, in meters. */
+const BENDS_WITHIN = 25;
+/** Farther from the old streets than this, a street is another one, in meters. */
+const SAME_STREET = 1;
 
 /** Something that did not pass smoothly from one picture to the next. */
 export interface Jump {
@@ -217,11 +236,25 @@ export interface Jump {
   at: number;
 }
 
+/** All that one picture shows. */
+interface Sight {
+  /** Things that stand are the same as long as this is. */
+  plan: SettlementPlan;
+  names: readonly string[];
+  /** The numbers of each row, in the order of `FIELDS`. What is not there has only zeros. */
+  values: Float64Array;
+  /** What each row looks like, apart from its numbers. */
+  shapes: readonly string[];
+  /** Whatever else has a number, such as doors and frost. */
+  others: ReadonlyMap<string, number>;
+  /** Whatever moves, by a name that it keeps. */
+  moving: ReadonlyMap<string, Placement>;
+}
+
 /** Compares each picture with the last one. */
 export class Watcher {
   readonly jumps: Jump[] = [];
-  private before: Numbers | null = null;
-  private people = new Map<number, Outsider>();
+  private before: Sight | null = null;
   private readonly living: Living;
 
   constructor(living: Living) {
@@ -234,48 +267,110 @@ export class Watcher {
   }
 
   look(): void {
-    const now = numbersOf(this.living);
-    const people = new Map(this.living.people.map((one) => [one.figure, one]));
-    if (this.before) {
-      for (const [key, is] of now) this.compare(key, this.before.get(key), is);
-      for (const [key, was] of this.before) if (!now.has(key)) this.compare(key, was, undefined);
-      this.comparePeople(people);
-    }
+    const now = sightOf(this.living);
+    const { before } = this;
     this.before = now;
-    this.people = people;
+    if (!before) return;
+    this.compareThings(before, now);
+    for (const [key, is] of now.others) this.compare(key, before.others.get(key) ?? 0, is);
+    for (const [key, was] of before.others) if (!now.others.has(key)) this.compare(key, was, 0);
+    this.compareMoving(before.moving, now.moving);
+    if (before.plan !== now.plan) this.compareStreets(before, now);
   }
 
   private note(what: string, times: number): void {
     this.jumps.push({ what, times, at: this.living.passed });
   }
 
-  private compare(key: string, was: number | undefined, is: number | undefined): void {
+  private compare(key: string, was: number, is: number): void {
     if (was === is) return;
     const [name] = key.split(' ') as [string];
-    // Under a cloth, the ground is leveled for whatever rises there.
-    if (name === 'ground' && (was === undefined || is === undefined)) return;
-    const [before, now] = [was ?? 0, is ?? 0];
-    const change = Math.abs(now - before);
+    const change = Math.abs(is - was);
     // A rotor goes round and round.
     const way = name === 'turns' ? Math.min(change % 1, 1 - (change % 1)) : change;
     const most = LIMITS[name]!;
-    if (way > most) this.note(`${key} from ${before.toFixed(2)} to ${now.toFixed(2)}`, way / most);
+    if (way > most) this.note(`${key} from ${was.toFixed(2)} to ${is.toFixed(2)}`, way / most);
   }
 
-  private comparePeople(people: ReadonlyMap<number, Outsider>): void {
-    const doors = doorsOf(this.living);
-    const isAtDoor = (one: Outsider): boolean =>
-      one.figure < 0 || doors.some(([x, z]) => Math.hypot(x - one.x, z - one.z) < AT_DOOR);
-    const { walks } = LIMITS;
-    for (const [figure, one] of people) {
-      const old = this.people.get(figure);
-      const way = old && Math.hypot(one.x - old.x, one.z - old.z);
-      if (way === undefined && !isAtDoor(one)) this.note(`somebody ${figure} comes`, Infinity);
-      if (way !== undefined && way > walks!) this.note(`somebody ${figure} moves`, way / walks!);
-    }
-    for (const [figure, one] of this.people)
-      if (!people.has(figure) && !isAtDoor(one)) this.note(`somebody ${figure} goes`, Infinity);
+  /** Nothing that stands moves. It rises and falls, and nothing else about it changes at once. */
+  private compareThings(before: Sight, now: Sight): void {
+    const rows =
+      before.plan === now.plan ? null : new Map(before.names.map((name, row) => [name, row]));
+    const count = FIELDS.length;
+    const compareRow = (name: string, was: number, is: number): void => {
+      const [old, risen] = [before.values[was * count] ?? 0, now.values[is * count] ?? 0];
+      if (old !== risen) this.compare(`risen ${name}`, old, risen);
+      if (old <= 0 || risen <= 0) return;
+      const [shape, wanted] = [now.shapes[is]!, before.shapes[was]!];
+      if (shape !== wanted) this.note(`${name} turns from ${wanted} into ${shape}`, Infinity);
+      for (let i = 1; i < count; i += 1) {
+        const [a, b] = [before.values[was * count + i]!, now.values[is * count + i]!];
+        // Under a cloth, the ground is leveled for whatever rises there.
+        if (a !== b && !Number.isNaN(a) && !Number.isNaN(b))
+          this.compare(`${FIELDS[i]} ${name}`, a, b);
+      }
+    };
+    now.names.forEach((name, row) => compareRow(name, rows ? (rows.get(name) ?? NaN) : row, row));
+    if (!rows) return;
+    const names = new Set(now.names);
+    before.names.forEach((name, row) => {
+      if (!names.has(name)) compareRow(name, row, NaN);
+    });
   }
+
+  private compareMoving(
+    before: ReadonlyMap<string, Placement>,
+    now: ReadonlyMap<string, Placement>,
+  ): void {
+    const doors = doorsOf(this.living);
+    /** Whether somebody may come or go there: people at a door, and visitors of the bench. */
+    const mayCome = (name: string, { kind, x, z }: Placement): boolean =>
+      kind !== 'walker' ||
+      name.startsWith('walker -') ||
+      doors.some(([doorX, doorZ]) => Math.hypot(doorX - x, doorZ - z) < AT_DOOR);
+    for (const [name, one] of now) {
+      const old = before.get(name);
+      if (!old) {
+        if (!mayCome(name, one)) this.note(`${name} comes`, Infinity);
+        continue;
+      }
+      const most = MOVES[one.kind] ?? MOVES['other']!;
+      const goes = Math.hypot(one.x - old.x, one.z - old.z);
+      const turns = Math.abs(Math.sin((one.heading - old.heading) / 2)) * 2;
+      if (goes > most.goes) this.note(`${name} moves ${goes.toFixed(2)} m`, goes / most.goes);
+      const rises = Math.abs(one.y - old.y);
+      if (rises > most.rises) this.note(`${name} rises ${rises.toFixed(2)} m`, rises / most.rises);
+      if (turns > most.turns) this.note(`${name} turns`, turns / most.turns);
+      if (Math.abs(one.scale - old.scale) > 0.05) this.note(`${name} grows`, one.scale / old.scale);
+    }
+    for (const [name, one] of before)
+      if (!now.has(name) && !mayCome(name, one)) this.note(`${name} goes`, Infinity);
+  }
+
+  /** Streets stay in the ground. They only bend around what is new. */
+  private compareStreets(before: Sight, now: Sight): void {
+    const old = new Set(before.names);
+    const added = now.plan.placements.filter((_, row) => !old.has(now.names[row]!));
+    const [was, is] = [before, now].map(({ plan, values }) =>
+      stretchesOf(waysOf(plan.placements, plan.paths), (row) => values[row * FIELDS.length]!),
+    ) as [Stretch[], Stretch[]];
+    let gone = 0;
+    for (const { from, to } of was) {
+      const [x, z] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+      if (added.some((one) => Math.hypot(one.x - x, one.z - z) < BENDS_WITHIN)) continue;
+      if (is.some((stretch) => awayFrom(stretch, x, z) < SAME_STREET)) continue;
+      gone += Math.hypot(to[0] - from[0], to[1] - from[1]);
+    }
+    if (gone > 0) this.note(`${gone.toFixed(0)} m of streets move`, gone);
+  }
+}
+
+/** How far a place is from a piece of a street, in meters. */
+function awayFrom({ from: [ax, az], to: [bx, bz] }: Stretch, x: number, z: number): number {
+  const [dx, dz] = [bx - ax, bz - az];
+  const share = ((x - ax) * dx + (z - az) * dz) / Math.max(1e-9, dx * dx + dz * dz);
+  const at = Math.min(1, Math.max(0, share));
+  return Math.hypot(ax + dx * at - x, az + dz * at - z);
 }
 
 /** Looks something up about each plan only once, because there are many pictures of each. */
@@ -297,15 +392,14 @@ const waysOut = oncePerPlan(({ placements }) =>
 const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] =>
   waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : []));
 
-/** Nothing that stands ever moves, so its place says which one it is. With what is always noted. */
-const keysOf = oncePerPlan(({ placements }) => {
+/** Nothing that stands ever moves, so its place says which one it is. */
+const namesIn = oncePerPlan(({ placements }) => {
   const count = new Map<string, number>();
   return placements.map(({ kind, x, z }) => {
     const place = `${kind} ${x.toFixed(2)} ${z.toFixed(2)}`;
     const nth = count.get(place) ?? 0;
     count.set(place, nth + 1);
-    const name = `${place} ${nth}`;
-    return { name, risen: `risen ${name}`, ground: `ground ${name}` };
+    return `${place} ${nth}`;
   });
 });
 
@@ -320,37 +414,58 @@ function groundsOf({ colony: { plan }, told: { settling } }: Living): readonly n
   return leveled.lifts;
 }
 
-/**
- * Every number that the picture is told, called by what it is about and never by a row. What is not
- * there counts as 0.
- */
-function numbersOf(living: Living): Numbers {
+/** All that the picture was told last, called by what it is about and never by a row. */
+function sightOf(living: Living): Sight {
   const { colony, told } = living;
-  const numbers = new Map<string, number>();
-  const keys = keysOf(colony.plan);
+  const { plan } = colony;
+  const names = namesIn(plan);
   const grounds = groundsOf(living);
-  colony.plan.placements.forEach((p, row) => {
-    const { name, risen, ground } = keys[row]!;
+  const count = FIELDS.length;
+  const values = new Float64Array(names.length * count);
+  /** Where a hall of cloth hides everything. */
+  const closed = new Set(
+    told.placements.flatMap(({ kind, x, z }, row) =>
+      kind === 'site-tent' && told.growth[row] === 1 ? [`${x} ${z}`] : [],
+    ),
+  );
+  const shapes = names.map((_, row) => {
+    const { kind, variant, x, y, z, heading, scale, roll = 0 } = told.placements[row]!;
     // The walls behind a closed cloth change at once, and only the work on them goes on evenly.
-    const shown = isCovered(p.kind) ? living.risenAt(row) : told.growth[row]!;
-    if (shown <= 0) return;
-    const drawn = told.placements[row]!;
-    numbers.set(risen, shown);
+    const shown = isCovered(kind) ? living.risenAt(row) : told.growth[row]!;
+    if (shown <= 0) return '';
+    const walls = closed.has(`${x} ${z}`) ? NaN : told.growth[row]!;
     const wreck = wreckIn(told.wear[row]!);
-    if (wreck > 0) numbers.set(`wreck ${name}`, wreck);
-    if (isTakenApart(told.marks[row]!)) numbers.set(`wreck ${name} apart`, 0.05);
-    if (drawn.roll) numbers.set(`lean ${name}`, drawn.roll);
-    if (shown >= 1) numbers.set(ground, grounds[row]!);
-    for (let lamp = 0; lamp < MAX_LAMPS; lamp += 1) {
-      const light = told.lights[row * MAX_LAMPS + lamp]!;
-      if (light > 0) numbers.set(`lamp ${name} ${lamp}`, light);
-    }
-    const act = told.acts.get(row);
-    if (act && 'share' in act)
-      numbers.set(`${act.name === 'door' ? 'door' : 'turns'} ${name} ${act.name}`, act.share);
+    // What people have taken apart lies there in another way than what fell in.
+    const taken = isTakenApart(told.marks[row]!) ? wreck : 0;
+    const ground = shown >= 1 ? grounds[row]! : NaN;
+    // A ship flies as fast as it has to, in the air far above the picture.
+    const up = kind === 'landing-ship' ? NaN : y;
+    values.set([shown, walls, wreck, taken, up, heading, scale, roll, ground], row * count);
+    values.set(
+      told.lights.subarray(row * MAX_LAMPS, (row + 1) * MAX_LAMPS),
+      (row + 1) * count - MAX_LAMPS,
+    );
+    // Every morning, people come to the benches of the works.
+    return `${kind.replace('staffed-', '')}/${variant}`;
   });
+
+  const others = new Map<string, number>();
+  for (const [row, act] of told.acts)
+    if ('share' in act)
+      others.set(`${act.name === 'door' ? 'door' : 'turns'} ${names[row]} ${act.name}`, act.share);
   for (const { x, z, radius } of told.rings)
-    numbers.set(`frost ${x.toFixed(1)} ${z.toFixed(1)}`, radius);
-  for (const p of told.moving) if (p.kind === 'spoil-heap') numbers.set('risen heap', p.scale);
-  return numbers;
+    others.set(`frost ${x.toFixed(1)} ${z.toFixed(1)}`, radius);
+  // Halls of cloth stand over the sites, and come after everything else.
+  told.placements.forEach(({ kind, x, z }, row) => {
+    if (kind === 'site-tent') others.set(`hall ${x.toFixed(2)} ${z.toFixed(2)}`, told.growth[row]!);
+  });
+
+  const moving = new Map<string, Placement>();
+  const nths = new Map<string, number>();
+  for (const thing of told.moving) {
+    const nth = nths.get(thing.kind) ?? 0;
+    nths.set(thing.kind, nth + 1);
+    moving.set(`${thing.kind} ${'figure' in thing ? thing.figure : nth}`, thing);
+  }
+  return { plan, names, values, shapes, others, moving };
 }

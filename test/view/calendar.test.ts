@@ -7,7 +7,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { foundShared, SharedLife, TRIAL } from '../../src/core/shared.ts';
 import { atOnce, Reading, type Grounds, type Place } from '../../src/view/reading.ts';
-import { Living, placeOn, Watcher } from './living.ts';
+import { packNeglect } from '../../src/view/neglect.ts';
+import type { Placement } from '../../src/view/settlement.ts';
+import { Living, placeOn, Watcher, type Told } from './living.ts';
 
 /** Days of the colony that pass in a second of the small window. */
 const DAYS_PER_SECOND = TRIAL.daysPerDay! / 86_400;
@@ -52,6 +54,56 @@ describe('a step of the calendar', () => {
     expect(watcher.jumps).toEqual([]);
     // Most people are outside for longer than a few seconds.
     expect(seen).toBeGreaterThan(30);
+  }, 120_000);
+
+  // Whoever trusts the test above has to know that it sees what can go wrong.
+  it('notices whatever is told wrongly for a single picture', () => {
+    const living = new Living(place, states[2]!, FIRST + 2 * STEP - 0.01, DAYS_PER_SECOND);
+    living.skipTo(0.35);
+    // One picture before the errors, so that it is known what is open and who is outside.
+    living.watch(20);
+    const { told } = living;
+    const { placements, growth, acts, moving, wear, lights, settling } = told;
+    const first = growth.findIndex(
+      (share, row) => share === 1 && placements[row]!.kind === 'house',
+    );
+    const but = <T>(all: readonly T[], change: (one: T) => T): T[] =>
+      all.map((one, row) => (row === first ? change(one) : one));
+    const walkers = (change: (one: Placement) => Placement): Placement[] =>
+      moving.map((one) => (one.kind === 'walker' ? change(one) : one));
+    const onNext = new Map([...acts].map(([row, act]) => [row + 1, act]));
+    const errors: Record<string, Partial<Told>> = {
+      'a thing is gone': { growth: but(growth, () => 0) },
+      'a thing has turned': {
+        placements: but(placements, (p) => ({ ...p, heading: p.heading + 1 })),
+      },
+      'a thing floats': { placements: but(placements, (p) => ({ ...p, y: p.y + 0.1 })) },
+      'a thing has another design': {
+        placements: but(placements, (p) => ({ ...p, variant: p.variant + 1 })),
+      },
+      'a thing leans': { placements: but(placements, (p) => ({ ...p, roll: 0.1 })) },
+      'a thing has another size': { placements: but(placements, (p) => ({ ...p, scale: 0.9 })) },
+      'a thing has burned': { wear: but(wear, () => packNeglect({ neglect: 0, wreck: 1 })) },
+      'lamps are out': { lights: lights.map((level) => (level > 0.6 ? 0 : 1)) },
+      'the ground is as it was': { settling: { ...settling!, pads: [] } },
+      'doors of others are open': { acts: onNext },
+      'everybody has turned': { moving: walkers((p) => ({ ...p, heading: p.heading + Math.PI })) },
+      'everybody floats': { moving: walkers((p) => ({ ...p, y: p.y + 0.5 })) },
+      'everybody is somewhere else': { moving: walkers((p) => ({ ...p, x: p.x + 1 })) },
+      'nobody is outside': { moving: walkers((p) => ({ ...p, kind: 'boulder' })) },
+    };
+    const unseen = Object.entries(errors).flatMap(([error, wrong]) => {
+      const watcher = new Watcher(living);
+      watcher.look();
+      const right = Object.fromEntries(
+        Object.keys(wrong).map((name) => [name, Reflect.get(told, name)]),
+      );
+      Object.assign(told, wrong);
+      watcher.look();
+      Object.assign(told, right);
+      return watcher.jumps.length > 0 ? [] : [error];
+    });
+    expect(unseen).toEqual([]);
   }, 120_000);
 
   it('lets a new building rise in the time that it takes in the film', () => {
