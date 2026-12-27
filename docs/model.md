@@ -333,12 +333,12 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Party | Rule | Label and source |
 |---|---|---|
 | Work crew | 23 to 41 years old, without partners, children, or parents, with skills that vary around their training | Invented |
-| Families | A third are children from 2 to under 16. There are 0.183 couples for each person, one person in 25 is 56 to 72 years old, and the rest are single and 20 to 45. Of 80 people, 27 are children and 3 are old | The shares follow the [Mimosa of 1865](https://en.wikipedia.org/wiki/Y_Wladfa), the [Mayflower of 1620](https://www.pilgrimhall.org/women-girls-on-the-mayflower/) (both excerpts only), and the [Donner party of 1846](https://pmc.ncbi.nlm.nih.gov/articles/PMC1022425). The ages are invented |
+| Families | A third are children from 2 to under 16. There are 0.183 couples for each person, one person in 25 is 56 to 72 years old, and the rest are single and 20 to 45. Of 80 people, 27 are children and 3 are old | The shares follow the [Mimosa of 1865](https://en.wikipedia.org/wiki/Y_Wladfa), the [Mayflower of 1620](https://www.pilgrimhall.org/women-girls-on-the-mayflower/) (both excerpts only), and the [Donner party of 1846](https://pmc.ncbi.nlm.nih.gov/articles/PMC1022425). The Donner party had more children (46%) and more old people (6% over 54). We stay lower, because only grown-ups work and there is a town to build. The ages are invented |
 | Households | At most three children, because a house has five beds, two to four years apart. One child in twelve has one parent aboard. An old person is the parent of a grown-up aboard | Invented |
 | Trades | They go round among the grown-ups, so seven of them hold every one. People over 56 teach, heal, or grow | Invented |
-| Small parties | Fewer than 12 people land as a work crew, whatever was wished | Measured with our rules: of 24 small parties in slow foundings, none of 6 people and half of 8 lived for five years, and all of 12 |
+| Small parties | Fewer than 12 people land as a work crew, whatever was wished | Measured with our rules: of 24 small parties in slow foundings on Maren, none of 6 people lived for five years, 4 to 7 of 8, 23 or 24 of 9, and all from 10 people on, in two sets of lucks. Two more leave room for other worlds, and that is invented |
 
-**Families change two rules, and only for themselves.** A household moves out of the ship together, and when the beds aboard are gone, whole households get a place before single people do. And the council wants its first clinic the more, the less time the ship's sick bay has left, up to twice as much. A work crew keeps the course that it always had.
+**Families change three rules, and only for themselves.** A household moves out of the ship together, and whole households get a place before single people do, when the beds aboard are gone and on the first day in a finished town. A child goes with its parents, also into a house that is full. And the council wants its first clinic the more, the less time the ship's sick bay has left, up to twice as much. A work crew keeps the course that it always had.
 
 ### A founding that takes time
 
@@ -361,7 +361,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | No more oxygen plants than planned while there is air for 30 days | Invented |
 | Nitrogen, `air.ts` | The plants also win what the next hall needs, within 60 days | Invented. A town with hardly any rooms loses hardly any air, so it would never win enough for the first ones |
 | Beds, `homes.ts` | Five to a house while the ship has beds. Whoever worked longest on a house goes first, with partner and children, also from another house. When nobody aboard has worked there, it is whoever finds life in the ship hardest | Invented |
-| | When the beds aboard are gone, five become up to eight, and then people sleep on the floor of the house with the fewest. Where no house has room for a couple, somebody without a family changes places with one of them | Invented |
+| | When the beds aboard are gone, five become up to eight, and then people sleep on the floor of the house with the fewest. Where no house has room for a couple, or for a family that is spread over houses, people without a family change places with them. Nobody is taken away from a partner or a parent beside them | Invented |
 | Mood, `society.ts` | A bunk costs 0.06 of morale, and no home at all 0.12. A place on the floor costs 0.12 times the share of a house that has no bed | Invented |
 | Leads, `roster.ts` | The builder who has led the fewest sites so far leads the next one, and stays there to the end | Invented |
 | Couples, `population.ts` | A friend is 12 times as likely to be chosen as a stranger, and a housemate or somebody with whom one worked on a site for ten days 4 times. As many couples form as elsewhere | Invented |

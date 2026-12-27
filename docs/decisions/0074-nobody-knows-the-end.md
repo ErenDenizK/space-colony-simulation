@@ -44,7 +44,7 @@ Found on the same day by reading the rules. Each of these told what nobody in th
 
 - **A storm was called great on its first day** because it would last long. That was so for 10 of 24 great storms on Mars. Now its strength is told at once, and its length when it is over.
 - **The first storm and the first quake already came with their true rate** ("about once in 4 years here"). Whoever has seen one knows of one. Now the town says what it has counted.
-- **A disease of the crops was told with its whole loss on its first day,** while the picture lets it spread. Now the loss is told with the new beds.
+- **A disease of the crops was told with its whole loss on its first day,** while the picture lets it spread. Now it is told with the new beds what the last harvest lost, and that it was worse than the time before only when that harvest is in. The readings of the large page follow the log: until then, they say since when the plants are sick, and not how much it will cost.
 
 **One thing is still known too early, but not told.** A council that has seen a storm of more than 110 days wants power without sun, and it wants it from the first day of that storm. To wait until the days are over would be right. It would also change the course of old colonies on Mars, so it has to come with a change that does so anyway.
 

@@ -8,8 +8,10 @@
  * The shares follow three real parties that went to stay: the Mimosa of 1865 with 34% children and
  * 28 couples among 153 people (https://en.wikipedia.org/wiki/Y_Wladfa, excerpt only), the Mayflower
  * of 1620 with 32% children and 18 wives among 102 (https://www.pilgrimhall.org/women-girls-on-the-mayflower/,
- * excerpt only), and the Donner party of 1846 with 6% older than 54
- * (https://pmc.ncbi.nlm.nih.gov/articles/PMC1022425). The ages within these shares are invented.
+ * excerpt only), and the Donner party of 1846 with 46% children and 6% older than 54
+ * (https://pmc.ncbi.nlm.nih.gov/articles/PMC1022425). We stay with the ships, which had fewer
+ * children, and a little below the old of the Donner party: whoever lands has to build a town, and
+ * only grown-ups work. The ages within these shares are invented.
  */
 
 import { clamp } from '../math.ts';
@@ -29,7 +31,8 @@ import {
 
 /**
  * Fewer people than this land as a work crew, whatever was wished. Of 24 small parties of families
- * in slow foundings, none of 6 people and half of 8 lived for five years, and all of 12 did.
+ * in slow foundings on Maren, none of 6 people lived for five years, 4 to 7 of 8, 23 or 24 of 9,
+ * and all from 10 people on. Two more leave room for other worlds (invented).
  */
 export const FEWEST_WITH_FAMILIES = 12;
 
