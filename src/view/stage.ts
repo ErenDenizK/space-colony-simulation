@@ -2515,7 +2515,9 @@ export class Stage {
    */
   private sideTheSky(airs: readonly ShownAir[], sine: number, height: number): void {
     const { look } = this.world!;
-    const low = smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
+    // Nobody can tell where the star stands behind the cloud of a shower.
+    const rains = (this.rainfall.shower?.rate ?? 0) > 0;
+    const low = rains ? 0 : smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
     const share = low * (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
     const tone = [0, 1, 2].map((c) => {
       let sum = 0;
@@ -2608,12 +2610,19 @@ export class Stage {
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
   }
 
-  /** Light of the star and the sky on level ground, before a cloud, for a star of strength 1. */
+  /**
+   * What level ground below a closed cloud would get if the cloud took nothing, for a star of strength
+   * 1. The ground works out its own light with the same numbers, see `weatherAt` and `domeOver`. If the
+   * sky of a shower were darker than that, wet sand would outshine the water beside it.
+   */
   private lightOnGround(): Rgb {
     const { look, air } = this.world!;
-    const { direct, sky } = lightAtSite(look, air, look.floatHeight, this.starDirection.y);
-    const sine = Math.max(this.starDirection.y, 0);
-    return [0, 1, 2].map((i) => direct[i]! * sine + sky[i]!) as unknown as Rgb;
+    const { y } = this.starDirection;
+    const { direct } = lightAtSite(look, air, look.cloud.top, y);
+    const { sky } = lightAtSite(look, air, look.floatHeight, y);
+    const toward = 0.5 + (0.5 * (0.55 + y)) / Math.sqrt(1.3025 + 1.1 * y);
+    const dome = lerp(1, 1.25 * toward * toward, 0.75 * smoothstep(-0.05, 0.1, y));
+    return [0, 1, 2].map((i) => (direct[i]! * Math.max(y, 0) + sky[i]!) * dome) as unknown as Rgb;
   }
 
   /** What the sky sends from each side now, as brightness. */
