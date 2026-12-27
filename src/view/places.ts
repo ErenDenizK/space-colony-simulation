@@ -25,6 +25,15 @@ export interface Place {
   readonly heading: number;
   /** Seconds that they spend here. */
   readonly staySeconds: number;
+  /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
+  readonly isExact?: true;
+  /**
+   * So many meters after the beginning of the way there and before its end, nobody keeps to the
+   * right, because there is no room beside it.
+   */
+  readonly narrow?: readonly [after: number, before: number];
+  /** How fast they walk there, as a share of their usual speed. Whoever pulls something is slow. */
+  readonly pace?: number;
   /** Rows of the rafts that ever lie below this place. While none is there, nobody goes. */
   readonly rafts?: readonly number[];
 }
