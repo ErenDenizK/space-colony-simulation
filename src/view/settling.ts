@@ -130,6 +130,8 @@ const PASSING = new Set<ObjectKind>([
   'rover',
   'sitter',
   'spoil-heap',
+  // Each stake has a foot of its own.
+  'stakes',
 ]);
 
 /** What people heap soil against where no air protects them. */
