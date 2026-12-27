@@ -34,6 +34,13 @@ export interface Medium {
   forward: Rgb;
 }
 
+/** The same amount of a medium in a layer of another height. */
+export const pressed = (medium: Medium, share: number): Medium => ({
+  ...medium,
+  scaleHeight: medium.scaleHeight * share,
+  extinction: scale(medium.extinction, 1 / share),
+});
+
 /**
  * What hangs right over the ground, no higher than a house: sand or snow in the wind, fog over
  * wet soil, crystals of ice in cold air. Low light shines through it from far away.
@@ -52,7 +59,6 @@ export interface LowHaze {
 /** A thin sheet of haze high above the rest, as rockets saw it over Titan and Mars. */
 export interface HazeShell {
   height: number;
-  /** On this many meters it falls to about a third, upward and downward. */
   thickness: number;
   /** Optical depth, straight down. */
   depth: number;
@@ -80,6 +86,12 @@ export interface GroundLook {
   patch: Rgb;
   /** Bands of rock from bottom to top, repeated. */
   strata: readonly Rgb[];
+  /** Grains that the wind keeps moving, and so keeps clean of dust. */
+  sand: Rgb;
+  /** How far such grains differ from the ground around them, from 0 to 1. */
+  sandShare: number;
+  /** How much of what stands in the open lies under dust that has come down on it, from 0 to 1. */
+  coat: number;
   /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
@@ -182,6 +194,8 @@ export interface Look {
   belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
+  /** Height of the same haze for an eye in space, as a share of its height near the ground. */
+  hazeInSpace: number;
   low: LowHaze;
   shells: readonly HazeShell[];
   /** Share of the sky under thin ice clouds, far above the others. */
@@ -248,6 +262,11 @@ function blendWeighted(parts: readonly (readonly [Rgb, number])[]): Rgb {
 const RUST: Rgb = [0.53, 0.235, 0.11];
 const SAND: Rgb = [0.6, 0.44, 0.27];
 const BASALT: Rgb = [0.235, 0.215, 0.205];
+/**
+ * Sand of ground basalt with a trace of rust, as in the dunes of Mars. It is 2.3 times darker than
+ * the dust there.
+ */
+const BASALT_SAND: Rgb = [0.175, 0.115, 0.08];
 /** Bright rock with little iron, as in the highlands of the Moon. */
 const PALE_ROCK: Rgb = [0.47, 0.445, 0.415];
 /** Rock rich in iron that never rusted. */
@@ -361,10 +380,15 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     [[1, 1, 1.02], acid],
     [[0.94, 1, 1.08], rime],
   ]);
+  // Dust is mixed through all of the air, whose real height hardly depends on its pressure. Only the rim
+  // that one sees from space was made thinner above. Dust that followed it down would lie so shallow
+  // that a level look crosses nothing else, and a wall of rock 2.5 km away would drown in it. From
+  // space it still does, see `hazeInSpace`. Where there is nearly no air, nothing hangs in it.
+  const mixed = lerp(1, 1 / dense, smoothstep(0.0005, 0.004, facts.site.pressureBar));
   const hazeHeight =
     gasHeight *
     blendWeighted([
-      [[0.95, 0, 0], dust + 0.001],
+      [[0.95 * mixed, 0, 0], dust + 0.001],
       [[0.6, 0, 0], mist],
       [[1, 0, 0], acid],
       [[0.6, 0, 0], rime],
@@ -436,6 +460,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
+    hazeInSpace: lerp(1, 1 / mixed, dust / Math.max(dust + mist + acid + rime, 1e-3)),
     low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
     shells:
@@ -544,12 +569,12 @@ function hazeShells(gas: number, haze: number, smog: number, depth: number): Haz
   return [
     {
       height: Math.max(gas * 3.1, haze * 1.95),
-      thickness: gas * 0.8,
+      thickness: gas * 0.16,
       depth: 0.05 * thick * smoothstep(0, 0.4, depth),
     },
     {
       height: Math.max(gas * 4.3, haze * 2.35),
-      thickness: gas * 0.8,
+      thickness: gas * 0.1,
       depth: 0.024 * thick * smoothstep(0, 0.4, depth),
     },
   ];
@@ -610,6 +635,9 @@ function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
     plain: scale(mix(cloudColor, warm, 0.12), 0.86),
     patch: scale(warm, 0.68),
     strata: [cloudColor, warm],
+    sand: warm,
+    sandShare: 0,
+    coat: 0,
     frost: 0,
     lava: 0,
     frostColor: SNOW,
@@ -766,6 +794,11 @@ function groundLook(
     ruling.filter(([, share]) => share < strongest * strongest).concat([[bedrock, 0.05]]),
   );
   const rock = mix(scale(plain, 0.82), BASALT, 0.18);
+  // Dust rich in iron comes from basalt. Where water stayed frozen, the grains that are too heavy to
+  // fly have kept its dark color. Warm water would have turned them into clay and left pale quartz.
+  // On the coldest worlds, the crust is ice and not basalt.
+  const sandShare =
+    clamp(rust + olive, 0, 1) * smoothstep(272, 245, kelvin) * smoothstep(120, 180, kelvin);
   // Old frozen gas turns faintly pink under radiation, as on Pluto.
   const aged = smoothstep(90, 40, kelvin);
   // Without fresh snow or air above it, ice gathers dust and darkens, as on Ganymede.
@@ -790,6 +823,10 @@ function groundLook(
       Math.max(lava * 0.94, 0.42 * smoothstep(0.0005, 0.00001, bar)),
     ),
     strata: Array.from({ length: LAYERS }, () => mix(rock, bed(), banded)),
+    sand: BASALT_SAND,
+    sandShare,
+    // The rust in it is as fine as smoke and clings to everything, as the rovers on Mars show.
+    coat: 0.72 * rust * (1 - frost),
     frost,
     lava,
     seamColor: mix(scale(plain, 0.5), [0.32, 0.2, 0.13], 0.55),

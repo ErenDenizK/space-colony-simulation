@@ -168,7 +168,7 @@ void main() {
   float rough = 0.0;
   vec3 source = lamp.day > 0.3 ? uStarDirection : lamp.moon;
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(source), turned(block ? up : n), away / uPixelsPerRadian, 0.0);
+  Craters craters = cratersAt(planet, turned(eye), turned(source), turned(block ? up : n), away / uPixelsPerRadian);
 #else
   Craters craters = NO_CRATERS;
 #endif
@@ -241,7 +241,7 @@ void main() {
     vec3 axis = vec3(uTurn[0].y, uTurn[1].y, uTurn[2].y) * (uLocked > 0.5 ? -1.0 : sign(planet.y));
     vec3 cold = axis - up * dot(axis, up);
     cold /= max(length(cold), 0.2);
-    vec3 tilt = n - up * dot(n, up) - craters.slope * step(vCover.w, 0.5);
+    vec3 tilt = n - up * dot(n, up) - craters.slope * (1.0 - vCover.w);
     float shaded = clamp(1.5 * dot(tilt, cold), -0.4, 0.55);
     float hollow = clamp(1.4 * (0.93 - vGround.a), 0.0, 0.3);
     if (near > 0.0) {
