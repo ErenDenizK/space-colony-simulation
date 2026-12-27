@@ -397,7 +397,9 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
   // would turn from gray to white at once.
   float seen = smoothstep(0.0, 0.8 * (uCloud.w - uCloud.z), length(airEye - uCenter) - uRadius - uCloud.w);
   if (seen > 0.0) {
-    vec3 q = from + ray * mix(t0, t1, 0.25);
+    // Where a ray no longer meets the base of the clouds, its way through them suddenly doubles. A share
+    // of all of it would draw that border as a line along the horizon.
+    vec3 q = from + ray * (t0 + min(0.25 * (t1 - t0), 1000.0));
     vec3 up = normalize(q);
     float sine = dot(up, uStarDirection);
     vec3 side = uStarDirection - up * sine;
@@ -474,6 +476,9 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     gap *= 1.3 * (1.0 - smoothstep(100.0, 800.0, length(cross(home, ray)) + rim * 900.0));
   }
   lookAtClouds(ray, normalize(p));
+  // How far the lumps of far clouds give way to the heaps of the weather. A cloud in a broken sky shows
+  // its side even to an eye above it, so it keeps some of them. A closed sky shows only its top.
+  float topped = lookingDown * mix(0.4, 1.0, smoothstep(0.4, 0.8, uCloud.x));
   Spot next = cloudSpot(p, dt);
   vec3 after;
   bool known = false;
@@ -555,8 +560,13 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     float aside = max(distant, 1.0 - smoothstep(0.15, 0.45, flat_)) * (1.0 - high);
     vec3 lump = (p + uDrift * 1.3) / LUMPS;
     float fine = log2(max(t / (LUMPS * 2.5), 1.0));
-    float lumps = aside > 0.0 ? textureLod(uNoise, lump, fine).b : 0.5;
-    thick *= mix(1.0, smoothstep(0.36, 0.6, lumps) * 1.6, aside);
+    // Seen from above, lumps of one size with creases between them would lie side by side like crumbs.
+    // There, a pattern of several sizes without creases takes their place, strong on heaps and weak in
+    // hollows.
+    vec2 kinds = aside > 0.0 ? textureLod(uNoise, lump, fine).bg : vec2(0.5);
+    float lumps = mix(kinds.x, kinds.y, topped);
+    float heap = mix(0.3, 1.0, smoothstep(-0.8, 1.4, weather.y));
+    thick *= mix(1.0, mix(smoothstep(0.36, 0.6, lumps) * 1.6, exp(1.6 * heap * (lumps - 0.5)), topped), aside);
     thick *= 0.25 + 1.5 * torn;
     float kept = exp(-thick);
     float height = r - uRadius;
@@ -577,8 +587,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     vec3 direct = uStarLight * starlightAt(height, sine);
     float body = 1.0;
     if (aside > 0.0 && cloud.kept * (1.0 - kept) > 0.03) {
-      float starward = textureLod(uNoise, lump + uStarDirection * 0.06, fine).b;
-      body = mix(1.0, clamp(1.0 + 3.0 * (lumps - starward) + 1.2 * (lumps - 0.5), 0.45, 1.45), aside);
+      kinds = textureLod(uNoise, lump + uStarDirection * 0.06, fine).bg;
+      float starward = mix(kinds.x, kinds.y, topped);
+      body = clamp(1.0 + 3.0 * (lumps - starward) + 1.2 * (lumps - 0.5), 0.45, 1.45);
+      body = mix(1.0, body, aside * mix(1.0, 0.6 * heap, topped));
     }
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
     vec3 lit = direct * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
