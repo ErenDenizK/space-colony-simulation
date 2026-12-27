@@ -230,6 +230,7 @@ export class ColonyView {
   clearRun(): void {
     for (const colony of this.colonies) colony.dispose();
     this.colonies = [];
+    this.ready = null;
     this.among = false;
     this.around?.setColony(null);
     this.storms = [];
