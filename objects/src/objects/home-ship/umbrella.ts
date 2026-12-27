@@ -1,6 +1,6 @@
 import { type BufferGeometry, type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { button, gridSurface, type PartBin, smoothstep, softBox } from '../../kit/shapes';
+import { button, gridSurface, type PartBin, softBox } from '../../kit/shapes';
 import { outward, SMALL } from './cloak';
 import { cord, rod } from './shapes';
 
@@ -26,8 +26,18 @@ export interface UmbrellaOptions {
 
 /** Two layers of cloth with felt between them are as thick as a hand. */
 const THICK = 0.07;
-const ROWS = 9;
 const COLUMNS = 7;
+/**
+ * Rows of a bay from its hinge to its tip, as shares of its length, and the panel of cloth that each
+ * lies on. Two rows close together make a seam that stays a line.
+ */
+const ROWS: readonly (readonly [share: number, panel: number])[] = [
+  ...([0, 0.11, 0.22, 0.325].map((share) => [share, 0]) as [number, number][]),
+  ...([0.343, 0.45, 0.555, 0.658].map((share) => [share, 1]) as [number, number][]),
+  ...([0.676, 0.79, 0.9, 1].map((share) => [share, 2]) as [number, number][]),
+];
+/** How far the air has burnt each panel. The outer ones met it first. */
+const BURNT = [0.06, 0.36, 0.72] as const;
 
 /**
  * The umbrella that braked the ship in the air. Nobody needs it any more, so its bays hang around
@@ -90,8 +100,6 @@ export function addBay(
   { outer, wear, tint, number: i }: BayOptions,
 ): void {
   const base = blend(PALETTE.canvas, PALETTE.ballast, 0.25 + 0.2 * tint);
-  const seamTone = (v: number): number =>
-    Math.min(...[0.34, 0.68].map((line) => 0.72 + 0.28 * smoothstep(0, 0.035, Math.abs(v - line))));
   const facing = t0.clone().sub(r0).cross(r1.clone().sub(r0)).normalize();
   if (facing.y < 0 && Math.abs(facing.y) > 0.3) facing.negate();
   if (Math.abs(facing.y) <= 0.3 && facing.dot(outer) < 0) facing.negate();
@@ -108,23 +116,22 @@ export function addBay(
       .addScaledVector(facing, lift + belly + (lift > 0 ? quilt : -quilt));
   };
   const rows = (lift: number): Vector3[][] =>
-    Array.from({ length: ROWS + 1 }, (_, j) =>
-      Array.from({ length: COLUMNS + 1 }, (_, k) => at(k / COLUMNS, j / ROWS, lift)),
-    );
-  const share = (index: number): [number, number] => [
-    (index % (COLUMNS + 1)) / COLUMNS,
-    Math.floor(index / (COLUMNS + 1)) / ROWS,
-  ];
+    ROWS.map(([w]) => Array.from({ length: COLUMNS + 1 }, (_, k) => at(k / COLUMNS, w, lift)));
   const burnt = (index: number, most: number): Color => {
-    const [u, w] = share(index);
-    const tongue = 0.12 * Math.sin(u * 9 + i * 2.1) + 0.07 * Math.sin(u * 23 + i);
-    const heat = smoothstep(0.35, 1.05, w + tongue) * most;
+    const u = (index % (COLUMNS + 1)) / COLUMNS;
+    const row = Math.floor(index / (COLUMNS + 1));
+    const [w, panel] = ROWS[row]!;
+    // Each panel is burnt from its outer edge on, less in the shade of the ribs.
+    const along = w * 3 - panel;
+    const tongue = 0.07 * Math.sin(u * 5 + i * 2.1) + 0.1 * Math.sin(Math.PI * u);
+    const heat = Math.min(1, BURNT[panel]! + 0.24 * along + tongue) * most;
     const scorched = blend(
       blend(base, PALETTE.woodDark, Math.min(1, heat * 1.3)),
       PALETTE.fitting,
       heat * 0.75,
     );
-    return shade(blend(scorched, PALETTE.canvasSoil, 0.25 * wear), seamTone(w));
+    const isSeam = row % 4 === 0 ? row > 0 : row % 4 === 3 && row < ROWS.length - 1;
+    return shade(blend(scorched, PALETTE.canvasSoil, 0.25 * wear), isSeam ? 0.72 : 1);
   };
   // Each layer looks away from the other. The page finds no light on a layer that looks inward.
   const isTurned = r1.clone().sub(r0).cross(t0.clone().sub(r0)).dot(facing) < 0;
