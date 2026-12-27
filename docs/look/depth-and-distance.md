@@ -8,6 +8,10 @@
 
 **What the lead sees in the pictures, and what follows.** The flanks of r73798 become mountains, and that is the best of it. Mars gains little: an edge that is worn, and one ridge that looks like two tents. At a high star, nothing changes there. The ground between the houses, which Eren looks at most, does not change at all, because people have leveled it. So this design alone does not answer his remark. Steps 1 and 2 get built after night and ice are merged. The trial of step 3 comes right after step 1 and does not wait for step 2, since the ground of the town needs it most. Steps 4 to 7 wait until strangers have judged the first three. What others do is collected in [references](depth-references.md).
 
+**The same at 1280 x 800, drawn afterwards, takes some of that back.** From 1200 m, the lit flank is covered with short strokes of one length and one direction, like combed fur. From 200 m, the gullies are soft as if cloth lay over them: no rock comes out at their edges, and no scree lies in them. Both are still far better than today's flank. So whoever builds step 2 judges at full size from the first day, breaks the strokes up in length and width, lets gullies join on their way down, and lets rock and scree of the skin follow them. If the flank still looks combed after that, it is not done.
+
+![The flank of r73798 with worn slopes, at full size](depth-forms-large.jpg)
+
 ## 1. The goal
 
 The owner feels that ground lacks depth at certain distances, and that far views are among the first things to show that a computer drew them. He wants every scene as if he stood there and looked, or had gone there and filmed it. He asked whether the test settings are to blame, and whether a trick could stand in for real depth.
