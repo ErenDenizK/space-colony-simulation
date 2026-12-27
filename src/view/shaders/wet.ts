@@ -87,7 +87,7 @@ Wet wetAt(float deep, float soft, float hidden, float climbs, float fine, float 
   wet.moist = max(held, soaked);
   return wet;
 }
-Wet mixed(Wet a, Wet b, float share) {
+Wet blended(Wet a, Wet b, float share) {
   return Wet(mix(a.under, b.under, share), mix(a.depth, b.depth, share), mix(a.gloss, b.gloss, share), mix(a.moist, b.moist, share));
 }
 

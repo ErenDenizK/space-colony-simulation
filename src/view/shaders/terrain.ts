@@ -14,6 +14,7 @@ import { FIND_KEY } from './night-light.ts';
 import { ROCK } from './rock.ts';
 import { ON_SKETCH } from './pages.ts';
 import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
+import { CLIMATE_ROW, ROCK_ROW, TABLE_SIZE } from '../ground-table.ts';
 import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
@@ -91,8 +92,7 @@ uniform vec3 uPlain;
 uniform vec3 uPatch;
 uniform vec3 uFrostColor;
 uniform float uFrost; // at the settlement
-uniform sampler2D uClimate; // snow and sea ice along the planet's axis
-uniform sampler2D uStrata;
+uniform sampler2D uStrata; // layers of rock below, and snow and sea ice along the planet's axis above, see \`groundTable\`
 uniform float uStrataHeight;
 uniform vec3 uGrain; // streaks, unused, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
@@ -116,11 +116,14 @@ vec3 onPlanet(vec3 p) {
   return turned(p - uCenter);
 }
 
+/** A layer of rock: its color, and how well it holds. */
+vec4 rockAt(float height) { return texture(uStrata, vec2(height, ${ROCK_ROW})); }
 /** Snow and sea ice at a place. Weather and hills make their borders ragged. */
 vec2 climateAt(vec3 planet) {
   float along = normalize(planet).y;
   float ragged = (texture(uNoise, planet / 21000.0).r - 0.5) * 0.16 + (texture(uNoise, planet / 5200.0).g - 0.5) * 0.05;
-  return texture(uClimate, vec2((along + ragged) * 0.5 + 0.5, 0.5)).rg;
+  float at = clamp((along + ragged) * 0.5 + 0.5, ${0.5 / TABLE_SIZE}, ${1 - 0.5 / TABLE_SIZE});
+  return textureLod(uStrata, vec2(at, ${CLIMATE_ROW}), 0.0).rg;
 }
 
 /** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
@@ -151,7 +154,7 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
   }
   float warp = texture(uNoise, planet / 2300.0).g - 0.5;
   float band = (altitude + warp * 26.0) / uStrataHeight;
-  vec3 rock = texture(uStrata, vec2(band, 0.5)).rgb;
+  vec3 rock = rockAt(band).rgb;
   color = mix(color, rock, walls);
   float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
   // Around the town, more is known about the snow than its share in the climate.
@@ -163,7 +166,7 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, 
 /** The layer of rock at a place, wherever it comes to light. */
 vec3 layerAt(vec3 p) {
   float bend = (texture(uNoise, onPlanet(p) / 2300.0).g - 0.5) * 26.0;
-  return texture(uStrata, vec2((length(p - uCenter) - uRadius + bend) / uStrataHeight, 0.5)).rgb;
+  return rockAt((length(p - uCenter) - uRadius + bend) / uStrataHeight).rgb;
 }
 
 /** How much of a color of the ground is snow. */
@@ -279,7 +282,7 @@ vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float aw
   float settled = level * mix(mix(1.0, 0.86, steep), 0.5, fresh);
   vec3 color = groundColor(p, planet, altitude, settled, 0.0, load);
   // Some of it is crushed rock, which has no layers left.
-  vec3 rock = (texture(uStrata, vec2(0.2, 0.5)).rgb + texture(uStrata, vec2(0.5)).rgb + texture(uStrata, vec2(0.8, 0.5)).rgb) / 3.0;
+  vec3 rock = (rockAt(0.2).rgb + rockAt(0.5).rgb + rockAt(0.8).rgb) / 3.0;
   color = mix(color, rock, 0.3 * (1.0 - climateAt(planet).r * smoothstep(0.52, 0.8, settled)));
   color *= mix(0.8, 1.0, smoothstep(0.3, 0.7, load)) * mix(1.0, mix(0.9, 1.06, smoothstep(0.35, 0.65, rill)), steep);
   // Stones and clods, as large as a fist or a head, fade before they can shimmer.
@@ -368,9 +371,9 @@ bool isBeforeLamp(vec3 p) {
   return at.w > 0.0 && min(at.x, at.y) > -0.1 * at.w && max(at.x, at.y) < 1.1 * at.w;
 }
 
-/** What the skin of the ground does to light at one place. */
 ${GLINT}
 ${WET}
+/** What the skin of the ground does to light at one place. */
 struct Skin {
   float film; // water on top
   float snow;
@@ -451,7 +454,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   color *= grainsAt(at, skin.foot, skin.snow);
 #endif
   if (stone > 0.0) {
-    vec3 rock = texture(uStrata, vec2(texture(uNoise, cutAt(at / 5.3 + 3.0)).r, 0.5)).rgb * 0.85;
+    vec3 rock = rockAt(texture(uNoise, cutAt(at / 5.3 + 3.0)).r).rgb * 0.85;
     color = mix(color, rock * mix(1.0, 0.62, wet), stone);
   }
   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
@@ -525,7 +528,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     if (tide.share > 0.0) {
       // Rain on the bed runs down into the same pools, and fills the troughs of the ripples. High sand lets it through.
       float level = tide.level + 0.0025 * told * exp(min(tide.level, 0.0) / 0.1);
-      wetness = mixed(wetness, wetAt(level - skin.relief, within + tide.hidden, tide.hidden, tide.climbs, tide.mud, 1.0, soak), tide.share);
+      wetness = blended(wetness, wetAt(level - skin.relief, within + tide.hidden, tide.hidden, tide.climbs, tide.mud, 1.0, soak), tide.share);
       skin.film *= 1.0 - tide.share;
     }
   }
