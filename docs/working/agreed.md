@@ -13,7 +13,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | What | What he needs for it |
 |---|---|
 | **What should impress a guest in the first half minute?** The bare address still opens the old page | A proposal in the edges, the layout that he has chosen |
-| **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, and every 86 minutes the calendar steps on and everybody outside is exchanged at once. Both are in work ([0064](../decisions/0064-a-small-window-beside-the-work.md)) |
+| **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, so little changes in it ([0064](../decisions/0064-a-small-window-beside-the-work.md)). The step of the calendar no longer exchanges people, but nobody has watched it on a real card yet |
 | **Approve the first pull request.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open and only holds a part of it | The lead points number 2 at `main` and proposes to close number 1. With 1,600 files nobody can read it, so he decides by trying the page |
 | **Read the new wording of [the brief](../brief.md)** | The changed lines, side by side |
 | **Two pages of rules:** where branches start, and which pages an agent reads first | A proposal that needs only a yes ([board](board.md#for-eren)) |
@@ -135,8 +135,8 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 |---|---|---|
 | A scaffold in the shape of the building replaces the hall. It blocks no way and no lived-in door, and ways lead around houses and greenhouses | In work | `work/found`. The first pictures owed to Eren: the same moment before and after. Then count again which ways still cross something |
 | Building piece by piece, with people at work | Planned | [0065](../decisions/0065-a-hall-over-every-site.md). After the founding, which knows who builds |
-| Nothing jumps when the calendar steps on: people walk on, lamps stay lit, houses rise slowly | In work | `work/step`. While years fly, [0039](../decisions/0039-nothing-pops.md) covers it, but for somebody who sits down, the bench on a raft or platform, and the landing ship |
-| Nobody walks through anybody, and no door swings through a person | In work | `work/step`. Its trials have to become tests |
+| Nothing jumps when the calendar steps on: people walk on, lamps stay lit, houses rise slowly | Built | [0069](../decisions/0069-a-step-that-nobody-sees.md), measured and not yet watched (C22 on the board). A page that is loaded again can show streets a little differently. While years fly, [0039](../decisions/0039-nothing-pops.md) covers it, but for somebody who sits down, the bench on a raft or platform, and the landing ship |
+| Nobody walks through anybody, and no door swings through a person | Partly | [0069](../decisions/0069-a-step-that-nobody-sees.md), with tests. Left: narrow corners on decks at sea, rovers and people, one kind of lock, and scaffolds, which come next |
 | Careless details: equal tents, crates that float, ropes in dots, hoods, plates of rock | In work | C17. Tents, hoods, ropes, and crates are repaired and merged. Plates of rock are better and not good yet, and the coil house on Mars still has an edge of dots. In the small window, walkers stay a little soft and the thinnest posts show beads of light |
 | Nothing from the ended sessions is wasted | Partly | All of it is [merged or listed](kept-work.md). Several rows of ["Built, but nobody meets it"](board.md#built-but-nobody-meets-it) have no step |
 
