@@ -1008,10 +1008,11 @@ export class Terrain {
     const wide = this.fine.value(d[0] * 3.1, d[1] * 3.1 + 8, d[2] * 3.1);
     const ragged = this.fine.value((d[0] * R) / 640, (d[1] * R) / 640, (d[2] * R) / 640);
     if (sea !== 'none' && aboveSea < 0) {
-      // Water is level. Ice is nearly so, with pressure ridges.
+      // Water is level, and so is ice. Below air, the shader draws its ridges. Others in the triangles
+      // would throw shadows without a cause. Without air, the sheet lies under dust like the land.
       let surface = this.seaLevel;
-      const frozen = climateAt(this.look.climate.ice, d[1]);
-      if (frozen > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * frozen;
+      const dusty = climateAt(this.look.climate.ice, d[1]) * this.look.grain.pits;
+      if (dusty > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * dusty;
       height = surface;
       crater = 0;
       rock = 0;

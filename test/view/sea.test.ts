@@ -12,6 +12,7 @@ import {
   swellAt,
   type SeaCauses,
 } from '../../src/view/sea.ts';
+import { THIN_ICE } from '../../src/view/sea-ice.ts';
 import { ICE_LOOK } from '../../src/view/shaders/ice.ts';
 import { SWELL, WATER } from '../../src/view/shaders/sea.ts';
 import type { Lay } from '../../src/view/shore.ts';
@@ -166,7 +167,7 @@ describe('a frozen sea', () => {
     const step = { ratio: 0.01, least: 2 };
     const uniformsAt = (wind: number, airless = 0) => {
       const causes = { ...CAUSES, wind };
-      return new Water(causes, OPEN, 40_000, 1, step, step, airless).uniforms;
+      return new Water(causes, OPEN, 40_000, 1, step, step, { ...THIN_ICE, airless }).uniforms;
     };
     let before = -1;
     for (const wind of [0, 2, 4, 6, 9]) {
