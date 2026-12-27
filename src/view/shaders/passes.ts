@@ -1119,9 +1119,11 @@ void main() {
     float height = max(length(uGlow[g].xyz - uCenter) - uRadius, 0.0);
     // A halo is as wide as the town and not as the air is deep, so it stays as it was.
     height = airHeight(height);
-    // Seen from space, a ray can pass high above the town, where hardly any air is left to be lit.
-    float over = airHeight(length(from + ray * clamp(b, t0, t1)) - uRadius) - height;
-    sum *= mix(1.0, exp(-max(over, 0.0) / max(uGasHeight, uHazeHeight)), uFar);
+    // Seen from space, a ray can pass above the town through the last of the air. The halo is gone where
+    // that ends. Rays that come down to the ground, low or high, keep all of it, and so do those just
+    // over a horizon, or it would stand out as an edge.
+    float lowest = airHeight(length(from + ray * clamp(-dot(from, ray), t0, t1)) - uRadius);
+    sum *= 1.0 - uFar * smoothstep(0.25, 1.0, lowest / uAirTop);
     vec3 scatter = uGas * exp(-height / uGasHeight) + uHaze * uHazeAlbedo * exp(-height / uHazeHeight);
     // Even clear air gets a trace, so that a settlement never looks cut out.
     scatter = max(scatter, vec3(2.5e-5) * smoothstep(0.0, 6e-6, dot(scatter, vec3(0.333))));
