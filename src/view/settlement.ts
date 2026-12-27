@@ -25,6 +25,7 @@ import { CRATES, dugDepth } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
 import { planPaths, type WornPath } from './paths.ts';
+import type { Pad } from './settling.ts';
 import type { Blocks } from './terrain.ts';
 
 export interface Placement {
@@ -32,6 +33,11 @@ export interface Placement {
   variant: number;
   /** The simulated structure it shows, or null for scenery. */
   structure: number | null;
+  /**
+   * The number of the ground that people staked out for it, in a town that they build themselves. A
+   * building that is not finished yet has a plot and no structure.
+   */
+  plot?: number;
   x: number;
   y: number;
   z: number;
@@ -87,6 +93,8 @@ export interface SettlementPlan {
   crossed?: ReadonlyMap<number, readonly number[]>;
   /** The same place on a town in the air, with everything that hangs around it. */
   aloft?: Watch;
+  /** Ground that people leveled for more than one thing, or around it. */
+  leveled?: readonly Pad[];
 }
 
 /** What the town needs to know about its heap of soil before it is laid out. */
@@ -144,7 +152,7 @@ function townToCome(structures: readonly Structure[]): Structure[] {
 }
 
 /** Day by which rovers have worn a track to the heap. */
-const HEAP_FROM = 500;
+export const HEAP_FROM = 500;
 
 /** Height of the ground at a place, and whether anything can stand there. */
 export type GroundProbe = (
@@ -158,6 +166,8 @@ export type GroundProbe = (
   wet?: boolean;
   /** Height above the sea in meters. Infinity without one. */
   aboveSea?: number;
+  /** Whether a tide lays the floor of the sea bare, so that one sees what stands on it. */
+  bared?: boolean;
   /** Whether the highest waves of a storm, or the ice of a frozen sea, would reach a floor there. */
   flooded?: boolean;
   /** How much loose rock lies there. */
@@ -207,16 +217,23 @@ export function footprint(kind: ObjectKind, variant: number): { width: number; d
   };
 }
 
-/** The version of each house, by the number of its structure. See `homes.ts`. */
+/** Whether it belongs to a building that people have not finished. */
+export const isSite = ({ structure, plot }: Pick<Placement, 'structure' | 'plot'>): boolean =>
+  structure === null && plot !== undefined;
+
+/**
+ * The version of each house, by the number of its structure, and that of everything else where it
+ * does not follow from that number. See `homes.ts`.
+ */
 export type Homes = ReadonlyMap<number, number>;
 
 /** The version of a structure in the catalog. Without a list, all houses came by ship. */
 export const versionOf = ({ id, kind }: Pick<Structure, 'id' | 'kind'>, homes: Homes): number =>
-  kind === 'house' ? (homes.get(id) ?? id % CRATES) : id;
+  homes.get(id) ?? (kind === 'house' ? id % CRATES : id);
 
 /** Everything that shows a structure at a place. On a deck, less of it may fit. */
-function unitsOf(
-  { id, kind }: Structure,
+export function unitsOf(
+  { id, kind }: { id: number | null; kind: StructureKind },
   version: number,
   { x, z, heading }: { x: number; z: number; heading: number },
   heightAt: (x: number, z: number) => number,
@@ -606,7 +623,7 @@ const away = ({ x, z, heading }: Lookout, far: number): { x: number; z: number }
 });
 
 /** Days that people need to clear a wreck away before they build in its place. */
-const CLEARING_DAYS = 100;
+export const CLEARING_DAYS = 100;
 
 interface Circle {
   x: number;
@@ -720,8 +737,8 @@ function isFree(taken: readonly Circle[], x: number, z: number, r: number): bool
 type Shown = 'stores-rack' | 'greenhouse' | 'workshop';
 const SHOWN: readonly Shown[] = ['stores-rack', 'greenhouse', 'workshop'];
 /** Shelves for spare parts stand side by side in one row. So many hold what a town should have. */
-const RACKS = 5;
-const RACK_STEP = 6.6;
+export const RACKS = 5;
+export const RACK_STEP = 6.6;
 /** Directions beside the middle of the view in which they may stand, in radians. */
 const ASIDE = { best: 0.2, most: 0.34 };
 /** Closer to the heap, a greenhouse would fill the picture, in meters. */

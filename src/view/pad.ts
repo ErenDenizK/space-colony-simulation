@@ -14,11 +14,19 @@ const SHIP_TOP = 2600;
  */
 export const BOARDING_DAYS = 6;
 
-/** Days on which a ship touched the ground. */
-export function touchdownsOf({ log, people }: ColonyState): number[] {
+/**
+ * Days on which a ship touched the ground of the pad. The one that people live in until their houses
+ * stand has a place of its own, and then the pad stays empty.
+ */
+export function touchdownsOf({
+  log,
+  people,
+  ship,
+}: Pick<ColonyState, 'log' | 'people'> & Partial<Pick<ColonyState, 'ship'>>): number[] {
   const leaving = new Set(people.map(({ end }) => (end?.kind === 'left' ? end.day : null)));
   const landed = log.filter(({ kind }) => kind === 'ship-arrived');
-  return [0, ...landed.map(({ day }) => day - (leaving.has(day) ? BOARDING_DAYS : 0))];
+  const first = ship ? [] : [0];
+  return [...first, ...landed.map(({ day }) => day - (leaving.has(day) ? BOARDING_DAYS : 0))];
 }
 
 /**
