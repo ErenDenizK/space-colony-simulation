@@ -158,7 +158,7 @@ const LEAST_WIDE = 0.004;
 /** The light of a body on land fades between these heights over the horizon, as sines. */
 const RISES = { from: 0, to: 0.13 };
 /** Once a body stands so far below the horizon of all land in the picture, the next lamp has all of its light. */
-const SUNK = 0.12;
+const SUNK = 0.05;
 /**
  * What stands lower than this, as a sine, lights walls no brighter than if it stood here. The eye never
  * adapts to level ground alone, by night as by day.
@@ -248,7 +248,7 @@ export interface Pane {
  * How much of its picture a lit window has to fill before an eye closes for it, as its area over the square
  * of its distance: not at all below the first, and wholly from the second on.
  */
-const DAZZLES = { from: 0.006, to: 0.03 };
+const DAZZLES = { from: 0.006, to: 0.022 };
 
 /**
  * How far lit windows close by have dazzled an eye, from 0 to 1. It depends on where the eye is and not on
