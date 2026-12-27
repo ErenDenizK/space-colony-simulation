@@ -1,0 +1,28 @@
+{"name":"Maren","worldMs":4235,"runMs":153,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+1:01:34 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:5358: 'own' : undeclared identifier
+
+[error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:5358: 'own' : undeclared identifier
+
+[warning] WebGL: INVALID_OPERATION: useProgram: program not valid
+1:01:34 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:5357: 'own' : undeclared identifier
+
+[error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:5357: 'own' : undeclared identifier
+
+1:01:34 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:5357: 'own' : undeclared identifier
+
+1:01:34 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:5357: 'own' : undeclared identifier
+
+z-wet {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"error":1282,"triangles":2978840,"calls":327,"textures":14}
+z-late {"ms":26,"eye":[-84385,12220,1679],"star":0.75,"error":1282,"triangles":2704726,"calls":273,"textures":14}
