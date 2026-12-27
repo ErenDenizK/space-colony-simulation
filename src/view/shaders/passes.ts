@@ -1438,7 +1438,7 @@ bool isFar(vec2 at) {
   return depth >= 1.0 || axisDistance(depth) > 1200.0;
 }
 /** Where the picture holds what a mirror at a place shows in one direction. That can lie past its edge. */
-vec2 metAlong(vec3 p, vec3 way) {
+vec2 metAlong(vec3 p, vec3 way, float stride) {
   float t = 0.15;
   float last = 0.0;
   vec2 from = seenAt(p).xy;
@@ -1477,7 +1477,7 @@ vec2 metAlong(vec3 p, vec3 way) {
       if (thick > 2.0 || met.z < axisDistance(texture(uDepth, met.xy).r) + 0.08 + 0.01 * met.z) return met.xy;
     }
     // A long step close by would pass over a head or a lamp, so none crosses more than a fiftieth of the picture.
-    float next = 0.16 * t + 0.05;
+    float next = stride * t + 0.05;
     next = clamp(0.02 * (t - last) / max(length(at.xy - from), 1e-5), 0.2 * next, next);
     from = at.xy;
     last = t;
@@ -1533,7 +1533,8 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is
   // mirrored as well. So a lamp becomes a streak, and not a row of dots.
-  int looks = rough < 0.003 ? 1 : 4;
+  // Where one looks down into it, water mirrors a fiftieth of the light, and nobody sees more than one look.
+  int looks = rough < 0.003 || fresnel * share < 0.012 ? 1 : 4;
   float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
   vec3 image = vec3(0.0);
   float sum = 0.0;
@@ -1545,7 +1546,7 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
     // Light that would come up through the water comes over the next wave instead.
     float climb = dot(way, up);
     way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
-    vec2 met = metAlong(p, way);
+    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : 0.28);
     climb = dot(way, up);
     if (looks == 1) return light + picturedPast(met, climb) * fresnel * share;
     if (i > 0)
@@ -1644,7 +1645,7 @@ void main() {
   if (scene.a > WATER_MARK + 0.002 && depth < 1.0) {
     // Between water and something before it, a pixel holds both. Then the number says less.
     float share = scene.a < WATER_MARK + 1.0 ? 0.3 * (scene.a - WATER_MARK) : scene.a - WATER_MARK - 1.0;
-    if (share > 9.004) scene.rgb = waterMirror(scene.rgb, min(share, 1.0), ray, lies);
+    if (share > 0.004) scene.rgb = waterMirror(scene.rgb, min(share, 1.0), ray, lies);
   } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, lies);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
