@@ -34,9 +34,11 @@ import { atOnce, type Place, type Reading } from './reading.ts';
 import { ShownColony, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
+import type { Survey } from './survey/survey.ts';
 import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
 import type { Outsider } from './traffic.ts';
+import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { stormDepthOn, type StormAir } from './weather.ts';
@@ -156,6 +158,8 @@ export class ColonyView {
   calm = false;
   /** The eye that a visitor moves by hand. It takes over from the film with any gesture. */
   readonly camera = new ViewCamera();
+  /** An eye at one place, and where the free camera was put for it. See `standOn`. */
+  private tripod: { eye: Tripod; camera: string } | null = null;
   /** Where the film is on its way. See `position`. */
   private way = 0;
   /** The place on that way from which one sees as much as through the free eye. */
@@ -206,13 +210,14 @@ export class ColonyView {
     this.way = place;
   }
 
-  setWorld(planet: Planet, world: WorldData): void {
+  /** With a `survey`, people who build their town themselves build it there. */
+  setWorld(planet: Planet, world: WorldData, survey: Survey | null = null): void {
     const facts = derivePlanet(planet.parameters);
-    this.place = { planet, facts, world, terrain: terrainOf(world) };
+    this.place = { planet, facts, world, terrain: terrainOf(world), survey };
     this.around = new Surroundings(planet, facts, world.look);
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
-    this.stage.setWorld(world);
+    this.stage.setWorld(world, survey !== null);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
@@ -780,7 +785,7 @@ export class ColonyView {
     const width = 1 - left - right;
     const height = 1 - top - bottom;
     const free = this.freeAspect(aspect);
-    const pose = this.camera.isFree ? this.camera.pose(free) : this.filmPose(free);
+    const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
     if (!pose) return null;
     // The free part of the canvas keeps its full field of view, and the rest continues it.
     const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
@@ -843,6 +848,37 @@ export class ColonyView {
     this.camera.place(x, z, size, heading, lean);
     this.findPlace();
     this.refresh();
+  }
+
+  /** The eye that somebody chose when they drew this town, or null where nobody did. */
+  get surveyed(): Tripod | null {
+    return (this.lead?.state.ship && this.place?.survey?.eye) || null;
+  }
+
+  /**
+   * Puts the eye onto a tripod at once. It stays there until a visitor moves it. The free camera
+   * looks at the same place meanwhile, so whoever asks how near the eye is gets an answer.
+   */
+  standOn(eye: Tripod, aspect: number): void {
+    const { x, z, size } = lookedAt(eye, aspect);
+    this.tripod = null;
+    this.placeFree(x, z, size, eye.heading);
+    this.tripod = { eye, camera: this.cameraKey };
+  }
+
+  /** Changes whenever the free camera goes anywhere. */
+  private get cameraKey(): string {
+    const { focus, size, heading } = this.camera.at;
+    return [focus?.x ?? 0, focus?.z ?? 0, size, heading].map((one) => one.toFixed(1)).join(' ');
+  }
+
+  /** The free camera, or the tripod for as long as nobody has moved the camera away from it. */
+  private freePose(aspect: number): EyePose | null {
+    const { tripod, place } = this;
+    if (tripod && place && this.cameraKey === tripod.camera)
+      return poseOn(tripod.eye, aspect, (x, z) => groundAt(place.world, place.terrain, x, z));
+    this.tripod = null;
+    return this.camera.pose(aspect);
   }
 
   /** Where something is that the camera goes to, or null if it is not here now. */

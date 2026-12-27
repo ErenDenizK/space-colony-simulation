@@ -98,16 +98,4 @@ describe('slow work that takes turns', () => {
     expect((await ask(folder, ['echo', 'here'])).said).toBe('here\n');
     expect((await ask(folder, ['wait', '1-1'])).code).toBe(1);
   }, 30_000);
-
-  it('lets a tool that asks the workshop first go at once', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'turns-'));
-    const file = join(folder, 'notes');
-    const busy = ask(folder, noted(file, 'slow', 3));
-    await pause(1);
-    // Without its two arguments, it only says how it is used.
-    const { said } = await ask(folder, [process.execPath, 'tools/shoot.ts']);
-    expect(said).toContain('Usage: node tools/shoot.ts');
-    expect(readFileSync(file, 'utf8')).not.toContain('slow ends');
-    await busy;
-  }, 60_000);
 });

@@ -3,8 +3,9 @@
 import type { Stone } from '../core/colony/stones.ts';
 import { RandomStream } from '../core/random.ts';
 import { passageOf, type Passage } from './doors.ts';
-import type { Goal } from './errands.ts';
+import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
+import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Spot } from './together.ts';
 import { Net, waysOf } from './ways.ts';
@@ -29,13 +30,19 @@ export interface Place {
 }
 
 /** Seconds that people spend behind a door, at a stone, at work on something, and anywhere else. */
-const STAY = { inside: 60, stone: 40, work: 60, rail: 90, other: 20 };
+const STAY = { inside: 60, stone: 40, work: 60, site: 80, crates: 14, rail: 90, other: 20 };
 /** Foot and top of the stair of a ship, and a place behind its door, in the space of the ship. */
 const SHIP_STAIR = [
   [1.84, 0.1, 3.7],
   [1.84, 2.5, 2],
   [1.84, 2.5, 0.2],
 ] as const;
+/** What the ways of things lead to from which people carry something away, or to which. */
+const STOCKS: Partial<Record<ObjectKind, 'hold' | 'yard' | 'shelves'>> = {
+  'home-ship-load': 'hold',
+  panels: 'yard',
+  'stores-rack': 'shelves',
+};
 /** How far in front of a slab people stand, in meters. */
 const BEFORE_STONE = 0.9;
 /** Free ground at the edge of the field of stones, in meters. */
@@ -55,6 +62,9 @@ export class Places {
   private readonly stoneOf = new Map<number, Placement>();
   private readonly field: { path: ArrayLike<number>; stones: Placement[] } | null = null;
   private readonly pad: { building: Placement; path: ArrayLike<number> } | null = null;
+  /** The way from each site, by its plot, and from whatever people carry things to and from. */
+  private readonly sites = new Map<number, ArrayLike<number>>();
+  private readonly stocks = new Map<string, ArrayLike<number>>();
   private readonly known = new Map<string, Place | null>();
   /** Made when somebody first sets out. */
   private net: Net | null = null;
@@ -72,6 +82,12 @@ export class Places {
       if (building.structure !== null) this.paths.set(building.structure, { row, path: points });
       else if (building.kind === 'stone') this.field = { path: points, stones: placed };
       else if (building.kind === 'landing-pad') this.pad = { building, path: points };
+      else if (building.kind === 'home-ship') this.paths.set(ABOARD, { row, path: points });
+      else if (building.kind === 'stakes') this.sites.set(building.plot!, points);
+      else {
+        const stock = STOCKS[building.kind];
+        if (stock) this.stocks.set(stock, points);
+      }
     }
   }
 
@@ -85,7 +101,9 @@ export class Places {
         ? `${mends ? 'mend' : 'structure'} ${goal.structure}`
         : 'stone' in goal
           ? `stone ${goal.stone}`
-          : `${goal.place} ${goal.place === 'square' ? person : ''}`;
+          : 'site' in goal
+            ? `site ${goal.site}`
+            : `${goal.place} ${goal.place === 'square' ? person : ''}`;
     let place = this.known.get(key);
     if (place === undefined) {
       place =
@@ -93,9 +111,13 @@ export class Places {
           ? this.building(goal.structure, key, mends)
           : 'stone' in goal
             ? this.stone(goal.stone, key)
-            : goal.place === 'pad'
-              ? this.ship(key)
-              : square(key, person);
+            : 'site' in goal
+              ? before(key, this.sites.get(goal.site), STAY.site)
+              : goal.place === 'pad'
+                ? this.ship(key)
+                : goal.place === 'square'
+                  ? square(key, person)
+                  : before(key, this.stocks.get(goal.place), STAY.crates);
       this.known.set(key, place);
     }
     return place;
@@ -180,6 +202,17 @@ export class Places {
     const path = amongStones(this.field.path, this.field.stones, stone, heading);
     return { key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone };
   }
+}
+
+/** The end of a way, where people stand and look at what it leads to. */
+function before(
+  key: string,
+  path: ArrayLike<number> | undefined,
+  staySeconds: number,
+): Place | null {
+  if (!path || path.length < 4) return null;
+  const [x, z, nextX, nextZ] = [path[0]!, path[1]!, path[2]!, path[3]!];
+  return { key, path, passage: null, heading: Math.atan2(x - nextX, z - nextZ), staySeconds };
 }
 
 function square(key: string, person: number): Place {
