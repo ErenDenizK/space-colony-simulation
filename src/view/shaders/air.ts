@@ -167,11 +167,18 @@ vec2 cloudPlace(vec3 onSphere) {
   return vec2((atan(d.z, d.x) + uCloudTurn) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
 
+/** Width of a texel of that map, in meters. */
+float cloudTexel() { return 2.0 * PI * uRadius / float(textureSize(uCloudMap, 0).x); }
+/** What the map says about a place in the picture, where only what is larger than so many meters counts. */
+float cloudSmooth(vec2 uv, float meters) {
+  return textureLod(uCloudMap, uv, log2(max(meters / cloudTexel(), 1.0))).r;
+}
+
 /** How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. */
 float cloudRelief(vec3 onSphere) {
   vec2 uv = cloudPlace(onSphere);
-  float here = textureLod(uCloudMap, uv, 0.0).r;
-  return (here - textureLod(uCloudMap, uv, 3.0).r) + 0.7 * (here - textureLod(uCloudMap, uv, 5.0).r);
+  float here = cloudSmooth(uv, 0.0);
+  return (here - cloudSmooth(uv, 2100.0)) + 0.7 * (here - cloudSmooth(uv, 8500.0));
 }
 
 /** From this level on, the noise is flat. Every channel has a mean of one half. */
@@ -194,8 +201,10 @@ float cloudThrough(float depth, float sine) {
 }
 /** What the map of the weather says about a place, from 0 to 1. */
 float cloudWeather(vec3 onSphere, float grain) {
-  return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(grain / 400.0, 1.0))).r;
+  return cloudSmooth(cloudPlace(onSphere), grain);
 }
+/** Between so many meters from sample to sample, the finest curls of a border end. Then their size. */
+const vec3 CURLS = vec3(60.0, 140.0, 0.2);
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
 
 /**
@@ -212,8 +221,8 @@ vec2 cloudBorder(vec3 onSphere, float grain) {
 vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   float n = weather;
   float edge = 1.0 - uCloud.x;
-  // The map ends at a few hundred meters. Below that, borders curl in ever smaller steps, except
-  // around the town, where the map has promised a gap.
+  // The map ends at about a hundred meters. Whoever is close enough sees borders curl in one smaller
+  // step, except around the town, where the map has promised a gap.
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
@@ -224,11 +233,10 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
     float puffs = noiseLevel(adrift / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(adrift / 1150.0, fine - 4.2).g * 0.35;
     fair = min((puffs - 0.63 + 0.15 * uFairClouds) / 0.13, 0.72) - free * 2.0;
   }
+  free *= 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
   if (free > 0.0) {
-    vec4 swirl = noiseLevel(q / 13700.0, max(fine - 7.7, SMOOTH_BEND * uFar));
-    q += (swirl.rgb - 0.5) * 2600.0;
-    float curl = (noiseLevel(q / 6100.0, fine - 6.6).r - 0.5) * 0.62 + (noiseLevel(q / 2170.0, fine - 5.1).r - 0.5) * mix(0.38, 0.5, uFar);
-    n += free * curl * 0.27 * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
+    float curl = (noiseLevel(q / 1500.0, fine - 4.5).a - 0.5) * CURLS.z;
+    n += free * curl * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.
@@ -243,10 +251,11 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
 }
 
 /** Cloud cover over a point on the ground and how high the clouds tower there, both from 0 to 1. */
-vec2 cloudField(vec3 onSphere) {
-  vec2 field = cloudBorder(onSphere, 0.0);
+vec2 cloudField(vec3 onSphere, float grain) {
+  vec2 field = cloudBorder(onSphere, grain);
   return vec2(smoothstep(0.0, 1.0, field.x), field.y);
 }
+vec2 cloudField(vec3 onSphere) { return cloudField(onSphere, 0.0); }
 
 /** Optical depth, straight up, of the sheet of ice crystals high above all other clouds. */
 float veilAt(vec3 onSphere) {
@@ -254,8 +263,8 @@ float veilAt(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   vec2 uv = cloudPlace(d);
   // It belongs to the same weather, though the wind up there has carried it on.
-  float weather = textureLod(uCloudMap, vec2(uv.x + 0.035, uv.y + 0.02), 2.0).r;
-  float ahead = textureLod(uCloudMap, vec2(uv.x + 0.06, uv.y - 0.03), 3.0).r;
+  float weather = cloudSmooth(vec2(uv.x + 0.035, uv.y + 0.02), 1050.0);
+  float ahead = cloudSmooth(vec2(uv.x + 0.06, uv.y - 0.03), 2100.0);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
   vec3 q = d * uRadius + vec3(ahead, weather * 0.35, -ahead) * 6000.0;
   vec4 wide = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), mix(2.0, SMOOTH_BEND, uFar));

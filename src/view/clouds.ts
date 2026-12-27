@@ -1,5 +1,5 @@
 /**
- * Where the clouds are: one map around the whole planet.
+ * Where the clouds are: one map around the whole planet. `weather-map.ts` adds what is smaller.
  *
  * Fast rotation stretches clouds into bands and curls them into storms. A
  * planet that always faces its star gathers them on the hot side. The map
@@ -17,10 +17,12 @@ import type { SiteFrame } from './terrain.ts';
 export interface CloudMap {
   width: number;
   height: number;
-  /** 0 is where clouds form last, 255 where they form first, with an even spread. */
-  data: Uint8Array<ArrayBuffer>;
+  /** 0 is where clouds form last, 1 where they form first, with an even spread. */
+  data: Float32Array<ArrayBuffer>;
   /** Turns the map around the planet's axis, in radians. */
   turn: number;
+  /** How much fast rotation draws clouds out along their latitude, from 0 to 1. */
+  belted: number;
 }
 
 /** Share of the light that the thickest cloud of every sky sends back. */
@@ -104,13 +106,22 @@ const HEIGHT = 512;
  */
 export type CloudField = (latitude: number, longitude: number, finest?: number) => number;
 
+/** How fast a planet turns, for its clouds: 1 is a day of 24 hours. */
+const spinOf = ({ tidallyLocked, rotationHours }: PlanetParameters): number =>
+  tidallyLocked ? 0.15 : clamp(24 / Math.max(rotationHours, 6), 0.05, 2.2);
+
+/** Weight of the belts that a planet's rotation makes. */
+const beltsOf = (parameters: PlanetParameters): number =>
+  parameters.tidallyLocked ? 0 : smoothstep(0.1, 1, spinOf(parameters));
+
 export function cloudFieldOf(look: Look, parameters: PlanetParameters): CloudField {
   const random = new RandomStream(look.key, 'clouds');
   const noise = new Noise(look.key, 'cloud-field');
   const bend = new Noise(look.key, 'cloud-bend');
   const locked = parameters.tidallyLocked;
   // Slow planets have wide, lazy patterns. Fast ones have narrow bands and many storms.
-  const spin = locked ? 0.15 : clamp(24 / Math.max(parameters.rotationHours, 6), 0.05, 2.2);
+  const spin = spinOf(parameters);
+  const belts = beltsOf(parameters);
   const stretch = 1 + 1.1 * smoothstep(0.2, 1.6, spin);
   const whirls: Whirl[] = [];
   const count = Math.round(4 + 9 * smoothstep(0.1, 1.6, spin));
@@ -165,7 +176,7 @@ export function cloudFieldOf(look: Look, parameters: PlanetParameters): CloudFie
     if (finest < 1 / 51) value += 0.11 * noise.value(px * 51 + 2, py * 51, pz * 51);
     value += core;
     if (locked) value += 0.75 * smoothstep(-0.1, 0.95, pole);
-    else value += 0.16 * Math.cos(latitude * 6) * smoothstep(0.1, 1, spin);
+    else value += 0.16 * Math.cos(latitude * 6) * belts;
     return value;
   };
 }
@@ -187,11 +198,11 @@ export function buildCloudMap(
   }
   const data = spreadEvenly(raw);
   const turn = chooseTurn(data, look, frame, parameters.tidallyLocked);
-  return { width: WIDTH, height: HEIGHT, data, turn };
+  return { width: WIDTH, height: HEIGHT, data, turn, belted: beltsOf(parameters) };
 }
 
 /** Replaces values by their rank over the sphere, so that a threshold is a share of the sky. */
-function spreadEvenly(raw: Float32Array): Uint8Array<ArrayBuffer> {
+function spreadEvenly(raw: Float32Array): Float32Array<ArrayBuffer> {
   const bins = 4096;
   let lowest = Infinity;
   let highest = -Infinity;
@@ -213,9 +224,9 @@ function spreadEvenly(raw: Float32Array): Uint8Array<ArrayBuffer> {
     sum += weights[i]!;
     weights[i] = sum;
   }
-  const data = new Uint8Array(raw.length);
+  const data = new Float32Array(raw.length);
   for (let i = 0; i < raw.length; i += 1)
-    data[i] = Math.round((weights[Math.floor((raw[i]! - lowest) / step)]! / sum) * 255);
+    data[i] = weights[Math.floor((raw[i]! - lowest) / step)]! / sum;
   return data;
 }
 
@@ -224,14 +235,14 @@ function spreadEvenly(raw: Float32Array): Uint8Array<ArrayBuffer> {
  * space, if this sky has gaps at all. Where the star never moves, its light
  * should find a gap too.
  */
-function chooseTurn(data: Uint8Array, look: Look, frame: SiteFrame, locked: boolean): number {
+function chooseTurn(data: Float32Array, look: Look, frame: SiteFrame, locked: boolean): number {
   const edge = (1 - look.cloud.coverage) * 255;
   const latitude = Math.asin(clamp(frame.up[1], -1, 1));
   const longitude = Math.atan2(frame.up[2], frame.up[0]);
   const read = (lat: number, lon: number): number => {
     const row = clamp(Math.floor((lat / Math.PI + 0.5) * HEIGHT), 0, HEIGHT - 1);
     const column = Math.floor((lon / (Math.PI * 2) + 0.5) * WIDTH);
-    return data[row * WIDTH + (((column % WIDTH) + WIDTH) % WIDTH)]!;
+    return Math.round(data[row * WIDTH + (((column % WIDTH) + WIDTH) % WIDTH)]! * 255);
   };
   // The star of a locked planet stands over its pole. This is where its rays cross the clouds.
   const climb = (0.5 * (look.cloud.base + look.cloud.top)) / Math.max(frame.up[1], 0.12);

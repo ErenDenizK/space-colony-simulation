@@ -184,8 +184,8 @@ vec3 bentBy(vec3 lumps, vec3 from) {
   return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, mix(500.0, FAR_BEND, uFar), highAbove()) * free;
 }
 
-/** Height of a deck's upper side, as a share of the layer. */
-float deckTop(vec3 from, float high) {
+/** Height of a deck's upper side, as a share of the layer, for someone who asks every \`grain\` meters. */
+float deckTop(vec3 from, float high, float grain) {
   float over = smoothstep(0.4, 0.8, uCloud.x);
   vec3 q = from + uDrift * 1.3;
   vec3 wide = textureLod(uNoise, q / 3900.0, SMOOTH_BEND * uFar).rgb;
@@ -193,7 +193,7 @@ float deckTop(vec3 from, float high) {
     + (textureLod(uNoise, q / 1050.0, 0.0).g - 0.5) * 0.2 * (1.0 - high);
   // Light and shade have to fall on the shape that is drawn.
   if (uFar > 0.0) from += bentBy(wide, from) * uFar;
-  return cloudField(normalize(from) * uRadius).y + lumps * mix(0.3, 1.0, over);
+  return cloudField(normalize(from) * uRadius, grain).y + lumps * mix(0.3, 1.0, over);
 }
 
 /** A place in the layer of clouds, and what two reads say about it. */
@@ -232,8 +232,7 @@ Spot cloudSpot(vec3 from, float grain) {
   spot.grain = mix(grain * mix(1.0, 3.0, free), sharp, uFar);
   spot.weather = cloudWeather(spot.onSphere, spot.grain);
   // Curls move the border by no more than this. See \`cloudBorder\`.
-  float fine = log2(max(spot.grain, 1.0));
-  float n = spot.weather + (fine - 6.6 < NOISE_FLAT ? 0.084 : 0.0) + (fine - 5.1 < NOISE_FLAT ? 0.052 : 0.0);
+  float n = spot.weather + (spot.grain < CURLS.y ? 0.5 * CURLS.z : 0.0);
   float edge = 1.0 - uCloud.x;
   float border = (n - edge + 0.06) / 0.46;
   if (uFairClouds > 0.0) border = max(border, 0.72 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
@@ -381,9 +380,10 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
     float lit = smoothstep(dusk, dusk + 0.12, sine);
     if (leaning > 0.02 && (lit > 0.0 || uFar > 0.0)) {
       side /= leaning;
-      float e = mix(170.0, 900.0, high);
-      float rise = (deckTop(q + side * e, high) - deckTop(q - side * e, high)) / (2.0 * e);
-      float wide = (deckTop(q + side * e * 3.2, high) - deckTop(q - side * e * 3.2, high)) / (6.4 * e);
+      // From orbit, the map of the weather knows the heaps on a cloud, and each has its own bright side.
+      float e = mix(mix(170.0, 900.0, high), 450.0, uFar);
+      float rise = (deckTop(q + side * e, high, e * 0.5) - deckTop(q - side * e, high, e * 0.5)) / (2.0 * e);
+      float wide = (deckTop(q + side * e * 3.2, high, e) - deckTop(q - side * e * 3.2, high, e)) / (6.4 * e);
       float tall = mix(1000.0, 3400.0, high);
       float tilt = -(rise * 0.6 + wide) * tall;
       float near = clamp(1.0 + tilt * leaning / max(sine, 0.25), 0.34, 1.6);
@@ -393,7 +393,7 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
       facing = 2.0 * tilt / (1.0 + 2.0 * abs(tilt));
     }
     // The low parts of a deck lie deeper in the air and in the shade of the rest.
-    slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high)), over);
+    slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high, 0.0)), over);
     slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 1.9, -0.45, 0.3);
   }
   // The sheet of ice above throws its own soft shade on the deck.

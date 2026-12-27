@@ -61,7 +61,7 @@ import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
-import { cloudGrowth, type CloudMap } from './clouds.ts';
+import { cloudGrowth } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
@@ -135,6 +135,7 @@ import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
+import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
@@ -166,6 +167,8 @@ export interface Quality {
   nearStep: number;
   /** Most pages of the land that are kept. */
   pages: number;
+  /** Texels of the map of the weather around the whole planet. */
+  weatherSize: number;
 }
 
 export const QUALITIES: Record<Quality['name'], Quality> = {
@@ -184,6 +187,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     settledSize: 512,
     nearStep: 0.5,
     pages: 384,
+    weatherSize: 2048,
   },
   medium: {
     name: 'medium',
@@ -200,6 +204,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     settledSize: 1024,
     nearStep: 0.3125,
     pages: 768,
+    weatherSize: 4096,
   },
   high: {
     name: 'high',
@@ -216,6 +221,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     settledSize: 1024,
     nearStep: 0.25,
     pages: 1024,
+    weatherSize: 4096,
   },
 };
 
@@ -453,19 +459,6 @@ function layTexture(lay: WorldData['lay']): DataTexture {
   return texture;
 }
 
-function cloudTexture(clouds: CloudMap | null): DataTexture {
-  const { data, width, height } = clouds ?? { data: new Uint8Array(1), width: 1, height: 1 };
-  const texture = new DataTexture(data, width, height, RedFormat, UnsignedByteType);
-  texture.wrapS = RepeatWrapping;
-  // Coarser copies tell the shader what lies around a place.
-  texture.generateMipmaps = true;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 /** The texture of short waves, half a megabyte. All seas share it. */
 function chopTexture(): DataTexture {
   const levels = buildChop().map(({ size, data }) => ({
@@ -535,6 +528,8 @@ function strataTexture(look: Look): DataTexture {
   return texture;
 }
 
+/** So many strips of the map of the weather are drawn before the page gets its turn. */
+const WEATHER_STRIPS = 4;
 /** What `uSpray` holds on a planet without a sea. */
 const NO_SEA = new Float32Array(4);
 /** What the shaders read of a town that stands on land. */
@@ -580,6 +575,8 @@ export class Stage {
   private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
+  /** Where the clouds of this planet are. */
+  private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
   private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
@@ -691,6 +688,7 @@ export class Stage {
     canvas.addEventListener('webglcontextrestored', () => {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
+      this.weatherMap.forget();
       for (const shade of this.shades.values()) shade.forget();
       MOTIONS.forget();
       this.pages?.forget();
@@ -873,6 +871,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.weatherMap = new WeatherMap(this.shared.uNoise!, quality.weatherSize);
     this.mirroredSky = new MirroredSky(this.shared);
     this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
@@ -1160,8 +1159,8 @@ export class Stage {
     set('uCloudColor', vector(cloud.color));
     set('uCloudWorld', look.cloudWorld ? 1 : 0);
     set('uBrightBelow', 1 - openSeaShare(look));
-    (this.shared.uCloudMap!.value as Texture | null)?.dispose();
-    set('uCloudMap', cloudTexture(world.clouds));
+    this.weatherMap.setWorld(world.clouds, look.radius, frame.up);
+    set('uCloudMap', this.weatherMap.texture);
     set('uCloudTurn', world.clouds?.turn ?? 0);
     set('uPlain', vector(look.ground.plain));
     set(
@@ -1310,7 +1309,17 @@ export class Stage {
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
   async ready(): Promise<void> {
-    if (this.foresees && this.world) await this.programs.whenReady(this.firstPrograms(this.world));
+    const { world, weatherMap } = this;
+    if (!this.foresees || !world) return;
+    await this.programs.whenReady(this.firstPrograms(world));
+    while (world === this.world && !weatherMap.isDrawn) {
+      this.drawWeather(WEATHER_STRIPS);
+      await new Promise((done) => setTimeout(done));
+    }
+  }
+
+  private drawWeather(strips?: number): void {
+    this.weatherMap.draw((material, target) => this.draw(material, target), strips);
   }
 
   /** Whether nothing on the way down to a window has to be left out any more. */
@@ -1330,13 +1339,14 @@ export class Stage {
   }
 
   /** What every picture needs, and what the maps of a town are drawn with. */
-  private firstPrograms({ look, sea }: WorldData): Material[] {
+  private firstPrograms({ look, sea, clouds }: WorldData): Material[] {
     const { materials: own, town } = this;
     const dry = [own.terrain, own.smooth];
     return [
       ...(look.cloudWorld ? [] : sea ? [own.shore, own.dryLand, own.surf, own.openSea] : dry),
       ...(look.cloudWorld ? [] : [own.blocks]),
       look.cloudWorld ? this.deckMaterial : this.airMaterial,
+      ...(clouds ? [this.weatherMap.material] : []),
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
@@ -2321,6 +2331,7 @@ export class Stage {
     if (!this.world || !this.sceneTarget) return;
     // Until the first picture can be drawn, the last one stays.
     if (!this.firstPrograms(this.world).every((one) => this.canDraw(one))) return;
+    if (!this.weatherMap.isDrawn) this.drawWeather();
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
     const { look, frame } = this.world;

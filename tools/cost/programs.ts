@@ -26,6 +26,7 @@ import * as settled from '../../src/view/shaders/settled.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
 import * as terrain from '../../src/view/shaders/terrain.ts';
 import * as unseen from '../../src/view/shaders/unseen.ts';
+import * as weatherMap from '../../src/view/shaders/weather-map.ts';
 import { preprocessed, type Defines } from './shader-text.ts';
 
 /** The eyes borrow the programs of the ground and of things, and give them another end. */
@@ -58,6 +59,7 @@ export const PROGRAMS: ReadonlyMap<string, string> = new Map([
     stores,
     terrain,
     unseen,
+    weatherMap,
   ].flatMap((file) =>
     Object.entries(file).filter(
       (entry): entry is [string, string] =>
