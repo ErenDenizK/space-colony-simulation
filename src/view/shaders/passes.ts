@@ -1537,14 +1537,14 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   // Each look finds where the picture holds what it meets, and all that lies between two of them is
   // mirrored as well. So a lamp becomes a streak, and not a row of dots.
   // Where one looks down into it, water mirrors a fiftieth of the light, and nobody sees more than one look.
-  int looks = rough < 0.003 || fresnel * share < 0.015 ? 1 : 3;
+  int looks = rough < 0.003 || fresnel * share < 0.015 ? 1 : 2;
   float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
   vec3 image = vec3(0.0);
   float sum = 0.0;
   vec2 before = vec2(0.0);
   float climbed = 0.0;
   for (int i = 0; i < looks; i++) {
-    float lean = looks == 1 ? 0.0 : (float(i) - 1.0) / 0.65;
+    float lean = looks == 1 ? 0.0 : (float(i) - 0.5) / 0.45;
     vec3 way = reflect(ray, normalize(calm - ahead * lean * rough));
     // Light that would come up through the water comes over the next wave instead.
     float climb = dot(way, up);
@@ -1555,7 +1555,7 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
     if (i > 0)
       for (int k = 0; k < 4; k++) {
         float at = (float(k) + chance) / 4.0;
-        float leans = lean - (1.0 - at) / 0.65;
+        float leans = lean - (1.0 - at) / 0.45;
         float weight = exp(-0.5 * leans * leans);
         image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2);
         sum += weight;
