@@ -4,6 +4,14 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: The first picture of a founding
+
+- **What everybody calls a wall looked like timber.** The yard had the right number of panels, each of the right size and weight, lying flat with boards in between. In the first real picture they were bundles of planks. Precast panels are stored standing, and that also shows what they are for. Numbers can be right and tell the wrong story, so look before you count further.
+- **The foundry that had worked itself to death looked new.** Neglect was counted from the day of the landing, and nobody had thought of the two years before it. Ask of everything that stands on the first day what happened to it earlier.
+- **A town without anybody in it.** The people were counted, lit, and housed aboard, and four pictures in a row showed nobody outside. Errands only know people with a house. The brief had said so. It took a picture to feel how much it matters.
+- **A check that stood on the wrong thing.** The commit that freed the sea in front of the dead guarded a distance and claimed a view. Now a test looks from every stone along five directions. And while it was rewritten, the distance itself had gone from 10 m to 7 without anybody deciding that. When you rewrite a test, compare its numbers with those of the old one.
+- **Room for more than anybody needs is not free.** Lots for a few more buildings than the greediest rehearsal used pushed houses out of the town and behind each other.
+
 ## 2026-12-27: A town drawn before anybody lands
 
 - **What was placed by hand was wrong.** The first check of the whole sheet named 37 faults. 28 of them came from four things that had been put there by eye: a yard and a foundry at the edge of a street, a clinic on the square, and shelves across two streets. The other nine came from one wrong size for the pile of a heat well. The 103 lots that a program had chosen had none. Give what is chosen by hand to the same test.

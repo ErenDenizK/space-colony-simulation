@@ -97,13 +97,12 @@ The scaffold of `found` follows time (`siteAt`, `sites.ts:31`). Here it has to f
 
 ## The frame of the quiet window
 
-The eye of today would not see the ship. It stands behind it. Start from this frame, which only numbers have tested: eye at x -160, z -56, 13 m above the ground, looking at 110°, lens 34° from top to bottom, 2° down.
+Chosen from real pictures in step 2 ([decision 0077](../decisions/0077-the-first-picture-of-a-founding.md)): eye at x -160, z -56, 21 m above the ground, looking at 112°, lens 29° from top to bottom, 3.3° down. The numbers stand in `EYE` (`src/view/survey/lay.ts`) and in `outline.ts`, and the file of the survey carries them.
 
-- In a window of 640 by 360, the ship is 160 pixels tall, left of the middle at 190. The first twelve houses lie between 330 and 590, most at 390 to 590, and people there are 5 to 14 pixels tall. The first greenhouse stands at 76.
-- With circles, 38 of 48 houses, the clinic, the school, and 7 of 8 oxygen plants are in the frame. Five sheets with rectangles 1.1 or 2 m apart had 35 to 37 houses and 4 to 6 oxygen plants there. Of the greenhouses, only the first ever is (measured). If somebody wants to see green, a second one needs a place by hand.
-- **These numbers are not final.** Where eye and heap keep more room, the first twelve houses stand 87 m from the middle on average instead of 69 m, and people at most of them are only 3 to 6 pixels tall (measured). Fit the frame once more to the sheet that is chosen.
+- In a window of 960 by 540, the ship is about 310 pixels tall, with its mast 150 pixels from the left edge. Somebody beside it would be about 16 pixels tall, and at the farthest houses 6 to 7 (computed).
+- The tool measures how much of the first fourteen houses the window shows, and chooses the sheet by that as well. In the present one it is 40% of their walls on average. Three of the fourteen do not show at all.
 - The survey keeps a wedge of 60 m in front of the eye free, and 30 m around it. Today's plan would put houses 16 and 21 before the lens, and house 14 stood 23 m beside it.
-- The sun rises at 93°, behind the ship, so mornings are a dark shape against light. The late afternoon is flat. Before anybody decides, draw three states: ship alone, three sites, twenty houses. Draw each at noon, at night, and in the late afternoon, and also try 1° down, because the giant is cut off at the top.
+- The sun rises at 93°, behind the ship, so mornings are a dark shape against light (not drawn yet). The late afternoon comes from behind the eye and looks warm, not flat as this page feared. Three states were drawn, each at noon, at night, and in the late afternoon: ship alone, three sites, twenty houses.
 - The eye stays on this one stand through the first weeks. It may move once, later, over a night, and only if a building needs it. No quiet window climbs the heap, because the heap grows.
 
 ## What stays as it is
@@ -125,8 +124,8 @@ The eye of today would not see the ship. It stands behind it. Start from this fr
 
 Two people can share it after step 3: one takes sites (4 and 6), one the ship (5 and 7). Until then, only one works. Merge in this order: `mac17`, `relief`, `night`, `step`, `found`, `ship`, `founding`. Do not publish the rules before step 5, or people live in a ship that nobody sees.
 
-1. **The survey, as data only.** This is not small: rectangles, streets with room for scaffolds, the heap, and plots that can be added later. _Script:_ no two plots come closer than two scaffolds, all are dry and not too steep, ways keep 1.65 m from walls, and drawing the sheet twice gives the same bytes. _Eye:_ a plan from above.
-2. **The empty ground of day 0.** Ship, yard, ruin, stakes, the new frame. _Eye:_ the nine pictures named above, which decide the frame and then the sheet. _Must not spoil:_ the layout of any old town.
+1. **The survey, as data only.** Done ([decision 0073](../decisions/0073-a-town-planned-before-the-landing.md)). This is not small: rectangles, streets with room for scaffolds, the heap, and plots that can be added later. _Script:_ no two plots come closer than two scaffolds, all are dry and not too steep, ways keep 1.65 m from walls, and drawing the sheet twice gives the same bytes. _Eye:_ a plan from above.
+2. **The empty ground of day 0.** Done, with a first part of steps 3 and 4: names, versions, places, and ways follow the plot, and scaffolds follow the labor up to closed cloth. Ship, yard, ruin, stakes, the new frame. _Eye:_ the nine pictures named above, which decide the frame and then the sheet. _Must not spoil:_ the layout of any old town.
 3. **Plots become the key.** Places, names, versions, scaffolds, and ways follow the plot. 22 files of the page read `builtDay` today. _Script:_ for lucks 0 to 5, step by step to day 3,000, no plot, look, name, or way changes. _Eye:_ a film of the first year from above. _Must not spoil:_ old links, byte for byte, and the test of the calendar.
 4. **Sites by labor.** Acts, stakes, nights, heat wells, dark finished houses. Begin with one house alone and look at it for ten minutes before anything else is built. _Script:_ the last pole goes exactly at `doneDay`, no door opens before `builtDay`, nothing moves without somebody beside it, and nobody stands within a scaffold. _Eye:_ house 1 at 12:10, 14:04, 15:38, and 16:08. _Must not spoil:_ scaffolds of repairs in old towns, and the film of the days one missed.
 5. **People aboard.** Home, cabins, lamps, stair, moving out. 17 files ask for the house of a person. _Script:_ lit cabins match those aboard on each day, everybody has exactly one home, and nobody appears away from a door. _Eye:_ the first night, and the night of day 110. _Must not spoil:_ night in finished towns.
