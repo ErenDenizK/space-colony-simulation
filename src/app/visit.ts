@@ -1387,7 +1387,10 @@ export class Visit {
   private attend(now: number): void {
     const { shared, view } = this;
     if (!shared || !this.worldReady || this.recap) return;
-    if (now - this.lastAttended < (MOMENT_DAYS * 86_400_000) / shared.daysPerDay) return;
+    // Where the picture moves all the time, the light moves with it. In steps, the shade of a cloud
+    // would jump under a low star.
+    const isDue = now - this.lastAttended >= (MOMENT_DAYS * 86_400_000) / shared.daysPerDay;
+    if (!isDue && !(this.face.secondsPerMoment && this.hasMoved)) return;
     this.lastAttended = now;
     this.clock = shared.clock;
     const isLive = this.isToday;
