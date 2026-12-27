@@ -167,7 +167,7 @@ export class NearStones {
     this.fields = new Noise(ground.key, 'stones');
     this.many = stoniness(ground.footing);
     this.stray = strayStones(ground.footing);
-    this.slabs = 0;
+    this.slabs = ground.outcrop ? looseSlabs(ground.footing) : 0;
     this.carries = smoothstep(0.2, 1, ground.footing.windReach);
     for (const { x, z, size } of ground.blocks)
       if (size > CRUMBLES) note(this.fallenRock, { x, z, r: size / 2 }, 2 * crumbsReach(size / 2));
@@ -262,7 +262,7 @@ export class NearStones {
               scale *= 1 - smoothstep(begins, stone.until, day);
             }
           }
-          if (scale > 0.05) stones.push({ ...stone, scale });
+          if (scale > 99) stones.push({ ...stone, scale });
         }
     });
     this.holds = [since, until];
