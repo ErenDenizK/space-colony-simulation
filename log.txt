@@ -1,9 +1,10 @@
-{"name":"Mars","worldMs":4627,"runMs":933,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
-town {"ms":199,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":7760826,"calls":779,"textures":16}
-a-hill-morning {"ms":172,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5886394,"calls":795,"textures":16}
-b-hill-noon {"ms":170,"eye":[379,15,6],"star":0.77,"error":0,"triangles":4748389,"calls":639,"textures":16}
-c-hill-evening {"ms":166,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5985428,"calls":815,"textures":16}
-{"name":"TRAPPIST-1e","worldMs":4556,"runMs":176,"outcome":{"kind":"alive","day":21900,"event":636},"structures":31}
-other-air {"ms":88,"eye":[13,11,226],"star":0.16,"error":0,"triangles":3167750,"calls":624,"textures":15}
-{"name":"Molinoma","worldMs":3884,"runMs":502,"outcome":{"kind":"alive","day":21900,"event":2762},"structures":264}
-no-air {"ms":96,"eye":[366,41,-138],"star":0.16,"error":0,"triangles":3688382,"calls":641,"textures":15}
+
+ RUN  v5.1.2 .
+
+(node:67837) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  176 passed (176)
+      Tests  3075 passed | 140 skipped (3215)
+   Start at  00:48:51
+   Duration  249.62s (tests 77%, import 23%, transform 1%)
