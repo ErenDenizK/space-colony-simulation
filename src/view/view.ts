@@ -54,7 +54,7 @@ const PIECE_PAUSE = 60;
 /** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
 const WEATHER_SECONDS = 0.9;
 /** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
-const WIND_HASTE = 0;
+const WIND_HASTE = 9;
 /** How far back up the way the eye rises to clear the roofs between two windows. */
 const TURN_RISE = 0.24;
 /** Place on the way down from which the sea moves. Higher up, waves are smaller than a pixel. */
