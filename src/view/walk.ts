@@ -100,8 +100,6 @@ export interface Walk {
   figures: Figure[];
   home: Place;
   goal: Place;
-  /** Where they fetch what they carry to the goal, or null where they come from home each time. */
-  fetches: Place | null;
   /** Both ends of the way that they are on. */
   from: Place;
   to: Place;
