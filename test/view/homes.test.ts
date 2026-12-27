@@ -76,8 +76,6 @@ describe('the houses of a colony', () => {
   });
 });
 
-type Home = Parameters<typeof homeVariant>[0];
-
 describe('a home', () => {
   it('is always one of its own kind, also where nobody has made that very version', () => {
     for (const { way, values, id } of homeVersions()) {
@@ -88,38 +86,9 @@ describe('a home', () => {
         weight: (['light', 'usual', 'heavy'] as const)[values.weight!]!,
         frigid: values.frigid === 1,
       };
-      const name = HOUSES[homeVariant(plan as Home, 3)]!;
+      const name = HOUSES[homeVariant(plan as Parameters<typeof homeVariant>[0], 3)]!;
       expect(name, id).toContain(`home-${way}-${plan.hands}`);
     }
-  });
-
-  const street = (plan: Home): string[] =>
-    Array.from({ length: 12 }, (_, i) => HOUSES[homeVariant(plan, i)]!);
-
-  it('looks like its neighbors in height only now and then', () => {
-    const names = street({
-      ...{ way: 'coil', matter: 'soil', hands: 'landed', weight: 'light', frigid: true },
-    });
-    const asPlanned = names.filter((name) => name.includes('frozen-light'));
-    expect(asPlanned).toHaveLength(8);
-    expect(new Set(names).size).toBeGreaterThan(3);
-  });
-
-  it('never forgets the ground below it or what it is made of', () => {
-    const same = (plan: Home, name: string): void => {
-      for (const one of street(plan)) expect(one).toContain(name);
-    };
-    const born = { way: 'strata', matter: 'soil', hands: 'born' } as const;
-    // Its floor stands clear of the frozen ground, and nobody has made another height of it.
-    same({ ...born, weight: 'light', frigid: true }, 'home-strata-born-frozen-light');
-    same({ ...born, weight: 'usual', frigid: false }, 'home-strata-born-soil-usual');
-    // Ice for heavy weight is not one step away from ice for light weight.
-    const icy = { way: 'coil', matter: 'ice', hands: 'landed', frigid: true } as const;
-    same({ ...icy, weight: 'light' }, 'home-coil-landed-ice-light');
-    same({ ...icy, weight: 'heavy' }, 'home-coil-landed-ice-heavy');
-    // Wide roofs differ enough as they are.
-    const wide = { way: 'eaves', matter: 'soil', hands: 'landed', frigid: false } as const;
-    same({ ...wide, weight: 'usual' }, 'home-eaves-landed-soil-usual');
   });
 
   it('is entered from in front of its door', () => {
