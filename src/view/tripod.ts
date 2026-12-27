@@ -25,7 +25,7 @@ export interface Tripod {
   lens: number;
 }
 
-/** Shapes of a window between which the eye sees as much from left to right. */
+/** Narrower windows than this see as much from left to right, and more from top to bottom. */
 const WIDE = 16 / 9;
 /** Nobody wants a lens wider than this. It bends what stands at the edge. In degrees. */
 const WIDEST = 62;
