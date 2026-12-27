@@ -1,20 +1,21 @@
-{"name":"TRAPPIST-1e","worldMs":3933,"runMs":126,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
-01-t1e-dry {"ms":92,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204534,"calls":407,"textures":15}
-02-t1e-shower {"ms":333,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":4763686,"calls":411,"textures":15}
-03-t1e-after {"ms":48,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":878652,"calls":187,"textures":15}
-{"name":"Maren","worldMs":4281,"runMs":152,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
-04-maren-shower {"ms":128,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":4080393,"calls":399,"textures":15}
-05-maren-after {"ms":63,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":846182,"calls":173,"textures":15}
-{"name":"Titan","worldMs":2391,"runMs":284,"outcome":{"kind":"alive","day":14970,"event":1581},"structures":156}
-06-titan-shower {"ms":160,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":5471454,"calls":591,"textures":14}
-{"name":"Maren","tide":10.626959496600193,"ebb":0,"worldMs":6011,"runMs":122,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-07-maren-high {"ms":139,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":3870051,"calls":674,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":6003,"runMs":124,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-08-maren-2.5m-lower {"ms":163,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143910,"calls":686,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":6037,"runMs":123,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-09-maren-low-evening {"ms":136,"eye":[-84313,12219,1767],"star":0.1,"error":0,"triangles":3494579,"calls":356,"textures":15}
-10-maren-eclipse {"ms":796,"eye":[-84313,12219,1767],"star":0.26,"error":0,"triangles":4401174,"calls":642,"textures":15}
-12-maren-bed-shower {"ms":159,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":4699313,"calls":509,"textures":15}
-13-maren-bed-after {"ms":87,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":3582497,"calls":449,"textures":15}
-{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":5980,"runMs":346,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
-11-r1740-low {"ms":177,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337697,"calls":372,"textures":15}
+{"name":"TRAPPIST-1e","worldMs":5341,"runMs":97,"outcome":{"kind":"alive","day":10950,"event":289},"structures":28}
+01-trappist-eye {"ms":211,"eye":[27747,33929,5027],"star":0.16,"error":0,"triangles":3931474,"calls":667,"textures":15}
+{"name":"Maren","worldMs":5790,"runMs":124,"outcome":{"kind":"alive","day":10950,"event":404},"structures":44}
+02-maren-hill {"ms":114,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":3639282,"calls":672,"textures":15}
+{"name":"Titan","worldMs":3645,"runMs":232,"outcome":{"kind":"alive","day":10950,"event":1074},"structures":137}
+03-titan-eye {"ms":170,"eye":[-55656,9487,-34511],"star":0.25,"error":0,"triangles":5144749,"calls":634,"textures":15}
+{"name":"Venus, 54 km up","worldMs":1340,"runMs":197,"outcome":{"kind":"died-out","day":10600,"event":1290},"structures":107}
+04-venus-hill {"ms":26,"eye":[161,7,-43],"star":0.8,"error":0,"triangles":3020822,"calls":335,"textures":15}
+{"name":"Molinoma","worldMs":5007,"runMs":185,"outcome":{"kind":"alive","day":10950,"event":757},"structures":99}
+05-airless-eye {"ms":174,"eye":[15972,30635,-19693],"star":0.42,"error":0,"triangles":5188510,"calls":603,"textures":15}
+{"name":"Sulira","worldMs":3578,"runMs":288,"outcome":{"kind":"alive","day":10950,"event":1512},"structures":271}
+06-r12-hill {"ms":116,"eye":[125,20,270],"star":0.28,"error":0,"triangles":5299176,"calls":772,"textures":15}
+{"name":"Orlis","worldMs":4269,"runMs":153,"outcome":{"kind":"alive","day":10950,"event":541},"structures":100}
+07-r69-eye {"ms":172,"eye":[-2170,32987,-27250],"star":0.47,"error":0,"triangles":5154764,"calls":701,"textures":15}
+{"name":"Maren","worldMs":5843,"runMs":3,"outcome":null,"structures":4}
+08-founding-day10 {"ms":119,"eye":[-160,16,-56],"hand":"town, 93.9 m","star":0.68,"error":0,"triangles":3808554,"calls":701,"textures":15}
+{"name":"Mars","worldMs":4568,"runMs":252,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
+09-mars-night {"ms":154,"eye":[214,17,-13],"star":-0.94,"error":0,"triangles":5047189,"calls":731,"textures":15}
+10-mars-700m {"ms":77,"eye":[0,1145,1390],"hand":"town, 700.0 m","star":0.56,"error":0,"triangles":5923170,"calls":733,"textures":15}
+11-mars-9km {"ms":1441,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":3164546,"calls":323,"textures":15}
+12-mars-orbit {"ms":93,"eye":[-15051,25866,15338],"star":0.56,"error":0,"triangles":2625523,"calls":378,"textures":15}
