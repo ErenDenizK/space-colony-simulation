@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { AFAR, AIM, LIE_STEPS, lieOf, toneAt } from '../../src/view/afar.ts';
+import { AFAR, afarPart, afarShare, AIM, LIE_STEPS, lieOf, toneAt } from '../../src/view/afar.ts';
 import { LAND_AFAR } from '../../src/view/shaders/afar.ts';
+import { directionFromSite, Terrain } from '../../src/view/terrain.ts';
 import { buildWorld } from '../../src/view/world.ts';
+import { preprocessed } from '../../tools/cost/shader-text.ts';
 import { shaderFunctions } from './glsl.ts';
 
 /** Ten kinds of land: with a sea and without, with air and without, with lava, and with much snow. */
@@ -101,9 +103,12 @@ describe('the land from far above', () => {
         low: (i * 0.37) % 1,
         level: 1 - 0.12 * ((i * 0.61) % 1),
         wall: i % 5 ? 0 : 0.6,
+        blown: (i * 0.23) % 1,
       };
       const steep = Math.sqrt(1 - place.level ** 2) / place.level;
-      const color = toneAfar!(place.low, place.level, steep, place.wall, 1, [...look.ground.plain]);
+      const color = toneAfar!(place.low, place.blown, place.level, steep, place.wall, 1, [
+        ...look.ground.plain,
+      ]);
       toneAt(place, tones, look.ground).forEach((c, k) =>
         expect((color as number[])[k]).toBeCloseTo(c, 5),
       );
@@ -112,6 +117,53 @@ describe('the land from far above', () => {
 
   it('leaves the views from the town and from a hill alone', () => {
     expect(AFAR.from).toBeGreaterThanOrEqual(4_000);
+    expect(afarShare(AFAR.from)).toBe(0);
+    expect(afarShare(AFAR.to)).toBe(1);
+  });
+
+  it.each(['mars', 'r29'])('covers mesas and volcanoes on %s like the land around them', (name) => {
+    const { mesh, look, frame } = worlds.get(name)!;
+    const terrain = new Terrain(look);
+    let [sum, count] = [0, 0];
+    for (let i = 0; i < mesh.cover.length / 4; i += 1) {
+      const low = mesh.cover[i * 4 + 3]!;
+      if (low === 255) continue;
+      const [x, y, z] = mesh.positions.subarray(i * 3, i * 3 + 3);
+      if (terrain.sample(directionFromSite(frame, x!, y!, z!), 40).raised < 150) continue;
+      sum += low / LIE_STEPS;
+      count += 1;
+    }
+    expect(count).toBeGreaterThan(100);
+    // By their height alone, it would be 0.13 and 0.02, and each of them a patch of one color.
+    expect(sum / count).toBeGreaterThan(0.25);
+  });
+
+  it('gives each part of the ground a program that has what its places need', () => {
+    const met = new Set<string>();
+    for (const share of [0, 0.02, 0.2, 0.5, 0.8, 0.98, 1])
+      for (const above of [5_000, 12_000, 30_000]) {
+        const { afarAt } = shaderFunctions(preprocessed(LAND_AFAR, { AFAR: '1' }), ['afarAt'], {
+          uAfar: ['float', share],
+          uCenter: ['vec3', [0, 0, 0]],
+          uRadius: ['float', RADIUS],
+          cameraPosition: ['vec3', [0, RADIUS + above, 0]],
+        });
+        for (const [nearest, farthest] of [
+          [1, 1.02],
+          [1.1, 1.4],
+          [1.5, 3],
+          [3, 9],
+        ].map((pair) => pair.map((one) => one * above))) {
+          const part = afarPart(share, above, nearest!, farthest!);
+          met.add(part);
+          for (let i = 0; i <= 20; i += 1) {
+            const value = afarAt!(nearest! + ((farthest! - nearest!) * i) / 20) as number;
+            if (part === 'none') expect(value).toBe(0);
+            if (part === 'all') expect(value).toBe(1);
+          }
+        }
+      }
+    expect([...met].sort()).toEqual(['all', 'none', 'some']);
   });
 
   it('keeps its number apart from the mark of a fallen block', () => {

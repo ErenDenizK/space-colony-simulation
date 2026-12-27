@@ -142,7 +142,7 @@ import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
-import { AFAR } from './afar.ts';
+import { afarPart, afarShare, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
@@ -574,6 +574,8 @@ export class Stage {
   private readonly shadowScene = new Scene();
   private readonly shared: Record<string, IUniform>;
   private readonly materials: ReturnType<Stage['createMaterials']>;
+  /** The same ground for an eye far above it. See `createAfar`. */
+  private readonly afar: ReadonlyMap<Material, Readonly<Record<'some' | 'all', RawShaderMaterial>>>;
   private readonly terrain = new Group();
   private readonly mirroredSky: MirroredSky;
   private readonly terrainDepth = new Group();
@@ -889,6 +891,7 @@ export class Stage {
       uMotions: MOTIONS.uniform,
     };
     this.materials = this.createMaterials();
+    this.afar = this.createAfar();
     this.weatherMap = new WeatherMap(this.shared.uNoise!, quality.weatherSize);
     this.mirroredSky = new MirroredSky(this.shared);
     this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
@@ -1364,8 +1367,10 @@ export class Stage {
   private firstPrograms({ look, sea, clouds }: WorldData): Material[] {
     const { materials: own, town } = this;
     const dry = [own.terrain, own.smooth];
+    const wet = [own.shore, own.dryLand];
     return [
-      ...(look.cloudWorld ? [] : sea ? [own.shore, own.dryLand, own.surf, own.openSea] : dry),
+      ...(look.cloudWorld ? [] : sea ? [...wet, own.surf, own.openSea] : dry),
+      ...(look.cloudWorld ? [] : this.twinsOf(sea ? wet : dry)),
       ...(look.cloudWorld ? [] : [own.blocks]),
       look.cloudWorld ? this.deckMaterial : this.airMaterial,
       ...(clouds ? [this.weatherMap.material] : []),
@@ -1377,6 +1382,11 @@ export class Stage {
       ...[own.terrainDepth, this.depthSample, own.pools],
       ...town.programs,
     ];
+  }
+
+  /** The programs of the same ground for an eye far above it. */
+  private twinsOf(materials: readonly Material[]): Material[] {
+    return materials.flatMap((one) => Object.values(this.afar.get(one) ?? {}));
   }
 
   /** What draws the finer ground around the eye. */
@@ -1395,10 +1405,12 @@ export class Stage {
       ...this.firstPrograms(world),
       ...this.samples,
       ...(look.cloudWorld ? [] : this.nearPrograms(world)),
+      ...(look.cloudWorld ? [] : this.twinsOf(this.nearPrograms(world))),
       ...(sea ? [own.spray, own.rimSpray] : []),
       own.sparks,
       ...(isPaged ? [...Object.values(pages.materials), land, smoothLand] : []),
       ...(isPaged ? [nearLand, nearSmoothLand] : []),
+      ...(isPaged ? this.twinsOf([land, smoothLand, nearLand, nearSmoothLand]) : []),
     ];
   }
 
@@ -1451,7 +1463,7 @@ export class Stage {
     this.pages.setGround(mesh, { radius: look.radius, distance: frame.distance }, geometry);
   }
 
-  /** Lets the ground read its pages, or work everything out for each pixel. */
+  /** Lets the ground read its pages, or work everything out for each pixel, and look as it does from orbit. */
   private readPages(isPaged: boolean): void {
     const { materials, nearGround } = this;
     const kept = new Map<unknown, Material>([
@@ -1462,14 +1474,28 @@ export class Stage {
       [materials.dryLand, materials.land],
       [materials.nearDryLand, materials.nearLand],
     ]);
-    const choose = (own: Material): Material => {
+    const choose = (own: Material, part: AfarPart): Material => {
       const paged = isPaged ? kept.get(own) : undefined;
-      return paged && this.canDraw(paged) ? paged : own;
+      const wanted = paged && this.canDraw(paged) ? paged : own;
+      const twins = part === 'none' ? undefined : this.afar.get(wanted);
+      if (!twins || part === 'none') return wanted;
+      return [twins[part], twins.some].find((one) => this.canDraw(one)) ?? wanted;
     };
-    for (const patch of this.terrain.children as Mesh[])
-      patch.material = choose((patch.userData as { own: Material }).own);
+    const { position } = this.camera;
+    const share = this.shared.uAfar!.value as number;
+    const above =
+      position.distanceTo(this.shared.uCenter!.value as Vector3) - this.world!.look.radius;
+    for (const patch of this.terrain.children as Mesh[]) {
+      const { center, radius } = patch.geometry.boundingSphere!;
+      const away = position.distanceTo(center);
+      const part = afarPart(share, above, away - radius, away + radius);
+      patch.material = choose((patch.userData as { own: Material }).own, part);
+    }
     const { nearMaterial: near } = this;
-    if (near) nearGround.mesh.material = Array.isArray(near) ? near.map(choose) : choose(near);
+    // It lies right below the eye, where the land from far above comes last.
+    const part = afarPart(share, above, 0, above);
+    const chosen = [near ?? []].flat().map((own) => choose(own, part));
+    if (near) nearGround.mesh.material = Array.isArray(near) ? chosen : chosen[0]!;
   }
 
   /**
@@ -1479,7 +1505,13 @@ export class Stage {
   private fitGround({ look, vents }: WorldData): void {
     const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
     const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
-    const all = [...Object.values(this.materials), ...Object.values(this.pages?.materials ?? {})];
+    for (const [own, twins] of this.afar)
+      if (smoothOnes.has(own)) for (const twin of Object.values(twins)) smoothOnes.add(twin);
+    const all = [
+      ...Object.values(this.materials),
+      ...[...this.afar.values()].flatMap((twins) => Object.values(twins)),
+      ...Object.values(this.pages?.materials ?? {}),
+    ];
     for (const material of all) {
       if (![TERRAIN_VERTEX, PAGE_VERTEX].includes(material.vertexShader)) continue;
       const defines = { ...(material.defines as Record<string, number>) };
@@ -1599,6 +1631,34 @@ export class Stage {
       uniforms: this.shared,
       defines,
     });
+  }
+
+  /**
+   * For each program of the ground, two with the land from far above in them (`afar.ts`): one that mixes it
+   * with the ground as it looks from nearby, and one that has nothing else. Each part of the ground gets the
+   * smallest that will do. In one program for all, its size alone would cost up to 4 ms in the town.
+   */
+  private createAfar(): Stage['afar'] {
+    const own = this.materials;
+    const grounds = [
+      ...[own.terrain, own.smooth, own.dryLand, own.shore],
+      ...[own.nearTerrain, own.nearSmooth, own.nearDryLand, own.nearShore],
+      ...[own.land, own.smoothLand, own.nearLand, own.nearSmoothLand],
+    ];
+    const twin = (ground: RawShaderMaterial, defines: Record<string, number>): RawShaderMaterial =>
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: ground.vertexShader,
+        fragmentShader: ground.fragmentShader,
+        uniforms: this.shared,
+        defines: { ...(ground.defines as Record<string, number>), ...defines },
+      });
+    return new Map(
+      grounds.map((ground) => [
+        ground,
+        { some: twin(ground, { AFAR: 1 }), all: twin(ground, { AFAR: 1, ALL_AFAR: 1 }) },
+      ]),
+    );
   }
 
   /** Made once. three.js never forgets a material that is dropped without being disposed. */
@@ -2171,7 +2231,7 @@ export class Stage {
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     const height = heightOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
     shared.uFar!.value = farShare(height, look);
-    shared.uAfar!.value = smoothstep(Math.log(AFAR.from), Math.log(AFAR.to), Math.log(height));
+    shared.uAfar!.value = afarShare(height);
     shared.uShadeKept!.value = air.shade;
     shared.uFairLeft!.value =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);

@@ -65,11 +65,12 @@ void main() {
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   vec2 rises = page.rises * (1.0 + 1.5 * region);
   vec3 n = unleveled(normalize(vec3(-rises.x, 1.0, -rises.y)), up);
+  float afar = afarAt(away);
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
-  float flatter = 0.5 * smoothstep(9000.0, 34000.0, away) * (1.0 - uAfar);
+  float flatter = 0.5 * smoothstep(9000.0, 34000.0, away) * (1.0 - afar);
   n = normalize(mix(n, up, flatter));
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian);
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian, afar);
 #else
   Craters craters = NO_CRATERS;
 #endif
@@ -88,7 +89,6 @@ void main() {
   else skin.lit = unshaded(page.horizon, leveled(uStarDirection, up));
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
-  float afar = uAfar > 0.0 ? afarAt(away) : 0.0;
   if (afar > 0.0) {
     Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
 #ifdef CRATERS
@@ -97,7 +97,7 @@ void main() {
     thrown *= 1.0 - 0.75 * uLava;
 #endif
     // The pages have the rays in them already.
-    if (uRays[0].w > 0.0) land.color = mix(land.color, min(land.color * 1.3 + 0.1, 0.72), thrown * raysAt(planet));
+    if (uRays[0].w > 0.0) land.color = mix(land.color, min(land.color * 1.3 + 0.1, 0.72), thrown * raysAfar(planet, away / uPixelsPerRadian));
 #endif
     color = mix(color, land.color, afar);
     n = normalize(mix(n, land.n, afar));
@@ -105,7 +105,8 @@ void main() {
   }
 #ifdef VENTS
   vec2 fresh = molten(planet, away);
-  color = mix(color * flowTone, FRESH_ROCK, 0.93 * fresh.x);
+  layFlows(color, n);
+  color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
 #endif
   n = leaned(n, up, craters.slope);
   filled = -up * vHole;

@@ -136,7 +136,7 @@ void main() {
   }
   bool block = vCover.w > 0.5;
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), away / uPixelsPerRadian);
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), away / uPixelsPerRadian, 0.0);
 #else
   Craters craters = NO_CRATERS;
 #endif

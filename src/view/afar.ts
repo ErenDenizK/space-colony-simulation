@@ -13,8 +13,45 @@ import { climateAt, type Look, type Rgb } from './look.ts';
 import type { SiteFrame } from './terrain.ts';
 import type { TerrainMeshData } from './terrain-mesh.ts';
 
-/** Heights of the eye between which the land goes over into what this file describes, in meters. */
-export const AFAR = { from: 4_000, to: 22_000 };
+/**
+ * Heights of the eye between which the land goes over into what this file describes, in meters. Around
+ * the smallest worlds, an eye only a little higher has the edge of the globe in its picture.
+ */
+export const AFAR = { from: 4_000, to: 14_000 };
+
+/**
+ * How much of the land an eye at a height sees as from orbit, from 0 to 1: `uAfar`. It has no soft ends,
+ * because the ring where both meet should cross the land at an even pace.
+ */
+export const afarShare = (height: number): number =>
+  clamp(
+    (Math.log(Math.max(height, 1)) - Math.log(AFAR.from)) / Math.log(AFAR.to / AFAR.from),
+    0,
+    1,
+  );
+
+/** The higher, the narrower the ring on the ground where both ways to draw the land are mixed. */
+export const FRONT = 10;
+
+/** Which program a part of the ground needs. The land from far above is in none, some, or all of it. */
+export type AfarPart = 'none' | 'some' | 'all';
+
+/**
+ * The same for a part of the ground whose places are between nearest and farthest meters away from an eye
+ * that is so many meters above the ground. Share is `uAfar`. See `afarAt` in the shader.
+ */
+export function afarPart(
+  share: number,
+  above: number,
+  nearest: number,
+  farthest: number,
+): AfarPart {
+  if (share <= 0) return 'none';
+  const at = (away: number): number =>
+    share + FRONT * (share - clamp(above / Math.max(away, 1), 0, 1));
+  if (at(farthest) <= 0) return 'none';
+  return at(nearest) >= 1 ? 'all' : 'some';
+}
 
 /**
  * Distances over which a place is compared with the land around it, in meters, and how much a hollow
@@ -30,8 +67,15 @@ const TURNS = 8;
 /** The mesh stores the number in what is left of a byte that also marks fallen blocks. */
 export const LIE_STEPS = 120;
 
-/** Which part of the land goes over from one kind of ground into the next, as a share of the land. */
-export const SOFT = 0.3;
+/**
+ * Which part of the land goes over from one kind of ground into the next, as a share of the land. Wind
+ * blurs such a border. Without air it stays where it once came to be, as along the seas of the Moon.
+ */
+export const SOFT = { still: 0.13, windy: 0.3 };
+/** How much of the second kind of ground, or of stones, looks out of a sheet of dust. */
+export const THIN = 0.14;
+/** By how much that share differs from place to place, so that no kind of ground is of one tone. */
+export const BLOWN = 0.14;
 /** How much of the second kind of ground shows where it lies. Some dust blows even into a hollow. */
 export const FULL = 0.85;
 /** Cosines of the slopes between which dust slides off the rock: 8 and 24 degrees. */
@@ -202,6 +246,8 @@ export interface Place {
   level: number;
   /** 1 on a wall of rock. */
   wall: number;
+  /** Chance from 0 to 1 that has blown some dust away or left some more. 0.5 is the mean. */
+  blown?: number;
 }
 
 /**
@@ -209,11 +255,12 @@ export interface Place {
  * ground more than the same dust changes ground that is already pale, so the two mix by factors.
  */
 export function toneAt(
-  { low, level, wall }: Place,
+  { low, level, wall, blown = 0.5 }: Place,
   { dust, wet, slope, cut }: Omit<LandTones, 'mean' | 'color'>,
   { plain, patch, strata }: Pick<Look['ground'], 'plain' | 'patch' | 'strata'>,
 ): Rgb {
-  const dark = FULL * smoothstep(dust - SOFT, dust + SOFT, low);
+  const soft = lerp(SOFT.still, SOFT.windy, cut);
+  const dark = lerp(THIN, FULL, smoothstep(dust - soft, dust + soft, low)) + BLOWN * (blown - 0.5);
   const soaked = wet * smoothstep(dust + WET.from, dust + WET.to, low);
   const steep = Math.sqrt(Math.max(1 - level * level, 0)) / Math.max(level, 0.2);
   const rugged = smoothstep(RUGGED.from, RUGGED.to, steep / slope);
@@ -222,8 +269,7 @@ export function toneAt(
     BARE * Math.max(rugged * Math.max(smoothstep(STEEP.from, STEEP.to, level), crest), wall);
   return [0, 1, 2].map((c) => {
     const rock = strata.reduce((sum, color) => sum + color[c]!, 0) / strata.length;
-    const ground =
-      Math.pow(plain[c]!, 1 - dark) * Math.pow(patch[c]!, dark) * lerp(1, SOAKED[c]!, soaked);
+    const ground = lerp(plain[c]!, patch[c]!, dark) * lerp(1, SOAKED[c]!, soaked);
     return lerp(ground, rock, bare);
   }) as unknown as Rgb;
 }

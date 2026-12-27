@@ -598,32 +598,59 @@ uniform int uVents;
 uniform vec4 uVent[14]; // direction from the middle of the planet, and radius of the cone
 uniform float uEmber; // its light
 const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
+const vec3 COLD_LAVA = vec3(0.078, 0.07, 0.066);
 
-/**
- * How dark old lava has left a place on the flank of a volcano, as an eye far above sees it: 1 for ground
- * that no flow has reached. Each flow runs away from the top and grows wider on its way. Older ones are
- * shorter and wider, and dust has made them pale. The number r is the way from the top to the foot.
- */
-float oldFlows(vec3 planet, vec2 way, float r, float radius, vec4 middle, float lot) {
-  vec4 broad = texture(uNoise, planet / (radius * 0.9));
-  // The ground turns a flow a little here and there, and more the longer it runs.
-  vec2 q = way + ((broad.rg - 0.5) * 0.8 + (middle.rg - 0.5) * 0.3) * r;
-  float end = r + (middle.b - 0.5) * 0.08;
-  vec2 older = textureLod(uNoise, vec3(q * 0.17, lot), 0.0).rg;
-  vec2 younger = textureLod(uNoise, vec3(q * 0.33 + 0.4, lot + 0.3), 0.0).rg;
-  float first = 0.72 * smoothstep(0.2, 0.7, older.r);
-  float second = 0.95 * smoothstep(0.45, 0.85, younger.g);
-  return mix(1.0, 0.8, smoothstep(first, 0.72 * first - 0.01, end)) * mix(1.0, 0.66, smoothstep(second, 0.8 * second - 0.01, end));
+// What flows have laid over the ground, for an eye far above: how much of it they hide, their own tone times
+// that share, and how thick they are, in meters.
+vec3 laid = vec3(0.0);
+
+void layFlow(float share, float tone, float thick) {
+  laid = laid * vec3(1.0 - share, 1.0 - share, 1.0) + share * vec3(1.0, tone, thick);
 }
 
-float flowTone = 1.0; // what flows leave of the light of the ground, for an eye far above
+/**
+ * Old lava on the flank of a volcano, as an eye far above sees it. Each flow runs away from the top, and ends
+ * where luck lets it. Three sheets of them lie over each other. The older a sheet is, the wider its
+ * flows and the more dust and soil on them. The number r is the way from the top to the foot, and foot
+ * the width of a pixel in meters.
+ */
+void layOldFlows(vec3 planet, vec2 way, float r, float radius, vec4 middle, vec4 small, float foot, float lot) {
+  // Ash falls around the top, and wind and rain take it away again farther down.
+  layFlow(0.6 * exp(-7.0 * r) * (0.7 + 0.6 * middle.g), 0.7, 0.0);
+  // The finest waves of the noise would fold a flow over itself, and its edge would go in steps.
+  vec3 region = planet / (radius * 0.9);
+  vec4 broad = 0.5 * (textureLod(uNoise, region + 0.02, 2.0) + textureLod(uNoise, turned(region) * 1.3, 2.0));
+  // The ground turns a flow a little here and there, and more the longer it runs.
+  vec2 run = way + (broad.rg - 0.5) * 0.5 * r;
+  vec2 q = run + (middle.rg - 0.5) * 0.06 * r;
+  // The block of noise has 64 places on each side.
+  float wide = log2(max(64.0 * foot / (r * radius), 1e-3));
+  float dusty = 0.6 * small.g + 0.4 * middle.a;
+  for (int i = 0; i < 3; i++) {
+    float age = 1.0 - 0.5 * float(i);
+    float size = i == 0 ? 0.26 : i == 1 ? 0.42 : 0.68;
+    // Between its places the block of noise is a plane, and a border drawn from one read goes in steps.
+    // Four reads around the place make it round.
+    vec3 at = vec3(q * size, lot + 0.31 * float(i));
+    float blur = max(wide + log2(size), 1.0);
+    vec4 luck = 0.25 * (textureLod(uNoise, at + vec3(0.012, 0.012, 0.0), blur) + textureLod(uNoise, at + vec3(-0.012, 0.012, 0.0), blur)
+      + textureLod(uNoise, at + vec3(0.012, -0.012, 0.0), blur) + textureLod(uNoise, at - vec3(0.012, 0.012, 0.0), blur));
+    // Side by side, one flow is darker than the next. In each, crusts and channels run along its way.
+    vec4 crust = textureLod(uNoise, vec3(run * size * 4.0, lot + 0.17 * float(i) + 0.7 * r), max(wide + log2(size * 4.0), 0.0));
+    // The farther down, the fewer of them get there. Their edges are thin, and dust drifts over them.
+    float needs = mix(0.36 - 0.28 * age, 0.92 - 0.12 * age, r / mix(0.95, 0.85, age));
+    float share = smoothstep(needs - 0.03, needs + 0.2 + 0.15 * age, luck.r + 0.1 * (crust.b - 0.5) + 0.22 * (middle.b - 0.5) + 0.12 * (small.r - 0.5)) * mix(0.92, 0.5, age);
+    share *= 1.0 - mix(0.25, 0.8, age) * smoothstep(0.35, 0.85, dusty);
+    layFlow(share, mix(0.55, 1.5, luck.g) * (0.65 + 0.7 * crust.r) * mix(0.85, 1.3, age), 14.0);
+  }
+}
 
 /**
  * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
  * how much of the ground is fresh black rock, and how hot the part is that still glows.
  */
 vec2 molten(vec3 planet, float away) {
-  float afar = uAfar > 0.0 ? afarAt(away) : 0.0;
+  float afar = afarAt(away);
   float foot = max(length(dFdx(planet)), length(dFdy(planet)));
   vec3 out_ = normalize(planet);
   float black = 0.0;
@@ -639,6 +666,12 @@ vec2 molten(vec3 planet, float away) {
     float angle = atan(dot(to, cross(axis, east)), dot(to, east));
     vec4 middle = texture(uNoise, planet / (radius * 0.21));
     vec4 small = texture(uNoise, planet / (radius * 0.05));
+    if (afar > 0.0) {
+      // The hills of the noise stand in rows, and a thin edge drawn from them goes in steps along the rows.
+      // A second read across the first hides them.
+      middle = mix(middle, 0.5 + 0.7 * (middle + texture(uNoise, turned(planet) / (radius * 0.16)) - 1.0), afar);
+      small = mix(small, 0.5 + 0.7 * (small + texture(uNoise, turned(planet) / (radius * 0.038)) - 1.0), afar);
+    }
 
     // The lake has a crust of plates. They drift apart, and the seams glow.
     float shore = r + (middle.r - 0.5) * 0.03;
@@ -651,10 +684,12 @@ vec2 molten(vec3 planet, float away) {
       float glowing = smoothstep(wideSeam * 1.6, wideSeam * 0.3, seam) * min(1.0, radius * 0.0022 / wideSeam);
       float rim = smoothstep(0.086, 0.1, shore);
       black = max(black, lake);
+      // From far above, the seams are thinner than a pixel, and a net of them would be a drawing.
+      glowing = mix(glowing, 0.1 + 0.25 * smoothstep(0.55, 0.9, small.g), afar);
       heat = max(heat, lake * clamp(0.1 + 0.9 * glowing + 0.8 * rim * middle.g, 0.0, 1.0));
     }
 
-    if (afar > 0.0) flowTone *= oldFlows(planet, vec2(dot(to, east), dot(to, cross(axis, east))) / max(d, 1.0), r, radius, middle, float(i) * 0.37);
+    if (afar > 0.0) layOldFlows(planet, vec2(dot(to, east), dot(to, cross(axis, east))) / max(d, 1.0), r, radius, middle, small, foot, float(i) * 0.37);
 
     // Flows leave the edge, bend with the ground, and grow wide and cold on their way.
     for (int k = 0; k < 6; k++) {
@@ -683,19 +718,34 @@ vec2 molten(vec3 planet, float away) {
       black = max(black, max(old * (0.22 + 0.4 * small.g), young) * (1.0 - afar));
       // As wide as the young flow and its older sides together, with a front in lobes.
       float lobes = ragged * mix(0.8, 1.7, along);
-      flowTone = min(flowTone, 1.0 - 0.55 * smoothstep(lobes + foot, lobes * 0.6, side) * smoothstep(1.1, 0.9, along + 0.25 * (middle.b - 0.5)));
+      layFlow(0.95 * smoothstep(lobes + foot, lobes * 0.6, side) * smoothstep(1.1, 0.9, along + 0.25 * (middle.b - 0.5)), 0.4 + 0.7 * small.g, 18.0);
       // The middle still runs. Its skin breaks where the slope is steep, and at the front.
       float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
       float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);
       float torn = smoothstep(0.3, 0.72, small.r * 0.6 + small.g * 0.4 + 0.3 * (1.0 - along));
       float front = smoothstep(0.86, 1.0, along) * smoothstep(0.55, 0.8, small.b);
+      // A crust soon closes over the channel. From far above, the glow is a row of gaps in it, and no line.
+      run *= mix(1.0, smoothstep(0.45, 0.8, 0.6 * middle.r + 0.4 * small.a + 0.25 * (0.6 - along)), afar);
       heat = max(heat, body * (run * torn * mix(1.0, 0.35, along) + 0.5 * front));
     }
   }
   // Nobody would have landed beside a flow.
   float beyond = smoothstep(900.0, 2600.0, length(vPosition));
-  flowTone = mix(1.0, flowTone, beyond * afar);
+  laid *= beyond * afar;
   return vec2(black, heat) * beyond;
+}
+
+/** Lays the flows over the color of the ground, and tilts its normal where one of them ends. */
+void layFlows(inout vec3 color, inout vec3 n) {
+  vec3 along = dFdx(vPosition);
+  vec3 down = dFdy(vPosition);
+  vec2 rises = vec2(dFdx(laid.z), dFdy(laid.z));
+  vec3 first = cross(down, n);
+  vec3 second = cross(n, along);
+  float size = dot(along, first);
+  vec3 slope = (first * rises.x + second * rises.y) / (abs(size) + 1e-6) * sign(size);
+  n = normalize(n - slope * min(1.0, 0.4 / max(length(slope), 1e-4)));
+  color = color * (1.0 - laid.x) + COLD_LAVA * laid.y;
 }
 
 /** Hot rock is orange, and what has begun to cool is red. */
@@ -803,11 +853,13 @@ void main() {
   // A page is seen from straight above, and from so far away that a texel looks like a pixel.
   float away = farFrom(vPosition);
   vec3 eye = up;
+  const float afar = 0.0;
 #else
   float away = length(toEye);
   vec3 eye = toEye / away;
+  float afar = afarAt(away);
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
-  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away) * (1.0 - uAfar)));
+  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away) * (1.0 - afar)));
 #endif
   // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
 #ifdef BLOCK
@@ -821,7 +873,7 @@ void main() {
   float pixel = away / uPixelsPerRadian;
 #endif
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), pixel);
+  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), pixel, afar);
 #else
   Craters craters = NO_CRATERS;
 #endif
@@ -899,12 +951,6 @@ void main() {
   bool floats = wet >= 1.0 && ice >= 1.0 && uSheet.y <= 0.0;
 #else
   const bool floats = false;
-#endif
-#ifdef PAGE
-  const float afar = 0.0;
-#else
-  // Blocks are too small to be seen from there.
-  float afar = block || uAfar <= 0.0 ? 0.0 : afarAt(away);
 #endif
   if (!floats && afar < 1.0) {
     float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
@@ -1024,16 +1070,21 @@ void main() {
 #else
 #ifdef VENTS
   vec2 fresh = molten(planet, away);
-  color = mix(color * flowTone, FRESH_ROCK, 0.93 * fresh.x);
+  layFlows(color, n);
+  color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
 #endif
   float dug = 1.0;
 #ifdef CRATERS
   float strewn = 0.8;
 #ifdef VENTS
   // Where lava still runs, it has covered most of what a crater once threw that far.
-  strewn *= 1.0 - 0.75 * uAfar * uLava;
+  strewn *= 1.0 - 0.75 * afar * uLava;
 #endif
-  if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), strewn * raysAt(planet));
+  if (uRays[0].w > 0.0) {
+    float rays = afar < 1.0 ? raysAt(planet) : 0.0;
+    if (afar > 0.0) rays = mix(rays, raysAfar(planet, pixel), afar);
+    color = mix(color, min(color * 1.3 + 0.1, 0.72), strewn * rays);
+  }
 #endif
 #ifdef SEA
   // Small stones hit old ice as they hit the land.
@@ -1048,6 +1099,11 @@ void main() {
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
   if (settledShare(uSettledNear, vPosition.xz) > 0.0)
     light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);
+#ifdef CRATERS
+  // Without weather, only what slides or falls is fresh. So the walls of craters are paler than the land,
+  // and the youngest have a bright ring around them. Under a high star, nothing else tells them apart.
+  if (afar > 0.0) color *= 1.0 + afar * dug * (1.0 - uTones.w) * (0.45 * craters.fresh + 0.3 * smoothstep(0.12, 0.42, length(craters.slope)) * (0.4 + 1.2 * texture(uNoise, planet / 900.0).g));
+#endif
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS

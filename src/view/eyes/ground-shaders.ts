@@ -168,7 +168,7 @@ void main() {
   float rough = 0.0;
   vec3 source = lamp.day > 0.3 ? uStarDirection : lamp.moon;
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(source), turned(block ? up : n), away / uPixelsPerRadian);
+  Craters craters = cratersAt(planet, turned(eye), turned(source), turned(block ? up : n), away / uPixelsPerRadian, 0.0);
 #else
   Craters craters = NO_CRATERS;
 #endif
