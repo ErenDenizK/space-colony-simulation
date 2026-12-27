@@ -1,0 +1,126 @@
+
+ RUN  v5.1.2 .
+
+ ❯ test/view/crowd.test.ts (9 tests | 1 failed) 4874ms
+   ❯ people who meet (6)
+     × leave those alone who go with them 4ms
+ ❯ test/view/founding-town.test.ts (19 tests | 1 failed) 13364ms
+   ❯ a town that people build on its survey (19)
+     × puts as many panels into the yard and beside the sites as the state has 210ms
+ ❯ test/view/works.test.ts (12 tests | 4 failed) 88183ms
+   ❯ a house that people build act by act (8)
+     × moves only where somebody stands beside it, by day and by night 15009ms
+     × gets its panels through the porch, and nobody walks through the house after that 6982ms
+     × is built as well in other rehearsals 17554ms
+     × comes out of its cloth before its last day, and stands dark and shut 13010ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/view/crowd.test.ts > people who meet > leave those alone who go with them
+AssertionError: expected { left: Infinity, …(4) } to deeply equal { left: Infinity, …(3) }
+
+- Expected
++ Received
+
+  {
+    "inFile": false,
++   "isWide": false,
+    "left": Infinity,
+    "pace": 1,
+    "right": Infinity,
+  }
+
+ ❯ test/view/crowd.test.ts:52:17
+     50|     const group = {};
+     51|     const [one] = makeRoom([body({ group }), body({ group, z: 0.5 })]);
+     52|     expect(one).toEqual({ left: Infinity, right: Infinity, pace: 1, in…
+       |                 ^
+     53|   });
+     54| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  test/view/founding-town.test.ts > a town that people build on its survey > puts as many panels into the yard and beside the sites as the state has
+AssertionError: day 130: expected 180 to be 186 // Object.is equality
+
+- Expected
++ Received
+
+- 186
++ 180
+
+ ❯ test/view/founding-town.test.ts:140:82
+    138|       const lying = (of: typeof piles): number =>
+    139|         of.reduce((sum, { p }) => sum + piecesOn(p.variant), 0);
+    140|       expect(lying(piles.filter(({ p }) => p.plot === undefined)), `da…
+       |                                                                                  ^
+    141|         panelsInYard(state, living.day),
+    142|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > moves only where somebody stands beside it, by day and by night
+AssertionError: rammer 0 moves alone on day 14.282893518524128: expected 2.236001071630131 to be less than 1.2
+ ❯ test/view/works.test.ts:189:67
+    187|         ),
+    188|       );
+    189|       expect(nearest, `${kind} moves alone on day ${living.day}`).toBe…
+       |                                                                   ^
+    190|       seen.add(kind);
+    191|     }
+ ❯ Living.watch test/view/living.ts:179:7
+ ❯ watchClosely test/view/works.test.ts:121:10
+ ❯ test/view/works.test.ts:289:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > gets its panels through the porch, and nobody walks through the house after that
+AssertionError: rake 0 moves alone on day 35.073472222219486: expected 1.2188481850194437 to be less than 1.2
+ ❯ test/view/works.test.ts:189:67
+    187|         ),
+    188|       );
+    189|       expect(nearest, `${kind} moves alone on day ${living.day}`).toBe…
+       |                                                                   ^
+    190|       seen.add(kind);
+    191|     }
+ ❯ Living.watch test/view/living.ts:179:7
+ ❯ watchClosely test/view/works.test.ts:121:10
+ ❯ test/view/works.test.ts:294:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > is built as well in other rehearsals
+AssertionError: rammer 0 moves alone on day 50.670254629627486: expected 1.2365593915749007 to be less than 1.2
+ ❯ test/view/works.test.ts:189:67
+    187|         ),
+    188|       );
+    189|       expect(nearest, `${kind} moves alone on day ${living.day}`).toBe…
+       |                                                                   ^
+    190|       seen.add(kind);
+    191|     }
+ ❯ Living.watch test/view/living.ts:179:7
+ ❯ watchClosely test/view/works.test.ts:121:10
+ ❯ test/view/works.test.ts:306:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > comes out of its cloth before its last day, and stands dark and shut
+AssertionError: rammer 0 moves alone on day 55.97502314814367: expected 2.2342738301067486 to be less than 1.2
+ ❯ test/view/works.test.ts:189:67
+    187|         ),
+    188|       );
+    189|       expect(nearest, `${kind} moves alone on day ${living.day}`).toBe…
+       |                                                                   ^
+    190|       seen.add(kind);
+    191|     }
+ ❯ Living.watch test/view/living.ts:179:7
+ ❯ watchClosely test/view/works.test.ts:121:10
+ ❯ test/view/works.test.ts:332:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  6 failed | 34 passed (40)
+   Start at  02:41:20
+   Duration  91.25s (tests 96%, import 2%, transform 2%)
