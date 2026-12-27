@@ -318,16 +318,20 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     float size = uMiddleSize.x;
     vec4 bend = textureLod(uNoise, cutAt(way / (size * vec2(23.0, 17.0)) + 31.0), 1.5);
     float deep = depth + (bend.b - 0.5) * 0.3 - depthOf(1.0 - uMiddle.y) - 0.5 * yard;
-    float phase = way.x / size + (bend.r - 0.5) * 3.0;
+    // Along its way a crest swings a little. One that is straight looks like a cut through the ground.
+    float swing = textureLod(uNoise, vec3(way / (size * vec2(13.0, 4.6)), 0.27), 2.0).g - 0.5;
+    float phase = way.x / size + (bend.r - 0.5) * 3.0 + 0.3 * swing;
     float f = fract(phase);
-    // The side toward the wind is long, and the crest is sharp.
+    // The side toward the wind is long. The crest is narrow, but grains roll off it, so its last part
+    // is an arc that goes on from the slope without a bend.
     float ridge = f < 0.62 ? f / 0.62 : (1.0 - f) / 0.38;
-    ridge *= ridge;
+    ridge = ridge < 0.86 ? ridge * ridge : 0.86 - 6.143 * (1.0 - ridge) * (1.0 - ridge);
     // Each crest has a length of its own and ends in a low tail.
     float crest = smoothstep(0.22, 0.6, textureLod(uNoise, cutAt(vec2((floor(phase) + 0.5) * 0.291, way.y / (size * 16.0))), 1.0).b);
     float lies = smoothstep(-0.12, 0.16, deep);
     float keep = resolves(size * 0.4, texel);
-    float high = lies * mix(0.25, 1.0, crest);
+    // Rain beats them down.
+    float high = lies * mix(0.25, 1.0, crest) * (1.0 - 0.65 * smoothstep(0.1, 0.4, uFeel.z));
     // In the trough between two of them, both have the same height.
     m.height += keep * size * 0.07 * (high * ridge - 0.2 * lies);
     pit *= 1.0 - lies;
