@@ -8,7 +8,6 @@
 import { clamp } from '../../core/math.ts';
 import { bulkOf, type Bulk } from './bulk.ts';
 import type { ObjectModel } from './model.ts';
-import type { Act } from './raising.ts';
 
 /** One building behind the cloth. All of them have the same middle. */
 export interface Block {
@@ -52,8 +51,6 @@ export interface Frame {
   readonly buried: number;
   /** How far the cloth of the front, the right, the back, and the left wall may hang inward. */
   readonly loose: readonly number[];
-  /** Whether people put it up act by act while somebody watches. See `Act` in `raising.ts`. */
-  readonly isInActs?: true;
 }
 
 /** What a scaffold has to go around, and what it has to leave alone. */
@@ -69,8 +66,6 @@ export interface Lot {
   levelTo?: (x: number, z: number) => number;
   /** Whether it stands on a deck, below which people see whatever reaches through. */
   isOnDeck?: boolean;
-  /** See `Frame.isInActs`. */
-  isInActs?: boolean;
 }
 
 /** Nothing that belongs to a site lies farther out than this. */
@@ -317,7 +312,6 @@ export function frameAround({
   isTaken = () => false,
   levelTo = () => 0,
   isOnDeck = false,
-  isInActs = false,
 }: Lot): Frame {
   const cells = blocks.flatMap((block) => cellsOf(block, block.isWreck ? 0 : LOW));
   const [[left, right], [back, front]] = [spanOf(cells, 0), spanOf(cells, 1)];
@@ -425,7 +419,6 @@ export function frameAround({
   const buried = isOnDeck ? 0.03 : 0.25 + Math.ceil(-lowest / 0.25) * 0.25;
   return {
     ...{ xs, zs, gates, notches, room, buried },
-    ...(isInActs && { isInActs: true as const }),
     loose: aparts.map((apart) => rounded(apart - TOUCHES)),
     heights: heights.map(rounded),
   };
@@ -599,60 +592,4 @@ export function wallsOf(frame: Frame): Wall[] {
     ),
   ]);
   return [...outer, ...around];
-}
-
-/** Fields and poles of all walls that people deal with in one act, and the acts of a round. */
-const ROUND = { poles: 11, bars: 11, cloth: 21 } as const;
-/** What comes after what, where people put a scaffold up act by act. */
-const STAGES = { poles: 0, bars: 1, roof: 2 } as const;
-
-/**
- * The acts in which people put up a scaffold or its cloth. They go around the site once for each
- * kind of work, and what is close together belongs to one act.
- */
-export class Acts {
-  private readonly walls: readonly Wall[];
-  /** How many fields there are before each wall. */
-  private readonly before: readonly number[];
-  private readonly fields: number;
-
-  constructor(frame: Frame) {
-    this.walls = wallsOf(frame);
-    let sum = 0;
-    this.before = this.walls.map(({ fields }) => (sum += fields) - fields);
-    this.fields = sum;
-  }
-
-  private actAt(stage: number, wall: Wall, field: number, most: number): Act {
-    // Whoever draws has walls of their own, with the same corners.
-    const start = wall.at(wall.lines[0]!, 0, 0).join();
-    const i = this.walls.findIndex(
-      (one) => one.side === wall.side && one.at(one.lines[0]!, 0, 0).join() === start,
-    );
-    const each = Math.ceil(this.fields / most);
-    // Whoever goes around to the right meets the lines of two walls from their far end.
-    const isBack = wall.side === 0 || wall.side === 1 ? 0 : 1;
-    const along = isBack ? wall.fields - 1 - field : field;
-    const step = Math.floor((this.before[i]! + along) / each);
-    return this.beside(1000 * stage + step, wall, (wall.lines[field]! + wall.lines[field + 1]!) / 2);
-  }
-
-  private beside(order: number, wall: Wall, along: number): Act {
-    return { order, at: wall.at(along, 0, 0), out: OUT[wall.side]! };
-  }
-
-  pole(wall: Wall, line: number): Act {
-    return this.actAt(STAGES.poles, wall, Math.min(line, wall.fields - 1), ROUND.poles);
-  }
-  bars(wall: Wall, field: number): Act {
-    return this.actAt(STAGES.bars, wall, field, ROUND.bars);
-  }
-  strip(wall: Wall, field: number): Act {
-    return this.actAt(0, wall, field, ROUND.cloth);
-  }
-  /** What lies across the roof is pulled over it from the front or from the right. */
-  roof(line: number, along: number, isAlongX: boolean, stage: number = STAGES.roof): Act {
-    const wall = this.walls[isAlongX ? 1 : 0]!;
-    return this.beside(1000 * stage + line, wall, along);
-  }
 }
