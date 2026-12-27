@@ -89,6 +89,7 @@ import { groundAt } from './world.ts';
 const RISE_DAYS = 40;
 /** What a household adds to its house is the work of two weeks. */
 const ADDING_DAYS = 14;
+const isAdded = ({ kind }: Placement): boolean => kind === 'grown' || kind === 'beside';
 /** Hours in which lamps burn at a building site, and those of full daylight, as shares of the day. */
 const SITE_HOURS = [0.2, 0.93] as const;
 const DAYLIGHT = [0.3, 0.7] as const;
@@ -365,17 +366,23 @@ export class ShownColony {
   /** How much of a thing should stand on this day. */
   private wantedOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
-    const least = placement.kind === 'grown' ? ADDING_DAYS : RISE_DAYS;
+    const least = isAdded(placement) ? ADDING_DAYS : RISE_DAYS;
     const seconds = secondsFor(placement.kind, heightOf(placement));
     const rising = this.pace.days(seconds, least);
     const by = isCovered(placement.kind) ? coveredBy : risenBy;
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
-      const { from = 0, until = Infinity, on, plot } = placement;
+      const { from = 0, until = Infinity, on, plot, kind, replaces } = placement;
       if (this.day >= until) return 0;
       if (plot !== undefined) return this.wantedOnSite(placement, plot);
       if (placement.kind === 'panels') return this.isOut(placement) ? 1 : 0;
-      const risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
+      // Nobody puts up a rack before something breaks.
+      const done = kind === 'beside' ? from + rising : from - RISE_DAYS;
+      const risen = replaces
+        ? Number(this.day >= from)
+        : from <= 0
+          ? 1
+          : by(done, this.day, rising);
       // What people added to a house stands and falls with it.
       return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
     }
@@ -913,6 +920,11 @@ export class ShownColony {
           ? this.wearOf(p, row, beds.get(row), frost)
           : wear[row]!;
       }),
+    );
+    this.town.setTones(
+      placements.map(({ kind, structure }) =>
+        kind === 'house' ? this.reading.ages.toneAt(structure, this.day) : 1,
+      ),
     );
     this.town.setLights(allLights, this.target);
     this.sendOut(closeUp, watch);

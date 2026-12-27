@@ -21,6 +21,8 @@ import { Flotilla } from './flotilla.ts';
 import { Leaning } from './graves.ts';
 import { probeOf } from './ground-probe.ts';
 import { additionsTo, homesOf, versionsOnPlots } from './homes.ts';
+import { AgeRecord } from './ages.ts';
+import { thingsBeside } from './beside.ts';
 import { heapGrowth, type Stand } from './lookout.ts';
 import { keepStreets } from './kept-ways.ts';
 import { fitPattern } from './look.ts';
@@ -240,6 +242,10 @@ function* layOut(
 
   // Rafts sway, and only what carries the number of a structure sways with them.
   const additions = planned.fleet ? [] : additionsTo(planned.placements, state, facts);
+  if (firm)
+    additions.push(
+      ...thingsBeside(planned.placements, planned.paths, state, (x, z) => probe(x, z).y),
+    );
   const standing = [...planned.placements, ...additions];
   const traces = firm ? new TraceRecord(state, standing, surface.footing, planet.id) : null;
   const blocks = (traces?.blocks ?? []).map((block): Placement => {
@@ -341,6 +347,7 @@ export class Reading {
   /** Null where there is no ground. */
   readonly traces: TraceRecord | null;
   readonly leaning: Leaning;
+  readonly ages: AgeRecord;
   readonly signs: SignRecord;
   /** Null where no air lies frozen on the ground. */
   readonly warmth: WarmthRecord | null;
@@ -377,6 +384,7 @@ export class Reading {
       planet.id,
     );
     this.signs = new SignRecord(state, placements);
+    this.ages = new AgeRecord(state);
     this.errands = new ErrandRecord(state, this.stones);
     this.touchdowns = touchdownsOf(state);
     this.openGround = isFirm(world)

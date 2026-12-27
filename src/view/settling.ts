@@ -128,6 +128,8 @@ const PASSING = new Set<ObjectKind>([
   'person',
   // It is part of the house on the same spot, which has settled already.
   'grown',
+  // Its feet stand in the ground that is there.
+  'beside',
   'walker',
   'rover',
   'sitter',
@@ -287,6 +289,21 @@ const heapsAt = (p: Placement, model: ObjectModel, wall: Obstacle): Obstacle[] =
     };
   });
 
+/** Room that people keep free around their things beside a house, and how high soil lies there. */
+const CLEARED = { around: 0.05, ahead: 0.25, most: 0.18, left: 0.5 };
+
+/** Whoever keeps something beside the house clears the drift of the house away from it. */
+const clearedAround = (p: Placement, model: ObjectModel, used: number): Sill => ({
+  x: p.x + 0.5 * CLEARED.ahead * Math.sin(p.heading),
+  z: p.z + 0.5 * CLEARED.ahead * Math.cos(p.heading),
+  heading: p.heading,
+  halfWidth: model.width / 2 + CLEARED.around,
+  halfDepth: model.depth / 2 + CLEARED.around + 0.5 * CLEARED.ahead,
+  most: CLEARED.most + CLEARED.left * (1 - used),
+  slope: [0, 0],
+  heap: 0,
+});
+
 /** Where the foot of a thing is, and how large. */
 function standingOn(
   p: Placement,
@@ -367,6 +384,7 @@ export function settlingOf(
     // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
     if (door) doorsteps.push({ ...door, used, worn: left.bowl * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
+    if (p.kind === 'beside') sills.push(clearedAround(p, model, used));
     if (PASSING.has(p.kind)) return;
     const grown = driftAfter(years, footing) * risen;
     const contact = isStone ? null : contactOf(model);

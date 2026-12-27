@@ -10,7 +10,7 @@ import manifest from 'virtual:objects';
 import { CRATES as SHAPES, GROWN_WORLDS, grownId } from '../../../objects/src/homes/grown.ts';
 import type { HomePlan } from '../../../objects/src/homes/plan.ts';
 import { homeValues, homeVersions, type BuiltWay } from '../../../objects/src/homes/versions.ts';
-import type { Wish } from '../wishes.ts';
+import { ANNEX, LONG, TOWER, type Outline, type Wish } from '../wishes.ts';
 
 /** Number of versions of the house that came folded in the hold of the first ship. */
 export const CRATES = 6;
@@ -41,8 +41,13 @@ export const dugDepth = (variant: number): number =>
 /** How wrong a house would look that differs in one of these from what was planned. */
 const MISFIT: Readonly<Record<string, number>> = { hands: 8, matter: 6, frigid: 2, weight: 1 };
 
-/** The plan of a version: the last number of its id. */
-const outlineOf = (id: string): number => Number(id.slice(id.lastIndexOf('-') + 1));
+/** The plans behind the last number of an id. Those who were born here build two of the three. */
+const PLANS: Readonly<Record<'landed' | 'born', readonly Outline[]>> = {
+  landed: [TOWER, ANNEX, LONG],
+  born: [TOWER, LONG],
+};
+const outlineOf = (id: string): Outline | undefined =>
+  PLANS[id.includes('-born-') ? 'born' : 'landed'][Number(id.slice(id.lastIndexOf('-') + 1))];
 
 /**
  * The version of the house with this number in the order of building. A `wish` says which plan it
