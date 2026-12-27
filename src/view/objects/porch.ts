@@ -13,7 +13,9 @@ import type { Point } from './shape.ts';
 export const PORCH = { width: 3.7, depth: 1.6, height: 2.95, front: 2.75 } as const;
 
 const POLE: Rgb = [0.24, 0.18, 0.11];
-const CLOTH: Rgb = [0.5, 0.45, 0.36];
+const CLOTH: Rgb = [0.4, 0.3, 0.17];
+/** Lengths of cloth beside each other that hang or lie as one, as shares of its width. */
+const SEAMS = [0.34, 0.67] as const;
 
 export function porch(): RaisedModel {
   return raisedModel((raising, isFine) => {
@@ -26,7 +28,7 @@ export function porch(): RaisedModel {
       raising.bar(front, [x, front - 0.05, depth], [x, height - 0.05, 0.1], 0.035, sides);
     }
     raising.bar(front, [-half, front - 0.04, depth], [half, front - 0.04, depth], 0.035, sides);
-    raising.shape.use({ color: CLOTH, gloss: 0.05, finish: FINISH.membrane });
+    const tinted = (light: number): Rgb => CLOTH.map((c) => c * light) as unknown as Rgb;
     /** A length of cloth that hangs in shallow folds, seen from both sides. */
     const hang = (begins: number, root: Point, way: Point, at: (s: number, t: number) => Point): void => {
       const steps = isFine ? 22 : 6;
@@ -40,6 +42,9 @@ export function porch(): RaisedModel {
               at(s + 1 / steps, t + 1 / 3),
               at(s, t + 1 / 3),
             ];
+            // Each length has faded in its own way.
+            const light = [1, 0.86, 1.08][SEAMS.filter((seam) => s >= seam).length]!;
+            shape.use({ color: tinted(light), gloss: 0.05, finish: FINISH.membrane });
             shape.face(four).face(four.toReversed());
           }
       });

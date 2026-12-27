@@ -20,8 +20,20 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
-import { actOf, scaffoldCount, scaffoldFrame } from './scaffold.ts';
-import { cart } from './haulage.ts';
+import { actOf, MOST_STICKS, scaffoldCount, scaffoldFrame, scaffoldStick } from './scaffold.ts';
+import {
+  cart,
+  clothRoll,
+  gearRolls,
+  gearSticks,
+  gearWagon,
+  MOST_ROLLS,
+  MOST_STICKS_LYING,
+  FORK_PARTS,
+  forkPart,
+  rake,
+  ROLL_STEPS,
+} from './haulage.ts';
 import { MOST_ACTS } from './raising.ts';
 import { porch } from './porch.ts';
 import { scaffoldCloth } from './site-cloth.ts';
@@ -77,11 +89,17 @@ export type SceneryKind =
   | 'panels'
   | 'stakes'
   // What people have in their hands while they build. See `src/view/works.ts`.
-  | 'scaffold-act'
+  | 'scaffold-stick'
   | 'cloth-act'
   | 'porch'
   | 'cart'
-  | 'loose-piece';
+  | 'loose-piece'
+  | 'gear-wagon'
+  | 'gear-sticks'
+  | 'gear-rolls'
+  | 'cloth-roll'
+  | 'rake'
+  | 'fork-part';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -209,11 +227,23 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each shape that a site has asked for. `src/view/sites.ts` chooses.
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
-  // What goes up just now, apart from all that stands. See `actVariant`.
-  'scaffold-act': inActs(scaffoldFrame),
+  // The cloth that goes up just now, apart from all that hangs. See `actVariant`.
   'cloth-act': inActs(scaffoldCloth),
   porch: { variants: 1, create: porch },
   cart: { variants: 1, create: cart },
+  'scaffold-stick': {
+    get variants() {
+      return scaffoldCount() * MOST_ACTS * MOST_STICKS;
+    },
+    create: scaffoldStick,
+  },
+  // What a site is put up with, see `works.ts`. The versions count what lies there.
+  'gear-wagon': { variants: 1, create: gearWagon },
+  'gear-sticks': { variants: MOST_STICKS_LYING + 1, create: gearSticks },
+  'gear-rolls': { variants: MOST_ROLLS + 1, create: gearRolls },
+  'cloth-roll': { variants: ROLL_STEPS, create: clothRoll },
+  rake: { variants: 1, create: rake },
+  'fork-part': { variants: FORK_PARTS, create: forkPart },
   'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.
   panels: { variants: LOAD_VARIANTS, create: panelStack },

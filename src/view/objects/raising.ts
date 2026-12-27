@@ -7,7 +7,7 @@
  * `goingUp` in `src/view/shaders/object.ts` does the same with each corner.
  */
 
-import { BufferAttribute } from 'three';
+import { BufferAttribute, Euler, Matrix4, Vector3 } from 'three';
 import { clamp } from '../../core/math.ts';
 import { meshOf, type ObjectMesh, type ObjectModel } from './model.ts';
 import { Shape, type Point } from './shape.ts';
@@ -16,6 +16,8 @@ import { Shape, type Point } from './shape.ts';
 const LEAST = 1.2;
 /** Share of its time in which a part sets out, and in which it comes to rest. */
 export const EASE = 0.15;
+/** What is shorter than this is a knot and no bar, in meters. */
+const SHORTEST_STICK = 0.3;
 /** The steps in which a corner keeps the time at which its part begins. */
 export const STEPS = 1000;
 
@@ -61,9 +63,19 @@ export interface Act {
   out: readonly [x: number, z: number];
 }
 
-/** An act with the seconds that it takes. */
+/** A pole or a bar that somebody carries and puts in its place, with all that is tied to it. */
+export interface Stick {
+  /** Its two ends where it stands or lies in the end. */
+  from: Point;
+  to: Point;
+  /** The wall at which they put it up, see `Act`. */
+  act: Act;
+}
+
+/** An act with the seconds that it takes, and the bars that go up in it. */
 export interface TimedAct extends Act {
   seconds: number;
+  sticks: readonly Stick[];
 }
 
 /** Most acts of one model. A copy knows only 63 steps between nothing and all, see `marks.ts`. */
@@ -97,6 +109,12 @@ export function outOfPlane(root: Point, way: Point): Origin {
   };
 }
 
+/** How a thing that lies along x has to be turned to reach from one place to another. */
+export function stickPose(from: Point, to: Point): { heading: number; roll: number } {
+  const [x, y, z] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  return { heading: Math.atan2(-z, x), roll: Math.atan2(y, Math.hypot(x, z)) };
+}
+
 interface Part extends Turn {
   /** Its first corner, and the one after its last. */
   from: number;
@@ -106,6 +124,8 @@ interface Part extends Turn {
   /** How far its farthest corner has to go, in meters. */
   long: number;
   act: Act | null;
+  /** The ends of a bar. What follows it without any is tied to it. */
+  ends: readonly [Point, Point] | null;
 }
 
 export class Raising {
@@ -118,7 +138,12 @@ export class Raising {
    * Adds what `make` draws as one part, and tells when it goes up. With the turn of another part, it
    * goes up as a piece of that one.
    */
-  part(when: number | Turn, origin: Origin, make: (shape: Shape) => void): Turn {
+  part(
+    when: number | Turn,
+    origin: Origin,
+    make: (shape: Shape) => void,
+    ends: Part['ends'] = null,
+  ): Turn {
     const from = this.shape.count;
     make(this.shape);
     const to = this.shape.count;
@@ -130,7 +155,7 @@ export class Raising {
     }
     const { begins, takes } =
       typeof when === 'number' ? { begins: Math.max(0, when), takes: Math.max(LEAST, long) } : when;
-    const part = { from, to, origin, begins, takes, long, act: this.act };
+    const part = { from, to, origin, begins, takes, long, act: this.act, ends };
     this.parts.push(part);
     return part;
   }
@@ -138,7 +163,13 @@ export class Raising {
   /** A round bar that grows from one end to the other. */
   bar(begins: number, from: Point, to: Point, radius: number, sides: number, end = radius): Turn {
     const way = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
-    return this.part(begins, outOfPlane(from, way), (shape) => shape.bar(from, to, radius, sides, end));
+    const ends = Math.hypot(...way) > SHORTEST_STICK ? ([from, to] as const) : null;
+    return this.part(
+      begins,
+      outOfPlane(from, way),
+      (shape) => shape.bar(from, to, radius, sides, end),
+      ends,
+    );
   }
 
   /** How long all of it takes, in meters. */
@@ -163,7 +194,48 @@ export class Raising {
     return [...this.spans().values()].map(({ act, begins, ends }) => ({
       ...act,
       seconds: clamp((ends - begins) / PACE, ...ACT_SECONDS),
+      sticks: this.sticksOf(act.order).map(([{ ends, act: own }]) => ({
+        ...{ from: ends![0], to: ends![1], act: own! },
+      })),
     }));
+  }
+
+  /** The bars of an act, each with the parts that are tied to it. */
+  private sticksOf(order: number): [Part, ...Part[]][] {
+    const sticks: [Part, ...Part[]][] = [];
+    for (const part of this.parts) {
+      if (part.act?.order !== order) continue;
+      if (part.ends) sticks.push([part]);
+      else sticks.at(-1)?.push(part);
+    }
+    return sticks;
+  }
+
+  /**
+   * One bar of an act alone, by the numbers of both. It begins at the origin and lies along x, so a
+   * copy of it can be held in any direction, see `stickPose`.
+   */
+  buildStick(act: number, stick: number): ObjectMesh {
+    const parts: Part[] = this.sticksOf([...this.spans().keys()][act] ?? NaN)[stick] ?? [];
+    const mesh = this.shape.build();
+    this.shape = new Shape();
+    if (parts.length === 0) return mesh;
+    const own = without(mesh, (corner) => !parts.some(({ from, to }) => corner >= from && corner < to));
+    const ends = parts[0]?.ends;
+    if (!ends) return own;
+    const { heading, roll } = stickPose(ends[0], ends[1]);
+    const back = new Matrix4()
+      .makeRotationFromEuler(new Euler(0, heading, roll, 'YXZ'))
+      .setPosition(...ends[0])
+      .invert();
+    const { position, normal } = own.geometry.attributes as Record<string, BufferAttribute>;
+    position!.applyMatrix4(back);
+    const turned = new Vector3();
+    for (let i = 0; i < normal!.count; i += 1) {
+      turned.fromBufferAttribute(normal!, i).transformDirection(back);
+      normal!.setXYZ(i, turned.x, turned.y, turned.z);
+    }
+    return own;
   }
 
   /**
@@ -258,6 +330,7 @@ function without({ geometry }: ObjectMesh, isLeftOut: (corner: number) => boolea
     index: Uint32Array.from(corners),
     parts,
   });
-  mesh.geometry.setAttribute('origin', new BufferAttribute(kept<Float32Array>('origin'), 4));
+  if (attributes.origin)
+    mesh.geometry.setAttribute('origin', new BufferAttribute(kept<Float32Array>('origin'), 4));
   return mesh;
 }

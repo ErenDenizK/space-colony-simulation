@@ -192,8 +192,10 @@ class Weaver {
         const inward = Math.min(depth, deep) - swell;
         return wall.at(from + (to - from) * s, y, out - inward + more);
       };
-      // It unrolls from the edge of the roof, or from its bar.
+      // It unrolls from the edge of the roof, or from its bar. Whoever puts it up in one act pulls
+      // all strips up from the ground together, on a rope.
       const origin = (at: Point): Point => {
+        if (this.acts) return [at[0], 0.06, at[2]];
         const share = ((wall.side % 2 === 0 ? at[0] : at[2]) - from) / (to - from);
         return [at[0], start(share), at[2]];
       };
@@ -209,7 +211,7 @@ class Weaver {
         ),
       );
       if (isFine && strip > 0) this.ties(wall, turn, [from, to], start(0));
-      begins = reached(turn, isLast ? 1 : BELOW);
+      if (!this.acts) begins = reached(turn, isLast ? 1 : BELOW);
       const isMended = random.chance(0.2) && !isGate && to - from > 1.4;
       // From afar nobody sees a mended hole, and all else has to be the same there.
       if (!isFine || !isMended) continue;

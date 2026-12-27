@@ -62,6 +62,7 @@ export function raisedModel(
   draw: (raising: Raising, isFine: boolean) => void,
   { lamps = [], windows = [] }: Partial<Pick<ObjectModel, 'lamps' | 'windows'>> = {},
   act: number | null = null,
+  stick: number | null = null,
 ): RaisedModel {
   const drawn = [true, false].map((isFine) => ({
     error: isFine ? 0 : 0.1,
@@ -71,7 +72,10 @@ export function raisedModel(
       if (this.mesh) return;
       this.raising = new Raising();
       draw(this.raising, isFine);
-      this.mesh = this.raising.build(act);
+      this.mesh =
+        act === null || stick === null
+          ? this.raising.build(act)
+          : this.raising.buildStick(act, stick);
     },
   }));
   // Whoever asks for the size of a thing may never see it, and a far eye needs only the plain one.
@@ -113,6 +117,21 @@ export const actOf =
   (whole: (number: number, act: number) => ObjectModel) =>
   (variant: number): ObjectModel =>
     whole(Math.floor(variant / MOST_ACTS), variant % MOST_ACTS);
+
+/** Most bars of one act, and the version of one of them, see `actVariant`. */
+export const MOST_STICKS = 24;
+export const stickVariant = (number: number, act: number, stick: number): number =>
+  actVariant(number, act) * MOST_STICKS + stick;
+/** One bar of a scaffold alone, as somebody carries it. */
+export function scaffoldStick(variant: number): ObjectModel {
+  const act = Math.floor(variant / MOST_STICKS);
+  return raisedModel(
+    (raising, isFine) => new Builder(frameOf(Math.floor(act / MOST_ACTS)), raising, isFine).build(),
+    {},
+    act % MOST_ACTS,
+    variant % MOST_STICKS,
+  );
+}
 
 interface Pole extends Turn {
   top: number;
