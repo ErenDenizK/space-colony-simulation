@@ -1,20 +1,9 @@
-{"name":"TRAPPIST-1e","worldMs":4213,"runMs":146,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
-01-t1e-dry {"ms":91,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204534,"calls":407,"textures":14}
-02-t1e-shower {"ms":327,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":3371979,"calls":437,"textures":15}
-03-t1e-after {"ms":58,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2403426,"calls":379,"textures":15}
-{"name":"Maren","worldMs":4668,"runMs":163,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
-04-maren-shower {"ms":197,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3760636,"calls":420,"textures":15}
-05-maren-after {"ms":93,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3060103,"calls":384,"textures":15}
-{"name":"Titan","worldMs":2523,"runMs":305,"outcome":{"kind":"alive","day":14970,"event":1581},"structures":156}
-06-titan-shower {"ms":159,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":5093223,"calls":622,"textures":14}
-{"name":"Maren","tide":10.626959496600193,"ebb":0,"worldMs":5987,"runMs":123,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-07-maren-high {"ms":242,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":3870051,"calls":674,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":6523,"runMs":136,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-08-maren-2.5m-lower {"ms":206,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143910,"calls":686,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":6255,"runMs":138,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-09-maren-low-evening {"ms":214,"eye":[-84313,12219,1767],"star":0.1,"error":0,"triangles":3494579,"calls":356,"textures":15}
-10-maren-eclipse {"ms":847,"eye":[-84313,12219,1767],"star":0.26,"error":0,"triangles":4401174,"calls":642,"textures":15}
-12-maren-bed-shower {"ms":167,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":4231412,"calls":508,"textures":15}
-13-maren-bed-after {"ms":103,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":3687028,"calls":454,"textures":15}
-{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":6676,"runMs":396,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
-11-r1740-low {"ms":303,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337697,"calls":372,"textures":15}
+{"name":"Mars","worldMs":4116,"runMs":1061,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+town {"ms":279,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":7760826,"calls":779,"textures":16}
+a-hill-morning {"ms":285,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5886394,"calls":795,"textures":16}
+b-hill-noon {"ms":253,"eye":[379,15,6],"star":0.77,"error":0,"triangles":4748389,"calls":639,"textures":16}
+c-hill-evening {"ms":258,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5985428,"calls":815,"textures":16}
+{"name":"TRAPPIST-1e","worldMs":4215,"runMs":165,"outcome":{"kind":"alive","day":21900,"event":636},"structures":31}
+other-air {"ms":164,"eye":[13,11,226],"star":0.16,"error":0,"triangles":3337734,"calls":629,"textures":15}
+{"name":"Molinoma","worldMs":3460,"runMs":506,"outcome":{"kind":"alive","day":21900,"event":2762},"structures":264}
+no-air {"ms":111,"eye":[366,41,-138],"star":0.16,"error":0,"triangles":3688382,"calls":641,"textures":15}
