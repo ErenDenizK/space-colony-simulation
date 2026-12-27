@@ -35,7 +35,7 @@ import { figureOf, RESIDENTS } from './objects/people.ts';
 import { atOnce, Reading, type Grounds, type Place } from './reading.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { rackStep, type Placement, type SettlementPlan } from './settlement.ts';
-import { shutBy, type Cover, type Turn } from './sites.ts';
+import { shutBy, siteAt, type Cover, type Turn } from './sites.ts';
 import { starDirection } from './sky.ts';
 import {
   bankOf,
@@ -873,7 +873,7 @@ export class ShownColony {
     const step = Math.floor(day / SETTLING_DAYS);
     const key = [
       step,
-      ...plan.placements.map((_, row) => (this.growthOf(row) >= SETTLES_FROM ? 1 : 0)),
+      ...plan.placements.map((_, row) => (this.pressing(row) >= SETTLES_FROM ? 1 : 0)),
       this.deserted,
       traces?.keyOn(day),
     ].join('');
@@ -885,7 +885,7 @@ export class ShownColony {
         const since =
           p.structure === null ? (p.from ?? 0) : state.structures[p.structure]!.builtDay;
         return {
-          risen: this.growthOf(row),
+          risen: this.pressing(row),
           // Rocks have lain there since long before.
           years:
             p.kind === 'boulder' && p.from === undefined ? Infinity : (day - since) / DAYS_PER_YEAR,
@@ -905,6 +905,12 @@ export class ShownColony {
     const { pads, vague, isRough: isGuessed } = settling;
     const guessedAt = isGuessed || vague.length > 0 ? meshesArrived() : null;
     layout.settled = { key, pads, vague, isGuessed, guessedAt };
+  }
+
+  /** How far a thing has risen for the ground around it, which waits for what a cloth still hides. */
+  private pressing(row: number): number {
+    const share = this.growthOf(row);
+    return isCovered(this.plan.placements[row]!.kind) ? siteAt(share).built : share;
   }
 
   /** How steeply the open ground rises below a thing along x and z. */
