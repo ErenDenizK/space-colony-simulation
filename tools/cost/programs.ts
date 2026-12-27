@@ -15,6 +15,7 @@ import * as bodies from '../../src/view/shaders/bodies.ts';
 import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
 import * as gather from '../../src/view/shaders/gather.ts';
+import * as groundLit from '../../src/view/shaders/ground-lit.ts';
 import * as land from '../../src/view/shaders/land.ts';
 import * as mirroredSky from '../../src/view/shaders/mirrored-sky.ts';
 import * as object from '../../src/view/shaders/object.ts';
@@ -46,6 +47,7 @@ export const PROGRAMS: ReadonlyMap<string, string> = new Map([
     eyes,
     floor,
     gather,
+    groundLit,
     land,
     mirroredSky,
     object,

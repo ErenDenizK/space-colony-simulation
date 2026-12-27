@@ -580,7 +580,7 @@ vec3 whirlOn(vec3 ray, float t1) {
       + textureLod(uNoise, vec3(off * 0.6, height / 34.0 - off * 0.3, chance.y), 0.0).g * 0.4;
     float body = 1.0 - smoothstep(0.1, 1.5, abs(off) + (torn - 0.5) * 1.1);
     // Where it stands, it spreads out into the dust on the ground and has no edge.
-    float loss = 1.9 * body * (0.1 + 1.6 * torn) * pow(1.0 - max(up, 0.0), 1.3) * mix(0.25, 1.0, smoothstep(0.0, 0.3, up))
+    float loss = 1.9 * body * (0.1 + 1.6 * torn) * pow(clamp(1.0 - up, 0.0, 1.0), 1.3) * mix(0.25, 1.0, smoothstep(0.0, 0.3, up))
       * smoothstep(0.0, tall, t1 - t) * uNoonHaze.w;
     if (loss > found.y) found = vec3(t, loss, clamp(-off, -1.0, 1.0) * dot(aside, uStarDirection.xz));
   }
