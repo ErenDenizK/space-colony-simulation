@@ -447,3 +447,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A picture with one thing switched off found causes that ten pictures of tuning had not.** Without skylight, the missing shadows were there. With the ways painted red, they ran past every door in the frame, in the same color as the ground.
 - **A shader that does not compile still gives a picture.** All homes were gone from it, and the tool ended with 1. Read the end of the log before looking at the picture.
+
+## 2026-12-27: The view of Mars joins the main line
+
+- **What was tuned on one planet runs on all of them.** Loose plates that look right on Mars left dark hollows on the beach of Maren. Draw other worlds before a change to the ground is merged.
+- **One picture says little about cost.** The same town took 175 to 274 ms in single drawings, together with other work on the Mac. Forty drawings from an eye that stands still agreed within 2 ms, and only they showed what the stones cost.
+- **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
