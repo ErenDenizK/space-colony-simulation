@@ -17,7 +17,7 @@ import {
 import { clamp } from '../core/math.ts';
 import type { Beat } from './beats.ts';
 import { sharesOf, sleepsAboard } from './building-words.ts';
-import { known } from './known.ts';
+import { cameWith, known } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 
 /** One thing that happened to somebody. */
@@ -188,6 +188,7 @@ function factsOf(record: Record, person: Person): Fact[] {
 
   // The beginning
   const parents = people(person.parents ?? []);
+  const along = cameWith(state, person);
   if (person === firstborn)
     add(
       'firstborn',
@@ -208,7 +209,7 @@ function factsOf(record: Record, person: Person): Fact[] {
       'arrived',
       0,
       Math.max(0, person.arrivedDay),
-      `${first(person)} steps off ${person.arrivedDay <= 0 ? 'the first ship' : 'a ship'}, ${ageOn(person, person.arrivedDay)} years old.`,
+      `${first(person)} steps off ${person.arrivedDay <= 0 ? 'the first ship' : 'a ship'}${along ? ` with ${along}` : ''}, ${ageOn(person, person.arrivedDay)} years old.`,
     );
 
   // Losses in childhood
@@ -243,7 +244,8 @@ function factsOf(record: Record, person: Person): Fact[] {
   // A family of one's own
   const children = people(person.children).sort((a, b) => a.bornDay - b.bornDay);
   const [eldest] = children;
-  if (eldest)
+  // Whoever landed with them did not see them born here.
+  if (eldest?.bornHere)
     add(
       'parent',
       0.2,
@@ -348,7 +350,8 @@ function factsOf(record: Record, person: Person): Fact[] {
   );
   for (const bond of person.partners) {
     const partner = state.people[bond.id]!;
-    // In a town that stood on the first day, people came as couples as far as anybody knows.
+    // In a town that stood on the first day, people came as couples as far as anybody knows, and
+    // families were couples long before.
     if (bond.from > from + (state.ship ? 0 : DAYS_PER_YEAR))
       add('together', 0.2, bond.from, `${first(person)} and ${first(partner)} are a couple now.`);
     const i = widowed.indexOf(bond);
@@ -506,8 +509,14 @@ export function findLives(state: ColonyState, count = 3): Life[] {
   // The visitor has already met one of them at the window, so that life can always be followed.
   const met = known(state);
   if (met && !lives.some(({ person }) => person === met.id))
-    lives.splice(count - 1, 1, { ...lifeOf(state, met), hook: 'the youngest of the first ship' });
+    lives.splice(count - 1, 1, { ...lifeOf(state, met), hook: hookOfTheMet(state, met) });
   return lives;
+}
+
+/** Why somebody was at the window on the first day. */
+function hookOfTheMet(state: ColonyState, met: Person): string {
+  const along = cameWith(state, met);
+  return along ? `who came with ${along}` : 'the youngest of the first ship';
 }
 
 /** The life of anyone, however ordinary. */

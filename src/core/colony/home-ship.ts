@@ -22,7 +22,7 @@ const FILTER_DAYS_PER_BED = 300;
  */
 export const AIR_WON_BACK = 0.5;
 /** The sick bay runs out of medicine after this many days (invented). */
-const SICK_BAY_DAYS = 730;
+export const SICK_BAY_DAYS = 730;
 /** What the sick bay does, as a share of a clinic with room for everybody (invented). */
 const SICK_BAY = 0.5;
 /** Work to carry one tonne out of the ship or to a site, in person-days (invented). */
@@ -94,6 +94,11 @@ export function shipPower(state: ColonyState): number {
 /** Whether the sick bay of the ship still takes people in. */
 export function isSickBayOpen(state: ColonyState): boolean {
   return isRunning(state) && state.clock.day < SICK_BAY_DAYS;
+}
+
+/** Days until the sick bay of the ship has run out of medicine. */
+export function sickBayLasts(state: ColonyState): number {
+  return isSickBayOpen(state) ? SICK_BAY_DAYS - state.clock.day : 0;
 }
 
 /** What the sick bay adds to the clinics, as a share of the care that everybody needs. */

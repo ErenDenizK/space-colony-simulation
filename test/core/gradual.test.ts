@@ -31,7 +31,10 @@ import {
 import { RULES_VERSION } from '../../src/core/colony/engine.ts';
 
 const gradual = (experiment: Experiment): Experiment => ({ ...experiment, founding: 'gradual' });
+/** The trial with a work crew. Grown-ups without ties find each other, and that tests the most. */
 const trialWith = (rehearsal: number): ColonyContext =>
+  foundShared({ ...FOUNDING_TRIAL, rehearsal, party: 'crew' });
+const familiesWith = (rehearsal: number): ColonyContext =>
   foundShared({ ...FOUNDING_TRIAL, rehearsal });
 const sum = (values: readonly number[]): number => values.reduce((all, value) => all + value, 0);
 
@@ -119,7 +122,7 @@ describe('the first years in a ship', () => {
   const presets = PRESETS.map((planet, i) =>
     foundColony(gradual(createExperiment(planet, i + 1, {}, YEARS + 1))),
   );
-  const all = [...lives, ...presets];
+  const all = [...lives, ...[4, 5].map(familiesWith), ...presets];
   /** What was free, idle, and worked in each step, by colony. */
   const books = all.map((context) => {
     const { state } = context;
@@ -228,8 +231,7 @@ describe('the first years in a ship', () => {
   });
 
   it('crowds nobody while there are bunks, and tells of everybody who leaves the ship', () => {
-    for (const rehearsal of [0, 1]) {
-      const context = trialWith(rehearsal);
+    for (const context of [trialWith(0), trialWith(1), familiesWith(2), familiesWith(3)]) {
       const { state } = context;
       while (shipBeds(state) > 0 && peopleAboard(state).length > 0) {
         const aboard = new Set(peopleAboard(state).map(({ id }) => id));
@@ -240,7 +242,11 @@ describe('the first years in a ship', () => {
           if (home !== null) load.set(home, (load.get(home) ?? 0) + 1);
         }
         // Two people who found each other squeeze in. On the last day aboard, everybody does.
-        const most = shipBeds(state) > 0 ? HOUSE_CAPACITY + 1 : 2 * HOUSE_CAPACITY;
+        // A family of five stays together even there, so its house may hold four more than others.
+        const { party } = context.experiment.colony;
+        const each = Math.ceil(living(state).length / structuresOf(state, 'house').length);
+        const packed = party === 'families' ? each + HOUSE_CAPACITY - 1 : 2 * HOUSE_CAPACITY;
+        const most = shipBeds(state) > 0 ? HOUSE_CAPACITY + 1 : packed;
         for (const count of load.values()) expect(count).toBeLessThanOrEqual(most);
         const told = state.log.filter(
           ({ kind, day }) => kind === 'moved' && day === state.clock.day,
@@ -350,21 +356,29 @@ describe('names in a gradual founding', () => {
 });
 
 describe('the trial colony', () => {
-  it('is a gradual founding that lands in the morning', () => {
-    expect(FOUNDING_TRIAL).toMatchObject({ founding: 'gradual', landsAtHour: 6, daysPerDay: 168 });
+  /** With another luck, because nobody is to know what the real one will bring. */
+  const rehearsed = { ...FOUNDING_TRIAL, rehearsal: 7 };
+
+  it('is a gradual founding of families that land in the morning', () => {
+    expect(FOUNDING_TRIAL).toMatchObject({
+      founding: 'gradual',
+      party: 'families',
+      landsAtHour: 6,
+      daysPerDay: 168,
+    });
   });
 
   it('is the same from a checkpoint as from the start', () => {
     const eras = [{ from: 0, rules: RULES_VERSION, commit: 'this' }];
-    const whole = JSON.stringify(new SharedLife(FOUNDING_TRIAL).on(1500).state);
+    const whole = JSON.stringify(new SharedLife(rehearsed).on(1500).state);
     for (const day of [0, 10, 70, 440, 900]) {
-      const stored = writeCheckpoint(new SharedLife(FOUNDING_TRIAL).on(day), eras);
+      const stored = writeCheckpoint(new SharedLife(rehearsed).on(day), eras);
       expect(JSON.stringify(resume(readCheckpoint(stored), 1500).state)).toBe(whole);
     }
   });
 
   it('shows the work of a step that is under way, and nobody who moves out in it', () => {
-    const life = new SharedLife(FOUNDING_TRIAL);
+    const life = new SharedLife(rehearsed);
     for (let day = 0; day < 600; day += STEP_DAYS) {
       const context = life.on(day);
       const shown = withWorkUnderWay(context);

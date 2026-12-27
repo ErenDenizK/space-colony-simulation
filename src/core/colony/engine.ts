@@ -21,7 +21,8 @@ import {
   whileStepping,
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
-import { describeLanding, packAgain } from './founding.ts';
+import { describeLanding, packAgain, whoLands } from './founding.ts';
+import { landFamilies, partyOf } from './settlers.ts';
 import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem, takeSample } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
@@ -217,6 +218,21 @@ const FIRST_TRADES: readonly Occupation[] = [
   'teacher',
 ];
 
+/** Grown-ups without ties, who came to work. */
+function landCrew(context: ColonyContext): void {
+  const { experiment } = context;
+  const { crew, training } = experiment.colony;
+  for (let i = 0; i < crew; i += 1) {
+    const random = fate(experiment, 'crew', i);
+    addPerson(context, {
+      ageYears: random.between(23, 41),
+      bornHere: false,
+      occupation: FIRST_TRADES[i % FIRST_TRADES.length] ?? OCCUPATIONS[0] ?? 'engineer',
+      skill: clamp(0.45 + 0.5 * training + random.normal(0, 0.12), 0.2, 1),
+    });
+  }
+}
+
 /** Lands the first ship: people, a base that robots have prepared, and the rest of the cargo. */
 export function foundColony(experiment: Experiment): ColonyContext {
   const facts = derivePlanet(experiment.planet.parameters);
@@ -224,15 +240,8 @@ export function foundColony(experiment: Experiment): ColonyContext {
   const context: ColonyContext = { experiment, facts, state };
   const { colony } = experiment;
 
-  for (let i = 0; i < colony.crew; i += 1) {
-    const random = fate(experiment, 'crew', i);
-    addPerson(context, {
-      ageYears: random.between(23, 41),
-      bornHere: false,
-      occupation: FIRST_TRADES[i % FIRST_TRADES.length] ?? OCCUPATIONS[0] ?? 'engineer',
-      skill: clamp(0.45 + 0.5 * colony.training + random.normal(0, 0.12), 0.2, 1),
-    });
-  }
+  if (partyOf(colony) === 'families') landFamilies(context);
+  else landCrew(context);
 
   let cargo = colony.cargoTonnes * 1000 * landedShare(facts);
   landHull(context, cargo);
@@ -327,8 +336,8 @@ export function foundColony(experiment: Experiment): ColonyContext {
     ? describeLanding(context)
     : {
         text: isAfloat(context)
-          ? `${colony.crew} people step onto the first raft of ${colony.name}.`
-          : `${colony.crew} people land and open the doors of ${colony.name}.`,
+          ? `${whoLands(context, `step onto the first raft of ${colony.name}`)}.`
+          : `${whoLands(context, `land and open the doors of ${colony.name}`)}.`,
         causes: [
           {
             fact: isAfloat(context)

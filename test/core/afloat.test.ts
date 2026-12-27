@@ -100,8 +100,11 @@ describe('a town at sea', () => {
   });
 
   it('lands its workshops, its foundry, and its clinic on different rafts', () => {
+    // A work crew: children need a school as well, and then there are more halls than rafts.
     for (let seed = 1; seed <= 6; seed += 1) {
-      const { state } = foundColony(createExperiment(UNDINE, seed, { crew: 60, cargoTonnes: 600 }));
+      const { state } = foundColony(
+        createExperiment(UNDINE, seed, { crew: 60, cargoTonnes: 600, party: 'crew' }),
+      );
       const halls = hallsByRaft(state);
       expect(halls.length).toBeGreaterThan(3);
       expect(Math.max(...halls)).toBe(1);
@@ -161,8 +164,11 @@ describe('a town on land or in the air', () => {
 });
 
 describe('the log of a town at sea that died', () => {
-  // No town that landed with so little for so many has lived for a century yet.
-  const { state } = runColony(createExperiment(UNDINE, 4, { crew: 60, cargoTonnes: 240 }));
+  // A work crew, whose towns were counted. None that landed with so little for so many has lived
+  // for a century yet.
+  const { state } = runColony(
+    createExperiment(UNDINE, 4, { crew: 60, cargoTonnes: 240, party: 'crew' }),
+  );
 
   it('leads back to a raft or to the metal', () => {
     expect(state.outcome!.kind).toBe('died-out');

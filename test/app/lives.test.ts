@@ -60,7 +60,7 @@ describe('lives worth following', () => {
   });
 
   it('tell what somebody built, and when they left the ship', () => {
-    const { state } = new SharedLife(FOUNDING_TRIAL).on(1500);
+    const { state } = new SharedLife({ ...FOUNDING_TRIAL, party: 'crew' }).on(1500);
     const founders = state.people.filter(({ bornHere, end }) => !bornHere && !end);
     const told = founders.map((person) => lifeOf(state, person).moments);
     const count = (words: RegExp): number =>

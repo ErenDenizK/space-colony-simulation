@@ -52,7 +52,10 @@ function watch(
   years: number,
   interventions: Intervention[] = [],
 ): Witness {
-  const context = foundColony({ ...createExperiment(planet, seed, {}, years), interventions });
+  // A work crew everywhere. In some famines the reading is much farther off, whoever landed, so the
+  // bounds below hold for these towns and not for every one.
+  const experiment = createExperiment(planet, seed, { party: 'crew' }, years);
+  const context = foundColony({ ...experiment, interventions });
   const { state } = context;
   const first = { ...state.stocks };
   const seen: Witness['seen'] = [];

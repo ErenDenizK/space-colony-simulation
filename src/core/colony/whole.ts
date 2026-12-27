@@ -144,7 +144,7 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
         partners: [BOND],
         alone: [{ since: 0, until: null }],
         end: END,
-        parents: [0, 0],
+        parents: [0],
       },
     ],
     flows: bookLike(state.flows, stocks),

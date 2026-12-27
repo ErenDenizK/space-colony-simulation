@@ -3,7 +3,7 @@
 import { countOf, listOf, tradeOn } from '../core/colony/colony.ts';
 import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
-import { foundersOf, known } from './known.ts';
+import { cameWith, foundersOf, known } from './known.ts';
 
 export interface Portrait {
   name: string;
@@ -69,15 +69,20 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
   const trade = tradeOn(person, day);
   const work = trade ? `, ${trade}` : '';
   lines.push(age < 1 ? 'Not yet one year old.' : `${countOf(age, 'year')} old${work}.`);
+  const along = cameWith(state, person);
   lines.push(
     person.bornHere
       ? `Born here in year ${year(person.bornDay)}.`
       : person.arrivedDay <= 0
         ? day < 1
-          ? 'Landed today.'
-          : person === known(state)
-            ? `The youngest of the ${foundersOf(state).length} who came with the first ship.`
-            : 'Came with the first ship.'
+          ? along
+            ? `Landed today with ${along}.`
+            : 'Landed today.'
+          : along
+            ? `Came with the first ship, with ${along}.`
+            : person === known(state)
+              ? `The youngest of the ${foundersOf(state).length} who came with the first ship.`
+              : 'Came with the first ship.'
         : `Came by ship in year ${year(person.arrivedDay)}.`,
   );
   const children = person.children.filter((child) => (state.people[child]?.bornDay ?? 0) <= day);

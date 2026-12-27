@@ -26,8 +26,8 @@ export function knownOf(content: TimelineContent, seen: number, meant: Meant): K
 }
 
 /** What a light stands for. One sentence says that it is a person, and why it burns or not. */
-function lifeOf({ parents, end }: Person, seen: number): string {
-  const coming = parents ? 'is born here' : 'arrives';
+function lifeOf({ bornHere, end }: Person, seen: number): string {
+  const coming = bornHere ? 'is born here' : 'arrives';
   // An end that the visitor has not seen yet stays untold.
   if (!end || end.day > seen) return coming;
   return `${coming}, and ${end.kind === 'died' ? 'dies' : 'leaves'} in year ${yearOf(end.day)}`;

@@ -111,12 +111,22 @@ function welcomeShip(context: ColonyContext, people: readonly Person[]): void {
       (person.arrivedDay === day || (day === STEP_DAYS && person.arrivedDay === 0)),
   );
   if (came.length < 2) return;
+  const grown = came.filter((person) => ageYears(state, person) >= GROWN_UP);
+  const isPlaymate = (person: Person, other: Person): boolean =>
+    other !== person &&
+    ageYears(state, other) >= FIRST_FRIENDS_YEARS &&
+    ageYears(state, other) < GROWN_UP &&
+    Math.abs(other.bornDay - person.bornDay) <= PLAYMATE_DAYS;
   for (const person of came) {
+    const age = ageYears(state, person);
+    if (age < FIRST_FRIENDS_YEARS) continue;
+    const near = age >= GROWN_UP ? grown : came.filter((other) => isPlaymate(person, other));
+    if (near.length === 0) continue;
     const random = luck(context, 'crew-friends', person.id);
     // One old friend among the newcomers, and two or three in the first crew.
     const known = day === STEP_DAYS ? roomForFriends(context, person) - 1 : 1;
     for (let i = friendsHere(state, person); i < known; i += 1) {
-      const other = random.pick(came);
+      const other = random.pick(near);
       if (areStrangers(state, person, other) && friendsHere(state, other) < 5)
         befriend(context, person, other, 'ship', random.between(0.3, 0.6));
     }
@@ -168,7 +178,7 @@ function meet(context: ColonyContext, people: readonly Person[]): void {
 function findTeacher(context: ColonyContext, people: readonly Person[]): void {
   const { state } = context;
   for (const person of people) {
-    if (!person.bornHere || person.occupation === null) continue;
+    if (person.occupation === null) continue;
     const age = state.clock.day - person.bornDay - GROWN_UP * DAYS_PER_YEAR;
     if (age < 0 || age >= STEP_DAYS) continue;
     const masters = people.filter(

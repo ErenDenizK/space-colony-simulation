@@ -19,7 +19,16 @@ export interface ColonyParameters {
   ambition: number;
   /** How well trained the first crew is, from 0 to 1. */
   training: number;
+  /** Who lands. Missing means a work crew, as in every experiment from before rules 20. */
+  party?: Party;
 }
+
+/**
+ * Who comes down the ramp: grown-ups without ties who came to work, or families with children and
+ * a few old parents. `partyOf` in `settlers.ts` says who really lands, because very few people
+ * always come as a crew.
+ */
+export type Party = 'crew' | 'families';
 
 /** Something that a visitor does to an experiment on a given day. */
 export type Intervention = { day: number } & (
@@ -275,7 +284,8 @@ export interface Person {
   /** Day of landing, or the day of birth for people born here. */
   arrivedDay: number;
   bornHere: boolean;
-  parents: readonly [number, number] | null;
+  /** One or two of them. Null for whoever has none here. Somebody who landed may have some too. */
+  parents: readonly number[] | null;
   /** The partner now. Whoever dies or leaves keeps the last one. */
   partner: number | null;
   /** Every partnership, the oldest first, so that the past of a person can be told. */

@@ -43,7 +43,8 @@ describe('bare ground around what is warm', () => {
 });
 
 describe('a town on the starless planet', () => {
-  const { state } = runColony(createExperiment(planet, 1, {}, 60));
+  // A work crew, whose town is dead before the sixty years are over.
+  const { state } = runColony(createExperiment(planet, 1, { party: 'crew' }, 60));
   const level = (): { y: number; steep: boolean } => ({ y: 0, steep: false });
   const { placements } = planSettlement(state.structures, level, 'yards', 0, 'starless');
   const neglect = new NeglectRecord(state);

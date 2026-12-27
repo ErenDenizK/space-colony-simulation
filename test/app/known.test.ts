@@ -5,7 +5,11 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../../src/core/col
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 
-const runs = PRESETS.map((planet) => runColony(createExperiment(planet, 1)).state);
+const runsOf = (party: 'crew' | 'families'): ColonyState[] =>
+  PRESETS.map((planet) => runColony(createExperiment(planet, 1, { party })).state);
+const crews = runsOf('crew');
+const families = runsOf('families');
+const runs = [...crews, ...families];
 
 const isHere = ({ arrivedDay, end }: Person, day: number): boolean =>
   arrivedDay <= day && (end === null || end.day > day);
@@ -36,7 +40,7 @@ describe('the window that the way down leads to', () => {
 
 describe('the person a visitor gets to know', () => {
   it('is the youngest who lands, whatever becomes of them', () => {
-    for (const state of runs) {
+    for (const state of crews) {
       const person = known(state)!;
       for (const other of foundersOf(state)) {
         expect(other.bornDay).toBeLessThanOrEqual(person.bornDay);
@@ -46,6 +50,41 @@ describe('the person a visitor gets to know', () => {
       expect(line).toContain(person.name);
       expect(line).toContain(`the ${foundersOf(state).length} who came`);
     }
+  });
+
+  it('is the youngest parent of a child aboard, where families land', () => {
+    for (const state of families) {
+      const person = known(state)!;
+      const isChild = ({ bornHere, bornDay }: Person): boolean =>
+        !bornHere && bornDay > -16 * DAYS_PER_YEAR;
+      const parents = foundersOf(state).filter(({ children }) =>
+        children.some((id) => isChild(state.people[id]!)),
+      );
+      expect(parents).toContain(person);
+      for (const other of parents) expect(other.bornDay).toBeLessThanOrEqual(person.bornDay);
+      expect(knownLine(state, person, 0)).toMatch(
+        /^\S+ \S+, \d\d, came with (\S+ and )?(\d children|(her|his) (son|daughter) \S+)( and .+)?\.$/,
+      );
+    }
+  });
+
+  it('has a family in every line as long as somebody of it lives', () => {
+    for (const state of families)
+      for (const person of foundersOf(state).filter(
+        ({ children, parents }) => children.length + (parents?.length ?? 0) > 0,
+      ))
+        for (let day = 0; day < 3000; day += 90) {
+          if (!isHere(person, day)) break;
+          const family = [
+            ...person.children,
+            ...(person.parents ?? []),
+            ...person.partners.filter(({ from }) => from <= day).map(({ id }) => id),
+          ];
+          if (!family.some((id) => isHere(state.people[id]!, day))) continue;
+          expect(knownLine(state, person, day), `day ${day}`).not.toMatch(
+            /no family|alone|youngest/,
+          );
+        }
   });
 
   it('is told in one short line, and to the end once nobody is there', () => {
@@ -79,7 +118,10 @@ describe('the person a visitor gets to know', () => {
   });
 
   it('lives with a partner only once they share a house', () => {
-    const { state } = runColonyUntil(createExperiment(findPreset('maren'), 2), 300);
+    const { state } = runColonyUntil(
+      createExperiment(findPreset('maren'), 2, { party: 'crew' }),
+      300,
+    );
     const person = known(state)!;
     const homeOn = (id: number, day: number): number | null =>
       state.people[id]!.homes.findLast((home) => home.day <= day)!.house;

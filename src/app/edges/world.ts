@@ -5,9 +5,11 @@
  */
 
 import { checkPlanet, type PlanetIssue } from '../../core/planet/check.ts';
+import { partyOf } from '../../core/colony/settlers.ts';
 import { hasGiant, settle } from '../../core/planet/neighbors.ts';
 import type { Planet, PlanetParameters } from '../../core/planet/parameters.ts';
 import { derivePlanet } from '../../core/planet/physics.ts';
+import { FAMILIES_ROW } from '../controls.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import { Globe } from '../frost/globe.ts';
@@ -50,6 +52,8 @@ export class World {
   private readonly list = make('div', { class: 'dials' });
   private readonly locked: HTMLInputElement;
   private readonly lockedRow: HTMLElement;
+  private readonly families: HTMLInputElement;
+  private readonly familiesRow: HTMLElement;
   /** Gases that are not in the air, each as a key that adds it. */
   private readonly absent = make('div', { class: 'absent' });
   /** The one place for words. A warning takes it from the rest, so that no line ever moves. */
@@ -106,6 +110,21 @@ export class World {
       { class: 'dial-choice' },
       make('span', { text: 'One side always faces the star' }),
       this.locked,
+    );
+    this.families = make('input', {
+      attributes: { type: 'checkbox' },
+      on: {
+        change: () => {
+          const party = this.families.checked ? 'families' : 'crew';
+          visit.changeColony({ ...visit.colony, party }, visit.seed);
+        },
+      },
+    });
+    this.familiesRow = make(
+      'label',
+      { class: 'dial-choice' },
+      make('span', { text: FAMILIES_ROW.label }),
+      this.families,
     );
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
     this.page = make(
@@ -191,6 +210,7 @@ export class World {
     this.list.replaceChildren(
       ...shelf.dials.filter(({ isAbsent }) => !isAbsent).map(({ node }) => node),
       ...(group.name === 'Star' ? [this.lockedRow] : []),
+      ...(group.holds === 'crew' ? [this.familiesRow] : []),
       this.absent,
     );
     this.write();
@@ -264,6 +284,11 @@ export class World {
     this.locked.checked = planet.parameters.tidallyLocked;
     this.locked.disabled = hasGiant(planet.parameters);
     this.lockedRow.classList.toggle('idle', this.locked.disabled);
+    const whyNoFamilies = FAMILIES_ROW.idle(visit.colony);
+    this.families.checked = partyOf(visit.colony) === 'families';
+    this.families.disabled = whyNoFamilies !== null;
+    this.familiesRow.classList.toggle('idle', whyNoFamilies !== null);
+    this.familiesRow.dataset['tip'] = whyNoFamilies ?? FAMILIES_ROW.effect;
     this.findIssues();
     this.say();
     show(this.deeds, run !== null);

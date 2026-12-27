@@ -4,13 +4,25 @@
  * A home stays in a family. People move only for a reason that anyone could see:
  * their house breaks or is given up, two people marry, a grown child takes an
  * empty house, a house is too full, or a parent's house passes to a child.
+ *
+ * Where families landed, three things are looked after that a crew without children never needed: a
+ * child does not leave the ship without its parents, whole households find a place first, and
+ * others make room for them. Where a work crew landed, everything stays as it was, because a rule
+ * that moves one bed gives every old colony another story.
  */
 
 import { ageYears, currentHome, living, standing, structuresOf } from '../colony.ts';
 import { shipBeds } from '../home-ship.ts';
 import { daysOnSite, tellOfMove, tellOfSwaps, type Swap } from '../moving.ts';
 import { HOUSE_CAPACITY, HOUSE_CROWDED } from '../content.ts';
-import type { ColonyContext, ColonyState, Person, Structure } from '../types.ts';
+import { partyOf } from '../settlers.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyContext,
+  type ColonyState,
+  type Person,
+  type Structure,
+} from '../types.ts';
 
 /** Below this age, children live with their parents. */
 const GROWN_UP = 18;
@@ -27,12 +39,14 @@ const NO_HOUSE = -1_000_000;
 /** The houses that can take someone in, and how many live in each house. */
 interface Town {
   state: ColonyState;
+  /** Whether people landed here with their parents and children. */
+  hasFamilies: boolean;
   houses: readonly Structure[];
   /** By structure number. A list is much faster to read than a map. */
   load: Int32Array;
   /** Who has left the ship in this step, and for which house. */
   leftShip: Map<number, Person[]>;
-  /** Who has given up a bed in this step so that a couple can live together. */
+  /** Who has given up a bed in this step so that a couple or a family can live together. */
   swaps: Swap[];
 }
 
@@ -50,7 +64,8 @@ export function assignHomes(context: ColonyContext, closed: number | null = null
     const broke = house.status === 'broken' ? (house.timeline.at(-1)?.day ?? 0) : null;
     if (broke === null || state.clock.day - broke < PATIENCE_DAYS) load[house.id] = 0;
   }
-  const town: Town = { state, houses, load, leftShip: new Map(), swaps: [] };
+  const hasFamilies = partyOf(context.experiment.colony) === 'families';
+  const town: Town = { state, hasFamilies, houses, load, leftShip: new Map(), swaps: [] };
 
   let claimed = false;
   for (const person of people) {
@@ -83,8 +98,35 @@ export function assignHomes(context: ColonyContext, closed: number | null = null
   tellOfSwaps(state, town.swaps);
 }
 
-/** Someone, their partner, and the children who still need them. */
+/** Whether somebody brought an old parent along: they landed grown up, and with a parent. */
+function broughtParent({ bornHere, bornDay, parents }: Person): boolean {
+  return !bornHere && parents !== null && bornDay <= -GROWN_UP * DAYS_PER_YEAR;
+}
+
+/**
+ * Someone, their partner, and the children who still need them. An old parent who landed with one
+ * of the two lives with them, until the house is full or somebody new comes into the old one's life.
+ */
 function householdOf(state: ColonyState, person: Person): Person[] {
+  if (!person.bornHere && person.partner === null)
+    for (const id of person.children) {
+      const child = state.people[id]!;
+      if (child.end !== null || !broughtParent(child)) continue;
+      const household = householdOf(state, child);
+      if (household.includes(person)) return household;
+    }
+  const household = coreOf(state, person);
+  for (const { parents } of household.filter(broughtParent))
+    for (const id of parents!) {
+      const parent = state.people[id]!;
+      const isFree = parent.end === null && parent.partner === null;
+      if (isFree && household.length < HOUSE_CAPACITY) household.push(parent);
+    }
+  return household;
+}
+
+/** Someone, their partner, and the children who still need them. */
+function coreOf(state: ColonyState, person: Person): Person[] {
   const partner = person.partner === null ? undefined : state.people[person.partner];
   const together = partner && partner.end === null ? partner : undefined;
   if (!together && person.children.length === 0) return [person];
@@ -143,6 +185,14 @@ function roomiestHouse(town: Town, people: number): number | undefined {
   return best;
 }
 
+/** Whether somebody is a child with a living parent, and moves when the parent does. */
+function goesWithParents(state: ColonyState, person: Person): boolean {
+  return (
+    ageYears(state, person) < GROWN_UP &&
+    (person.parents ?? []).some((id) => state.people[id]!.end === null)
+  );
+}
+
 /** A repaired house goes back to those who had to leave it, before anyone else moves in. */
 function comeBack(town: Town, people: readonly Person[]): void {
   const { state } = town;
@@ -150,10 +200,7 @@ function comeBack(town: Town, people: readonly Person[]): void {
     const { claim } = person;
     if (claim === null || state.structures[claim]!.status !== 'working') continue;
     // Children go where their parents go.
-    const follows =
-      ageYears(state, person) < GROWN_UP &&
-      (person.parents ?? []).some((id) => state.people[id]!.end === null);
-    if (follows) continue;
+    if (goesWithParents(state, person)) continue;
     for (const member of householdOf(state, person)) {
       livesIn(town, member, claim);
       member.claim = null;
@@ -235,14 +282,29 @@ function moveOut(town: Town, people: readonly Person[]): void {
     for (const person of aboard) {
       // A partner or a parent may have been quicker.
       if (!isAboard(person)) continue;
+      if (town.hasFamilies && goesWithParents(state, person)) continue;
       const household = householdOf(state, person);
       const coming = household.filter((member) => currentHome(member) !== house.id);
-      const fits = (group: readonly Person[]): boolean =>
-        load[house.id]! + group.length <= HOUSE_CAPACITY;
-      if (!fits(coming)) continue;
+      // A family with more people than beds takes an empty house, or it would never get one.
+      const fits =
+        load[house.id]! + coming.length <= HOUSE_CAPACITY ||
+        (town.hasFamilies && load[house.id] === 0);
+      if (!fits) continue;
       for (const member of coming) livesIn(town, member, house.id);
     }
   }
+}
+
+/** The living partner and parents of somebody. */
+function relativesOf(state: ColonyState, { partner, parents }: Person): Person[] {
+  return [partner, ...(parents ?? [])]
+    .filter((id) => id !== null)
+    .map((id) => state.people[id]!)
+    .filter(({ end }) => end === null);
+}
+
+function hasRelativeInHouse(state: ColonyState, person: Person): boolean {
+  return relativesOf(state, person).some((relative) => currentHome(relative) !== null);
 }
 
 /**
@@ -251,12 +313,35 @@ function moveOut(town: Town, people: readonly Person[]): void {
  */
 function familiesFirst(state: ColonyState, people: readonly Person[]): Person[] {
   const rank = (person: Person): number => {
-    const family = [person.partner, ...(person.parents ?? [])].filter((id) => id !== null);
-    const relatives = family.map((id) => state.people[id]!).filter(({ end }) => end === null);
-    if (relatives.some((relative) => currentHome(relative) !== null)) return 0;
-    return relatives.length > 0 || person.children.length > 0 ? 1 : 2;
+    if (hasRelativeInHouse(state, person)) return 0;
+    return relativesOf(state, person).length > 0 || person.children.length > 0 ? 1 : 2;
   };
   return [...people].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Those who have a partner or a parent in a house come first, then whole households, the largest
+ * first, because few houses have room for five. Single people find a corner anywhere.
+ */
+function largestFirst(
+  state: ColonyState,
+  people: readonly Person[],
+  isHomeless: (person: Person) => boolean,
+): Person[] {
+  const sizes = new Map(
+    people
+      .filter(isHomeless)
+      .map((person) => [person, householdOf(state, person).filter(isHomeless).length]),
+  );
+  const isGrown = (person: Person): number => (goesWithParents(state, person) ? 0 : 1);
+  return people
+    .filter(isHomeless)
+    .sort(
+      (a, b) =>
+        Number(hasRelativeInHouse(state, b)) - Number(hasRelativeInHouse(state, a)) ||
+        isGrown(b) - isGrown(a) ||
+        sizes.get(b)! - sizes.get(a)!,
+    );
 }
 
 /** The house in which the fewest people live, however many these are. */
@@ -276,10 +361,21 @@ function placeHomeless(town: Town, people: readonly Person[]): void {
     const home = currentHome(person);
     return home === null || load[home] === NO_HOUSE;
   };
-  for (const person of state.ship ? familiesFirst(state, people) : people) {
+  const parentOf = ({ parents }: Person): Person | undefined => {
+    const all = (parents ?? []).map((id) => state.people[id]!);
+    // Somebody who lost one parent still has the other, and goes where that one has a bed.
+    const alive = all.filter(({ end }) => end === null);
+    return town.hasFamilies ? (alive.find((one) => !homeless(one)) ?? alive[0]) : all[0];
+  };
+  const turns = !state.ship
+    ? people
+    : town.hasFamilies
+      ? largestFirst(state, people, homeless)
+      : familiesFirst(state, people);
+  for (const person of turns) {
     if (!homeless(person)) continue;
     const partner = person.partner === null ? null : state.people[person.partner];
-    const parent = person.parents ? state.people[person.parents[0]] : null;
+    const parent = parentOf(person);
     const isNewborn = person.homes.length === 0 && person.bornHere;
     const family = [partner, ageYears(state, person) < 20 ? parent : null]
       .filter((relative) => relative && relative.end === null)
@@ -304,7 +400,11 @@ function placeHomeless(town: Town, people: readonly Person[]): void {
     const household = householdOf(state, person).filter(homeless);
     const together = (limit: number): number | undefined =>
       household.length > 1 ? houseWithRoom(town, household.length, limit) : undefined;
-    const shared = together(HOUSE_CAPACITY) ?? (state.ship ? together(HOUSE_CROWDED) : undefined);
+    const shared =
+      together(HOUSE_CAPACITY) ??
+      (state.ship ? together(HOUSE_CROWDED) : undefined) ??
+      // Rather on the floor together for a month than each child with other strangers.
+      (town.hasFamilies && household.length > 2 ? emptiestHouse(town) : undefined);
     if (shared !== undefined) {
       for (const member of household) livesIn(town, member, shared);
       continue;
@@ -363,7 +463,8 @@ function joinFamilies(town: Town, households: readonly Person[][]): void {
       roomiestHouse(town, household.length) ??
       own.find((house) => fits(house, HOUSE_CAPACITY + 1));
     if (next === undefined) {
-      if (town.state.ship) swapBeds(town, household);
+      if (town.state.ship && household.length === 2) swapBeds(town, household);
+      else if (town.hasFamilies) makeRoom(town, household);
       continue;
     }
     for (const member of household) {
@@ -379,8 +480,7 @@ function joinFamilies(town: Town, households: readonly Person[][]): void {
  * them a bed and takes the free one. That fills no house more than before.
  */
 function swapBeds(town: Town, household: readonly Person[]): void {
-  const { state, load } = town;
-  if (household.length !== 2) return;
+  const { load } = town;
   const [one, other] = household as [Person, Person];
   for (const [stays, comes] of [
     [one, other],
@@ -389,29 +489,79 @@ function swapBeds(town: Town, household: readonly Person[]): void {
     const [house, free] = [currentHome(stays), currentHome(comes)];
     if (house === null || free === null) continue;
     if (load[house] === NO_HOUSE || load[free] === NO_HOUSE) continue;
-    const givers = living(state).filter(
+    const [giver] = giversIn(town, house, [stays]);
+    if (!giver) continue;
+    swap(town, { stays, comes, giver, house, free });
+    return;
+  }
+}
+
+/**
+ * Who can leave a house without leaving anybody of their own, whoever has moved least so far
+ * first, and of these the one who came last.
+ */
+function giversIn({ state }: Town, house: number, family: readonly Person[]): Person[] {
+  return living(state)
+    .filter(
       (person) =>
         currentHome(person) === house &&
-        person.id !== stays.id &&
+        !family.includes(person) &&
         person.homes.at(-1)!.day < state.clock.day &&
         ageYears(state, person) >= GROWN_UP &&
         householdOf(state, person).length === 1 &&
         !(person.parents ?? []).some((id) => currentHome(state.people[id]!) === house),
-    );
-    // Whoever has moved least so far, and of these the one who came last.
-    const [giver] = givers.sort(
+    )
+    .sort(
       (a, b) =>
         a.homes.length - b.homes.length || b.homes.at(-1)!.day - a.homes.at(-1)!.day || a.id - b.id,
     );
-    if (!giver) continue;
-    livesIn(town, giver, free);
-    livesIn(town, comes, house);
-    // A new home by choice ends the wish to go back.
-    giver.claim = null;
-    comes.claim = null;
-    town.swaps.push({ stays, comes, giver, house, free });
-    return;
-  }
+}
+
+function swap(town: Town, change: Swap): void {
+  const { comes, giver, house, free } = change;
+  livesIn(town, giver, free);
+  livesIn(town, comes, house);
+  // A new home by choice ends the wish to go back.
+  giver.claim = null;
+  comes.claim = null;
+  town.swaps.push(change);
+}
+
+/**
+ * The same for a family that is spread over houses. They come together where the most people of the
+ * house can go, and children come first, so that none of them waits alone.
+ */
+function makeRoom(town: Town, household: readonly Person[]): void {
+  const { state, load } = town;
+  const isGrown = (one: Person): boolean => ageYears(state, one) >= GROWN_UP;
+  const homes = [...new Set(household.map(currentHome))].filter(
+    (house): house is number => house !== null && load[house] !== NO_HOUSE,
+  );
+  const places = homes
+    .filter((house) => household.some((one) => isGrown(one) && currentHome(one) === house))
+    .map((house) => {
+      const comers = household.filter((member) => {
+        const home = currentHome(member);
+        return home !== null && home !== house && load[home] !== NO_HOUSE;
+      });
+      return { house, comers, givers: giversIn(town, house, household) };
+    })
+    .filter(({ comers, givers }) => comers.length > 0 && givers.length > 0);
+  const missing = ({ comers, givers }: (typeof places)[number]): number =>
+    Math.max(0, comers.length - givers.length);
+  const [place] = places.sort(
+    (a, b) => missing(a) - missing(b) || a.comers.length - b.comers.length || a.house - b.house,
+  );
+  if (!place) return;
+  const { house, comers, givers } = place;
+  comers.sort((a, b) => Number(isGrown(a)) - Number(isGrown(b)) || a.id - b.id);
+  comers.slice(0, givers.length).forEach((comes, i) => {
+    const stays =
+      household.find(
+        (one) => currentHome(one) === house && (comes.parents ?? []).includes(one.id),
+      ) ?? household.find((one) => currentHome(one) === house)!;
+    swap(town, { stays, comes, giver: givers[i]!, house, free: currentHome(comes)! });
+  });
 }
 
 /**
@@ -441,8 +591,19 @@ function relieveCrowding(town: Town, households: readonly Person[][]): void {
       b.since - a.since ||
       b.household[0]!.id - a.household[0]!.id,
   );
+  if (town.hasFamilies)
+    // Single people find a corner anywhere, but a family of five only in an empty house.
+    for (const { household, house } of [...waiting].sort(
+      (a, b) => b.household.length - a.household.length,
+    )) {
+      if (load[house]! <= HOUSE_CROWDED || load[house] === household.length) continue;
+      const empty = household.length > 1 ? emptyHouse(town) : undefined;
+      if (empty === undefined) break;
+      for (const member of household) livesIn(town, member, empty);
+    }
   for (const { household, house } of waiting) {
-    // A family alone in its house would only be as crowded in another.
+    // Whoever has just moved is no longer there, and a family alone in its house would only be as crowded in another.
+    if (currentHome(household[0]!) !== house) continue;
     if (load[house]! <= HOUSE_CAPACITY || load[house] === household.length) continue;
     const next =
       roomiestHouse(town, household.length) ??

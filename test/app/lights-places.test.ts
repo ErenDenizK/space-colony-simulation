@@ -32,7 +32,7 @@ function placeSlowly(people: readonly Life[], pixelsPerDay: number, gap: number)
   const order = [...people].sort((a, b) => dayOfComing(a) - dayOfComing(b) || a.id - b.id);
   for (const person of order) {
     const { id, parents } = person;
-    const parent = parents ? places[parents[0]] : undefined;
+    const parent = parents ? places[parents[0]!] : undefined;
     const homeY =
       (parent?.y ?? 0) * 0.88 + (shareOf(id, 'stray') - 0.5) * gap * (parent ? 3.5 : 1.5);
     const turn = shareOf(id, 'turn') * Math.PI * 2;

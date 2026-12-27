@@ -5,7 +5,7 @@
  * escape there: `massEarth_1.2*air_0.2_0.5_0.3_0_0*crew_40`.
  */
 
-import type { ColonyParameters } from './colony/types.ts';
+import type { ColonyParameters, Party } from './colony/types.ts';
 import { clamp } from './math.ts';
 import { hasGiant, settle } from './planet/neighbors.ts';
 import { PARAMETER_DEFINITIONS, type PlanetParameters } from './planet/parameters.ts';
@@ -21,6 +21,8 @@ export const COLONY_LIMITS = {
 } as const;
 
 type ColonyKey = keyof typeof COLONY_LIMITS;
+/** Who can land, as a link says it: `party_families`. */
+export const PARTIES: readonly Party[] = ['crew', 'families'];
 const COLONY_KEYS = Object.keys(COLONY_LIMITS) as ColonyKey[];
 
 export interface Choices {
@@ -48,6 +50,8 @@ export function writeChanges(before: Choices, now: Choices): string {
   for (const key of COLONY_KEYS) {
     if (now.colony[key] !== before.colony[key]) parts.push(`${key}_${now.colony[key]}`);
   }
+  const { party = 'crew' } = now.colony;
+  if (party !== (before.colony.party ?? 'crew')) parts.push(`party_${party}`);
   return parts.join('*');
 }
 
@@ -57,6 +61,8 @@ export function readChanges(text: string, before: Choices): Choices {
   const colony = { ...before.colony };
   for (const part of text.split('*')) {
     const [key = '', ...words] = part.split('_');
+    const party = PARTIES.find((one) => one === words[0]);
+    if (key === 'party' && party && words.length === 1) colony.party = party;
     const values = words.map((word) => (word === '' ? NaN : Number(word)));
     const [value] = values;
     if (value === undefined || !values.every(Number.isFinite)) continue;
@@ -86,13 +92,20 @@ const EARLIER_CREWS: Readonly<Record<string, { until: number; crew: number }>> =
   maren: { until: 18, crew: 24 },
 };
 
+/** Up to and with these rules, every ship brought a work crew, and no link said so. */
+const ONLY_CREWS_UNTIL = 19;
+
 /**
  * Reads the changes of a link as the rules of its day meant them. Such a text leaves out whatever
- * was as usual then, so when a preset has got another crew since, the old one is added.
+ * was as usual then, so when a preset has got another crew since, or families land there now, the
+ * old way is added.
  */
 export function changesUnder(rules: number, planet: string, text: string): string {
+  const parts = text ? text.split('*') : [];
+  const names = (key: string): boolean => parts.some((part) => part.startsWith(`${key}_`));
+  const isFrom = (until: number): boolean => rules >= 1 && rules <= until;
   const before = EARLIER_CREWS[planet];
-  const names = text.split('*').some((part) => part.startsWith('crew_'));
-  if (!before || names || !(rules >= 1 && rules <= before.until)) return text;
-  return [...(text ? [text] : []), `crew_${before.crew}`].join('*');
+  if (before && isFrom(before.until) && !names('crew')) parts.push(`crew_${before.crew}`);
+  if (isFrom(ONLY_CREWS_UNTIL) && !names('party')) parts.push('party_crew');
+  return parts.join('*');
 }

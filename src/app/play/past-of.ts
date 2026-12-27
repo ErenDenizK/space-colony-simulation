@@ -7,6 +7,7 @@
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../../core/colony/types.ts';
 import { wordOn } from '../answers.ts';
 import { howItStarted } from '../building-words.ts';
+import { cameWith } from '../known.ts';
 import { spokenDays } from '../../core/colony/colony.ts';
 import type { Thing } from './things.ts';
 
@@ -110,6 +111,7 @@ function pastOfPerson(state: ColonyState, id: number, day: number): ThingPast {
         words: `Lost ${person.female ? 'her' : 'his'} ${word} ${first(lost)} ${inYear(lost.end.day)}`,
       });
   }
+  const along = cameWith(state, person);
   return {
     from,
     until,
@@ -117,7 +119,7 @@ function pastOfPerson(state: ColonyState, id: number, day: number): ThingPast {
     start: bornHere
       ? `Born ${inYear(bornDay)}`
       : arrivedDay <= 0
-        ? 'Came with the first ship'
+        ? `Came with the first ship${along ? `, with ${along}` : ''}`
         : `Came by ship ${inYear(arrivedDay)}`,
     marks,
   };
