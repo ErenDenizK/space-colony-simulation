@@ -104,8 +104,13 @@ export class SmallWindow implements Face {
     const aspect = innerWidth / innerHeight;
     if (this.placed?.aspect !== aspect) {
       const outlook = this.placed ? this.placed.outlook : view.outlook;
-      const { x, z, size, heading, lean } = postOf(outlook, aspect);
-      view.camera.place(x, z, size, heading, lean);
+      // Whoever drew the town also chose where one stands to look at it.
+      const { surveyed } = view;
+      if (surveyed) view.standOn(surveyed, aspect);
+      else {
+        const { x, z, size, heading, lean } = postOf(outlook, aspect);
+        view.camera.place(x, z, size, heading, lean);
+      }
       this.visit.changeHands();
       this.placed = { outlook, aspect };
     }

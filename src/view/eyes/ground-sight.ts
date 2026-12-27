@@ -66,7 +66,6 @@ export class GroundSight implements Sight {
     uPatch: { value: new Vector3() },
     uFrostColor: { value: new Vector3(0, 0, 1) },
     uRubble: { value: new Vector3(1, 0, 0) },
-    uSand: { value: new Vector4(0, 1, 0, 0) },
     uStrata: { value: null as DataTexture | null },
     uSeam: { value: new Vector4(0, 1, 0, 0) },
     uDuneShade: { value: 0.3 },
