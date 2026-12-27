@@ -10,6 +10,7 @@ import {
   BULGE,
   Craters,
   craterNumbers,
+  crowdAt,
   floorOf,
   LAYERS,
   outline,
@@ -27,6 +28,7 @@ import {
 } from '../../src/view/craters.ts';
 import { createLook, type Look } from '../../src/view/look.ts';
 import { CRATERS } from '../../src/view/shaders/craters.ts';
+import { shaderFunctions } from './glsl.ts';
 import { chooseSite, craterFall, type Site } from '../../src/view/site.ts';
 import { giantBearing } from '../../src/view/sky.ts';
 import { Terrain, type Vector } from '../../src/view/terrain.ts';
@@ -185,6 +187,28 @@ describe('where craters are', () => {
     // Large ones outlast that, so all ages are alike among them.
     expect(ageOf(0.3, 3000)).toBeCloseTo(0.3, 6);
     expect(ageOf(0.3, 50)).toBeGreaterThan(0.4);
+  });
+
+  it('finds the same crowds in the shader', () => {
+    const { seed } = craterNumbers(look);
+    const shader = shaderFunctions(CRATERS, ['scramble', 'crowdAt'], {
+      uCraterSeed: ['vec3', [...seed, 0]],
+    });
+    const random = new RandomStream('craters', 'crowds');
+    let [least, most] = [1, 1];
+    for (let i = 0; i < 400; i += 1) {
+      const sheet = random.integer(0, 5) + 6 * random.integer(0, LAYERS - 1);
+      const cell = [random.integer(0, 30_000), random.integer(0, 30_000)] as const;
+      const drawn = scramble(cell[0] + seed[0], cell[1] + seed[1], sheet);
+      const same = shader.scramble!([cell[0] + seed[0], cell[1] + seed[1], sheet]) as number[];
+      expect(same).toEqual(drawn.map((lot) => lot >>> 0));
+      const crowd = crowdAt(seed, ...cell, sheet, drawn[2]);
+      expect(shader.crowdAt!([...cell], sheet, drawn[2] >>> 0)).toBeCloseTo(crowd, 9);
+      least = Math.min(least, crowd);
+      most = Math.max(most, crowd);
+    }
+    expect(least).toBeLessThan(0.2);
+    expect(most).toBeGreaterThan(2);
   });
 
   it('lets a town lie on level ground, with holes beginning around it', () => {

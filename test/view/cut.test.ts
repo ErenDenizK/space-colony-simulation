@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cutAround, cutAt, cutThrough } from '../../src/view/shaders/cut.ts';
+import { CUT, cutAround, cutAt, cutThrough } from '../../src/view/shaders/cut.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
+import { shaderFunctions } from './glsl.ts';
 
 const SIZE = 64;
 const block = buildNoiseBlock(SIZE);
@@ -73,6 +74,19 @@ describe('a pattern cut out of the block of noise', () => {
     expect(returns(cutAt)).toBeLessThan(0.35);
   });
 
+  it('is cut in the same way by the shader', () => {
+    const shader = shaderFunctions(CUT, ['riseAt', 'cutAt', 'cutAround', 'cutThrough']);
+    for (let i = 0; i < 60; i += 1) {
+      const [x, y, z] = [31.7 * Math.sin(i), 0.37 * i, 58.3 * Math.cos(2.1 * i)];
+      for (const [there, here] of [
+        [shader.cutAt!([x, y]), cutAt(x, y)],
+        [shader.cutAround!([x, y], 184), cutAround(x, y, 184)],
+        [shader.cutThrough!([x, y, z]), cutThrough(x, y, z)],
+      ] as [number[], Place][])
+        here.forEach((value, axis) => expect(there[axis]).toBeCloseTo(value, 5));
+    }
+  });
+
   it('begins again without a jump where a pattern that moves begins its way again', () => {
     for (const around of [184, 1610, 5600]) {
       for (const [x, y] of [
@@ -105,7 +119,7 @@ describe('a pattern cut out of the block of noise', () => {
       expect(
         returns((x, y) => cutThrough(...at(x, y))),
         `${latitude}`,
-      ).toBeLessThan(0.45);
+      ).toBeLessThan(0.37);
     }
   });
 });

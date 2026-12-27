@@ -182,6 +182,28 @@ export function profileSlope(): number {
   return slopeThere;
 }
 
+/**
+ * How much more or less likely a crater is in this part of the ground. Each cell looks up its block
+ * from a place that chance has moved by up to a block, so that no edge of a block can be seen. The
+ * number `sheet` is the one that stands beside the cell when it draws its `lots`.
+ */
+export function crowdAt(
+  seed: readonly [number, number],
+  column: number,
+  row: number,
+  sheet: number,
+  lots: number,
+): number {
+  let crowd = 1;
+  for (const [i, { cells, least, most }] of CROWDS.entries()) {
+    const across = Math.floor((column + (((lots >>> 16) & 255) / 256) * cells) / cells);
+    const along = Math.floor((row + ((lots >>> 24) / 256) * cells) / cells);
+    const [lot] = scramble(across + seed[0], along + seed[1], sheet + 1024 * (i + 1));
+    crowd *= lerp(least, most, (lot & 65535) / 65536);
+  }
+  return crowd;
+}
+
 /** The most that `CROWDS` can make of a share. */
 const MOST_CROWDED = CROWDS.reduce((product, { most }) => product * most, 1);
 
@@ -260,26 +282,6 @@ export class Craters {
     );
   }
 
-  /**
-   * How much more or less likely a crater is in this part of the ground. Each cell looks up its block
-   * from a place that chance has moved by up to a block, so that no edge of a block can be seen.
-   */
-  private crowdAt(layer: number, face: number, column: number, row: number, c: number): number {
-    const { seed } = this.numbers;
-    let crowd = 1;
-    for (const [i, { cells, least, most }] of CROWDS.entries()) {
-      const across = Math.floor((column + (((c >>> 16) & 255) / 256) * cells) / cells);
-      const along = Math.floor((row + ((c >>> 24) / 256) * cells) / cells);
-      const z = face + 6 * layer + 1024 * (i + 1);
-      crowd *= lerp(
-        least,
-        most,
-        (scramble(across + seed[0], along + seed[1], z)[0] & 65535) / 65536,
-      );
-    }
-    return crowd;
-  }
-
   /** The crater of a cell, or null. `face` counts the sides of the cube: x, y, z, and then -x. */
   at(layer: number, face: number, column: number, row: number): Crater | null {
     const { seed } = this.numbers;
@@ -290,7 +292,7 @@ export class Craters {
     const lot = (c & 65535) / 65536;
     const large = largeness(most);
     if (lot >= share * lerp(MOST_CROWDED, 1, large)) return null;
-    if (large < 1 && lot >= share * lerp(this.crowdAt(layer, face, column, row, c), 1, large))
+    if (large < 1 && lot >= share * lerp(crowdAt(seed, column, row, face + 6 * layer, c), 1, large))
       return null;
     // Twice as small means four times as many.
     const radius = most / Math.sqrt(1 + ((b & 65535) / 65536) * (FINER * FINER - 1));
