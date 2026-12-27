@@ -20,15 +20,12 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
-import { actOf, scaffoldCount, scaffoldFrame } from './scaffold.ts';
-import { cart } from './haulage.ts';
-import { MOST_ACTS } from './raising.ts';
-import { porch } from './porch.ts';
+import { scaffoldCount, scaffoldFrame } from './scaffold.ts';
 import { scaffoldCloth } from './site-cloth.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
-import { LOAD_VARIANTS, loosePiece, panelStack, stakedPlots, stakes } from './plots.ts';
+import { LOAD_VARIANTS, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
@@ -75,13 +72,7 @@ export type SceneryKind =
   | 'scaffold'
   | 'site-cloth'
   | 'panels'
-  | 'stakes'
-  // What people have in their hands while they build. See `src/view/works.ts`.
-  | 'scaffold-act'
-  | 'cloth-act'
-  | 'porch'
-  | 'cart'
-  | 'loose-piece';
+  | 'stakes';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -129,13 +120,6 @@ const around = (create: (variant: number) => ObjectModel): CatalogEntry => ({
     return scaffoldCount();
   },
   create,
-});
-/** Every act of those that people put up act by act. */
-const inActs = (create: (number: number, act: number) => ObjectModel): CatalogEntry => ({
-  get variants() {
-    return scaffoldCount() * MOST_ACTS;
-  },
-  create: actOf(create),
 });
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
@@ -209,12 +193,6 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each shape that a site has asked for. `src/view/sites.ts` chooses.
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
-  // What goes up just now, apart from all that stands. See `actVariant`.
-  'scaffold-act': inActs(scaffoldFrame),
-  'cloth-act': inActs(scaffoldCloth),
-  porch: { variants: 1, create: porch },
-  cart: { variants: 1, create: cart },
-  'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.
   panels: { variants: LOAD_VARIANTS, create: panelStack },
   // One for each piece of ground that people have staked out. `src/view/survey/town.ts` chooses.
