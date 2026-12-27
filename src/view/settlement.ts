@@ -71,6 +71,8 @@ export interface Placement {
   person?: number;
   /** It stands on the heap of soil, so what is heaped around it has that color too. */
   dug?: boolean;
+  /** For what moves outside: how much of it is there, from 0 to 1. Without it, that is all. */
+  built?: number;
   /** Colors of a person indoors, as `figureOf` packs them. */
   dyes?: number;
 }
@@ -166,8 +168,6 @@ export type GroundProbe = (
   wet?: boolean;
   /** Height above the sea in meters. Infinity without one. */
   aboveSea?: number;
-  /** Whether a tide lays the floor of the sea bare, so that one sees what stands on it. */
-  bared?: boolean;
   /** Whether the highest waves of a storm, or the ice of a frozen sea, would reach a floor there. */
   flooded?: boolean;
   /** How much loose rock lies there. */
