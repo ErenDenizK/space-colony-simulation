@@ -18,6 +18,7 @@ import { layOf, type Lay } from './shore.ts';
 import { kindsOf, sortByWater } from './open-sea.ts';
 import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
+import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { surfaceOf, type Surface } from './surface.ts';
@@ -37,6 +38,8 @@ const PAD = { inner: 190, outer: 430 };
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
 
+/** Places all over a planet at which its height is measured, and the meters around each that count. */
+const MEASURED = { places: 2000, spacing: 600 };
 /** Segments of a mesh that nobody sees. */
 const LEAST_SEGMENTS = 24;
 /** Hour of the evening toward which a town without ground turns, as a share of the day. */
@@ -52,6 +55,8 @@ export interface WorldData {
   /** How far that eye opens. See `exposure.ts`. */
   exposureInSpace: number;
   frame: SiteFrame;
+  /** How high land and sea lie. From space, the clouds come down as low as that lets them. */
+  heights: SurfaceHeights;
   mesh: TerrainMeshData;
   /** Volcanoes from which lava runs. */
   vents: readonly Volcano[];
@@ -116,6 +121,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     adaptedInSpace: look.star ? adaptedBy(look.star.color, ADAPTATION) : [1, 1, 1],
     exposureInSpace: exposureInSpace(look, tidallyLocked),
     frame,
+    heights: heightsOf(terrain),
     mesh: sea
       ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
       : mesh,
@@ -143,6 +149,17 @@ function volcanoBearing(front: number, against: Site['against'], giant: number |
   const side = giant !== null && Math.sin(giant - front) < 0 ? -1 : 1;
   // Beside a giant, not in front of it.
   return against === 'shore' ? front + side * 1.45 : front + Math.PI + side * 0.4;
+}
+
+function heightsOf(terrain: Terrain): SurfaceHeights {
+  // A deck of clouds rises and sinks around the radius.
+  if (terrain.look.cloudWorld) return { mean: 0, high: 0 };
+  const sea = terrain.look.sea.kind === 'none' ? -Infinity : terrain.seaLevel;
+  return surfaceHeights(
+    Array.from(placesAround(MEASURED.places), (place) =>
+      Math.max(sea, terrain.sample(place, MEASURED.spacing).height),
+    ),
+  );
 }
 
 function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
