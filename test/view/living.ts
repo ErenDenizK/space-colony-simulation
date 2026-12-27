@@ -213,11 +213,14 @@ const LIMITS: Readonly<Record<string, number>> = {
   up: 0.02,
   ground: 0.02,
   frost: 0.3,
+  eye: 0.01,
 };
 /** The same for whatever moves: meters over the ground and upward, and radians. */
 const MOVES: Readonly<Record<string, { goes: number; rises: number; turns: number }>> = {
   walker: { goes: 0.35, rises: 0.2, turns: 0.36 },
   rover: { goes: 0.45, rises: 0.2, turns: 0.5 },
+  // The heap below it grows. The bench stands right beside the eye.
+  bench: { goes: 0.01, rises: 0.01, turns: 0.01 },
   other: { goes: 0.35, rises: 0.2, turns: 0.5 },
 };
 /** This close to a door, somebody may come out of it, in meters. */
@@ -459,6 +462,9 @@ function sightOf(living: Living): Sight {
   told.placements.forEach(({ kind, x, z }, row) => {
     if (kind === 'site-tent') others.set(`hall ${x.toFixed(2)} ${z.toFixed(2)}`, told.growth[row]!);
   });
+
+  const { eye } = colony.lookout() ?? {};
+  if (eye) for (const axis of ['x', 'y', 'z'] as const) others.set(`eye ${axis}`, eye[axis]);
 
   const moving = new Map<string, Placement>();
   const nths = new Map<string, number>();

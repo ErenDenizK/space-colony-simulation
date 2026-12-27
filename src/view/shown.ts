@@ -60,11 +60,13 @@ import {
   BUILDING_SECONDS,
   FALLING_SECONDS,
   HEAP_SECONDS,
+  LITTLE_SOIL,
   Following,
   LAMP_SECONDS,
   leftBefore,
   ONLY,
   Pace,
+  QUIET_HEAP_SECONDS,
   risenBy,
   secondsFor,
   STEEPEST,
@@ -406,7 +408,10 @@ export class ShownColony {
       (row) => !this.isGoing(placements[row]!),
     );
     this.stores.follow(ONLY, [this.storesNow(seconds)], seconds, () => STORES_SECONDS);
-    this.heaped.follow(ONLY, [heapOn(this.day)], seconds, () => HEAP_SECONDS);
+    const soil = heapOn(this.day);
+    const isQuiet = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
+    const heaping = isQuiet ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
+    this.heaped.follow(ONLY, [soil], seconds, () => heaping);
     this.fallen.follow(
       names,
       placements.map((p) => neglect.at(this.ownerOf(p), this.day).wreck),

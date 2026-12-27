@@ -25,6 +25,12 @@ export const STORES_SECONDS = 12;
 export const STORES_SPAN = 2;
 /** Seconds in which the heap of soil would grow by the size that it is designed in. */
 export const HEAP_SECONDS = 60;
+/**
+ * The same while the years stand still and only a little soil comes, as a share of the whole heap.
+ * It lifts the bench and the eye beside it, so nobody may notice.
+ */
+export const QUIET_HEAP_SECONDS = 1800;
+export const LITTLE_SOIL = 0.03;
 /** What one person sets up, or a few carry there. Everything else is built. */
 const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
