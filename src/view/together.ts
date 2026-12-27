@@ -2,11 +2,14 @@
 
 import { lengthOf, pointAt, type Line } from './walk-line.ts';
 
-/** How far to the left of the first one the others of a group walk, and how far behind, in meters. */
+/**
+ * How far to the left of the first one the others of a group walk, and how far behind, in meters.
+ * What they are behind is enough to keep them apart where a sharp corner brings them to one line.
+ */
 export const COMPANY = [
   { left: 0, behind: 0 },
-  { left: 0.75, behind: 0.3 },
-  { left: 0.35, behind: 1.2 },
+  { left: 0.75, behind: 0.55 },
+  { left: 0.35, behind: 1.3 },
 ] as const;
 /** Every order of one, two, and three. */
 const ORDERS: number[][] = [

@@ -6,7 +6,7 @@ import { Living, PICTURE_SECONDS, placeOn } from './living.ts';
 
 /** Somebody who walks along z at a meter per second, unless something else is said. */
 const body = (one: Partial<Body>): Body => ({
-  ...{ group: {}, x: 0, z: 0, heading: 0, speed: 1, usual: 1, isFree: true, isQueuing: false },
+  ...{ group: {}, x: 0, z: 0, heading: 0, speed: 1, usual: 1, isFree: true, line: null, ticket: 0 },
   ...one,
 });
 

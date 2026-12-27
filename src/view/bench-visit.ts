@@ -10,7 +10,8 @@ import { smoothstep } from '../core/math.ts';
 import type { Sitter } from './bench.ts';
 import type { Placement } from './settlement.ts';
 import { outlineFor } from '../../objects/src/body/stature.ts';
-import { gait, type Outsider } from './traffic.ts';
+import type { Outsider } from './traffic.ts';
+import { gait } from './walk.ts';
 
 /** How far somebody goes aside until they are out of the picture, and back toward the eye, in meters. */
 const ASIDE = 4.2;

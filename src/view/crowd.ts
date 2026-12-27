@@ -21,8 +21,12 @@ export interface Body {
   usual: number;
   /** Whether they are on open ground and on their way, so that they can give way. */
   isFree: boolean;
-  /** Whether they wait for their turn. Then others wait behind them instead of passing. */
-  isQueuing: boolean;
+  /**
+   * The line in which they stand, and their ticket. Whoever has a higher one waits behind them, and
+   * everybody else walks around. See `doorways.ts`.
+   */
+  line: string | null;
+  ticket: number;
 }
 
 /** What somebody should do about everybody else. */
@@ -73,24 +77,27 @@ export function makeRoom(bodies: readonly Body[]): Advice[] {
       // Positive to the right of whoever looks ahead.
       const beside = dz * sin - dx * cos;
       const along = Math.cos(other.heading - one.heading);
-      const isStanding = other.speed < STANDS;
-      if (isStanding && !other.isQueuing) walkAround(own, ahead, beside);
-      else if (along < AGAINST) pass(own, ahead, beside, isStanding);
-      else if (along > ALONG || other.isQueuing)
-        follow(own, one, { ahead, beside, speed: other.speed * along, isFirst: k < i });
+      const isInLine = one.line !== null && one.line === other.line;
+      const waits = isInLine && other.ticket < one.ticket;
+      if (other.speed < STANDS && !waits) walkAround(own, ahead, beside);
+      else if (along < AGAINST && !waits) pass(own, ahead, beside);
+      else if (along > ALONG || waits)
+        follow(own, one, {
+          ...{ ahead, beside, speed: other.speed * along },
+          isFirst: isInLine ? waits : k < i,
+        });
       else if (yields(one, other, { dx, dz, beside })) own.pace = Math.min(own.pace, LETS_PASS);
     });
   });
   return advice;
 }
 
-/** Both go to the right until there is room between them. */
-function pass(own: Advice, ahead: number, beside: number, isAlone: boolean): void {
+/** Both go to the right until there is room between them, so each does half of it. */
+function pass(own: Advice, ahead: number, beside: number): void {
   if (ahead < -0.3 || beside > PASSES) return;
   own.inFile ||= ahead > 0;
   const missing = beside + PASSES;
-  // The other one does the other half of it.
-  own.left = Math.min(own.left, missing > 0 && !isAlone ? -missing / 2 : -missing);
+  own.left = Math.min(own.left, missing > 0 ? -missing / 2 : -missing);
 }
 
 /** Goes around somebody who stands there, on the side on which there is more room. */
