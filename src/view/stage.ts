@@ -298,9 +298,10 @@ export interface Split {
 const NEAR_MESH = 25 / 32;
 const WARM: Rgb = [1, 0.62, 0.27];
 /**
- * How much more of the light under a low star counts as its beam than the glow around it explains, in
- * dusty air. Taken as it is, shade on level ground keeps more than half of the light, and a picture of
- * that is true and flat. Film sees less of it than the eye. The sum of both lights stays the same.
+ * How much of the sky's light is missing in the shade under a low star in dusty air, against the glow
+ * around that star. Taken as it is, shade on level ground keeps more than half of the light, and a
+ * picture of that is true and flat. Film sees less of it than the eye. Whatever the star reaches is as
+ * bright as before.
  */
 const GLOW_ON_FILM = 3.2;
 
@@ -800,7 +801,7 @@ export class Stage {
       uFogBanks: value(0),
       uWellMixed: value(0),
       uSkySide: value(new Vector4(1, 1, 1, 0)),
-      uSkyHalo: value(new Vector3()),
+      uSkyHalo: value(new Vector4()),
       uSkyFaces: value(new Vector4(0.5, 0.5, 0.5, 0)),
       uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
@@ -2450,8 +2451,8 @@ export class Stage {
         lerp(even, sides.reduce((sum, one) => sum + one[of][c]!, 0) / sides.length, share),
       ) as unknown as Rgb;
     const { coat } = this.world!.look.ground;
-    const film = 1 + GLOW_ON_FILM * smoothstep(0, 0.5, coat) * (1 - smoothstep(0.1, 0.32, sine));
-    (this.shared.uSkyHalo!.value as Vector3).copy(vector(mean('halo', 0))).multiplyScalar(film);
+    const film = GLOW_ON_FILM * smoothstep(0, 0.5, coat) * (1 - smoothstep(0.1, 0.32, sine));
+    (this.shared.uSkyHalo!.value as Vector4).set(...mean('halo', 0), film);
     const [toward, away, beside] = (['toward', 'away', 'beside'] as const).map((of) =>
       luminance(mean(of, 0.5)),
     );

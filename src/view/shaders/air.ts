@@ -47,7 +47,7 @@ uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudG
 uniform vec3 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet
 uniform float uCloudWorld;
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
-uniform vec3 uSkyHalo; // glow around the star, as a share of its beam
+uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
@@ -659,10 +659,15 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
     float shade = facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
     // What stands before the star also hides the glow around it. So a shadow is deeper than the beam alone
     // would leave it, and a rim that faces the star is brighter.
-    vec3 halo = weather.direct * uSkyHalo;
-    light.beam = uStarLight * (weather.direct + halo) * shade;
-    light.star = light.beam * facing;
+    vec3 halo = weather.direct * uSkyHalo.rgb;
     weather.sky = max(weather.sky - halo * max(sine, 0.0), 0.0);
+    light.beam = uStarLight * (weather.direct + halo) * shade;
+    // Film sees less of the shade than an eye. Every surface loses that light, and those that the star
+    // reaches get just as much back, so nothing in the sun is brighter than it really is.
+    vec3 unseen = min(halo * uSkyHalo.a * max(sine, 0.0), weather.sky);
+    weather.sky -= unseen;
+    light.star = light.beam * facing
+      + uStarLight * unseen * skyOver(n, up, sine, weather.overcast) * shade * min(facing / max(sine, 0.01), 1.0);
   } else byNight(light, p, n, up, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
@@ -671,7 +676,7 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   float dome = domeOver(n, up, sine, weather.overcast);
   // Under a low star, whatever looks away from it looks down on its own long shadow.
   float behind = smoothstep(0.35, 0.1, sine) * smoothstep(0.1, -0.5, dot(n, uStarDirection) - upward * sine);
-  vec3 bounce = (weather.direct * (1.0 + uSkyHalo) * max(sine, 0.0) * (1.0 - behind) + sky) * ground * (0.5 - 0.5 * upward);
+  vec3 bounce = (weather.direct * (1.0 + uSkyHalo.rgb * (1.0 + uSkyHalo.a)) * max(sine, 0.0) * (1.0 - behind) + sky) * ground * (0.5 - 0.5 * upward);
   // The night sky is brightest low above the horizon, and a hole loses that part first.
   light.night = nightOver(n, up, dome) * evenShare() * last * open * mix(open, 1.0, 0.5);
   // Snow and pale dust send some of the night back up.
