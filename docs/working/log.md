@@ -4,6 +4,14 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: Ice that a doubter took apart
+
+- **Two worlds with the same ice.** The new leads drew their lots from the meters beside the town, and every world begins there. Nobody who built them had laid two worlds side by side. A doubter did, and found the same zigzag twice. Whatever draws lots by place has to draw them by world as well.
+- **The cause was real, and it did not hold there.** The first repair explained dark patches on the ice with water that comes up through cracks. On the two worlds that had been judged, the ice is 11 and 12 km thick, by numbers that the simulation has always had. A cause is only one if the world's own numbers allow it. Cold, thick ice then gave better pictures than any lead: troughs, a net of cracks, and blue ice swept bare.
+- **Some strokes were not in the shader at all.** Short, dark lines stayed on the ice from 4 km up through three versions of it. They were shadows, thrown by ridges in the triangles that the shader had stopped drawing. When a mark survives every change of a color, ask what else reaches that pixel.
+- **What ends at a distance ends too early on a better screen.** Forms on the ice ended 500 to 1400 m from the eye. A small trial picture could not show them there anyway, so nobody missed them, and a large one was blank. Let a pixel's width on the ground decide.
+- **The tests knew a copy.** They ran the formulas in TypeScript and never those in the shader, so a broken shader passed. `test/view/glsl.ts` now takes single functions out of a shader's text and runs them.
+
 ## 2026-12-26: The ground, judged by strangers
 
 - **A slanted cut through repeating noise repeats as well.** The first repair of the wallpaper in the snow was a slanted plane, which comments in the code already trusted. Measured, it still returned by 0.97 after two or three widths. Only a plane that also rises and falls hides the block. Measure how much a picture returns, and do not trust the reason why it should not.
