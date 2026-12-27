@@ -26,7 +26,6 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform float uAirTop;
 uniform float uGasHeight;
-uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
 uniform float uHazeHeight;
 uniform vec3 uGas;
 uniform vec3 uHaze;
@@ -69,15 +68,6 @@ vec3 turned(vec3 q) {
 }
 const float LOWEST_SINE = -0.5;
 
-/**
- * Height in the air of the ground for a height in the picture. For an eye in space, all air has sunk
- * closer to the ground, see \`rim.ts\`. The tables and the scale heights belong to the air as it is
- * from the ground, so everybody who asks them goes through this.
- */
-float airHeight(float height) { return max(height * uThin.x - uThin.y, 0.0); }
-/** The way back. */
-float shownHeight(float height) { return (height + uThin.y) / uThin.x; }
-
 /** Reads one of the tables. Its texels never mix with those of its neighbors. */
 vec3 airTable(vec2 uv, vec4 table) {
   uv = clamp(uv, 0.0, 1.0) * (table.xy - 1.0) + 0.5;
@@ -86,7 +76,7 @@ vec3 airTable(vec2 uv, vec4 table) {
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
 vec3 starlightAt(float height, float sine) {
-  float r = uRadius + min(airHeight(height), uAirTop - 1.0);
+  float r = uRadius + clamp(height, 0.0, uAirTop - 1.0);
   float top = uRadius + uAirTop;
   float horizon = sqrt(max(top * top - uRadius * uRadius, 0.0));
   float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
@@ -105,7 +95,7 @@ vec3 starlightAt(float height, float sine) {
  * the surface below is land and not open sea, because a good part of this light has come from there.
  */
 vec3 scatteredAt(float height, float sine, float bright) {
-  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirTop, 1.0)));
+  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(clamp(height / uAirTop, 0.0, 1.0)));
   vec3 overLand = airTable(uv, ${place('scatter')});
   return bright >= 1.0 ? overLand : mix(airTable(uv, ${place('scatterOverDark')}), overLand, bright);
 }
@@ -114,7 +104,7 @@ vec3 scatteredAt(float height, float sine, float bright) {
 vec3 skyAt(float height, float sine) {
   vec2 uv = vec2(
     (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
-    sqrt(min(airHeight(height) / (uAirTop * 0.6), 1.0))
+    sqrt(clamp(height / (uAirTop * 0.6), 0.0, 1.0))
   );
   return airTable(uv, ${place('sky')});
 }
@@ -200,14 +190,11 @@ vec2 cloudWeather(vec3 onSphere, float meters) {
   return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(meters / cloudTexel(), 1.0))).rg;
 }
 
-/**
- * How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. What is smaller than
- * \`grain\` is left out.
- */
-float cloudRelief(vec3 onSphere, float grain) {
+/** How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. */
+float cloudRelief(vec3 onSphere) {
   vec2 uv = cloudPlace(onSphere);
-  float here = cloudSmooth(uv, grain);
-  return (here - cloudSmooth(uv, max(grain, 2100.0))) + 0.7 * (here - cloudSmooth(uv, 8500.0));
+  float here = cloudSmooth(uv, 0.0);
+  return (here - cloudSmooth(uv, 2100.0)) + 0.7 * (here - cloudSmooth(uv, 8500.0));
 }
 
 /** From this level on, the noise is flat. Every channel has a mean of one half. */
@@ -387,12 +374,9 @@ Weather weatherAt(vec3 p, float sine) {
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
   if (uCloud.x <= 0.0) return weather;
   float thin = 0.0;
-  // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
-  // bit by bit, or a line would run around every summit.
-  float below = clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0);
-  if (below > 0.0) {
+  if (height < uCloud.z) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
-    float climb = max(0.5 * (uCloud.z + uCloud.w) - height, 0.0) / max(sine, 0.12);
+    float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     float open = exp(-field.x * depth * 0.55 * uShadeLeft.x);
@@ -422,8 +406,8 @@ Weather weatherAt(vec3 p, float sine) {
     // stains that their shade has left behind. This is its mean: the map is spread evenly, and a cloud
     // begins 0.17 inside of its share.
     field.y = mix(0.9 * max(uCloud.x - 0.17, 0.0), field.y, uShadeLeft.x);
-    weather.direct *= mix(1.0, open * veiled, below);
-    weather.overcast = below * uCloud.x * (1.0 - exp(-depth * 0.35));
+    weather.direct *= open * veiled;
+    weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y;
   }
   // Clouds trade direct light for a soft gray light from everywhere.
@@ -600,6 +584,7 @@ struct Light {
 
 /** Light that a dull surface sends to the eye. Eyes see little color at night, and mostly blue. */
 vec3 reflected(vec3 color, Light light) {
+  return vec3(light.star.g, light.sky.g - light.night.g, light.night.g + light.colony.g) * 0.4 / PI;
   float gray = dot(color, vec3(0.25, 0.5, 0.25));
   return (mix(color, vec3(gray), light.pale) * light.star + color * (max(light.sky - light.night, 0.0) + light.colony)
     + mix(color, vec3(gray), NIGHT_PALE) * light.night) / PI;
