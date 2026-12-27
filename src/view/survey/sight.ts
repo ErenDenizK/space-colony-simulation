@@ -40,6 +40,12 @@ const SHIP = { width: 19, depth: 15, height: 30 };
 export const shipBox = ({ ship }: Pick<Survey, 'ship'>): Box => ({ ...ship, ...SHIP });
 export const SHIP_METERS = SHIP.height;
 
+/**
+ * How wide the hull itself looks from its middle to each side, and how much of the picture beside it
+ * stays free, in meters at its distance. Its masts and legs reach into that.
+ */
+const HULL = { half: 6, alone: 10 };
+
 /** Shape of the window for which a sheet is drawn. */
 export const WINDOW_ASPECT = 640 / 360;
 /** One building is looked at in so many directions, and through one more at each end. */
@@ -72,6 +78,24 @@ export class Sight {
     const wide = (Math.hypot(near.box.width, near.box.depth) + SHIP.width) / 2 / away(near);
     const turn = this.aside([near.box.x, near.box.z]) - this.aside([far.box.x, far.box.z]);
     return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < wide;
+  }
+
+  /**
+   * Which share of the ground to one side of a ship a building fills in the picture, behind it or
+   * before it, from 0 to 1. What stands right behind the hull is hidden and does no harm, but a
+   * corner that looks out behind it already spoils its outline.
+   */
+  crowds(of: Solid, { ship }: Pick<Survey, 'ship'>): number {
+    const away = Math.hypot(ship.x - this.eye.x, ship.z - this.eye.z);
+    const middle = this.aside([ship.x, ship.z]);
+    const sides = cornersOf(of.box).map((corner) => this.aside(corner) - middle);
+    const [from, to] = [Math.min(...sides), Math.max(...sides)];
+    if (to - from > Math.PI) return 0;
+    const [inner, outer] = [HULL.half / away, (HULL.half + HULL.alone) / away];
+    const shared = (a: number, b: number): number =>
+      Math.max(0, Math.min(to, b) - Math.max(from, a)) / (outer - inner);
+    const share = Math.max(shared(inner, outer), shared(-outer, -inner));
+    return share > 0 ? Math.min(1, 0.6 + 0.4 * share) : 0;
   }
 
   /**

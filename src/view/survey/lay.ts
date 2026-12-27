@@ -106,12 +106,14 @@ const HEAP = { width: 140, ahead: 72, behind: 178 };
 /** Nobody builds nearer to the water of the highest storm than the strand. */
 const LEAST_FROM_WATER = 19;
 /** The quiet window. See `docs/working/founding-picture.md`. */
-const EYE = { up: 21, down: 3.3, lens: 29, free: 60, around: 30 };
+const EYE = { up: 21, down: -3, lens: 36, free: 60, around: 30 };
 /**
  * What people build in their first years should stand in the picture and not behind something else.
  * For that, they go up to so many meters farther. A house that hides another one costs as much.
  */
 const SHOWN = { untilDay: 1000, meters: 70 };
+/** The ship is the landmark of the town. For that, nothing leans against it in the picture. */
+const ALONE_METERS = 220;
 
 /** Draws the ground plan and the first sheet of lots, with room for 40 years. */
 export function laySurvey(site: Site, { key, crew, ship }: Arrival): Survey {
@@ -203,6 +205,20 @@ export function shownOf(survey: Survey, { probe }: Pick<Site, 'probe'>, houses: 
   return standing.flatMap(({ kind }, i) =>
     kind === 'house' ? [sight.shareSeen(solids[i]!, all)] : [],
   );
+}
+
+/** The buildings of the first days that lean against the ship in the quiet window, by kind and number. */
+export function besideShip(
+  survey: Survey,
+  { probe }: Pick<Site, 'probe'>,
+  untilDay: number,
+): string[] {
+  const { eye } = survey;
+  const sight = new Sight(eye, probe(eye.x, eye.z).y + eye.up);
+  return lotsOf(survey)
+    .filter(({ kind, number }) => comesOn(kind as Sized, number) <= untilDay)
+    .filter((lot) => sight.crowds({ box: lot, foot: 0, top: tallOf(lot.kind) }, survey) > 0)
+    .map(({ kind, number }) => `${kind} ${number}`);
 }
 
 /**
@@ -473,7 +489,7 @@ class Surveyor {
       const before = this.window.shareSeen(one.solid, rest);
       if (before > 0) lost += before - this.window.shareSeen(one.solid, [...rest, own]);
     }
-    return SHOWN.meters * lost;
+    return SHOWN.meters * lost + ALONE_METERS * this.window.crowds(own, this.survey);
   }
 
   /**
@@ -496,7 +512,7 @@ class Surveyor {
         const gate = gateOf({ ...box, kind });
         const cost = this.costOf(gate) + row.after;
         // Farther along a street, the way only gets longer, but it may bend.
-        if (best && cost > best.cost + SHOWN.meters) return;
+        if (best && cost > best.cost + ALONE_METERS) return;
         if (best && cost > best.cost) continue;
         const all = cost + (isShown ? this.hiding(kind, box) : 0);
         if (!best || all < best.cost) best = { box, gate, street: row.street, cost: all };

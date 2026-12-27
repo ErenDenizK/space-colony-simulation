@@ -27,6 +27,7 @@ import {
 import { fromCompass } from '../../src/view/survey/land.ts';
 import {
   addLots,
+  besideShip,
   heapBox,
   isBeforeEye,
   laySurvey,
@@ -245,6 +246,12 @@ describe('the survey of the founding trial', () => {
         expect(lineFromBox(way.slice(1), front), name).toBeGreaterThan(WAY_FROM_WALLS - 0.01);
       }
     }
+  });
+
+  it('lets the ship stand alone in the quiet window during the first weeks', () => {
+    expect(besideShip(survey, site, 59)).toEqual([]);
+    // What people build there later stays beside it at a distance, or is much lower and far behind.
+    expect(besideShip(survey, site, 700)).toEqual(['greenhouse 2', 'foundry 2']);
   });
 
   it('shows the first houses in the quiet window, and not one behind the other', () => {

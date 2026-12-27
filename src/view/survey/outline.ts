@@ -102,7 +102,7 @@ export function outlineOf(land: Land, ship: SurveyedShip): Outline {
   };
 
   // From the square to the ship, to the dead and the heap, and to the pad.
-  street('Ship Road', 3, at(0, 0), at(-20, -13), at(-39, -21.5), at(-57, -22.5), at(-73, -17));
+  street('Ship Road', 3, at(0, 0), at(-20, -13), at(-39, -21.5), at(-57, -22.5), at(-70.5, -18));
   street(
     'Field Road',
     2.4,
@@ -130,7 +130,7 @@ export function outlineOf(land: Land, ship: SurveyedShip): Outline {
   street(
     'Shore Street',
     3,
-    ...[at(-71, -34), at(-75, -23), at(-72, -9)],
+    ...[at(-70, -34), at(-71.5, -23), at(-70, -9)],
     ...along(FROM_WATER.shore, at(-62, 8), 455),
   );
   street(
@@ -221,9 +221,11 @@ export function outlineOf(land: Land, ship: SurveyedShip): Outline {
     ship: { ...circle(-54, -42, SHIP_GROUND[ship].radius), heading: land.front },
     eye: { at: at(-160, -56), compass: 112 - turn / DEGREES },
     heap,
-    yard: box(-88, -31.5, 240, 18, 11),
-    // Between the hold and the square, for whoever fetches something.
-    shelves: box(-14.8, -25.9, 210, 33.5, 5),
+    // Before the ramp, where the window sees who carries panels there. It leaves the ship alone.
+    yard: box(-85.5, -24.5, 240, 18, 11),
+    // Along the road from the hold to the square, for whoever fetches something. The window looks
+    // along the row, so it stands neither behind the ship nor before a house.
+    shelves: box(-29.8, -9.1, 24, 33.5, 5),
     pad: { ...circle(-16, -208, 62), heading: headingTo(at(-16, -208), at(0, -190)) },
     streets,
     rows,
@@ -235,12 +237,16 @@ export function outlineOf(land: Land, ship: SurveyedShip): Outline {
       { kind: 'house', at: at(-53.5, -5), heading: compass(233) },
       { kind: 'clinic', at: at(-38.4, 13.2), heading: compass(231) },
       { kind: 'house', at: at(-23.2, 31.4), heading: compass(226) },
-      { kind: 'house', at: at(-17, 13.4), heading: compass(53) },
+      { kind: 'house', at: at(-17, 14.7), heading: compass(53) },
+      // The plant that robots left stands right behind the ship, where nobody sees that something
+      // looks out beside the hull. The first one that people build is not hidden like that.
+      { kind: 'oxygen-plant', at: at(81, -27.5), heading: compass(350) },
+      { kind: 'oxygen-plant', at: at(43.4, 20.2), heading: compass(13) },
       { kind: 'school', at: at(35.7, -54.6), heading: compass(205) },
       // The first green stands among the houses, where its light shows by night. The second one is on
       // the other side of the ship.
       { kind: 'greenhouse', at: at(20.5, 42.6), heading: compass(184) },
-      { kind: 'greenhouse', at: at(-22, -66), heading: compass(260) },
+      { kind: 'greenhouse', at: at(-20, -75.5), heading: compass(266) },
       // Water comes from the sea, at the end of the lane of the boats and beside the view.
       { kind: 'water-plant', at: at(-38, 54.4), heading: compass(48) },
     ],
