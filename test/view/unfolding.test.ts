@@ -129,6 +129,35 @@ describe('the bench on the heap', () => {
     visit.fit(sitters, 15, false);
     expect(visit.seated).toEqual(sitters);
   });
+
+  it('lets nobody walk through whoever sits beside them', () => {
+    const [near, far] = [0.3, -0.3];
+    for (const seats of [
+      [near, far],
+      [far, near],
+    ]) {
+      const two = seats.map((_, i) => ({ person: i, look: i }));
+      const visit = new BenchVisit();
+      const least = (from: number): number =>
+        Math.min(
+          ...Array.from({ length: 80 }, (_, i) => {
+            const [one, other] = visit.walking(
+              from + i / 12,
+              (look) => ({ ...seat, x: seats[look]! }),
+              () => 1,
+              () => 0,
+            );
+            return one && other ? Math.hypot(one.x - other.x, one.z - other.z) : Infinity;
+          }),
+        );
+      visit.fit(two, 0, true);
+      visit.fit([], 1, false);
+      expect(least(1)).toBeGreaterThan(0.5);
+      visit.fit([], 9, false);
+      visit.fit(two, 10, false);
+      expect(least(10)).toBeGreaterThan(0.5);
+    }
+  });
 });
 
 describe('people at home', () => {
