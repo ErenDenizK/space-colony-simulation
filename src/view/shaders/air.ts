@@ -1,7 +1,7 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
 import { AIR_TABLES } from '../air.ts';
-import { BEAM, SWELLS, VEIL } from '../clouds.ts';
+import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST } from '../clouds.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
 const place = (name: keyof typeof AIR_TABLES.places): string => {
@@ -42,7 +42,7 @@ uniform vec3 uCloudColor;
 uniform float uShadeKept; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye
 uniform float uShadeBlurred; // 1 while the star flies over the sky, so that nobody could follow a shadow
 uniform float uCloudWorld;
-uniform float uCloudCore; // optical depth that the thickest clouds have more than their veils
+uniform float uCloudGrowth; // how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform float uCloudTurn;
 uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
@@ -108,9 +108,19 @@ vec3 skyAt(float height, float sine) {
 
 /** Drops throw most light nearly straight on, so only this share of their depth stops a beam. */
 const float BEAM = ${BEAM};
+/** How much the tatters at a spot say about its depth, beside its place on the map. */
+const float TATTERED = ${TATTERED};
+
+/** Light that the surface of a cloud gets. See \`litShare\` in \`clouds.ts\`. */
+float litShare(float sine, float facing) {
+  float falls = (sine + facing * sqrt(max(1.0 - sine * sine, 0.0))) / sqrt(1.0 + facing * facing);
+  return 0.5 * (falls + sqrt(falls * falls + ${ROUGHNESS}));
+}
+
 /** Optical depth at a place within the clouds. See \`cloudDepthAt\` in \`clouds.ts\`. */
 float cloudDepth(float place) {
-  return ${VEIL.depth} * smoothstep(0.0, ${VEIL.ends}, place) + uCloudCore * pow(clamp((place - ${VEIL.ends}) / (1.0 - ${VEIL.ends}), 0.0, 1.0), ${SWELLS});
+  float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudGrowth);
+  return ${HALFWAY.toFixed(4)} * back / (1.0 - back);
 }
 
 
@@ -166,6 +176,11 @@ float cloudRelief(vec3 onSphere) {
 
 /** From this level on, the noise is flat. Every channel has a mean of one half. */
 const float NOISE_FLAT = 5.0;
+/**
+ * For an eye in orbit, which sees every wave of the noise, only its long waves bend the pattern of
+ * the clouds. Short ones would fold it over itself, and thin clouds would look like marbled paper.
+ */
+const float SMOOTH_BEND = 3.5;
 /** Noise at a level of detail. Where nothing is left of the pattern, nothing is read. */
 vec4 noiseLevel(vec3 at, float level) {
   return level >= NOISE_FLAT ? vec4(0.5) : textureLod(uNoise, at, max(level, 0.0));
@@ -210,9 +225,9 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
     fair = min((puffs - 0.63 + 0.15 * uFairClouds) / 0.13, 0.72) - free * 2.0;
   }
   if (free > 0.0) {
-    vec4 swirl = noiseLevel(q / 13700.0, fine - 7.7);
+    vec4 swirl = noiseLevel(q / 13700.0, max(fine - 7.7, SMOOTH_BEND * uFar));
     q += (swirl.rgb - 0.5) * 2600.0;
-    float curl = (noiseLevel(q / 6100.0, fine - 6.6).r - 0.5) * 0.62 + (noiseLevel(q / 2170.0, fine - 5.1).r - 0.5) * 0.38;
+    float curl = (noiseLevel(q / 6100.0, fine - 6.6).r - 0.5) * 0.62 + (noiseLevel(q / 2170.0, fine - 5.1).r - 0.5) * mix(0.38, 0.5, uFar);
     n += free * curl * 0.27 * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
@@ -243,7 +258,7 @@ float veilAt(vec3 onSphere) {
   float ahead = textureLod(uCloudMap, vec2(uv.x + 0.06, uv.y - 0.03), 3.0).r;
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
   vec3 q = d * uRadius + vec3(ahead, weather * 0.35, -ahead) * 6000.0;
-  vec4 wide = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), 2.0);
+  vec4 wide = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), mix(2.0, SMOOTH_BEND, uFar));
   float sheets = wide.r;
   // Falling crystals draw out into fibers. They are short and bend a little, for long straight ones
   // would all run to one point in the sky, like a picture of something fast.
@@ -342,7 +357,7 @@ Weather weatherAt(vec3 p, float sine) {
       float border = 0.5 - sin(asin(clamp(1.0 - 2.0 * field.x, -1.0, 1.0)) / 3.0);
       float place = clamp((border * 0.46 - 0.06) / uCloud.x, 0.0, 1.0);
       // The same as in \`marchCloud\`. In a sky with hardly a cloud, all of them are only veils.
-      float deep = cloudDepth(min(mix(place, border, 0.4), 1.6 * border));
+      float deep = cloudDepth(min(mix(place, border, TATTERED), 1.6 * border));
       open = mix(open, exp(-BEAM * deep * field.x / max(sine, 0.12) * uShadeKept), uFar);
     }
     float veiled = 1.0;

@@ -29,10 +29,10 @@ const text = (color: Rgb): string => color.map((c) => Math.round(c)).join('/');
 const cell = (seen: Seen | null | undefined): string => (seen ? text(seen.codes) : '-').padEnd(13);
 
 console.log(
-  `The star stands at a sine of ${sine}. Clouds: near their edge, inside, and thickest.\n`,
+  `The star stands at a sine of ${sine}. Clouds: near their edge, inside, thickest, and there on\na side that faces the star.\n`,
 );
 console.log(
-  ['World', 'Land', 'Sea', 'Snow', 'Cloud 0.2', 'Cloud 0.6', 'Cloud 0.9']
+  ['World', 'Land', 'Sea', 'Ice', 'Snow', 'Cloud 0.2', 'Cloud 0.6', 'Cloud 0.9', 'Lit side']
     .map((word) => word.padEnd(13))
     .join(''),
 );
@@ -42,10 +42,10 @@ for (const name of names) {
   const from = seenFromOrbit(planet, sine);
   const complaints = complaintsAbout(from);
   if (complaints.length > 0) broken += 1;
-  const { land, sea, snow, clouds } = from;
+  const { land, sea, ice, snow, clouds, cloudSide } = from;
   console.log(
     name.padEnd(13) +
-      [land, sea, snow, clouds?.[0], clouds?.[1], clouds?.[2]].map(cell).join('') +
+      [land, sea, ice, snow, clouds?.[0], clouds?.[1], clouds?.[2], cloudSide].map(cell).join('') +
       complaints.join(', '),
   );
 }

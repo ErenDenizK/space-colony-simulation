@@ -172,12 +172,27 @@ float grainAt(vec3 from, float grain) {
   return mix(grain, min(grain, max(length(from + uCenter - uEye) * uAirFoot, 1.0)), uFar);
 }
 
+/** By how much it is bent for an eye in orbit, in meters. */
+const float FAR_BEND = 800.0;
+/**
+ * How far the pattern of the clouds is bent at a place, in meters, so that they end in tatters.
+ * \`lumps\` is the noise there, at 3,900 m. Right above the town, the map keeps its word about the gap
+ * there: bent by more than its own size, a small cloud close by would fold into ripples.
+ */
+vec3 bentBy(vec3 lumps, vec3 from) {
+  float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
+  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, mix(500.0, FAR_BEND, uFar), highAbove()) * free;
+}
+
 /** Height of a deck's upper side, as a share of the layer. */
 float deckTop(vec3 from, float high) {
   float over = smoothstep(0.4, 0.8, uCloud.x);
   vec3 q = from + uDrift * 1.3;
-  float lumps = (textureLod(uNoise, q / 3900.0, 0.0).b - 0.5) * 0.5 * mix(1.0, 0.16, high)
+  vec3 wide = textureLod(uNoise, q / 3900.0, SMOOTH_BEND * uFar).rgb;
+  float lumps = (wide.b - 0.5) * 0.5 * mix(1.0, 0.16, high)
     + (textureLod(uNoise, q / 1050.0, 0.0).g - 0.5) * 0.2 * (1.0 - high);
+  // Light and shade have to fall on the shape that is drawn.
+  if (uFar > 0.0) from += bentBy(wide, from) * uFar;
   return cloudField(normalize(from) * uRadius).y + lumps * mix(0.3, 1.0, over);
 }
 
@@ -209,13 +224,10 @@ Spot cloudSpot(vec3 from, float grain) {
   spot.height = (length(from) - uRadius - uCloud.z) / (uCloud.w - uCloud.z);
   float sharp = grainAt(from, grain);
   // Waves as short as two steps would come and go from step to step and draw a comb.
-  vec4 lumps = noiseLevel((from + uDrift * 1.3) / 3900.0, log2(sharp / 30.0));
+  vec4 lumps = noiseLevel((from + uDrift * 1.3) / 3900.0, max(log2(sharp / 30.0), SMOOTH_BEND * uFar));
   spot.large = lumps.b;
-  // Clouds end in tatters. Right above the town, the map keeps its word about the gap there: bent by
-  // more than its own size, a small cloud close by would fold into ripples.
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
-  vec3 aside = vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, mix(500.0, 1100.0, uFar), highAbove()) * free;
-  spot.onSphere = normalize(from + aside) * uRadius;
+  spot.onSphere = normalize(from + bentBy(lumps.rgb, from)) * uRadius;
   // Bent like this, the pattern changes faster along the ray than it does on the map.
   spot.grain = mix(grain * mix(1.0, 3.0, free), sharp, uFar);
   spot.weather = cloudWeather(spot.onSphere, spot.grain);
@@ -257,7 +269,7 @@ vec3 cloudSides(Spot spot, float grain) {
   float tall = clamp(field.y + (large - 0.5) * 0.5 * over * mix(1.0, mix(0.16, 0.45, uFar), highAbove()), 0.12, 1.0);
   float base = 0.16 * (1.0 - large) * over;
   float small = noiseLevel((spot.from + uDrift * 1.3) / 1050.0, log2(grainAt(spot.from, grain) / 8.0)).g;
-  float detail = large * 0.5 + small * 0.5;
+  float detail = mix(large, small, mix(0.5, 0.75, uFar));
   // On the way up, small lumps would look like wool. The large shapes stay, until clouds are lit as
   // a photograph from orbit shows them, and then the small ones tell how rough they are.
   detail = mix(detail, 0.62, 0.72 * (1.0 - uFar) * smoothstep(5000.0, 24000.0, length(airEye - uCenter) - uRadius));
@@ -348,10 +360,14 @@ Cloud plumeOf(vec3 ray, float t1) {
   return plume;
 }
 
-/** What the shape of a deck and the sheet of ice above it make of the star's light on a ray. */
-float cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
+/**
+ * What the shape of a deck and the sheet of ice above it make of the star's light on a ray. The second
+ * number is how steeply the clouds rise away from the star there, which means that they face it.
+ */
+vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
   // The steps are too coarse to see the slopes of a deck, so they come from its shape directly.
   float slopes = 1.0;
+  float facing = 0.0;
   float high = highAbove();
   float over = smoothstep(0.35, 0.7, uCloud.x);
   if (length(airEye - uCenter) - uRadius > uCloud.w) {
@@ -363,7 +379,7 @@ float cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
     // Beyond the edge of the day, the star still reaches the tops of the clouds for a while.
     float dusk = -sqrt(2.0 * uCloud.w / uRadius);
     float lit = smoothstep(dusk, dusk + 0.12, sine);
-    if (leaning > 0.02 && lit > 0.0) {
+    if (leaning > 0.02 && (lit > 0.0 || uFar > 0.0)) {
       side /= leaning;
       float e = mix(170.0, 900.0, high);
       float rise = (deckTop(q + side * e, high) - deckTop(q - side * e, high)) / (2.0 * e);
@@ -371,10 +387,10 @@ float cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
       float tall = mix(1000.0, 3400.0, high);
       float tilt = -(rise * 0.6 + wide) * tall;
       float near = clamp(1.0 + tilt * leaning / max(sine, 0.25), 0.34, 1.6);
+      slopes = mix(1.0, near, max(high, over) * lit * (1.0 - uFar));
       // Cut off like that, half of a cloud would be one even gray from orbit, with an edge along
-      // which it begins.
-      float x = tilt * leaning / max(sine, 0.6);
-      slopes = mix(1.0, mix(near, exp(0.75 * x / (1.0 + abs(x))), uFar), max(high, over) * lit);
+      // which it begins. No side of a cloud is steeper than a roof.
+      facing = 2.0 * tilt / (1.0 + 2.0 * abs(tilt));
     }
     // The low parts of a deck lie deeper in the air and in the shade of the rest.
     slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high)), over);
@@ -384,7 +400,7 @@ float cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
   vec3 middle = from + ray * mix(t0, t1, 0.3);
   float below = max(dot(normalize(middle), uStarDirection), 0.12);
   slopes *= exp(-veilAt(middle + uStarDirection * (uVeil.y - uCloud.w) / below) * 0.85);
-  return slopes;
+  return vec2(slopes, facing);
 }
 
 /** Meters after which the lumps of far clouds repeat. */
@@ -408,7 +424,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float weight = 0.0;
   float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
-  float slopes = -1.0;
+  vec2 slopes = vec2(-1.0, 0.0);
   float shade = 0.0;
   float high = highAbove();
   // Optical depth of the whole layer, as \`Stage.breathe\` spreads it over its height.
@@ -470,7 +486,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         place = max(place, gone * (border * 0.46 - 0.06) / uCloud.x);
       }
       // However thick a cloud is, it begins with a veil, or it would end like torn paper.
-      deep = cloudDepth(min(mix(clamp(place, 0.0, 1.0), clamp(inside, 0.0, 1.0), 0.4), 1.6 * inside));
+      deep = cloudDepth(min(mix(clamp(place, 0.0, 1.0), clamp(inside, 0.0, 1.0), TATTERED), 1.6 * inside));
       thick *= mix(1.0, BEAM * deep / whole, uFar);
     }
     if (thick <= 1e-5) continue;
@@ -498,7 +514,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     float kept = exp(-thick);
     float height = r - uRadius;
     float sine = dot(up, uStarDirection);
-    if (slopes < 0.0) slopes = cloudSlopes(from, ray, t0, t1);
+    if (slopes.x < 0.0) slopes = cloudSlopes(from, ray, t0, t1);
     // How much cloud lies between here and the star. What is hardly seen takes it from its neighbor.
     if (cloud.kept * (1.0 - kept) > 0.03) {
       shade = 0.0;
@@ -518,19 +534,21 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       body = mix(1.0, clamp(1.0 + 3.0 * (lumps - starward) + 1.2 * (lumps - 0.5), 0.45, 1.45), aside);
     }
     // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-    vec3 lit = direct * slopes * body * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
+    vec3 lit = direct * slopes.x * body * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
     float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
     vec3 sky = uStarLight * skyAt(height, sine) / PI;
     vec3 around = (body * sky * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h)) * 0.55;
     if (uFar > 0.0) {
-      // From orbit a cloud sends back as much light as its depth asks for, and never more than it
-      // gets. The march adds that up over the share of the ground that it hides, so a veil does not
-      // come out darker than the land below it.
-      // Clouds have sides, so a star that has just set for the ground still colors them.
-      float falls = 0.5 * (sine + sqrt(sine * sine + 0.06));
+      // From orbit a cloud sends back the share of its light that its depth asks for. The march adds
+      // that up over the share of the ground that it hides, so a veil does not come out darker than
+      // the land below it. Relief and tatters only spread that light: some spots get more than their
+      // part and others less.
+      // A side that faces the star gets its light as a wall does. So under a low star, clouds are
+      // far brighter there than on top, and what turns away lies in the shade.
+      float falls = litShare(sine, slopes.y);
       float hides = max(1.0 - exp(-BEAM * deep), 1e-4);
       vec3 sent = direct * falls * (1.0 - cloudThrough(deep, falls)) / (PI * hides)
-        * slopes * (0.75 + 0.5 * torn) * (0.65 + 0.35 * exp(-0.35 * shade)) * 1.1;
+        * slopes.x * (0.75 + 0.5 * torn) * (0.65 + 0.35 * exp(-0.35 * shade)) * 1.1;
       lit = mix(lit, sent, uFar);
       around = mix(around, sky * (1.0 - cloudThrough(deep, 0.6)) / hides + uNight * (0.5 + 0.7 * h) * 0.55, uFar);
     }

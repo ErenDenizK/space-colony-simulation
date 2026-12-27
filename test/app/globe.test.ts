@@ -132,12 +132,15 @@ describe('the planet instead of an icon', () => {
 
   it('shows worlds that differ from each other', () => {
     const pictures = planets.map((planet) => draw(planet));
-    // Two dry worlds of the same rust, Mars and planet 9, come closest, at 3.4. The eye opens for
-    // what the ground sends back, so a nearer star no longer makes one of them brighter.
+    // Two dry worlds of the same rust. The eye opens for what the ground sends back, so a nearer star
+    // no longer makes one of them brighter, and little is left that tells them apart.
+    const alike = new Set(['mars, random-9']);
     for (const [i, one] of pictures.entries())
       for (const [j, other] of pictures.entries())
-        if (i < j)
-          expect(difference(one, other), `${planets[i]!.id}, ${planets[j]!.id}`).toBeGreaterThan(3);
+        if (i < j) {
+          const pair = `${planets[i]!.id}, ${planets[j]!.id}`;
+          expect(difference(one, other), pair).toBeGreaterThan(alike.has(pair) ? 3 : 4);
+        }
   });
 
   it('is darker on the night side, at every hour', () => {

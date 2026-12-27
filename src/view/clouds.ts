@@ -23,51 +23,68 @@ export interface CloudMap {
   turn: number;
 }
 
-/** Up to this place in a cloud there is only a veil, and from there on it grows thick. */
-export const VEIL = { ends: 0.4, depth: 0.9 };
-/** How fast it grows from there. */
-export const SWELLS = 0.8;
+/** Share of the light that the thickest cloud of every sky sends back. */
+export const THICKEST = 0.8;
 /** Drops throw most light nearly straight on, so only this share of their depth stops a beam. */
 export const BEAM = 0.28;
-/** Height of the star, as a sine, at which clouds send back what the simulation says. */
-const USUAL_SINE = 0.6;
-/** No cloud is thicker than this. Beyond it, more depth sends back hardly any more light. */
-const THICKEST = 400;
+/**
+ * Height of the star, as a sine, at which clouds send back what the simulation says. There,
+ * `lightThrough` has its simplest form: of all light, `d / (4 / 3 + d)` comes back, with
+ * `d = SCATTERED * depth`.
+ */
+const USUAL_SINE = 2 / 3;
+/** Share of the depth of a cloud that counts for light which it turns back. See `lightThrough`. */
+const SCATTERED = 0.15;
+/** Depth of a cloud that sends back half of the light. */
+export const HALFWAY = 4 / 3 / SCATTERED;
+/** How much the tatters at a spot say about its depth, beside its place on the map. */
+export const TATTERED = 0.55;
+/**
+ * How softly the light on a cloud ends where its surface turns away from the star. Clouds are rough,
+ * so some of their lumps still face it there. See `litShare`.
+ */
+export const ROUGHNESS = 0.08;
+/** Even in a sky that is thick everywhere, clouds begin thin. */
+export const LEAST_GROWTH = 0.15;
+
+/** Share of the light that a cloud sends back at a place in it. See `cloudDepthAt`. */
+const sentBackAt = (place: number, growth: number): number =>
+  THICKEST * Math.pow(clamp(place, 0, 1), growth);
 
 /**
  * Optical depth at a place within the clouds: 0 at their edge, 1 where they are thickest, evenly
- * spread over all of them. `core` comes from `cloudCore`.
+ * spread over all of them. `growth` comes from `cloudGrowth`. The light that comes back grows with
+ * the place, and not the depth itself. So nowhere does a veil turn white from one step to the next.
  */
-export function cloudDepthAt(place: number, core: number): number {
-  const inside = clamp((place - VEIL.ends) / (1 - VEIL.ends), 0, 1);
-  return VEIL.depth * smoothstep(0, VEIL.ends, place) + core * Math.pow(inside, SWELLS);
+export function cloudDepthAt(place: number, growth: number): number {
+  const back = sentBackAt(place, growth);
+  return (HALFWAY * back) / (1 - back);
 }
 
 /**
- * How thick clouds have to be in their core so that all of them together send back as much light as
- * the simulation counts for them. It knows one depth for the whole sky, but real clouds are thin at
- * the edge and thick inside, and it takes more water in the core to make up for the edge.
+ * How clouds grow from their edge to their core, so that all of them together send back as much
+ * light as the simulation counts for them. It knows one depth for the whole sky. Above 1, wide veils
+ * surround small cores, as in a sky with few clouds. Below 1, clouds are thick nearly everywhere and
+ * thin out only around the gaps, as in an overcast sky.
  */
-export function cloudCore({
+export function cloudGrowth({
   coverage,
   opticalDepth,
 }: Pick<Look['cloud'], 'coverage' | 'opticalDepth'>): number {
-  if (coverage <= 0) return 0;
-  const sentBack = (depth: number): number => 1 - lightThrough(0, depth, USUAL_SINE);
-  const wanted = sentBack(coverage * opticalDepth) / coverage;
-  const places = 48;
-  const mean = (core: number): number => {
-    let sum = 0;
-    for (let i = 0; i < places; i += 1) sum += sentBack(cloudDepthAt((i + 0.5) / places, core));
-    return sum / places;
-  };
-  let [low, high] = [0, THICKEST];
-  for (let i = 0; i < 24; i += 1) {
-    const middle = (low + high) / 2;
-    if (mean(middle) < wanted) low = middle;
-    else high = middle;
-  }
-  return (low + high) / 2;
+  if (coverage <= 0) return 1;
+  const wanted = (1 - lightThrough(0, coverage * opticalDepth, USUAL_SINE)) / coverage;
+  // The mean of a power over evenly spread places is known: THICKEST / (1 + growth).
+  return Math.max(THICKEST / Math.max(wanted, 1e-6) - 1, LEAST_GROWTH);
+}
+
+/**
+ * Light that the surface of a cloud gets, next to one that faces the star. `facing` is how steeply it
+ * rises away from the star: 0 on level tops, 1 on a side as steep as a roof.
+ */
+export function litShare(sine: number, facing: number): number {
+  const leaning = Math.sqrt(Math.max(1 - sine * sine, 0));
+  const falls = (sine + facing * leaning) / Math.sqrt(1 + facing * facing);
+  return 0.5 * (falls + Math.sqrt(falls * falls + ROUGHNESS));
 }
 
 interface Whirl {

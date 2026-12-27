@@ -3,13 +3,15 @@
  *
  * It opens for the brightest large thing in view, as somebody with a camera would, and that thing
  * then looks nearly white. All else keeps its place below it: the land is darker than the clouds,
- * and the sea is darker than the land. The height of the star does not count, so a low star gives a
- * dark picture, as in a photograph.
+ * and the sea is darker than the land. Where nearly everything is that bright, as on a planet under
+ * snow, the eye closes further, or nothing could be told apart in all that white.
+ *
+ * Under a low star the picture is darker, as in a photograph. The eye follows only a little.
  */
 
-import { smoothstep } from '../core/math.ts';
+import { lerp, smoothstep } from '../core/math.ts';
 import { lightThrough } from '../core/planet/physics.ts';
-import { cloudCore, cloudDepthAt } from './clouds.ts';
+import { cloudGrowth, cloudDepthAt } from './clouds.ts';
 import { weigh } from './develop.ts';
 import type { Look, Rgb } from './look.ts';
 
@@ -25,6 +27,16 @@ const WHITE = 1.05;
 const FOLLOWED = 0.24;
 /** No world is so dark that the eye opens further than for this. */
 const DARKEST = 0.05;
+/**
+ * Light that a planet may send back on average, after the exposure and under a star straight above.
+ * It is what a light meter goes by. It closes the eye by up to one stop on worlds under snow, ice, or
+ * closed clouds, by a few percent on Mars, and not at all where dark sea lies between the clouds.
+ */
+const EVEN = 0.42;
+/** A closed deck has hills and valleys, and with all their shade it sends back only this share. */
+const DECK = 0.6;
+/** Heights of the star between which the eye opens for a dark view, and by how many stops at most. */
+const LOW_STAR = { from: 0.75, to: -0.1, stops: 0.5 };
 /** Clouds that cover less than this are no large thing. */
 const FEW_CLOUDS = { from: 0.012, to: 0.05 };
 /** Where in a cloud its brightness is measured, and under which height of the star. */
@@ -47,30 +59,54 @@ export function starlightInSpace({ star }: Pick<Look, 'star'>): Rgb {
   return star.color.map((c, i) => star.irradiance * c * seen[i]!) as unknown as Rgb;
 }
 
-/** Share of the lit side that lies under snow. A locked planet always turns the same side to its star. */
-function snowInLight({ climate }: Look, locked: boolean): number {
-  const band = locked ? climate.snow.slice(climate.snow.length >> 1) : climate.snow;
-  return band.reduce((sum, share) => sum + share, 0) / band.length;
+/**
+ * Mean over the lit side of what `ClimateLook` holds for each belt. A locked planet always turns the
+ * same side to its star.
+ */
+function inLight(belts: ArrayLike<number>, locked: boolean): number {
+  const lit = Array.from(belts).slice(locked ? belts.length >> 1 : 0);
+  return lit.reduce((sum, share) => sum + share, 0) / lit.length;
 }
 
 /** Share of the light that the brightest large thing on a planet sends back. */
 export function brightestOf(look: Look, locked: boolean): number {
-  const { ground, cloud, cloudWorld } = look;
+  const { ground, cloud, cloudWorld, climate } = look;
   const few = smoothstep(FEW_CLOUDS.from, FEW_CLOUDS.to, cloud.coverage);
-  const core = few > 0 ? cloudDepthAt(CORE.place, cloudCore(cloud)) : 0;
+  const core = few > 0 ? cloudDepthAt(CORE.place, cloudGrowth(cloud)) : 0;
   return Math.max(
     luminance(ground.plain),
-    cloudWorld ? 0 : luminance(ground.frostColor) * snowInLight(look, locked),
+    cloudWorld ? 0 : luminance(ground.frostColor) * inLight(climate.snow, locked),
     few * (1 - lightThrough(0, core, CORE.sine)) * luminance(cloud.color),
     SMOG * look.smog,
     DARKEST,
   );
 }
 
+/** Share of the light that a whole planet sends back, land, sea, and clouds together. */
+export function meanOf(look: Look, locked: boolean): number {
+  const { ground, cloud, cloudWorld, sea, climate } = look;
+  if (cloudWorld) return DECK * luminance(ground.plain);
+  const snow = inLight(climate.snow, locked);
+  const land = lerp(luminance(ground.plain), luminance(ground.frostColor), snow);
+  const water = sea.kind === 'none' ? 0 : sea.coverage;
+  const wet = lerp(luminance(sea.color), luminance(sea.iceColor), inLight(climate.ice, locked));
+  // Light that the clouds let by crosses them twice, down and up again.
+  const through = lightThrough(0, cloud.coverage * cloud.opticalDepth, 2 / 3);
+  return lerp(land, wet, water) * through * through + (1 - through) * luminance(cloud.color);
+}
+
+/** By how much an eye in orbit opens further where the star stands low in the middle of its view. */
+export function openedFor(sine: number): number {
+  return Math.pow(2, LOW_STAR.stops * smoothstep(LOW_STAR.from, LOW_STAR.to, sine));
+}
+
 /** Factor between light and what the curve of `develop.ts` gets, for an eye in orbit. 1 without a star. */
 export function exposureInSpace(look: Look, locked: boolean): number {
   if (!look.star) return 1;
-  const white = WHITE * Math.pow(brightestOf(look, locked), -FOLLOWED);
+  const white = Math.min(
+    WHITE * Math.pow(brightestOf(look, locked), -FOLLOWED),
+    EVEN / meanOf(look, locked),
+  );
   return (white * Math.PI) / weigh(...starlightInSpace(look));
 }
 

@@ -61,9 +61,9 @@ import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
-import { cloudCore, type CloudMap } from './clouds.ts';
+import { cloudGrowth, type CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import { openSeaShare } from './exposure.ts';
+import { openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
@@ -390,6 +390,16 @@ function farShare(
   return smoothstep(Math.log(0.6 * airTop), Math.log(3 * airTop), Math.log(altitude));
 }
 
+/** Way up at the place in the middle of a picture, or where the line of sight comes nearest to it. */
+function upInView({ position, target }: EyePose, center: Vector3, radius: number): Vector3 {
+  const ray = target.clone().sub(position).normalize();
+  const from = position.clone().sub(center);
+  const nearest = from.dot(ray);
+  const beside = from.lengthSq() - nearest * nearest;
+  const way = -nearest - Math.sqrt(Math.max(radius * radius - beside, 0));
+  return from.addScaledVector(ray, Math.max(way, 0)).normalize();
+}
+
 /** The air over one of the towns, as thick as its weather makes it. */
 interface ShownAir {
   /** Optical depth of the storm. 0 in calm weather. */
@@ -397,8 +407,8 @@ interface ShownAir {
   tables: AirTables;
   haze: Medium;
   clouds: ReturnType<typeof cloudsIn>;
-  /** How thick those clouds are in their core. See `cloudCore`. */
-  core: number;
+  /** How those clouds grow from edge to core. See `cloudGrowth`. */
+  growth: number;
   texture: DataTexture;
   /** The sea below it, or null without one. */
   water: Water | null;
@@ -727,7 +737,7 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector3()),
       uCloudWorld: value(0),
-      uCloudCore: value(0),
+      uCloudGrowth: value(0),
       uFar: value(0),
       uBrightBelow: value(1),
       uShadow: value<Texture | null>(null),
@@ -1730,7 +1740,7 @@ export class Stage {
       tables: air,
       haze: look.haze,
       clouds: look.cloud,
-      core: cloudCore(look.cloud),
+      growth: cloudGrowth(look.cloud),
       texture: tablesTexture(air),
       water: sea
         ? new Water(
@@ -1763,7 +1773,7 @@ export class Stage {
     shown.tables = airIn(air, this.storms, wanted);
     shown.haze = hazeIn(look, wanted);
     shown.clouds = cloudsIn(look, wanted);
-    shown.core = cloudCore(shown.clouds);
+    shown.growth = cloudGrowth(shown.clouds);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
   }
@@ -1953,6 +1963,7 @@ export class Stage {
    */
   private adapt(
     height: number,
+    inView: Vector3,
     { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
     airs: readonly ShownAir[],
   ): void {
@@ -2015,7 +2026,9 @@ export class Stage {
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
-    const orbit = star ? this.world!.exposureInSpace : near;
+    const orbit = star
+      ? this.world!.exposureInSpace * openedFor(this.starDirection.dot(inView))
+      : near;
     // From above, a layer of lit haze lies over the land. The eye closes until it sees through, and
     // tells apart what little is left of light and shade. From orbit the layer is only a thin rim.
     const { haze } = look;
@@ -2178,7 +2191,7 @@ export class Stage {
 
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
-    const { texture, haze, water, clouds, core, depth } = this.airOver(town);
+    const { texture, haze, water, clouds, growth, depth } = this.airOver(town);
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
     // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
@@ -2194,7 +2207,7 @@ export class Stage {
       cloud.base + lift,
       cloud.top + lift,
     );
-    this.shared.uCloudCore!.value = core;
+    this.shared.uCloudGrowth!.value = growth;
     this.shared.uFairClouds!.value = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
       low.extinction * (1 + 0.8 * wet),
@@ -2339,6 +2352,7 @@ export class Stage {
     const free = this.airOf(eye);
     this.adapt(
       eye.height,
+      upInView(eye, this.shared.uCenter!.value as Vector3, look.radius),
       free,
       parts.map(({ town }) => this.airOver(town)),
     );

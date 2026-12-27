@@ -15,9 +15,14 @@ import type { Planet } from '../../src/core/planet/parameters.ts';
 import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { buildAirTables, lightAtSite, LOWEST_SINE, type AirTable } from '../../src/view/air.ts';
-import { BEAM, cloudCore, cloudDepthAt } from '../../src/view/clouds.ts';
+import { BEAM, cloudDepthAt, cloudGrowth, litShare, TATTERED } from '../../src/view/clouds.ts';
 import { develop, fromOrbit } from '../../src/view/develop.ts';
-import { exposureInSpace, openSeaShare, starlightInSpace } from '../../src/view/exposure.ts';
+import {
+  exposureInSpace,
+  openedFor,
+  openSeaShare,
+  starlightInSpace,
+} from '../../src/view/exposure.ts';
 import { createLook, type Look, type Rgb } from '../../src/view/look.ts';
 
 /** Places within a cloud, from 0 at its edge to 1 in the thickest one, evenly spread. */
@@ -35,12 +40,21 @@ export interface FromOrbit {
   /** Height of the star as a sine where the eye looks. */
   sine: number;
   exposure: number;
-  /** Null where there is none of it. A closed deck of clouds is `land`, as in `Look`. */
+  /**
+   * Open water. This and the others are null where there is too little to be seen. A closed deck of
+   * clouds is `land`, as in `Look`.
+   */
   sea: Seen | null;
+  /** The same for the sheet on a frozen sea. */
+  ice: Seen | null;
   land: Seen | null;
   snow: Seen | null;
   /** One for each of `CLOUD_PLACES`, or null where no cloud can be told from what lies below it. */
   clouds: readonly Seen[] | null;
+  /** The thickest of them on a side that faces the star. */
+  cloudSide: Seen | null;
+  /** Share of the planet that each kind covers, seen from above. Clouds hide what lies below. */
+  shares: { sea: number; ice: number; land: number; clouds: number };
 }
 
 /** Steps through the air. The light changes smoothly, so more of them change nothing. */
@@ -49,6 +63,10 @@ const STEPS = 64;
 const LEAST_COVER = 0.012;
 /** Share of the sea from which on a world has no land that anybody could see from orbit. */
 const ONLY_SEA = 0.995;
+/** Share of the planet from which on open water or ice is large enough to be seen. */
+const LEAST_WATER = 0.02;
+/** A side of a cloud that faces the star. */
+const SIDE = 0.8;
 /** Share of the ground under snow from which on snow counts as a surface of its own. */
 const LEAST_SNOW = 0.3;
 /** Clouds that let more than this by at their thickest are only a veil. */
@@ -94,6 +112,8 @@ function lobe(g: number, cosine: number): number {
   return (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
 }
 
+type Tables = ReturnType<typeof buildAirTables>;
+
 /** Light that a surface or a cloud sends up, and what it lets by from below. */
 interface Layer {
   height: number;
@@ -104,20 +124,20 @@ interface Layer {
 /** The air of a world under a star at one height, and all that is lit in it. */
 class Column {
   private readonly look: Look;
-  private readonly tables: ReturnType<typeof buildAirTables>;
+  private readonly tables: Tables;
   private readonly sine: number;
   private readonly star: Rgb;
   /** How wet the open ground is, from 0 to 1. */
   private readonly wet: number;
-  /** How thick the clouds are in their core. */
-  private readonly core: number;
+  /** How the clouds grow from edge to core. */
+  private readonly growth: number;
 
-  constructor(planet: Planet, look: Look, sine: number) {
+  constructor(planet: Planet, look: Look, tables: Tables, sine: number) {
     this.look = look;
     this.sine = sine;
-    this.tables = buildAirTables(look);
+    this.tables = tables;
     this.star = starlightInSpace(look);
-    this.core = cloudCore(look.cloud);
+    this.growth = cloudGrowth(look.cloud);
     this.wet = deriveFooting(planet.parameters, derivePlanet(planet.parameters)).wet;
   }
 
@@ -175,6 +195,15 @@ class Column {
     );
   }
 
+  /** The sheet on a frozen sea, without its snow and its cracks. See `iceLook`. */
+  ice(): Rgb {
+    const { ground, sea, grain } = this.look;
+    // Where hardly any air protects it, dust as gray as the land lies on it.
+    const gray = ground.plain[0] * 0.3 + ground.plain[1] * 0.5 + ground.plain[2] * 0.2;
+    const dust = mix(ground.plain, [gray, gray, gray], 0.4);
+    return this.ground(each((c) => 0.9 * lerp(sea.iceColor[c], dust[c], 0.86 * grain.pits)));
+  }
+
   /** Deep, open water beside the glint of the star. */
   sea(): Rgb {
     const body = this.ground(this.look.sea.color);
@@ -182,8 +211,11 @@ class Column {
     return each((c) => lerp(body[c], sky[c], MIRRORED));
   }
 
-  /** A cloud with borders at its place on the map, as `marchCloud` lights it far above. */
-  cloud(place: number): Layer {
+  /**
+   * A cloud with borders at its place on the map, as `marchCloud` lights it far above. `facing` is how
+   * steeply it rises away from the star. See `litShare`.
+   */
+  cloud(place: number, facing = 0): Layer {
     const { cloud } = this.look;
     const { sine } = this;
     const border = (place * cloud.coverage + 0.06) / 0.46;
@@ -201,7 +233,7 @@ class Column {
     };
     const density = (h: number): number => smoothstep(0, 1, insideAt(h));
     const slopes = lerp(1, 0.66 + 0.42 * smoothstep(0.2, 0.95, tall), over);
-    const falls = 0.5 * (sine + Math.sqrt(sine * sine + 0.06));
+    const falls = litShare(sine, facing);
     const layer = cloud.top - cloud.base;
     const steps = 40;
     const light: [number, number, number] = [0, 0, 0];
@@ -210,7 +242,7 @@ class Column {
     for (let i = 0; i < steps; i += 1) {
       const h = 1 - (i + 0.5) / steps;
       const inside = insideAt(h);
-      const deep = cloudDepthAt(Math.min(lerp(place, inside, 0.4), 1.6 * inside), this.core);
+      const deep = cloudDepthAt(Math.min(lerp(place, inside, TATTERED), 1.6 * inside), this.growth);
       const stays = Math.exp((-density(h) * BEAM * deep) / (LAYER_FILLED * steps));
       if (stays >= 1) continue;
       let shade = 0;
@@ -293,12 +325,25 @@ class Column {
   }
 }
 
+/** Looks and tables of the air that were worked out before. They do not depend on the star's height. */
+const known = new WeakMap<Planet, { look: Look; tables: Tables }>();
+
+function airOf(planet: Planet): { look: Look; tables: Tables } {
+  let air = known.get(planet);
+  if (!air) {
+    const look = createLook(planet, derivePlanet(planet.parameters));
+    air = { look, tables: buildAirTables(look) };
+    known.set(planet, air);
+  }
+  return air;
+}
+
 /** Colors straight below an eye in orbit, with the star at a height that is given as a sine. */
 export function seenFromOrbit(planet: Planet, sine: number): FromOrbit {
-  const look = createLook(planet, derivePlanet(planet.parameters));
-  const exposure = exposureInSpace(look, planet.parameters.tidallyLocked);
+  const { look, tables } = airOf(planet);
+  const exposure = exposureInSpace(look, planet.parameters.tidallyLocked) * openedFor(sine);
   const development = fromOrbit(look.star?.color ?? null);
-  const column = new Column(planet, look, sine);
+  const column = new Column(planet, look, tables, sine);
   const seen = (ground: Rgb, bright: number, cloud: Layer | null = null): Seen => {
     const arrives = column.through(ground, cloud, bright);
     const light = each((c) => arrives[c] * exposure);
@@ -307,17 +352,28 @@ export function seenFromOrbit(planet: Planet, sine: number): FromOrbit {
   const { sea, climate, cloud } = look;
   const hasLand = !look.landless && sea.coverage < ONLY_SEA;
   const land = column.land();
-  const below = sea.kind === 'none' ? land : mix(land, column.sea(), sea.coverage);
-  const bright = 1 - openSeaShare(look);
+  const open = openSeaShare(look);
+  const water = sea.kind === 'none' ? 0 : sea.coverage;
+  const wet = water > 0 ? mix(column.ice(), column.sea(), open / water) : land;
+  const below = mix(land, wet, water);
+  const bright = 1 - open;
   const clouds = CLOUD_PLACES.map((place) => column.cloud(place));
   const areClouds = cloud.coverage > LEAST_COVER && clouds.at(-1)!.kept < LEAST_KEPT;
   return {
     sine,
     exposure,
-    sea: sea.kind === 'none' ? null : seen(column.sea(), 0),
+    sea: open > LEAST_WATER ? seen(column.sea(), 0) : null,
+    ice: water - open > LEAST_WATER ? seen(column.ice(), 1) : null,
     land: hasLand ? seen(land, 1) : null,
     snow: hasLand && Math.max(...climate.snow) > LEAST_SNOW ? seen(column.snow(), 1) : null,
     clouds: areClouds ? clouds.map((layer) => seen(below, bright, layer)) : null,
+    cloudSide: areClouds ? seen(below, bright, column.cloud(CLOUD_PLACES.at(-1)!, SIDE)) : null,
+    shares: {
+      sea: open * (1 - cloud.coverage),
+      ice: (water - open) * (1 - cloud.coverage),
+      land: (1 - water) * (1 - cloud.coverage),
+      clouds: cloud.coverage,
+    },
   };
 }
 
