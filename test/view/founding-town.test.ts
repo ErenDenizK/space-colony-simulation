@@ -9,6 +9,7 @@ import {
   withWorkUnderWay,
 } from '../../src/core/shared.ts';
 import { loadOn, sleepersOn, unloadedBy } from '../../src/view/aboard.ts';
+import { Hearing } from '../../src/view/heard.ts';
 import { NeglectRecord } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { PANEL } from '../../src/view/objects/plots.ts';
@@ -206,6 +207,21 @@ describe('a town that people build on its survey', () => {
     expect(apart([at.x, at.z], [survey.ship.x, survey.ship.z])).toBeLessThan(0.01);
     const later = townOn(1_500).colony.middle;
     expect(apart([later.x, later.z], [survey.ship.x, survey.ship.z])).toBeGreaterThan(60);
+  });
+
+  it('hears its bell in the ship until people have a house, and then among the houses', () => {
+    const { facts, world, terrain } = place;
+    const bellOn = (day: number): number => {
+      const { bell } = new Hearing(facts, world, terrain).at({
+        ...{ town: townOn(day).colony.heard(0), eye: { x: 0, y: 3, z: 0 }, facing: 0 },
+        ...{ storm: 0, seaSeconds: 0, playing: false },
+      });
+      return apart([bell!.x, bell!.z], [survey.ship.x, survey.ship.z]);
+    };
+    expect(bellOn(0)).toBeLessThan(0.01);
+    // Sites for houses are no homes yet.
+    expect(bellOn(40)).toBeLessThan(0.01);
+    expect(bellOn(460)).toBeGreaterThan(20);
   });
 
   it('shows in the foundry of the robots that it cast by day and by night for two years', () => {
