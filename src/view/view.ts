@@ -217,7 +217,7 @@ export class ColonyView {
     this.around = new Surroundings(planet, facts, world.look);
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
-    this.stage.setWorld(world);
+    this.stage.setWorld(world, survey !== null);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
