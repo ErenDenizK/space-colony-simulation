@@ -22,7 +22,7 @@ The owner saw an old town on Mars and found the light flat, the ground painted, 
 
 ## Consequences
 
-- Standing over the town of Mars, the picture took 67.8 ms before and 73.1 after the merge, 40 drawings each on the Mac at 1440 x 900. Stones cost about 3 ms of that, and the goal was half a millisecond. The cause of the rest is not known.
+- Standing over the town of Mars, the picture took 67.8 ms before and 73.1 after the merge, 40 drawings each on the Mac at 1440 x 900. After the last repairs one pair, drawn on a busier Mac, gave 72.3 and 76.9. Stones cost about 3 ms of that, and the goal was half a millisecond. The cause of the rest is not known.
 - Around the eye on Mars lie about 2,300 stones instead of some dozens. A step of the eye takes the processor about 3 ms, and it was 8 before the squares. That is time on a shared computer and only good for comparing.
 - In a colony that lives on, stones on a new lot go while the scaffold rises. The record names a building only when it is finished, so they cannot go earlier.
 - Buttes are still smooth silhouettes in the far distance, and the sky burns out beside a low star.
