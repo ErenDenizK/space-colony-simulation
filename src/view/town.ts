@@ -98,6 +98,8 @@ const CASTS_SHADE = {
     kind !== 'lifting-envelope' &&
     kind !== 'platform' &&
     kind !== 'mast' &&
+    // Its cloth does, as far as it hangs.
+    kind !== 'scaffold' &&
     kind !== 'person' &&
     // The house below it casts the shade of both.
     kind !== 'grown' &&
@@ -1090,7 +1092,10 @@ export class Town {
       reach = Math.max(reach, Math.abs(at.x) + far, Math.abs(at.z) + far);
     }
     for (const [row, p] of this.placements.entries()) {
-      if ((this.grown[row] ?? 0) <= 0.3) continue;
+      // It comes evenly with what goes up, or the ground would darken from one picture to the next.
+      // Behind a cloth, a building stands at once, so its shade takes over from that of the cloth.
+      const grown = Math.min(1, this.grown[row]!) * Math.min(1, 2 * (this.aprons[row] ?? 1));
+      if (grown <= 0) continue;
       // What stands on another piece takes no sky from the ground that the lowest one leaves.
       if (!CASTS_SHADE.has(p.kind) || (p.up ?? 0) > 0) continue;
       const model = objectModel(p.kind, p.variant);
@@ -1098,7 +1103,7 @@ export class Town {
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);
       // A bare floor takes hardly any sky from the ground around it.
       const open = isTakenApart(this.marks[row] ?? 0) ? 0.75 * wreckIn(this.worn[row]!) : 0;
-      lights.push(model.width * banked, model.depth * 0.94, open, -1);
+      lights.push(model.width * banked, model.depth * 0.94, 1 - (1 - open) * grown, -1);
       reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
     }
     reach = Math.min(reach, 900);
