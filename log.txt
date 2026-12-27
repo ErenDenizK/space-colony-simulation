@@ -1,33 +1,41 @@
-{"name":"Orver","worldMs":2916,"runMs":211,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
-wind-home {"ms":102,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3763346,"calls":569,"textures":14}
-wind-low-sun {"ms":99,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":684609,"calls":126,"textures":14}
-wind-hill {"ms":105,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3167680,"calls":467,"textures":14}
-{"name":"TRAPPIST-1e","worldMs":3979,"runMs":173,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
-shore-bench {"ms":83,"eye":[12,12,226],"star":0.16,"error":0,"triangles":3014241,"calls":592,"textures":14}
-{"name":"TRAPPIST-1e","worldMs":3972,"runMs":124,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
-shore-walk {"ms":129,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":3602281,"calls":610,"textures":14}
-{"name":"Mars","worldMs":3182,"runMs":1279,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
-home-mars {"ms":213,"eye":[13751,25865,16750],"star":0.5,"error":0,"triangles":5858929,"calls":607,"textures":14}
-{"name":"TRAPPIST-1e","worldMs":4007,"runMs":223,"outcome":{"kind":"alive","day":29200,"event":1107},"structures":37}
-home-trappist-1e {"ms":82,"eye":[27753,33929,5006],"star":0.16,"error":0,"triangles":3022437,"calls":494,"textures":14}
-{"name":"Titan","worldMs":2470,"runMs":947,"outcome":{"kind":"alive","day":29200,"event":6355},"structures":342}
-home-titan {"ms":162,"eye":[-55464,9485,-34702],"star":0.31,"error":0,"triangles":5053386,"calls":529,"textures":14}
-{"name":"Maren","worldMs":4355,"runMs":293,"outcome":{"kind":"alive","day":29200,"event":1508},"structures":70}
-home-maren {"ms":95,"eye":[-84408,12220,1650],"star":0.5,"error":0,"triangles":3862872,"calls":539,"textures":14}
-{"name":"The starless planet","worldMs":4820,"runMs":442,"outcome":{"kind":"alive","day":29200,"event":3040},"structures":123}
-home-starless {"ms":91,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":4445473,"calls":589,"textures":14}
-night-round-window {"ms":79,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":4128712,"calls":522,"textures":14}
-{"name":"Venus, 54 km up","worldMs":1101,"runMs":94,"outcome":{"kind":"died-out","day":5150,"event":376},"structures":60}
-home-venus {"ms":22,"eye":[8121,33961,28095],"star":0.5,"error":0,"triangles":2561084,"calls":202,"textures":14}
-{"name":"Neral","worldMs":4627,"runMs":136,"outcome":{"kind":"alive","day":9130,"event":471},"structures":63}
-neral-window-night {"ms":93,"eye":[-15999,38753,27853],"star":-0.6,"error":0,"triangles":3816902,"calls":605,"textures":15}
-{"name":"TRAPPIST-1e","worldMs":3884,"runMs":122,"outcome":{"kind":"alive","day":9130,"event":436},"structures":60}
-trappist-1e-town-dusk {"ms":86,"eye":[27714,33928,5076],"star":0.16,"error":0,"triangles":3084346,"calls":495,"textures":14}
-{"name":"Maren","worldMs":4248,"runMs":365,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
-volcano-morning {"ms":76,"eye":[-225,7,-90],"star":0.12,"error":0,"triangles":3677927,"calls":621,"textures":14}
-volcano-noon {"ms":78,"eye":[-225,7,-90],"star":0.93,"error":0,"triangles":2871652,"calls":552,"textures":14}
-volcano-evening {"ms":78,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":3517143,"calls":625,"textures":14}
-volcano-night {"ms":43,"eye":[-225,7,-90],"star":-0.98,"error":0,"triangles":3333855,"calls":582,"textures":14}
-{"name":"Mars","worldMs":3084,"runMs":911,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
-mars-space {"ms":71,"eye":[5731,25595,20593],"star":0.1,"error":0,"triangles":4176925,"calls":579,"textures":12}
-mars-above {"ms":134,"eye":[1174,1845,2449],"star":0.1,"error":0,"triangles":1208171,"calls":198,"textures":12}
+{"name":"Mars","worldMs":4604,"runMs":936,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+stand-0 {"ms":198,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":6423726,"calls":880,"textures":16}
+stand-1 {"ms":80,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-2 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-3 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-4 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-5 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-6 {"ms":81,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-7 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-8 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-9 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-10 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-11 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-12 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-13 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-14 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-15 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-16 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-17 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-18 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-19 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-20 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-21 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-22 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-23 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-24 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-25 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-26 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-27 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-28 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-29 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-30 {"ms":73,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-31 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-32 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-33 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-34 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-35 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-36 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-37 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-38 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
+stand-39 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1869584,"calls":347,"textures":16}
