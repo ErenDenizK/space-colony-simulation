@@ -498,20 +498,20 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     vec2 wideX = vec2(max(1.1, wide), 0.0);
     vec4 round_ = floorAt(at, wideX, wideX.yx);
     float lies = covered * (1.0 - heaped);
-    float depth = 0.085 * (round_.z - mix(0.62, 0.17, full)) - (here.x - round_.x) * 0.9;
+    float depth = 0.085 * (round_.z - mix(0.62, 0.08, full)) - (here.x - round_.x) * 0.9;
     // It runs off a mound and into what lies lower than the ground a few steps around it.
     depth += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
     // Trodden soil is never quite level. The same dents that gather water on the map, see FLOOR_FRAGMENT.
-    depth += 0.11 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.05 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
+    depth += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
     depth -= 0.5 * max(length(tilted) - 0.02, 0.0);
     // The height changes within a pixel, and only the share of it that lies below the water shines.
     float within = clamp(0.5 * (abs(dot(slope, dx)) + abs(dot(slope, dy))), 0.0015, 0.03) + 0.012 * smoothstep(0.05, 0.5, wide);
     skin.film = lies * (1.0 - cover) * (1.0 - stone) * smoothstep(-within, within, depth);
     // Water climbs between grains, about two centimeters in soil like this.
-    brink = lies * (1.0 - cover) * smoothstep(-0.024 - within, 0.002, depth);
-    // Wet soil is about half as bright as dry soil, because light goes into the water between the
-    // grains and stays (Lekner and Dorf 1988). It gets no darker than that by being damp before.
-    float wetted = mix(1.0, mix(0.44, 0.32, brink), soak);
+    brink = lies * (1.0 - cover) * smoothstep(-0.035 - within, 0.004, depth);
+    // Wet loam sends back 0.14 of the light and dry loam 0.30 (Idso and others 1975). About 0.03 of
+    // that is shine, which is added in \`answered\`. It gets no darker by having been damp before.
+    float wetted = mix(1.0, mix(0.37, 0.29, brink), soak);
     color *= min(1.0, wetted / max(darkened * bank, 0.05));
     // Rain on mud stirs it up, so a puddle hides its own ground.
     color = mix(color, uPlain * 0.3, 0.6 * skin.film);
@@ -622,7 +622,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     grazes *= ahead / (ahead * (1.0 - half_) + half_);
     vec3 way = reflect(-eye, n);
     float climb = dot(way, up);
-    vec3 above = skyOnWet(normalize(way + up * (max(climb, 0.0) - climb + 0.3 * rough)), up, light.sky);
+    vec3 above = skyOnWet(normalize(way + up * (max(climb, 0.0) - climb + 0.15 * rough)), up, light.sky);
     above *= smoothstep(-0.5, 0.3, climb);
     float power = 2.0 / pow(rough, 4.0) - 2.0;
     float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 60.0;

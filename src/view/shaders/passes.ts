@@ -1177,11 +1177,20 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   return mix(light, light * (1.0 - share) + behind.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
 }
 
-/** What stands in the way of a ray that leaves the ground, or the sky behind all of it. */
-vec3 metBy(vec3 p, vec3 up, vec3 way) {
-  // The picture does not hold the sky above it, but what it looks like is known. See \`skyOnWet\`.
-  float climb = max(dot(way, up), 0.0);
-  vec3 above = uRainVeil.rgb * (uRain.w > 0.0 ? 3.0 / 7.0 * (1.0 + 2.0 * climb) : 0.8 + 0.9 * pow(1.0 - climb, 3.0));
+/** The picture with its air at one spot, as far as is known before all of it is joined. */
+vec3 pictureAt(vec2 spot) {
+  spot = clamp(spot, 0.004, 0.996);
+  vec4 here = texture(uScene, spot);
+  ivec2 air = ivec2(spot * uAirSize);
+  vec3 sent = here.rgb * texelFetch(uAirKept, air, 0).rgb + texelFetch(uAirLight, air, 0).rgb;
+  return min(sent, vec3(uRain.x > 0.0 ? 12.0 / uExposure : 60.0 / uExposure));
+}
+
+/**
+ * How far a ray goes that leaves the ground before something stands in its way, and how much the
+ * picture knows about what it meets there.
+ */
+vec2 metBy(vec3 p, vec3 way) {
   float t = 0.12;
   float last = 0.0;
   for (int i = 0; i < 46; i++) {
@@ -1197,27 +1206,27 @@ vec3 metBy(vec3 p, vec3 up, vec3 way) {
         if (half_.z > axisDistance(texture(uDepth, half_.xy).r)) b = middle;
         else a = middle;
       }
-      return min(texture(uScene, seenAt(p + way * b).xy).rgb, vec3(60.0 / uExposure));
+      return vec2(b, 1.0);
     }
     last = t;
     t = t * 1.16 + 0.05;
   }
   vec3 at = seenAt(p + way * 1000.0);
-  if (at.z <= 0.0) return above;
-  vec2 spot = clamp(at.xy, 0.004, 0.996);
-  // A roof before the eye can hide that place. What shows above it is much the same.
-  float depth = texture(uDepth, spot).r;
-  for (int i = 0; i < 24 && depth < 1.0 && axisDistance(depth) < 0.7 * t; i++) {
-    spot.y += 0.012;
-    if (spot.y > 0.996) return above;
-    depth = texture(uDepth, spot).r;
-  }
+  if (at.z <= 0.0) return vec2(1000.0, 0.0);
+  // A roof before the eye can hide that place.
+  float depth = texture(uDepth, clamp(at.xy, 0.004, 0.996)).r;
+  if (depth < 1.0 && axisDistance(depth) < 0.7 * t) return vec2(1000.0, 0.0);
   vec2 inside = smoothstep(vec2(-0.25), vec2(-0.02), 0.5 - abs(at.xy - 0.5));
-  ivec2 air = ivec2(spot * uAirSize);
-  vec4 behind = texelFetch(uAirLight, air, 0);
-  if (depth < 1.0) behind.rgb += texture(uScene, spot).rgb * texelFetch(uAirKept, air, 0).rgb;
-  else if (behind.a <= 50000.0) return above;
-  return mix(above, behind.rgb, inside.x * inside.y);
+  return vec2(1000.0, inside.x * inside.y);
+}
+
+vec3 upward(vec3 ray, vec3 up, vec2 slope, out float fresnel) {
+  vec3 n = normalize(up + vec3(slope.x, 0.0, slope.y));
+  fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(-ray, n), 0.0, 1.0), 5.0);
+  vec3 way = reflect(ray, n);
+  // Light that would come up through the water comes over the next wave instead.
+  float climb = dot(way, up);
+  return normalize(way + up * (max(climb, 0.012) - climb));
 }
 
 /**
@@ -1237,24 +1246,34 @@ vec3 rainedOn(vec3 light, float film, vec3 ray, float away) {
   vec2 tilt = 0.016 * breeze;
   if (reached > 0.0) {
     vec2 sways = textureLod(uNoise, vec3(p.xz * 0.31, uRain.z * 0.9), log2(max(long_ / 0.05, 1.0))).ba - 0.5;
-    tilt += reached * (ringsAt(p.xz, -ray, foot) + 0.07 * uRain.w * sways);
+    tilt += reached * (ringsAt(p.xz, -ray, foot) + 0.05 * uRain.w * sways);
   }
-  vec2 along = normalize(ray.xz) * (0.003 + 0.04 * uRain.w * reached);
-  float between = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-  int half_ = reached > 0.0 ? 3 : 1;
+  // Each look finds how far away something stands, and then takes all that lies between it and the
+  // next one from the picture. So a lamp becomes a streak and not a row of dots.
+  vec2 along = normalize(ray.xz);
+  float step_ = 0.002 + 0.024 * uRain.w * reached;
+  float between = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  int looks = reached > 0.0 ? 1 : 0;
   vec3 sum = vec3(0.0);
   float all = 0.0;
-  for (int i = -half_; i <= half_; i++) {
-    vec2 slope = tilt + along * (float(i) + between) * 0.6;
-    vec3 n = normalize(up + vec3(slope.x, 0.0, slope.y));
-    vec3 way = reflect(ray, n);
-    // Light that would come up through the water comes over the next wave instead.
-    float climb = dot(way, up);
-    way = normalize(way + up * (max(climb, 0.012) - climb));
-    float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(-ray, n), 0.0, 1.0), 5.0);
-    float weight = float(half_) + 1.0 - abs(float(i));
-    sum += weight * fresnel * metBy(p, up, way);
-    all += weight;
+  for (int i = -looks; i <= looks; i++) {
+    float fresnel;
+    vec2 slope = tilt + along * float(i) * step_;
+    vec3 way = upward(ray, up, slope, fresnel);
+    vec2 met = metBy(p, way);
+    // The picture does not hold the sky above it, but what it looks like is known. See \`skyOnWet\`.
+    float climb = max(dot(way, up), 0.0);
+    vec3 above = uRainVeil.rgb * (uRain.w > 0.0 ? 3.0 / 7.0 * (1.0 + 2.0 * climb) : 0.8 + 0.9 * pow(1.0 - climb, 3.0));
+    float other;
+    vec2 low = seenAt(p + upward(ray, up, slope - along * 0.5 * step_, other) * met.x).xy;
+    vec2 high = seenAt(p + upward(ray, up, slope + along * 0.5 * step_, other) * met.x).xy;
+    for (int k = 0; k < 8; k++) {
+      float at = (float(k) + between) / 8.0;
+      float weight = exp(-2.0 * pow((float(i) + at - 0.5) / float(looks + 1), 2.0));
+      vec3 seen = met.y > 0.0 ? mix(above, pictureAt(mix(low, high, at)), met.y) : above;
+      sum += weight * fresnel * seen;
+      all += weight;
+    }
   }
   return light + film * sum / all;
 }

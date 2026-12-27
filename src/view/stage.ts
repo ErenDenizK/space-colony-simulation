@@ -299,6 +299,13 @@ const FAIR_ENDS = [4000, 22_000] as const;
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
 /**
+ * The same for a shower, and what it adds to the contrast. A shower lasts, so an eye gets used to its
+ * light. Below a closed cloud nothing throws a shadow, and a photographer develops such a picture
+ * harder. Both chosen by looking.
+ */
+const RAIN_DIMMING = 0.23;
+const RAIN_CONTRAST = 0.2;
+/**
  * Share of the light above it that the shaders let through a closed, deep cloud. See `weatherAt`. A
  * rain cloud lets less through, and the star's light is made weaker by the rest.
  */
@@ -2097,8 +2104,12 @@ export class Stage {
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
     const above = deck * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
+    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
+    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const smog = Math.max(thick, 2.4 * look.smog);
     // A storm darkens the day, and the eye follows only part of the way.
-    const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
+    const follows = raining ? RAIN_DIMMING : STORM_DIMMING;
+    const dimmed = Math.pow(Math.min(1, total / (calm + night)), follows);
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it.
     const orbit = star
@@ -2115,16 +2126,15 @@ export class Stage {
       Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
-    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
-    const smog = Math.max(thick, 2.4 * look.smog);
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       star ? ORBIT_CONTRAST : DARK_ORBIT_CONTRAST,
       height,
     );
-    develop.uContrast!.value += 2.7 * veil;
+    // Smog has lent its contrast already.
+    const flat = raining ? RAIN_CONTRAST * (1 - Math.min(1, smog)) : 0;
+    develop.uContrast!.value += 2.7 * veil + flat * (1 - height);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =

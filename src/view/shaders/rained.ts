@@ -40,7 +40,7 @@ vec2 ringsAt(vec2 at, vec3 eye, float foot) {
   vec2 ahead = normalize(eye.xz + 1e-5);
   float long_ = foot / max(eye.y, 0.02);
   vec2 sum = vec2(0.0);
-  if (foot < 0.8 * LONG)
+  if (foot < 1.2 * LONG)
     for (int k = 0; k < 4; k++) {
       float turn = float(k) * 0.9;
       vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * at / CELL + float(k) * vec2(0.37, 0.71);
@@ -51,13 +51,15 @@ vec2 ringsAt(vec2 at, vec3 eye, float foot) {
       float age = fract(beat) * BEAT;
       vec2 to = (fract(q) - 0.5 - (lot.xy - 0.5) * 0.45) * CELL;
       float far = max(length(to), 1e-4);
-      float behind = (far - 0.26 * age) / LONG;
-      float rim = min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y)));
-      float wave = sin(behind * 6.2832) * exp(-1.6 * behind * behind) * exp(-age / 0.22);
       vec2 out_ = transpose(mat2(cos(turn), -sin(turn), sin(turn), cos(turn))) * (to / far);
       float across = dot(out_, ahead);
-      float seen = length(vec2(across * long_, (1.0 - across * across) * foot)) / LONG;
-      sum += out_ * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.2 * pow(lot.z / uRain.y, 5.0)) * exp(-3.0 * seen * seen);
+      // A wave shorter than two pixels gets as wide as they are, and flatter.
+      float seen = length(vec2(across * long_, (1.0 - across * across) * foot));
+      float wide = max(LONG, 2.2 * seen);
+      float behind = (far - 0.26 * age) / wide;
+      float rim = min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y)));
+      float wave = sin(behind * 6.2832) * exp(-1.6 * behind * behind) * exp(-age / 0.22);
+      sum += out_ * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.2 * pow(lot.z / uRain.y, 5.0)) * sqrt(LONG / wide) * smoothstep(0.16, 0.08, wide);
     }
   return sum * 0.4;
 }

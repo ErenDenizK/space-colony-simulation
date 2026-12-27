@@ -60,7 +60,7 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
   float tall = max(runs + thick + blur, wide);
   // A disk that slides along hides each spot for a part of the time only.
   float hides = many * 0.785 * thick * thick / (0.85 * wide * tall);
-  float soft = max(0.6, 0.35 * blur);
+  float soft = max(0.6, 0.45 * blur);
   vSize = vec4(0.5 * wide, 0.5 * tall, soft, min(hides, 0.95));
   vLight = light;
   vBeads = vec2(many, fract(from.x * 7.3 + from.z * 3.1 + to.y));
@@ -75,7 +75,7 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
  * How much more of its light a falling drop shows than a clear ball would. A large one wobbles, and
  * gathers the sky in bright spots. Invented, so that a still picture shows what a film shows by motion.
  */
-const GLINT = 3.2;
+const GLINT = 3;
 
 /** Drops in a box before the eye. Each keeps its place in the air, and comes back above when it leaves. */
 export const DROP_VERTEX = /* glsl */ `
@@ -104,7 +104,10 @@ void main() {
   vec3 q = p + speed * uFall.z;
   gl_Position = GONE;
   if (rainAt(p) < 0.5 || rainAt(q) < 0.5) return;
-  gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)}, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
+  // Those within an arm's length pass out of focus, and would be lost without more light. Invented.
+  float near = 1.0 + 0.9 * smoothstep(2.2, 0.6, dot(p - uEye, uForward));
+  gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)} * near, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
+  vBeads.x = 1.0; // the light is stronger, but it is one drop
 }
 `;
 
@@ -298,8 +301,9 @@ flat in vec2 vBeads;
 layout(location = 0) out vec4 outColor;
 void main() {
   if (vAway > axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r)) discard;
-  vec2 rim = smoothstep(vSize.xy + vSize.z, vSize.xy - vSize.z, abs(vAt));
-  float hides = vSize.w * rim.x * rim.y;
+  // A ball that moves covers a strip with round ends.
+  float off = length(vec2(vAt.x, max(abs(vAt.y) - (vSize.y - vSize.x), 0.0)));
+  float hides = vSize.w * smoothstep(vSize.x + vSize.z, vSize.x - vSize.z, off);
   if (vBeads.x > 2.0) {
     // No two drops of a string are alike, and gaps open between them.
     float at = (vAt.y / vSize.y * 0.5 + 0.5) * vBeads.x + vBeads.y * 64.0;
