@@ -65,7 +65,8 @@ const EXPOSURE = 1 / 50;
  */
 const BOXES = [
   { from: 0.35, to: 3, least: 0.2 },
-  { from: 3, to: 9, least: 0.3 },
+  { from: 3, to: 5.5, least: 0.3 },
+  { from: 5.5, to: 9, least: 0.42 },
 ] as const;
 /** Splashes reach so far, in meters. Seconds for which one lasts. */
 const FIELD = 13;
