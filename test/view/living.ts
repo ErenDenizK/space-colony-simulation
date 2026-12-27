@@ -72,8 +72,6 @@ export class Told {
     if (stretches) this.stretches = stretches;
     return stretches !== null;
   }
-  setTones(): void {}
-
   setWear(wear: readonly number[]): void {
     this.wear = wear;
   }

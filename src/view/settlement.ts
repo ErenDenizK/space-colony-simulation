@@ -62,9 +62,6 @@ export interface Placement {
   from?: number;
   /** Row of the house that it is a part of. It rises and vanishes with it. */
   on?: number;
-  /** Which place beside that house it takes, and the day on which something first stood there. */
-  spot?: 'stay' | 'work';
-  since?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
@@ -169,6 +166,8 @@ export type GroundProbe = (
   wet?: boolean;
   /** Height above the sea in meters. Infinity without one. */
   aboveSea?: number;
+  /** Whether a tide lays the floor of the sea bare, so that one sees what stands on it. */
+  bared?: boolean;
   /** Whether the highest waves of a storm, or the ice of a frozen sea, would reach a floor there. */
   flooded?: boolean;
   /** How much loose rock lies there. */

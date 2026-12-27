@@ -278,7 +278,6 @@ export class Town {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
-  private tones: readonly number[] = [];
   /** What the past has left on each building, packed. */
   private marks: number[] = [];
   private aprons: number[] = [];
@@ -310,6 +309,8 @@ export class Town {
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
   readonly floor: Floor;
+  /** Another number whenever something has grown or gone. The rain looks at the roofs again then. */
+  shape = 0;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
@@ -564,6 +565,7 @@ export class Town {
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
     this.aprons = placements.map((_, row) => apron(row));
+    this.shape = this.grown.reduce((sum, stands, row) => sum + stands * (row + 1), 0);
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -608,13 +610,6 @@ export class Town {
     this.copiesStale = true;
   }
 
-  /** How much light the walls of each thing throw back, against the design. By row, like the wear. */
-  setTones(tones: readonly number[]): void {
-    if (tones.every((value, row) => value === this.tones[row])) return;
-    this.tones = tones;
-    this.copiesStale = true;
-  }
-
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
@@ -642,7 +637,7 @@ export class Town {
           this.worn[row]!,
           random.uniform(),
           p.dyes ??
-            random.between(0.9, 1.06) * (this.tones[row] ?? 1) +
+            random.between(0.9, 1.06) +
               TONE_ROOM * withBuilt(this.marks[row]!, built, this.aprons[row]!),
         ],
         scale: p.scale,
@@ -676,6 +671,18 @@ export class Town {
     return others
       .map((other) => other.depths.visible && other.chooseCasters(beam, least, texel))
       .reduce((any, one) => any || one, isAny);
+  }
+
+  /**
+   * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
+   * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
+   */
+  drawShelter(camera: Camera): void {
+    this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
+    this.traffic.depths.visible = false;
+    this.tools.renderer.render(this.tools.shadows, camera);
+    // What the star's maps have chosen is no longer what is shown.
+    this.shadowsStale = true;
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
@@ -718,7 +725,7 @@ export class Town {
     this.strewn.set(
       this.stones.map((p) => ({
         model: objectModel(p.kind, p.variant),
-        matrix: placed(p, turn, p.flat),
+        matrix: placed(p, turn),
         state: [this.placements.length, 0, p.chance, 1],
         scale: p.scale,
         motion: undefined,

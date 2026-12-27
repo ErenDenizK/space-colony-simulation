@@ -33,7 +33,6 @@ import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
-import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
@@ -90,7 +89,6 @@ import { groundAt } from './world.ts';
 const RISE_DAYS = 40;
 /** What a household adds to its house is the work of two weeks. */
 const ADDING_DAYS = 14;
-const isAdded = ({ kind }: Placement): boolean => kind === 'grown' || kind === 'beside';
 /** Hours in which lamps burn at a building site, and those of full daylight, as shares of the day. */
 const SITE_HOURS = [0.2, 0.93] as const;
 const DAYLIGHT = [0.3, 0.7] as const;
@@ -367,24 +365,17 @@ export class ShownColony {
   /** How much of a thing should stand on this day. */
   private wantedOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
-    const least = isAdded(placement) ? ADDING_DAYS : RISE_DAYS;
+    const least = placement.kind === 'grown' ? ADDING_DAYS : RISE_DAYS;
     const seconds = secondsFor(placement.kind, heightOf(placement));
     const rising = this.pace.days(seconds, least);
     const by = isCovered(placement.kind) ? coveredBy : risenBy;
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
-      const { from = 0, until = Infinity, on, plot, kind, replaces, isReplaced } = placement;
-      // A wall against the wind stays until the store that people build over it is done.
-      const stays = kind === 'beside' && until > 0 && !isReplaced ? rising : 0;
-      if (this.day >= until + stays) return 0;
+      const { from = 0, until = Infinity, on, plot } = placement;
+      if (this.day >= until) return 0;
       if (plot !== undefined) return this.wantedOnSite(placement, plot);
       if (placement.kind === 'panels') return this.isOut(placement) ? 1 : 0;
-      let risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
-      if (kind === 'beside') {
-        // Nobody puts anything there before the day, and all that follows on one spot rises as one.
-        const { since = from } = placement;
-        risen = this.day < from ? 0 : since <= 0 ? 1 : risenBy(since + rising, this.day, rising);
-      } else if (replaces) risen = Number(this.day >= from);
+      const risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
       // What people added to a house stands and falls with it.
       return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
     }
@@ -560,25 +551,6 @@ export class ShownColony {
     return ending !== undefined;
   }
 
-  /**
-   * How much of a thing beside a house should stand while somebody watches. When the years go by
-   * faster, everything takes more days to rise. That neither brings back what has gone, nor lets
-   * what stands in the place of another thing be lower than that was.
-   */
-  private heldBeside(row: number, wanted: number): number {
-    const { placements } = this.plan;
-    const { on, spot, until = Infinity, from = 0 } = placements[row]!;
-    if (this.day >= until) return Math.min(wanted, this.growthOf(row));
-    let held = wanted;
-    if (this.day >= from)
-      for (let before = row; placements[before]?.replaces; before -= 1) {
-        const last = placements[before - 1];
-        if (!last || last.on !== on || last.spot !== spot) break;
-        held = Math.max(held, this.growthOf(before - 1));
-      }
-    return held;
-  }
-
   /** Lets everything that stands come nearer to the day by some seconds, or be there at once. */
   private unfold(seconds: number | null): void {
     const { placements } = this.plan;
@@ -587,10 +559,6 @@ export class ShownColony {
     const away = shipAwayOn(touchdowns, this.day, flight);
     this.away.follow(ONLY, [away], seconds, () => BUILDING_SECONDS);
     const wanted = placements.map((p) => this.wantedOf(p));
-    if (seconds !== null)
-      placements.forEach((p, row) => {
-        if (p.kind === 'beside') wanted[row] = this.heldBeside(row, wanted[row]!);
-      });
     const { sites } = this.reading.layout;
     if (seconds === null) sites.jump();
     this.risen.follow(
@@ -946,11 +914,6 @@ export class ShownColony {
           : wear[row]!;
       }),
     );
-    this.town.setTones(
-      placements.map(({ kind, structure, variant }) =>
-        kind === 'house' && isEarthen(variant) ? this.reading.ages.toneAt(structure, this.day) : 1,
-      ),
-    );
     this.town.setLights(allLights, this.target);
     this.sendOut(closeUp, watch);
     this.move(watch.walked, true, !watch.playing);
@@ -1189,20 +1152,14 @@ export class ShownColony {
 
   /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
   strew({ x, y, z }: Vector3): void {
-    const near = this.reading.layout.nearStones?.around(
-      ...([x, z, y - this.ground(x, z), this.day] as const),
-      (row) => this.growthOf(row),
-    );
+    const near = this.reading.layout.nearStones?.around(x, z, y - this.ground(x, z));
     if (!near) return;
     const { footing } = this.place.world.surface;
     this.town.setStones(
       near,
       near.stones
         .filter(({ scale }) => scale > GATHERS)
-        .map((stone) => {
-          const lies = stoneInWind(stone, objectModel(stone.kind, stone.variant), footing);
-          return { ...lies, height: lies.height * (stone.flat ?? 1) };
-        }),
+        .map((stone) => stoneInWind(stone, objectModel(stone.kind, stone.variant), footing)),
     );
   }
 
