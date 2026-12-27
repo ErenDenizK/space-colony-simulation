@@ -137,7 +137,9 @@ export function planOnSurvey(
       const [atX, atZ] = beside([x, z], heading, right, ahead);
       return heightAt(atX, atZ) - middle;
     });
-    put({ kind: 'stakes', plot, variant: stakesAround({ width, depth, rises }), x, z, heading });
+    const variant = stakesAround({ width, depth, rises });
+    // Whoever builds there comes the way that those who live there later will use.
+    lead(put({ kind: 'stakes', plot, variant, x, z, heading }), lot.way);
     const units = unitsOf({ id: null, kind }, versions.get(plot)!, lot, heightAt);
     // It goes up behind cloth. Whatever does not shows only its stakes until it is there.
     if (isCovered(kind)) for (const unit of units) put({ ...unit, plot });

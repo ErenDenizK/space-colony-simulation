@@ -75,6 +75,9 @@ const LOADS: Partial<Record<ObjectKind, number>> = {
   'staffed-electronics-works': 1.5,
   'water-plant': 1,
   'oxygen-plant': 1,
+  // From the foundry to the yard, and from the hold to wherever it is needed.
+  panels: 3,
+  'home-ship-load': 1,
   // What rovers brought there once, and what is mended now and then.
   house: 0.03,
 };

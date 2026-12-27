@@ -14,7 +14,7 @@ import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, timesOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
-import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
+import { ABOARD, GROWN, RARE, type Errand, type Outings } from './errands.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
@@ -140,6 +140,7 @@ export class Traffic {
     for (const { placement, points, width } of plan.paths) {
       const { structure, kind } = plan.placements[placement]!;
       if (structure !== null) rows.set(structure, placement);
+      else if (kind === 'home-ship') rows.set(ABOARD, placement);
       if (width > 2 && kind !== 'landing-pad') tracks.set(structure ?? kind, points);
     }
     this.places = places;
@@ -286,8 +287,10 @@ export class Traffic {
       const home = this.places.of({ structure: house }, people[0]!);
       const goal = this.places.of(to, people[0]!, kind === 'repair');
       if (!home || !goal || (goal.rafts && !goal.rafts.some(stands))) continue;
+      const fetches = errand.from ? this.places.of(errand.from, people[0]!) : null;
+      if (errand.from && !fetches) continue;
       const away = Math.min(...[home, goal].map(({ path }) => farFrom(near, path)));
-      wanted.push({ errand, home, goal, ages: people.map(ageOf), away });
+      wanted.push({ errand, home, goal, fetches, ages: people.map(ageOf), away });
     }
     const rank = ({ errand, away }: Wanted): number => (RARE.has(errand.kind) ? -1 : away);
     wanted.sort((a, b) => rank(a) - rank(b));
@@ -319,7 +322,7 @@ export class Traffic {
 
   /** Lets a new group come out of a door, or puts it somewhere along its way. */
   private start(one: Wanted, seconds: number, anywhere: boolean, within: number): void {
-    const { errand, home, goal, ages } = one;
+    const { errand, home, goal, fetches, ages } = one;
     const walk: Walk = {
       errand,
       figures: errand.people.map((person, i) => ({
@@ -328,14 +331,18 @@ export class Traffic {
         scale: scaleAt(ages[i]!),
         ...{ shift: NO_SHIFT, walked: 0, aside: 0, drift: 0, facing: null },
       })),
-      ...{ home, goal, from: home, to: goal },
+      ...{ home, goal, fetches, from: home, to: goal },
       line: { points: new Float32Array(6), along: new Float32Array(2) },
       trip: {} as Trip,
       ...{ began: 0, spots: null, pace: 1, stood: 0, waits: null, file: 0, turn: null },
       ...{ isOutdated: false, isOver: false },
     };
     const luck = new RandomStream('round', errand.people[0]!, goal.key);
-    const [from, to] = errand.kind === 'from the ship' ? [goal, home] : [home, goal];
+    const [from, to] =
+      errand.kind === 'from the ship'
+        ? [goal, home]
+        : // Whoever carries something has done so for a while when somebody looks.
+          [anywhere && fetches ? fetches : home, goal];
     this.setOut(walk, from, to, seconds);
     let isPlaced = false;
     // Somewhere on the way there, on the way back, or at one of its ends, where nobody else is.
@@ -359,8 +366,11 @@ export class Traffic {
   private take(
     walk: Walk,
     errand: Errand,
-    home: Place,
-    goal: Place,
+    {
+      home,
+      goal,
+      fetches = null,
+    }: Pick<Wanted, 'home' | 'goal'> & Partial<Pick<Wanted, 'fetches'>>,
     ages: readonly number[],
   ): void {
     const small = walk.figures.filter(({ scale }) => isChild(scale));
@@ -390,6 +400,7 @@ export class Traffic {
     walk.errand = errand;
     walk.home = home;
     walk.goal = goal;
+    walk.fetches = fetches;
     walk.isOver = false;
     walk.turn = null;
   }
@@ -401,7 +412,7 @@ export class Traffic {
       const same = walk.errand && !walk.isOver && byKey.get(keyOf(walk.errand));
       if (!same || !waiting.has(same) || !sameShape(walk, same.ages)) continue;
       if (same.home.key !== walk.home.key) continue;
-      this.take(walk, same.errand, same.home, same.goal, same.ages);
+      this.take(walk, same.errand, same, same.ages);
       waiting.delete(same);
       free.delete(walk);
     }
@@ -439,7 +450,7 @@ export class Traffic {
       free.delete(walk);
       waiting.delete(one);
       this.smoothly(walk, seconds, () => {
-        this.take(walk, errand, home, goal, ages);
+        this.take(walk, errand, one, ages);
         const from = stage === 'from' ? walk.from : walk.to;
         if (most < 3) this.redirect(walk, from, from.key === goal.key ? home : goal, seconds);
       });
@@ -538,7 +549,7 @@ export class Traffic {
       const home = this.places.of({ structure: house }, people[0]!)!;
       this.smoothly(walk, seconds, () => {
         const errand: Errand = { kind: 'home', people, home: house, to: { structure: house } };
-        this.take(walk, errand, home, home, people.map(ageOf));
+        this.take(walk, errand, { home, goal: home }, people.map(ageOf));
         if (from) this.redirect(walk, from, home, seconds);
         walk.isOver = true;
       });
@@ -596,9 +607,10 @@ export class Traffic {
       const isHome = walk.to.key === walk.home.key;
       if (walk.isOver && (isHome || walk.to.passage)) return false;
       this.smoothly(walk, at, () => {
-        const { to } = walk;
+        const { to, goal, home, fetches, isOver } = walk;
         const stood = to.passage ? null : spotsOf(walk, at);
-        this.setOut(walk, to, isHome ? walk.goal : walk.home, at);
+        const back = isOver ? home : (fetches ?? home);
+        this.setOut(walk, to, isHome || to.key === fetches?.key ? goal : back, at);
         if (stood) regroup(walk, stood);
       });
     }
@@ -741,16 +753,17 @@ interface Wanted {
   errand: Errand;
   home: Place;
   goal: Place;
+  fetches: Place | null;
   ages: readonly number[];
   /** Meters from where the eye is going to the nearer of both. */
   away: number;
 }
 
-const keyOf = ({ kind, people, to }: Errand): string =>
-  `${people.join('+')} ${kind} ${JSON.stringify(to)}`;
+const keyOf = ({ kind, people, to, from }: Errand): string =>
+  `${people.join('+')} ${kind} ${JSON.stringify(to)}${from ? JSON.stringify(from) : ''}`;
 
 const structureOf = ({ key }: Pick<Place, 'key'>): number | null => {
-  const found = /^structure (\d+)$/.exec(key);
+  const found = /^structure (-?\d+)$/.exec(key);
   return found ? Number(found[1]) : null;
 };
 
