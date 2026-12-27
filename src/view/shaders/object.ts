@@ -594,6 +594,7 @@ void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout 
 
 ${DECK}
 
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
 /**
  * A wall printed or rammed from the soil of its place. Each day's work came from another load, so it
  * lies in courses of slightly different tone. Whoever built the next home dug somewhere else, and what
@@ -617,6 +618,7 @@ vec3 coursed(vec3 color, float pixel) {
   color = mix(color, vec3(gray) * vec3(1.12, 1.0, 0.86), 0.65 * luckOf(3.0, home));
   return color * mix(0.6, 1.4, luckOf(5.0, home));
 }
+#endif
 
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
@@ -741,7 +743,9 @@ vec3 shaded() {
     float tone = toneOf(vState.w);
     if (finish == 0) color *= cloud || tone > 1.5 ? 1.0 : tone;
     bool earthen = finish == 0 && abs(vTrait.x - EARTHEN) < 0.0005 && vState.z >= 0.0;
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
     if (earthen) color = coursed(color, away / uPixelsPerRadian);
+#endif
 
     if (wreck > 0.0 && finish == 0 && !isTakenApart(vState.w)) {
       // The cloth gives way where it was sewn: along a strap or a frame, where a fold takes the light.
