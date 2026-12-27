@@ -262,7 +262,7 @@ export class NearStones {
               scale *= 1 - smoothstep(begins, stone.until, day);
             }
           }
-          if (scale > 0.05) stones.push({ ...stone, scale });
+          if (scale > 99) stones.push({ ...stone, scale });
         }
     });
     this.holds = [since, until];
