@@ -196,7 +196,13 @@ export async function ask(
  */
 export async function drawAway(into: string, shots: unknown): Promise<number | null> {
   const { CLAUDECODE, TURNS_TICKET, DRAW, PICTURES } = process.env;
-  if (!CLAUDECODE || TURNS_TICKET || DRAW === 'here' || process.platform === 'darwin') return null;
+  if (!CLAUDECODE || TURNS_TICKET || process.platform === 'darwin') return null;
+  if (DRAW === 'here') {
+    // Whoever asks for the slow way may do so out of habit, long after its reason has gone.
+    if (await isThere(process.cwd()))
+      console.log('The Mac could draw this in about half a minute. Without DRAW=here, it does.');
+    return null;
+  }
   const pictures = PICTURES === 'png' ? 'png' : 'jpg';
   return ask(process.cwd(), { kind: 'draw', shots, pictures }, into);
 }
