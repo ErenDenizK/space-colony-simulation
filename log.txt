@@ -1,35 +1,9 @@
-
- RUN  v5.1.2 .
-
- ❯ test/view/homes.test.ts (10 tests | 1 failed) 1775ms
-   ❯ a home (4)
-     × looks like its neighbors in height only now and then 4ms
-(node:22509) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
-(Use `node --trace-warnings ...` to show where the warning was created)
-
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  test/view/homes.test.ts > a home > looks like its neighbors in height only now and then
-AssertionError: expected [ …(12) ] to have a length of 8 but got 12
-
-- Expected
-+ Received
-
-- 8
-+ 12
-
- ❯ test/view/homes.test.ts:104:23
-    102|     });
-    103|     const asPlanned = names.filter((name) => name.includes('frozen-lig…
-    104|     expect(asPlanned).toHaveLength(8);
-       |                       ^
-    105|     expect(new Set(names).size).toBeGreaterThan(3);
-    106|   });
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
-
-
- Test Files  1 failed | 181 passed (182)
-      Tests  1 failed | 3116 passed | 140 skipped (3257)
-   Start at  02:47:12
-   Duration  296.24s (tests 72%, import 23%, transform 5%)
+{"name":"Mars","worldMs":4631,"runMs":943,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+town {"ms":487,"eye":[6422,25866,20481],"star":0.14,"error":0,"triangles":7500152,"calls":961,"textures":16}
+a-hill-morning {"ms":520,"eye":[380,15,5],"star":0.1,"error":0,"triangles":6401361,"calls":894,"textures":16}
+b-hill-noon {"ms":423,"eye":[380,15,5],"star":0.77,"error":0,"triangles":5394605,"calls":751,"textures":16}
+c-hill-evening {"ms":496,"eye":[380,15,5],"star":0.1,"error":0,"triangles":6546457,"calls":929,"textures":16}
+{"name":"TRAPPIST-1e","worldMs":4285,"runMs":172,"outcome":{"kind":"alive","day":21900,"event":636},"structures":31}
+other-air {"ms":310,"eye":[13,11,226],"star":0.16,"error":0,"triangles":2722445,"calls":677,"textures":15}
+{"name":"Molinoma","worldMs":3916,"runMs":495,"outcome":{"kind":"alive","day":21900,"event":2762},"structures":264}
+no-air {"ms":128,"eye":[366,41,-138],"star":0.16,"error":0,"triangles":3453622,"calls":678,"textures":15}
