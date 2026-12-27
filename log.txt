@@ -1,21 +1,9 @@
-{"name":"TRAPPIST-1e","worldMs":5439,"runMs":105,"outcome":{"kind":"alive","day":10950,"event":289},"structures":28}
-01-trappist-eye {"ms":265,"eye":[27747,33929,5027],"star":0.16,"error":0,"triangles":3905046,"calls":629,"textures":15}
-{"name":"Maren","worldMs":5931,"runMs":133,"outcome":{"kind":"alive","day":10950,"event":404},"structures":44}
-02-maren-hill {"ms":234,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":3648257,"calls":658,"textures":15}
-{"name":"Titan","worldMs":3779,"runMs":254,"outcome":{"kind":"alive","day":10950,"event":1074},"structures":137}
-03-titan-eye {"ms":300,"eye":[-55656,9487,-34511],"star":0.25,"error":0,"triangles":5203673,"calls":627,"textures":15}
-{"name":"Venus, 54 km up","worldMs":1382,"runMs":221,"outcome":{"kind":"died-out","day":10600,"event":1290},"structures":107}
-04-venus-hill {"ms":48,"eye":[161,7,-43],"star":0.8,"error":0,"triangles":3020822,"calls":335,"textures":15}
-{"name":"Molinoma","worldMs":5035,"runMs":197,"outcome":{"kind":"alive","day":10950,"event":757},"structures":99}
-05-airless-eye {"ms":367,"eye":[15972,30635,-19693],"star":0.42,"error":0,"triangles":5185206,"calls":603,"textures":15}
-{"name":"Sulira","worldMs":3650,"runMs":316,"outcome":{"kind":"alive","day":10950,"event":1512},"structures":271}
-06-r12-hill {"ms":302,"eye":[125,20,270],"star":0.28,"error":0,"triangles":5323188,"calls":730,"textures":15}
-{"name":"Orlis","worldMs":4339,"runMs":159,"outcome":{"kind":"alive","day":10950,"event":541},"structures":100}
-07-r69-eye {"ms":370,"eye":[-2170,32987,-27250],"star":0.47,"error":0,"triangles":5159300,"calls":701,"textures":15}
-{"name":"Maren","worldMs":5871,"runMs":3,"outcome":null,"structures":4}
-08-founding-day10 {"ms":212,"eye":[-160,16,-56],"hand":"town, 93.9 m","star":0.68,"error":0,"triangles":3808554,"calls":701,"textures":15}
-{"name":"Mars","worldMs":4650,"runMs":282,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
-09-mars-night {"ms":285,"eye":[214,17,-13],"star":-0.94,"error":0,"triangles":5047189,"calls":731,"textures":15}
-10-mars-700m {"ms":110,"eye":[0,1145,1390],"hand":"town, 700.0 m","star":0.56,"error":0,"triangles":5923170,"calls":733,"textures":15}
-11-mars-9km {"ms":276,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":3164546,"calls":323,"textures":15}
-12-mars-orbit {"ms":116,"eye":[-15051,25866,15338],"star":0.56,"error":0,"triangles":2625523,"calls":378,"textures":15}
+{"name":"Mars","worldMs":4533,"runMs":935,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+town {"ms":307,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":6430394,"calls":882,"textures":16}
+a-hill-morning {"ms":274,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5726796,"calls":859,"textures":16}
+b-hill-noon {"ms":251,"eye":[379,15,6],"star":0.77,"error":0,"triangles":4651045,"calls":662,"textures":16}
+c-hill-evening {"ms":275,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5834912,"calls":875,"textures":16}
+{"name":"TRAPPIST-1e","worldMs":4195,"runMs":166,"outcome":{"kind":"alive","day":21900,"event":636},"structures":31}
+other-air {"ms":168,"eye":[13,11,226],"star":0.16,"error":0,"triangles":2722445,"calls":677,"textures":15}
+{"name":"Molinoma","worldMs":4129,"runMs":520,"outcome":{"kind":"alive","day":21900,"event":2762},"structures":264}
+no-air {"ms":183,"eye":[366,41,-138],"star":0.16,"error":0,"triangles":3453622,"calls":678,"textures":15}
