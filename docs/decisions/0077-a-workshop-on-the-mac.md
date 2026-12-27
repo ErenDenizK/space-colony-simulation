@@ -25,7 +25,7 @@ What spoke for the other way, a second session that only starts what it is sent,
 - The code of a job runs on the Mac. So whoever may push to this repository may run code there. The lead cannot see that list, so Eren checks it before the start. Close the workshop before anybody else gets that right.
 - The two branches grow with each job. The cloud cannot delete branches. Delete both on GitHub now and then, while the workshop is closed. The next job makes them anew.
 - Pictures from the Mac and from the cloud differ a little. Both sides of a pair come from the same machine.
-- Times of frames are never measured while the workshop works.
+- Times of frames are never measured while the workshop works. So it closes for that, and for up to a quarter of an hour after it has closed, jobs wait in line for it instead of being drawn in the cloud, which takes as long and slows down everybody there.
 - It ends with the Mac or with `node tools/workshop.ts stop`, and does not start by itself. It takes no job below half a charge without a plug.
 
 ## What it brought
