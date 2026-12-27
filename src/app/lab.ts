@@ -5,6 +5,7 @@ import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
+import type { Surface } from '../view/surface.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
@@ -173,7 +174,7 @@ let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
 let moment = { day: 0, clock: 0 };
-let wind = { wind: 0, windMetersPerSecond: 0 };
+let wind: Surface;
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
