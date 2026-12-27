@@ -45,7 +45,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -645,22 +645,6 @@ export class Town {
   }
 
   /**
-   * Changes a few rows of `setSettlement`: how much of each stands, and which version it is. Nothing
-   * is laid out anew for that, so people may do it in any picture.
-   */
-  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
-    if (rows.size === 0) return;
-    this.placements = this.placements.map((p, row) => {
-      const now = rows.get(row);
-      if (!now) return p;
-      this.grown[row] = now.grown;
-      return now.variant === p.variant ? p : { ...p, variant: now.variant };
-    });
-    this.copiesStale = true;
-    this.shadowsStale = true;
-  }
-
-  /**
    * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
    * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
    */
@@ -686,6 +670,14 @@ export class Town {
       .reduce((any, one) => any || one, isAny);
   }
 
+  /** Draws what stands in the way of the rain, as seen along its way, into the target that is set. */
+  drawShelter(camera: Camera): void {
+    this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
+    this.tools.renderer.render(this.tools.shadows, camera);
+    // What the star's maps have chosen is no longer what is shown.
+    this.shadowsStale = true;
+  }
+
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const turn = new Quaternion();
@@ -696,7 +688,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
+        p.dug ? 2 : 1,
       ],
       scale: p.scale,
       motion: p.motion,
