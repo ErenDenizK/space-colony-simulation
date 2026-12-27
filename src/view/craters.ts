@@ -547,7 +547,7 @@ export class Craters {
 }
 
 /** Between these distances from the middle of a town, small craters begin to appear, in meters. */
-export const TOWN_FILLS = [90, 330] as const;
+export const TOWN_FILLS = [120, 420] as const;
 /** So far from the middle of a town, people level even the smallest holes, in meters. */
 export const WALKED = [340, 460] as const;
 
