@@ -83,6 +83,7 @@ class NotingTown {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: readonly number[] = [];
+  private aprons: number[] = [];
   private marks: number[] = [];
   private lights: Float32Array = new Float32Array(0);
   private moving: readonly Placement[] = [];
@@ -96,11 +97,13 @@ class NotingTown {
     growth: (row: number) => number,
     wear: (row: number) => number,
     marks: (row: number) => number,
+    apron: (row: number) => number,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
+    this.aprons = placements.map((_, row) => apron(row));
     if (paths !== this.paths) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
     this.paths = paths;
   }
@@ -233,7 +236,7 @@ class NotingTown {
         height: Math.hypot(pad.slope[0] * pad.halfWidth, pad.slope[1] * pad.halfDepth) + pad.sunk,
       });
     this.ways.forEach((way, row) => {
-      const share = troddenBy(way, (end) => this.grown[end]!);
+      const share = troddenBy(way, (end) => this.grown[end]! * Math.min(1, 2 * this.aprons[end]!));
       if (share === 0) return;
       const [x, z] = way.points[Math.floor(way.points.length / 2)]!;
       things.set(`way#${row}`, { ...flat, name: 'way', x, y: 0, z, height: WAY * share });

@@ -12,7 +12,9 @@ import type { ObjectKind } from './objects/catalog.ts';
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
 /** Seconds in which a scaffold goes up around a site, is covered with cloth, and goes again. */
-export const COVERED_SECONDS = 8.5;
+export const COVERED_SECONDS = 10.4;
+/** Poles around what is higher than this are longer, so all of it takes longer. In meters. */
+const COVERED_METERS = 6;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
 const SMALL_SECONDS = 1.2;
 /** Seconds in which a lamp comes on or goes off. */
@@ -62,12 +64,14 @@ export function standing(
 
 /** So few seconds that the next picture shows all of it. */
 export const AT_ONCE = 1e-6;
-/** Seconds of the visitor that a thing takes to rise. */
-export const secondsFor = (kind: ObjectKind): number =>
-  isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
+/** Seconds of the visitor that a thing of some height takes to rise. */
+export function secondsFor(kind: ObjectKind, heightMeters = 0): number {
+  if (isCovered(kind)) return COVERED_SECONDS * Math.max(1, heightMeters / COVERED_METERS);
+  return SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
+}
 /** The seconds to give to `Following`, so that a thing never rises faster than it should. */
-export const paceOf = (kind: ObjectKind): number =>
-  secondsFor(kind) * (isCovered(kind) ? STEEPEST / COVERED_STEEPEST : 1);
+export const paceOf = (kind: ObjectKind, heightMeters: number): number =>
+  secondsFor(kind, heightMeters) * (isCovered(kind) ? STEEPEST / COVERED_STEEPEST : 1);
 /** After a longer pause, nobody remembers what the picture looked like. */
 const FORGOTTEN_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */

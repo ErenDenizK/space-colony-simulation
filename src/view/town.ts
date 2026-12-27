@@ -524,7 +524,9 @@ export class Town {
     const isNew = paths !== this.paths;
     if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
     this.paths = paths;
-    const growth = (row: number): number => this.grown[row]!;
+    // Feet wear a new way while people heap soil against the walls, and not all at once.
+    const growth = (row: number): number =>
+      this.grown[row]! * Math.min(1, 2 * (this.aprons[row] ?? 1));
     const used = this.ways.map((way) => troddenBy(way, growth));
     if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
     this.trodden = used;

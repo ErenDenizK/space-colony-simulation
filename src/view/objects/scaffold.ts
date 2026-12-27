@@ -24,6 +24,8 @@ const DECK_OUT = 1.05;
 const DECK = 2.1;
 
 const POLE: Rgb = [0.3, 0.225, 0.135];
+/** How far a brace rises on each meter along the wall. */
+const STEEPEST_BRACE = 1.6;
 const LASHING: Rgb = [0.1, 0.095, 0.085];
 const BOARD: Rgb = [0.29, 0.225, 0.145];
 
@@ -220,7 +222,8 @@ class Builder {
         if (wall.isGate(field) || !(isEnd || random.chance(0.18))) continue;
         const [foot, head] = field === 0 ? [to, from] : [from, to];
         raising.shape.use(this.wood);
-        const end = wall.low(field) - 0.2;
+        // A steeper one would hold nothing.
+        const end = Math.min(wall.low(field) - 0.2, 0.1 + STEEPEST_BRACE * (to - from));
         raising.bar(
           this.reaches(wall, field === 0 ? field : field + 1, end),
           wall.at(foot, 0.1, BAR_OUT + 0.03),

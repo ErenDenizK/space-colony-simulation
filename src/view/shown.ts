@@ -479,7 +479,8 @@ export class ShownColony {
   private wantedOf(placement: Placement): number {
     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
     const least = placement.kind === 'grown' ? ADDING_DAYS : RISE_DAYS;
-    const rising = this.pace.days(secondsFor(placement.kind), least);
+    const seconds = secondsFor(placement.kind, heightOf(placement));
+    const rising = this.pace.days(seconds, least);
     const by = isCovered(placement.kind) ? coveredBy : risenBy;
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
@@ -576,7 +577,7 @@ export class ShownColony {
         const { kind, replaces, isReplaced, until = Infinity } = placements[row]!;
         // One thing in the place of another: nobody may see the gap between them.
         const isSwap = this.day >= until ? isReplaced : replaces;
-        return isSwap ? AT_ONCE : paceOf(kind);
+        return isSwap ? AT_ONCE : paceOf(kind, heightOf(placements[row]!));
       },
       (row) => !this.isGoing(placements[row]!),
     );
@@ -1609,6 +1610,9 @@ export class ShownColony {
     return last?.person ?? null;
   }
 }
+
+const heightOf = ({ kind, variant, scale }: Placement): number =>
+  objectModel(kind, variant).height * scale;
 
 /** Width, height, and depth of an object, in meters. `high` is what is left of its height. */
 function box({ kind, variant, scale }: Placement, high?: number): Answering['size'] {
