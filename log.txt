@@ -1,21 +1,73 @@
-{"name":"TRAPPIST-1e","worldMs":5267,"runMs":100,"outcome":{"kind":"alive","day":10950,"event":289},"structures":28}
-01-trappist-eye {"ms":129,"eye":[27747,33929,5027],"star":0.16,"error":0,"triangles":4202412,"calls":611,"textures":15}
-{"name":"Maren","worldMs":5859,"runMs":120,"outcome":{"kind":"alive","day":10950,"event":404},"structures":44}
-02-maren-hill {"ms":175,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":3724822,"calls":642,"textures":15}
-{"name":"Titan","worldMs":3696,"runMs":236,"outcome":{"kind":"alive","day":10950,"event":1074},"structures":137}
-03-titan-eye {"ms":173,"eye":[-55656,9487,-34511],"star":0.25,"error":0,"triangles":5263147,"calls":573,"textures":15}
-{"name":"Venus, 54 km up","worldMs":1343,"runMs":199,"outcome":{"kind":"died-out","day":10600,"event":1290},"structures":107}
-04-venus-hill {"ms":36,"eye":[161,7,-43],"star":0.8,"error":0,"triangles":3020822,"calls":335,"textures":15}
-{"name":"Molinoma","worldMs":4981,"runMs":180,"outcome":{"kind":"alive","day":10950,"event":757},"structures":99}
-05-airless-eye {"ms":169,"eye":[15972,30635,-19693],"star":0.42,"error":0,"triangles":5250930,"calls":557,"textures":15}
-{"name":"Sulira","worldMs":3545,"runMs":297,"outcome":{"kind":"alive","day":10950,"event":1512},"structures":271}
-06-r12-hill {"ms":115,"eye":[125,20,270],"star":0.28,"error":0,"triangles":5325428,"calls":754,"textures":15}
-{"name":"Orlis","worldMs":4273,"runMs":155,"outcome":{"kind":"alive","day":10950,"event":541},"structures":100}
-07-r69-eye {"ms":178,"eye":[-2170,32987,-27250],"star":0.47,"error":0,"triangles":5868476,"calls":593,"textures":15}
-{"name":"Maren","worldMs":5753,"runMs":4,"outcome":null,"structures":4}
-08-founding-day10 {"ms":127,"eye":[-160,16,-56],"hand":"town, 93.9 m","star":0.68,"error":0,"triangles":3902830,"calls":636,"textures":15}
-{"name":"Mars","worldMs":4508,"runMs":256,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
-09-mars-night {"ms":164,"eye":[214,17,-13],"star":-0.94,"error":0,"triangles":5075075,"calls":693,"textures":15}
-10-mars-700m {"ms":84,"eye":[0,1145,1390],"hand":"town, 700.0 m","star":0.56,"error":0,"triangles":5920462,"calls":714,"textures":15}
-11-mars-9km {"ms":2766,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":3164546,"calls":323,"textures":15}
-12-mars-orbit {"ms":610,"eye":[-15051,25866,15338],"star":0.56,"error":0,"triangles":2639493,"calls":359,"textures":15}
+{"name":"Maren","worldMs":4294,"runMs":172,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+m000 {"ms":108,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3734424,"calls":418,"textures":15}
+m001 {"ms":54,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m002 {"ms":53,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m003 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m004 {"ms":53,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m005 {"ms":53,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m006 {"ms":53,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m007 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m008 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m009 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m010 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m011 {"ms":54,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m012 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m013 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m014 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m015 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m016 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m017 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m018 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m019 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m020 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m021 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m022 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m023 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m024 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m025 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m026 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m027 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":362,"textures":15}
+m028 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m029 {"ms":51,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m030 {"ms":54,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m031 {"ms":52,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m032 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m033 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m034 {"ms":57,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m035 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m036 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m037 {"ms":57,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m038 {"ms":55,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m039 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m040 {"ms":55,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m041 {"ms":61,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m042 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m043 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m044 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m045 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m046 {"ms":55,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m047 {"ms":55,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m048 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m049 {"ms":57,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m050 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m051 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m052 {"ms":67,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m053 {"ms":83,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m054 {"ms":94,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m055 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m056 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m057 {"ms":55,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m058 {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m059 {"ms":57,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m060 {"ms":55,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m061 {"ms":63,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m062 {"ms":59,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m063 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m064 {"ms":58,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m065 {"ms":57,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m066 {"ms":69,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m067 {"ms":102,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m068 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m069 {"ms":83,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m070 {"ms":95,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
+m071 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3442922,"calls":360,"textures":15}
