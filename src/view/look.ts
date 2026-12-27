@@ -52,7 +52,6 @@ export interface LowHaze {
 /** A thin sheet of haze high above the rest, as rockets saw it over Titan and Mars. */
 export interface HazeShell {
   height: number;
-  /** On this many meters it falls to about a third, upward and downward. */
   thickness: number;
   /** Optical depth, straight down. */
   depth: number;
@@ -544,12 +543,12 @@ function hazeShells(gas: number, haze: number, smog: number, depth: number): Haz
   return [
     {
       height: Math.max(gas * 3.1, haze * 1.95),
-      thickness: gas * 0.8,
+      thickness: gas * 0.16,
       depth: 0.05 * thick * smoothstep(0, 0.4, depth),
     },
     {
       height: Math.max(gas * 4.3, haze * 2.35),
-      thickness: gas * 0.8,
+      thickness: gas * 0.1,
       depth: 0.024 * thick * smoothstep(0, 0.4, depth),
     },
   ];

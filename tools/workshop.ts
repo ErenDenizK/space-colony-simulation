@@ -30,8 +30,7 @@ if (first === 'serve') {
   rmSync(stop, { force: true });
   // Keeps a Mac awake while it is plugged in, for as long as this runs. It changes no setting.
   if (process.platform === 'darwin')
-    // It waits for this program, so this program must not wait for it, or neither would ever end.
-    spawn('caffeinate', ['-s', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
+    spawn('caffeinate', ['-s', '-w', String(process.pid)], { stdio: 'ignore' });
   await serve({ home, slots, work: workFrom(home, testers), isClosed: () => existsSync(stop) });
 } else if (first === 'stop') writeFileSync(stop, '');
 else if (first === 'wait') process.exitCode = (await waitFor(process.cwd(), others[0]!)) ?? NOBODY;

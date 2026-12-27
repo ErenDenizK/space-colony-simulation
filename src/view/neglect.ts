@@ -6,7 +6,6 @@
  */
 
 import { clamp, smoothstep } from '../core/math.ts';
-import { isRobotsFoundry, ROBOT_DAYS } from '../core/colony/founding.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Structure } from '../core/colony/types.ts';
 
 /** Years without care after which a structure looks half neglected. */
@@ -25,12 +24,6 @@ export const WRECK_STEPS = 20;
 export const BED_STEPS = 7;
 /** What one step of straw adds to the packed number. Wreckage and neglect stay below it. */
 export const BED_UNIT = 64;
-
-/**
- * A foundry that casts by day and by night stands in the dust that it makes, and robots do not sweep.
- * Each day of that counts for so many days on which nobody comes (invented).
- */
-const DUSTY = 3;
 
 /** State of one structure's surface. Both values run from 0 to 1. */
 export interface Neglect {
@@ -166,16 +159,14 @@ export class NeglectRecord {
     this.endedDay = state.outcome && state.outcome.kind !== 'alive' ? state.outcome.day : Infinity;
     this.homes = livedIn(state);
     for (const structure of state.structures) {
-      const before = isRobotsFoundry(state, structure) ? DUSTY * ROBOT_DAYS : 0;
-      this.turns.set(structure.id, this.turnsOf(structure, before));
+      this.turns.set(structure.id, this.turnsOf(structure));
       const ruin = structure.timeline.find((change) => change.status === 'ruined');
       // A reactor without fuel stands as it stood. It only gathers dust.
       if (ruin && ruin.ending !== 'spent') this.ruined.set(structure.id, ruin.day);
     }
   }
 
-  /** `before` counts the days of neglect that had gathered when anybody first saw it. */
-  private turnsOf(structure: Structure, before: number): Turn[] {
+  private turnsOf(structure: Structure): Turn[] {
     const homes = structure.kind === 'house' ? (this.homes.get(structure.id) ?? []) : null;
     const days = [
       structure.builtDay,
@@ -192,7 +183,7 @@ export class NeglectRecord {
         (homes === null || homes.some((span) => span.from <= day && day < span.to));
       const last = turns.at(-1);
       if (last?.cared === cared) continue;
-      turns.push({ day, cared, gathered: last ? gatheredAt(last, day) : before });
+      turns.push({ day, cared, gathered: last ? gatheredAt(last, day) : 0 });
     }
     return turns;
   }

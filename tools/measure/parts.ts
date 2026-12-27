@@ -30,7 +30,7 @@ const LIGHTS: Readonly<Record<string, Part>> = {
     pixels: [
       [
         'Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {',
-        'return Light(uStarLight * 0.1, uStarLight * 0.1, uStarLight * 0.05, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);',
+        'return Light(uStarLight * 0.1, uStarLight * 0.1, uStarLight * 0.05, vec3(0.0), vec3(0.0));',
       ],
     ],
   },
@@ -38,17 +38,6 @@ const LIGHTS: Readonly<Record<string, Part>> = {
     pixels: [
       ['float starShadow(vec3 p, vec3 n) {', 'return 1.0;'],
       ['float lampReach(vec3 p, vec3 n) {', 'return 0.0;'],
-    ],
-  },
-  'without the shadows of the night': {
-    pixels: [['float nightShadow(vec3 p, vec3 n) {', 'return 1.0;']],
-  },
-  "without the night's own lamp": {
-    pixels: [
-      [
-        'void byNight(inout Light light, vec3 p, vec3 n, vec3 up, float open) {',
-        'light.pale = NIGHT_PALE; light.level = light.beam = light.star = vec3(0.0); return;',
-      ],
     ],
   },
 };
