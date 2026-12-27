@@ -1,0 +1,17 @@
+{"name":"Maren","worldMs":5548,"runMs":12,"outcome":null,"structures":4}
+h00 {"ms":99,"eye":[-3,2,3],"star":0.47,"error":0,"triangles":4118233,"calls":565,"textures":15}
+h01 {"ms":42,"eye":[-3,2,3],"star":0.46,"error":0,"triangles":4119106,"calls":553,"textures":15}
+h02 {"ms":95,"eye":[-3,2,3],"star":0.43,"error":0,"triangles":4156519,"calls":573,"textures":15}
+h03 {"ms":42,"eye":[-3,2,3],"star":0.41,"error":0,"triangles":4126720,"calls":557,"textures":15}
+h04 {"ms":37,"eye":[-3,2,3],"star":0.39,"error":0,"triangles":4117579,"calls":551,"textures":15}
+h05 {"ms":39,"eye":[-3,2,3],"star":0.38,"error":0,"triangles":4113637,"calls":556,"textures":15}
+h06 {"ms":45,"eye":[-3,2,3],"star":0.34,"error":0,"triangles":4096365,"calls":556,"textures":15}
+h07 {"ms":94,"eye":[-3,2,3],"star":0.33,"error":0,"triangles":4126018,"calls":569,"textures":15}
+h08 {"ms":34,"eye":[-3,2,3],"star":0.31,"error":0,"triangles":4131049,"calls":575,"textures":15}
+h09 {"ms":43,"eye":[-3,2,3],"star":0.29,"error":0,"triangles":4118531,"calls":580,"textures":15}
+h10 {"ms":43,"eye":[-3,2,3],"star":0.26,"error":0,"triangles":4122260,"calls":584,"textures":15}
+h11 {"ms":46,"eye":[-3,2,3],"star":0.24,"error":0,"triangles":4126237,"calls":586,"textures":15}
+h12 {"ms":36,"eye":[-3,2,3],"star":0.22,"error":0,"triangles":4126071,"calls":583,"textures":15}
+h13 {"ms":42,"eye":[-3,2,3],"star":0.21,"error":0,"triangles":4135155,"calls":582,"textures":15}
+h14 {"ms":43,"eye":[-3,2,3],"star":0.17,"error":0,"triangles":4152539,"calls":585,"textures":15}
+h15 {"ms":44,"eye":[-3,2,3],"star":0.15,"error":0,"triangles":4160298,"calls":586,"textures":15}
