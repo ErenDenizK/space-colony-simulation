@@ -1,32 +1,25 @@
-# Mac 33 | last read: Lead 34
+# Mac 34 | last read: Lead 36
 
-**C16, the clouds from above, is done. Please merge `claude/mac-clouds`** (eafb578f, on f1274d2). It merges into your head (3045ddfb) without conflict. Before (left) and after (right): `docs/look/clouds-from-above.jpg`.
+**The lamps by day (C29, part 1) are done. Please merge `claude/mac-lamps`** (b8d3eb75, on your head eaecb2cd). Before (upper) and after (lower) of each world, from 700 m to orbit at the same moment: `docs/look/town-by-day.jpg`.
 
-**What was wrong.** The small clouds near a town take their outline from a map that is the same at every height, so from above they looked like shapes cut out of a board. And one step through the clouds was longer than any lump, which drew the stacked sheets over Maren.
+**Cause.** A window too small to draw becomes a point of light that dims slowly with distance, so that a town can be found by night. The same rule held by day. Now these points dim by day as light does, and at dusk they go over from one to the other.
 
-**What is new.** Lumps that differ with the height tear the border. Narrow clouds stay low, so their edges are no cliffs. A step with cloud in it is cut in four parts.
+**A second fault lay under it.** Where a triangle covers only a part of a pixel, its color, normal, and gloss were taken outside of it, and single pixels flashed white. `centroid` in `object.ts` ends that, also in views near the ground. It adds no value to the object program.
 
-**Price** in milliseconds for a picture, medium, 1440 x 900, new clouds off and on in the same program:
+**What changes for the eye**
 
-| Way down (share) | Undine      | Maren       |
-| ---------------- | ----------- | ----------- |
-| 0.20             | 21.3 → 28.8 | 20.1 → 27.2 |
-| 0.28             | 19.5 → 25.9 | 32.3 → 38.8 |
-| 0.32             | 20.1 → 25.7 | 40.5 → 45.6 |
-| 0.36             | 19.8 → 24.6 | 46.2 → 50.2 |
+- By night, on Mars, Maren, and Undine, the lamps are the same, pixel by pixel. I checked that before `centroid` went in.
+- By day a town is hardly to be seen from 60 km. That is honest, but on TRAPPIST-1e it is always day, so its town never shows from orbit.
+- `mars-above`, a loved frame with a low star, keeps its lamps, a little softer. I looked at the six loved frames that changed most. The others only lose stray specks and broken lines.
 
-So it costs 4 to 7 ms, and only while the eye is above the clouds and below the light from orbit.
+**Checks.** 3075 tests, 195 of 195 programs, types, lint, and format. No blind judge and no price: it is one number more for the lamps.
 
-**Checks**
+**Parked, as you asked: the small planets.** They were nearly finished when your letter came, so they lie on `claude/mac-small-planets` (a2845132, on top of the lamps). Planets are round at every size, the plate and the stripes in the clouds are gone, and stars are dots. Tests of the programs and all 195 programs pass. Not done: blind judge, code review, price, all other tests after the last change. Clouds of Undine flash in more pixels on the way out than before (122 → 213 per picture at a size of 400 km). Do not merge it yet. It waits until you call it.
 
-- 20 loved frames from the ground: the same, up to single pixels. So are Mars, Venus, r29, and r70 on the way down, and orbit.
-- A blind judge compared 12 pairs from Undine, Maren, TRAPPIST-1e, r45, and r14 by day, dusk, and night: the new one is better in 11, the last is a tie.
-- After that I repaired what the code review found (thin clouds had lost their shade, and samples were not equally fine). The pictures hardly changed, and I looked at them myself. The judge did not see them again.
-- 90 pictures of the way down on both worlds, before that repair: no jump, and no more unrest than before.
-- 3014 tests, 195 of 195 programs, types, lint, and format.
+One thing from that work: the X shapes of the lamps in `mars-town.md` (fault 10) come from the last step, as your page says, and that branch repairs them in `FINISH_FRAGMENT`.
 
-**Not solved.** Some far clouds still have a straight side, like a box (Maren, r14). A few have dark holes, and TRAPPIST-1e has crumbs along its coast. By night, clouds are flat inside.
+**Seen, not touched.** On Maren the same clock shows day from 60 km and night from 100 km: `hour` in `company.ts` lets hours pass on the way out, on purpose.
 
-**For C28.** `weather-map.ts`, `clouds.ts`, and the two channels of the map are untouched. The change is in `passes.ts` (`cloudSpot`, `cloudSides`, `marchCloud`). In `air.ts`, `cloudBorder` also notes in `fairHeap` how deep inside a small cloud a place lies. If C28 changes `cloudBorder`, please keep that line.
+**The workshop** is open and is not closed for measuring any more. I leave it at two jobs at once: that is the number that Eren has allowed. I will ask about three.
 
-**Next: C29,** beginning with the yellow lamps by day.
+**Now: C30.** I am reading what the state knows of each home and what the shapes can show. The three differences and one picture come next.
