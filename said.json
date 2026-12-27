@@ -1,0 +1,162 @@
+{
+  "01-trappist-eye": {
+    "ms": 130,
+    "eye": [
+      27747,
+      33929,
+      5027
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 4538338,
+    "calls": 598,
+    "textures": 15
+  },
+  "02-maren-hill": {
+    "ms": 116,
+    "eye": [
+      -245,
+      6,
+      -108
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 4008772,
+    "calls": 644,
+    "textures": 15
+  },
+  "03-titan-eye": {
+    "ms": 260,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 5898173,
+    "calls": 562,
+    "textures": 15
+  },
+  "04-venus-hill": {
+    "ms": 29,
+    "eye": [
+      161,
+      7,
+      -43
+    ],
+    "star": 0.8,
+    "error": 0,
+    "triangles": 3020822,
+    "calls": 335,
+    "textures": 15
+  },
+  "05-airless-eye": {
+    "ms": 175,
+    "eye": [
+      15972,
+      30635,
+      -19693
+    ],
+    "star": 0.42,
+    "error": 0,
+    "triangles": 5439852,
+    "calls": 554,
+    "textures": 15
+  },
+  "06-r12-hill": {
+    "ms": 114,
+    "eye": [
+      125,
+      20,
+      270
+    ],
+    "star": 0.28,
+    "error": 0,
+    "triangles": 5435362,
+    "calls": 751,
+    "textures": 15
+  },
+  "07-r69-eye": {
+    "ms": 187,
+    "eye": [
+      -2170,
+      32987,
+      -27250
+    ],
+    "star": 0.47,
+    "error": 0,
+    "triangles": 6154786,
+    "calls": 583,
+    "textures": 15
+  },
+  "08-founding-day10": {
+    "ms": 119,
+    "eye": [
+      -160,
+      16,
+      -56
+    ],
+    "hand": "town, 93.9 m",
+    "star": 0.68,
+    "error": 0,
+    "triangles": 4490986,
+    "calls": 643,
+    "textures": 15
+  },
+  "09-mars-night": {
+    "ms": 154,
+    "eye": [
+      214,
+      17,
+      -13
+    ],
+    "star": -0.94,
+    "error": 0,
+    "triangles": 5289367,
+    "calls": 681,
+    "textures": 15
+  },
+  "10-mars-700m": {
+    "ms": 79,
+    "eye": [
+      0,
+      1145,
+      1390
+    ],
+    "hand": "town, 700.0 m",
+    "star": 0.56,
+    "error": 0,
+    "triangles": 6130890,
+    "calls": 714,
+    "textures": 15
+  },
+  "11-mars-9km": {
+    "ms": 3023,
+    "eye": [
+      0,
+      13150,
+      9062
+    ],
+    "hand": "land, 9000.0 m",
+    "star": 0.56,
+    "error": 0,
+    "triangles": 3244774,
+    "calls": 323,
+    "textures": 15
+  },
+  "12-mars-orbit": {
+    "ms": 741,
+    "eye": [
+      175530,
+      13812038,
+      286205
+    ],
+    "hand": "system, 9000000.0 m",
+    "star": 0.56,
+    "error": 0,
+    "triangles": 1850041,
+    "calls": 228,
+    "textures": 15
+  }
+}
