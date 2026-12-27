@@ -274,6 +274,11 @@ export interface Split {
 /** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
 const NEAR_MESH = 25 / 32;
 const WARM: Rgb = [1, 0.62, 0.27];
+/**
+ * Heights of the eye between which the small clouds over a town end, in meters. From above them, they
+ * would lie as a round patch in the gap that the weather leaves there.
+ */
+const FAIR_ENDS = [4000, 22_000] as const;
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
@@ -766,6 +771,7 @@ export class Stage {
       uSurfStep: value(new Float32Array(2)),
       uIce: value(new Float32Array(4)),
       uSheet: value(new Float32Array(2)),
+      uShell: value(new Float32Array(4)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
       uSeaWind: value(new Float32Array(2)),
@@ -824,6 +830,7 @@ export class Stage {
       uShadeFrom: value(new Vector4()),
       uCloudTurn: value(0),
       uFairClouds: value(0),
+      uFairLeft: value(1),
       uLit: value<Texture | null>(null),
       uPlaces: value<Texture | null>(null),
       uFirstGuest: value(0),
@@ -1741,7 +1748,7 @@ export class Stage {
               least: LEAST_STEP,
             },
             this.quality.terrainSegments >= FINE_SEGMENTS ? SURF_STEP : undefined,
-            look.grain.pits,
+            this.world!.ice,
           )
         : null,
     };
@@ -2117,6 +2124,8 @@ export class Stage {
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     shared.uShadeKept!.value = air.shade;
+    shared.uFairLeft!.value =
+      1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);
     const opening = shared.uOpening!.value as Vector4;
     if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
     else opening.w = 0;

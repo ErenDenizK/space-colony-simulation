@@ -2,6 +2,7 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { SEA_WATER } from '../core/planet/waves.ts';
+import { THIN_ICE, crackShare, workShare, type SeaIce } from './sea-ice.ts';
 import {
   BEYOND_DEPTH,
   BEYOND_REACH,
@@ -41,8 +42,9 @@ const SURF_BEGINS = 4.5;
 /** Speed at which gusts push flakes of foam over the beach, in meters per second (invented). */
 const FLAKE_SPEED = 0.8;
 /**
- * The way of the flakes begins again after so many meters. The shader reads their pattern from noise
- * that repeats every 7, 0.8, and 0.23 m, and this is a whole number of times each of them.
+ * The way of the flakes begins again after so many meters. The shader cuts their pattern out
+ * of a block of noise that is 7, 0.8, and 0.23 m wide, and this is a whole number of times each of
+ * them. See `cutAround`.
  */
 export const FLAKE_WAY_METERS = 1288;
 
@@ -89,6 +91,7 @@ export class Water {
     uSurfStep: new Float32Array(2),
     uIce: new Float32Array(4),
     uSheet: new Float32Array(2),
+    uShell: new Float32Array(4),
     uSeaWind: new Float32Array(2),
     uFoamDrift: new Float32Array(2),
     uSwallow: new Float32Array(3),
@@ -113,8 +116,8 @@ export class Water {
   private readonly heaps: readonly [number, number];
 
   /**
-   * `ice` is the share of the sea at the settlement that is frozen. Ice does not heave. `airless` is 1
-   * where no air protects it from space.
+   * `ice` is the share of the sea at the settlement that is frozen. Ice does not heave. `sheet` says
+   * what that ice is like.
    */
   constructor(
     causes: SeaCauses,
@@ -123,7 +126,7 @@ export class Water {
     ice: number,
     meshStep: { ratio: number; least: number },
     surfStep: { ratio: number; least: number } = meshStep,
-    airless = 0,
+    sheet: SeaIce = THIN_ICE,
   ) {
     this.causes = causes;
     this.lay = lay;
@@ -138,10 +141,12 @@ export class Water {
     // Wind piles up the ice that it pushes against the shore. Without wind, the sheet itself grows
     // and lifts its rim, most of all without air, where noon and night are far apart. Where a stone
     // weighs less, it lies higher. All of these numbers are invented.
+    const { airless } = sheet;
     const push = icePush(causes);
     const heaps =
       (lerp(0.35, 0.8, airless) + 1.1 * push) * clamp(Math.sqrt(9.8 / causes.gravity), 0.7, 1.6);
     this.uniforms.uSheet.set([push, airless]);
+    this.uniforms.uShell.set([crackShare(sheet), workShare(sheet), ...sheet.place]);
     this.heaps = [heaps, 0.05 + 0.3 * push];
     this.freeze(ice);
   }

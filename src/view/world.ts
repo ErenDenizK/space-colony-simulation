@@ -10,6 +10,7 @@ import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
+import { seaIce, type SeaIce } from './sea-ice.ts';
 import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
 import { kindsOf, sortByWater } from './open-sea.ts';
@@ -58,6 +59,8 @@ export interface WorldData {
   surface: Surface;
   /** What moves the sea, or null without one. */
   sea: SeaCauses | null;
+  /** What the sheet on that sea is like, where it is frozen. */
+  ice: SeaIce;
   /** Distance from the planet's center to the still sea. */
   seaRadius: number;
   /** Direction that the settlement looks toward. The finest view stays behind it. */
@@ -114,6 +117,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     sea,
+    ice: seaIce(look.key, facts, look.grain.pits),
     seaRadius: look.radius + terrain.seaLevel,
     front,
     against,

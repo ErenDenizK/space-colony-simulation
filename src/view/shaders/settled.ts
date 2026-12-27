@@ -12,6 +12,7 @@ import { SHAPE } from '../craters.ts';
 import { MESH_FILLS, SCOOP_RISE, WALL_INSIDE, WALL_RISE } from '../sills.ts';
 import { TRACE_CODES } from '../traces.ts';
 import { CRATER_PROFILE } from './craters.ts';
+import { CUT } from './cut.ts';
 
 /** How far a small crater has thrown what lay in it, in its radii. */
 const THROWN = 5;
@@ -346,9 +347,10 @@ layout(location = 0) out vec4 outColor;
 uniform vec4 uTile;
 
 ${DRIFT_SIZE}
-float ragged(vec2 at, float size) { return texture(uNoise, vec3(at.x / size, vSize.w, at.y / size)).g - 0.5; }
+${CUT}
+float ragged(vec2 at, float size) { return texture(uNoise, cutAt(at / size + 9.0 * vSize.w)).g - 0.5; }
 /** The same without its finest parts, for lines that feet have made. */
-float wavy(vec2 at, float size) { return textureLod(uNoise, vec3(at.x / size, vSize.w, at.y / size), 2.0).g - 0.5; }
+float wavy(vec2 at, float size) { return textureLod(uNoise, cutAt(at / size + 9.0 * vSize.w), 2.0).g - 0.5; }
 float hump(float x) { float y = max(0.0, 1.0 - x * x); return y * y; }
 /** How far a place is from a box around the origin, in meters. */
 float boxed(vec2 at, vec2 half_) { return length(max(abs(at) - half_, 0.0)); }
@@ -472,7 +474,7 @@ void main() {
   float feet = much * exp(-0.5 * aside * aside) * mix(1.0, vSize.x / half_, 0.6);
   // Wind blows dust across a way, in tongues that begin at its side. Only many feet keep it off.
   vec2 blown = vec2(dot(vAt, uWind), dot(vAt, vec2(-uWind.y, uWind.x)));
-  float tongue = textureLod(uNoise, vec3(blown.x / 31.0, vSize.w, blown.y / 6.5), 1.0).g;
+  float tongue = textureLod(uNoise, cutAt(blown / vec2(31.0, 6.5) + 9.0 * vSize.w), 1.0).g;
   feet *= 1.0 - 0.6 * uTread.w * smoothstep(0.42, 0.8, tongue) * (1.0 - 0.8 * vSize.y / (vSize.y + 4.0));
   // Wheels keep to two ruts, and a rover presses as much as six people. Where one comes by once a
   // month, its tracks are prints like others.

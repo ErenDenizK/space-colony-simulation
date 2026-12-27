@@ -47,10 +47,12 @@ const CLEARS = { from: 40_000, to: 5_000 };
 /** Radius of the whole opening in heights of the picture. The corners lie at 0.94 of them. */
 const OPEN_WIDE = 0.95;
 /**
- * Share of their shade that clouds keep on the ground when they have opened. All of it would lie
- * there as a dark stain without a cause, and without any the weather would be gone.
+ * Share of their shade that clouds keep on the ground when they have opened. A closed deck shades all
+ * of it alike, and without that the weather would be gone. Single clouds would leave stains whose
+ * cause nobody sees, so between these shares of the sky, less and less is left.
  */
 const SHADE_KEPT = 0.4;
+const EVEN_SHADE = { from: 0.7, to: 0.95 };
 /** The clouds begin to open this far on the way from the ground up to them. */
 const OPENS_BELOW = 0.7;
 /** Optical depth, along the line of sight, behind which land is still told apart from sky. */
@@ -177,7 +179,7 @@ export function freeAir(
     ground: ground * share,
     opening: OPEN_WIDE * hand.size * opened,
     aboveClouds: lerp(film.aboveClouds, over, share),
-    shade: lerp(1, SHADE_KEPT, opened),
+    shade: lerp(1, SHADE_KEPT * smoothstep(EVEN_SHADE.from, EVEN_SHADE.to, cloud.coverage), opened),
     glare: lerp(film.glare, -Math.expm1(-GLARE.free * Math.min(layer, CLEAR_DEPTH)), share),
   };
 }

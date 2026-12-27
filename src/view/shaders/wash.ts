@@ -60,7 +60,7 @@ float washed(vec2 at, float lift, float foot, inout Shore shore) {
   float sunk = length(at - uSinking.xy);
   if (uSinking.z > 0.0 && sunk < 44.0) {
     // The air of its floats boils up in patches, which join where the raft has gone.
-    float boils = noiseAt(vec3(at.x / 13.0, uCaps.w * 6.0, at.y / 13.0), foot / 13.0).g;
+    float boils = noiseAt(cutAt(at / 13.0) + vec3(0.0, uCaps.w * 6.0, 0.0), foot / 13.0).g;
     float air = uSinking.z * smoothstep(36.0, 13.0, sunk + 20.0 * (boils - 0.5));
     shore.foam = max(shore.foam, 0.9 * netOf(at, air * mix(0.45, 1.0, smoothstep(0.35, 0.65, boils)), 1.1, 0.71, foot));
   }
@@ -68,9 +68,9 @@ float washed(vec2 at, float lift, float foot, inout Shore shore) {
   float off = edgesAt(at, edges) + 0.25;
   if (off > 24.0) return 1.0;
   float tall = uTrain.y * shore.free;
-  float beats = smoothstep(-0.45, 0.6, lift / max(tall, 0.05) + 0.25 * (noiseAt(vec3(at.x / 11.0, uCaps.w * 8.0, at.y / 11.0), foot / 11.0).r - 0.5));
+  float beats = smoothstep(-0.45, 0.6, lift / max(tall, 0.05) + 0.25 * (noiseAt(cutAt(at / 11.0) + vec3(0.0, uCaps.w * 8.0, 0.0), foot / 11.0).r - 0.5));
   // What the waves have torn off drifts away in patches.
-  float drift = smoothstep(0.5, 0.75, noiseAt(vec3(at.x / 17.0, uCaps.w * 2.0, at.y / 17.0), foot / 17.0).g);
+  float drift = smoothstep(0.5, 0.75, noiseAt(cutAt(at / 17.0) + vec3(0.0, uCaps.w * 2.0, 0.0), foot / 17.0).g);
   float share = 0.42 * exp(-max(off, 0.0) / 0.22);
   // Each raft throws up foam of its own. That of the nearest one alone would end at a straight line.
   for (int i = 0; i < 7; i++) {
