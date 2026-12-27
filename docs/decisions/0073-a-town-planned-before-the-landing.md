@@ -1,6 +1,6 @@
 # 0073: A town planned before the landing
 
-- **Status:** proposed. The page draws the trial on it since [decision 0077](0077-the-first-picture-of-a-founding.md), and nothing of that is published
+- **Status:** proposed. The page draws the trial on it since [decision 0078](0078-the-first-picture-of-a-founding.md), and nothing of that is published
 - **Date:** 2026-12-27
 - **Belongs to:** scene 1 in [the five scenes](../scenes.md), and step 1 of [the picture of a founding](../working/founding-picture.md)
 

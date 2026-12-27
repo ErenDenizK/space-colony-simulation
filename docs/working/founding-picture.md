@@ -97,7 +97,7 @@ The scaffold of `found` follows time (`siteAt`, `sites.ts:31`). Here it has to f
 
 ## The frame of the quiet window
 
-Chosen from real pictures in step 2 ([decision 0077](../decisions/0077-the-first-picture-of-a-founding.md)): eye at x -160, z -56, 21 m above the ground, looking at 112°, lens 29° from top to bottom, 3.3° down. The numbers stand in `EYE` (`src/view/survey/lay.ts`) and in `outline.ts`, and the file of the survey carries them.
+Chosen from real pictures in step 2 ([decision 0078](../decisions/0078-the-first-picture-of-a-founding.md)): eye at x -160, z -56, 21 m above the ground, looking at 112°, lens 29° from top to bottom, 3.3° down. The numbers stand in `EYE` (`src/view/survey/lay.ts`) and in `outline.ts`, and the file of the survey carries them.
 
 - In a window of 960 by 540, the ship is about 310 pixels tall, with its mast 150 pixels from the left edge. Somebody beside it would be about 16 pixels tall, and at the farthest houses 6 to 7 (computed).
 - The tool measures how much of the first fourteen houses the window shows, and chooses the sheet by that as well. In the present one it is 40% of their walls on average. Three of the fourteen do not show at all.

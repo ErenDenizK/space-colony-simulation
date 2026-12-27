@@ -1,4 +1,4 @@
-# 0077: The first picture of a founding
+# 0078: The first picture of a founding
 
 - **Status:** proposed. It runs in the page for the trial, and nothing of it is published
 - **Date:** 2026-12-27
