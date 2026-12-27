@@ -19,8 +19,6 @@ export interface GroundSample {
   height: number;
   /** The part of the height that craters add. Light on them is worked out by itself. */
   crater: number;
-  /** The part of the height by which mesas and volcanoes stand on the land around them. */
-  raised: number;
   /** 0 is open ground, 1 is bare rock wall. */
   rock: number;
   /** 0 to 1, how much of a dune crest this is, or of a seam in the ice. */
@@ -279,7 +277,6 @@ export class Terrain {
   private rock = 0;
   /** Height without walls, craters, and dunes: the swell of the ground and the aprons on it. */
   private plain = 0;
-  private raised = 0;
   private deep = 0;
   private coarse = 0;
   private fall = 0.5;
@@ -361,7 +358,6 @@ export class Terrain {
     const slope = Math.max(Math.sqrt(gx * gx + gy * gy + gz * gz), 0.00006);
 
     this.rock = 0;
-    this.raised = 0;
     this.seam = 0;
     this.deep = 1.9;
     this.coarse = 0;
@@ -415,7 +411,6 @@ export class Terrain {
         const piled = clamp(0.8 + 1.1 * cone * visible(120, spacing), 0.35, 1.5);
         height += rise * this.wall(distance, rise, spacing, i === 0 ? high / rise : 0, piled);
       }
-      this.raised = height - swell;
       this.rock *= smoothstep(0, 0.3, mesas);
     }
     if (ranges > 0.01) {
@@ -424,9 +419,7 @@ export class Terrain {
       if (!rough) this.coverRange(crest * ranges);
     }
     if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
-    const cone = this.volcanoHeight(x, y, z);
-    height += cone;
-    this.raised += cone;
+    height += this.volcanoHeight(x, y, z);
 
     this.dune = 0;
     if (look.longDunes > 0.01) height += this.longDune(d, x, y, z, spacing, ranges);
@@ -947,7 +940,7 @@ export class Terrain {
     const R = this.look.radius;
     let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
-    const { fall, raised } = this;
+    const { fall } = this;
     const basin = this.basin;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
@@ -1035,7 +1028,6 @@ export class Terrain {
     return {
       height,
       crater,
-      raised,
       rock,
       dune,
       aboveSea: sea === 'none' ? 1e4 : aboveSea,
