@@ -8,7 +8,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A slanted cut through repeating noise repeats as well.** The first repair of the wallpaper in the snow was a slanted plane, which comments in the code already trusted. Measured, it still returned by 0.97 after two or three widths. Only a plane that also rises and falls hides the block. Measure how much a picture returns, and do not trust the reason why it should not.
 - **The planet itself was the wallpaper.** Reads at a place on the planet looked safe, because no coordinate is constant there. But the town's east is one of the planet's axes, so along it each pattern came back exactly.
-- **The shader ran without a graphics card.** The real fragment of the ground, translated to C++ by a tool of 270 lines, drew a picture on the processor in half a minute, while the queue for real pictures was over an hour long. It also counted every read of a texture. What it cannot show is the mesh, the air, and the objects.
+- **The shader ran without a graphics card.** The real fragment of the ground, translated to C++ by a tool of 270 lines, drew a picture on the processor in half a minute, while the queue for real pictures was over an hour long. It also counted every read of a texture. What it cannot show is the mesh, the air, and the objects. It did not show that floating ice had the skin of the sea floor, that opened clouds left stains, or that Mars looked like marbled paper from the air. Only real pictures from several heights did.
+- **A change in the noise broke a loop in time.** Flakes of foam begin their way again after a whole number of blocks. A cut that is slanted and bent does not return there. A test had known this, but the first attempt ran only the tests with a name that sounded right. Run every test that imports a changed file.
+- **New small craters moved a town to a wet coast.** How a site is rated reads craters 40 m apart, so any change to their ages can move a town. The rating prefers high ground, but it does not demand it. Until it does, a change to craters needs the test of the dry floors.
 
 ## 2026-12-26: A window that stays open
 
