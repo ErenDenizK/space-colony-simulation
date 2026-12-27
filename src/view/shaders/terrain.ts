@@ -339,15 +339,15 @@ float shadedFrom(vec2 at, float height, vec3 to, float reach, float foot) {
   float climb = to.y / flat_;
   float lit = 1.0;
   float texel = floorTexel(at);
-  // Between two texels the map is flat, and must not shade itself.
-  float spare = texel * 0.12;
+  // Between two texels the map is flat, and must not shade itself. Neither must a pixel that holds many.
+  float spare = max(texel * 0.12, foot * 0.1);
   // More steps than the map has texels on the way would read the same ones again.
   float steps = clamp(ceil(1.6 * reach / max(texel, foot)), 2.0, 9.0);
   for (float i = 0.7; i < steps; i++) {
     float along = reach * pow(i / steps, 1.8);
     float over = floorHeight(at + way * along, foot) - height - along * climb - spare;
     // The light has a size, so shade softens on its way.
-    lit = min(lit, 1.0 - smoothstep(-0.15, 0.85, over / (0.0035 + along * 0.06)));
+    lit = min(lit, 1.0 - smoothstep(-0.15, 0.85, over / (0.0035 + 0.12 * foot + along * 0.06)));
     if (lit <= 0.0) break;
   }
   return lit;
@@ -507,7 +507,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     // What faces away from the star has no light to lose.
     if (keyIsSharp() && sine > 0.0 && sine < 0.85 && dot(n, key.to) > 0.0) {
       float reach = max(clamp(0.085 / max(sine, 0.05), 0.1, 1.1), min(0.3 / max(sine, 0.1), 3.5 * skin.foot));
-      skin.lit = 1.0;
+      skin.lit = mix(1.0, shadedFrom(at, floorHeight(at, broad), key.to, reach, broad), thrown);
     }
     if (sharp > 0.0) {
       vec3 to = uLampPosition.xyz - p;

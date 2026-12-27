@@ -41,12 +41,12 @@ const STEP = 1.5;
 const TIERS = [
   { cell: 7, reach: 150, from: 0.7, to: 1.7, patchy: 0.4 },
   { cell: 2.6, reach: 78, from: 0.32, to: 1, patchy: 0.7 },
-  { cell: 0.9, reach: 58, from: 0.12, to: 0.36, patchy: 0.35 },
+  { cell: 0.9, reach: 54, from: 0.12, to: 0.36, patchy: 0.35 },
 ] as const;
 /** Pieces of the plates that look out of the ground lie beside them, flat, in cells of this many meters. */
-const SLABS = { tier: 9, cell: 2.1, reach: 125, from: 0.7, to: 2.6 } as const;
+const SLABS = { tier: 9, cell: 1.9, reach: 125, from: 0.7, to: 3 } as const;
 /** How high they are against a round stone, and how far they lean, in radians. */
-const SLAB_FLAT = [0.2, 0.42] as const;
+const SLAB_FLAT = [0.28, 0.52] as const;
 const SLAB_LEANS = 0.16;
 /** People take the stones off a lot in so many days before they build there. */
 const CLEARING_DAYS = 60;

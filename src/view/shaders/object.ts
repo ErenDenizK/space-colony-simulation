@@ -177,10 +177,14 @@ vec3 dyeOf(int part, float packed) {
   return DYES[part * ${DYE_STEP} + choice];
 }
 `;
+/** The gloss by which the fragments of a wall of earth know it. Nothing else has just this one. */
+const EARTHEN = 'const float EARTHEN = 0.0305;';
+
 
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
+${EARTHEN}
 uniform float uCloudWorld;
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
@@ -345,7 +349,7 @@ void main() {
   if (earth) {
     // Whoever built this wall took the soil that lay here.
     vColor *= mix(vec3(1.0), min(uPlain / vec3(${BROWN_LOAM.join()}), vec3(4.0)), trait.x);
-    vTrait.x = 0.03;
+    vTrait.x = EARTHEN;
   }
   // It stands on dug soil, and has brought some of it along.
   if (finish == 1 && toneOf(state.w) > 1.5) vTrait.x = 1.0;
@@ -365,6 +369,7 @@ void main() {
 export const OBJECT_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
+${EARTHEN}
 ${AIR}
 ${LIGHT}
 ${GROUND}
@@ -589,6 +594,30 @@ void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout 
 
 ${DECK}
 
+/**
+ * A wall printed or rammed from the soil of its place. Each day's work came from another load, so it
+ * lies in courses of slightly different tone. Whoever built the next home dug somewhere else, and what
+ * has cracked since was filled with whatever lay at the door that year. One number tells homes apart.
+ */
+vec3 coursed(vec3 color, float pixel) {
+  float home = vState.z;
+  float bent = 0.09 * sin(vLocal.x * 0.7 + home * 40.0) + 0.07 * sin(vLocal.z * 0.9 + home * 70.0);
+  float high = (vLocal.y + bent) / 0.31;
+  float day = floor(high / 3.0 + 3.0 * home);
+  vec2 lots = vec2(luckOf(floor(high), home), luckOf(day + 17.0, home)) - 0.5;
+  float seen = 1.0 - smoothstep(0.1, 0.3, pixel);
+  // Between two courses runs a joint, where the upper one has not quite covered the lower.
+  float joint = smoothstep(0.16 + pixel / 0.31, 0.02, min(fract(high), 1.0 - fract(high)));
+  color *= 1.0 + (0.24 * lots.x - 0.2 * joint) * seen + 0.3 * lots.y;
+  float turn = atan(vLocal.z, vLocal.x) * 1.6 + 9.0 * home;
+  vec2 cell = vec2(floor(turn + 0.35 * sin(vLocal.y * 1.7 + home * 9.0)), floor(vLocal.y / 1.3 + home * 5.0));
+  float mended = luckOf(cell.x + 7.0 * cell.y, home + 0.37);
+  if (mended > 0.86) color *= mended > 0.93 ? 1.35 : 0.7;
+  float gray = dot(color, vec3(0.3, 0.6, 0.1));
+  color = mix(color, vec3(gray) * vec3(1.12, 1.0, 0.86), 0.65 * luckOf(3.0, home));
+  return color * mix(0.6, 1.4, luckOf(5.0, home));
+}
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
   bool deck = finish == ${DECK_FINISH};
@@ -711,6 +740,8 @@ vec3 shaded() {
     float nook = 1.0 - vTrait.z;
     float tone = toneOf(vState.w);
     if (finish == 0) color *= cloud || tone > 1.5 ? 1.0 : tone;
+    bool earthen = finish == 0 && abs(vTrait.x - EARTHEN) < 0.0005 && vState.z >= 0.0;
+    if (earthen) color = coursed(color, away / uPixelsPerRadian);
 
     if (wreck > 0.0 && finish == 0 && !isTakenApart(vState.w)) {
       // The cloth gives way where it was sewn: along a strap or a frame, where a fold takes the light.
@@ -768,7 +799,7 @@ vec3 shaded() {
         // Wipers and hands reach a part of it, and no two homes were cleaned on the same day.
         float clings = 0.5 + 0.5 * smoothstep(-0.1, 0.7, level) + 0.5 * nook + 0.3 * max(dot(n.xz, -uWind), 0.0)
           + 0.5 * (speckled.r - 0.5) + 0.3 * (speck - 0.5) + 0.7 * (vState.z - 0.5);
-        aged = max(aged, clamp(uSkyFaces.w * clings, 0.0, 0.92) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x)));
+        aged = max(aged, clamp(uSkyFaces.w * clings * (earthen ? 0.75 : 1.0), 0.0, 0.92) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x)));
       }
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;
