@@ -88,6 +88,22 @@ describe('stones around the eye', () => {
     expect(near.around(0, 0, 200)).toEqual({ x: 0, z: 0, within: 0, stones: [] });
   });
 
+  it('are broken plates beside bare rock, but not where water has filled the gaps', () => {
+    const slabsOn = (world: string): number => {
+      const { parameters } = findPreset(world);
+      const near = new NearStones({
+        heightAt: () => 0,
+        aboveSea: () => Infinity,
+        footing: deriveFooting(parameters, derivePlanet(parameters)),
+        ...{ wind: 0.7, blocks: [], key: 'test', outcrop: () => 0 },
+      });
+      return near.around(0, 0, 1.7)!.stones.filter(({ flat }) => flat !== undefined).length;
+    };
+    expect(slabsOn('mars')).toBeGreaterThan(100);
+    expect(slabsOn('maren')).toBe(0);
+    expect(slabsOn('trappist-1e')).toBe(0);
+  });
+
   it('stay beside a long way, and do not leave a circle as wide as it is long', () => {
     const near = made();
     const beside = (): number =>

@@ -105,6 +105,15 @@ function strayStones({ wet, windReach, snow }: Footing): number {
   return windReach === 0 ? 0 : 1.1 * (1 - smoothstep(0.02, 0.15, wet)) * (1 - snow);
 }
 
+/**
+ * Share of the pieces of a plate that still lie loose beside it. Where water flows, mud has filled the
+ * gaps between them, and what looks out is worn round. Where much sand travels, it goes over them, for
+ * they are flat.
+ */
+const looseSlabs = ({ wet, windReach, loose }: Footing): number =>
+  (1 - smoothstep(0.02, 0.15, wet)) *
+  (1 - smoothstep(0.45, 1.2, windReach) * smoothstep(0.4, 0.7, loose));
+
 /** Width of the cells that say what stands near a place. */
 const LOT = 12;
 interface Circle {
@@ -139,6 +148,7 @@ export class NearStones {
   private readonly fields: Noise;
   private readonly many: number;
   private readonly stray: number;
+  private readonly slabs: number;
   /** What lies in each cell that the eye has come close to. */
   private lying = new Map<string, NearStone | null>();
   private readonly fallen = new Map<FallenBlock, NearStone>();
@@ -157,6 +167,7 @@ export class NearStones {
     this.fields = new Noise(ground.key, 'stones');
     this.many = stoniness(ground.footing);
     this.stray = strayStones(ground.footing);
+    this.slabs = ground.outcrop ? looseSlabs(ground.footing) : 0;
     this.carries = smoothstep(0.2, 1, ground.footing.windReach);
     for (const { x, z, size } of ground.blocks)
       if (size > CRUMBLES) note(this.fallenRock, { x, z, r: size / 2 }, 2 * crumbsReach(size / 2));
@@ -227,7 +238,7 @@ export class NearStones {
       if (Math.hypot(block.x - x, block.z - z) < BODIES_WITHIN + 0.8 * block.size)
         stones.push(this.bodyOf(block));
     let [since, until] = [-Infinity, Infinity];
-    const all = [...TIERS, ...(this.ground.outcrop ? [SLABS] : [])];
+    const all = [...TIERS, ...(this.slabs > 0 ? [SLABS] : [])];
     all.forEach(({ cell, reach }, tier) => {
       const span = Math.ceil(reach / cell);
       const [homeX, homeZ] = [Math.round(x / cell), Math.round(z / cell)];
@@ -374,7 +385,7 @@ export class NearStones {
     const z = (k + random.between(-0.5, 0.5)) * cell;
     const out = ground.outcrop!(x, z);
     const edge = smoothstep(-0.13, -0.02, out) * (1 - 0.7 * smoothstep(0.03, 0.14, out));
-    if (luck > 0.8 * edge * (1 - buriedShare(ground.footing))) return null;
+    if (luck > 0.8 * edge * this.slabs) return null;
     const rest = 1 - Math.pow(from / to, RARER);
     const scale = from * Math.pow(1 - random.uniform() * rest, -1 / RARER) * lerp(0.6, 1, edge);
     const until = this.openUntil(x, z, 0.5 * scale);
