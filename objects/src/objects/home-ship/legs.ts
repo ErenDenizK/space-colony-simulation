@@ -253,6 +253,8 @@ export function addDrift(
   parts.add(
     'drift',
     gridSurface(rows, { flip: up.y < 0 }),
-    new Color(1, 1, 1).multiplyScalar(0.9 + 0.05 * Math.sin(seed)),
+    // The open ground has hollows with shade in them. A smooth sheet of the same dust has none, so it
+    // would be the brightest thing around.
+    new Color(1, 1, 1).multiplyScalar(0.46 + 0.03 * Math.sin(seed)),
   );
 }

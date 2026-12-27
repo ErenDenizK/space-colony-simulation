@@ -309,12 +309,12 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
     profileRing(
       { width: door.width, height: door.height, radius: door.radius, cornerSteps: 7 },
       [
-        [0, -0.42],
-        [0, 0.05],
-        [0.03, 0.08],
-        [0.16, 0.08],
-        [0.2, 0.05],
         [0.2, 0],
+        [0.2, 0.05],
+        [0.16, 0.08],
+        [0.03, 0.08],
+        [0, 0.05],
+        [0, -0.42],
       ],
       at,
       { orient: false },
@@ -332,9 +332,9 @@ function addFrontWall(parts: PartBin, plan: HoldPlan): void {
     profileRing(
       { width: door.width, height: door.height, radius: door.radius, cornerSteps: 7 },
       [
-        [0.05, 0.082],
-        [0.075, 0.1],
         [0.1, 0.082],
+        [0.075, 0.1],
+        [0.05, 0.082],
       ],
       at,
       { orient: false },
@@ -878,7 +878,7 @@ function addBelow(parts: PartBin, { width, depth, bottom }: HoldPlan, footing: F
         v(valve.x + side * 0.2, valve.y, valve.z + end * 0.08),
       ];
       const smooth = new CatmullRomCurve3(line).getPoints(26);
-      parts.add('hard', cord(smooth, 0.042), blend(PALETTE.rubber, PALETTE.fitting, 0.5));
+      parts.add('footing', cord(smooth, 0.042), blend(PALETTE.rubber, PALETTE.fitting, 0.5));
     }
   // Boards on which the first crates came down, in a stack that nobody has needed since.
   const wood = blend(PALETTE.wood, PALETTE.ballast, 0.45);

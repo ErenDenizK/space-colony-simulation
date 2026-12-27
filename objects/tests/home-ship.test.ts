@@ -1,7 +1,8 @@
-import { Box3, Color, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, Color, DoubleSide, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BuildContext, ParameterValues } from '../src/contract';
 import { createRandom } from '../src/kit/random';
+import { PartBin } from '../src/kit/shapes';
 import { SurfaceKit } from '../src/kit/surfaces';
 import { placeIn } from '../src/objects/home-ship/cabin';
 import { outward, Shape } from '../src/objects/home-ship/cloak';
@@ -29,7 +30,9 @@ import {
   windowsByCabin,
   windowUp,
 } from '../src/objects/home-ship/plan';
+import { addPort, portAt } from '../src/objects/home-ship/port';
 import { rod } from '../src/objects/home-ship/shapes';
+import { Veils } from '../src/objects/home-ship/veils';
 
 const SLOW_MILLISECONDS = 120_000;
 
@@ -132,6 +135,27 @@ describe('the windows of the cabins', () => {
       const gaps = row.map(({ lobe }, i) => (row[(i + 1) % row.length]!.lobe - lobe + lobes) % lobes);
       expect(Math.max(...gaps) / Math.min(...gaps)).toBeGreaterThanOrEqual(5 / 3);
     }
+  });
+});
+
+describe('the frame of a window', () => {
+  it('turns its front, its lid, and its reveal to whoever looks at it, or it turns black', () => {
+    const { from, to, lobes } = CLOAKS.wide;
+    const port = portAt(new Shape(from, to, lobes), { lobe: 0, y: 1.4, width: 0.8, height: 1 });
+    const parts = new PartBin();
+    addPort(parts, new Veils(), port, { room: 'cabin', veil: 'veil', lid: 0.9 });
+    const mesh = parts.mesh('hard', new MeshStandardMaterial({ side: DoubleSide }));
+    mesh.updateMatrixWorld(true);
+    const normals = mesh.geometry.getAttribute('normal');
+    const eye = port.space(0, 0, 5);
+    const facing = Array.from({ length: 400 }, (_, i) => {
+      const [x, y] = [((i % 20) / 19 - 0.5) * 1.5, (Math.floor(i / 20) / 19 - 0.5) * 1.8];
+      const way = port.space(x, y, 0).sub(eye).normalize();
+      const [hit] = new Raycaster(eye, way).intersectObject(mesh);
+      return hit ? new Vector3().fromBufferAttribute(normals, hit.face!.a).dot(way) : null;
+    }).filter((value) => value !== null);
+    expect(facing.length).toBeGreaterThan(100);
+    expect(Math.max(...facing)).toBeLessThan(0.05);
   });
 });
 

@@ -1,7 +1,7 @@
-import { Color, DoubleSide, Group, type Object3D, Vector3 } from 'three';
+import { type BufferGeometry, Color, DoubleSide, Group, type Object3D, Vector3 } from 'three';
 import type { BuildContext, ColonyObject, Lamp, ObjectDefinition } from '../../contract';
 import type { Leaf } from '../../kit/hall/door';
-import { PartBin } from '../../kit/shapes';
+import { type Paint, PartBin } from '../../kit/shapes';
 import { contactMesh } from '../../kit/soft-parts';
 import { addBerths, BERTHS } from './berths';
 import { addCargo, addYard, cargoSpots, mouthPanes } from './cargo';
@@ -75,7 +75,7 @@ function dress(
         }),
       );
     else if (name === 'canvas' || name === QUILT || name === PLAIN)
-      add(name, surface({ roughness: 0.86, dust: 0.16, variation: 0.12 + 0.12 * wear }));
+      add(name, surface({ roughness: 0.86, dust: 0.16 - 0.08 * wear, variation: 0.12 }));
     else if (name === 'hard' || name === SMALL)
       add(
         name,
@@ -97,7 +97,7 @@ function dress(
     else throw new Error(`No material for ${name}`);
   }
   for (const mesh of veils.meshes(surfaces, WARM, 2.4, isWhole)) root.add(mesh);
-  // The page shows it from afar, in place of what it stands for. This stage is always near.
+  // The page shows it from afar, in place of what it stands for. Here one is always near.
   const plain = root.getObjectByName(PLAIN);
   if (plain) plain.visible = false;
   if (leaf) root.add(leaf.hinge);
@@ -106,6 +106,24 @@ function dress(
 }
 
 type Build = (made: { parts: PartBin; veils: Veils }) => Piece;
+
+/** What groups of nearly the same surface become where the whole ship stands on the stage. */
+const TOGETHER: Record<string, string> = {
+  [QUILT]: 'canvas',
+  [SMALL]: 'hard',
+  footing: 'fittings',
+};
+
+/**
+ * Parts of the whole ship, in as few meshes as its lamps allow. The page draws single pieces, and
+ * only there can one thing stand in for another from afar.
+ */
+class WholeBin extends PartBin {
+  override add(group: string, geometry: BufferGeometry, paint: Paint): this {
+    if (group === PLAIN) return this;
+    return super.add(TOGETHER[group] ?? group.replace(/-brow$/, ''), geometry, paint);
+  }
+}
 
 export const definition: ObjectDefinition = {
   id: 'home-ship',
@@ -140,8 +158,9 @@ export const definition: ObjectDefinition = {
     const { random } = context;
     const piece = PIECES[Math.round(values.piece ?? 0)] ?? 'whole';
     const make = (build: Build, at = new Vector3()): Group => {
-      const made = { parts: new PartBin(), veils: new Veils() };
-      const root = dress({ ...made, piece: build(made) }, context, wear, piece === 'whole');
+      const isWhole = piece === 'whole';
+      const made = { parts: isWhole ? new WholeBin() : new PartBin(), veils: new Veils() };
+      const root = dress({ ...made, piece: build(made) }, context, wear, isWhole);
       root.position.copy(at);
       return root;
     };

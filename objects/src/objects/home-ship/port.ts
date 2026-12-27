@@ -122,7 +122,10 @@ export interface PortDress {
   isLined?: boolean;
 }
 
-/** The sleeve with its deep reveal, the pane, and the curtain that people sewed behind it. */
+/**
+ * The sleeve with its deep reveal, the pane, and the curtain that people sewed behind it. A ring
+ * faces out of the window where its profile runs inward. The other way round it turns black.
+ */
 export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
   const { width, height, space, behindCloth, deep } = port;
   const { room, veil, curtain, paint = SLEEVE, lid, detail = 1 } = dress;
@@ -137,15 +140,15 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     profileRing(
       shape,
       [
-        [0.012, -0.2],
-        [0, -0.05],
-        [0.012, -0.012],
-        [0.04, 0],
-        [FRAME - 0.035, 0],
-        [FRAME - 0.006, -0.012],
-        [FRAME, -0.045],
-        [FRAME, 0.1 - deep],
         [FRAME + PLATE[dress.isLined ? 'common' : 'cabin'], 0.1 - deep],
+        [FRAME, 0.1 - deep],
+        [FRAME, -0.045],
+        [FRAME - 0.006, -0.012],
+        [FRAME - 0.035, 0],
+        [0.04, 0],
+        [0.012, -0.012],
+        [0, -0.05],
+        [0.012, -0.2],
       ] as [number, number][],
       (x, y, z) => (z > 0.11 - deep ? space(x, y, z) : behindCloth(space(x, y, z))),
       { orient: false },
@@ -158,10 +161,10 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     profileRing(
       shape,
       [
-        [FRAME - 0.05, 0.001],
-        [FRAME - 0.032, 0.013],
-        [FRAME - 0.012, 0.008],
         [FRAME + 0.002, -0.016],
+        [FRAME - 0.012, 0.008],
+        [FRAME - 0.032, 0.013],
+        [FRAME - 0.05, 0.001],
       ],
       space,
       { orient: false },
@@ -290,11 +293,11 @@ function addLid(parts: PartBin, port: Port, room: string, paint: Color, raised: 
     profileRing(
       shape,
       [
-        [-0.02, 0],
         [-0.05, 0.012],
+        [-0.02, 0],
       ],
       onLid,
-      { capEnd: true, orient: false },
+      { capStart: true, orient: false },
     ),
     PALETTE.lining,
   );

@@ -10,6 +10,8 @@ Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#
 - **Strips above and below a window tear from afar,** as soon as they are thinner than what a mesh may be off. The room then shines around its own window. A wider plate behind the cloth closes them and costs nothing.
 - **The room that should be the brightest was darker than most cabins,** by the numbers of `glow.ts`: 0.09 against 0.2 to 0.3. Two lamps had to light a room of twelve meters. Measure what is meant to stand out before you make its window larger.
 - **The dust of the page is as bright as the open ground.** It settled on every level face of a foot, so plate, ribs, and screws became one orange slice of fruit. Metal that people keep clean asks for no dust, and brings a drift of its own in its hollows, in the color of the ground right there.
+- **The black window frames were built inside out, for the third time.** Every round made them paler, and none helped, because a ring from `profileRing` faces out only where its profile runs from the outer edge inward. `cloth.test.ts` asks the cloth and nothing else. One ray from the eye to each surface, compared with the normal that is stored there, found all of them in minutes, and `home-ship.test.ts` now asks the frames. The normal that the ray itself returns is no help: three.js turns it toward the ray.
+- **Three patches were three kinds of tan.** Evening light and dust take the color out of cloth. What still tells patches apart from 40 m is how dark they are.
 
 ## 2026-12-26: A ship to live in
 

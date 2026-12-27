@@ -88,11 +88,14 @@ export interface CloakWear {
   random: () => number;
 }
 
-/** Cloth from later years: green from the first loom, cut from the umbrella, or saved until then. */
+/**
+ * Cloth from later years: green from the first loom, cut from the umbrella, or saved until then.
+ * Evening light and dust turn all of it toward one tan, so the three differ in how dark they are.
+ */
 const LATER = {
-  green: blend(PALETTE.leaf, PALETTE.canvas, 0.33),
-  scorched: blend(PALETTE.woodDark, PALETTE.ballast, 0.3),
-  linen: blend(PALETTE.linen, new Color(1, 1, 1), 0.45),
+  green: blend(blend(PALETTE.leafDark, PALETTE.leaf, 0.45), PALETTE.ballast, 0.1),
+  scorched: shade(PALETTE.woodDark, 0.62),
+  linen: blend(PALETTE.linen, new Color(1, 1, 1), 0.85),
 } as const;
 
 /** A cushion that has been sewn anew by the time the ship is old. */
@@ -141,14 +144,18 @@ export function addCloak(parts: PartBin, options: CloakOptions): Skin {
     const roll = rollOf(lobe, row);
     const mend = mends.find((one) => one.lobe === lobe && one.row === row);
     if (mend) return shade(LATER[mend.cloth], 0.94 + 0.1 * roll);
-    const cloth = blend(PALETTE.canvas, PALETTE.canvasSoil, 0.04 + 0.1 * roll + 0.16 * wear * roll);
+    const cloth = blend(
+      PALETTE.canvas,
+      PALETTE.canvasSoil,
+      0.04 + 0.1 * roll + wear * (0.1 + 0.1 * roll),
+    );
     // Dust gathers on the frames of windows, and rain or frost carries it down from there.
     const run = 0.5 + 0.5 * Math.sin(point.x * 9 + point.z * 7 + lobe);
     const streaks = ports.map((hole) => {
       const under = hole.y - hole.height / 2 - y;
       return hole.lobe === lobe && under > 0 ? run * (1 - smoothstep(0.1, 1.6, under)) : 0;
     });
-    return blend(cloth, PALETTE.canvasSoil, 0.4 * wear * Math.max(0, ...streaks));
+    return blend(cloth, PALETTE.canvasSoil, 0.32 * wear * Math.max(0, ...streaks));
   };
   const rowAt = (y: number): number =>
     Math.min(
@@ -161,7 +168,8 @@ export function addCloak(parts: PartBin, options: CloakOptions): Skin {
     seams: seams.map((y) => y / height),
     swellMeters: 0.21,
     seamDepth: 0.5,
-    detail: 0.78,
+    // Shade is kept at corners, so wide triangles smear that of a frame over the cloth beside it.
+    detail: isNear ? 1.15 : 0.78,
     against: solids,
     group: QUILT,
     dyed: (t, s, point) =>

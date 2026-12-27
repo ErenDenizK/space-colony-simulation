@@ -202,7 +202,12 @@ export function furnish(
     [0.2, 0.84],
     [0.42, 0.66],
   ] as const)
-    addBasket(parts, slice.room, put(plan.ports[0]!.angle + aside, outer * out, height - 0.1), random);
+    addBasket(
+      parts,
+      slice.room,
+      put(plan.ports[0]!.angle + aside, outer * out, height - 0.1),
+      random,
+    );
   // Around the well: counters with a stove, shelves above them, and what grows under their lamps.
   const well = WELL_METERS + 0.32;
   for (let i = 0; i < 9; i += 1) {
