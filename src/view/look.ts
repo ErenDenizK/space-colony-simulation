@@ -369,10 +369,15 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     [[1, 1, 1.02], acid],
     [[0.94, 1, 1.08], rime],
   ]);
+  // Dust is mixed through all of the air, whose real height hardly depends on its pressure. Only the rim
+  // that one sees from space was made thinner above. Dust that followed it down would lie so shallow
+  // that a level look crosses nothing else, and a wall of rock 2.5 km away would drown in it. Where
+  // there is nearly no air, nothing hangs in it.
+  const mixed = lerp(1, 1 / dense, smoothstep(0.0005, 0.004, facts.site.pressureBar));
   const hazeHeight =
     gasHeight *
     blendWeighted([
-      [[0.95, 0, 0], dust + 0.001],
+      [[0.95 * mixed, 0, 0], dust + 0.001],
       [[0.6, 0, 0], mist],
       [[1, 0, 0], acid],
       [[0.6, 0, 0], rime],
