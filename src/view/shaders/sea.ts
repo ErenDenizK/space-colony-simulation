@@ -497,6 +497,9 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   float sine = dot(up, uStarDirection);
   if (sine > 0.002) {
     light += level.beam * glitter(n, eye, uStarDirection, variance + 4e-5, ahead);
+  } else if (level.pale > 0.0) {
+    // A giant lays a road of light on the water. The band of stars is too wide for one.
+    light += level.beam * nightSharp() * glitter(n, eye, key.to, variance + 4e-5 + 0.25 * key.wide * key.wide, ahead);
   }
   light += lampsOnWater(p, n, eye, ahead, variance);
 

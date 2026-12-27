@@ -5,6 +5,7 @@
 
 import { AIR, LIGHT } from './air.ts';
 import { CRATERS } from './craters.ts';
+import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
 import { GROUND, MOLTEN } from './terrain.ts';
 
@@ -40,6 +41,7 @@ float unshaded(float horizon, vec3 toward) {
 }
 
 void main() {
+  ${FIND_KEY}
   vec3 fromCenter = vPosition - uCenter;
   float r = length(fromCenter);
   vec3 up = fromCenter / r;
@@ -65,7 +67,8 @@ void main() {
   float flatter = 0.5 * smoothstep(9000.0, 34000.0, away);
   n = normalize(mix(n, up, flatter));
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian);
+  starWide = key.wide;
+  Craters craters = cratersAt(planet, turned(eye), turned(key.to), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian);
 #else
   Craters craters = NO_CRATERS;
 #endif
@@ -74,14 +77,14 @@ void main() {
   skin.film = page.film;
   skin.snow = page.snow;
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
-  skin.day = smoothstep(-0.02, 0.14, dot(broad, uStarDirection));
+  skin.day = smoothstep(-0.02, 0.14, dot(broad, key.to));
   // Dust does not stay on walls.
   skin.powder = (1.0 - uFeel.z) * (1.0 - page.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y)
     * smoothstep(0.66, 0.9, dot(n, up));
   skin.crust = page.snow * uSnowFeel.x;
   skin.lit = skin.lamp = 1.0;
   if (uShadeFrom.w > 0.5) skin.lamp = unshaded(page.horizon, uShadeFrom.xyz - vPosition);
-  else skin.lit = unshaded(page.horizon, leveled(uStarDirection, up));
+  else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp());
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
 #ifdef VENTS
@@ -94,7 +97,7 @@ void main() {
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
-  result += ember(fresh.y);
+  result += ember(fresh.y) + emberLit(color, n, page.open);
 #endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);

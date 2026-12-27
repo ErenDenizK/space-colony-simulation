@@ -67,13 +67,7 @@ import { openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
-import {
-  CONTRAST_COLORS,
-  DARK_ORBIT_CONTRAST,
-  ORBIT_CONTRAST,
-  ORBIT_PIVOT,
-  shadeBeside,
-} from './develop.ts';
+import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
@@ -127,8 +121,20 @@ import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { Programs } from './programs.ts';
 import { buildChop, SWELL_WAVES } from './sea.ts';
+import { SHADOW_HALVES } from './shadow-areas.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
+import {
+  dayInSight,
+  heldWay,
+  lampOver,
+  landInSight,
+  landShare,
+  nightGain,
+  nightLamp,
+  type NightLamp,
+  type Outlook,
+} from './night.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
 import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
@@ -314,8 +320,23 @@ const NIGHT_LAMP_GAIN = 28;
 const DUSK_WARMTH: Rgb = [1.14, 1, 0.8];
 /** Light of a clear night without a moon, in the same unit as starlight on the ground. */
 const NIGHT_LIGHT = 0.0022;
-/** Brighter side of the night sky, where no giant shines. */
-const NIGHT_SIDE = new Vector3(-0.72, 0.12, -0.7).normalize();
+/**
+ * How far land loses the blue of the night sky for the silver of its lamps. Beside a lit window the eye has
+ * closed, and next to that warm light the snow stays blue.
+ */
+const SILVERED = 0.4;
+/** What level ground gets of that sky, as a share of a sky that is even. See `nightOver`. */
+const NIGHT_LEVEL = 0.945;
+/**
+ * The maps of shadows begin to show what throws those of the night once no place that they reach and the
+ * eye can see still has the star. `past` is how far it stands behind that, as a sine, for hills are lit a
+ * little longer, and the shadows come in over `over`.
+ */
+const NIGHT_MAPS = { past: 0.01, over: 0.06 };
+/** From the middle of the widest map to its corners, in meters. */
+const SHADOWS_REACH = Math.max(...SHADOW_HALVES) * Math.SQRT2;
+/** Share of the light of a lamp in the night sky that clouds spread out where they cover all of it. */
+const CLOUDS_HOLD = 0.85;
 /** Light of a giant after the eye has lost most of its color. */
 const GIANT_WHITE: Rgb = [0.36, 0.42, 0.52];
 /** Radius of the world, in pixels of the page, below which a plain body replaces the ground. */
@@ -614,6 +635,13 @@ export class Stage {
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
   private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private company: Company | null = null;
+  /** What throws the shadows of the night where the eye looks, and the direction that they are drawn for. */
+  private nightLamp: NightLamp | null = null;
+  private nightWay = new Vector3(0, 1, 0);
+  /** How far a lit window close by has dazzled the eye, from 0 to 1. */
+  private dazzled = 0;
+  /** Where the star stood when its shadows were last asked for. */
+  private readonly shadesFrom = new Vector3(0, 1, 0);
   private world: WorldData | null = null;
   private storms: StormAir = [];
   private seaSeconds = 0;
@@ -727,7 +755,10 @@ export class Stage {
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
-      uNightSide: value(NIGHT_SIDE.clone()),
+      uNightSide: value(new Vector3(0, 0, 1)),
+      uNightTo: value(new Vector4(0, 1, 0, 0)),
+      uNightBeam: value(new Vector4()),
+      uNightFrom: value(new Vector4(0, 1, 0, 0)),
       uAirTables: value<Texture | null>(null),
       uMirrored: value<Texture | null>(null),
       uNoise: value(noise),
@@ -850,8 +881,7 @@ export class Stage {
       uPageBias: value(0),
       uShadeFrom: value(new Vector4()),
       uCloudTurn: value(0),
-      uFairClouds: value(0),
-      uFairLeft: value(1),
+      uFair: value(new Vector2(0, 1)),
       uLit: value<Texture | null>(null),
       uPlaces: value<Texture | null>(null),
       uFirstGuest: value(0),
@@ -874,8 +904,7 @@ export class Stage {
       uFree: value(new Vector4(1, 0, 0, 0)),
       uFreeUp: value(new Vector3(0, 1, 0)),
       uOpening: value(new Vector4()),
-      uShadeKept: value(1),
-      uShadeBlurred: value(0),
+      uShadeLeft: value(new Vector2(1, 0)),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -1022,7 +1051,7 @@ export class Stage {
     this.solids.add(town.solids);
     this.depths.add(town.depths);
     this.lines.add(town.lines);
-    town.setStar(this.starDirection);
+    town.setStar(this.shadesFrom);
     this.towns.add(town);
     return town;
   }
@@ -1725,7 +1754,7 @@ export class Stage {
         glslVersion,
         vertexShader: POOL_VERTEX,
         fragmentShader: POOL_FRAGMENT,
-        uniforms: { uPoolArea: this.shared.uPoolArea! },
+        uniforms: { uPoolArea: this.shared.uPoolArea!, uAround: { value: 0 } },
         depthTest: false,
         depthWrite: false,
         transparent: true,
@@ -1748,7 +1777,46 @@ export class Stage {
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
-    if (shadows) for (const town of this.towns) town.setStar(now);
+    if (shadows) this.shadesFrom.copy(now);
+  }
+
+  /**
+   * Finds what lights the night where the eye looks, and points the maps of shadows. By day and at dusk
+   * they show what the star sees. Once nothing that they reach can have its light, they show what the
+   * lamp of the night sees, so no picture pays for two sets.
+   */
+  private lightNight(outlook: Outlook, hand: HandPose | undefined): void {
+    const { shared } = this;
+    const { look, air } = this.world!;
+    const beam = shared.uNightBeam!.value as Vector4;
+    beam.w = 0;
+    const above = hand?.above ?? outlook.position.length() - look.radius;
+    this.dazzled = this.town.dazzleAt(
+      outlook.position.clone().add(shared.uCenter!.value as Vector3),
+    );
+    if (this.company) {
+      const up = hand?.up ?? new Vector3(0, 1, 0);
+      const straight = (sine: number): number => {
+        const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
+        const through = luminance(direct) * Math.max(sine, 0.05);
+        const clear = 1 - CLOUDS_HOLD * look.cloud.coverage;
+        return (clear * through) / Math.max(through + luminance(sky), 1e-9);
+      };
+      const glows = smoothstep(0, 0.01, look.surfaceBar);
+      const land = landInSight(outlook, look.radius);
+      const lamp = nightLamp(this.company, { up, land, dazzled: this.dazzled }, look.radius, {
+        straight,
+        glows,
+      });
+      this.nightLamp = lamp;
+      this.nightWay = heldWay(this.nightWay, lampOver(lamp, up).to, lamp.wide);
+      (shared.uNightTo!.value as Vector4).set(...lamp.to.toArray(), lamp.wide);
+      const sine = look.star ? this.starDirection.dot(up) : -1;
+      const sees = Math.sqrt(1 - (look.radius / (look.radius + Math.max(above, 0))) ** 2);
+      const from = -Math.min(sees, SHADOWS_REACH / look.radius) - NIGHT_MAPS.past;
+      beam.w = smoothstep(from, from - NIGHT_MAPS.over, sine);
+    }
+    for (const town of this.towns) town.setStar(beam.w > 0 ? this.nightWay : this.shadesFrom);
   }
 
   /** Sets what stands in the sky. */
@@ -1847,7 +1915,7 @@ export class Stage {
 
   /** How far the shade of single clouds gives way to that of all of them. See `flying-star.ts`. */
   setShadeBlurred(share: number): void {
-    this.shared.uShadeBlurred!.value = share;
+    (this.shared.uShadeLeft!.value as Vector2).y = share;
   }
 
   /** Moves the haze and the clouds. */
@@ -1991,9 +2059,13 @@ export class Stage {
    * Chooses how bright the picture is, as an eye would. It depends on the light
    * at the place that it looks at, on the height of the eye, and on how far it is turned toward
    * the star, never on the picture itself, so nothing can make it flicker.
+   *
+   * @param height 0 for an eye that stands on the ground, 1 for one in orbit.
+   * @param toDay The same, but only as far as the eye has the day in sight from there.
    */
   private adapt(
     height: number,
+    toDay: number,
     inView: Vector3,
     { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
     airs: readonly ShownAir[],
@@ -2056,7 +2128,8 @@ export class Stage {
     // A storm darkens the day, and the eye follows only part of the way.
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
     const near = (key * dimmed * Math.PI) / (white * total);
-    // From orbit the lit side is in view, so the eye settles for it.
+    // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
+    // and the eye stays as wide as it is on the ground there.
     const orbit = star
       ? this.world!.exposureInSpace * openedFor(this.starDirection.dot(inView))
       : near;
@@ -2067,8 +2140,16 @@ export class Stage {
       this.daylight *
       Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
+    // Thick smog glows all night with what is left of a star far behind the edge of a small planet. Seen from
+    // above, that is more light than the land has, and the eye closes for it. Else a night would be a dull day.
+    const smogged =
+      look.smog *
+      (1 - this.daylight) *
+      smoothstep(50, 450, altitude) *
+      (1 - smoothstep(0.55, 0.95, height));
     const exposure =
-      Math.exp(lerp(Math.log(near), Math.log(orbit), height)) * Math.exp(-2.6 * veil);
+      Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
+      Math.exp(-2.6 * veil - 0.9 * smogged);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
@@ -2077,8 +2158,8 @@ export class Stage {
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
-      star ? ORBIT_CONTRAST : DARK_ORBIT_CONTRAST,
-      height,
+      ORBIT_CONTRAST,
+      toDay,
     );
     develop.uContrast!.value += 2.7 * veil;
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
@@ -2086,11 +2167,11 @@ export class Stage {
     develop.uColorfulness!.value =
       1 +
       (contrast - 1 - 2.4 * veil) * CONTRAST_COLORS -
-      (dusk * 0.4 + 0.2 * look.smog) * (1 - height);
+      (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, height) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
     this.sideTheSky(airs, sine, height);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
@@ -2123,16 +2204,26 @@ export class Stage {
     const overhead = lightAtSite(look, this.world!.air, look.floatHeight, 0.6);
     // By day under smog, the light of the night sky would drown the orange.
     const nightShare = lerp(1, night / total, look.smog);
-    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, height);
+    const glow = nightShare * 0.00055 * Math.pow(open, 0.75) * lerp(1, 0.6, toDay);
     const nightly = NIGHT_BLUE.map(
       (blue, i) =>
         (blue + (GIANT_WHITE[i]! * giantLight) / dark) *
         Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) *
         (1 - 0.45 * look.cloud.coverage),
     ) as [number, number, number];
-    (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow));
-    const side = (this.shared.uNightSide!.value as Vector3).copy(NIGHT_SIDE);
-    if (giant) side.lerp(giant.direction, giantLight / night).normalize();
+    const level = NIGHT_LEVEL * luminance(nightly) * glow;
+    // Near the ground, the eye settles for the soil around the town. From above it sees both kinds.
+    const second = lerp(this.world!.soil[0], 0.5, height);
+    const land = landShare(look.ground, second) * level * exposure;
+    // By day nothing of this counts, and at dusk only its share. Over a sea of clouds there is no land.
+    const gain = look.cloudWorld
+      ? 1
+      : Math.pow(
+          nightGain(land / nightShare, height - toDay, this.nightLamp?.real ?? 0),
+          (1 - this.daylight) * (1 - this.dazzled),
+        );
+    (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
+    this.shareNight(Math.PI * level * gain);
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
@@ -2151,6 +2242,22 @@ export class Stage {
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
   }
 
+  /** Shares out the light that level ground gets by night: to what throws shadows, and to all the sky. */
+  private shareNight(level: number): void {
+    const { shared, nightLamp: lamp } = this;
+    (shared.uNightFrom!.value as Vector4).set(
+      this.world!.look.star ? 0 : 2,
+      lamp?.dome ?? 1,
+      lamp?.isBand ? 1 : 0,
+      SILVERED * (1 - this.dazzled),
+    );
+    if (!lamp) return;
+    const beam = shared.uNightBeam!.value as Vector4;
+    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level);
+    beam.set(r!, g!, b!, Math.max(beam.w, this.town.shadesNight ? 1e-6 : 0));
+    (shared.uNightSide!.value as Vector3).copy(lamp.side);
+  }
+
   /** Tells the shaders where in the air a free eye looks, and what it looks past. */
   private airOf(eye: EyePose): FreeAir {
     const { shared, starDirection, camera } = this;
@@ -2161,8 +2268,8 @@ export class Stage {
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     shared.uFar!.value = farShare(eye, air.skipped, look, shared.uCenter!.value as Vector3);
-    shared.uShadeKept!.value = air.shade;
-    shared.uFairLeft!.value =
+    (shared.uShadeLeft!.value as Vector2).x = air.shade;
+    (shared.uFair!.value as Vector2).y =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);
     const opening = shared.uOpening!.value as Vector4;
     if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
@@ -2241,7 +2348,7 @@ export class Stage {
       cloud.top + lift,
     );
     this.shared.uCloudGrowth!.value = growth;
-    this.shared.uFairClouds!.value = clouds.fair;
+    (this.shared.uFair!.value as Vector2).x = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
       low.extinction * (1 + 0.8 * wet),
       low.scaleHeight,
@@ -2382,6 +2489,14 @@ export class Stage {
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
     MOTIONS.upload(renderer);
+    const outlook = {
+      position: eye.position.clone().sub(center),
+      toward: eye.target.clone().sub(eye.position).normalize(),
+      up: eye.up,
+      half: { wide: width / 2 / perRadian, high: height / 2 / perRadian },
+    };
+    const day = dayInSight(outlook, look.star && this.starDirection, look.radius);
+    this.lightNight(outlook, eye.hand);
     const ground = this.heightBelow(eye.position);
     for (const { town } of parts) {
       town.hold();
@@ -2393,6 +2508,7 @@ export class Stage {
     const free = this.airOf(eye);
     this.adapt(
       eye.height,
+      eye.height * day,
       upInView(eye, this.shared.uCenter!.value as Vector3, look.radius),
       free,
       parts.map(({ town }) => this.airOver(town)),

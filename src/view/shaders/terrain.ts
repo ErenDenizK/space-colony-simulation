@@ -8,6 +8,7 @@ import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
 import { MIDDLE_GROUND } from './middle.ts';
+import { FIND_KEY } from './night-light.ts';
 import { ROCK } from './rock.ts';
 import { ON_SKETCH } from './pages.ts';
 import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
@@ -395,7 +396,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   vec2 at = skinPlace(p);
   vec2 dx = dFdx(at);
   vec2 dy = dFdy(at);
-  skin.day = smoothstep(-0.02, 0.14, dot(n, uStarDirection));
+  skin.day = smoothstep(-0.02, 0.14, dot(n, key.to));
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
   float wide = sqrt(max(dot(dx, dx), dot(dy, dy)));
   float flat_ = smoothstep(0.75, 0.93, dot(n, up));
@@ -499,13 +500,13 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float thrown = skinned * (1.0 - smoothstep(0.15, 0.4, skin.foot));
   float sharp = skinned * (1.0 - smoothstep(0.02, 0.09, skin.foot));
   if (thrown > 0.0) {
-    float sine = dot(up, uStarDirection);
+    float sine = dot(up, key.to);
     // Seen at a flat angle, a pixel is long, and a shadow does not have to be sharper than that.
     float broad = min(sqrt(skin.foot * wide), 4.0 * skin.foot);
     // What faces away from the star has no light to lose.
-    if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85 && dot(n, uStarDirection) > 0.0) {
+    if (keyIsSharp() && sine > 0.0 && sine < 0.85 && dot(n, key.to) > 0.0) {
       float reach = max(clamp(0.085 / max(sine, 0.05), 0.1, 1.1), min(0.3 / max(sine, 0.1), 3.5 * skin.foot));
-      skin.lit = mix(1.0, shadedFrom(at, here.x, uStarDirection, reach, broad), thrown);
+      skin.lit = mix(1.0, shadedFrom(at, here.x, key.to, reach, broad), thrown);
     }
     if (sharp > 0.0) {
       vec3 to = uLampPosition.xyz - p;
@@ -531,18 +532,20 @@ vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
  */
 float imaged = 0.0; // share of the light that answered() returned which is a mirror image
 vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
-  float back = max(dot(eye, uStarDirection), 0.0);
+  // Where the light is wide, no place lies right in front of it.
+  float sharp = nightSharp();
+  float back = max(dot(eye, key.to), 0.0) * sharp;
   light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
   // Between coarse grains lie shadows. Whoever looks away from the star sees none of them, and
   // whoever looks toward it sees them all, so a plain has a bright side and a dark one.
-  light.star *= 1.0 + (0.3 * dot(eye, uStarDirection) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
+  light.star *= 1.0 + (0.3 * dot(eye, key.to) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
   light.colony *= skin.lamp;
   vec3 result = reflected(color, light);
-  float facing = dot(n, uStarDirection);
+  float facing = dot(n, key.to);
   if (skin.snow > 0.0) {
     // Light that went in comes out again some way off, and has lost its red.
     float wrap = max((facing + 0.55) / 1.55, 0.0) - max(facing, 0.0) * skin.lit;
-    wrap *= skin.day * smoothstep(-0.02, 0.06, dot(up, uStarDirection));
+    wrap *= skin.day * smoothstep(-0.02, 0.06, dot(up, key.to));
     result += skin.snow * color * vec3(0.5, 0.78, 1.0) * light.beam * max(wrap, 0.0) * 0.42 / PI;
     // Some crystals lie just so that they mirror the star or the lamp into the eye.
     float size = max(0.011, skin.foot * 2.4);
@@ -551,17 +554,17 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     vec2 to = fract(p.xz / level) - 0.5;
     float spot = smoothstep(0.42, 0.1, length(to));
     vec3 tilted = normalize(n + (h - 0.5) * 1.1);
-    float glint = pow(max(dot(tilted, normalize(eye + uStarDirection)), 0.0), 340.0);
+    float glint = pow(max(dot(tilted, normalize(eye + key.to)), 0.0), 340.0) * sharp;
     vec3 lampWay = normalize(uLampPosition.xyz - p);
     float spark = pow(max(dot(tilted, normalize(eye + lampWay)), 0.0), 340.0);
     float seen = (1.0 - smoothstep(0.012, 0.06, skin.foot)) * spot * skin.snow;
     // Good crystals are rare, and those that mirror the star lie where one looks toward it.
     seen *= step(0.72, fract(dot(h, vec3(7.1, 13.7, 3.3))));
-    float ahead = smoothstep(0.15, 0.85, -dot(eye, uStarDirection));
+    float ahead = smoothstep(0.15, 0.85, -dot(eye, key.to));
     result += seen * (light.beam * skin.lit * glint * 2.6 * ahead + light.colony * spark * 2.2);
   }
   if (skin.crust > 0.0) {
-    float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), 46.0);
+    float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), 46.0) * sharp;
     float graze = pow(clamp(1.0 - dot(eye, n), 0.0, 1.0), 4.0);
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
@@ -574,7 +577,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     vec3 way = reflect(-eye, calm);
     vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
     float power = mix(26.0, 900.0, skin.film);
-    float shine = pow(max(dot(normalize(eye + uStarDirection), calm), 0.0), power) * (power + 8.0) / 60.0;
+    float shine = pow(max(dot(normalize(eye + key.to), calm), 0.0), power) * (power + 8.0) / 60.0 * sharp;
     mirrored += light.beam * skin.lit * shine * 0.6;
     vec3 to = uLampPosition.xyz - p;
     if (uLampPosition.w > 0.0) {
@@ -597,6 +600,11 @@ uniform int uVents;
 uniform vec4 uVent[14]; // direction from the middle of the planet, and radius of the cone
 uniform float uEmber; // its light
 const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
+/** Light that a flow throws on the ground beside it, where 1 is that of the flow, and the way to it. */
+float besideFlow = 0.0;
+vec3 toFlow = vec3(0.0);
+/** A flow is drawn darker than it is, or it would burn out. Its light on the ground makes up for some of that. */
+const float EMBER_LIGHTS = 3.4;
 
 /**
  * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
@@ -631,6 +639,9 @@ vec2 molten(vec3 planet, float away) {
       float rim = smoothstep(0.086, 0.1, shore);
       black = max(black, lake);
       heat = max(heat, lake * clamp(0.1 + 0.9 * glowing + 0.8 * rim * middle.g, 0.0, 1.0));
+    } else {
+      // The wall around the lake sees all of it. From outside, the edge hides it.
+      besideFlow = max(besideFlow, 0.3 * smoothstep(0.15, 0.1, shore));
     }
 
     // Flows leave the edge, bend with the ground, and grow wide and cold on their way.
@@ -647,9 +658,18 @@ vec2 molten(vec3 planet, float away) {
       // Where a path runs across the slope, the way to its middle is shorter than the arc.
       float across = r * down * (1.5 * cos(r * 9.0 + swing.x) + 1.6 * cos(r * 23.0 + swing.y) + 1.8 * cos(r * 61.0 + swing.z));
       float side = abs(sin(turn)) * d / sqrt(1.0 + across * across);
-      float along = (r - 0.09) / (mix(0.3, 0.9, luck.z * luck.z) - 0.09);
-      if (along < 0.0 || along > 1.1) continue;
-      float reach = radius * mix(0.01, 0.034, along) * (0.8 + 0.5 * middle.b);
+      float long_ = mix(0.3, 0.9, luck.z * luck.z) - 0.09;
+      float along = (r - 0.09) / long_;
+      if (along < 0.0 || along > 1.5) continue;
+      float reach = radius * mix(0.01, 0.034, min(along, 1.1)) * (0.8 + 0.5 * middle.b);
+      // A flow is a band of light that lies on the ground. Its cracks are close together, so a few widths
+      // away they are one. Most of what reaches the ground there comes back from its smoke.
+      float wide = length(vec2(side, max(along - 1.0, 0.0) * long_ * radius)) / (1.7 * reach);
+      float thrown = mix(1.0, 0.45, min(along, 1.0)) * smoothstep(0.0, 0.06, along) / pow(1.0 + wide * wide, 1.6);
+      if (thrown > besideFlow) {
+        besideFlow = thrown;
+        toFlow = cross(axis, to / max(d, 1.0)) * (turn > 0.0 ? -1.0 : 1.0) * smoothstep(0.0, reach, side);
+      }
       float body = smoothstep(reach + foot, reach * 0.8, side) * smoothstep(1.06, 0.98, along + (side * side) / (reach * reach) * 0.05);
       // Older flows lie to both sides of the young one. Dust has made them pale, and their edge is ragged.
       float ragged = reach * (1.35 + 2.2 * (middle.g - 0.5) + 1.2 * (small.b - 0.5));
@@ -660,17 +680,30 @@ vec2 molten(vec3 planet, float away) {
       float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
       float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);
       float torn = smoothstep(0.3, 0.72, small.r * 0.6 + small.g * 0.4 + 0.3 * (1.0 - along));
-      float front = smoothstep(0.86, 1.0, along) * smoothstep(0.55, 0.8, small.b);
+      // It glows softly between the blocks there. Hard edges would break it into crumbs.
+      float front = smoothstep(0.82, 1.0, along) * smoothstep(0.38, 0.86, small.b) * smoothstep(reach, 0.2 * reach, side);
       heat = max(heat, body * (run * torn * mix(1.0, 0.35, along) + 0.5 * front));
     }
   }
   // Nobody would have landed beside a flow.
-  return vec2(black, heat) * smoothstep(900.0, 2600.0, length(vPosition));
+  float shown = smoothstep(900.0, 2600.0, length(vPosition));
+  besideFlow *= shown;
+  return vec2(black, heat) * shown;
 }
 
 /** Hot rock is orange, and what has begun to cool is red. */
 vec3 ember(float heat) {
   return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
+}
+
+/**
+ * Light of a flow that the ground beside it sends back. Even the blackest crust is glassy and sends some.
+ * The normal n is along the axes of the picture.
+ */
+vec3 emberLit(vec3 color, vec3 n, float open) {
+  if (besideFlow <= 0.0) return vec3(0.0);
+  float faces = 0.3 + 1.1 * max(dot(turned(n), toFlow), 0.0);
+  return max(color, vec3(0.07)) * ember(0.55) * EMBER_LIGHTS * besideFlow * faces * open;
 }
 `;
 
@@ -756,6 +789,7 @@ float horizonAt(vec2 at, vec2 way, float lift) {
 #endif
 
 void main() {
+  ${FIND_KEY}
   vec3 fromCenter = vPosition - uCenter;
   float r = length(fromCenter);
   vec3 up = fromCenter / r;
@@ -788,7 +822,8 @@ void main() {
   float pixel = away / uPixelsPerRadian;
 #endif
 #ifdef CRATERS
-  Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), pixel);
+  starWide = key.wide;
+  Craters craters = cratersAt(planet, turned(eye), turned(key.to), turned(block ? up : n), pixel);
 #else
   Craters craters = NO_CRATERS;
 #endif
@@ -948,7 +983,7 @@ void main() {
     skin.powder *= 1.0 - strange;
     skin.crust *= 1.0 - strange;
     skin.snow = mix(skin.snow, top.snow, strange);
-    skin.day = mix(skin.day, smoothstep(-0.02, 0.14, dot(n, uStarDirection)), strange);
+    skin.day = mix(skin.day, smoothstep(-0.02, 0.14, dot(n, key.to)), strange);
     // What stays behind from the ice is finer than the dust of the land, and grayer.
     vec3 left = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))), 0.4) * 0.9;
     color = mix(color, mix(mix(blackened(top.color, settled.dark), uSeaColor * 1.6, top.water), left, dust), wet);
@@ -966,7 +1001,7 @@ void main() {
   if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
 #endif
   vec3 flat_ = leveled(n, up);
-  vec3 toward = uShadeFrom.w > 0.5 ? uShadeFrom.xyz - vPosition : leveled(uStarDirection, up);
+  vec3 toward = uShadeFrom.w > 0.5 ? uShadeFrom.xyz - vPosition : leveled(key.to, up);
   float far = length(toward.xz);
   float horizon = far > 0.05 * abs(toward.y) ? horizonAt(vMap, toward.xz / far, settled.lift) : -0.5;
   // Eight bits show steps in a smooth plain, unless chance decides where one ends.
@@ -993,12 +1028,12 @@ void main() {
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
-  if (settledShare(uSettledNear, vPosition.xz) > 0.0)
-    light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);
+  if (settledShare(uSettledNear, vPosition.xz) > 0.0 && key.wide < WIDE_LAMP)
+    light.star *= settledShade(vPosition.xz, key.to, settled.lift, dot(up, key.to), foot);
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
-  result += ember(fresh.y);
+  result += ember(fresh.y) + emberLit(color, n, open);
 #endif
 
 #ifdef SEA
@@ -1023,6 +1058,7 @@ void main() {
       float side = 0.5 + 0.5 * dot(ray, uNightSide);
       vec3 image = share * open * (skyMirrored(vPosition - uCenter, up, ray, spread) + uNight * (0.05 + 0.4 * side * side * side));
       if (sine > 0.002) image += light.beam * skin.lit * glitter(n, eye, uStarDirection, rough, ahead);
+      else if (light.pale > 0.0) image += light.beam * skin.lit * nightSharp() * glitter(n, eye, key.to, rough + 0.25 * key.wide * key.wide, ahead);
       image += lampsOnWater(vPosition, n, eye, ahead, rough);
       sent = mix(sent, image, bare);
       result *= 1.0 - share * bare;

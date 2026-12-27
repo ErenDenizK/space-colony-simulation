@@ -67,12 +67,13 @@ export class CloudShade {
     const layer = shared.uCloud!.value as Vector4;
     // Without clouds, nobody reads it.
     if (layer.x <= 0) return;
+    const fair = shared.uFair!.value as Vector2;
     const now: Weather = {
       clouds: shared.uCloudMap!.value as Texture | null,
       layer: layer.clone(),
       drift: (shared.uDrift!.value as Vector3).clone(),
-      fair: shared.uFairClouds!.value as number,
-      fairLeft: shared.uFairLeft!.value as number,
+      fair: fair.x,
+      fairLeft: fair.y,
       veil: (shared.uVeil!.value as Vector2).x,
     };
     const { target, strips, last } = this;

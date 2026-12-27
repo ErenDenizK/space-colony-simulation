@@ -12,6 +12,7 @@ import { MAX_VENTS } from '../vents.ts';
 import { DECK_FINISH } from '../objects/shape.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
 import { MOTION } from './motion.ts';
+import { FIND_KEY } from './night-light.ts';
 import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
@@ -630,7 +631,7 @@ vec3 shaded() {
     // only the finest shadow map can tell where, so far from a window it does not count.
     starFrom = vTrait.z > 0.02 ? 0.0 : 2.0;
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
-    light.star *= smoothstep(0.02, 0.12, vTrait.z);
+    light.star *= smoothstep(0.02, 0.12, vTrait.z) * (light.pale > 0.0 ? uNightBeam.w : 1.0);
     // Walls and floor pass some of it on.
     light.sky += (uNight * PI + uStarLight * skyAt(0.0, uStarDirection.y)) * 0.05 * free;
     vec3 lamps = lampsOf(room, vPosition, n, free);
@@ -822,8 +823,8 @@ vec3 shaded() {
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
     sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
-    float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;
-    float facing = max(dot(n, uStarDirection), 0.0);
+    float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp();
+    float facing = max(dot(n, key.to), 0.0);
     vec3 star = facing > 0.0 ? light.star / max(facing, 0.05) * 0.04 * shine : vec3(0.0);
     result += gloss * (fresnel * sky * open + star);
   }
@@ -898,8 +899,8 @@ vec4 filmed() {
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);
   vec3 seen = mix(below, above, smoothstep(-0.05, 0.08, dot(mirrored, up)));
   float power = glass ? 900.0 : 160.0;
-  float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;
-  float facing = max(dot(n, uStarDirection), 0.0);
+  float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp();
+  float facing = max(dot(n, key.to), 0.0);
   vec3 star = facing > 0.0 ? light.star / max(facing, 0.05) * 0.04 * shine : vec3(0.0);
   // Dust lies on what faces up, and rain or wind has drawn it down in streaks.
   float fine = texture(uNoise, vPosition / 1.3).g * 0.6 + texture(uNoise, vPosition * vec3(1.7, 0.35, 1.7)).r * 0.4;
@@ -929,6 +930,7 @@ vec4 filmed() {
 #endif
 
 void main() {
+  ${FIND_KEY}
   vec3 coat = coatOf(vState.y);
   aging = vec4(wearOf(vState.y), coat.xy);
   hoar = coat.z;
@@ -1086,7 +1088,7 @@ precision highp float;
 uniform vec4 uPoolArea;
 in vec2 corner;
 in vec4 spot; // x, z, heading, reach
-in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon, or below -3 by its height for a lamp that shines down
+in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon and -2.5 for what is around a home, or below -3 by its height for a lamp that shines down
 out vec2 vAt;
 flat out vec4 vLight;
 flat out float vReach;
@@ -1104,6 +1106,7 @@ void main() {
 `;
 export const POOL_FRAGMENT = /* glsl */ `
 precision highp float;
+uniform float uAround; // how much of the light around homes the eye sees
 in vec2 vAt;
 flat in vec4 vLight;
 flat in float vReach;
@@ -1116,10 +1119,13 @@ void main() {
     return;
   }
   if (vLight.a < -1.5) {
-    // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
+    // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it. That of a
+    // home stays closer, so that the night is dark again between one and the next.
+    bool isHome = vLight.a < -2.2;
     float all = dot(vAt, vAt);
     float rim = 1.0 - smoothstep(0.6, 1.0, sqrt(all) / vReach);
-    outColor = vec4(vLight.rgb * rim / pow(1.0 + all / 500.0, 1.5), 0.0);
+    float seen = isHome ? uAround : 1.0;
+    outColor = vec4(vLight.rgb * seen * rim / pow(1.0 + all / (isHome ? 130.0 : 500.0), 1.5), 0.0);
     return;
   }
   if (vLight.a < 0.0) {
