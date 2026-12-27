@@ -54,7 +54,7 @@ import {
 } from './settling.ts';
 import { SHIP_DAYS, shipAwayOn, shipHeightAt } from './pad.ts';
 import { outdoorsOn } from './signs.ts';
-import { panelsAt, panelsInYard, stacked } from './survey/panels.ts';
+import { panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { scaleAt, Traffic, type Outsider } from './traffic.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
@@ -236,6 +236,8 @@ export class ShownColony {
   /** What the figures outside were last fitted to. */
   private watched = { closeUp: false, playing: false, calm: false };
   private walkedTo = 0;
+  /** The racks for panels in the yard, in the order in which people fill them. */
+  private racks: readonly Placement[] | null = null;
   private planned: { key: string; day: number; seconds: number } | null = null;
   /** Whether the day has changed since then while nobody saw it. */
   private isOutdated = false;
@@ -311,6 +313,7 @@ export class ShownColony {
     this.target = target && row >= 0 ? { placement: row, slot: target.slot } : null;
     this.walkers.take(state);
     if (layout !== before.layout) {
+      this.racks = null;
       // These speak of rows, and there are others now. The next picture tells which.
       this.covers = [];
       this.shut = { key: '', rows: new Set() };
@@ -364,6 +367,7 @@ export class ShownColony {
       const { from = 0, until = Infinity, on, plot } = placement;
       if (this.day >= until) return 0;
       if (plot !== undefined) return this.wantedOnSite(placement.kind, plot);
+      if (placement.kind === 'panels') return this.isOut(placement) ? 1 : 0;
       const risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
       // What people added to a house stands and falls with it.
       return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
@@ -394,6 +398,15 @@ export class ShownColony {
     if (kind === 'panels') return 1;
     if (kind === 'stakes') return done < STAKES_UNTIL || !isCovered(project.kind) ? 1 : 0;
     return done;
+  }
+
+  /** Whether a rack stands in the yard on this day. */
+  private isOut(rack: Placement): boolean {
+    const racks = (this.racks ??= this.plan.placements.filter(
+      ({ kind, plot }) => kind === 'panels' && plot === undefined,
+    ));
+    const out = racksInYard(panelsInYard(this.state, this.day), racks.length);
+    return racks.indexOf(rack) < out;
   }
 
   /** How far the work on a site shows, up to its closed cloth. */

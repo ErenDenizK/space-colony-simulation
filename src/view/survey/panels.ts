@@ -11,7 +11,7 @@ import { HAULING_PER_TONNE } from '../../core/colony/home-ship.ts';
 import { shareDone } from '../../core/colony/sites.ts';
 import { STEP_DAYS, type ColonyState, type Project } from '../../core/colony/types.ts';
 import { clamp } from '../../core/math.ts';
-import { PANEL } from '../objects/plots.ts';
+import { PANEL, PANELS_IN_STACK } from '../objects/plots.ts';
 
 /**
  * Shares of the work on a building between which its panels go from the pile into its walls. Before
@@ -67,3 +67,16 @@ export function stacked(panels: number, stacks: number, most: number): number[] 
 }
 /** Nobody begins a new rack before the last one holds so many. */
 const LEAST_FULL = 8;
+
+/** Racks stand in the yard in rows of so many. */
+export const RACKS_IN_ROW = 6;
+
+/**
+ * How many racks stand in the yard: as many rows as the panels need, and at least one. The iron of
+ * all others is needed elsewhere, so nobody leaves them there. In 40 years of the trial, that number
+ * changes seven times. With a rack to spare, it would be 21 times.
+ */
+export function racksInYard(panels: number, racks: number): number {
+  const used = stacked(panels, racks, PANELS_IN_STACK).filter((one) => one > 0).length;
+  return Math.min(racks, RACKS_IN_ROW * Math.max(1, Math.ceil(used / RACKS_IN_ROW)));
+}

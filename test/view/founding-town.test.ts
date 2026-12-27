@@ -16,7 +16,7 @@ import { touchdownsOf } from '../../src/view/pad.ts';
 import { atOnce, Reading, type Place } from '../../src/view/reading.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { apart, awayFromBox, gapBetween, type Box } from '../../src/view/survey/plane.ts';
-import { panelsAt, panelsInYard, stacked } from '../../src/view/survey/panels.ts';
+import { panelsAt, panelsInYard, racksInYard, stacked } from '../../src/view/survey/panels.ts';
 import { lotsOf, type Survey } from '../../src/view/survey/survey.ts';
 import { Living, placeOn } from './living.ts';
 
@@ -142,6 +142,23 @@ describe('a town that people build on its survey', () => {
     // What robots cast before the landing: 241 tonnes.
     expect(panelsInYard(stateOn(0), 0) * PANEL.kilograms).toBeCloseTo(241_000, -4);
     expect(stacked(12, 3, 10)).toEqual([8, 4, 0]);
+  });
+
+  it('keeps no row of racks in the yard that holds no panels, except for the last one', () => {
+    expect([0, 48, 49, 142, 999].map((panels) => racksInYard(panels, 24))).toEqual([
+      6, 6, 12, 18, 24,
+    ]);
+    for (const day of [0, 460, 1_500]) {
+      const living = townOn(day);
+      const yard = rowsOf(living, 'panels').filter(({ p }) => p.plot === undefined);
+      const standing = yard.filter(({ row }) => living.told.growth[row]! > 0);
+      const full = yard.filter(({ p }) => p.variant > 0);
+      expect(
+        full.every((one) => standing.includes(one)),
+        `day ${day}`,
+      ).toBe(true);
+      expect(standing.length).toBeLessThan(Math.max(1, full.length) + 6);
+    }
   });
 
   it('leaves the hold emptier from day to day, and never fuller', () => {

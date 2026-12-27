@@ -28,6 +28,7 @@ import {
 import { doorOf, type Pad } from '../settling.ts';
 import { isCovered } from '../unfolding.ts';
 import { pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
+import { RACKS_IN_ROW } from './panels.ts';
 import { heapBox, isBeforeEye } from './lay.ts';
 import {
   apart,
@@ -235,9 +236,9 @@ function makeRoomFor(
 }
 
 /** Places for stacks in the yard, those far from the ship first. Two rows share an aisle. */
-export function yardStacks({ x, z, heading, width, depth }: Box): Spot[] {
+export function yardStacks({ x, z, heading, depth }: Box): Spot[] {
   const { across, along, aisle } = STACKS;
-  const columns = Math.floor((width - aisle + across - RACK.width) / across);
+  const columns = RACKS_IN_ROW;
   const rows = Math.floor((depth - aisle + along - RACK.depth) / along);
   const wide = columns * across + aisle;
   const deep = rows * along + aisle;
