@@ -1,9 +1,0 @@
-{"page":"planet=trappist-1e&change=siteAngleDegrees_25&seed=1&settle&still=26&hour=0.4&ui=bare&quality=high"}
-t0 {"ms":5860,"day":9541.145,"clock":0.5,"rain":26.2,"programs":75,"unforeseen":[],"maps":15}
-t1 {"ms":45,"day":9541.146,"clock":0.5,"rain":26.4,"programs":75,"unforeseen":[],"maps":16}
-t2 {"ms":116,"day":9541.146,"clock":0.5,"rain":26.4,"programs":75,"unforeseen":[],"maps":17}
-t3 {"ms":88,"day":9541.146,"clock":0.5,"rain":26.5,"programs":75,"unforeseen":[],"maps":18}
-t4 {"ms":106,"day":9541.146,"clock":0.5,"rain":26.4,"programs":75,"unforeseen":[],"maps":19}
-t5 {"ms":195,"day":9541.146,"clock":0.5,"rain":26.4,"programs":75,"unforeseen":[],"maps":20}
-t6 {"ms":80,"day":9541.147,"clock":0.5,"rain":26.2,"programs":75,"unforeseen":[],"maps":21}
-t7 {"ms":323,"day":9541.147,"clock":0.5,"rain":26.1,"programs":75,"unforeseen":[],"maps":22}
