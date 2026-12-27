@@ -57,8 +57,10 @@ export interface SeaBed {
    * From half a meter below high water, where no mud stays, the last one is that height, below 0.
    */
   values: Float32Array;
-  /** How far the sea stands below high water now. */
+  /** How far the sea stands below high water now. See `lower`. */
   ebb: number;
+  /** Whether the sea reaches a cell at this level. Hollows behind a bar hold water of their own. */
+  isSea: Uint8Array;
   /** How far it falls altogether. */
   tide: number;
 }
@@ -85,15 +87,23 @@ function between(values: Float32Array, size: number, u: number, v: number): numb
   );
 }
 
-/** Height of the bed above high water at a place, or null beyond the map. */
+/**
+ * Height of the bed above high water at a place, or null beyond the map. A hollow that lies below the
+ * sea without being a part of it counts as high as the sea. Its water comes from the map.
+ */
 export function bedAt(
-  { heights, size, half, middle }: SeaBed,
+  { heights, size, half, middle, isSea, ebb }: SeaBed,
   x: number,
   z: number,
 ): number | null {
   const [u, v] = [(x - middle[0]) / half, (z - middle[1]) / half];
   if (Math.max(Math.abs(u), Math.abs(v)) > 0.985) return null;
-  return between(heights, size, (u * 0.5 + 0.5) * size - 0.5, (v * 0.5 + 0.5) * size - 0.5);
+  const [i, k] = [(u * 0.5 + 0.5) * size - 0.5, (v * 0.5 + 0.5) * size - 0.5];
+  const own = between(heights, size, i, k);
+  const least = 0.06 - ebb;
+  if (own >= least) return own;
+  const isOpen = isSea[clamp(Math.round(k), 0, size - 1) * size + clamp(Math.round(i), 0, size - 1)];
+  return isOpen ? own : least;
 }
 
 /** Mean over a square of 2r + 1 cells, three times, which comes close to a bell. */
@@ -361,8 +371,10 @@ export function layBed(
         value(x, z, 150, 4 + Math.floor(phase)) + 0.35 * medium,
       );
       let own = high * (round - 0.5) * lerp(0.3, 1, breaks);
-      // Currents dig wide shallow hollows, and longer waves of sand lie across them.
-      own += 0.24 * value(x, z, 41, 11) + 0.15 * value(x, z, 17, 12) + 0.05 * value(x, z, 6.1, 13);
+      // Currents dig wide shallow hollows. Waves level whatever is short: moving sand evens out a bump
+      // the faster, the shorter it is, with the square of its length. So hardly any short one is left,
+      // and the water behind a bar lies there as one long quiet band.
+      own += 0.2 * value(x, z, 74, 11) + 0.05 * value(x, z, 33, 12) + 0.012 * value(x, z, 13, 13);
       heights[at] = Math.min(base + own * holds, base * 0.35);
       calm[at] = (1 - round) * holds;
     }
@@ -376,7 +388,7 @@ export function layBed(
       if (smooth[at]! >= 0) continue;
       const [x, z] = placeOf(i, k);
       rough[at]! +=
-        7 * flat * (value(x, z, 27, 41) + 0.6 * value(x, z, 11, 42) + 0.2 * value(x, z, 4, 43));
+        flat * (16 * value(x, z, 58, 44) + 7 * value(x, z, 27, 41) + 3 * value(x, z, 11, 42));
     }
   const first = filled(rough, size, 1e-4);
   steepest(first.level, first.to, size);
@@ -393,6 +405,8 @@ export function layBed(
   const carved = heights.slice();
   const runs = new Float32Array(count).fill(-1e3);
   const passed = new Float32Array(count).fill(Infinity);
+  /** Where the middle of a channel lies in the end, for each cell that it was led through. */
+  const bends = new Float32Array(2 * count);
   const springs: number[] = [];
   for (let at = 0; at < count; at += 1) if (drains[at]! >= SPRING) springs.push(at);
   const fed = new Uint8Array(count);
@@ -419,16 +433,43 @@ export function layBed(
       if (first.level[at]! < -tide - 3) break;
     }
     // Water does not turn in steps of a cell.
+    const mouth = path[path.length - 1]!;
+    const isMet = path.length > 1 && bends[2 * mouth.at]! !== 0;
     let line = path.map(({ x, z }) => [x, z] as [number, number]);
-    for (let round = 0; round < 14; round += 1)
+    // It ends where the other one flows now, and not where that was led through at first.
+    if (isMet) line[line.length - 1] = [bends[2 * mouth.at]!, bends[2 * mouth.at + 1]!];
+    for (let round = 0; round < 70; round += 1)
       line = line.map((p, n) => {
         const [a, b] = [line[Math.max(n - 1, 0)]!, line[Math.min(n + 1, line.length - 1)]!];
         return n === 0 || n === line.length - 1
           ? p
           : [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
       });
+    // Then it swings from side to side: one bend and its counterpart take about eleven widths, and
+    // reach out by a little more than one (Leopold and Wolman 1960, from memory).
+    const swing: number[] = [];
+    const across: [x: number, z: number][] = [];
+    let phase = 6.28 * (0.5 + 0.5 * value(head % size, Math.floor(head / size), 9, 51));
+    line = line.map(([x, z], n) => {
+      const [a, b] = [line[Math.max(n - 4, 0)]!, line[Math.min(n + 4, line.length - 1)]!];
+      const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+      const long = Math.max(Math.hypot(dx, dz), 1e-6);
+      const wide = Math.max(path[n]!.wide, 1.2) / step;
+      phase += 6.28 / (11 * wide);
+      const ends = smoothstep(0, 30, n) * (isMet ? smoothstep(0, 30, line.length - 1 - n) : 1);
+      const side = Math.sin(phase + 1.2 * value(x, z, 60, 52)) * ends;
+      swing.push(side);
+      across.push([-dz / long, dx / long]);
+      const far = 1.15 * wide * side;
+      return [x - (dz / long) * far, z + (dx / long) * far];
+    });
     path.forEach(({ deep, wide, bed: low }, n) => {
       const [cx, cz] = line[n]!;
+      const { at: own } = path[n]!;
+      if (bends[2 * own] === 0) {
+        bends[2 * own] = cx;
+        bends[2 * own + 1] = cz;
+      }
       const r = Math.max(wide / 2 / step, 0.75);
       const reach = Math.ceil(2.6 * r);
       // Its water: a few centimeters, more where more of it comes.
@@ -437,7 +478,12 @@ export function layBed(
         for (let di = -reach; di <= reach; di += 1) {
           const [i, k] = [Math.round(cx) + di, Math.round(cz) + dk];
           if (i < 1 || k < 1 || i >= size - 1 || k >= size - 1) continue;
-          const far = Math.hypot(i - cx, k - cz) / r;
+          const [nx, nz] = across[n]!;
+          const aside = ((i - cx) * nx + (k - cz) * nz) / r;
+          // Water runs fastest along the outside of a bend and cuts a steep bank there. On the inside
+          // it lays down a gentle one.
+          const outside = clamp(aside * swing[n]!, -1, 1);
+          const far = (Math.hypot(i - cx, k - cz) / r) * (1 + 0.32 * outside);
           if (far > 2.6) continue;
           const at = k * size + i;
           // A flat bed with banks that slide in, and not a trough.
@@ -495,5 +541,33 @@ export function layBed(
           ? -clamp(own + 0.5, 0, 1.6)
           : calm[at]! * smoothstep(-0.25, 0.35, value(x, z, 64, 31) + 0.4 * value(x, z, 17, 32));
     }
-  return { size, middle, half, heights: bed, values, ebb: 0, tide };
+  return { size, middle, half, heights: bed, values, ebb: 0, tide, isSea: new Uint8Array(count) };
+}
+
+/** Lets the sea fall so far, and finds out where it still is. */
+export function lower(bed: SeaBed, ebb: number): void {
+  const { size, heights, isSea } = bed;
+  bed.ebb = ebb;
+  isSea.fill(0);
+  // From the lowest place of the bed the sea spreads over all that lies below its level.
+  let lowest = 0;
+  for (let at = 1; at < heights.length; at += 1) if (heights[at]! < heights[lowest]!) lowest = at;
+  const next = [lowest];
+  isSea[lowest] = 1;
+  while (next.length > 0) {
+    const at = next.pop()!;
+    const [x, k] = [at % size, Math.floor(at / size)];
+    for (const [i, row] of [
+      [x - 1, k],
+      [x + 1, k],
+      [x, k - 1],
+      [x, k + 1],
+    ] as const) {
+      if (i < 0 || row < 0 || i >= size || row >= size) continue;
+      const other = row * size + i;
+      if (isSea[other] || heights[other]! >= -ebb) continue;
+      isSea[other] = 1;
+      next.push(other);
+    }
+  }
 }

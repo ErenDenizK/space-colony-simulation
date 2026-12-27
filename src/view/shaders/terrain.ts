@@ -970,9 +970,9 @@ void main() {
       bared.under = smoothstep(-soft, soft, deep);
       bared.depth = max(deep, 0.0) + 0.3 * soft;
       float above = max(-deep, 0.0);
-      // Sand full of water shines. A few millimeters higher the water has sunk between the grains.
-      // Sand that is wet through goes on shining a little, most of all where one looks along it.
-      bared.gloss = (0.55 * exp(-above / (0.005 + hidden)) + 0.45 * exp(-above / (0.035 + 0.12 * bared.mud))) * mix(0.8, 1.0, bared.mud);
+      // Sand full of water shines. A few millimeters higher the water has sunk between the grains, and
+      // a hand's width higher only the lowest places between them still hold some.
+      bared.gloss = (0.62 * exp(-above / (0.006 + hidden)) + 0.38 * exp(-above / (0.03 + 0.12 * bared.mud))) * mix(0.8, 0.95, bared.mud);
       // Higher up it holds less and less (van Genuchten 1980, with numbers for fine sand).
       float ratio = above / uBedSand.y;
       float moist = pow(1.0 + pow(ratio, 2.7), -0.63);
@@ -986,9 +986,14 @@ void main() {
       own = mix(own, color, stony);
       // From afar the line of what the water has left is a dark thread, with a pale one of salt above it.
       float line = strandAt(vPosition.xz, bed);
-      if (line > 0.0) own = mix(own, layerAt(vPosition) * 0.42, 0.75 * line * mix(0.35, 1.0, smoothstep(0.01, 0.06, skin.foot)) * (1.0 - stony));
-      float salt = smoothstep(0.3, 0.42, aboveHighAt(bed)) * smoothstep(0.7, 0.5, aboveHighAt(bed)) * smoothstep(0.45, 0.7, texture(uNoise, cutAt(vPosition.xz / 3.7 + 2.0)).a);
-      own = mix(own, vec3(0.62, 0.6, 0.55), 0.4 * salt * (1.0 - stony));
+      if (line > 0.0) {
+        // Close by it is made of crumbs that lie beside and on each other, and from afar of its share.
+        float crumbs = 0.6 * texture(uNoise, cutAt(vPosition.xz / 0.47 + 5.0)).a + 0.4 * texture(uNoise, cutAt(vPosition.xz / 0.13)).g;
+        float lies_ = mix(smoothstep(0.86 - 0.62 * line, 1.0 - 0.62 * line, crumbs), 0.62 * line * line, smoothstep(0.02, 0.09, skin.foot));
+        own = mix(own, layerAt(vPosition) * 0.4, 0.8 * lies_ * (1.0 - stony));
+      }
+      float salt = smoothstep(0.25, 0.42, aboveHighAt(bed)) * smoothstep(0.72, 0.5, aboveHighAt(bed)) * smoothstep(0.5, 0.8, texture(uNoise, cutAt(vPosition.xz / 7.7 + 2.0)).a);
+      own = mix(own, vec3(0.62, 0.6, 0.55), 0.2 * salt * (1.0 - stony));
       color = mix(color, own, bared.share);
       cover.damp *= 1.0 - bared.share;
       shore.salt *= 1.0 - 0.6 * bared.share;
@@ -1002,6 +1007,7 @@ void main() {
 
 #ifdef SEA
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
+  float mirrors = 0.0;
   vec3 dry = color;
   // Methane turns the ground to a dark mud, and what was dissolved in it stays behind as a pale crust.
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
@@ -1114,19 +1120,14 @@ void main() {
 #ifndef PAGE
   if (bared.share > 0.0 && max(bared.under, bared.gloss) > 0.01) {
     Light level_ = lightAt(vPosition, up, openSea, uPlain);
-    float shine = bared.share * bared.gloss * (1.0 - bared.under);
-    float rough = mix(0.16, 0.07, bared.mud) * mix(1.3, 0.8, bared.gloss);
-    vec3 sheen = wetLight(vPosition, up, n, eye, rough, level_);
-    result = result * (1.0 - 0.3 * shine) + shine * sheen;
-    vec3 sent;
-    vec3 pool = poolLight(vPosition, up, eye, away, bared.depth, moistened(bedColor(vPosition.xz, bared.mud, skin.foot), 1.0), vPosition.xz, level_, sent);
-    float under = bared.share * bared.under;
-    // Where the edge of the water is as thin as a pixel, that pixel cannot hold the image of a hill,
-    // and with the plain sky instead it would shine as a bright thread around the pool. So it is sand.
-    under *= 1.0 - 0.8 * smoothstep(0.1, 0.35, fwidth(bared.under)) * (1.0 - step(0.55, under));
-    result = mix(result, pool, under);
-    // At the edge of the water a pixel holds sand as well, and would get the whole image.
-    imaged = step(0.55, under) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+    float film = bared.gloss * (1.0 - bared.under);
+    // What the water and the wet sand mirror is added later, out of the picture itself.
+    float shine;
+    vec3 glare = wetGlare(vPosition, up, n, eye, mix(0.13, 0.06, bared.gloss), level_, shine);
+    vec3 pool = poolLight(vPosition, up, eye, away, bared.depth, result, vPosition.xz, level_);
+    vec3 sheen = result * (1.0 - film * shine) + film * glare;
+    result = mix(result, mix(sheen, pool, bared.under), bared.share);
+    mirrors = bared.share * (bared.under + film);
   }
 #endif
   // A film of water is left on the beach for a moment and shines.
@@ -1136,10 +1137,14 @@ void main() {
     vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), above, shore);
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
+    mirrors *= 1.0 - wet * (1.0 - ice);
   }
 #endif
 #ifdef SEA
   if (imaged < 0.004) imaged = SEA_MARK * wet * (1.0 - ice);
+#ifndef PAGE
+  if (mirrors > 0.01) imaged = BED_MARK + min(mirrors, 1.0);
+#endif
 #endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);

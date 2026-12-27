@@ -19,7 +19,7 @@ import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
-import { bedAt, bedHalf, layBed, type SeaBed } from './sea-bed.ts';
+import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
 import { tideAtSite } from '../core/planet/tide-at.ts';
 import {
@@ -112,7 +112,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
       ? bareBed(planet, facts, terrain, frame, front, sea)
       : null;
   if (bed && tide) {
-    bed.ebb = bed.tide * tide.fallen;
+    lower(bed, bed.tide * tide.fallen);
     terrain.bed = { map: bed, frame };
   }
   const ebb = bed?.ebb ?? 0;

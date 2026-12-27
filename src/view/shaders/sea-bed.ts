@@ -39,23 +39,29 @@ float aboveHighAt(vec4 bed) { return -bed.w - 0.5; }
 /** Share of a bed that the sea covers at all. Waves climb a little higher than the still water. */
 float everWet(vec4 bed) { return smoothstep(0.62, 0.3, aboveHighAt(bed)); }
 /**
- * What the last high waters have left in lines where each of them turned: pebbles, crumbs of rock,
- * and pumice, in heaps with gaps between them. The highest line is the oldest one.
+ * What the last high water has left where its waves turned: pebbles, crumbs of rock, and pumice. Each
+ * wave ran up in a tongue and pushed them into an arc. The arcs meet in points that show to the sea,
+ * with most of it along the upper edge. Returns how much of the ground it covers, from 0 to 1.
  */
 float strandAt(vec2 at, vec4 bed) {
   float high = aboveHighAt(bed);
-  if (high < -0.42 || high > 1.0) return 0.0;
-  float wander = (textureLod(uNoise, cutAt(at / 29.0 + 4.0), 0.0).r - 0.5) * 0.3 + (textureLod(uNoise, cutAt(at / 6.3), 0.0).g - 0.5) * 0.09;
-  float a = (high - 0.27 - wander) / 0.032;
-  float b = (high - 0.06 - 0.8 * wander - 0.1 * textureLod(uNoise, cutAt(at / 17.0 + 8.0), 0.0).b) / 0.02;
-  float c = (high - 0.55 - 0.6 * wander) / 0.05;
-  float heaps = smoothstep(0.32, 0.66, textureLod(uNoise, cutAt(at / 2.6 + 6.0), 0.0).b);
-  return clamp((exp(-a * a) + 0.7 * exp(-b * b) + 0.45 * exp(-c * c)) * mix(0.18, 1.0, heaps), 0.0, 1.0);
+  if (high < -0.45 || high > 0.9) return 0.0;
+  vec4 far = textureLod(uNoise, cutAt(at / 88.0 + 4.0), 0.0);
+  vec4 tongue = textureLod(uNoise, cutAt(at / 23.0 + 1.0), 0.0);
+  float top = 0.16 + 0.2 * far.r - 0.3 * abs(2.0 * tongue.g - 1.0);
+  float older = 0.42 + 0.2 * far.g - 0.26 * abs(2.0 * tongue.b - 1.0);
+  float a = high - top;
+  float b = high - older;
+  float heaps = textureLod(uNoise, cutAt(at / 5.3 + 6.0), 0.0).b;
+  float young = exp(a < 0.0 ? a / 0.045 : -a / 0.012) * mix(0.25, 1.0, smoothstep(0.3, 0.65, heaps));
+  float old = exp(b < 0.0 ? b / 0.03 : -b / 0.014) * 0.55 * smoothstep(0.4, 0.75, heaps);
+  return clamp(max(young, old), 0.0, 1.0);
 }
-/** Where ripples lie, from 0 to 1. Between them the sand is smooth. */
+/** How strong the ripples are, from 0 to 1. Their fields fade into sand that is nearly smooth. */
 float rippled(vec2 at, float mud) {
-  float field = textureLod(uNoise, cutAt(at / 137.0 + 3.0), 0.0).r * 0.6 + textureLod(uNoise, cutAt(at / 38.0 + 9.0), 0.0).g * 0.4;
-  return mix(0.3, 1.0, smoothstep(0.3, 0.46, field)) * (1.0 - 0.8 * smoothstep(0.25, 0.7, mud));
+  float field = textureLod(uNoise, cutAt(at / 137.0 + 3.0), 0.0).r * 0.5 + textureLod(uNoise, cutAt(at / 41.0 + 9.0), 0.0).g * 0.32
+    + textureLod(uNoise, cutAt(at / 9.7 + 2.0), 0.0).b * 0.18;
+  return mix(0.1, 1.0, smoothstep(0.32, 0.55, field)) * (1.0 - 0.8 * smoothstep(0.25, 0.7, mud));
 }
 /** Height of the ripples from trough to crest. A seventh of their distance (Wiberg and Harris 1994, from memory). */
 #define RIPPLE_HEIGHT (0.15 * uBedSand.x)
@@ -69,13 +75,16 @@ float rows(vec2 at, vec2 way, float size) {
   vec2 q = vec2(dot(at, way), dot(at, vec2(-way.y, way.x)));
   vec4 wide = texture(uNoise, cutAt(q / (size * vec2(170.0, 210.0)) + 2.0));
   vec4 bend = texture(uNoise, cutAt(q / (size * vec2(34.0, 47.0)) + 7.0));
-  float phase = q.x / size + (wide.r - 0.5) * 6.0 + (bend.g - 0.5) * 1.3;
-  float other = q.x / (size * 1.13) + (wide.g - 0.5) * 6.0 + (bend.b - 0.5) * 1.3 + 0.4;
+  float phase = q.x / size + (wide.r - 0.5) * 15.0 + (bend.g - 0.5) * 1.6;
+  float other = q.x / (size * 1.13) + (wide.g - 0.5) * 15.0 + (bend.b - 0.5) * 1.6 + 0.4;
   float a = 0.5 + 0.5 * cos(6.2831853 * phase);
   float b = 0.5 + 0.5 * cos(6.2831853 * other);
   // Narrow crests and wide troughs, as waves that swing to and fro leave them.
   float both = mix(a, b, smoothstep(0.44, 0.56, wide.a));
-  return (pow(both, 1.6) - 0.4) * shows(size) * mix(0.55, 1.1, bend.r);
+  // Where the last thin water ran over them, their crests are worn flat.
+  float crest = pow(both, 1.6);
+  crest = mix(crest, min(crest, 0.55), smoothstep(0.52, 0.68, bend.a * 0.4 + wide.b * 0.6));
+  return (crest - 0.4) * shows(size) * mix(0.7, 1.15, bend.r);
 }
 /** Height in meters above the bed of the map, and stones. */
 vec2 bedSkin(vec2 at, vec4 bed) {
@@ -84,7 +93,9 @@ vec2 bedSkin(vec2 at, vec4 bed) {
   float some = rippled(at, mud) * smoothstep(-0.02, -0.3, aboveHighAt(bed));
   vec2 way = uBedSand.zw;
   // Behind a bar the water runs along the shore, and its ripples lie across those of the waves.
-  float turned_ = smoothstep(0.5, 0.62, textureLod(uNoise, cutAt(at / 61.0 + 21.0), 0.0).b);
+  float turned_ = smoothstep(0.55, 0.68, textureLod(uNoise, cutAt(at / 61.0 + 21.0), 0.0).b);
+  // Two fields do not cross each other. Between them the sand is nearly smooth.
+  some *= 1.0 - 3.4 * turned_ * (1.0 - turned_);
   float size = uBedSand.x;
   float height = RIPPLE_HEIGHT * some * mix(rows(at, way, size), rows(at + 31.0, normalize(vec2(-way.y, way.x) + 0.35 * way), 1.35 * size) * 1.2, turned_);
   // Longer waves of sand in a few places, and the soft unevenness of all sand that has been under water.
@@ -100,12 +111,18 @@ vec2 bedSkin(vec2 at, vec4 bed) {
   float falls = length(bed.yz);
   if (falls > 0.02 && shows(0.25) > 0.0)
     height -= 0.02 * smoothstep(0.02, 0.07, falls) * runnels(at * 9.0, bed.yz) * shows(0.25) * smoothstep(0.02, -0.05, bed.x);
+  // A channel eats into its bank here and there, and leaves a step as high as a hand is wide.
+  float eaten = smoothstep(0.5, 0.62, textureLod(uNoise, cutAt(at / 27.0 + 14.0), 0.0).a) * smoothstep(0.075, 0.12, falls);
+  if (eaten > 0.0) {
+    float past = -bed.x - 0.055 - 0.05 * (middle.g - 0.5) - 0.02 * (fine.r - 0.5);
+    height += 0.05 * eaten * smoothstep(0.0, 0.012, past) * exp(-max(past, 0.0) / 0.12) * shows(0.2);
+  }
   // Pebbles lie apart, and a few more of them where water has run.
   float runs = smoothstep(-0.05, 0.02, bed.x) * smoothstep(0.01, 0.03, falls);
   float line = strandAt(at, bed);
-  vec2 rock = stones(at, 0.21, 0.02 + 0.22 * runs * smoothstep(0.45, 0.7, middle.b) + 0.5 * line, 1.0, 0.25);
-  vec2 more = stones(at + 5.1, 0.095, 0.03 * smoothstep(0.4, 0.7, fine.b) + 0.9 * line, 0.8, 0.0);
-  height += 0.012 * line + rock.x + more.x;
+  vec2 rock = stones(at, 0.21, 0.02 + 0.22 * runs * smoothstep(0.45, 0.7, middle.b) + 0.3 * line * line, 1.0, 0.25);
+  vec2 more = stones(at + 5.1, 0.095, 0.03 * smoothstep(0.4, 0.7, fine.b) + 0.8 * line, 0.8, 0.0);
+  height += 0.012 * line * smoothstep(0.3, 0.7, fine.g) + rock.x + more.x;
   return vec2(height, max(rock.y, more.y) > 0.0 ? max(rock.y, more.y) : min(rock.y, more.y));
 }
 `;
@@ -148,8 +165,11 @@ vec3 moistened(vec3 color, float moist) {
   vec3 wet = color * mix(vec3(1.0), color / mean, 0.35) * 0.46;
   return mix(color * 1.1, wet, moist);
 }
-/** Light from a pool, or from sand that is so full of water that it shines. */
-vec3 poolLight(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 ground, vec2 at, Light level, out vec3 sent) {
+/**
+ * Light from a pool without the image in it, which \`bedMirror\` adds. \`ground\` is its floor as it
+ * would shine in the open, with all of its ripples.
+ */
+vec3 poolLight(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 ground, vec2 at, Light level) {
   float foot = away / uPixelsPerRadian;
   // The wind only gets hold of water that is deep enough, and leaves some of it alone.
   float gust = smoothstep(0.42, 0.7, texture(uNoise, cutAt(at / 47.0 + 17.0)).r) * smoothstep(0.02, 0.12, depth);
@@ -159,30 +179,20 @@ vec3 poolLight(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 ground, 
   vec3 n = normalize(up + vec3(lean.x, 0.0, lean.y) * strength * shown);
   float spread = 0.004 + 0.03 * strength * (1.0 - shown);
   float ahead = clamp(dot(n, eye), 0.02, 1.0);
-  vec3 ray = reflect(-eye, n);
-  float climb = dot(ray, up);
-  ray = normalize(ray + up * (max(climb, 0.0) + 0.02 - climb));
   float share = mirrorShare(ahead, spread);
-  float side = 0.5 + 0.5 * dot(ray, uNightSide);
-  vec3 sky = skyMirrored(p - uCenter, up, ray, spread) + uNight * (0.05 + 0.4 * side * side * side);
-  sent = sky * share;
-  vec3 light = sent;
-  if (dot(up, uStarDirection) > 0.002) light += level.beam * glitter(n, eye, uStarDirection, spread * spread + 6e-5, ahead);
-  light += lampsOnWater(p, n, eye, ahead, spread * spread + 1e-5);
   // The light crosses the water on its way down, and again on its way to the eye.
   float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / 1.78);
   vec3 clear = exp(-(uSwallow * 1.3 + 0.35) * depth * (1.0 + 1.0 / cosine));
-  light += reflected(mix(uSeaColor * 1.2 + 0.02 * ground, ground, clear), level) * (1.0 - share);
-  return light;
+  vec3 light = mix(reflected(uSeaColor * 1.2, level), ground, clear) * (1.0 - share);
+  if (dot(up, uStarDirection) > 0.002) light += level.beam * glitter(n, eye, uStarDirection, spread * spread + 6e-5, ahead);
+  return light + lampsOnWater(p, n, eye, ahead, spread * spread + 1e-5);
 }
-/** Light that wet sand mirrors. It is rougher than water, so what it shows is drawn out toward the eye. */
-vec3 wetLight(vec3 p, vec3 up, vec3 n, vec3 eye, float rough, Light level) {
+/** What the star and lamps send back from the film on wet sand, and how much light it mirrors at all. */
+vec3 wetGlare(vec3 p, vec3 up, vec3 n, vec3 eye, float rough, Light level, out float share) {
   vec3 calm = normalize(mix(up, n, 0.4));
   float ahead = clamp(dot(calm, eye), 0.02, 1.0);
-  vec3 ray = reflect(-eye, calm);
-  float climb = dot(ray, up);
-  ray = normalize(ray + up * (max(climb, 0.0) + 0.03 - climb));
-  vec3 light = skyMirrored(p - uCenter, up, ray, rough) * mirrorShare(ahead, rough);
+  share = mirrorShare(ahead, rough);
+  vec3 light = lampsOnWater(p, calm, eye, ahead, rough * rough);
   if (dot(up, uStarDirection) > 0.002) light += level.beam * glitter(calm, eye, uStarDirection, rough * rough, ahead);
   return light;
 }

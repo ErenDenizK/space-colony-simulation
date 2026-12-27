@@ -1076,6 +1076,7 @@ in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 ${NEAR_AIR}
+const float BED_MARK = 2.0; // as in AIR
 /** Where a place stands in the picture, and how far along the view axis. */
 vec3 seenAt(vec3 p) {
   vec4 clip = uToClip * vec4(p - uEye, 1.0);
@@ -1151,6 +1152,98 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   if (!isLand && (depth < 1.0 || behind.a <= 50000.0)) return light;
   behind.rgb += min(texture(uScene, spot).rgb, vec3(4.0 / uExposure)) * texelFetch(uAirKept, air, 0).rgb;
   return mix(light, light * (1.0 - share) + behind.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
+}
+
+/** The picture at a place, with the air before it. Beyond the edge, the sky goes on much as it does there. */
+vec3 pictured(vec2 spot) {
+  spot = clamp(spot, 0.004, 0.996);
+  float depth = texture(uDepth, spot).r;
+  float own = depth >= 1.0 ? 60000.0 : axisDistance(depth) * 0.25;
+  vec2 q = spot * uAirSize - 0.5;
+  vec2 base = floor(q);
+  vec2 f = q - base;
+  vec3 light = vec3(0.0);
+  vec3 kept = vec3(0.0);
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i & 1, i >> 1);
+    ivec2 at = ivec2(clamp(base + o, vec2(0.0), uAirSize - 1.0));
+    vec4 air = texelFetch(uAirLight, at, 0);
+    float w = (mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y) + 0.002) / (0.02 + abs(min(air.a, 60000.0) - own) / own);
+    light += air.rgb * w;
+    kept += texelFetch(uAirKept, at, 0).rgb * w;
+    sum += w;
+  }
+  return (light + min(texture(uScene, spot).rgb, vec3(4.0 / uExposure)) * kept) / sum;
+}
+/** What a mirror at a place shows in one direction: whatever the picture holds along that way, or the sky. */
+vec3 imageAlong(vec3 p, vec3 way) {
+  float t = 0.15;
+  float last = 0.0;
+  // The last of these steps ends 1.6 km away.
+  for (int i = 0; i < 58; i++) {
+    vec3 at = seenAt(p + way * t);
+    if (at.z <= uClip.x || any(greaterThan(abs(at.xy - 0.5), vec2(0.5)))) break;
+    float there = axisDistance(texture(uDepth, at.xy).r);
+    if (at.z > there + 0.02 && at.z < there + max(3.0, (t - last) * 2.0)) {
+      float a = last;
+      float b = t;
+      for (int k = 0; k < 6; k++) {
+        float middle = 0.5 * (a + b);
+        vec3 half_ = seenAt(p + way * middle);
+        if (half_.z > axisDistance(texture(uDepth, half_.xy).r)) b = middle;
+        else a = middle;
+      }
+      return pictured(seenAt(p + way * b).xy);
+    }
+    last = t;
+    t = t * 1.16 + 0.05;
+  }
+  vec3 at = seenAt(p + way * 30000.0);
+  if (at.z <= 0.0) return pictured(vec2(vUv.x, 1.0));
+  // A house before the eye can hide that place. What shows above it is much the same.
+  for (int i = 0; i < 20; i++) {
+    float depth = texture(uDepth, clamp(at.xy, 0.004, 0.996)).r;
+    if (depth >= 1.0 || axisDistance(depth) > 1200.0) break;
+    at.y += 0.007;
+  }
+  return pictured(at.xy);
+}
+/**
+ * The bed of a sea that has left, see BED_MARK: pools show an image, and sand that is full of water
+ * a soft one, drawn out toward the eye. \`share\` is how much of the pixel mirrors at all. The less of
+ * it does, the more grains reach out of the water, and the rougher the mirror is.
+ */
+vec3 bedMirror(vec3 light, float share, vec3 ray, float away) {
+  vec3 p = uEye + ray * away;
+  vec3 up = normalize(p - uCenter);
+  float angle = distance(ray, rayAt(vUv + vec2(0.0, 1.0 / float(textureSize(uScene, 0).y))));
+  float long_ = away * angle / max(-dot(ray, up), 0.02);
+  vec4 chance = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), log2(max(long_ * 64.0 * 1.4, 1.0)));
+  // Wind keeps shallow water from lying quite still.
+  vec2 ripple = (chance.rg - 0.5) * 0.010 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
+  vec3 calm = normalize(up + vec3(ripple.x, 0.0, ripple.y));
+  float still = smoothstep(0.86, 0.99, share);
+  float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
+  float cosine = clamp(dot(-ray, calm), 0.0, 1.0);
+  // The same as \`mirrorShare\` of the sea (Bruneton, Neyret, and Holzschuch 2010).
+  float spread = 2.0 * rough;
+  float fresnel = 0.02 + 0.98 * pow(1.0 - cosine, 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
+  vec3 ahead = normalize(ray - up * dot(ray, up));
+  vec3 image = vec3(0.0);
+  float sum = 0.0;
+  int count = still >= 1.0 ? 1 : 6;
+  float shifts = count == 1 ? 0.0 : (textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b - 0.5) * 1.3;
+  for (int i = 0; i < count; i++) {
+    float lean = count == 1 ? 0.0 : (float(i) - 2.5 + shifts) / 1.5;
+    vec3 way = reflect(ray, normalize(calm - ahead * lean * rough));
+    float climb = dot(way, up);
+    way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
+    float w = exp(-0.5 * lean * lean);
+    image += imageAlong(p, way) * w;
+    sum += w;
+  }
+  return light + image / sum * fresnel * share;
 }
 
 void main() {
@@ -1231,7 +1324,11 @@ void main() {
   skyKept /= skySum;
 
   float solid = clamp(scene.a, 0.0, 1.0);
-  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + airless(ray));
+  if (scene.a > 2.002 && depth < 1.0) {
+    // Between a pool and something before it, a pixel holds both. Then the number says less.
+    float share = scene.a < BED_MARK + 1.0 ? 0.3 * (scene.a - 2.0) : scene.a - BED_MARK - 1.0;
+    if (share > 0.004) scene.rgb = bedMirror(scene.rgb, min(share, 1.0), ray, own * 4.0 + airless(ray));
+  } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + airless(ray));
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
   // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,
