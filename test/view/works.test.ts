@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { Triple } from '../../objects/src/body/skeleton.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import {
   FOUNDING_REHEARSAL,
@@ -9,6 +10,7 @@ import {
 } from '../../src/core/shared.ts';
 import { ABOARD } from '../../src/view/errands.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
+import { FORK_LONG } from '../../src/view/objects/haulage.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { piecesOn, RACK } from '../../src/view/objects/plots.ts';
 import { afterActs, MOST_ACTS, type RaisedModel } from '../../src/view/objects/raising.ts';
@@ -38,7 +40,43 @@ function townOn(day: number): Living {
 }
 const moving = ({ told }: Living, kind: ObjectKind): Placement[] =>
   told.moving.filter((one) => one.kind === kind);
-const PIECES = new Set<ObjectKind>(['scaffold-act', 'cloth-act', 'porch']);
+/** Where something that lies along x is, so many meters from its beginning. */
+const placeOnBar = ({ x, y, z, heading, roll = 0 }: Placement, at: number): Triple => [
+  x + Math.cos(heading) * Math.cos(roll) * at,
+  y + Math.sin(roll) * at,
+  z - Math.sin(heading) * Math.cos(roll) * at,
+];
+/**
+ * How far something has moved. The middle of a bar counts, because its ends swing around whoever
+ * turns with it on their shoulder.
+ */
+function stepOf(old: Placement, now: Placement): number {
+  const half = now.kind === 'scaffold-stick' ? objectModel(now.kind, now.variant).width / 4 : 0;
+  const [a, b] = [placeOnBar(old, half), placeOnBar(now, half)];
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+/** Whether the upper end of a fork is at a bar. */
+function isAtEnd(fork: Placement, bar: Placement): boolean {
+  const end = placeOnBar(fork, FORK_LONG);
+  const long = objectModel(bar.kind, bar.variant).width / 2;
+  const at = Array.from({ length: 41 }, (_, i) => placeOnBar(bar, (i / 40) * long));
+  return at.some((p) => Math.hypot(p[0] - end[0], p[1] - end[1], p[2] - end[2]) < 0.15);
+}
+const PIECES = new Set<ObjectKind>(['cloth-act', 'porch']);
+/** Nobody works on something whose middle is farther from theirs than this, in meters. */
+const AT_HAND = 1.2;
+/** What only moves while somebody has hold of it, and how far away their middle may be, in meters.
+ * Somebody who bends over a wagon reaches farthest. */
+const HELD = new Map<ObjectKind, number>([
+  ['scaffold-stick', AT_HAND],
+  ['fork-part', AT_HAND],
+  ['cart', 2.2],
+  ['gear-wagon', 2.9],
+  ['deck-lamp', AT_HAND],
+  ['rake', AT_HAND],
+]);
+/** Nothing in a hand gets farther than this from one picture to the next, in meters. */
+const MOST_STEP = 0.4;
 
 /** What goes up at a site or comes down, with its place, and how much of it is there. */
 function actsOf(living: Living): { name: string; x: number; z: number; built: number }[] {
@@ -50,8 +88,7 @@ function actsOf(living: Living): { name: string; x: number; z: number; built: nu
       const [x, z] = besideOf(one, 0, 1.6);
       return [{ name, x, z, built }];
     }
-    const whole = one.kind === 'scaffold-act' ? 'scaffold' : 'site-cloth';
-    const { acts } = objectModel(whole, Math.floor(one.variant / MOST_ACTS)) as RaisedModel;
+    const { acts } = objectModel('site-cloth', Math.floor(one.variant / MOST_ACTS)) as RaisedModel;
     const { at } = acts[one.variant % MOST_ACTS]!;
     const [x, z] = besideOf(one, at[0], at[2]);
     return [{ name, x, z, built }];
@@ -62,6 +99,7 @@ function actsOf(living: Living): { name: string; x: number; z: number; built: nu
 function watchClosely(living: Living, seconds: number): { acts: number; carried: number } {
   const seen = new Set<string>();
   let before = new Map<string, number>();
+  let held: Placement[] = [];
   let still = '';
   let carried = 0;
   living.watch(seconds, () => {
@@ -70,9 +108,67 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
       if (built <= 0 || built >= 1 || built === before.get(name)) continue;
       seen.add(name);
       const nearest = Math.min(...living.people.map((p) => Math.hypot(p.x - x, p.z - z)));
-      expect(nearest, `beside ${name} on day ${living.day}`).toBeLessThan(1);
+      expect(nearest, `beside ${name} on day ${living.day}`).toBeLessThan(AT_HAND);
     }
     before = new Map(acts.map(({ name, built }) => [name, built]));
+    /** Whether the end of a fork holds a bar. */
+    const isForked = (bar: Placement): boolean =>
+      moving(living, 'fork-part').some((part) => part.variant === 2 && isAtEnd(part, bar));
+    /** Whether a bar on a fork ends where another one begins. */
+    const isPushed = (bar: Placement): boolean =>
+      moving(living, 'scaffold-stick').some((other) => {
+        const end = placeOnBar(other, objectModel(other.kind, other.variant).width / 2);
+        const isNear = Math.hypot(end[0] - bar.x, end[1] - bar.y, end[2] - bar.z) < 0.25;
+        return other !== bar && isNear && isForked(other);
+      });
+    /** Whether something rides on a wagon that somebody pulls. */
+    const rides = ({ x, z }: Placement): boolean =>
+      moving(living, 'gear-wagon').some(
+        (wagon) =>
+          Math.hypot(wagon.x - x, wagon.z - z) < 1.6 &&
+          !held.some(
+            (old) =>
+              old.kind === 'gear-wagon' &&
+              (['x', 'z', 'heading'] as const).every((key) => old[key] === wagon[key]),
+          ),
+      );
+    for (const one of living.told.moving) {
+      const reach = HELD.get(one.kind);
+      if (reach === undefined) continue;
+      const kind = `${one.kind} ${one.variant}`;
+      // Things of one kind look the same, so each is the one that was nearest to it.
+      const [was] = held
+        .filter((old) => old.kind === one.kind && old.variant === one.variant)
+        .map((old) => ({ ...old, step: stepOf(old, one) }))
+        .sort((a, b) => a.step - b.step);
+      if (!was) continue;
+      // A lamp that stood until now was not among what moves.
+      const step = one.kind === 'deck-lamp' && was.step > 5 ? 0 : was.step;
+      if (step < 1e-6 && was.heading === one.heading && was.roll === one.roll) continue;
+      expect(step, `${kind} jumps on day ${living.day}`).toBeLessThan(MOST_STEP);
+      // A fork carries a high bar, which may push another one ahead of it.
+      if (one.kind === 'scaffold-stick' && (isForked(one) || isPushed(one))) continue;
+      if (one.kind !== 'gear-wagon' && rides(one)) continue;
+      // Its lowest part is the one in the hands, and the others slide out of it.
+      if (one.kind === 'fork-part' && one.variant > 0) continue;
+      // The nearest place of a bar counts.
+      const isBar = ['scaffold-stick', 'fork-part', 'rake'].includes(one.kind);
+      const long = isBar ? objectModel(one.kind, one.variant).width / 2 : 0;
+      const flat = long * Math.cos(one.roll ?? 0);
+      const nearest = Math.min(
+        ...living.people.flatMap((p) =>
+          [0, 0.25, 0.5, 0.75, 1].map((share) =>
+            Math.hypot(
+              p.x - one.x - Math.cos(one.heading) * flat * share,
+              p.z - one.z + Math.sin(one.heading) * flat * share,
+            ),
+          ),
+        ),
+      );
+      expect(nearest, `${kind} moves alone on day ${living.day}`).toBeLessThan(reach);
+      seen.add(kind);
+    }
+    held = living.told.moving.filter(({ kind }) => HELD.has(kind));
     const covers = living.colony.covers.map((c) => `${c.over} ${c.scaffold} ${c.cover}`).join();
     // What stands still changes only by the very act that has just been over.
     if (still && covers !== still) expect(living.people.length).toBeGreaterThan(0);

@@ -94,7 +94,12 @@ const LOOK = 0.4;
 const DOORS_WITHIN = 40;
 
 /** Whether a place is behind the cloth of a site or in it, and not in one of its gates. */
-export function isBehind({ at, frame }: Cover, x: number, z: number, half = SHOULDER): boolean {
+export function isBehind(
+  { at, frame }: Pick<Cover, 'at' | 'frame'>,
+  x: number,
+  z: number,
+  half = SHOULDER,
+): boolean {
   const { xs, zs, gates, notches } = frame;
   const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
   const [dx, dz] = [x - at.x, z - at.z];

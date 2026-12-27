@@ -57,10 +57,10 @@ import { outdoorsOn } from './signs.ts';
 import { panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { scaleAt, Traffic, type Outsider } from './traffic.ts';
-import { besideOf } from './routes.ts';
+import type { Handling } from './holding.ts';
 import { bedOf, MovingOut } from './moving-out.ts';
 import { ABOARD, type Outings } from './errands.ts';
-import { Works, type Hands, type SiteNow } from './works.ts';
+import { Works, type SiteNow } from './works.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
 import { isExact } from './contact.ts';
 import { Rooms, type Inside } from './rooms.ts';
@@ -125,8 +125,6 @@ const STAKES_UNTIL = 0.06;
  * slept. In front of the quiet window, this is a bit more than a minute.
  */
 const LEAP = 0.15;
-/** Where a lamp stands before a site, as a share of its width, and in meters before its cloth. */
-const LANTERN = { right: 0.44, ahead: 1.5 };
 /**
  * How long people work on one tunnel of a greenhouse, against the time until they begin the next one.
  */
@@ -846,18 +844,15 @@ export class ShownColony {
     this.directWorks(covers, watch.seen && !watch.calm);
     const lanterns: Fixture[] = [];
     for (const cover of covers) {
-      const { over, at, frame } = cover;
+      const { over, at } = cover;
       const { plot } = plan.placements[over]!;
       if (!this.isInActs(plan.placements[over]!) || !this.works.has(plot)) continue;
       Object.assign(cover, this.works.shown(plot!));
       shown[over] = this.works.isWhole(plot!) ? 1 : 0;
       apron[over] = 1;
-      if (!this.works.hasBegun(plot!)) continue;
-      const [x, z] = besideOf(
-        at,
-        frame.xs.at(-1)! * LANTERN.right,
-        frame.zs.at(-1)! + LANTERN.ahead,
-      );
+      const lamp = this.works.lampOn(plot!);
+      if (!lamp) continue;
+      const [x, z] = lamp;
       const lantern = { ...at, kind: 'deck-lamp' as const, variant: 0, x, z, y: this.floor(x, z) };
       const isDark = this.hour === null || this.hour < DAYLIGHT[0] || this.hour > DAYLIGHT[1];
       lanterns.push({ placement: lantern, lit: isDark ? 255 : 0 });
@@ -1004,7 +999,7 @@ export class ShownColony {
       const plot = p.plot!;
       const project = this.projectOn(plot);
       const cover = covers.find(({ over }) => over === row) ?? null;
-      if (!project && this.works.isClear(plot)) return [];
+      if (!project && this.works.isLeft(plot)) return [];
       const [stakes] = rows('stakes', plot);
       return [
         {
@@ -1541,7 +1536,7 @@ export class ShownColony {
       ...this.visit.walking(walked, this.seatOf, this.scaleOf, onHeap),
     ];
     const { moving: carried, hands } = this.isPlaying
-      ? { moving: [], hands: new Map<number, Hands>() }
+      ? { moving: [], hands: new Map<number, Handling>() }
       : this.works.at(walked, this.outside);
     this.movingOut.note(
       new Set(

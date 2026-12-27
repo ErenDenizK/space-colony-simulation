@@ -66,6 +66,8 @@ const ASKS_AGAIN = 1.5;
  * is only a few steps long, and a body does not follow it like a compass.
  */
 const TURNS = 4;
+/** Seconds after which somebody who arrives at a site is told what to do. */
+const ARRIVES = 0.8;
 /** Most that a figure grows from one plan to the next. */
 const GROWTH = 0.02;
 
@@ -99,6 +101,10 @@ export interface Plan {
 export interface Foreman {
   /** The next place of somebody at another one, and the way there. Null leaves it to the errand. */
   next: (person: number, to: Errand['to'], at: Place) => { place: Place; corners: number[] } | null;
+  /** Whether it has something to do for whoever comes to a goal. */
+  leads: (to: Errand['to']) => boolean;
+  /** How far somebody can go to each side before they are in what is built, in meters. */
+  roomBeside: (by: { x: number; z: number; heading: number }) => { left: number; right: number };
 }
 
 /** By height, compared with somebody grown-up. */
@@ -249,7 +255,7 @@ export class Traffic {
       innerOpens: to.passage?.innerSeconds ?? 0,
       moving: here?.moving ?? false,
       gaps: walk.figures.map((_, i) => COMPANY[i]!.behind),
-      staySeconds: to.staySeconds * (to.isExact ? 1 : luck.between(0.8, 1.2)),
+      staySeconds: this.stayAt(walk, to, luck),
     };
     walk.spots = to.passage
       ? null
@@ -257,6 +263,13 @@ export class Traffic {
         ? [[to.path[0]!, to.path[1]!]]
         : this.spotsAt(walk, to);
     walk.began = seconds;
+  }
+
+  /** Seconds that a group stays at a place. Where somebody leads them, they begin at once. */
+  private stayAt({ errand, figures, isOver }: Walk, to: Place, luck: RandomStream): number {
+    const isLed = !!errand && !isOver && figures.length === 1 && this.foreman?.leads(errand.to);
+    if (isLed && !to.isExact && !to.passage && to.key.startsWith('site')) return ARRIVES;
+    return to.staySeconds * (to.isExact ? 1 : luck.between(0.8, 1.2));
   }
 
   /** Does something to a walk without letting anybody jump. */
@@ -704,7 +717,8 @@ export class Traffic {
     const byWalk = new Map<Walk, Advice[]>();
     bodies.forEach(({ walk, figure, right, speed }, i) => {
       byWalk.set(walk, [...(byWalk.get(walk) ?? []), advice[i]!]);
-      stepAside(figure, advice[i]!, { right, speed, passed });
+      const room = this.foreman?.roomBeside(bodies[i]!) ?? { left: Infinity, right: Infinity };
+      stepAside(figure, advice[i]!, { right, speed, passed, room });
     });
     for (const walk of this.walks) {
       const hasStopped = walk.pace < 0.05 || !isOnWay(walk, seconds);
