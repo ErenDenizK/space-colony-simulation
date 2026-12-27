@@ -11,8 +11,10 @@ in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 void main() {
   vec3 way = fromShade(vUv);
-  // Far from the town, a texel is hundreds of meters wide.
-  vec2 field = cloudField(way * uRadius, max(length(dFdx(way)), length(dFdy(way))) * uRadius);
+  // Far from the town, a texel is hundreds of meters wide. Near it, the shade goes without the finest
+  // curls, because whoever stands there sees none in the sky either.
+  float texel = max(length(dFdx(way)), length(dFdy(way))) * uRadius;
+  vec2 field = cloudField(way * uRadius, max(texel, CURLS.y));
   outColor = vec4(field.x, field.x * field.y, veilAt(way), 1.0);
 }
 `;

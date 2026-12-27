@@ -21,8 +21,11 @@ export interface CloudMap {
   data: Float32Array<ArrayBuffer>;
   /** Turns the map around the planet's axis, in radians. */
   turn: number;
-  /** How much fast rotation draws clouds out along their latitude, from 0 to 1. */
-  belted: number;
+  /**
+   * Where the weather of each place came from, before wind and storms carried it there: three numbers
+   * in radii of the planet. Smaller weather that is asked for there goes along with the large one.
+   */
+  origins: Float32Array<ArrayBuffer>;
 }
 
 /** Share of the light that the thickest cloud of every sky sends back. */
@@ -39,6 +42,17 @@ const USUAL_SINE = 2 / 3;
 const SCATTERED = 0.15;
 /** Depth of a cloud that sends back half of the light. */
 export const HALFWAY = 4 / 3 / SCATTERED;
+/**
+ * How much the depth of a cloud differs from one heap to the next hollow: the spread of its
+ * logarithm. Real decks lie between 0.5 and 1. Without it, a white cloud is one flat sheet.
+ */
+export const UNEVEN = 0.7;
+/**
+ * Exponent that keeps the light of all heaps and hollows together the same. The share of light that
+ * comes back is a logistic curve over the logarithm of the depth, and a normal spread flattens such
+ * a curve by this factor (D. MacKay's approximation).
+ */
+export const UNEVEN_STEEPER = Math.sqrt(1 + (Math.PI / 8) * UNEVEN ** 2);
 /** How much the tatters at a spot say about its depth, beside its place on the map. */
 export const TATTERED = 0.55;
 /**
@@ -61,6 +75,14 @@ const sentBackAt = (place: number, growth: number): number =>
 export function cloudDepthAt(place: number, growth: number): number {
   const back = sentBackAt(place, growth);
   return (HALFWAY * back) / (1 - back);
+}
+
+/**
+ * Depth of a cloud in one of its heaps or hollows, where it is usually so deep. `uneven` is a normal
+ * value. On average over all of them, a cloud sends back as much light as an even one.
+ */
+export function unevenDepth(depth: number, uneven: number): number {
+  return HALFWAY * Math.pow(depth / HALFWAY, UNEVEN_STEEPER) * Math.exp(UNEVEN * uneven);
 }
 
 /**
@@ -103,8 +125,14 @@ const HEIGHT = 512;
 /**
  * How early clouds form at a place, in no unit: only the order of places counts. `finest` leaves out
  * swirls that are smaller than this, in radii of the planet, for pictures that could not show them.
+ * `origin` gets the place that the weather came from. See `CloudMap.origins`.
  */
-export type CloudField = (latitude: number, longitude: number, finest?: number) => number;
+export type CloudField = (
+  latitude: number,
+  longitude: number,
+  finest?: number,
+  origin?: [x: number, y: number, z: number],
+) => number;
 
 /** How fast a planet turns, for its clouds: 1 is a day of 24 hours. */
 const spinOf = ({ tidallyLocked, rotationHours }: PlanetParameters): number =>
@@ -137,7 +165,10 @@ export function cloudFieldOf(look: Look, parameters: PlanetParameters): CloudFie
     });
   }
 
-  return (latitude, longitude, finest = 0) => {
+  // Rotation draws weather out. Its small part keeps its size, so what one way loses the others gain.
+  const even = 1 / Math.sqrt(stretch);
+
+  return (latitude, longitude, finest = 0, origin) => {
     const flat = Math.cos(latitude);
     let x = flat * Math.cos(longitude);
     let y = Math.sin(latitude);
@@ -169,6 +200,11 @@ export function cloudFieldOf(look: Look, parameters: PlanetParameters): CloudFie
     const px = x + bx * 0.28;
     const py = y * stretch + bz * 0.1;
     const pz = z + bz * 0.28;
+    if (origin) {
+      origin[0] = px * even;
+      origin[1] = py * even;
+      origin[2] = pz * even;
+    }
     let value = noise.value(px * 2.3, py * 2.3, pz * 2.3);
     value += 0.55 * noise.value(px * 5.1 + 9, py * 5.1, pz * 5.1);
     value += 0.34 * noise.value(px * 11.3, py * 11.3 + 5, pz * 11.3);
@@ -189,16 +225,20 @@ export function buildCloudMap(
   if (look.cloud.coverage <= 0.01) return null;
   const field = cloudFieldOf(look, parameters);
   const raw = new Float32Array(WIDTH * HEIGHT);
+  const origins = new Float32Array(WIDTH * HEIGHT * 3);
+  const origin: [number, number, number] = [0, 0, 0];
   for (let row = 0; row < HEIGHT; row += 1) {
     const latitude = ((row + 0.5) / HEIGHT - 0.5) * Math.PI;
     for (let column = 0; column < WIDTH; column += 1) {
       const longitude = ((column + 0.5) / WIDTH - 0.5) * Math.PI * 2;
-      raw[row * WIDTH + column] = field(latitude, longitude);
+      const at = row * WIDTH + column;
+      raw[at] = field(latitude, longitude, 0, origin);
+      origins.set(origin, at * 3);
     }
   }
   const data = spreadEvenly(raw);
   const turn = chooseTurn(data, look, frame, parameters.tidallyLocked);
-  return { width: WIDTH, height: HEIGHT, data, turn, belted: beltsOf(parameters) };
+  return { width: WIDTH, height: HEIGHT, data, turn, origins };
 }
 
 /** Replaces values by their rank over the sphere, so that a threshold is a share of the sky. */

@@ -1159,7 +1159,7 @@ export class Stage {
     set('uCloudColor', vector(cloud.color));
     set('uCloudWorld', look.cloudWorld ? 1 : 0);
     set('uBrightBelow', 1 - openSeaShare(look));
-    this.weatherMap.setWorld(world.clouds, look.radius, frame.up);
+    this.weatherMap.setWorld(world.clouds, look.radius, frame.up, cloud.coverage);
     set('uCloudMap', this.weatherMap.texture);
     set('uCloudTurn', world.clouds?.turn ?? 0);
     set('uPlain', vector(look.ground.plain));

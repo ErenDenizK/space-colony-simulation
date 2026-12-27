@@ -1,7 +1,7 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
 import { AIR_TABLES } from '../air.ts';
-import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST } from '../clouds.ts';
+import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST, UNEVEN, UNEVEN_STEEPER } from '../clouds.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
 const place = (name: keyof typeof AIR_TABLES.places): string => {
@@ -108,6 +108,8 @@ vec3 skyAt(float height, float sine) {
 
 /** Drops throw most light nearly straight on, so only this share of their depth stops a beam. */
 const float BEAM = ${BEAM};
+/** How much the depth of a cloud differs between heaps and hollows. See \`clouds.ts\`. */
+const float UNEVEN = ${UNEVEN.toFixed(3)};
 /** How much the tatters at a spot say about its depth, beside its place on the map. */
 const float TATTERED = ${TATTERED};
 
@@ -121,6 +123,13 @@ float litShare(float sine, float facing) {
 float cloudDepth(float place) {
   float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudGrowth);
   return ${HALFWAY.toFixed(4)} * back / (1.0 - back);
+}
+/**
+ * The same depth in a sky of heaps and hollows. \`uneven\` comes from the map of the weather, as a
+ * normal value. See \`unevenDepth\` in \`clouds.ts\`.
+ */
+float unevenDepth(float depth, float uneven) {
+  return ${HALFWAY.toFixed(4)} * pow(depth / ${HALFWAY.toFixed(4)}, ${UNEVEN_STEEPER.toFixed(4)}) * exp(UNEVEN * uneven);
 }
 
 
@@ -173,6 +182,10 @@ float cloudTexel() { return 2.0 * PI * uRadius / float(textureSize(uCloudMap, 0)
 float cloudSmooth(vec2 uv, float meters) {
   return textureLod(uCloudMap, uv, log2(max(meters / cloudTexel(), 1.0))).r;
 }
+/** The same, and beside it how much deeper than usual the clouds are there, as a normal value. */
+vec2 cloudWeather(vec3 onSphere, float meters) {
+  return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(meters / cloudTexel(), 1.0))).rg;
+}
 
 /** How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. */
 float cloudRelief(vec3 onSphere) {
@@ -199,11 +212,11 @@ float cloudThrough(float depth, float sine) {
   float d = 0.15 * depth;
   return (2.0 / 3.0 + s + (2.0 / 3.0 - s) * exp(-min(d / s, 60.0))) / (4.0 / 3.0 + d);
 }
-/** What the map of the weather says about a place, from 0 to 1. */
-float cloudWeather(vec3 onSphere, float grain) {
-  return cloudSmooth(cloudPlace(onSphere), grain);
-}
-/** Between so many meters from sample to sample, the finest curls of a border end. Then their size. */
+/**
+ * Between so many meters from sample to sample, the finest curls of a border end. Then their size.
+ * Rays that look down ask for the width of a pixel and see them. From the ground, samples lie farther
+ * apart than this, so nobody there does.
+ */
 const vec3 CURLS = vec3(60.0, 140.0, 0.2);
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
 
@@ -215,14 +228,14 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather);
  */
 vec2 cloudBorder(vec3 onSphere, float grain) {
   if (uCloud.x <= 0.0) return vec2(-1.0, 0.0);
-  return cloudBorder(onSphere, grain, cloudWeather(onSphere, grain));
+  return cloudBorder(onSphere, grain, cloudWeather(onSphere, grain).x);
 }
 /** The same for someone who has already asked the map. */
 vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   float n = weather;
   float edge = 1.0 - uCloud.x;
-  // The map ends at about a hundred meters. Whoever is close enough sees borders curl in one smaller
-  // step, except around the town, where the map has promised a gap.
+  // The map ends at about a hundred meters. Whoever looks down from near enough sees borders curl in
+  // one smaller step, except around the town, where the map has promised a gap.
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
@@ -365,8 +378,9 @@ Weather weatherAt(vec3 p, float sine) {
       // cloud is low as well, and the same number says how much of the layer it fills.
       float border = 0.5 - sin(asin(clamp(1.0 - 2.0 * field.x, -1.0, 1.0)) / 3.0);
       float place = clamp((border * 0.46 - 0.06) / uCloud.x, 0.0, 1.0);
-      // The same as in \`marchCloud\`. In a sky with hardly a cloud, all of them are only veils.
-      float deep = cloudDepth(min(mix(place, border, TATTERED), 1.6 * border));
+      // The same as in \`marchCloud\`, with \`cloudScale\` for lumps of the usual size. In a sky with hardly a cloud, all of them are only veils.
+      float inside = clamp(2.38 * border - 0.32, 0.0, 1.0);
+      float deep = cloudDepth(min(mix(place, inside, TATTERED), 0.8 * inside));
       open = mix(open, exp(-BEAM * deep * field.x / max(sine, 0.12) * uShadeKept), uFar);
     }
     float veiled = 1.0;

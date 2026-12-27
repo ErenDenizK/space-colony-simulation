@@ -1,14 +1,18 @@
 /** Draws the weather of a whole planet once, in every size down to 150 m. Goes with `SCREEN_VERTEX`. */
 
 /**
- * What the map adds to the one that it begins with. Strengths follow the cube root of the size, as
- * the swirls of real turbulence do.
+ * What the map adds to the one that it begins with. `strength` moves the borders of the clouds, and
+ * `depth` is the share of each size in how deep clouds are from place to place, where all sizes
+ * together have a spread of 1. Both fall faster than the cube root of the size, which real turbulence
+ * follows: with that, thin clouds around a white one had no room and it ended like torn paper.
+ * `carried` is the share that storms and wind have drawn out along the large weather. Small heaps
+ * rise anew wherever they are.
  */
 export const SIZES = [
-  { meters: 1500, strength: 0.26 },
-  { meters: 700, strength: 0.2 },
-  { meters: 330, strength: 0.155 },
-  { meters: 150, strength: 0.12 },
+  { meters: 1500, strength: 0.32, depth: 0.72, carried: 0.7 },
+  { meters: 700, strength: 0.22, depth: 0.52, carried: 0.5 },
+  { meters: 330, strength: 0.14, depth: 0.37, carried: 0.3 },
+  { meters: 150, strength: 0.08, depth: 0.27, carried: 0.2 },
 ] as const;
 
 export const MAPPED = {
@@ -16,30 +20,55 @@ export const MAPPED = {
   period: 13,
   /** Meters from the town at which the small sizes begin, and where they are whole. */
   gap: { from: 900, to: 5200 },
-  /** All but the largest size are the mean of five places along the wind, at most so many sizes apart. */
-  pace: 0.7,
+  /** Some weather is smooth and some is broken into heaps: `strength` counts between so many times. */
+  broken: { from: 0.15, to: 1.85 },
+  /**
+   * The small sizes tear the borders of the large weather, over so many normal values to each side.
+   * Beyond, this share of them is left. Otherwise they would drill holes into the arms of a storm and
+   * strew flakes over the open sea, and nothing but crumbs of one size would be left from afar.
+   */
+  border: { width: 0.4, beyond: 0.12 },
+  /**
+   * Weather squeezed together more than this carries fewer heaps along. Up to eight times happens, and
+   * heaps drawn out like that would make tight storms look like corduroy.
+   */
+  squeezed: 2.2,
   /** Constant of the approximation of the error function in `normalOf` and `rankOf`. */
   winitzki: 0.147,
 } as const;
+
+/** \`uEven\` holds normal values from minus this to this. */
+export const EVEN_REACH = 5;
+
+/**
+ * How far the values of the noise spread, once it is read at a level of detail and its ranks have
+ * become normal values. Measured, for every half level from 0 on. Mixing neighbors takes away from
+ * the full spread of 1.
+ */
+export const SPREAD = [0.905, 0.769, 0.673, 0.495, 0.376, 0.234] as const;
+/** Between these levels, a size gets too small for the map and ends. */
+export const ENDING = { from: 1.5, to: 2.5 } as const;
 
 const list = (values: readonly number[]): string =>
   `vec4(${values.map((value) => value.toFixed(4)).join(', ')})`;
 
 export const WEATHER_MAP_FRAGMENT = /* glsl */ `
 precision highp float;
-uniform sampler2D uSource; // see \`buildCloudMap\`
+uniform sampler2D uSource; // rank and origin of the large weather. See \`CloudMap\`.
+uniform sampler2D uEven; // see \`evenness\`
 uniform highp sampler3D uNoise;
 uniform float uRadius;
 uniform vec3 uTownOnMap; // direction of the town, along the axes of the map
-uniform float uBelted; // how much fast rotation draws clouds out along their latitude, from 0 to 1
-uniform vec4 uLevels; // level of the noise for each size
-uniform vec4 uShares; // what makes each size count as much as it should
+uniform float uEdge; // normal value at which clouds begin
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 const float PI = 3.14159265;
 const vec4 PERIODS = ${list(SIZES.map(({ meters }) => meters * MAPPED.period))};
 const vec4 STRENGTHS = ${list(SIZES.map(({ strength }) => strength))};
+const vec4 CARRIED = ${list(SIZES.map(({ carried }) => carried))};
+const vec4 DEPTHS = ${list(SIZES.map(({ depth }) => depth))};
+const float SPREAD[${SPREAD.length}] = float[](${SPREAD.join(', ')});
 
 /**
  * A normal value with the same rank, and the rank of a normal value. Both rest on one approximation
@@ -57,67 +86,41 @@ float rankOf(float normal) {
   return 0.5 + 0.5 * sign(normal) * sqrt(1.0 - exp(-x * (4.0 / PI + a) / (1.0 + a)));
 }
 
-vec2 placeOf(vec3 way) {
-  return vec2(atan(way.z, way.x) / (2.0 * PI) + 0.5, asin(clamp(way.y, -1.0, 1.0)) / PI + 0.5);
-}
-float sourceAt(vec3 way, float level) { return textureLod(uSource, placeOf(way), level).r; }
-
-float read(float x, float y) { return textureLod(uSource, vec2(x, y), 0.0).r; }
 /**
  * The map that this one begins with, on a smooth curve through its texels (Catmull and Rom). Straight
  * lines between them would show as a grid of facets, now that each is several texels wide.
  */
-float source(vec2 uv) {
-  vec2 size = vec2(textureSize(uSource, 0));
-  vec2 at = uv * size;
-  vec2 middle = floor(at - 0.5) + 0.5;
-  vec2 f = at - middle;
-  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-  vec2 w3 = f * f * (-0.5 + 0.5 * f);
-  vec2 inner = w1 + w2;
-  vec2 a = (middle - 1.0) / size;
-  vec2 b = (middle + w2 / inner) / size;
-  vec2 c = (middle + 2.0) / size;
-  return w0.y * (w0.x * read(a.x, a.y) + inner.x * read(b.x, a.y) + w3.x * read(c.x, a.y))
-    + inner.y * (w0.x * read(a.x, b.y) + inner.x * read(b.x, b.y) + w3.x * read(c.x, b.y))
-    + w3.y * (w0.x * read(a.x, c.y) + inner.x * read(b.x, c.y) + w3.x * read(c.x, c.y));
+vec4 curve(float f) {
+  return vec4(
+    f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f),
+    f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f)
+  );
+}
+vec4 source(vec2 uv) {
+  ivec2 size = textureSize(uSource, 0);
+  vec2 at = uv * vec2(size) - 0.5;
+  ivec2 first = ivec2(floor(at)) - 1;
+  vec4 beside = curve(fract(at.x));
+  vec4 below = curve(fract(at.y));
+  vec4 sum = vec4(0.0);
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 4; x++)
+      sum += beside[x] * below[y]
+        * texelFetch(uSource, ivec2((first.x + x + size.x) % size.x, clamp(first.y + y, 0, size.y - 1)), 0);
+  return sum;
 }
 
 /**
- * The line along which the wind draws clouds out: around the large weather, not across it, and along
- * the latitude where the planet turns fast. A line has no front and no back, so angles count twice
- * while they are mixed. The line is 1 long at most, and short where the weather shows no way.
+ * One size of the weather as a normal value. \`grain\` is how many meters of it lie between two
+ * texels of the map. A size that is too small for them ends.
  */
-vec3 windAt(vec3 way) {
-  vec3 east = normalize(vec3(-way.z, 0.0, way.x) + vec3(1e-6, 0.0, 0.0));
-  vec3 north = cross(east, way);
-  const float STEP = 0.05;
-  vec2 rise = vec2(
-    sourceAt(normalize(way + east * STEP), 4.0) - sourceAt(normalize(way - east * STEP), 4.0),
-    sourceAt(normalize(way + north * STEP), 4.0) - sourceAt(normalize(way - north * STEP), 4.0)
-  );
-  // Across the rise.
-  vec2 along = vec2(-rise.y, rise.x);
-  float steep = dot(rise, rise);
-  vec2 twice = vec2(along.x * along.x - along.y * along.y, 2.0 * along.x * along.y) / (steep + 0.02)
-    + vec2(0.4 * uBelted, 0.0);
-  float angle = 0.5 * atan(twice.y, twice.x + 1e-7);
-  return (east * cos(angle) + north * sin(angle)) * smoothstep(0.1, 0.8, length(twice));
-}
-
-float wave(mat3 turn, vec3 at, int i) {
-  return normalOf(textureLod(uNoise, turn * at / PERIODS[i], uLevels[i]).a);
-}
-/** The same, drawn out along the wind. The noise stays as it is: stretched, it would tear. */
-float drawn(mat3 turn, vec3 at, vec3 wind, int i) {
-  vec3 pace = wind * ${MAPPED.pace} * PERIODS[i] / ${MAPPED.period}.0;
-  float sum = 0.0;
-  for (int k = -2; k <= 2; k++) sum += wave(turn, at + pace * float(k), i);
-  // The mean of several places spreads less than one of them. Measured, and fitted within 2 %.
-  float apart = length(wind) * ${MAPPED.pace};
-  return sum / 5.0 * (1.0 + 6.5 * apart * apart / (1.0 + 4.57 * apart));
+float wave(mat3 turn, vec3 at, float period, float grain) {
+  float level = max(log2(grain * float(textureSize(uNoise, 0).x) / period), 0.0);
+  float left = 1.0 - smoothstep(${ENDING.from.toFixed(1)}, ${ENDING.to.toFixed(1)}, level);
+  if (left <= 0.0) return 0.0;
+  float place = min(level * 2.0, ${SPREAD.length - 1}.0 - 1e-3);
+  float spread = mix(SPREAD[int(place)], SPREAD[int(place) + 1], fract(place));
+  return left * normalOf(textureLod(uNoise, turn * at / period, level).a) / spread;
 }
 
 // Each size lies turned in its own way, so that no two of them repeat together.
@@ -126,24 +129,41 @@ const mat3 TURN_B = mat3(0.6, 0.0, 0.8, 0.64, 0.6, -0.48, -0.48, 0.8, 0.36);
 const mat3 TURN_C = mat3(0.8, 0.6, 0.0, -0.36, 0.48, 0.8, 0.48, -0.64, 0.6);
 const mat3 TURN_D = mat3(0.0, 0.6, 0.8, 0.8, 0.48, -0.36, -0.6, 0.64, -0.48);
 
+/** All sizes of the weather at a place. */
+vec4 wavesAt(vec3 at) {
+  float grain = max(length(dFdx(at)), length(dFdy(at)));
+  // Bent slowly, no size repeats in rows.
+  at += (textureLod(uNoise, at / 13700.0, 3.5).rgb - 0.5) * 2600.0;
+  return vec4(
+    wave(TURN_A, at, PERIODS.x, grain), wave(TURN_B, at, PERIODS.y, grain),
+    wave(TURN_C, at, PERIODS.z, grain), wave(TURN_D, at, PERIODS.w, grain)
+  );
+}
+
 void main() {
   float longitude = (vUv.x - 0.5) * 2.0 * PI;
   float latitude = (vUv.y - 0.5) * PI;
   vec3 way = vec3(cos(latitude) * cos(longitude), sin(latitude), cos(latitude) * sin(longitude));
-  vec3 at = way * uRadius;
   // Over the town, the source has promised a gap.
-  float free = smoothstep(${MAPPED.gap.from}.0, ${MAPPED.gap.to}.0, distance(at, uTownOnMap * uRadius));
-  vec3 wind = windAt(way);
-  at += (textureLod(uNoise, at / 13700.0, 3.5).rgb - 0.5) * 2600.0;
-  vec4 waves = vec4(
-    wave(TURN_A, at, 0), drawn(TURN_B, at, wind, 1), drawn(TURN_C, at, wind, 2), drawn(TURN_D, at, wind, 3)
-  );
-  // Some weather is smooth and some is broken into heaps.
+  float free = smoothstep(${MAPPED.gap.from}.0, ${MAPPED.gap.to}.0, distance(way, uTownOnMap) * uRadius);
+  vec4 from = source(vUv);
+  // Small weather lies along the large one: along the arms of a storm, and finer where it is wound tight.
+  vec3 at = from.yzw * uRadius;
+  vec3 here = way.zxy * uRadius;
+  float squeezed = max(length(dFdx(at)) / max(length(dFdx(here)), 1e-3), length(dFdy(at)) / length(dFdy(here)));
+  vec4 carried = CARRIED * min(${MAPPED.squeezed.toFixed(1)} / max(squeezed, 1e-3), 1.0);
+  // Two independent patterns keep their spread of 1 like this.
+  vec4 waves = sqrt(carried) * wavesAt(at) + sqrt(1.0 - carried) * wavesAt(here);
   float broken = textureLod(uNoise, TURN_B * at / 31000.0, 1.0).g;
-  vec4 share = STRENGTHS * free * mix(0.4, 1.6, broken);
-  // A sum of normal values is normal again, whatever their shares are. So the ranks stay evenly
-  // spread, and a threshold is still a share of the sky.
-  float normal = (normalOf(source(vUv)) + dot(share, waves * uShares)) / sqrt(1.0 + dot(share, share));
-  outColor = vec4(rankOf(normal), 0.0, 0.0, 1.0);
+  float rank = clamp(from.x, 0.0, 1.0);
+  float large = normalOf(rank);
+  float beside = (large - uEdge) / ${MAPPED.border.width};
+  vec4 share = STRENGTHS * free * mix(${MAPPED.broken.from}, ${MAPPED.broken.to}, broken)
+    * mix(${MAPPED.border.beyond}, 1.0, exp(-0.5 * beside * beside));
+  // The small sizes move ranks about, and more of them near the edge. \`uEven\` knows what rank the
+  // sum has among all sums, so a threshold is still a share of the sky.
+  float normal = large + dot(share, waves);
+  float even = rankOf(normal) + texture(uEven, vec2(normal / ${2 * EVEN_REACH}.0 + 0.5, 0.5)).r;
+  outColor = vec4(mix(rank, even, free), dot(DEPTHS, waves) * mix(0.5, 1.5, broken), 0.0, 1.0);
 }
 `;

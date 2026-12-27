@@ -8,15 +8,17 @@
 import {
   DataTexture,
   DataUtils,
+  FloatType,
   GLSL3,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
   RawShaderMaterial,
   RedFormat,
+  RGBAFormat,
+  RGFormat,
   RepeatWrapping,
   Vector3,
-  Vector4,
   WebGLRenderTarget,
   type IUniform,
   type Texture,
@@ -24,36 +26,70 @@ import {
 import { clamp, lerp } from '../core/math.ts';
 import type { CloudMap } from './clouds.ts';
 import { SCREEN_VERTEX } from './shaders/passes.ts';
-import { MAPPED, SIZES, WEATHER_MAP_FRAGMENT } from './shaders/weather-map.ts';
+import { EVEN_REACH, MAPPED, SIZES, WEATHER_MAP_FRAGMENT } from './shaders/weather-map.ts';
 import type { Vector } from './terrain.ts';
 
 /** The map is drawn in so many strips, so that a slow card never works on one task for long. */
 export const STRIPS = 32;
-/** Texels along each side of the block of noise. See `buildNoiseBlock`. */
-export const NOISE_TEXELS = 64;
-/**
- * How far the values of the noise spread, once it is read at a level of detail and its ranks have
- * become normal values. Measured, for levels 0, 0.5, 1, 1.5, and 2. Mixing neighbors takes away from
- * the full spread of 1.
- */
-export const SPREAD = [0.905, 0.769, 0.673, 0.495, 0.376] as const;
 
-/** Level at which the noise is about as fine as the map, for each of `SIZES`. */
-export function noiseLevels(texelMeters: number): number[] {
-  return SIZES.map(({ meters }) =>
-    clamp(Math.log2((texelMeters * NOISE_TEXELS) / (meters * MAPPED.period)), 0, 2),
+/** A normal value with the same rank. See `normalOf` in `shaders/weather-map.ts`. */
+export function normalOf(rank: number): number {
+  const x = clamp(2 * rank - 1, -0.9995, 0.9995);
+  const l = Math.log(1 - x * x);
+  const t = 2 / (Math.PI * MAPPED.winitzki) + 0.5 * l;
+  return Math.sign(x) * Math.sqrt(2 * (Math.sqrt(t * t - l / MAPPED.winitzki) - t));
+}
+/** The rank of a normal value. */
+export function rankOf(normal: number): number {
+  const x = 0.5 * normal * normal;
+  const a = MAPPED.winitzki * x;
+  return (
+    0.5 + 0.5 * Math.sign(normal) * Math.sqrt(1 - Math.exp((-x * (4 / Math.PI + a)) / (1 + a)))
   );
 }
 
-export function spreadAt(level: number): number {
-  const at = Math.min(Math.floor(level * 2), SPREAD.length - 2);
-  return lerp(SPREAD[at]!, SPREAD[at + 1]!, level * 2 - at);
+/** How far the small sizes move a place, as the spread of a normal value. `broken` is from 0 to 1. */
+export function shareAt(large: number, edge: number, broken: number): number {
+  const { border } = MAPPED;
+  const beside = (large - edge) / border.width;
+  return (
+    Math.hypot(...SIZES.map(({ strength }) => strength)) *
+    lerp(MAPPED.broken.from, MAPPED.broken.to, broken) *
+    lerp(border.beyond, 1, Math.exp(-0.5 * beside * beside))
+  );
+}
+
+/** Steps of `evenness`. */
+const EVEN_STEPS = 256;
+/**
+ * What the sum of large and small weather lacks to be a rank, for sums from `-EVEN_REACH` to
+ * `EVEN_REACH`. The large weather is spread evenly and the small one is not the same everywhere, so
+ * the share of sums below each value is added up here.
+ */
+export function evenness(edge: number): Float32Array {
+  const places = 400;
+  const kinds = 8;
+  const lacks = new Float32Array(EVEN_STEPS);
+  const sums = Array.from({ length: places }, (_, i) => normalOf((i + 0.5) / places));
+  const shares = sums.map((large) =>
+    Array.from({ length: kinds }, (_, k) => shareAt(large, edge, (k + 0.5) / kinds)),
+  );
+  for (let i = 0; i < EVEN_STEPS; i += 1) {
+    const normal = ((i + 0.5) / EVEN_STEPS - 0.5) * 2 * EVEN_REACH;
+    let below = 0;
+    sums.forEach((large, place) => {
+      for (const share of shares[place]!) below += rankOf((normal - large) / share);
+    });
+    lacks[i] = below / (places * kinds) - rankOf(normal);
+  }
+  return lacks;
 }
 
 export class WeatherMap {
   readonly material: RawShaderMaterial;
   private target: WebGLRenderTarget | null = null;
   private source: DataTexture | null = null;
+  private even: DataTexture | null = null;
   /** For a clear sky, which nobody asks for its weather. */
   private readonly clear = new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
   /** How many strips are drawn. */
@@ -72,9 +108,8 @@ export class WeatherMap {
         uNoise: noise,
         uRadius: { value: 1 },
         uTownOnMap: { value: new Vector3() },
-        uBelted: { value: 0 },
-        uLevels: { value: new Vector4() },
-        uShares: { value: new Vector4() },
+        uEven: { value: null },
+        uEdge: { value: 0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -90,18 +125,25 @@ export class WeatherMap {
     return !this.target || this.drawn >= STRIPS;
   }
 
-  /** Begins with another planet. `up` is the way from its center to the town, along its own axes. */
-  setWorld(clouds: CloudMap | null, radius: number, up: Vector): void {
+  /**
+   * Begins with another planet. `up` is the way from its center to the town, along its own axes, and
+   * `cover` the share of its sky that clouds take on a usual day.
+   */
+  setWorld(clouds: CloudMap | null, radius: number, up: Vector, cover: number): void {
     this.source?.dispose();
+    this.even?.dispose();
     this.target?.dispose();
     this.source = null;
+    this.even = null;
     this.target = null;
     this.drawn = 0;
     if (!clouds) return;
+    const edge = normalOf(1 - cover);
     this.source = sourceTexture(clouds);
+    this.even = evenTexture(edge);
     this.target = new WebGLRenderTarget(this.width, this.width / 2, {
       type: HalfFloatType,
-      format: RedFormat,
+      format: RGFormat,
       minFilter: LinearMipmapLinearFilter,
       magFilter: LinearFilter,
       wrapS: RepeatWrapping,
@@ -111,18 +153,16 @@ export class WeatherMap {
     this.target.scissorTest = true;
     const longitude = Math.atan2(up[2], up[0]) + clouds.turn;
     const flat = Math.hypot(up[0], up[2]);
-    const levels = noiseLevels((2 * Math.PI * radius) / this.width);
     const { uniforms } = this.material;
     uniforms.uSource!.value = this.source;
+    uniforms.uEven!.value = this.even;
+    uniforms.uEdge!.value = edge;
     uniforms.uRadius!.value = radius;
     (uniforms.uTownOnMap!.value as Vector3).set(
       flat * Math.cos(longitude),
       up[1],
       flat * Math.sin(longitude),
     );
-    uniforms.uBelted!.value = clouds.belted;
-    (uniforms.uLevels!.value as Vector4).fromArray(levels);
-    (uniforms.uShares!.value as Vector4).fromArray(levels.map((level) => 1 / spreadAt(level)));
   }
 
   /** The graphics card has lost it. */
@@ -148,14 +188,22 @@ export class WeatherMap {
   }
 }
 
-function sourceTexture({ data, width, height }: CloudMap): DataTexture {
-  // Eight bits would leave steps in the thickest clouds that look like contour lines.
-  const halves = Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value));
-  const texture = new DataTexture(halves, width, height, RedFormat, HalfFloatType);
-  texture.wrapS = RepeatWrapping;
-  // Coarser copies tell which way the large weather lies.
-  texture.generateMipmaps = true;
-  texture.minFilter = LinearMipmapLinearFilter;
+function sourceTexture({ data, origins, width, height }: CloudMap): DataTexture {
+  const texels = new Float32Array(width * height * 4);
+  data.forEach((rank, i) => {
+    texels[i * 4] = rank;
+    texels.set(origins.subarray(i * 3, i * 3 + 3), i * 4 + 1);
+  });
+  // The shader reads whole texels, which every card can do with floats.
+  const texture = new DataTexture(texels, width, height, RGBAFormat, FloatType);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function evenTexture(edge: number): DataTexture {
+  const lacks = Uint16Array.from(evenness(edge), (value) => DataUtils.toHalfFloat(value));
+  const texture = new DataTexture(lacks, lacks.length, 1, RedFormat, HalfFloatType);
+  texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 2;
   texture.needsUpdate = true;

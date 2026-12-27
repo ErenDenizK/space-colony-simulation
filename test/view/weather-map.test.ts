@@ -1,14 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
+import { clamp } from '../../src/core/math.ts';
 import { RandomStream } from '../../src/core/random.ts';
-import { buildCloudMap, type CloudMap } from '../../src/view/clouds.ts';
+import {
+  buildCloudMap,
+  cloudDepthAt,
+  cloudGrowth,
+  unevenDepth,
+  type CloudMap,
+} from '../../src/view/clouds.ts';
 import { createLook, type Look } from '../../src/view/look.ts';
-import { MAPPED, SIZES, WEATHER_MAP_FRAGMENT } from '../../src/view/shaders/weather-map.ts';
+import {
+  EVEN_REACH,
+  SIZES,
+  SPREAD,
+  WEATHER_MAP_FRAGMENT,
+} from '../../src/view/shaders/weather-map.ts';
 import { frameAt } from '../../src/view/terrain.ts';
-import { NOISE_TEXELS, noiseLevels, SPREAD, spreadAt } from '../../src/view/weather-map.ts';
+import { evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-map.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
 
+/** Texels along each side of the block of noise that the graphics card gets. */
+const NOISE_TEXELS = 64;
 /** The channel of the noise that the map reads, and its coarser copies. */
 const noise = coarserCopies(buildNoiseBlock(NOISE_TEXELS), 3, 4);
 
@@ -59,21 +73,6 @@ function noiseAt(level: number, at: readonly number[]): number {
   return sum;
 }
 
-function normalOf(rank: number): number {
-  const x = Math.min(Math.max(2 * rank - 1, -0.9995), 0.9995);
-  const l = Math.log(1 - x * x);
-  const t = 2 / (Math.PI * MAPPED.winitzki) + 0.5 * l;
-  return Math.sign(x) * Math.sqrt(2 * (Math.sqrt(t * t - l / MAPPED.winitzki) - t));
-}
-
-function rankOf(normal: number): number {
-  const x = 0.5 * normal * normal;
-  const a = MAPPED.winitzki * x;
-  return (
-    0.5 + 0.5 * Math.sign(normal) * Math.sqrt(1 - Math.exp((-x * (4 / Math.PI + a)) / (1 + a)))
-  );
-}
-
 const mapped = (name: string): { look: Look; clouds: CloudMap } => {
   const planet = planetNamed(name);
   const look = createLook(planet, derivePlanet(planet.parameters));
@@ -82,6 +81,15 @@ const mapped = (name: string): { look: Look; clouds: CloudMap } => {
   return { look, clouds: buildCloudMap(look, planet.parameters, frame)! };
 };
 
+/** What `uEven` adds, read between its texels as the card does. */
+function evenAt(lacks: Float32Array, normal: number): number {
+  const place = clamp((normal / (2 * EVEN_REACH) + 0.5) * lacks.length - 0.5, 0, lacks.length - 1);
+  const before = Math.floor(place);
+  const after = Math.min(before + 1, lacks.length - 1);
+  return lacks[before]! + (lacks[after]! - lacks[before]!) * (place - before);
+}
+
+// What the card makes of all this, only the card can say. `tools/weather.ts` reads its map back.
 describe('the weather of a planet in every size', () => {
   it('turns ranks into normal values and back', () => {
     for (const rank of [0.001, 0.1, 0.5, 0.77, 0.999])
@@ -89,12 +97,6 @@ describe('the weather of a planet in every size', () => {
     // The approximation is good: these are the real ones.
     expect(normalOf(0.975)).toBeCloseTo(1.96, 2);
     expect(rankOf(1)).toBeCloseTo(0.8413, 3);
-    expect(WEATHER_MAP_FRAGMENT).toContain(
-      'return 0.5 + 0.5 * sign(normal) * sqrt(1.0 - exp(-x * (4.0 / PI + a) / (1.0 + a)));',
-    );
-    expect(WEATHER_MAP_FRAGMENT).toContain(
-      `return sign(x) * sqrt(2.0 * (sqrt(t * t - l / ${MAPPED.winitzki}) - t));`,
-    );
   });
 
   it('knows how far the noise spreads at each level of detail', () => {
@@ -108,46 +110,62 @@ describe('the weather of a planet in every size', () => {
     });
   });
 
-  it('takes the noise about as fine as its own texels', () => {
-    // Around Maren, a texel is about 60 m wide.
-    const levels = noiseLevels(60);
-    expect(levels[0]).toBe(0);
-    for (let i = 1; i < SIZES.length; i += 1) {
-      expect(levels[i]).toBeGreaterThanOrEqual(levels[i - 1]!);
-      expect(levels[i]).toBeLessThanOrEqual(2);
-    }
+  it('gives all sizes together a spread of 1 in depth', () => {
+    expect(Math.hypot(...SIZES.map(({ depth }) => depth))).toBeCloseTo(1, 2);
   });
 
-  it('covers the share of the sky that the simulation asks for', () => {
-    for (const name of ['maren', 'undine', 'trappist-1e', 'r18', 'r19']) {
-      const { look, clouds } = mapped(name);
-      const levels = noiseLevels((2 * Math.PI * look.radius) / 4096);
-      const random = new RandomStream(name, 'places');
-      const places = 40_000;
-      let covered = 0;
+  it('keeps ranks even, though the small sizes only tear borders', () => {
+    for (const cover of [0.05, 0.3, 0.49, 0.8, 0.97]) {
+      const edge = normalOf(1 - cover);
+      const lacks = evenness(edge);
+      const random = new RandomStream('even', `${cover}`);
+      const places = 100_000;
+      const thresholds = [0.05, 0.25, 0.5, 0.75, 0.95, 1 - cover];
+      const below = thresholds.map(() => 0);
       for (let i = 0; i < places; i += 1) {
-        const up = random.between(-1, 1);
-        const row = Math.floor((Math.asin(up) / Math.PI + 0.5) * clouds.height);
-        const column = Math.floor(random.uniform() * clouds.width);
-        let sum = normalOf(clouds.data[row * clouds.width + column]!);
-        let squares = 1;
-        SIZES.forEach(({ strength }, k) => {
-          const at = [random.uniform(), random.uniform(), random.uniform()];
-          sum += (strength * normalOf(noiseAt(levels[k]!, at))) / spreadAt(levels[k]!);
-          squares += strength * strength;
+        const large = normalOf(random.uniform());
+        const small = normalOf(random.uniform()) * shareAt(large, edge, random.uniform());
+        const rank = rankOf(large + small) + evenAt(lacks, large + small);
+        thresholds.forEach((threshold, k) => {
+          if (rank < threshold) below[k]! += 1 / places;
         });
-        if (rankOf(sum / Math.sqrt(squares)) > 1 - look.cloud.coverage) covered += 1;
       }
-      expect(Math.abs(covered / places - look.cloud.coverage), name).toBeLessThan(0.01);
+      thresholds.forEach((threshold, k) =>
+        expect(Math.abs(below[k]! - threshold), `${cover}, ${threshold}`).toBeLessThan(0.005),
+      );
     }
   });
 
-  it('leaves the gap over the town to the map that it begins with', () => {
-    expect(MAPPED.gap.from).toBeGreaterThan(800);
-    // Without any share of the noise, what comes out is what went in.
-    expect(WEATHER_MAP_FRAGMENT).toContain('vec4 share = STRENGTHS * free *');
-    expect(WEATHER_MAP_FRAGMENT).toContain(
-      'float normal = (normalOf(source(vUv)) + dot(share, waves * uShares)) / sqrt(1.0 + dot(share, share));',
-    );
+  it('would cover too much or too little without that', () => {
+    expect(Math.max(...evenness(normalOf(0.5)).map(Math.abs))).toBeGreaterThan(0.02);
+  });
+
+  it('leaves the middle of large weather whole', () => {
+    // Half a spread inside a cloud and more, the small sizes hardly ever drill a hole.
+    expect(shareAt(1.2, 0, 1)).toBeLessThan(1.2 / 4);
+    expect(shareAt(0, 0, 0.5)).toBeGreaterThan(0.3);
+  });
+
+  it('sends back as much light from heaps and hollows as from an even cloud', () => {
+    const back = (depth: number): number => 1 - lightThrough(0, depth, 2 / 3);
+    for (const name of ['maren', 'undine', 'trappist-1e', 'r18']) {
+      const { look } = mapped(name);
+      const growth = cloudGrowth(look.cloud);
+      const random = new RandomStream(name, 'heaps');
+      let even = 0;
+      let uneven = 0;
+      for (let i = 0; i < 20_000; i += 1) {
+        const depth = cloudDepthAt(random.uniform(), growth);
+        even += back(depth);
+        uneven += back(unevenDepth(depth, normalOf(random.uniform())));
+      }
+      expect(Math.abs(uneven / even - 1), name).toBeLessThan(0.02);
+    }
+  });
+
+  it('uses the same numbers on the graphics card', () => {
+    // The gap over the town belongs to the map that this one begins with.
+    expect(WEATHER_MAP_FRAGMENT).toContain('mix(rank, even, free)');
+    expect(WEATHER_MAP_FRAGMENT).toContain(`float SPREAD[${SPREAD.length}]`);
   });
 });
