@@ -8,11 +8,16 @@
  *
  * The floating sheet is made of plates, and what happens where two of them meet is drawn by lot. Some
  * push together and raise a low ridge of blocks. Some work against each other, so the crack between
- * them opens, and freezes again. The rest have healed. One side is always a little higher.
+ * them opens, and freezes again. The rest have healed. One side is always a little higher. From above,
+ * longer fractures cross the whole sheet, some hundred meters to some kilometers apart.
  *
- * Wind lays the snow out in drifts, long and flat toward it and steep in their lee. Without wind,
- * snow lies as it fell. Its weight pushes the sheet down, and water comes up through the cracks and
- * freezes, so there the ice is bare beside them.
+ * What a crack shows depends on how thick the ice is. See `sea-ice.ts`. Where it is thin, water
+ * stands in the crack, and the weight of the snow pushes the sheet down, so water comes up and
+ * soaks the snow beside it. Where the ice is kilometers thick, a crack is dry, and a wide one is a
+ * trough between two broken walls.
+ *
+ * Wind lays the snow out in drifts, long and flat toward it and steep in their lee, and sweeps the
+ * ice bare between them. Without wind, snow lies as it fell.
  *
  * Without air there is no wind and no water at the surface. Ice goes off into space there, grain by
  * grain, and leaves behind the dust that was in it. So an old sheet is as gray as the land, and only
@@ -512,7 +517,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   // Its weight pushes thin ice down. Water comes up through a crack that works, soaks the snow
   // beside it, and freezes there. It reaches farther where the sheet lies low.
   float reach = 0.4 + 8.0 * pow(smoothstep(0.25, 0.95, broad.g), 1.5) * (1.0 - 0.5 * blown) * smoothstep(0.35, 0.8, plate.lot);
-  float from = min(plate.crack, ice.crack) / reach + 0.45 * (drift.r - 0.5);
+  float from = min(plate.crack, ice.crack) / reach + 0.3 * (drift.r - 0.5);
   float soaked = uShell.x * smoothstep(2.0, 0.2, from) * (1.0 - ice.ledge) * smoothstep(5.0, 2.0, foot);
   deep -= 0.34 * soaked * soaked;
 
