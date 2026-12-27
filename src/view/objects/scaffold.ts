@@ -220,7 +220,9 @@ class Builder {
         // Braces keep the corners square.
         const isEnd = field === 0 || field === fields - 1;
         if (wall.isGate(field) || !(isEnd || random.chance(0.18))) continue;
-        const [foot, head] = field === 0 ? [to, from] : [from, to];
+        // A pole at a corner stands a little beyond the last line.
+        const beyond = field === 0 ? pastEnd(0) : field === fields - 1 ? pastEnd(fields) : 0.1;
+        const [foot, head] = field === 0 ? [to, from - beyond] : [from, to + beyond];
         raising.shape.use(this.wood);
         // A steeper one would hold nothing.
         const end = Math.min(wall.low(field) - 0.2, 0.1 + STEEPEST_BRACE * (to - from));
