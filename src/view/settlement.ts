@@ -39,6 +39,11 @@ export interface Placement {
   /** Turn around its own forward axis, in radians. */
   roll?: number;
   scale: number;
+  /**
+   * How high its foot stands above the ground, in meters, for a piece that stands on another one.
+   * `y` counts it already. Soil and dust climb from the ground, and not from there.
+   */
+  up?: number;
   /** How it moves now. Without one, it stands as it was designed. See `docs/objects.md`. */
   motion?: Movement;
   /** Day on which a new structure takes the place of this fallen one. */

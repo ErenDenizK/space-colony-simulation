@@ -78,11 +78,19 @@ export interface LabShot {
   /**
    * Things to look at that the town does not have there: x and z in meters, or beside what `near`
    * names, in its space. Each can hold a motion at any moment, and with `walks`, a `walker` walks as
-   * that person would on this world, and arrives there at the moment of the picture.
+   * that person would on this world, and arrives there at the moment of the picture. What is `fixed`
+   * stands in the town as if it were built there, and the bits of `lit` say which lamps burn.
    */
   stand?: (Pick<Placement, 'kind'> &
-    Partial<Pick<Staged, 'variant' | 'heading' | 'scale' | 'motion' | 'walks'>> & {
+    Partial<
+      Pick<
+        Staged,
+        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
+      >
+    > & {
       at: [x: number, z: number];
+      /** What it is a part of. It stands as high as the ground is there, not below itself. */
+      over?: [x: number, z: number];
     })[];
   /** An eye close to the first thing of a kind, or to the target house, in the space of that thing. */
   near?: Wanted & {
@@ -272,14 +280,18 @@ export const lab = {
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
+    const beside = ([right, ahead]: [number, number]): { x: number; z: number } => ({
+      x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
+      z: z - Math.sin(heading) * right + Math.cos(heading) * ahead,
+    });
     view.showBeside(
-      (shot.stand ?? []).map(({ at: [right, ahead], ...thing }) => ({
+      (shot.stand ?? []).map(({ at, over, ...thing }) => ({
         structure: null,
         variant: 0,
         scale: 1,
         ...thing,
-        x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
-        z: z - Math.sin(heading) * right + Math.cos(heading) * ahead,
+        ...beside(at),
+        ...(over && { over: beside(over) }),
         heading: heading + (thing.heading ?? 0),
       })),
       shot.seconds,
