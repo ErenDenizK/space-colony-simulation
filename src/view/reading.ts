@@ -22,6 +22,7 @@ import { Leaning } from './graves.ts';
 import { probeOf } from './ground-probe.ts';
 import { additionsTo, homesOf } from './homes.ts';
 import { heapGrowth, type Stand } from './lookout.ts';
+import { keepStreets } from './kept-ways.ts';
 import { fitPattern } from './look.ts';
 import { MarkRecord } from './marks.ts';
 import { namesOf } from './names.ts';
@@ -223,6 +224,12 @@ function* layOut(
     placements.push(thing);
   }
   const plan = { ...planned, placements };
+  // The ways of a town without ground hang on its rafts and decks.
+  if (before && drawn)
+    plan.paths = keepStreets(
+      { placements: before.plan.placements, names: before.names, paths: before.plan.paths },
+      { placements, names, paths: planned.paths },
+    );
   const ways = waysOf(placements, plan.paths);
   yield;
 
