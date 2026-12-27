@@ -500,7 +500,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   skin.film = smoothstep(0.6 - mixed, 0.76 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
   skin.dark = darkened * bank;
 #ifndef PAGE
-  if (ruled > 0.0) {
+  if (false) {
     // The height changes within a pixel, and only the share of it that lies below the water shines.
     float within = clamp(0.5 * (abs(dot(slope, dx)) + abs(dot(slope, dy))), 0.0015, 0.03);
     if (told > 0.0) {
@@ -617,7 +617,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
-  if (wetness.moist > 0.0) result += ruled * (1.0 - wetness.under) * wetSheen(wetness.moist, wetness.gloss, n, up, eye, light.sky, light.beam * skin.lit * skin.day);
+  if (false) result += ruled * (1.0 - wetness.under) * wetSheen(wetness.moist, wetness.gloss, n, up, eye, light.sky, light.beam * skin.lit * skin.day);
   // What is under water that \`wetness\` knows of is told by \`wetLight\`.
   float film = max(skin.film, damp) * (1.0 - ruled);
   if (film > 0.01) {
@@ -973,7 +973,7 @@ void main() {
       layAt(at + E.yx, vPosition.y), layAt(at - E.yx, vPosition.y));
     vec2 fall = (round_.xz - round_.yw) / (2.0 * E.x);
 #ifndef PAGE
-    if (uRain.x > 0.0) {
+    if (false) {
       float middle = layAt(at, vPosition.y);
       // The map does not know what the wind has heaped up against a wall.
       hollow = near * (dot(round_, vec4(0.25)) - middle - 0.5 * max(vPosition.y - middle - 0.12, 0.0));
@@ -1111,7 +1111,7 @@ void main() {
       tide.hidden = 0.35 * RIPPLE_HEIGHT * rippled(vPosition.xz, tide.mud) * smoothstep(0.25, 0.6, footLong / uBedSand.x) + 0.02 * smoothstep(0.3, 6.0, footLong);
     }
 #endif
-    if (uRain.x > 0.0) {
+    if (false) {
       float reached = rainAt(vPosition + up * (settled.lift + 0.1));
       ruled = 1.0;
       told = uRain.x * reached;
@@ -1169,7 +1169,7 @@ void main() {
     }
     ruled *= (1.0 - wet) * (1.0 - ice);
 #endif
-    if (ruled > 0.0) {
+    if (false) {
       // Ground gets no darker by having been damp before.
       color = mix(color, min(color, moistened(color / max(skin.dark, 0.05), wetness.moist, wetness.gloss)), ruled);
       cover.damp *= 1.0 - ruled * max(wetness.moist, tide.share);
@@ -1288,7 +1288,7 @@ void main() {
   result += ember(fresh.y) + emberLit(color, n, open);
 #endif
   float mirrors = 0.0;
-  if (ruled * max(wetness.under, wetness.gloss) > 0.01) {
+  if (false) {
     Light level_ = lightAt(vPosition, up, openSea, uPlain);
     // Rain on mud stirs it up, so a puddle in a street hides its own ground.
     vec3 body = uPlain * 0.3;

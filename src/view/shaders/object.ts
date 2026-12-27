@@ -820,7 +820,7 @@ vec3 shaded() {
   }
 
   bool falls = uRainUp.w >= 1000.0;
-  if (false) {
+  if (uRainUp.w > 0.0 && finish != 2 && finish != 1) {
     // No map is left here for a second one, so the share of the sky that a corner sees has to tell
     // what stands below something.
     float left = 1.0 - exp(-mod(uRainUp.w, 1000.0) / 1.2);
