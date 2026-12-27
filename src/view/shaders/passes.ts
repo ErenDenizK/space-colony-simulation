@@ -840,6 +840,12 @@ vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
   // Far away and seen flat, it would only be a white line along the horizon.
   float flat_ = abs(dot(ray, up));
   depth *= smoothstep(0.03, mix(0.2, 0.34, highAbove()), flat_);
+  // Seen from far above it, a ray that misses the ground would show it as a shell around the planet.
+  if (beyond > 0.0) {
+    float over = uVeil.y - uThin.w;
+    float lowest = length(from - ray * dot(from, ray)) - uRadius - uThin.w;
+    depth *= 1.0 - smoothstep(0.0, 1.5, beyond / over) * smoothstep(-0.4 * over, 0.3 * over, lowest);
+  }
   float kept = exp(-depth / max(flat_, 0.22));
   float sine = dot(up, uStarDirection);
   // Ice throws most light straight on, so the sheet burns where the star stands behind it.
