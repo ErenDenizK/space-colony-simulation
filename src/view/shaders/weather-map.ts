@@ -30,7 +30,7 @@ export const MAPPED = {
   border: { width: 0.4, beyond: 0.12 },
   /**
    * Broad waves in how deep clouds are. They take the place of heaps where those would stand side by
-   * side at one size: in a sky that is nearly closed, and where a storm has drawn the weather out.
+   * side at one size: in a sky that is nearly closed.
    */
   swells: [
     { meters: 6500, depth: 0.75 },
@@ -39,11 +39,35 @@ export const MAPPED = {
   /**
    * Storms squeeze weather together and draw it out the other way, up to eight times. Over the
    * squeeze `along`, all small weather comes to lie along the large one: heaps that rose anew would
-   * cross those that were carried along, and both together look like a basket. Over `strands`, heaps
-   * end, because drawn out further they look like corduroy. It takes long, or arms that are wound
-   * only a little would look like wax. `depth` is how much of the swells such a storm has.
+   * cross those that were carried along, and both together look like a basket. But a squeeze of 3 also
+   * draws a heap out to 9 times its width, and what is wound that far has no beginning and no end: it
+   * looks like corduroy, and like poured wax once it is weak. So over `strands`, streaks take over.
    */
-  drawn: { along: [1.2, 1.65], strands: [1.8, 3.4], depth: 0.67 },
+  drawn: { along: [1.2, 1.65], strands: [1.5, 2.4] },
+  /**
+   * Streaks along the arms of a storm. They rise anew, so however tight it is wound, each has an end.
+   * One is the mean of so many `reads` of the noise along the arm, `apart` of its width from each
+   * other. As far apart as it is wide, they meet the noise in step and show as the rungs of a ladder.
+   * `spread` is what such a mean leaves of the spread of the noise. `width` is that of a streak, next
+   * to a heap of the same size.
+   *
+   * `share` of the small weather there is streaks, and the rest is still what the storm drew out.
+   * `depth` is how much both count in how deep clouds are. `beyond` stands for that of `border`, so
+   * gaps open between them. `patches` are broad waves, so an arm is not equally bright all along.
+   */
+  streaks: {
+    reads: 11,
+    apart: 0.55,
+    spread: 0.43,
+    width: 0.63,
+    share: 0.6,
+    depth: 0.68,
+    beyond: 0.22,
+    patches: [
+      { meters: 6000, depth: 0.63 },
+      { meters: 2700, depth: 0.38 },
+    ],
+  },
   /**
    * A sky that is nearly closed is a deck: large soft bodies with gaps between them. The heaps of a
    * broken sky would stand on all of it, like curdled milk. The nearer the edge of the clouds comes
@@ -81,8 +105,11 @@ export const ENDING = { from: 1.5, to: 2.5 } as const;
 
 const range = (values: readonly number[]): string =>
   values.map((value) => value.toFixed(2)).join(', ');
-const swell = (turn: string, { meters, depth }: { meters: number; depth: number }): string =>
-  `${depth} * wave(${turn}, at, ${(meters * MAPPED.period).toFixed(1)}, grain)`;
+const swell = (
+  turn: string,
+  at: string,
+  { meters, depth }: { meters: number; depth: number },
+): string => `${depth} * wave(${turn}, ${at}, ${(meters * MAPPED.period).toFixed(1)}, grain)`;
 /** Spread of all swells together. */
 const SWELL_SPREAD = Math.hypot(...MAPPED.swells.map(({ depth }) => depth));
 const list = (values: readonly number[]): string =>
@@ -168,15 +195,32 @@ const mat3 TURN_B = mat3(0.6, 0.0, 0.8, 0.64, 0.6, -0.48, -0.48, 0.8, 0.36);
 const mat3 TURN_C = mat3(0.8, 0.6, 0.0, -0.36, 0.48, 0.8, 0.48, -0.64, 0.6);
 const mat3 TURN_D = mat3(0.0, 0.6, 0.8, 0.8, 0.48, -0.36, -0.6, 0.64, -0.48);
 
+/** Bent slowly, no size repeats in rows. */
+vec3 bent(vec3 at) { return at + (textureLod(uNoise, at / 13700.0, 3.5).rgb - 0.5) * 2600.0; }
+
 /** All sizes of the weather at a place. */
 vec4 wavesAt(vec3 at) {
   float grain = max(length(dFdx(at)), length(dFdy(at)));
-  // Bent slowly, no size repeats in rows.
-  at += (textureLod(uNoise, at / 13700.0, 3.5).rgb - 0.5) * 2600.0;
+  at = bent(at);
   return vec4(
     wave(TURN_A, at, PERIODS.x, grain), wave(TURN_B, at, PERIODS.y, grain),
     wave(TURN_C, at, PERIODS.z, grain), wave(TURN_D, at, PERIODS.w, grain)
   );
+}
+
+/** The same as streaks that lie \`along\` a way. See \`MAPPED.streaks\`. */
+vec4 streaksAt(vec3 at, vec3 along, float grain) {
+  const vec4 LONG = PERIODS * ${MAPPED.streaks.width.toFixed(2)};
+  at = bent(at);
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < ${MAPPED.streaks.reads}; i++) {
+    vec4 by = LONG * (float(i) - ${((MAPPED.streaks.reads - 1) / 2).toFixed(1)}) * ${(MAPPED.streaks.apart / MAPPED.period).toFixed(5)};
+    sum += vec4(
+      wave(TURN_B, at + along * by.x, LONG.x, grain), wave(TURN_C, at + along * by.y, LONG.y, grain),
+      wave(TURN_D, at + along * by.z, LONG.z, grain), wave(TURN_A, at + along * by.w, LONG.w, grain)
+    );
+  }
+  return sum * ${(1 / (MAPPED.streaks.reads * MAPPED.streaks.spread)).toFixed(5)};
 }
 
 void main() {
@@ -190,34 +234,44 @@ void main() {
   // How much the weather is squeezed there, whichever way that goes, is the larger singular value.
   vec3 at = from.yzw * uRadius;
   vec3 here = way.zxy * uRadius;
-  vec3 across = dFdx(at) / max(length(dFdx(here)), 1e-3);
-  vec3 up = dFdy(at) / length(dFdy(here));
+  vec2 texel = vec2(max(length(dFdx(here)), 1e-3), length(dFdy(here)));
+  vec3 across = dFdx(at) / texel.x;
+  vec3 up = dFdy(at) / texel.y;
   vec2 differ = vec2(dot(across, across) - dot(up, up), 2.0 * dot(across, up));
   float squeezed = sqrt(0.5 * (dot(across, across) + dot(up, up) + length(differ)));
   vec4 carried = mix(CARRIED, vec4(1.0), smoothstep(${range(MAPPED.drawn.along)}, squeezed));
   float drawn = smoothstep(${range(MAPPED.drawn.strands)}, squeezed);
   // Two independent patterns keep their spread of 1 like this.
   vec4 waves = sqrt(carried) * wavesAt(at) + sqrt(1.0 - carried) * wavesAt(here);
+  if (drawn > 0.0) {
+    // An arm runs at a right angle to the way that is squeezed most.
+    float tight = 0.5 * atan(differ.y, differ.x);
+    vec3 along = cos(tight) * dFdy(here) / texel.y - sin(tight) * dFdx(here) / texel.x;
+    float streaked = ${MAPPED.streaks.share} * drawn;
+    waves = sqrt(1.0 - streaked) * waves + sqrt(streaked) * streaksAt(here, along, max(texel.x, texel.y));
+  }
   float broken = textureLod(uNoise, TURN_B * at / 31000.0, 1.0).g;
   float rank = clamp(from.x, 0.0, 1.0);
   float large = normalOf(rank);
   float beside = (large - uEdge) / mix(${MAPPED.border.width}, ${MAPPED.deck.width}, uDeck);
-  vec4 share = STRENGTHS * mix(vec4(1.0), DECK_TORN, uDeck) * free
+  vec4 share = STRENGTHS * mix(vec4(1.0), DECK_TORN, uDeck * (1.0 - drawn)) * free
     * mix(${MAPPED.broken.from}, ${MAPPED.broken.to}, broken)
-    * mix(${MAPPED.border.beyond}, 1.0, exp(-0.5 * beside * beside));
+    * mix(mix(${MAPPED.border.beyond}, ${MAPPED.streaks.beyond}, drawn), 1.0, exp(-0.5 * beside * beside));
   // The small sizes move ranks about, and more of them near the edge. \`uEven\` knows what rank the
   // sum has among all sums, so a threshold is still a share of the sky.
   float normal = large + dot(share, waves);
   float even = rankOf(normal) + texture(uEven, vec2(normal / ${2 * EVEN_REACH}.0 + 0.5, 0.5)).r;
   float patches = ${MAPPED.deck.patches.back} * smoothstep(${range([MAPPED.deck.patches.from, MAPPED.deck.patches.to])}, textureLod(uNoise, TURN_A * at / ${MAPPED.deck.patches.period}.0, 1.0).g);
   vec4 heaps = DEPTHS * mix(vec4(1.0), DECK_HEAPS, uDeck * (1.0 - patches));
-  float deep = (1.0 - drawn) * mix(0.5, 1.5, broken) * dot(heaps, waves);
   // Swells take the place of the heaps that are missing, so the spread stays 1.
   // Over the town there are none: a thick one is as wide as the gap and would close it.
   float missing = sqrt(max(1.0 - dot(heaps, heaps) / dot(DEPTHS, DEPTHS), 0.0));
-  float swells = free * max(${(1 / SWELL_SPREAD).toFixed(3)} * missing, ${MAPPED.drawn.depth} * sqrt(drawn));
+  float swells = free * ${(1 / SWELL_SPREAD).toFixed(3)} * missing * (1.0 - drawn);
+  float deep = mix(0.5, 1.5, broken) * dot(mix(heaps, ${MAPPED.streaks.depth} * DEPTHS, drawn), waves);
   float grain = max(length(dFdx(at)), length(dFdy(at)));
-  if (swells > 0.01) deep += swells * (${swell('TURN_C', MAPPED.swells[0])} + ${swell('TURN_D', MAPPED.swells[1])});
+  if (swells > 0.01) deep += swells * (${swell('TURN_C', 'at', MAPPED.swells[0])} + ${swell('TURN_D', 'at', MAPPED.swells[1])});
+  grain = max(texel.x, texel.y);
+  if (drawn > 0.0) deep += free * drawn * (${swell('TURN_A', 'here', MAPPED.streaks.patches[0])} + ${swell('TURN_B', 'here', MAPPED.streaks.patches[1])});
   outColor = vec4(mix(rank, even, free), deep, 0.0, 1.0);
 }
 `;

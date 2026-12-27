@@ -111,6 +111,29 @@ describe('the weather of a planet in every size', () => {
     });
   });
 
+  it('knows how far streaks spread, and gives storms the usual spread in depth', () => {
+    const { reads, apart, spread, depth, patches } = MAPPED.streaks;
+    const random = new RandomStream('streaks');
+    let squares = 0;
+    for (let k = 0; k < 20_000; k += 1) {
+      const from = [random.uniform(), random.uniform(), random.uniform()];
+      const way = [0, 1, 2].map(() => normalOf(random.uniform()));
+      const step = apart / MAPPED.period / Math.hypot(...way);
+      let sum = 0;
+      for (let i = 0; i < reads; i += 1)
+        sum += normalOf(
+          noiseAt(
+            0.5,
+            from.map((v, axis) => v + way[axis]! * step * i),
+          ),
+        );
+      squares += (sum / reads / SPREAD[1]) ** 2;
+    }
+    expect(Math.sqrt(squares / 20_000)).toBeCloseTo(spread, 1.5);
+    const all = Math.hypot(depth, ...patches.map((patch) => patch.depth));
+    expect(Math.abs(all - 1)).toBeLessThan(0.1);
+  });
+
   it('gives all sizes together a spread of 1 in depth', () => {
     expect(Math.hypot(...SIZES.map(({ depth }) => depth))).toBeCloseTo(1, 2);
   });
