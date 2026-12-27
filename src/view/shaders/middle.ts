@@ -153,10 +153,13 @@ vec4 pitsAt(vec2 at, float cell, float share, float filled, float ragged, float 
       vec2 to = at - (one + 0.36 + 0.28 * lot.xy) * cell;
       float q = length(to) / radius;
       if (q > 4.5) continue;
-      // Only the youngest are still bright, and what they threw lies in rays.
+      // Only the youngest are still bright. What they threw lies in a few torn rays, no two alike.
       float young = smoothstep(0.25, 0.0, more.y);
-      float ray = 0.5 + 0.5 * sin(atan(to.y, to.x) * 7.0 + 9.0 * more.z + 3.0 * sin(atan(to.y, to.x) * 3.0 + 6.0 * lot.x));
-      sum.w = max(sum.w, there * young * resolves(radius, texel) * (q < 1.0 ? 1.0 : exp(-(q - 1.0) * mix(3.0, 0.9, ray * ray))));
+      float turn = atan(to.y, to.x);
+      float ray = sin(turn + 40.0 * more.z) + 0.9 * sin(2.0 * turn + 40.0 * lot.x) + 0.8 * sin(5.0 * turn + 40.0 * lot.y)
+        + 0.6 * sin(11.0 * turn + 90.0 * more.z) + 0.5 * sin(23.0 * turn + 90.0 * lot.x) + 9.0 * ragged;
+      float reach = mix(3.2, 0.7, smoothstep(0.2, 2.6, ray));
+      sum.w = max(sum.w, there * young * resolves(radius, texel) * (q < 1.0 ? 0.6 + 0.4 * q * q : exp(-(q - 1.0) * reach)));
       q += ragged;
       // Old ones have lost their rim, and sand has filled them to a flat floor.
       float fresh = there * (1.0 - more.y * more.y * 0.9);
@@ -350,7 +353,7 @@ vec4 shadesAt(vec2 at, float texel, float sag, Settled shape, float buried) {
   // beside it is trodden here and there.
   float light = worn * ((rough.r - 0.5) * 0.5 + (rough.a - 0.5) * 0.25);
   light -= 0.22 * yard * smoothstep(0.35, 0.8, rough.g * 0.7 + 0.5 * yard) * open;
-  light += 0.45 * m.fresh * open;
+  light += 0.32 * m.fresh * open;
   // Deep ground holds the rain for long and stays dark. Over rock it dries first.
   light -= 0.3 * uFeel.z * smoothstep(-0.35, 0.4, m.deep + 0.25 * (rough.b - 0.5)) * (1.0 - rock);
   // Dust lies as a thin film on level rock, here more and there less.

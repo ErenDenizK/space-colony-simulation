@@ -305,9 +305,10 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     // tongues are some 25 meters wide. On a small wall, they would look like the petals of a flower.
     float wall = smoothstep(0.2, 0.45, here.y) * smoothstep(40.0, 120.0, radius) * smoothstep(14.0, 6.0, foot);
     if (wall > 0.0 || reached > 0.0) {
-      float fine = clamp(radius / 100.0, 0.8, 80.0);
+      // On a high wall they are wider, or they would be hairs from the rim to the floor.
+      float fine = max(radius / (100.0 * max(1.0, sqrt(radius / 300.0))), 0.8);
       float coarser = log2(max(64.0 * fine * near / max(away, 0.1 * radius), 2.5));
-      float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.9 * r), coarser).r - 0.5;
+      float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.2 * r * fine), coarser).r - 0.5;
       // Few of them reach the floor, and there are parts of a wall without any. Each lies alone on
       // it, for tongues side by side all around would look like the folds of a skirt.
       float tongue = smoothstep(-0.05, 0.5, streams) - 0.3;

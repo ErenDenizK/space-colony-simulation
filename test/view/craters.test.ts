@@ -293,8 +293,17 @@ describe('the ground and its shader', () => {
     const [, from, to] = /float wall = .* smoothstep\(([\d.]+), ([\d.]+), radius\)/.exec(CRATERS)!;
     expect(Number(from)).toBeGreaterThanOrEqual(40);
     expect(Number(to)).toBeGreaterThan(Number(from));
-    // One tongue is as wide on every wall, so a large one has many of them.
-    expect(CRATERS).toContain('float fine = clamp(radius / 100.0, 0.8, 80.0);');
+    // A tongue is a quarter of a block of noise wide. It gets wider with the wall, but more slowly.
+    const [, fine] = /float fine = (.*);/.exec(CRATERS)!;
+    const blocks = new Function('radius', 'max', 'sqrt', `return ${fine}`) as (
+      radius: number,
+      max: typeof Math.max,
+      sqrt: typeof Math.sqrt,
+    ) => number;
+    const wide = (radius: number) => radius / blocks(radius, Math.max, Math.sqrt) / 4;
+    expect(wide(300)).toBeCloseTo(25);
+    expect(wide(3000)).toBeGreaterThan(50);
+    expect(wide(3000)).toBeLessThan(120);
   });
 
   it('draw the same numbers from a cell', () => {
