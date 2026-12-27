@@ -1,0 +1,2286 @@
+diff --git a/src/view/drawn-ground.ts b/src/view/drawn-ground.ts
+index aff5649..634d6c1 100644
+--- a/src/view/drawn-ground.ts
++++ b/src/view/drawn-ground.ts
+@@ -60,3 +60,21 @@ export function triangleAt(
+     return f + out <= 1 ? [a, b, c, 1 - f - out, f, out] : [b, c, d, 1 - out, 1 - f, f + out - 1];
+   return f >= out ? [a, b, d, 1 - f, f - out, out] : [a, d, c, 1 - out, f, out - f];
+ }
++
++/** A place on the drawn ground: three corners of the mesh, and the share of each. */
++export type Spot = ReturnType<typeof triangleAt>;
++
++/**
++ * The same for the whole globe. `arcs` holds the way over the ground from the town to each ring of
++ * corners, and the direction points from the center of the planet along the axes of the town.
++ */
++export function triangleTo(
++  [x, y, z]: readonly [number, number, number],
++  segments: number,
++  arcs: Float64Array,
++  radius: number,
++): Spot {
++  const level = Math.hypot(x, z);
++  const share = level > 0 ? (Math.atan2(level, y) * radius) / level : 0;
++  return triangleAt(x * share, z * share, segments, arcs);
++}
+diff --git a/src/view/floor.ts b/src/view/floor.ts
+index 59e8051..b205ed9 100644
+--- a/src/view/floor.ts
++++ b/src/view/floor.ts
+@@ -33,8 +33,10 @@ import {
+ import { clamp } from '../core/math.ts';
+ import type { Footing } from '../core/planet/footing.ts';
+ import { changedWalks, comesTo, printsOf, walksOf, type InUse, type Walk } from './prints.ts';
++import type { GroundSight } from './ground-map.ts';
+ import type { Placement } from './settlement.ts';
+ import { FLOOR_FRAGMENT, FLOOR_VERTEX, PRINT_FRAGMENT, PRINT_VERTEX } from './shaders/floor.ts';
++import type { HandPose } from './stage.ts';
+ import type { Way } from './ways.ts';
+ 
+ /** Half the width of each map, in meters. */
+@@ -43,6 +45,24 @@ const HALVES = [12, 62, 325] as const;
+ const PRINTED = 2;
+ /** Above this height nobody sees the skin of the ground. */
+ const SEEN_FROM = 420;
++/** A free eye needs no map whose texels are finer than this share of a pixel, or coarser than so many. */
++const TOO_FINE = 0.3;
++const TOO_COARSE = 4;
++/** A map stays while its middle is nearer to the wanted one than this, in halves of its width. */
++const STAYS = 0.22;
++/** Farther off, the picture would show its edge, so it cannot wait for the next one. */
++const LATE = 0.45;
++/**
++ * The maps are level, and the planet is round. They lie on the plain of the town until the eye looks at
++ * a place this far from its middle, and then on the plain of that place. In radii of the planet.
++ */
++const LEANS = 0.25;
++/** High up, nobody sees the pattern of the ground change, so they change sooner. The pixel is in meters. */
++const LEANS_UNSEEN = 0.1;
++const UNSEEN_PIXEL = 3;
++/** Whoever comes back this close to the town stands on its plain again. */
++const LEANS_HOME = 0.08;
++const TOWN_UP = new Vector3(0, 1, 0);
+ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+ 
+ /** Writes the footing of a world into the uniforms of `FEEL` in the shaders. */
+@@ -66,7 +86,10 @@ export class Floor {
+   readonly target: WebGLArrayRenderTarget;
+   /** Middle and half the width of each map, for the shaders. */
+   readonly tiles = HALVES.map(() => new Vector3());
++  /** Directions along which the maps lie: x, up, and z. */
++  readonly axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)] as const;
+   private readonly size: number;
++  private readonly center: IUniform<Vector3>;
+   private readonly scene = new Scene();
+   private readonly printScene = new Scene();
+   private readonly material: RawShaderMaterial;
+@@ -74,6 +97,7 @@ export class Floor {
+   private readonly own: Record<string, IUniform> = {
+     uTile: { value: new Vector3() },
+     uTexel: { value: 1 },
++    uAtHome: { value: 1 },
+   };
+   private walked: { walks: readonly Walk[]; footing: Footing } | null = null;
+   private stale = true;
+@@ -82,6 +106,7 @@ export class Floor {
+ 
+   constructor(shared: Record<string, IUniform>, size: number) {
+     this.size = size;
++    this.center = shared.uCenter as IUniform<Vector3>;
+     this.target = new WebGLArrayRenderTarget(size, size, HALVES.length, {
+       type: HalfFloatType,
+       format: RGBAFormat,
+@@ -151,10 +176,77 @@ export class Floor {
+   }
+ 
+   /**
+-   * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
+-   * `target`, and `ground` is the height of the ground below it.
++   * Draws the maps that the eye has left behind, or all of them after a change. `ground` is the
++   * height of the ground below the eye.
++   */
++  prepare(renderer: WebGLRenderer, sight: GroundSight, ground: number): void {
++    if (sight.hand) this.follow(renderer, sight.hand, sight.position, sight.pixel);
++    else this.lead(renderer, sight.position, sight.target, ground);
++  }
++
++  /**
++   * For a free eye: the maps lie around the place that it looks at, a little toward the eye. A map
++   * that the eye only begins to leave waits while another one is drawn for the same picture.
+    */
+-  prepare(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
++  private follow(
++    renderer: WebGLRenderer,
++    { focus, up }: HandPose,
++    eye: Vector3,
++    pixel: number,
++  ): void {
++    const { axes, tiles, size } = this;
++    const lean = axes[1].distanceTo(up);
++    if (lean > LEANS || (lean > LEANS_UNSEEN && pixel > UNSEEN_PIXEL)) this.lay(up);
++    if (!this.isHome && up.distanceTo(TOWN_UP) < LEANS_HOME) this.lay(TOWN_UP);
++    const from = new Vector3().subVectors(focus, this.center.value);
++    const [x, z] = [from.dot(axes[0]), from.dot(axes[2])];
++    from.subVectors(eye, focus);
++    const back = [from.dot(axes[0]), from.dot(axes[2])] as const;
++    const level = Math.hypot(...back) || 1;
++    const waiting: { layer: number; x: number; z: number; off: number }[] = [];
++    HALVES.forEach((half, layer) => {
++      const tile = tiles[layer]!;
++      const texel = (2 * half) / size;
++      const isWidest = layer === HALVES.length - 1;
++      if ((!isWidest && texel < pixel * TOO_FINE) || texel * TOO_COARSE < pixel) {
++        tile.z = 0;
++        return;
++      }
++      const shift = Math.min(0.3, (0.3 * half) / level);
++      const wanted = { x: x + back[0] * shift, z: z + back[1] * shift };
++      const off =
++        this.stale || tile.z === 0
++          ? Infinity
++          : Math.hypot(tile.x - wanted.x, tile.y - wanted.z) / half;
++      if (off > STAYS) waiting.push({ layer, ...wanted, off });
++    });
++    this.stale = false;
++    waiting.sort((a, b) => b.off - a.off);
++    waiting.forEach(({ layer, off, ...middle }, i) => {
++      if (i === 0 || off > LATE) this.move(renderer, layer, middle.x, middle.z);
++    });
++  }
++
++  /** Turns the maps to the plain of another place. */
++  private lay(up: Vector3): void {
++    const [x, y, z] = this.axes;
++    y.copy(up);
++    x.set(1, 0, 0);
++    if (Math.abs(up.x) > 0.9) x.set(0, 0, -1);
++    x.addScaledVector(up, -x.dot(up)).normalize();
++    z.crossVectors(x, up);
++    this.own.uAtHome!.value = this.isHome ? 1 : 0;
++    this.stale = true;
++  }
++
++  /** Whether places on the maps count from the town, where people walk. */
++  private get isHome(): boolean {
++    return this.axes[1].y === 1;
++  }
++
++  /** For the film, which looks ahead. */
++  private lead(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
++    if (!this.isHome) this.lay(TOWN_UP);
+     const height = Math.max(eye.y - ground, 1);
+     if (height > SEEN_FROM) return;
+     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
+@@ -165,20 +257,25 @@ export class Floor {
+       const far = Math.min(Math.max(half * 0.55, height * 3.2), half * 0.55 + height * 2.6);
+       const x = eye.x + (ahead.x / level) * far;
+       const z = eye.z + (ahead.z / level) * far;
+-      if (!this.stale && tile.z > 0 && Math.hypot(tile.x - x, tile.y - z) < half * 0.22) return;
+-      const texel = (2 * half) / this.size;
+-      tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
+-      this.draw(renderer, layer, texel);
++      if (!this.stale && tile.z > 0 && Math.hypot(tile.x - x, tile.y - z) < half * STAYS) return;
++      this.move(renderer, layer, x, z);
+     });
+     this.stale = false;
+   }
+ 
++  private move(renderer: WebGLRenderer, layer: number, x: number, z: number): void {
++    const half = HALVES[layer]!;
++    const texel = (2 * half) / this.size;
++    this.tiles[layer]!.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
++    this.draw(renderer, layer, texel);
++  }
++
+   private draw(renderer: WebGLRenderer, layer: number, texel: number): void {
+     const tile = this.tiles[layer]!;
+     (this.own.uTile!.value as Vector3).copy(tile);
+     this.own.uTexel!.value = texel;
+     this.printScene.clear();
+-    const mesh = layer < PRINTED ? this.printsNear(layer, tile) : null;
++    const mesh = layer < PRINTED && this.isHome ? this.printsNear(layer, tile) : null;
+     renderer.setRenderTarget(this.target, layer);
+     // Coarser copies are made once, after the last step.
+     const { texture } = this.target;
+diff --git a/src/view/focus-ground.ts b/src/view/focus-ground.ts
+new file mode 100644
+index 0000000..83fa102
+--- /dev/null
++++ b/src/view/focus-ground.ts
+@@ -0,0 +1,447 @@
++/**
++ * Finer ground around the place that a free eye looks at.
++ *
++ * The triangles of the planet's mesh grow with the distance from the town, and somebody who comes
++ * down elsewhere would stand on plates. This square patch has small triangles in its middle, which
++ * grow toward its edge. Near the edge its corners lie on the coarse mesh, and farther in they rise to
++ * the true ground, so nobody finds where one ends and the other begins. See `shaders/patch.ts`.
++ *
++ * It is worked out a few milliseconds at a time while pictures go on, and it is replaced at once
++ * when it is ready. Only after a jump the first picture waits for it.
++ */
++
++import {
++  BufferAttribute,
++  BufferGeometry,
++  Mesh,
++  Sphere,
++  Vector3,
++  Vector4,
++  type Material,
++} from 'three';
++import { clamp, lerp, smoothstep } from '../core/math.ts';
++import { triangleTo } from './drawn-ground.ts';
++import { PATCH_GAIN, PATCH_MARK as MARK, PATCH_RISES, PATCH_TOWN } from './shaders/patch.ts';
++import { DEEPEST, ringArcs } from './terrain-mesh.ts';
++import { directionFromSite, frameAt, type Terrain, type Vector } from './terrain.ts';
++import { terrainOf, type WorldData } from './world.ts';
++
++/** The place that an eye looks at. */
++export interface Sight {
++  /** Which way is up there, of length one. */
++  up: Vector3;
++  /** Height of the picture there, in meters. */
++  size: number;
++}
++
++/** Smallest step between two corners. The land has no detail below 75 meters. */
++const LEAST = 2;
++/** Part of the grid whose steps are even, and how much wider than the picture that part is. */
++const EVEN = 0.5;
++const INNER = 1.3;
++/** Half the width of all in heights of the picture, and at least, in coarse triangles. */
++const OUTER = 8;
++const COARSE_ONES = 10;
++/** The patch is worth it where the coarse triangles are so much larger than its own. */
++const WORTH = 2.4;
++/** It is laid anew when the eye looks past this share of its even part, or needs other steps. */
++const STRAYS = 0.35;
++/** A patch in the works is finished as long as the eye stays this close, or a fast one would never get any. */
++const STILL_USEFUL = 1.2;
++const OTHER_STEP = 1.45;
++/**
++ * A look that goes farther than this from one picture to the next is a jump, in heights of it, and
++ * so is one that comes nearer by this power of e.
++ */
++const JUMP = 1.3;
++/** Longest work for one picture, in milliseconds, and where coarse triangles are in the picture meanwhile. */
++const WORK = 3;
++const URGENT_WORK = 8;
++
++/** One patch: its axes, its steps, and its corners. */
++interface Laid {
++  east: Vector;
++  up: Vector;
++  south: Vector;
++  step: number;
++  /** Step at the edge as a multiple of the least one. */
++  growth: number;
++  inner: number;
++  half: number;
++  arrays: Record<Name, Float32Array | Int16Array | Uint16Array>;
++  ball: Sphere;
++}
++
++const SIZES = { position: 3, normal: 3, ground: 4, cover: 4, sea: 1, hole: 1 } as const;
++type Name = keyof typeof SIZES;
++const NAMES = Object.keys(SIZES) as Name[];
++
++const arraysFor = (count: number): Laid['arrays'] => ({
++  position: new Float32Array(count * 3),
++  normal: new Int16Array(count * 3),
++  ground: new Uint16Array(count * 4),
++  cover: new Uint16Array(count * 4),
++  sea: new Float32Array(count),
++  hole: new Float32Array(count),
++});
++
++const dot = (a: Vector, x: number, y: number, z: number): number => a[0] * x + a[1] * y + a[2] * z;
++
++export class FocusGround {
++  /** The patch as it is seen, and as it throws shadows. */
++  readonly mesh: Mesh;
++  readonly shade: Mesh;
++  /** What the shaders of all ground read. */
++  readonly uniforms = {
++    uFocusAxes: { value: [new Vector3(), new Vector3(0, 1, 0), new Vector3()] },
++    uFocusPatch: { value: new Vector4() },
++  };
++  private readonly geometry = new BufferGeometry();
++  /** Corners from the middle to an edge, and along a side. */
++  private readonly reach: number;
++  private readonly side: number;
++  /** Corners of the planet's mesh around the town, which its steps follow from. */
++  private readonly segments: number;
++  private world: WorldData | null = null;
++  private terrain: Terrain | null = null;
++  private arcs = new Float64Array();
++  private shown: Laid | null = null;
++  /** The patch in the works, and what is left to do for it. */
++  private next: { laid: Laid; work: Generator } | null = null;
++  /** Numbers of a patch that nobody sees any more, for the one after the next. */
++  private spare: Laid['arrays'] | null = null;
++  private last: { up: Vector3; size: number } | null = null;
++
++  constructor(reach: number, segments: number) {
++    this.reach = reach;
++    this.side = 2 * reach + 1;
++    this.segments = segments;
++    this.mesh = new Mesh(this.geometry);
++    this.shade = new Mesh(this.geometry);
++    for (const mesh of [this.mesh, this.shade]) {
++      mesh.name = 'ground';
++      mesh.matrixAutoUpdate = false;
++      mesh.visible = false;
++    }
++    // Drawn first, it hides most of what lies below it.
++    this.mesh.renderOrder = -1;
++    const { side } = this;
++    const index = new Uint32Array((side - 1) * (side - 1) * 6);
++    let at = 0;
++    for (let row = 0; row + 1 < side; row += 1)
++      for (let i = 0; i + 1 < side; i += 1) {
++        const a = row * side + i;
++        const [b, c, d] = [a + 1, a + side, a + side + 1];
++        // The diagonals alternate, so that a ridge has no preferred direction.
++        index.set((row + i) % 2 === 1 ? [a, c, b, b, c, d] : [a, c, d, a, d, b], at);
++        at += 6;
++      }
++    this.geometry.setIndex(new BufferAttribute(index, 1));
++  }
++
++  /** Takes another planet. Its terrain is made only when somebody comes down far from the town. */
++  setWorld(world: WorldData, material: Material, shade: Material): void {
++    this.mesh.material = material;
++    this.shade.material = shade;
++    this.world = world;
++    this.terrain = null;
++    this.arcs = Float64Array.from(ringArcs(world.look.radius, this.segments));
++    this.next = null;
++    this.last = null;
++    this.hide();
++  }
++
++  /** Whether a patch is in the works, so that another picture would show more. */
++  get isWorking(): boolean {
++    return this.next !== null;
++  }
++
++  /** Brings the patch a little closer to what an eye looks at. Null is an eye that needs none. */
++  follow(look: Sight | null): void {
++    const { world, last } = this;
++    if (!look || !world || world.look.cloudWorld || world.look.landless) {
++      this.next = null;
++      this.last = null;
++      this.hide();
++      return;
++    }
++    const jumps =
++      !last ||
++      last.up.distanceTo(look.up) * world.look.radius > JUMP * Math.max(look.size, 20) ||
++      Math.abs(Math.log(look.size / last.size)) > JUMP;
++    this.last = { up: look.up.clone(), size: look.size };
++    const step = this.stepFor(look);
++    if (step === null) {
++      this.next = null;
++      this.hide();
++      return;
++    }
++    const isGood = this.next
++      ? this.fits(this.next.laid, look, step, STILL_USEFUL)
++      : this.shown && this.fits(this.shown, look, step, STRAYS);
++    if (!isGood) {
++      const laid = this.plan(look, step);
++      this.next = { laid, work: this.lay(laid) };
++    }
++    if (!this.next) return;
++    const { laid, work } = this.next;
++    const isCovered = this.shown !== null && this.fits(this.shown, look, step, STILL_USEFUL);
++    const until = jumps ? Infinity : performance.now() + (isCovered ? WORK : URGENT_WORK);
++    do if (work.next().done) return this.show(laid);
++    while (performance.now() < until);
++  }
++
++  /** Step of the corners for a picture, or null where the planet's mesh is as good. */
++  private stepFor({ up, size }: Sight): number | null {
++    // Whole powers of the root of two, so that a slow approach does not end in a new patch each time.
++    const wanted = (INNER * size) / (2 * EVEN * this.reach);
++    const step = LEAST * Math.pow(2, Math.max(0, Math.round(2 * Math.log2(wanted / LEAST))) / 2);
++    const town = this.townOf(up.x, up.y, up.z);
++    return town > PATCH_TOWN * 1.1 && this.coarseAt(town) > step * WORTH ? step : null;
++  }
++
++  private fits(
++    { east, up, south, step, inner }: Laid,
++    look: Sight,
++    wanted: number,
++    strays: number,
++  ): boolean {
++    const ratio = wanted / step;
++    if (ratio > OTHER_STEP || ratio < 1 / OTHER_STEP) return false;
++    const { x, y, z } = look.up;
++    const far = Math.max(Math.abs(dot(east, x, y, z)), Math.abs(dot(south, x, y, z)));
++    return dot(up, x, y, z) > 0 && far * this.world!.look.radius < strays * inner;
++  }
++
++  /** Distance from the town as the mesh counts it, for a direction from the center of the planet. */
++  private townOf(x: number, y: number, z: number): number {
++    return Math.min(Math.hypot(x, y - 1, z), 1.3) * this.world!.look.radius;
++  }
++
++  /** Side of a triangle of the planet's mesh so far from the town, in meters. */
++  private coarseAt(town: number): number {
++    return Math.max((town * Math.PI * 2) / this.segments, 2);
++  }
++
++  private plan({ up, size }: Sight, step: number): Laid {
++    const { reach } = this;
++    const { radius } = this.world!.look;
++    const even = EVEN * reach;
++    const inner = step * even;
++    const coarse = this.coarseAt(this.townOf(up.x, up.y, up.z));
++    const half = clamp(Math.max(OUTER * size, COARSE_ONES * coarse), 3 * inner, 0.9 * radius);
++    // See `warped`: what the outer part gains over even steps.
++    const bent = (half - step * reach) / (step * (reach - even));
++    const axes = frameAt([up.x, up.y, up.z], radius);
++    const arrays = this.spare ?? arraysFor(this.side * this.side);
++    this.spare = null;
++    return {
++      ...{ east: axes.east, up: axes.up, south: axes.south },
++      ...{ step, growth: 1 + 3 * bent, inner, half, arrays, ball: new Sphere() },
++    };
++  }
++
++  /** Distance from the middle along the wider axis, for a corner so many steps away. */
++  private warped(r: number, { step, growth }: Laid): number {
++    const even = EVEN * this.reach;
++    const out = Math.max(0, r - even) / (this.reach - even);
++    return step * (r + ((growth - 1) / 3) * (this.reach - even) * out * out * out);
++  }
++
++  /** How deep a direction lies inside the patch, as `patchDepth` in the shaders has it. */
++  depthOf({ x, y, z }: Vector3): number {
++    const laid = this.shown;
++    const high = laid ? dot(laid.up, x, y, z) : 0;
++    if (!laid || high < 0.1) return -1;
++    const flat = this.world!.look.radius * Math.sqrt(2 / (1 + high));
++    const far = Math.max(Math.abs(dot(laid.east, x, y, z)), Math.abs(dot(laid.south, x, y, z)));
++    return this.depthAt(laid, far * flat, this.townOf(x, y, z));
++  }
++
++  /** The same for a place so far from the middle along the wider axis, and from the town. */
++  private depthAt(laid: Laid, far: number, town: number): number {
++    const { step, growth, inner, half } = laid;
++    const coarse = this.coarseAt(town);
++    const out = clamp((far - inner) / (half - inner), 0, 1);
++    const fine = step * lerp(1, growth, Math.pow(out, 0.6667));
++    return Math.min(
++      Math.min(half - far, town - PATCH_TOWN) / coarse,
++      (coarse / fine - 1) * PATCH_GAIN,
++    );
++  }
++
++  /** Works out all corners. Pauses often, so that a picture never waits long. */
++  private *lay(laid: Laid): Generator {
++    const { reach, side, arcs, segments } = this;
++    const world = this.world!;
++    this.terrain ??= terrainOf(world);
++    yield;
++    const { terrain } = this;
++    const { frame, mesh } = world;
++    const R = world.look.radius;
++    const D = frame.distance;
++    const { position, normal, ground, cover, sea, hole } = laid.arrays;
++    const count = side * side;
++    // Without craters, whose slopes the shader knows better. Three numbers for each corner.
++    const smooth = new Float32Array(count * 3);
++    const heights = new Float32Array(count);
++    /** Share of the true ground in each corner. The rest is the coarse mesh. */
++    const shares = new Float32Array(count);
++    const { east, up, south } = laid;
++    const mixed = (from: ArrayLike<number>, size: number, k: number, spot: number[]): number =>
++      from[spot[0]! * size + k]! * spot[3]! +
++      from[spot[1]! * size + k]! * spot[4]! +
++      from[spot[2]! * size + k]! * spot[5]!;
++    for (let row = 0; row < side; row += 1) {
++      for (let i = 0; i < side; i += 1) {
++        const [a, b] = [i - reach, row - reach];
++        const r = Math.max(Math.abs(a), Math.abs(b));
++        const scale = r === 0 ? 0 : this.warped(r, laid) / r / R;
++        const [gx, gz] = [a * scale, b * scale];
++        // Equal areas everywhere, and nothing but square roots, which the shader likes too.
++        const rho = gx * gx + gz * gz;
++        const flat = Math.sqrt(Math.max(0, 1 - rho / 4));
++        const [px, py, pz] = [gx * flat, 1 - rho / 2, gz * flat];
++        const x = east[0] * px + up[0] * py + south[0] * pz;
++        const y = east[1] * px + up[1] * py + south[1] * pz;
++        const z = east[2] * px + up[2] * py + south[2] * pz;
++        const at = row * side + i;
++        const town = this.townOf(x, y, z);
++        const depth = this.depthAt(laid, r * scale * R, town);
++        const share = smoothstep(PATCH_RISES[0], PATCH_RISES[1], depth);
++        shares[at] = share;
++        const isSampled = depth > 0;
++        let [height, crater] = [0, 0];
++        if (isSampled) {
++          const spacing = Math.max(scale * R, laid.step);
++          const s = terrain.sample(directionFromSite(frame, x * D, (y - 1) * D, z * D), spacing);
++          ({ height, crater } = s);
++          heights[at] = height - crater;
++          ground[at * 4] = s.rock * 65535;
++          ground[at * 4 + 1] = s.dune * 65535;
++          ground[at * 4 + 2] = s.patch * 65535;
++          cover[at * 4] = (clamp(s.deep / DEEPEST, -1, 1) * 0.5 + 0.5) * 65535;
++          cover[at * 4 + 1] = s.coarse * 65535;
++          cover[at * 4 + 2] = s.fall * 65535;
++          sea[at] = Math.min(s.aboveSea, 100);
++          hole[at] = crater;
++        }
++        if (share < 1) {
++          const spot = triangleTo([x, y, z], segments, arcs, R);
++          const [cx, cy, cz] = [0, 1, 2].map((k) => mixed(mesh.positions, 3, k, spot));
++          const drawn = Math.hypot(cx!, cy! + D, cz!) - R;
++          const old = mixed(mesh.holes, 1, 0, spot);
++          if (!isSampled) heights[at] = drawn - old;
++          height = lerp(drawn, height, share);
++          hole[at] = lerp(old, crater, share);
++          sea[at] = lerp(mixed(mesh.sea, 1, 0, spot), sea[at]!, share);
++          for (let k = 0; k < 4; k += 1) {
++            ground[at * 4 + k] = lerp(
++              mixed(mesh.ground, 4, k, spot) * 257,
++              isSampled ? ground[at * 4 + k]! : 0,
++              share,
++            );
++            if (k < 3)
++              cover[at * 4 + k] = lerp(
++                mixed(mesh.cover, 4, k, spot) * 257,
++                isSampled ? cover[at * 4 + k]! : 0,
++                share,
++              );
++          }
++          for (let k = 0; k < 3; k += 1) normal[at * 3 + k] = mixed(mesh.normals, 3, k, spot);
++        }
++        cover[at * 4 + 3] = MARK * 65535;
++        const far = R + height;
++        position[at * 3] = x * far;
++        position[at * 3 + 1] = y * far - D;
++        position[at * 3 + 2] = z * far;
++        const even = R + heights[at]!;
++        smooth.set([x * even, y * even, z * even], at * 3);
++        if (i % 16 === 15) yield;
++      }
++    }
++
++    const around = (at: number, by: number): number => clamp(at + by, 0, side - 1);
++    const away = (p: number, q: number): number =>
++      Math.hypot(
++        smooth[p * 3]! - smooth[q * 3]!,
++        smooth[p * 3 + 1]! - smooth[q * 3 + 1]!,
++        smooth[p * 3 + 2]! - smooth[q * 3 + 2]!,
++      );
++    for (let row = 0; row < side; row += 1) {
++      for (let i = 0; i < side; i += 1) {
++        const at = row * side + i;
++        const share = shares[at]!;
++        if (share === 0) continue;
++        // The normal, from the corners on both sides.
++        const [l, r] = [row * side + around(i, -1), row * side + around(i, 1)];
++        const [u, d] = [around(row, -1) * side + i, around(row, 1) * side + i];
++        const across = [0, 1, 2].map((k) => smooth[r * 3 + k]! - smooth[l * 3 + k]!);
++        const down = [0, 1, 2].map((k) => smooth[d * 3 + k]! - smooth[u * 3 + k]!);
++        const nx = down[1]! * across[2]! - down[2]! * across[1]!;
++        const ny = down[2]! * across[0]! - down[0]! * across[2]!;
++        const nz = down[0]! * across[1]! - down[1]! * across[0]!;
++        const length = Math.hypot(nx, ny, nz) || 1;
++        for (const [k, n] of [nx, ny, nz].entries())
++          normal[at * 3 + k] = lerp(normal[at * 3 + k]!, (n / length) * 32767, share);
++        // How much of the sky the ground around leaves free, as for the mesh of the planet.
++        let blocked = 0;
++        for (const reach of [2, 5, 12])
++          for (const other of [
++            row * side + around(i, -reach),
++            row * side + around(i, reach),
++            around(row, -reach) * side + i,
++            around(row, reach) * side + i,
++          ])
++            if (other !== at)
++              blocked += Math.max(0, (heights[other]! - heights[at]!) / away(other, at));
++        const open = 65535 / (1 + blocked * 0.16);
++        ground[at * 4 + 3] = share < 1 ? lerp(ground[at * 4 + 3]!, open, share) : open;
++        if (i % 32 === 31) yield;
++      }
++    }
++
++    const { center } = laid.ball;
++    const middle = (reach * side + reach) * 3;
++    center.set(position[middle]!, position[middle + 1]!, position[middle + 2]!);
++    const corner = new Vector3();
++    for (let at = 0; at < count; at += 1)
++      laid.ball.radius = Math.max(
++        laid.ball.radius,
++        corner.fromArray(position, at * 3).distanceTo(center),
++      );
++  }
++
++  /** Hands a finished patch to the graphics card. */
++  private show(laid: Laid): void {
++    this.spare = this.shown?.arrays ?? null;
++    this.shown = laid;
++    this.next = null;
++    const { geometry } = this;
++    for (const name of NAMES) {
++      const known = geometry.getAttribute(name) as BufferAttribute | undefined;
++      const array = laid.arrays[name];
++      if (known) {
++        known.array = array;
++        known.needsUpdate = true;
++      } else geometry.setAttribute(name, new BufferAttribute(array, SIZES[name], isWhole(array)));
++    }
++    geometry.boundingSphere = laid.ball;
++    const [east, up, south] = this.uniforms.uFocusAxes.value;
++    east!.set(...laid.east);
++    up!.set(...laid.up);
++    south!.set(...laid.south);
++    this.uniforms.uFocusPatch.value.set(laid.step, laid.growth, laid.inner, laid.half);
++    this.mesh.visible = this.shade.visible = true;
++  }
++
++  private hide(): void {
++    if (this.shown) this.spare = this.shown.arrays;
++    this.shown = null;
++    this.mesh.visible = this.shade.visible = false;
++    this.uniforms.uFocusPatch.value.x = 0;
++  }
++}
++
++/** Whole numbers stand for shares, from 0 or -1 to 1. */
++const isWhole = (array: ArrayLike<number>): boolean => !(array instanceof Float32Array);
+diff --git a/src/view/ground-map.ts b/src/view/ground-map.ts
+index ef8161a..057229b 100644
+--- a/src/view/ground-map.ts
++++ b/src/view/ground-map.ts
+@@ -34,6 +34,7 @@ import { ContactImages } from './contact.ts';
+ import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
+ import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
+ import { TRACE_CODES } from './traces.ts';
++import type { EyePose } from './stage.ts';
+ import type { Ring } from './warmth.ts';
+ import type { Stretch } from './ways.ts';
+ 
+@@ -42,11 +43,23 @@ export const NEAR_HALF = 40;
+ export const NEAR_STEP = 4;
+ /** From this height above the ground on, the map of the whole town is fine enough. */
+ const NEAR_BELOW = 60;
++/** The same for a free eye, as the height of its picture. All is in meters. */
++const NEAR_PICTURE = 250;
++/** For a large picture, all around the eye is this many times wider and coarser. */
++const WIDTHS = [1, 2, 4] as const;
+ /** Widest half of the map of the town, in meters. */
+ const TOWN_HALF = 640;
++/** Farther from the middle of the town than this, its maps are empty, in meters. */
++const FARTHEST = 1000;
+ /** Warmth ends at this share of a ring's radius, and is a half at 1. */
+ const WARM_REACH = 1.45;
+ 
++/** What the ground has to know about an eye. */
++export interface GroundSight extends Pick<EyePose, 'position' | 'target' | 'hand'> {
++  /** Width of a pixel at the place that a free eye looks at, in meters. */
++  pixel: number;
++}
++
+ /** An empty place. */
+ export const NOTHING: Settling = {
+   fresh: [],
+@@ -372,15 +385,16 @@ export class GroundMap {
+    * Brings the map up to date for an eye that looks at a place, both in the town's own frame.
+    * `ground` is the height of the ground below the eye.
+    */
+-  prepare(eye: Vector3, target: Vector3, ground: number): void {
++  prepare(eye: GroundSight, ground: number): void {
+     const { uSettledNear: near, uSettledTown: town } = this.uniforms;
+-    const isLow = town.w > 0 && eye.y - ground < NEAR_BELOW;
++    const spot = town.w > 0 ? nearSpot(eye, eye.position.y - ground < NEAR_BELOW) : null;
++    const isLow = spot !== null;
+     if (!isLow) near.w = 0;
+     else {
+-      const [x, z] = nearMiddle(eye, target);
+-      if (near.w === 0 || near.x !== x || near.y !== z || near.z !== NEAR_HALF)
+-        this.nearStale = true;
+-      near.set(x, z, NEAR_HALF, 1);
++      const { x, z, wide } = spot;
++      const half = NEAR_HALF * wide;
++      if (near.w === 0 || near.x !== x || near.y !== z || near.z !== half) this.nearStale = true;
++      near.set(x, z, half, 1);
+     }
+     if (this.townStale && town.w > 0) this.drawTile(this.uniforms.uSettledTown, 0);
+     if (this.nearStale && isLow) this.drawTile(near, 1);
+@@ -401,13 +415,36 @@ export class GroundMap {
+   }
+ }
+ 
+-/** Middle of the fine map and the fine mesh: a little ahead of the eye, on an even grid. */
+-export function nearMiddle(eye: Vector3, target: Vector3): [x: number, z: number] {
+-  const ahead = new Vector3().subVectors(target, eye).setY(0);
+-  const far = Math.min(ahead.length(), NEAR_HALF * 0.5);
+-  if (far > 0) ahead.setLength(far);
+-  const on = (value: number): number => Math.round(value / NEAR_STEP) * NEAR_STEP;
+-  return [on(eye.x + ahead.x), on(eye.z + ahead.z)];
++/** Whether a place is so far from the town that nothing has settled there. */
++const isOutside = ({ x, y, z }: Vector3): boolean => y < -FARTHEST || Math.hypot(x, z) > FARTHEST;
++
++/** Where the fine map and the fine mesh lie, and how many times wider than usual. */
++export interface NearSpot {
++  x: number;
++  z: number;
++  wide: number;
++}
++
++/**
++ * Finds that place on an even grid, or null where nobody would see it. The film looks far ahead, and
++ * only what is close to it is large, so it asks for the ground a little ahead of the eye while it
++ * is low. A free eye asks for the place that it looks at, a little toward the eye.
++ */
++export function nearSpot(
++  { position, target, hand }: Pick<EyePose, 'position' | 'target' | 'hand'>,
++  isLow: boolean,
++): NearSpot | null {
++  if (hand ? hand.size > NEAR_PICTURE || isOutside(hand.focus) : !isLow) return null;
++  const [narrow, middle, widest] = WIDTHS;
++  const enough = 0.8 * (hand?.size ?? 0);
++  const wide = NEAR_HALF * narrow > enough ? narrow : NEAR_HALF * middle > enough ? middle : widest;
++  const [from, to] = hand ? [hand.focus, position] : [position, target];
++  const way = new Vector3().subVectors(to, from).setY(0);
++  const far = Math.min(way.length() * (hand ? 0.3 : 1), NEAR_HALF * wide * (hand ? 0.3 : 0.5));
++  if (far > 0) way.setLength(far);
++  const step = NEAR_STEP * wide * (hand ? 1.5 : 1);
++  const on = (value: number): number => Math.round(value / step) * step;
++  return { x: on(from.x + way.x), z: on(from.z + way.z), wide };
+ }
+ 
+ const rowOf = (o: Obstacle): number[] => [
+diff --git a/src/view/near-ground.ts b/src/view/near-ground.ts
+index 1cdb25e..ea62447 100644
+--- a/src/view/near-ground.ts
++++ b/src/view/near-ground.ts
+@@ -10,6 +10,7 @@
+ 
+ import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type Material } from 'three';
+ import { ringsOf, triangleAt } from './drawn-ground.ts';
++import type { NearSpot } from './ground-map.ts';
+ import type { TerrainMeshData } from './terrain-mesh.ts';
+ 
+ /** Beyond this distance from the middle of the town, the mesh of the planet is all there is. */
+@@ -18,7 +19,7 @@ const FARTHEST = 900;
+ export class NearGround {
+   readonly mesh: Mesh;
+   /** Middle of the patch, or null while there is none. */
+-  private middle: [x: number, z: number] | null = null;
++  private middle: NearSpot | null = null;
+   private readonly side: number;
+   private readonly half: number;
+   private source: { mesh: TerrainMeshData; rings: Float64Array } | null = null;
+@@ -74,8 +75,8 @@ export class NearGround {
+   }
+ 
+   /** Whether the ground around a place is known this finely. */
+-  reaches(x: number, z: number): boolean {
+-    return this.source !== null && Math.hypot(x, z) + this.half * 1.5 < FARTHEST;
++  reaches({ x, z, wide }: NearSpot): boolean {
++    return this.source !== null && Math.hypot(x, z) + this.half * wide * 1.5 < FARTHEST;
+   }
+ 
+   hide(): void {
+@@ -83,11 +84,13 @@ export class NearGround {
+   }
+ 
+   /** Lays the patch around a place. Does nothing if it is there. */
+-  show(x: number, z: number): void {
++  show(spot: NearSpot): void {
+     this.mesh.visible = true;
+-    if (this.middle?.[0] === x && this.middle[1] === z) return;
+-    this.middle = [x, z];
+-    const { side, half } = this;
++    const { x, z, wide } = spot;
++    if (this.middle?.x === x && this.middle.z === z && this.middle.wide === wide) return;
++    this.middle = spot;
++    const { side } = this;
++    const half = this.half * wide;
+     const { position, normal, ground, cover, sea, hole } = this.corners;
+     const { mesh, rings } = this.source!;
+     const from = [
+diff --git a/src/view/near-stones.ts b/src/view/near-stones.ts
+index 10b01dd..277ac1a 100644
+--- a/src/view/near-stones.ts
++++ b/src/view/near-stones.ts
+@@ -1,5 +1,5 @@
+ /**
+- * Stones around the eye, as bodies.
++ * Stones around the eye, or around the place that a free eye looks at, as bodies.
+  *
+  * A stone wider than a hand that is only drawn on the ground looks like a lid when one stands
+  * before it. So such stones are bodies near the eye, and farther away nobody would see them. The
+@@ -15,6 +15,7 @@ import { objectModel } from './objects/catalog.ts';
+ import { BOULDER_VARIANTS, restOn } from './objects/rock-form.ts';
+ import type { FallenBlock } from './scree.ts';
+ import type { Placement } from './settlement.ts';
++import type { Blocks } from './terrain.ts';
+ import type { Stretch } from './ways.ts';
+ 
+ /** A stone near the eye. */
+@@ -30,11 +31,26 @@ const BELOW = 60;
+ /** The eye goes this far before the stones are chosen anew, in meters. */
+ const STEP = 1.5;
+ 
+-/** One stone at most lies in each cell. Smaller ones are more, and are seen less far. In meters. */
++/**
++ * One stone at most lies in each cell. Smaller ones are more, and are seen less far. In a picture
++ * higher than `until`, the largest of a kind would be a few pixels wide. All is in meters.
++ */
+ const TIERS = [
+-  { cell: 3.3, reach: 44, from: 0.32, to: 1 },
+-  { cell: 1.2, reach: 19, from: 0.12, to: 0.34 },
++  { cell: 3.3, reach: 44, from: 0.32, to: 1, until: 160 },
++  { cell: 1.2, reach: 19, from: 0.12, to: 0.34, until: 70 },
+ ] as const;
++/** What has fallen from walls, or was thrown out of craters, where the mesh has no blocks. */
++const FALLEN = { cell: 7, from: 0.9, to: 6, until: 300 } as const;
++const FALLEN_TIER = 2;
++/** Such stones on the area of one cell, where nothing else lies. See `DENSITY` in `scree.ts`. */
++const FALLEN_MANY = 2.9;
++/** Pictures higher than this show the plain form of the blocks, in meters. */
++const BODIES_UNTIL = 400;
++/** How far around its middle a picture has stones, and how far they wait for it, in its heights. */
++const AROUND = 0.9;
++const LAGS = 0.06;
++/** So many cells are remembered. */
++const MOST_CELLS = 30_000;
+ /** How much rarer stones of twice the width are, as a power of the width. */
+ const RARER = 2;
+ 
+@@ -48,6 +64,12 @@ export interface StonyGround {
+   key: string;
+ }
+ 
++/** Level ground far from the town, for stones that lie there. Its middle has x and z of 0. */
++export interface FarPlain extends Pick<StonyGround, 'heightAt' | 'aboveSea'> {
++  /** What fallen rock lies at a place. */
++  blocksAt: (x: number, z: number) => Blocks;
++}
++
+ /** Share of the cells that hold a stone where many lie. */
+ function stoniness({ wet, frozen, windReach, loose, snow }: Footing): number {
+   // Where no wind blows, rock lies below the dust that impacts have made of it. Sand that moves
+@@ -71,6 +93,14 @@ interface Circle {
+   r: number;
+ }
+ 
++/** The stones around a place, and how far from it the blocks of the slopes are among them. */
++export interface StonesAround {
++  x: number;
++  z: number;
++  within: number;
++  stones: NearStone[];
++}
++
+ export class NearStones {
+   private readonly ground: StonyGround;
+   private readonly fields: Noise;
+@@ -80,6 +110,7 @@ export class NearStones {
+   private readonly fallen = new Map<FallenBlock, NearStone>();
+   private taken = new Map<string, Circle[]>();
+   private last = '';
++  private plain: FarPlain | null = null;
+ 
+   constructor(ground: StonyGround) {
+     this.ground = ground;
+@@ -123,27 +154,42 @@ export class NearStones {
+       });
+   }
+ 
++  /** From now on, places are counted on the plain of the town, or on another one far from it. */
++  standOn(plain: FarPlain | null): void {
++    this.plain = plain;
++    this.lying = new Map();
++    this.last = '';
++  }
++
+   /**
+    * The stones around an eye that is some meters above the ground, or null if they are the same as
+-   * at the last call. `within` is how far from the eye the blocks of the slopes are among them.
++   * at the last call. `within` is how far from the eye the blocks of the slopes are among them. For
++   * a free eye, `size` is the height of its picture in meters, and the place is what it looks at.
+    */
+-  around(
+-    eyeX: number,
+-    eyeZ: number,
+-    high: number,
+-  ): { x: number; z: number; within: number; stones: NearStone[] } | null {
+-    const x = Math.round(eyeX / STEP) * STEP;
+-    const z = Math.round(eyeZ / STEP) * STEP;
+-    const isLow = high < BELOW;
+-    const place = isLow ? `${x} ${z}` : 'high';
++  around(eyeX: number, eyeZ: number, high: number, size = 0): StonesAround | null {
++    // Powers of this, so that a slow approach does not lay them anew for every picture.
++    const seen = size > 0 ? Math.pow(2, Math.ceil(Math.log2(size) * 5) / 5) : 0;
++    const step = Math.max(STEP, LAGS * seen);
++    const x = Math.round(eyeX / step) * step;
++    const z = Math.round(eyeZ / step) * step;
++    const isLow = size > 0 ? seen < BODIES_UNTIL : high < BELOW;
++    const place = isLow ? `${x} ${z} ${seen}` : 'high';
+     if (place === this.last) return null;
+     this.last = place;
+     if (!isLow) return { x, z, within: 0, stones: [] };
++    if (this.lying.size > MOST_CELLS) this.lying.clear();
+     const stones: NearStone[] = [];
+-    for (const block of this.ground.blocks)
+-      if (Math.hypot(block.x - x, block.z - z) < BODIES_WITHIN + 0.8 * block.size)
+-        stones.push(this.bodyOf(block));
+-    TIERS.forEach(({ cell, reach }, tier) => {
++    const within = this.plain ? 0 : Math.max(BODIES_WITHIN, 1.3 * seen);
++    if (within > 0)
++      for (const block of this.ground.blocks)
++        if (Math.hypot(block.x - x, block.z - z) < within + 0.8 * block.size)
++          stones.push(this.bodyOf(block));
++    const kinds: { cell: number; reach: number; until: number }[] = [...TIERS];
++    if (this.plain) kinds.push({ ...FALLEN, reach: 0 });
++    kinds.forEach(({ cell, reach: least, until }, tier) => {
++      const reach = Math.max(least, AROUND * seen);
++      const shown = 1 - smoothstep(0.6, 1, seen / until);
++      if (shown <= 0) return;
+       const span = Math.ceil(reach / cell);
+       const [homeX, homeZ] = [Math.round(x / cell), Math.round(z / cell)];
+       for (let i = homeX - span; i <= homeX + span; i += 1)
+@@ -152,11 +198,11 @@ export class NearStones {
+           if (!stone) continue;
+           // They come out of the ground bit by bit, so none appears at once.
+           const far = Math.hypot(stone.x - x, stone.z - z) / reach;
+-          const scale = stone.scale * (1 - smoothstep(0.72, 1, far));
++          const scale = stone.scale * shown * (1 - smoothstep(0.72, 1, far));
+           if (scale > 0.05) stones.push({ ...stone, scale });
+         }
+     });
+-    return { x, z, within: BODIES_WITHIN, stones };
++    return { x, z, within, stones };
+   }
+ 
+   private bodyOf(block: FallenBlock): NearStone {
+@@ -173,13 +219,13 @@ export class NearStones {
+     const at = `${tier} ${i} ${k}`;
+     const known = this.lying.get(at);
+     if (known !== undefined) return known;
+-    const stone = this.stoneAt(tier, i, k);
++    const stone = tier === FALLEN_TIER ? this.fallenAt(i, k) : this.stoneAt(tier, i, k);
+     this.lying.set(at, stone);
+     return stone;
+   }
+ 
+   private stoneAt(tier: number, i: number, k: number): NearStone | null {
+-    const { ground, many } = this;
++    const { ground, many, plain } = this;
+     const { cell, from, to } = TIERS[tier]!;
+     const random = new RandomStream(ground.key, 'near stone', tier, i, k);
+     const luck = random.uniform();
+@@ -192,8 +238,26 @@ export class NearStones {
+     const rest = 1 - Math.pow(from / to, RARER);
+     const scale = from * Math.pow(1 - random.uniform() * rest, -1 / RARER);
+     const lot = this.taken.get(`${Math.floor(x / LOT)} ${Math.floor(z / LOT)}`) ?? [];
+-    if (lot.some((other) => Math.hypot(other.x - x, other.z - z) < other.r + 0.5 * scale))
++    if (!plain && lot.some((one) => Math.hypot(one.x - x, one.z - z) < one.r + 0.5 * scale))
+       return null;
++    return this.rested(x, z, scale, random);
++  }
++
++  /** One piece of what has fallen from a wall, far from the town. */
++  private fallenAt(i: number, k: number): NearStone | null {
++    const { cell, from, to } = FALLEN;
++    const random = new RandomStream(this.ground.key, 'far block', i, k);
++    const x = (i + random.between(-0.45, 0.45)) * cell;
++    const z = (k + random.between(-0.45, 0.45)) * cell;
++    const { likely, meters } = this.plain!.blocksAt(x, z);
++    if (!random.chance(Math.min(1, FALLEN_MANY * likely * Math.pow(meters / from, RARER))))
++      return null;
++    return this.rested(x, z, Math.min(to, from / Math.sqrt(1 - random.uniform())), random);
++  }
++
++  /** Lays a stone down, or gives null where none would stay. */
++  private rested(x: number, z: number, scale: number, random: RandomStream): NearStone | null {
++    const ground = this.plain ?? this.ground;
+     // Waves would carry it away.
+     if (ground.aboveSea(x, z) < 0.4) return null;
+     const y = ground.heightAt(x, z);
+diff --git a/src/view/shaders/floor.ts b/src/view/shaders/floor.ts
+index 9b08641..8501cb0 100644
+--- a/src/view/shaders/floor.ts
++++ b/src/view/shaders/floor.ts
+@@ -47,6 +47,7 @@ uniform highp sampler3D uNoise;
+ ${SETTLED_MAP}
+ uniform vec3 uTile;
+ uniform float uTexel; // meters
++uniform float uAtHome; // 1 where places are counted from the town, and 0 far from it
+ ${FEEL}
+ ${LAY}
+ in vec2 vAt;
+@@ -128,7 +129,7 @@ vec2 stones(vec2 at, float cell, float share, float round_, float tail) {
+  * in meters. Without a map of the land, 0.
+  */
+ vec3 landAt(vec2 at) {
+-  if (uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
++  if (uAtHome < 0.5 || uLayHalf <= 0.0 || max(abs(at.x), abs(at.y)) > uLayHalf - 30.0) return vec3(0.0);
+   float here = layAt(at, 0.0);
+   vec2 e = vec2(4.0, 0.0);
+   vec2 rises = vec2(layAt(at + e.xy, 0.0) - layAt(at - e.xy, 0.0), layAt(at + e.yx, 0.0) - layAt(at - e.yx, 0.0)) / (2.0 * e.x);
+@@ -224,7 +225,8 @@ void main() {
+   float still = 1.0 - uWindFeel.w; // no air at all
+   // The shape of the ground comes first. What the wind lays down there is clean and fine, and
+   // where it digs, only what is too heavy stays.
+-  Settled shape = settledAt(vAt);
++  Settled shape = Settled(0.0, 0.0, 0.0, 0.0, 0.0);
++  if (uAtHome > 0.5) shape = settledAt(vAt);
+   float worn = shape.packed;
+   float laid = smoothstep(0.02, 0.16, shape.lift) * (1.0 - worn);
+ 
+@@ -410,6 +412,17 @@ export const ON_FLOOR = /* glsl */ `
+ ${FEEL}
+ uniform highp sampler2DArray uFloor;
+ uniform vec3 uFloorTiles[3]; // middle in x and z, half its width; or 0 where nothing is drawn
++uniform vec3 uSkinAxes[3]; // along which the maps lie: x, up, and z. Those of the town, or far from it, others
++
++/** Where a place lies on the maps, in meters. */
++vec2 onSkin(vec3 p) {
++  vec3 v = p - uCenter;
++  return vec2(dot(v, uSkinAxes[0]), dot(v, uSkinAxes[2]));
++}
++/** A direction along the axes of the maps. */
++vec3 toSkin(vec3 way) {
++  return vec3(dot(way, uSkinAxes[0]), dot(way, uSkinAxes[1]), dot(way, uSkinAxes[2]));
++}
+ 
+ /** Reads the finest map that covers a place, and mixes in the next one toward its border. */
+ vec4 floorAt(vec2 at, vec2 dx, vec2 dy) {
+diff --git a/src/view/shaders/patch.ts b/src/view/shaders/patch.ts
+new file mode 100644
+index 0000000..de2b1e3
+--- /dev/null
++++ b/src/view/shaders/patch.ts
+@@ -0,0 +1,60 @@
++/**
++ * Where the finer ground around the place that a free eye looks at takes over from the mesh of the
++ * planet. Both meshes ask the same question for each of their corners and sink where the other one
++ * is drawn. `focus-ground.ts` computes the same numbers.
++ */
++
++/**
++ * The coarse corners sink from this depth inside the patch on, in coarse triangles. Any less, and a
++ * triangle with one sunken corner would reach out past the patch and leave a gap there.
++ */
++export const PATCH_SINKS = 2.8;
++/** Between these depths, the patch goes from the heights of the coarse mesh to the true ones. */
++export const PATCH_RISES = [2.9, 4.3] as const;
++/** So far from the town, its own finer ground and its map of the land end, in meters. */
++export const PATCH_TOWN = 700;
++/** Steepness with which a better mesh counts as depth inside the patch. */
++export const PATCH_GAIN = 3.1;
++/** How far a corner sinks, as a share of the radius of the planet. No two meshes differ by so much. */
++export const PATCH_DROP = 0.05;
++
++/** The most by which a block is lifted, in meters. */
++export const BLOCK_LIFT = 300;
++/** What the fourth value of the cover says in the corners of the patch. A fallen block has 1. */
++export const PATCH_MARK = 0.25;
++
++/** Needs `uGroundStep`. */
++export const PATCH = /* glsl */ `
++uniform vec3 uCenter;
++uniform float uRadius;
++uniform vec3 uFocusAxes[3]; // east, up, and south in the middle of the patch
++uniform vec4 uFocusPatch; // least step, step at the edge as a multiple of that, half the inner part, half of all, in meters. 0 without one
++/** How deep a place lies inside the patch, in triangles of the coarse mesh. Below 0 outside. */
++float patchDepth(vec3 up) {
++  if (uFocusPatch.x <= 0.0) return -1.0;
++  float high = dot(up, uFocusAxes[1]);
++  if (high < 0.1) return -1.0;
++  vec2 at = vec2(dot(up, uFocusAxes[0]), dot(up, uFocusAxes[2])) * uRadius * sqrt(2.0 / (1.0 + high));
++  float far = max(abs(at.x), abs(at.y));
++  float town = min(length(up - vec3(0.0, 1.0, 0.0)), 1.3) * uRadius;
++  float coarse = max(town * uGroundStep, 2.0);
++  float out_ = clamp((far - uFocusPatch.z) / (uFocusPatch.w - uFocusPatch.z), 0.0, 1.0);
++  float fine = uFocusPatch.x * mix(1.0, uFocusPatch.y, pow(out_, 0.6667));
++  return min(min(uFocusPatch.w - far, town - ${PATCH_TOWN}.0) / coarse, (coarse / fine - 1.0) * ${PATCH_GAIN});
++}
++/** Meters by which the true ground lies above the coarse mesh under a fallen block. */
++float blockLift(vec4 ground) {
++  return ((ground.r * 256.0 + ground.g) / 257.0 - 0.5) * ${2 * BLOCK_LIFT}.0;
++}
++/**
++ * Moves a corner of the ground out of the way of the other mesh. The number mark is the fourth value
++ * of its cover. Fallen blocks belong to the coarse mesh and rise onto the patch.
++ */
++vec3 yielding(vec3 at, float mark, vec4 ground) {
++  vec3 up = normalize(at - uCenter);
++  float depth = patchDepth(up);
++  if (mark > 0.5) return at + up * blockLift(ground) * smoothstep(${PATCH_RISES[0]}, ${PATCH_RISES[1].toFixed(1)}, depth);
++  bool sinks = abs(mark - ${PATCH_MARK}) < 0.1 ? depth < 0.0 : depth > ${PATCH_SINKS};
++  return sinks ? at - up * uRadius * ${PATCH_DROP} : at;
++}
++`;
+diff --git a/src/view/shaders/terrain.ts b/src/view/shaders/terrain.ts
+index f32cd7b..312913f 100644
+--- a/src/view/shaders/terrain.ts
++++ b/src/view/shaders/terrain.ts
+@@ -6,6 +6,7 @@ import { ON_FLOOR } from './floor.ts';
+ import { COVER } from './cover.ts';
+ import { CRATERS } from './craters.ts';
+ import { ICE, ICE_LOOK } from './ice.ts';
++import { PATCH } from './patch.ts';
+ import { ROCK } from './rock.ts';
+ import { STONES, SURF, SWELL, WATER } from './sea.ts';
+ import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
+@@ -22,6 +23,9 @@ in vec4 cover;
+ in float sea;
+ in float hole;
+ ${SETTLED_VERTEX}
++#ifndef FINE
++${PATCH}
++#endif
+ #ifdef SEA
+ ${LAY}
+ ${SURF}
+@@ -40,26 +44,34 @@ uniform vec3 uBodies; // around which place blocks are bodies of their own, and
+ void main() {
+   vPosition = position;
+   vNormal = normal;
+-  vGround = ground;
++  vGround = cover.w > 0.5 ? vec4(0.0, 0.0, 0.0, ground.a) : ground;
+   vCover = cover;
+   vSea = sea;
+   vHole = hole;
+   vec3 at = position;
++  vec2 home = position.xz;
++#ifndef FINE
++  // Seen from above, the other side of the planet lies under the town too. Its maps end here.
++  if (position.y < uCenter.y) home = vec2(1e6);
++#endif
+ #ifdef SEA
+   vLift = 0.0;
+-  float away = length(position.xz);
++  float away = length(home);
+   if (sea < 5.0 && away < 6000.0) {
+-    vLift = seaLift(position.xz, sea, max(away * uSeaScale.y, uSeaScale.z)) * smoothstep(6000.0, 4000.0, away);
++    vLift = seaLift(home, sea, max(away * uSeaScale.y, uSeaScale.z)) * smoothstep(6000.0, 4000.0, away);
+     at.y += vLift;
+   }
+ #endif
+   // What stands or walks there has changed the ground. The light knows of it from the same map.
+   bool isBlock = cover.w > 0.5;
+-  if (sea > 0.0) at.y += isBlock ? settledLift(position.xz) : settledHeight(position.xz);
++  if (sea > 0.0) at.y += isBlock ? settledLift(home) : settledHeight(home);
+   // Blocks lie on the finer mesh too, so they never sink with the coarse one.
+   // Near the eye, a finer body takes the place of each block. See near-stones.ts.
+   if (isBlock && distance(position.xz, uBodies.xy) < uBodies.z) at.y -= 40.0;
+-  if (!isBlock) at.y -= sunken(position.xz);
++  if (!isBlock) at.y -= sunken(home);
++#ifndef FINE
++  at = yielding(at, cover.w, ground);
++#endif
+   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
+ }
+ `;
+@@ -79,6 +91,7 @@ uniform vec3 uGrain; // streaks, unused, nets
+ uniform vec4 uSeam; // color of cracks between plates of ice, amount
+ uniform float uDuneShade; // how much darker the sand of long dunes is than the plain, from 0 to 1
+ uniform vec4 uRays[${RAYS}]; // young craters: where, along the planet's axes, and their radius
++uniform vec2 uHandEye; // 1 for an eye that a visitor moves and 0 for the film, and how much closer its lens makes things look
+ ${ON_FLOOR}
+ 
+ /** A direction of the picture along the planet's own axes. */
+@@ -89,6 +102,15 @@ vec3 onPlanet(vec3 p) {
+   return turned(p - uCenter);
+ }
+ 
++/** Where a place lies on the maps of the town. The other side of the planet lies on none of them. */
++vec2 onTown(vec3 p) {
++  return p.y > uCenter.y ? p.xz : vec2(1e6);
++}
++/** Meters from the town, seen from above. */
++float fromTown(vec3 p) {
++  return length(onTown(p));
++}
++
+ /** Snow and sea ice at a place. Weather and hills make their borders ragged. */
+ vec2 climateAt(vec3 planet) {
+   float along = normalize(planet).y;
+@@ -99,21 +121,25 @@ vec2 climateAt(vec3 planet) {
+ /** How far whatever is warm has cleared the ground of frost, from 0 to 1. */
+ float warmAt(vec3 p) {
+   if (uFrost <= 0.0) return 0.0;
+-  float warm = settledAt(p.xz).damp;
++  float warm = settledAt(onTown(p)).damp;
+   if (warm <= 0.0) return 0.0;
+   // Its edge follows small hollows and stones.
+   float uneven = texture(uNoise, vec3(p.x / 31.0, 0.29, p.z / 31.0)).r * 0.6 + texture(uNoise, vec3(p.z / 9.0, 0.61, p.x / 9.0)).g * 0.4;
+   return smoothstep(0.36, 0.64, warm + (uneven - 0.5) * 0.36);
+ }
+ 
++/** How far fine detail moves the borders between two kinds of ground, from -1 to 1. See hummocks(). */
++float ragged = 0.0;
++
+ /** Color of the ground. \`walls\` is 1 on bare rock and 0 on open ground. */
+ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls, float soft) {
+   // Dust drifts over old ground in wide sheets. Halfway down, this is what the eye reads.
+   vec4 wide = texture(uNoise, planet / 8800.0);
+   vec4 near = texture(uNoise, planet / vec3(2900.0, 2100.0, 2900.0));
+-  float drift = smoothstep(0.26, 0.74, wide.g * 0.55 + near.r * 0.45);
++  float drift = smoothstep(0.26, 0.74, wide.g * 0.55 + near.r * 0.45 + 0.3 * ragged);
+   // From orbit, all these sheets together would look like camouflage.
+-  drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, length(cameraPosition - p)) + 0.55 * smoothstep(5000.0, 30000.0, length(cameraPosition - p)));
++  float looks = length(cameraPosition - p) * uHandEye.y;
++  drift = mix(drift, 0.6, 0.45 * smoothstep(500.0, 2000.0, looks) + 0.55 * smoothstep(5000.0, 30000.0, looks));
+   vec3 color = mix(uPlain, uPatch, clamp(smoothstep(0.35, 0.85, soft) * 0.6 + (1.0 - drift) * 0.4, 0.0, 1.0));
+   color *= mix(0.8, 1.1, drift);
+   if (uRays[0].w > 0.0) {
+@@ -128,7 +154,7 @@ vec3 groundColor(vec3 p, vec3 planet, float altitude, float level, float walls,
+   float hold = smoothstep(0.52, 0.8, level + (warp * 0.2));
+   // Around the town, more is known about the snow than its share in the climate.
+   float frost = climateAt(planet).r;
+-  frost = mix(max(frost, smoothstep(0.35, 0.95, uFeel.w)), frost, smoothstep(600.0, 4200.0, length(p.xz)));
++  frost = mix(max(frost, smoothstep(0.35, 0.95, uFeel.w)), frost, smoothstep(600.0, 4200.0, fromTown(p)));
+   return mix(color, uFrostColor, frost * hold * mix(1.0, 0.9, soft) * (1.0 - warmAt(p)));
+ }
+ 
+@@ -164,19 +190,85 @@ float net(vec2 p) {
+   return second - first;
+ }
+ 
++/**
++ * A place on a level map, in meters. Around the town, the map is the plain of the town. Farther out
++ * it would stretch, so six maps cover the globe, like the sides of a cube. The number whole falls to 0 where
++ * two of them meet.
++ */
++vec2 leveled(vec3 p, out float whole) {
++  vec3 v = p - uCenter;
++  vec3 size = abs(v);
++  float most = max(size.x, max(size.y, size.z));
++  float least = min(size.x, min(size.y, size.z));
++  whole = smoothstep(0.0, 0.1, (2.0 * most + least - size.x - size.y - size.z) / uRadius);
++  if (size.y >= most) return v.y > 0.0 ? p.xz : v.xz + 7000.0;
++  return size.x >= most ? v.yz + 3000.0 : v.xy + 5000.0;
++}
++
++/**
++ * Low swells and hollows between 200 meters and one, and how light the ground is on them. The mesh has none
++ * of them. The film passes too fast to miss them, but a free eye stays at any height, and the land
++ * would look blurred there. Each size comes in as soon as a pixel resolves it, and stays in its place.
++ */
++vec3 hummocks(vec3 planet, float foot, float share, vec3 n, inout float tone) {
++  vec3 across = abs(n.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
++  across = normalize(across - n * dot(across, n));
++  vec3 along = cross(n, across);
++  vec3 leans = vec3(0.0);
++  float mist = mix(1.0, 0.4, uFeel.w); // snow hides most of it
++  // How often the largest size can be halved. The smallest waves of the noise that anybody would notice
++  // are about three texels long, so a texel may be a little smaller than a pixel.
++  float halved = min(log2(900.0 * 0.02 / foot), 7.0);
++  float finest = floor(halved) + 1.0;
++  float part = halved + 1.0 - finest;
++  for (int i = 0; i < 3; i++) {
++    float k = finest - float(i);
++    if (k < 0.0) break;
++    // The next size comes in while the widest one, which the land itself has too, goes out.
++    float keep = share * (i == 0 ? part : i == 2 ? 1.0 - part : 1.0);
++    // 1 for what is a few pixels wide and 0 for what is much larger. It runs on evenly when a size comes in.
++    // Close by, the skin of the ground brings its own relief, and both together would be a leopard's coat.
++    float crisp = (1.0 - smoothstep(0.8, 2.6, float(i) + part)) * mix(0.45, 1.0, smoothstep(0.04, 0.3, foot));
++    vec3 q = planet / (900.0 * exp2(-k)) + k * 0.31;
++    vec4 all = textureLod(uNoise, q, 0.0);
++    vec2 here = all.rb;
++    // One texel of the noise. Over less, its slope would jump from one to the next.
++    vec2 x = textureLod(uNoise, q + turned(across) / 64.0, 0.0).rb - here;
++    vec2 z = textureLod(uNoise, q + turned(along) / 64.0, 0.0).rb - here;
++    // Round swells, and between them creases where the wind has cut. Steeper ones would hide old craters.
++    leans += keep * mix(0.34, 0.55, crisp) * (across * (x.x + 0.6 * x.y) + along * (z.x + 0.6 * z.y));
++    // Fine and pale grains lie in the lee and in creases, and coarse dark ones stay on top.
++    tone += keep * mist * ((here.y - 0.5) * 0.1 - (here.x - 0.5) * 0.08);
++    // Sheets of dust end in tongues and flecks. A border as soft as the noise that draws the sheet
++    // would look like smoke over the land.
++    ragged += keep * mix(0.15, 1.0, crisp) * (all.a + all.g - 1.0) * 0.6;
++    // Gravel is as fine as the picture can show, and it is what tells ground from mist.
++    tone += keep * mist * crisp * ((all.g - 0.5) * 0.14 - 0.12 * smoothstep(0.78, 0.95, all.a));
++  }
++  return normalize(n - leans);
++}
++
+ /**
+  * Open ground between 10 and 300 meters: too small for the mesh and too large for ripples.
+  * Changes the normal and the shade, and returns how much of the second ground color shows.
+  */
+-float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, inout float tone) {
+-  // Beyond the site's own surroundings, none of this is wide enough to see.
+-  float near = bare * (1.0 - smoothstep(7000.0, 12000.0, length(at)));
+-  if (near <= 0.0) return 0.0;
++float grain(vec3 p, vec3 planet, float bare, inout vec3 n, inout float open, inout float tone) {
++  float whole;
++  vec2 at = leveled(p, whole);
+   float foot = max(length(dFdx(at)), length(dFdy(at)));
++  // Beyond the site's own surroundings, the film sees none of this wide enough. A free eye goes there.
++  float home = bare * (1.0 - smoothstep(7000.0, 12000.0, fromTown(p)));
++  float across = max(length(dFdx(p)), length(dFdy(p)));
++  float roaming = bare * uHandEye.x * (1.0 - smoothstep(12.0, 40.0, across));
++  float near = max(home, roaming);
++  if (near <= 0.0) return 0.0;
++  // What is drawn on a level map ends where two of the maps meet. All else has no seam.
++  float mapped = max(home, roaming * whole) / near;
+   vec4 wide = texture(uNoise, planet / 910.0);
+   vec4 middle = texture(uNoise, planet / 260.0);
+   float soft = (wide.a - 0.5) * 0.9 + (middle.r - 0.5) * 0.7;
+   tone += near * ((middle.a - 0.5) * 0.13 + (wide.g - 0.5) * 0.1);
++  if (uHandEye.x > 0.0) n = hummocks(planet, across, near * uHandEye.x, n, tone);
+ 
+   // Streaks lie along the wind, long and thin, and bend around hills.
+   if (uGrain.x > 0.0) {
+@@ -185,8 +277,8 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
+     float long_ = texture(uNoise, vec3(along.x / 2600.0, along.y / 430.0, 0.37)).r;
+     float thin = texture(uNoise, vec3(along.x / 1100.0, along.y / 120.0, 0.71)).g;
+     float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.4, 1.0, thin * (0.6 + 0.5 * long_)) * 0.7;
+-    tone += near * uGrain.x * (streak - 0.42) * 0.24;
+-    soft += uGrain.x * (streak - 0.42) * 0.8;
++    tone += near * mapped * uGrain.x * (streak - 0.42) * 0.24;
++    soft += mapped * uGrain.x * (streak - 0.42) * 0.8;
+   }
+   if (uGrain.z > 0.0) {
+     // Large nets split into smaller ones.
+@@ -195,7 +287,7 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
+     float small = net(bent / 23.0 + 5.0) * 23.0;
+     float seams = smoothstep(max(7.0, foot * 1.6), 0.0, big) * (1.0 - smoothstep(5.0, 16.0, foot))
+       + 0.55 * smoothstep(max(2.2, foot * 1.6), 0.0, small) * (1.0 - smoothstep(1.2, 4.5, foot));
+-    seams *= near * uGrain.z * smoothstep(0.25, 0.7, wide.b);
++    seams *= near * mapped * uGrain.z * smoothstep(0.25, 0.7, wide.b);
+     tone -= seams * 0.17;
+     open *= 1.0 - 0.12 * seams;
+   }
+@@ -221,13 +313,14 @@ vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float aw
+   color = mix(color, rock, 0.3 * (1.0 - climateAt(planet).r * smoothstep(0.52, 0.8, settled)));
+   color *= mix(0.8, 1.0, smoothstep(0.3, 0.7, load)) * mix(1.0, mix(0.9, 1.06, smoothstep(0.35, 0.65, rill)), steep);
+   // Stones and clods, as large as a fist or a head, fade before they can shimmer.
+-  float close = 1.0 - smoothstep(18.0, 90.0, away);
++  float looks = away * uHandEye.y;
++  float close = 1.0 - smoothstep(18.0, 90.0, looks);
+   if (close > 0.0) {
+     // No flow in it, so three samples along different axes stand for one of finer grain.
+     vec4 clods = texture(uNoise, p / 3.7);
+     vec4 fine = texture(uNoise, p.zxy / 1.13);
+     vec4 dust = texture(uNoise, p.yzx / 0.41);
+-    float near = 1.0 - smoothstep(6.0, 26.0, away);
++    float near = 1.0 - smoothstep(6.0, 26.0, looks);
+     vec3 bumps = (clods.rgb - 0.5) * 0.05 * close + (fine.gbr - 0.5) * 0.12 * close + (dust.brg - 0.5) * 0.22 * near;
+     // Light that only grazes the ground would cut it into dark and bright flecks, as on a uniform.
+     bumps *= clamp(uStarDirection.y * 3.5, 0.2, 1.0);
+@@ -245,7 +338,7 @@ vec3 dugSoil(vec3 p, vec3 planet, vec3 at, float altitude, float level, float aw
+ vec3 coveredGround(vec3 p, vec3 planet, float altitude, float level, float walls, float bare,
+   float mixed, float dune, float worn, inout vec3 n, inout float open) {
+   float tone = 1.0;
+-  float soft = grain(p.xz, planet, bare * (1.0 - 0.8 * worn), n, open, tone);
++  float soft = grain(p, planet, bare * (1.0 - 0.8 * worn), n, open, tone);
+   vec3 color = groundColor(p, planet, altitude, level, walls, clamp(mixed + soft * 0.45, 0.0, 1.0)) * tone;
+   color *= 1.0 - uDuneShade * dune;
+   return mix(color * (1.0 - 0.1 * dune * (1.0 - uFrost) * (1.0 - uSeam.a)), uSeam.rgb, dune * uSeam.a * 0.62);
+@@ -292,7 +385,11 @@ float runnels(vec2 at, vec2 rises) {
+  */
+ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 color, inout vec3 n, inout float open) {
+   Skin skin;
+-  vec2 at = p.xz;
++  vec2 at = onSkin(p);
++  // Far from the town, the maps lie now on one plain and now on another. A pattern that is wider than a
++  // step would jump with them, so it is read from the whole globe there.
++  bool isFar = uSkinAxes[1].y < 1.0;
++  vec3 solid = isFar ? onPlanet(p) : vec3(0.0);
+   vec2 dx = dFdx(at);
+   vec2 dy = dFdy(at);
+   skin.day = smoothstep(-0.02, 0.14, dot(n, uStarDirection));
+@@ -304,11 +401,13 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
+   vec2 slope = vec2(floorAt(at + vec2(e, 0.0), dx, dy).x - floorAt(at - vec2(e, 0.0), dx, dy).x,
+     floorAt(at + vec2(0.0, e), dx, dy).x - floorAt(at - vec2(0.0, e), dx, dy).x) / (2.0 * e);
+   float covered = uFloorTiles[2].z > 0.0 ? 1.0 - smoothstep(0.78, 0.97, max(abs(at.x - uFloorTiles[2].x), abs(at.y - uFloorTiles[2].y)) / uFloorTiles[2].z) : 0.0;
++  // A free eye goes so high that the widest map is finer than the picture and ends.
++  covered *= 1.0 - uHandEye.x * smoothstep(1.2, 2.4, skin.foot * float(textureSize(uFloor, 0).x) / max(2.0 * uFloorTiles[2].z, 1.0));
+   covered *= flat_;
+   // Hollows see less of the sky than the ground around them.
+   float around = floorAt(at, vec2(0.3, 0.0), vec2(0.0, 0.3)).x;
+   open *= mix(1.0, clamp(1.0 + (here.x - around) * mix(9.0, 4.5, cover), 0.45, 1.08), covered);
+-  n = normalize(n - vec3(slope.x, 0.0, slope.y) * covered);
++  n = normalize(n - (uSkinAxes[0] * slope.x + uSkinAxes[2] * slope.y) * covered);
+ 
+   float pressed = mix(worn, here.y, covered);
+   float lying = here.z * covered;
+@@ -324,7 +423,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
+     float coarse = smoothstep(5e-5, 4e-4, uWindFeel.z) * (1.0 - skin.snow);
+     color *= 1.0 + close * mix(0.1, 0.42, coarse) * ((grains.a - 0.5) * 0.5 + (finer.r - 0.5) * 0.7) * (1.0 - 0.8 * skin.snow);
+   }
+-  vec3 rock = texture(uStrata, vec2(texture(uNoise, vec3(at, 0.3) / 5.3).r, 0.5)).rgb * 0.85;
++  vec3 rock = texture(uStrata, vec2(texture(uNoise, (isFar ? solid : vec3(at, 0.3)) / 5.3).r, 0.5)).rgb * 0.85;
+   color = mix(color, rock * mix(1.0, 0.62, wet), stone);
+   // Below dry ground lies darker ground. Thin crust breaks through to the soil, deep snow only packs.
+   // Packed snow is grayer than the powder around it, because its grains have grown together.
+@@ -334,16 +433,19 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
+   color *= 1.0 - 0.24 * smoothstep(0.35, 0.95, worn) * (1.0 - stone);
+   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
+   // Damp soil is dark, and darkest where water stands.
+-  vec4 patchy = texture(uNoise, vec3(at, 1.7) / 47.0);
+-  color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
++  vec4 patchy = texture(uNoise, (isFar ? solid : vec3(at, 1.7)) / 47.0);
++  // The film leaves the town as it rises. For a free eye, the size of a pixel says the same everywhere.
++  float remote = mix(smoothstep(900.0, 6000.0, fromTown(p)), smoothstep(2.0, 12.0, skin.foot), uHandEye.x);
++  color *= mix(1.0, 0.3 + 0.3 * smoothstep(0.3, 0.8, patchy.g), wet * (1.0 - cover) * (1.0 - 0.7 * remote));
+   // Wind sorts dry ground. Fine and pale grains gather in one place, coarse and dark ones in another.
+   // Each pattern repeats, so it fades before the eye could see it do so: from above, it would be a grid.
+   float sorted = 0.0;
+   if (cover < 1.0 && skin.foot < 6.0) {
+-    float wider = texture(uNoise, vec3(dot(at, vec2(0.8, 0.6)), dot(at, vec2(-0.6, 0.8)), 170.0) / 610.0).a;
++    float wider = texture(uNoise, (isFar ? solid : vec3(dot(at, vec2(0.8, 0.6)), dot(at, vec2(-0.6, 0.8)), 170.0)) / 610.0).a;
+     sorted = (wider - 0.5) * 1.5 * (1.0 - smoothstep(0.3, 3.5, skin.foot))
+       + (patchy.r - 0.5) * 1.1 * (1.0 - smoothstep(0.05, 0.35, skin.foot));
+   }
++  sorted += 0.16 * ragged;
+   // Gray ground stays gray. Only colored ground has grains of more than one color.
+   float hue = 1.0 - min(color.r, min(color.g, color.b)) / max(max(color.r, max(color.g, color.b)), 1e-4);
+   color *= 1.0 + sorted * (1.0 - cover) * mix(vec3(0.56), vec3(0.5, 0.56, 0.72), smoothstep(0.1, 0.5, hue));
+@@ -353,7 +455,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
+     // Water stands only where it cannot run off: on level ground, and a little longer in a rut or a
+     // print. On a slope it leaves dark streaks.
+     float level = max(dot(land, up), 0.05);
+-    vec2 rises = -land.xz / level;
++    vec2 rises = -toSkin(land).xz / level;
+     float steep = length(rises);
+     float holds = mix(0.035, 0.1, here.y * covered);
+     float stands = 1.0 - smoothstep(holds, 2.2 * holds, steep);
+@@ -378,10 +480,10 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, inout vec3 colo
+   if (sharp > 0.0) {
+     float sine = dot(up, uStarDirection);
+     if (uShadowOn > 0.5 && sine > 0.0 && sine < 0.85)
+-      skin.lit = mix(1.0, grazed(at, here.x, uStarDirection, clamp(0.085 / max(sine, 0.05), 0.1, 1.1), dx, dy), sharp);
++      skin.lit = mix(1.0, grazed(at, here.x, toSkin(uStarDirection), clamp(0.085 / max(sine, 0.05), 0.1, 1.1), dx, dy), sharp);
+     vec3 to = uLampPosition.xyz - p;
+     if (uLampPosition.w > 0.0 && dot(to, to) < 700.0)
+-      skin.lamp = mix(1.0, grazed(at, here.x, to, 0.8, dx, dy), sharp);
++      skin.lamp = mix(1.0, grazed(at, here.x, toSkin(to), 0.8, dx, dy), sharp);
+   }
+   return skin;
+ }
+@@ -416,8 +518,9 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
+     // Some crystals lie just so that they mirror the star or the lamp into the eye.
+     float size = max(0.011, skin.foot * 2.4);
+     float level = exp2(ceil(log2(size)));
+-    vec3 h = hash3(floor(p.xz / level) + level);
+-    vec2 to = fract(p.xz / level) - 0.5;
++    vec2 at = onSkin(p);
++    vec3 h = hash3(floor(at / level) + level);
++    vec2 to = fract(at / level) - 0.5;
+     float spot = smoothstep(0.42, 0.1, length(to));
+     vec3 tilted = normalize(n + (h - 0.5) * 1.1);
+     float glint = pow(max(dot(tilted, normalize(eye + uStarDirection)), 0.0), 340.0);
+@@ -614,14 +717,14 @@ void main() {
+   // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
+   bool block = vCover.w > 0.5;
+   Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(block ? up : n), away / uPixelsPerRadian);
++  vec2 home = onTown(vPosition);
+   // Beside the town, a smooth map of the land hides the edges of the triangles.
+-  float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(vPosition.x), abs(vPosition.z)) / uLayHalf) : 0.0;
++  float near = uLayHalf > 0.0 && !block ? smoothstep(0.95, 0.7, max(abs(home.x), abs(home.y)) / uLayHalf) : 0.0;
+   near *= 1.0 - craters.touched;
+   if (near > 0.0) {
+     const vec2 E = vec2(4.0, 0.0);
+-    vec2 at = vPosition.xz;
+-    vec2 fall = vec2(layAt(at + E.xy, vPosition.y) - layAt(at - E.xy, vPosition.y),
+-      layAt(at + E.yx, vPosition.y) - layAt(at - E.yx, vPosition.y)) / (2.0 * E.x);
++    vec2 fall = vec2(layAt(home + E.xy, vPosition.y) - layAt(home - E.xy, vPosition.y),
++      layAt(home + E.yx, vPosition.y) - layAt(home - E.yx, vPosition.y)) / (2.0 * E.x);
+     // What lies against a wall has a slope of its own on top of that.
+     vec3 lies = vSea > 500.0 ? vNormal - vec3(0.0, 1.0, 0.0) : vec3(0.0);
+     n = normalize(mix(n, normalize(vec3(-fall.x, 1.0, -fall.y) + lies * 1.4), near));
+@@ -630,7 +733,7 @@ void main() {
+   float level = dot(n, up);
+ 
+   float foot = widthOf(away, eye, up);
+-  Settled settled = settledAt(vPosition.xz);
++  Settled settled = settledAt(home);
+   // From far away, single ways would break up into dots.
+   float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
+   // The triangles are too coarse to draw the water's edge beside a town.
+@@ -658,9 +761,11 @@ void main() {
+   }
+ #endif
+   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
+-  float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+-  if (uCloudWorld < 0.5 && !block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+-  vec2 rises = settledSlope(vPosition.xz, foot);
++  // A free eye looks at them from the side and finds them steep enough: each dune would be a scar.
++  float looks = away * uHandEye.y;
++  float region = smoothstep(700.0, 2400.0, looks) * (1.0 - smoothstep(9000.0, 24000.0, looks));
++  if (uCloudWorld < 0.5 && !block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + mix(1.5, 0.5, uHandEye.x) * region));
++  vec2 rises = settledSlope(home, foot);
+   if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
+ 
+   vec3 color;
+@@ -790,8 +895,8 @@ void main() {
+   n = leaned(n, up, craters.slope * dug);
+   filled = -up * vHole;
+   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+-  if (settledShare(uSettledNear, vPosition.xz) > 0.0)
+-    light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection));
++  if (settledShare(uSettledNear, home) > 0.0)
++    light.star *= settledShade(home, settled.lift, dot(up, uStarDirection));
+   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
+   vec3 result = uCloudWorld > 0.5 ? reflected(color, light)
+     : answered(skin, color, vPosition, n, up, eye, light);
+@@ -839,10 +944,12 @@ export const TERRAIN_DEPTH_VERTEX = /* glsl */ `
+ precision highp float;
+ uniform mat4 modelViewMatrix;
+ uniform mat4 projectionMatrix;
+-uniform vec3 uCenter;
+ uniform float uFilled; // 0 leaves craters as they are, 0.5 takes away their rims, 1 fills them
++uniform float uGroundStep;
+ ${SETTLED_MAP}
++${PATCH}
+ in vec3 position;
++in vec4 ground;
+ in vec4 cover;
+ in float hole;
+ void main() {
+@@ -851,12 +958,12 @@ void main() {
+   vec3 at = position - normalize(position - uCenter) * lower;
+   // This mesh is too coarse for drifts and hollows and would throw false shadows on them, so it
+   // keeps below both. They throw their own, see \`settledShade\`.
+-  float share = settledShare(uSettledTown, at.xz);
++  float share = position.y > uCenter.y ? settledShare(uSettledTown, at.xz) : 0.0;
+   if (share > 0.0) {
+     float lift = share * settledTile(uSettledTown, 0.0, at.xz).r;
+     at.y += min(lift, 0.0) - 0.35 * smoothstep(0.0, 0.05, abs(lift));
+   }
+-  gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
++  gl_Position = projectionMatrix * modelViewMatrix * vec4(yielding(at, cover.w, ground), 1.0);
+ }
+ `;
+ export const DEPTH_FRAGMENT = /* glsl */ `
+diff --git a/src/view/shown.ts b/src/view/shown.ts
+index 934ef25..c20b7e1 100644
+--- a/src/view/shown.ts
++++ b/src/view/shown.ts
+@@ -1,6 +1,6 @@
+ /** One colony in the picture: what has risen, who is at home, and how it has aged. */
+ 
+-import { Vector3, Vector4 } from 'three';
++import { Matrix4, Vector3, Vector4 } from 'three';
+ import { smoothstep } from '../core/math.ts';
+ import { tradeOn } from '../core/colony/colony.ts';
+ import { stonesOf, type Stone } from '../core/colony/stones.ts';
+@@ -62,7 +62,8 @@ import {
+ import { shipHeightOn, touchdownsOf } from './pad.ts';
+ import type { OpenGround } from './sills.ts';
+ import { SignRecord, outdoorsOn } from './signs.ts';
+-import { directionFromSite, type Terrain } from './terrain.ts';
++import { directionFromSite, type Terrain, type Vector } from './terrain.ts';
++import type { HandPose } from './stage.ts';
+ import type { TargetWindow, Town } from './town.ts';
+ import { TraceRecord } from './traces.ts';
+ import { Traffic, type Outsider } from './traffic.ts';
+@@ -196,6 +197,11 @@ export function probeOf(world: WorldData, terrain: Terrain): GroundProbe {
+ 
+ /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
+ const EXACT_WITHIN = 240;
++/**
++ * A free eye finds the true ground drawn from here on, and closer to the town what the triangles of
++ * the planet's mesh make of it, in meters. See `focus-ground.ts`.
++ */
++const DRAWN_WITHIN = 735;
+ 
+ export class ShownColony {
+   readonly state: ColonyState;
+@@ -258,6 +264,8 @@ export class ShownColony {
+   private pads: readonly Pad[] = [];
+   /** Null where no ground is. */
+   private readonly nearStones: NearStones | null = null;
++  /** The plain far from the town on which they are counted now, or null for that of the town. */
++  private stonesPlain: Matrix4 | null = null;
+   private settledKey = '';
+   /** How many meshes had arrived when the foot of something was only a guess, or null. */
+   private guessedAt: number | null = null;
+@@ -344,7 +352,9 @@ export class ShownColony {
+         if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
+           block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
+       this.nearStones = new NearStones({
+-        heightAt: (x, z) => drawn(x, z) + padLift(this.pads, x, z),
++        heightAt: (x, z) =>
++          (Math.hypot(x, z) > DRAWN_WITHIN ? groundAt(world, terrain, x, z) : drawn(x, z)) +
++          padLift(this.pads, x, z),
+         aboveSea: (x, z) => shoreAt(world, terrain, x, z).aboveSea,
+         footing: world.surface.footing,
+         blocks: world.mesh.blocks,
+@@ -741,11 +751,25 @@ export class ShownColony {
+     if (isFar && !this.traffic.isEmpty) this.move(this.walkedTo, false, !this.watched.playing);
+   }
+ 
+-  /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
+-  strew({ x, y, z }: Vector3): void {
+-    if (!this.nearStones) return;
+-    const near = this.nearStones.around(x, z, y - this.ground(x, z));
++  /**
++   * Lays stones around the eye, or around what a free eye looks at. Does nothing until the eye has
++   * gone on by a step.
++   */
++  strew(eye: Vector3, hand?: HandPose): void {
++    const { nearStones } = this;
++    if (!nearStones) return;
++    if (hand) this.standOn(nearStones);
++    const plain = hand ? this.stonesPlain : null;
++    const { x, y, z } = plain
++      ? hand!.focus.clone().applyMatrix4(plain.clone().invert())
++      : (hand?.focus ?? eye);
++    const near = nearStones.around(x, z, plain ? 0 : y - this.ground(x, z), hand?.size);
+     if (!near) return;
++    if (plain) {
++      // The wind shapes the ground around stones only on the map of the town.
++      this.town.setStones(near, [], plain);
++      return;
++    }
+     const { footing } = this.place.world.surface;
+     this.town.setStones(
+       near,
+@@ -755,6 +779,41 @@ export class ShownColony {
+     );
+   }
+ 
++  /** Counts the stones on the same plain as the map of the ground, which may lie far from the town. */
++  private standOn(stones: NearStones): void {
++    const [x, up, z] = this.town.plainAxes;
++    const isHome = up.y === 1;
++    const known = this.stonesPlain;
++    if (isHome ? !known : known && up.distanceTo(new Vector3().setFromMatrixColumn(known, 1)) === 0)
++      return;
++    if (isHome) {
++      this.stonesPlain = null;
++      stones.standOn(null);
++      return;
++    }
++    const { world, terrain } = this.place;
++    const { frame, look } = world;
++    const plain = new Matrix4().makeBasis(x, up, z);
++    // The middle of the plain lies as high as the town.
++    plain.setPosition(
++      up.clone().multiplyScalar(frame.distance).sub(new Vector3(0, frame.distance)),
++    );
++    this.stonesPlain = plain;
++    const wayTo = (px: number, pz: number): Vector => {
++      const high = Math.sqrt(Math.max(0, look.radius ** 2 - px * px - pz * pz));
++      const way = new Vector3(px, high - frame.distance, pz).applyMatrix4(plain);
++      return directionFromSite(frame, way.x, way.y, way.z);
++    };
++    stones.standOn({
++      heightAt: (px, pz) => {
++        const far = look.radius + terrain.sample(wayTo(px, pz), 2).height;
++        return Math.sqrt(Math.max(0, far * far - px * px - pz * pz)) - frame.distance;
++      },
++      aboveSea: (px, pz) => terrain.sample(wayTo(px, pz), 2).aboveSea,
++      blocksAt: (px, pz) => terrain.blocksAt(wayTo(px, pz)),
++    });
++  }
++
+   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
+   walk(walked: number, shadows: boolean): boolean {
+     const { isOutdated } = this;
+diff --git a/src/view/stage.ts b/src/view/stage.ts
+index 90c6416..46dab16 100644
+--- a/src/view/stage.ts
++++ b/src/view/stage.ts
+@@ -103,7 +103,8 @@ import {
+ import { LEAST_STEP } from './terrain-mesh.ts';
+ import { Craters, RAYS } from './craters.ts';
+ import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
+-import { NEAR_HALF, nearMiddle } from './ground-map.ts';
++import { NEAR_HALF, nearSpot } from './ground-map.ts';
++import { FocusGround } from './focus-ground.ts';
+ import { NearGround } from './near-ground.ts';
+ import { buildChop } from './sea.ts';
+ import { SEA_LAMPS } from './shaders/sea.ts';
+@@ -141,6 +142,8 @@ export interface Quality {
+   settledSize: number;
+   /** Distance between two corners of the fine ground around the eye, in meters. */
+   nearStep: number;
++  /** Corners of the finer ground where a free eye looks, from its middle to an edge. */
++  focusReach: number;
+ }
+ 
+ export const QUALITIES: Record<Quality['name'], Quality> = {
+@@ -158,6 +161,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
+     terrainSegments: 360,
+     settledSize: 512,
+     nearStep: 0.5,
++    focusReach: 64,
+   },
+   medium: {
+     name: 'medium',
+@@ -173,6 +177,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
+     terrainSegments: 560,
+     settledSize: 1024,
+     nearStep: 0.32,
++    focusReach: 96,
+   },
+   high: {
+     name: 'high',
+@@ -188,6 +193,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
+     terrainSegments: 768,
+     settledSize: 1024,
+     nearStep: 0.25,
++    focusReach: 128,
+   },
+ };
+ 
+@@ -250,6 +256,8 @@ export interface Split {
+ 
+ /** From this height above the ground on, nobody sees that its mesh is coarse. */
+ const NEAR_GROUND_BELOW = 45;
++/** Time in which the ground goes over from the film to a free eye. The camera takes a little longer. */
++const HAND_MILLISECONDS = 700;
+ const WARM: Rgb = [1, 0.62, 0.27];
+ /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
+ const STORM_DIMMING = 0.42;
+@@ -520,6 +528,9 @@ export class Stage {
+   private readonly terrain = new Group();
+   private readonly terrainDepth = new Group();
+   private readonly nearGround: NearGround;
++  private readonly focusGround: FocusGround;
++  /** When the last picture began, in milliseconds of the page. */
++  private lastPicture = 0;
+   /** The map of the land around the settlement. */
+   private layTexture: Texture | null = null;
+   private readonly barScene = new Scene();
+@@ -617,6 +628,7 @@ export class Stage {
+     noise.unpackAlignment = 1;
+     noise.needsUpdate = true;
+ 
++    this.focusGround = new FocusGround(quality.focusReach, quality.terrainSegments);
+     const value = <T>(initial: T): IUniform<T> => ({ value: initial });
+     this.shared = {
+       uCenter: value(new Vector3(0, -1, 0)),
+@@ -704,6 +716,8 @@ export class Stage {
+       uWind: value(new Vector2()),
+       uFloor: value<Texture | null>(null),
+       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
++      uSkinAxes: value([new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]),
++      uHandEye: value(new Vector2(0, 1)),
+       uGrain: value(new Vector3()),
+       uCraters: value(new Vector4()),
+       uFilled: value(0),
+@@ -732,6 +746,7 @@ export class Stage {
+       uBodies: value(new Vector3()),
+       uNearGround: value(new Vector4(0, 0, 1, 0)),
+       uGroundStep: value((Math.PI * 2) / quality.terrainSegments),
++      ...this.focusGround.uniforms,
+       uCloudMap: value<Texture | null>(null),
+       uCloudTurn: value(0),
+       uFairClouds: value(0),
+@@ -1097,6 +1112,7 @@ export class Stage {
+     ]);
+     set('uShadowOn', look.star ? 1 : 0);
+ 
++    this.focusGround.mesh.removeFromParent();
+     for (const patch of this.terrain.children) (patch as Mesh).geometry.dispose();
+     this.terrain.clear();
+     this.terrainDepth.clear();
+@@ -1134,6 +1150,10 @@ export class Stage {
+         mesh,
+         world.sea ? this.materials.nearShore : this.materials.nearTerrain,
+       );
++    const { shore, terrain, terrainDepth } = this.materials;
++    this.focusGround.setWorld(world, world.sea ? shore : terrain, terrainDepth);
++    this.terrain.add(this.focusGround.mesh);
++    this.terrainDepth.add(this.focusGround.shade);
+     for (const town of this.towns) town.forget();
+   }
+ 
+@@ -1742,18 +1762,28 @@ export class Stage {
+     return lay.values[(on(z) * lay.size + on(x)) * 4]!;
+   }
+ 
++  /**
++   * Whether another picture of the same view would show other ground: finer, or closer to that of the
++   * film or of the hand. The page asks before it rests.
++   */
++  get isLaying(): boolean {
++    const { x: hand } = this.shared.uHandEye!.value as Vector2;
++    return this.focusGround.isWorking || (hand > 0 && hand < 1);
++  }
++
+   /** Lays the finer mesh around the eye, or takes it away where nobody would see it. */
+-  private layNearGround({ position, target }: EyePose, isLow: boolean): void {
++  private layNearGround(eye: EyePose, isLow: boolean): void {
+     const { nearGround } = this;
+     const area = this.shared.uNearGround!.value as Vector4;
+-    const [x, z] = nearMiddle(position, target);
+-    if (!isLow || this.world!.look.cloudWorld || !nearGround.reaches(x, z)) {
++    const spot = nearSpot(eye, isLow);
++    if (!spot || this.world!.look.cloudWorld || !nearGround.reaches(spot)) {
+       nearGround.hide();
+       area.w = 0;
+       return;
+     }
+-    nearGround.show(x, z);
+-    area.set(x, z, NEAR_HALF * 0.8, this.quality.nearStep);
++    nearGround.show(spot);
++    const { x, z, wide } = spot;
++    area.set(x, z, NEAR_HALF * 0.8 * wide, this.quality.nearStep * wide);
+   }
+ 
+   /** By day, the shade on the clouds shows from orbit where a floating settlement is. */
+@@ -1803,11 +1833,20 @@ export class Stage {
+         ].filter(({ from, to }) => to > from)
+       : [{ town: this.town, from: 0, to: 1 }];
+     MOTIONS.upload(renderer);
++    this.focusGround.follow(near ? (eye.hand ?? null) : null);
++    const pixel = (eye.hand?.size ?? 0) / height;
++    // What only a free eye sees comes and goes softly, as the film and the hand melt into each other.
++    const now = performance.now();
++    const step = Math.min(1, (now - this.lastPicture) / HAND_MILLISECONDS);
++    this.lastPicture = now;
++    const handEye = shared.uHandEye!.value as Vector2;
++    handEye.x = clamp(eye.hand ? handEye.x + step : handEye.x - step, 0, 1);
++    handEye.y = 1 + ((eye.hand?.closer ?? 1) - 1) * handEye.x;
+     const ground = this.heightBelow(eye.position);
+     for (const { town } of parts) {
+       town.hold();
+       this.float(town);
+-      if (near) town.prepare(this.world, eye, ground);
++      if (near) town.prepare(this.world, { ...eye, pixel }, ground);
+     }
+     this.layNearGround(eye, near && eye.position.y - ground < NEAR_GROUND_BELOW);
+     const ahead = eye.target.clone().sub(eye.position).setY(0).normalize();
+diff --git a/src/view/terrain-mesh.ts b/src/view/terrain-mesh.ts
+index d4f8c2c..38e25c1 100644
+--- a/src/view/terrain-mesh.ts
++++ b/src/view/terrain-mesh.ts
+@@ -14,6 +14,7 @@
+ import { clamp, lerp } from '../core/math.ts';
+ import { drawnGround } from './drawn-ground.ts';
+ import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
++import { BLOCK_LIFT } from './shaders/patch.ts';
+ import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
+ 
+ export interface TerrainMeshData {
+@@ -22,7 +23,10 @@ export interface TerrainMeshData {
+   /** Positions relative to the settlement, in meters. */
+   positions: Float32Array<ArrayBuffer>;
+   normals: Int16Array<ArrayBuffer>;
+-  /** Rock, dune crest, soft patch, and openness to the sky, from 0 to 255. */
++  /**
++   * Rock, dune crest, soft patch, and openness to the sky, from 0 to 255. For a fallen block, the
++   * first two say how far the true ground lies above these triangles. See `BLOCK_LIFT`.
++   */
+   ground: Uint8Array<ArrayBuffer>;
+   /**
+    * What lies on the rock, from 0 to 255: how deep (see `DEEPEST`), how coarse, and the number that
+@@ -69,6 +73,17 @@ const FIRST_RING = 1.2;
+  */
+ export const LEAST_STEP = 2;
+ 
++/** Way over the ground from the town to each ring of corners, in meters. */
++export function ringArcs(radius: number, segments: number): number[] {
++  const arcs: number[] = [];
++  for (let r = FIRST_RING; r < radius * Math.PI * 0.985;) {
++    arcs.push(r);
++    // Beyond a quarter of the way around, rings shrink again, so keep the step.
++    r += Math.max((Math.min(r, radius * 1.3) * (Math.PI * 2)) / segments, LEAST_STEP);
++  }
++  return arcs;
++}
++
+ export function buildTerrainMesh(
+   terrain: Terrain,
+   frame: SiteFrame,
+@@ -76,12 +91,7 @@ export function buildTerrainMesh(
+ ): TerrainMeshData {
+   const R = terrain.look.radius;
+   const ratio = 1 + (Math.PI * 2) / segments;
+-  const radii: number[] = [];
+-  for (let r = FIRST_RING; r < R * Math.PI * 0.985;) {
+-    radii.push(r);
+-    // Beyond a quarter of the way around, rings shrink again, so keep the step.
+-    r += Math.max(Math.min(r, R * 1.3) * (ratio - 1), LEAST_STEP);
+-  }
++  const radii = ringArcs(R, segments);
+   const rings = radii.length;
+   const scree = terrain.look.cloudWorld ? null : layScree(terrain, frame);
+   const own = rings * segments + 2;
+@@ -274,16 +284,22 @@ export function buildTerrainMesh(
+     const drawn = drawnGround({ positions, segments }, FARTHEST_BLOCK);
+     positions.set(scree.positions, own * 3);
+     for (const [i, { x, z }] of scree.blocks.entries()) {
+-      const ground = drawn(x, z);
+-      for (let k = 0; k < BLOCK_CORNERS; k += 1)
+-        positions[(own + i * BLOCK_CORNERS + k) * 3 + 1]! += ground;
++      const drawnY = drawn(x, z);
++      const far = R + terrain.sample(directionFromSite(frame, x, 0, z), LEAST_STEP).height;
++      const trueY = Math.sqrt(far * far - x * x - z * z) - frame.distance;
++      // Where a free eye comes near, finer ground is drawn, and the block has to stand on that.
++      const lift = Math.round(clamp((trueY - drawnY) / (2 * BLOCK_LIFT) + 0.5, 0, 1) * 65535);
++      for (let k = 0; k < BLOCK_CORNERS; k += 1) {
++        const at = own + i * BLOCK_CORNERS + k;
++        positions[at * 3 + 1]! += drawnY;
++        ground.set([lift >> 8, lift & 255, 0, 255], at * 4);
++      }
+     }
+     normals.set(
+       scree.normals.map((value) => Math.round(value * 32767)),
+       own * 3,
+     );
+     for (const [i, shade] of scree.shades.entries()) {
+-      ground.set([0, 0, 0, 255], (own + i) * 4);
+       // How high it is above the foot of its block, up to half its size.
+       const above = Math.round(clamp(scree.above[i]! * 2, 0, 1) * 255);
+       cover.set([255, above, Math.round(shade * 255), 255], (own + i) * 4);
+diff --git a/src/view/town.ts b/src/view/town.ts
+index f369a6c..d12f7cb 100644
+--- a/src/view/town.ts
++++ b/src/view/town.ts
+@@ -41,7 +41,7 @@ import { RandomStream } from '../core/random.ts';
+ import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
+ import { Floor } from './floor.ts';
+ import type { Flotilla } from './flotilla.ts';
+-import { GroundMap, NOTHING } from './ground-map.ts';
++import { GroundMap, NOTHING, type GroundSight } from './ground-map.ts';
+ import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
+ import type { Rgb } from './look.ts';
+ import { isTakenApart, TONE_ROOM } from './marks.ts';
+@@ -52,14 +52,13 @@ import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
+ import type { Movement } from './objects/motions.ts';
+ import type { WornPath } from './paths.ts';
+ import { isTrodden, stretchesOf, waysOf, type Way } from './ways.ts';
+-import type { NearStone, NearStones } from './near-stones.ts';
++import type { NearStone, StonesAround } from './near-stones.ts';
+ import type { InUse } from './prints.ts';
+ import type { Placement } from './settlement.ts';
+ import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
+ import { SEA_LAMPS } from './shaders/sea.ts';
+ import type { Lay } from './shore.ts';
+ import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
+-import type { EyePose } from './stage.ts';
+ import type { Ring } from './warmth.ts';
+ import type { WorldData } from './world.ts';
+ 
+@@ -186,6 +185,8 @@ export class Town {
+   /** The rafts that carry it, at sea. */
+   flotilla: Flotilla | null = null;
+   private stones: readonly NearStone[] = [];
++  /** Where the plain lies on which they are counted, or null for that of the town. */
++  private stonesPlain: Matrix4 | null = null;
+   private stonesStale = false;
+   private placements: readonly Placement[] = [];
+   private grown: number[] = [];
+@@ -271,6 +272,7 @@ export class Town {
+       uLampBackMatrix: new Matrix4(),
+       uFloor: this.floor.target.texture,
+       uFloorTiles: this.floor.tiles,
++      uSkinAxes: this.floor.axes,
+       uLit: null as DataTexture | null,
+       uPlaces: null as DataTexture | null,
+       uFirstGuest: 0,
+@@ -285,6 +287,11 @@ export class Town {
+     this.setLights(this.lights, null);
+   }
+ 
++  /** Along which directions a level map of the ground lies where the eye looks: x, up, and z. */
++  get plainAxes(): Floor['axes'] {
++    return this.floor.axes;
++  }
++
+   /** What stands here, by row, with the people in their rooms at the end. */
+   get rows(): readonly Placement[] {
+     return this.placements;
+@@ -367,17 +374,17 @@ export class Town {
+    * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
+    * first.
+    */
+-  prepare(world: WorldData, eye: Pick<EyePose, 'position' | 'target'>, ground: number): void {
++  prepare(world: WorldData, eye: GroundSight, ground: number): void {
+     // The skin runs over the shape below it.
+     if (this.settled.isStale) this.floor.forget();
+     // The ground throws shadows too, so it takes its shape first.
+-    this.settled.prepare(eye.position, eye.target, ground);
++    this.settled.prepare(eye, ground);
+     const isFirm = !world.look.cloudWorld && !world.look.landless;
+     if (this.walksStale && isFirm) {
+       this.walksStale = false;
+       this.floor.setWalks(...this.walked(), world.surface.footing);
+     }
+-    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
++    if (isFirm) this.floor.prepare(this.tools.renderer, eye, ground);
+     // Their row in the table of lights comes after the last one of the settlement.
+     if (this.copiesStale || this.stonesStale) this.arrangeStones();
+     if (this.copiesStale) this.arrangeCopies();
+@@ -538,9 +545,11 @@ export class Town {
+    * `obstacles` are those of them that gather sand.
+    */
+   setStones(
+-    { x, z, within, stones }: NonNullable<ReturnType<NearStones['around']>>,
++    { x, z, within, stones }: StonesAround,
+     obstacles: readonly Obstacle[],
++    plain: Matrix4 | null = null,
+   ): void {
++    this.stonesPlain = plain;
+     this.own.uBodies.set(x, z, within);
+     this.stones = stones;
+     this.stonesStale = true;
+@@ -553,7 +562,7 @@ export class Town {
+     this.strewn.set(
+       this.stones.map((p) => ({
+         model: objectModel(p.kind, p.variant),
+-        matrix: placed(p, turn),
++        matrix: this.stonesPlain ? placed(p, turn).premultiply(this.stonesPlain) : placed(p, turn),
+         state: [this.placements.length, 0, p.chance, 1],
+         scale: p.scale,
+         motion: undefined,
+diff --git a/test/view/focus-ground.test.ts b/test/view/focus-ground.test.ts
+new file mode 100644
+index 0000000..64d42cf
+--- /dev/null
++++ b/test/view/focus-ground.test.ts
+@@ -0,0 +1,145 @@
++import { Material, Vector3 } from 'three';
++import { describe, expect, it } from 'vitest';
++import { findPreset } from '../../src/core/planet/presets.ts';
++import { triangleTo } from '../../src/view/drawn-ground.ts';
++import { FocusGround } from '../../src/view/focus-ground.ts';
++import { PATCH_SINKS } from '../../src/view/shaders/patch.ts';
++import { ringArcs } from '../../src/view/terrain-mesh.ts';
++import { directionFromSite } from '../../src/view/terrain.ts';
++import { buildWorld, terrainOf } from '../../src/view/world.ts';
++
++const SEGMENTS = 240;
++const world = buildWorld(findPreset('mars'), SEGMENTS);
++const { frame, look, mesh } = world;
++const terrain = terrainOf(world);
++const arcs = Float64Array.from(ringArcs(look.radius, SEGMENTS));
++
++const made = (): FocusGround => {
++  const ground = new FocusGround(32, SEGMENTS);
++  ground.setWorld(world, new Material(), new Material());
++  return ground;
++};
++const upAt = (x: number, z: number): Vector3 => new Vector3(x, look.radius, z).normalize();
++
++/** Corners of the patch, as directions from the center of the planet and distances from it. */
++function cornersOf(ground: FocusGround): { up: Vector3; far: number }[] {
++  const at = ground.mesh.geometry.getAttribute('position');
++  return Array.from({ length: at.count }, (_, i) => {
++    const way = new Vector3().fromBufferAttribute(at, i);
++    way.y += frame.distance;
++    const far = way.length();
++    return { up: way.divideScalar(far), far };
++  });
++}
++const trueAt = ({ x, y, z }: Vector3): number => {
++  const D = frame.distance;
++  return (
++    look.radius + terrain.sample(directionFromSite(frame, x * D, (y - 1) * D, z * D), 2).height
++  );
++};
++const coarseAt = ({ x, y, z }: Vector3): number => {
++  const [a, b, c, u, v, w] = triangleTo([x, y, z], SEGMENTS, arcs, look.radius);
++  const on = (k: number): number =>
++    mesh.positions[a * 3 + k]! * u +
++    mesh.positions[b * 3 + k]! * v +
++    mesh.positions[c * 3 + k]! * w;
++  return Math.hypot(on(0), on(1) + frame.distance, on(2));
++};
++
++describe('the finer ground where a free eye looks', () => {
++  it('is the true ground in its middle, and the coarse mesh at its edge', () => {
++    const ground = made();
++    ground.follow({ up: upAt(5000, 2000), size: 120 });
++    expect(ground.isWorking).toBe(false);
++    expect(ground.mesh.visible).toBe(true);
++    const corners = cornersOf(ground);
++    const side = Math.sqrt(corners.length);
++    const middle = corners[(corners.length - 1) / 2]!;
++    expect(middle.far).toBeCloseTo(trueAt(middle.up), 1);
++    let differs = 0;
++    for (let i = 0; i < side; i += 1) {
++      const { up, far } = corners[i]!;
++      expect(Math.abs(far - coarseAt(up))).toBeLessThan(0.1);
++      differs = Math.max(differs, Math.abs(far - trueAt(up)));
++    }
++    // Otherwise the test would prove nothing.
++    expect(differs).toBeGreaterThan(1);
++  });
++
++  it('is laid at once after a jump, and in small steps while the eye slides', () => {
++    const ground = made();
++    ground.follow({ up: upAt(5000, 2000), size: 120 });
++    const { count } = ground.mesh.geometry.getAttribute('position');
++    const before = cornersOf(ground)[0]!.up;
++    ground.follow({ up: upAt(5045, 2000), size: 120 });
++    // The old patch stays until the next one is there.
++    expect(cornersOf(ground)[0]!.up.distanceTo(before)).toBe(0);
++    for (let i = 0; i < 2000 && ground.isWorking; i += 1)
++      ground.follow({ up: upAt(5045, 2000), size: 120 });
++    expect(ground.isWorking).toBe(false);
++    expect(cornersOf(ground)[0]!.up.distanceTo(before)).toBeGreaterThan(0);
++    expect(ground.mesh.geometry.getAttribute('position').count).toBe(count);
++  });
++
++  it('leaves the town, the film, and high pictures to the mesh of the planet', () => {
++    const ground = made();
++    for (const sight of [
++      { up: upAt(200, 100), size: 60 },
++      { up: upAt(5000, 2000), size: 30_000 },
++      null,
++    ]) {
++      ground.follow({ up: upAt(5000, 2000), size: 120 });
++      ground.follow(sight);
++      expect(ground.mesh.visible).toBe(false);
++      expect(ground.uniforms.uFocusPatch.value.x).toBe(0);
++    }
++  });
++
++  it.each([
++    [1000, 100],
++    [3000, 30],
++    [3000, 400],
++    [15_000, 1200],
++    [60_000, 30],
++  ])('leaves no gap to the coarse mesh %d m from the town, in a picture of %d m', (far, size) => {
++    const ground = new FocusGround(64, SEGMENTS);
++    ground.setWorld(world, new Material(), new Material());
++    const angle = far / look.radius;
++    ground.follow({
++      up: new Vector3(Math.sin(angle) * 0.8, Math.cos(angle), Math.sin(angle) * 0.6),
++      size,
++    });
++    const corners = cornersOf(ground);
++    const side = Math.sqrt(corners.length);
++    const isSunken = corners.map(({ up }) => ground.depthOf(up) < 0);
++    /** Whether the triangle of the coarse mesh below a place stays where it is. */
++    const isCovered = ({ x, y, z }: Vector3): boolean => {
++      const [a, b, c] = triangleTo([x, y, z], SEGMENTS, arcs, look.radius);
++      return [a, b, c].every((corner) => {
++        const way = new Vector3().fromArray(mesh.positions, corner * 3);
++        way.y += frame.distance;
++        return ground.depthOf(way.normalize()) <= PATCH_SINKS;
++      });
++    };
++    let [asked, gaps] = [0, 0];
++    for (let row = 0; row + 1 < side; row += 1)
++      for (let i = 0; i + 1 < side; i += 1) {
++        const at = row * side + i;
++        const cell = [at, at + 1, at + side, at + side + 1];
++        if (!cell.some((corner) => isSunken[corner])) continue;
++        for (const [u, v] of [
++          [0.2, 0.3],
++          [0.8, 0.4],
++          [0.5, 0.9],
++        ] as const) {
++          const place = new Vector3();
++          const shares = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
++          cell.forEach((corner, k) => place.addScaledVector(corners[corner]!.up, shares[k]!));
++          asked += 1;
++          if (!isCovered(place.normalize())) gaps += 1;
++        }
++      }
++    expect(asked).toBeGreaterThan(100);
++    expect(gaps).toBe(0);
++  });
++});
+diff --git a/test/view/near-ground.test.ts b/test/view/near-ground.test.ts
+index e596c11..392e049 100644
+--- a/test/view/near-ground.test.ts
++++ b/test/view/near-ground.test.ts
+@@ -1,6 +1,9 @@
++import { Vector3 } from 'three';
+ import { describe, expect, it } from 'vitest';
++
+ import { smoothstep } from '../../src/core/math.ts';
+ import { triangleAt } from '../../src/view/drawn-ground.ts';
++import { nearSpot } from '../../src/view/ground-map.ts';
+ import { SETTLED_VERTEX } from '../../src/view/shaders/settled.ts';
+ 
+ /** Half the width of the finer mesh, about as in `stage.ts`, in meters. */
+@@ -81,3 +84,35 @@ describe('the mesh of the planet below the finer one', () => {
+     expect(above).toBeLessThan(0.02);
+   });
+ });
++
++describe('the place of the fine ground for a free eye', () => {
++  const spotFor = (size: number, x = 40): ReturnType<typeof nearSpot> =>
++    nearSpot(
++      {
++        position: new Vector3(x, 1.2 * size, 1.6 * size),
++        target: new Vector3(x, 0, 0),
++        hand: {
++          ...{ focus: new Vector3(x, 0, 0), up: new Vector3(0, 1, 0) },
++          ...{ size, above: 1.2 * size, closer: 0.5 },
++        },
++      },
++      false,
++    );
++
++  it('has a width for every height of the picture, up to where it ends', () => {
++    let last = 0;
++    for (let size = 1; size <= 250; size += 1) {
++      const spot = spotFor(size)!;
++      // Without a width, the whole picture would be black.
++      expect(Number.isFinite(spot.x) && Number.isFinite(spot.z)).toBe(true);
++      expect(spot.wide).toBeGreaterThanOrEqual(Math.max(last, 1));
++      last = spot.wide;
++    }
++    expect(spotFor(260)).toBeNull();
++  });
++
++  it('is nowhere far from the town, where nothing has settled', () => {
++    expect(spotFor(100, 900)).not.toBeNull();
++    expect(spotFor(100, 5000)).toBeNull();
++  });
++});
+diff --git a/test/view/near-stones.test.ts b/test/view/near-stones.test.ts
+index 57d73f2..366834c 100644
+--- a/test/view/near-stones.test.ts
++++ b/test/view/near-stones.test.ts
+@@ -79,4 +79,41 @@ describe('stones around the eye', () => {
+     }
+     expect(near.around(0, 0, 200)).toEqual({ x: 0, z: 0, within: 0, stones: [] });
+   });
++
++  it('lie around what a free eye looks at, and give way as its picture grows', () => {
++    const near = made();
++    // The eye stands far to the side, and only the place counts.
++    const close = near.around(5, 5, 0, 30)!;
++    expect(loose(close.stones).length).toBeGreaterThan(20);
++    for (const { x, z } of loose(close.stones))
++      expect(Math.hypot(x - close.x, z - close.z)).toBeLessThan(46);
++    const widths = [110, 130, 150, 170].map((size) =>
++      Math.max(0, ...loose(near.around(5, 5, 0, size)!.stones).map(({ scale }) => scale)),
++    );
++    expect(widths).toEqual([...widths].sort((a, b) => b - a));
++    expect(widths.at(-1)).toBe(0);
++    expect(near.around(5, 5, 0, 900)!.within).toBe(0);
++  });
++
++  it('stand on the ground of another plain far from the town, with what has fallen there', () => {
++    const near = made();
++    const before = near.around(0, 0, 0, 100)!;
++    expect(before.within).toBeGreaterThan(0);
++    near.standOn({
++      heightAt: () => 7,
++      aboveSea: (x) => (x > 0 ? 10 : -10),
++      blocksAt: () => ({ likely: 1, meters: 2, from: 'wall' }),
++    });
++    const { stones, within } = near.around(0, 0, 0, 100)!;
++    // The blocks of the town's walls are not here.
++    expect(within).toBe(0);
++    expect(stones.filter(({ scale }) => scale > 1).length).toBeGreaterThan(50);
++    for (const { x, y, scale } of stones) {
++      expect(x).toBeGreaterThan(0);
++      expect(y).toBeLessThan(7);
++      expect(y).toBeGreaterThan(7 - 0.2 * Math.max(scale, 6));
++    }
++    near.standOn(null);
++    expect(near.around(0, 0, 0, 100)).toEqual(before);
++  });
+ });

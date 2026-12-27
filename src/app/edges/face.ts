@@ -1,0 +1,341 @@
+/**
+ * Edges. Each kind of thing has one small place at an edge of the window, where the hand finds it
+ * without looking. The middle belongs to the land.
+ *
+ * What stands there all the time, what would be lost without it, and what it has taken in:
+ *
+ * - `state.ts`, upper left: the planet, how many people, and the two readings that count now.
+ *   Without it nobody knows how the town is doing. The name, the hour, and the world went into the
+ *   small planet, and all readings into the key beside them.
+ * - `years.ts`, lower left: play, three speeds, the film, the year, and the century as one line.
+ *   Without it nobody could touch time. The chart of the people and the list of moments went into
+ *   the line, which unfolds under a hand into one light for everybody who ever lived here.
+ * - `dock.ts`, lower middle: before a landing the worlds and the landing, later three tools.
+ *   Without it a visitor only watches. Every mode says here what it is and how to leave it.
+ * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
+ *   the system. The way home went into the sign of the town. A needle joins it once somebody has
+ *   turned the eye, and `first-steps.ts` tells a first visitor that the eye is theirs.
+ * - `news.ts`, upper right: what has just happened. Without it a death would be a smaller number
+ *   and nothing else. Once it is read, only the sign of the story is left.
+ *
+ * What comes when it is called, and goes when it is done:
+ *
+ * - `about.ts`: the thing that was touched, beside the thing. It is the reason to touch anything.
+ *   Under the mouse it is a name, and the click lets that name grow into the card. One card leads
+ *   from a house to its people, to their children, to a stone, and back. While its thing is not in
+ *   the picture, only an arrow is left of it at the edge.
+ * - `trays.ts`: what each of the three tools can do. `in-hand.ts`: what is in use.
+ * - `detail.ts`: one reading in full, with its past and why it is so. `readings.ts`: all of them.
+ * - `world.ts`: the values of the world, other worlds, and other luck.
+ * - The story, out of its sign.
+ * - `tip.ts`: the name of a key, so that no key needs words.
+ *
+ * Whoever only watches gets the land alone: `quiet.ts`. The film goes further: no glass is left,
+ * and the line of the years grows over the whole width: `film.ts`.
+ *
+ * Dropped as too weak: a bar with the name of the colony, a key for home, a clock for the hour, a
+ * legend for each way of seeing, a panel for the end, and a table of facts beside each thing.
+ */
+
+import '../frost/glass.css';
+// Each piece has its style beside its name. They stand in the order in which they count.
+import './css/base.css';
+import './css/state.css';
+import './css/years.css';
+import './css/dock.css';
+import './css/distance.css';
+import './css/news.css';
+import './css/opened.css';
+import './css/trays.css';
+import './css/about.css';
+import './css/marks.css';
+import './css/readings.css';
+import './css/world.css';
+import './css/story.css';
+import './css/over.css';
+import './css/film.css';
+import { PlayFace } from '../play/play-face.ts';
+import { atAGlance, measuresOn } from '../play/measures.ts';
+import { INVITATION, type Visit } from '../visit.ts';
+import { Beside } from './about.ts';
+import type { Reach } from './detail.ts';
+import { Dock } from './dock.ts';
+import { Distance } from './distance.ts';
+import { isCornerHeld } from './flight.ts';
+import { thingsOf } from './leads.ts';
+import { Marks } from './marks.ts';
+import { News } from './news.ts';
+import { pointerWith } from './pointer.ts';
+import { Pointing } from './pointing.ts';
+import { Quiet } from './quiet.ts';
+import { shownOf, type Shown } from './reading.ts';
+import { Readings } from './readings.ts';
+import { BAR, EDGE, GAP, INSET, Room, isNarrow } from './room.ts';
+import { State } from './state.ts';
+import { Tip } from './tip.ts';
+import { TOOL_SIGNS } from './trays.ts';
+import { World } from './world.ts';
+import { Years } from './years.ts';
+
+/** The invitation in words that are read before anybody has decided to read. */
+const IN_SHORT = 'Settle here and watch 100 years pass. Nobody knows how they end.';
+
+/** Readings at a glance, the people among them. A narrow window has room for fewer. */
+const GLANCE = 3;
+const NARROW_GLANCE = 2;
+
+export class Edges extends PlayFace {
+  private readonly room: Room;
+  private readonly state: State;
+  private readonly readings: Readings;
+  private readonly time: Years;
+  private readonly dock: Dock;
+  private readonly distance: Distance;
+  private readonly told: News;
+  private readonly world: World;
+  private readonly beside: Beside;
+  private readonly tip: Tip;
+  private readonly pointing: Pointing;
+  private readonly quiet = new Quiet();
+  /** Words that are said once in place of the news, because something went wrong. */
+  private failure = '';
+  /** Whether the story lay open in the last picture. */
+  private wasStory = false;
+
+  constructor(visit: Visit) {
+    super(visit);
+    const { classList } = document.documentElement;
+    classList.add('with-glass', 'edges');
+    if (visit.options.get('glass') === 'off') classList.add('without-glass');
+    const { play } = this;
+    this.room = new Room(visit.view.calm);
+    const marks = new Marks();
+    this.tip = new Tip(this.room);
+    this.beside = new Beside(this.room, visit, play, marks);
+    const reach: Reach = {
+      goTo: (day) => visit.jumpTo(day),
+      on: (name, day, future) => {
+        const run = future === 1 ? visit.other : visit.run;
+        if (!run) return null;
+        return measuresOn(run.state, visit.facts, day).find((one) => one.name === name) ?? null;
+      },
+      thingsOf: ({ now }) => (visit.run ? thingsOf(now.name, visit.run.state, visit.day) : []),
+      choose: (thing) => play.choose(thing),
+    };
+    this.readings = new Readings(this.room, reach, () => {
+      this.world.close();
+      this.writeReadings();
+    });
+    this.world = new World(this.room, visit, () => this.touch());
+    this.state = new State(
+      this.room,
+      this.readings,
+      reach,
+      (key) => this.openWorld(key),
+      () => this.world.close(),
+    );
+    this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
+    this.dock = new Dock(this.room, visit, play, () => this.touch());
+    this.time = new Years(this.room, visit, play, () => this.dock.left);
+    this.distance = new Distance(this.room, visit, play);
+    this.pointing = new Pointing(visit, play, marks, this.beside);
+    addEventListener('resize', () => this.settle());
+    // Whoever reaches into the land is done with the small panes of the keys.
+    visit.canvas.addEventListener('pointerdown', () => {
+      this.dock.closeTray();
+      this.state.closeOne();
+    });
+    addEventListener('keydown', (event) => this.press(event));
+    this.settle();
+  }
+
+  /** Puts every piece at its edge. Runs again when the window has changed. */
+  private settle(): void {
+    this.state.settle();
+    this.told.settle();
+    this.dock.settle();
+    this.time.settle();
+    this.distance.settle();
+    this.world.settle();
+    this.touch();
+  }
+
+  /**
+   * One reading opens where the values of the world stand. And a narrow window has room for the
+   * story or for what another key has called, but not for both. Whatever was called last stays.
+   */
+  private makeRoom(): void {
+    const { room, told, readings, world, state, dock, wasStory } = this;
+    // The world lets go of an open reading by itself, so here the reading came later.
+    if (state.isAsked && world.isOpen) world.close();
+    this.wasStory = told.isStory;
+    if (!isNarrow() || !told.isStory || !(room.isAsked || readings.isOpen)) return;
+    if (wasStory) {
+      this.wasStory = !told.closeStory();
+      return;
+    }
+    dock.closeTray();
+    state.closeOne();
+    world.close();
+    readings.close();
+  }
+
+  private openWorld(key: HTMLElement): void {
+    // Both would stand in the same place, unless somebody has pulled one of them away.
+    if (this.readings.isOpen && !this.readings.isMoved) this.readings.close();
+    this.state.closeOne();
+    this.world.toggle(key);
+    if (this.world.isOpen) this.touch();
+  }
+
+  // -------------------------------------------------------------------------
+  // Writing
+
+  protected update(): void {
+    const { visit, play } = this;
+    this.dock.update();
+    this.time.write(visit.run ? this.years : null, visit.day, this.dock.origin);
+    this.distance.update();
+    this.told.update(this.news[0], this.failure);
+    this.world.update();
+    this.updateState();
+    this.beside.update();
+    pointerWith(visit.canvas, play.tool && TOOL_SIGNS[play.tool]);
+  }
+
+  private updateState(): void {
+    if (isCornerHeld()) return;
+    const { visit, state, readings } = this;
+    const { run, day, planet, facts, clock, base } = visit;
+    state.showWorld(planet, facts, clock, run ? '' : base.name);
+    const impossible = this.issues.find(({ severity }) => severity === 'impossible');
+    state.welcomeTo(
+      base.summary,
+      impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting),
+      !run && !this.world.isOpen && !this.readings.isOpen,
+    );
+    const shown = this.shown;
+    const glance = new Set(
+      atAGlance(
+        shown.map(({ now }) => now),
+        isNarrow() ? NARROW_GLANCE : GLANCE,
+      ),
+    );
+    state.showReadings(
+      shown.filter(({ now }) => glance.has(now)),
+      day,
+      run !== null,
+    );
+    if (!readings.isOpen) return;
+    if (run) this.writeReadings();
+    else readings.close();
+  }
+
+  /** Every reading of the shown day, beside the same one in another future. */
+  private get shown(): Shown[] {
+    const { other, day } = this.visit;
+    const then = new Map(
+      (other && day > other.question.day ? this.measures(1) : []).map((one) => [one.name, one]),
+    );
+    return this.measures().map((now) => shownOf(now, then.get(now.name) ?? null));
+  }
+
+  private writeReadings(): void {
+    this.readings.write(this.shown, this.visit.day);
+  }
+
+  /** One planet leaves faster and faster, and the next one comes to rest, so space is hardly empty. */
+  slideShare(passed: number, isLeaving: boolean): number {
+    return isLeaving ? passed * passed : 1 - (1 - passed) ** 2;
+  }
+
+  /** The panel of the world has instruments of its own. */
+  override showControls(): void {
+    this.touch();
+  }
+
+  override showColonyControls(): void {
+    this.touch();
+  }
+
+  override fail(words: string): void {
+    this.failure = words;
+    super.fail(words);
+  }
+
+  override move(day: number): void {
+    this.failure = '';
+    super.move(day);
+  }
+
+  // -------------------------------------------------------------------------
+  // Every picture
+
+  protected place(now: number): void {
+    const seconds = this.room.secondsTo(now);
+    this.makeRoom();
+    // It reads sizes, and the room writes them. In this order nothing is laid out twice.
+    this.beside.place(seconds);
+    this.distance.advance(now, seconds);
+    this.time.advance(now, seconds);
+    this.dock.advance(seconds);
+    this.world.advance(seconds);
+    this.told.advance(seconds);
+    this.room.advance(seconds);
+    // Their words come once the glass of this very picture has room for them.
+    this.state.advance(seconds);
+    this.readings.advance(seconds);
+    this.pointing.advance(now);
+    this.tip.advance(now);
+    const { visit, play } = this;
+    this.quiet.advance(now, visit.playing && !play.tool && !play.thing);
+  }
+
+  /** The border between two futures ends over the tools, and words over the system keep off. */
+  override drawOver(): void {
+    const room = {
+      left: EDGE * 2,
+      right: innerWidth - EDGE * 2,
+      top: INSET + EDGE,
+      // In a narrow window the tools stand in a row of their own, over the line of the years.
+      bottom: innerHeight - INSET - EDGE - (isNarrow() ? BAR + GAP : 0),
+    };
+    this.over.chart.hush(this.visit.playing);
+    this.over.draw(room, `${INSET}px`);
+  }
+
+  // -------------------------------------------------------------------------
+  // The keyboard
+
+  private press(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const { key, target } = event;
+    if (key === 'Escape') {
+      if (!this.time.film.leave()) this.letGoOfOne();
+      return;
+    }
+    if (key === ' ') {
+      // On a key that the keyboard has chosen, Space presses it, as everywhere.
+      const isOnKey = target instanceof HTMLElement && target.matches('.key:focus-visible, input');
+      if (isOnKey) return;
+      event.preventDefault();
+      if (!event.repeat) this.visit.togglePlay();
+    } else if (key === '1' || key === '2' || key === '3') {
+      if (this.visit.run) this.time.go(Number(key) - 1);
+    } else if (key === 'c' || key === 'C') this.time.film.toggle();
+    else if (key === 'h' || key === 'H') this.distance.goHome();
+    else if (key === 'n' || key === 'N') this.distance.turnNorth();
+  }
+
+  /** Lets go of one thing at a time, the lightest first. */
+  private letGoOfOne(): void {
+    const { dock, state, play, told, world, readings } = this;
+    if (dock.closeTray() || state.closeOne()) return;
+    if (play.tool) play.hold(null);
+    else if (play.thing) play.letGo();
+    else if (told.closeStory() || world.close()) return;
+    else if (readings.isOpen) readings.close();
+    else if (play.sight) play.see(null);
+    else this.distance.leave();
+  }
+}

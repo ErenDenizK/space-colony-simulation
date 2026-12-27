@@ -1,0 +1,152 @@
+/* The state of the world */
+
+.world-key {
+  gap: 7px;
+}
+
+.world-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.world-key:has(.world-name:not([hidden])) {
+  padding: 0 9px 0 5px;
+}
+
+.world-name[hidden] + svg {
+  display: none;
+}
+
+.welcome {
+  position: fixed;
+  left: 20px;
+  top: 53px;
+  width: 246px;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.5);
+  transition: opacity 0.16s;
+}
+
+.welcome.on {
+  opacity: 1;
+  transition: opacity 0.4s 0.1s;
+}
+
+.welcome p + p {
+  margin-top: 5px;
+}
+
+.globe {
+  display: block;
+  border-radius: 50%;
+}
+
+.reading-keys {
+  display: flex;
+}
+
+.reading-key {
+  gap: 5px;
+  padding: 0 8px;
+}
+
+/* The number of a new one stands on a light that goes out by itself. It is seen without a sound. */
+.reading-key.arrives.seen .part:not(.worrying) {
+  border-radius: 3px;
+  animation: arrive 2.4s 0.4s ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    background-color: rgb(255 255 255 / 0.2);
+    box-shadow: 0 0 0 3px rgb(255 255 255 / 0.2);
+  }
+}
+
+.label {
+  color: var(--quiet);
+}
+
+.value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text);
+}
+
+.part {
+  border-radius: 6px;
+  transition:
+    background-color 0.4s,
+    color 0.4s;
+}
+
+.value b {
+  display: inline-block;
+  font-weight: 640;
+  text-align: right;
+}
+
+/* Digits that nobody sees keep the room of the widest number, so that nothing beside it moves. */
+.reading-key .part:first-child > b[data-room]::before {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+/* On its own ground, a number needs its own width. */
+.worrying > b::before {
+  display: none;
+}
+
+.unit {
+  font-weight: 460;
+  color: var(--quiet);
+}
+
+/* The other future is quieter, and stands on a line like that of its past. */
+.part.other:not(.worrying) {
+  color: var(--quiet);
+}
+
+.part.other > b {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 3px;
+}
+
+.gauge {
+  display: flex;
+  align-items: flex-end;
+  width: 3px;
+  height: 10px;
+  margin-right: 1px;
+  border-radius: 1.5px;
+  background: rgb(255 255 255 / 0.26);
+}
+
+.gauge i {
+  width: 100%;
+  border-radius: 1.5px;
+  background: #fff;
+}
+
+/*
+ * Trouble shows in the number itself. It stands on a light ground, and where people die of it, on a
+ * white one. The eye finds that before it reads, and the one color stays free for what is chosen.
+ */
+.part.worrying {
+  margin-right: -2px;
+  padding: 0 5px;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.part.worrying .unit {
+  color: inherit;
+}
+
+.part.dire {
+  color: #171a20;
+  background: rgb(255 255 255 / 0.92);
+}

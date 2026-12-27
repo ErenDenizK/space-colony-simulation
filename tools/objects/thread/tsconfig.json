@@ -1,0 +1,7 @@
+{
+  // The code in `objects/` keeps slightly looser rules, and it is checked along with what uses it.
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": { "erasableSyntaxOnly": false, "exactOptionalPropertyTypes": false, "types": ["node", "vite/client"] },
+  "include": ["."],
+  "exclude": []
+}

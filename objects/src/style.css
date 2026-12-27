@@ -1,0 +1,44 @@
+:root {
+  color-scheme: dark;
+  font:
+    13px/1.4 ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+#view {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  touch-action: none;
+}
+
+#controls {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#controls[hidden] {
+  display: none;
+}
+
+#controls select {
+  font: inherit;
+  color: #f4ece0;
+  background: rgb(20 16 14 / 72%);
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+}

@@ -1,0 +1,95 @@
+/** As much of a page as the parts of the sheet need to be built and read without a browser. */
+
+type Child = Element | string | null | undefined;
+
+class Element {
+  readonly tag: string;
+  className = '';
+  inert = false;
+  hidden = false;
+  disabled = false;
+  value = '';
+  private text = '';
+  private children: Child[] = [];
+  private readonly attributes = new Map<string, string>();
+  private readonly listeners = new Map<string, (event: unknown) => void>();
+
+  constructor(tag: string) {
+    this.tag = tag;
+  }
+
+  readonly classList = {
+    add: (name: string): void => this.classList.toggle(name, true),
+    remove: (name: string): void => this.classList.toggle(name, false),
+    toggle: (name: string, on: boolean): void => {
+      const names = new Set(this.className.split(' ').filter(Boolean));
+      if (on) names.add(name);
+      else names.delete(name);
+      this.className = [...names].join(' ');
+    },
+  };
+
+  get textContent(): string {
+    return [this.text, ...this.children.map((child) => textOf(child))].join('');
+  }
+
+  set textContent(text: string) {
+    this.text = text;
+    this.children = [];
+  }
+
+  append(...children: Child[]): void {
+    this.children.push(...children);
+  }
+
+  prepend(...children: Child[]): void {
+    this.children.unshift(...children);
+  }
+
+  replaceChildren(...children: Child[]): void {
+    this.text = '';
+    this.children = children;
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+
+  addEventListener(name: string, listener: (event: unknown) => void): void {
+    this.listeners.set(name, listener);
+  }
+
+  /** Finds by one class, which is all that the parts ask for. */
+  querySelector(selector: string): Element | null {
+    return this.all((one) => one.className.split(' ').includes(selector.slice(1)))[0] ?? null;
+  }
+
+  /** Everything inside that fits, in the order of the page. */
+  all(fits: (element: Element) => boolean): Element[] {
+    return this.children.flatMap((child) =>
+      child instanceof Element ? [...(fits(child) ? [child] : []), ...child.all(fits)] : [],
+    );
+  }
+}
+
+const textOf = (child: Child): string =>
+  child instanceof Element ? child.textContent : (child ?? '');
+
+/** Lets `make` and `svg` build with stand-ins. */
+export function standIn(): { createElement: (tag: string) => Element; createElementNS: unknown } {
+  return {
+    createElement: (tag) => new Element(tag),
+    createElementNS: (_space: string, tag: string) => new Element(tag),
+  };
+}
+
+/** The buttons in a part of the page, by what they say. */
+export function buttonsIn(node: HTMLElement): string[] {
+  return (node as unknown as Element)
+    .all(({ tag, inert }) => tag === 'button' && !inert)
+    .map(({ textContent }) => textContent);
+}

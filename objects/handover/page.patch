@@ -1,0 +1,1341 @@
+diff --git a/docs/decisions/0029-homes-that-answer-their-world.md b/docs/decisions/0029-homes-that-answer-their-world.md
+index ad929d4..e350dc9 100644
+--- a/docs/decisions/0029-homes-that-answer-their-world.md
++++ b/docs/decisions/0029-homes-that-answer-their-world.md
+@@ -20,7 +20,8 @@ Six crates come with the first ship and are used up first. Every later house fol
+ - **Shapes change walls, not seeds.** Two seeds of a home in `objects/` differ by millimeters. So the second shape of a home takes other values for its length or its windows.
+ - **A lot names the builders.** At first a house followed from those who moved in first. In a colony that still lives, nobody knows them on the day it is begun, so the house would have changed its shape later. Now a lot decides, with the share of those between 18 and 36 on that day who were born here, because they found the new households.
+ - **Earth walls come out of the ground.** Strangers said that the printed house of Mars hovers. In `objects/`, a coil on frozen ground stands on short feet, so that its warmth does not thaw the soil. We give every coil its closed foot instead, because dry loose soil below the floor keeps the warmth in as well. Coils stand 20 cm deeper than drawn and rammed walls 15 cm, both measured from the lowest ground around their outline.
+-- **The way in is felt out.** A design says where its path begins. The tool walks from there up the steps until a leaf stands in the way. The doors of homes do not open yet, so people go in through a door that stays shut.
++- **The design says how one walks in.** At first the tool felt its way up the steps with rays until a leaf stood in the way. It found reeds, rails, and curtains, and it could not tell which motion opens that leaf, so every door stayed shut. Now a design gives its `HomeDoorway` with the numbers that it builds with: the threshold, the ends of the floor, how far in, and the motion `door`. A home whose stairs run aside has none, because people walk straight up to a door. None of the 46 homes on the page is like that.
++- **Crates and greenhouses have a lock.** Its outer door opens inward, so the air inside presses it shut. Its inner door is a second motion, `inner`, which plays once the outer door is shut.
+ - **The soil is the planet's.** Rammed walls and coils carry a share of the color of the ground outside. The page mixes it in, so one mesh serves red and gray worlds.
+ 
+ ## Consequences
+diff --git a/docs/objects.md b/docs/objects.md
+index 6d701f0..ebe7554 100644
+--- a/docs/objects.md
++++ b/docs/objects.md
+@@ -145,7 +145,7 @@ Everything has to follow from the time and the state of the colony. Then a frame
+ - What stands in the settlement gets its motions from `Town.act`, by row, in every frame. `rotors.ts` and `doors.ts` show how.
+ - What changes places comes with `Town.setTraffic`, motion included.
+ 
+-**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. A `door` without a `motion` stays shut, and people go in through it. That is how the homes do it, and `tools/objects/thread/homes.ts` finds the way up their steps. The crates have no `door` yet.
++**Doors.** A recipe names where people go in: `door: doorway(DOOR)`. Paths then end in front of it, and whoever walks there stops, waits until it is open, goes in, and stays for a while. `doors.ts` works that out. A `door` without a `motion` stays shut, and people go in through it. Homes, crates, and greenhouses give their doorway in their own design (`objects/src/homes/doorway.ts`), with `sillMeters` where the floor inside lies higher. An object with a second motion called `inner` has a lock: that one plays for whoever came in, once the outer door is shut.
+ 
+ Keep it rare. A town in which everything wiggles is wrong: a door moves because somebody comes.
+ 
+diff --git a/src/view/doors.ts b/src/view/doors.ts
+index bc658ee..ec47004 100644
+--- a/src/view/doors.ts
++++ b/src/view/doors.ts
+@@ -5,7 +5,7 @@
+  */
+ 
+ import { clamp } from '../core/math.ts';
+-import { objectModel, type ObjectKind } from './objects/catalog.ts';
++import { objectModel } from './objects/catalog.ts';
+ import type { Doorway } from './objects/manifest.ts';
+ import type { Placement } from './settlement.ts';
+ 
+@@ -17,29 +17,27 @@ const HOLD_SECONDS = 0.6;
+ export const TURN_SECONDS = 1.6;
+ 
+ /**
+- * Crates and greenhouses have a door that does not open yet, and nothing says where it is. The lamp
+- * over it hangs this far in front of its threshold, in meters. People go in without stopping.
++ * Motion of the inner door of a lock, in designs that have one. It opens once the outer one is shut,
++ * because the air outside is no air to breathe.
+  */
+-const LAMP_OUT = 1;
+-const SHUT_DOORS: Partial<Record<ObjectKind, number>> = { house: 0, greenhouse: Math.PI / 2 };
+-/** Floor of every building over the ground, in meters. */
+-const FLOOR = 0.36;
+-
+-function doorOf({ kind, variant }: Placement): (Doorway & { seconds: number }) | null {
+-  const { door, joints, lamps } = objectModel(kind, variant);
+-  if (door) return { ...door, seconds: joints?.motions[door.motion ?? '']?.seconds ?? 0 };
+-  const heading = SHUT_DOORS[kind];
+-  const lamp = lamps.at(-1);
+-  if (heading === undefined || !lamp) return null;
+-  const [x, , z] = lamp.at;
+-  return {
+-    at: [x - Math.sin(heading) * LAMP_OUT, FLOOR, z - Math.cos(heading) * LAMP_OUT],
+-    heading,
+-    floorMeters: 1.4,
+-    outMeters: 2.6,
+-    inMeters: 1,
+-    seconds: 0,
+-  };
++export const INNER_DOOR = 'inner';
++/** The inner door of a lock stays open this long, in seconds. */
++const THROUGH_SECONDS = 1.4;
++/** Feet come up from a deck to a higher floor within this distance of the threshold, in meters. */
++const SILL_REACH = 0.2;
++
++interface Door extends Doorway {
++  /** How long its door and the inner one of its lock take to open. 0 where none does. */
++  seconds: number;
++  innerSeconds: number;
++}
++
++function doorOf({ kind, variant }: Placement): Door | null {
++  const { door, joints } = objectModel(kind, variant);
++  const secondsOf = (motion = ''): number => joints?.motions[motion]?.seconds ?? 0;
++  return door
++    ? { ...door, seconds: secondsOf(door.motion), innerSeconds: secondsOf(INNER_DOOR) }
++    : null;
+ }
+ 
+ /** Middle of the threshold of a door in the space of its building, and the way it looks, if any. */
+@@ -54,7 +52,9 @@ export interface Passage {
+   row: number;
+   /** How long its door takes to open. 0 where none opens. */
+   openSeconds: number;
+-  /** x, y, and z of the ground in front, both ends of the floor, and the last place inside. */
++  /** The same for the inner door of its lock. */
++  innerSeconds: number;
++  /** x, y, and z of the ground in front, of the edge of the floor, and so on to the last place. */
+   points: readonly (readonly [number, number, number])[];
+   /** Direction in which the door looks, as an angle around y. */
+   heading: number;
+@@ -70,23 +70,26 @@ export function passageOf(
+   if (!door) return null;
+   const { scale, heading, y } = building;
+   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+-  const place = (out: number, floor: boolean): [number, number, number] => {
++  const place = (out: number, up: number | null): [number, number, number] => {
+     const x = door.at[0] + Math.sin(door.heading) * out;
+     const z = door.at[2] + Math.cos(door.heading) * out;
+     const at = [
+       building.x + (cos * x + sin * z) * scale,
+       building.z + (cos * z - sin * x) * scale,
+     ] as const;
+-    return [at[0], floor ? y + door.at[1] * scale : height(...at), at[1]];
++    return [at[0], up === null ? height(...at) : y + (door.at[1] + up) * scale, at[1]];
+   };
++  const sill = door.sillMeters ?? 0;
+   return {
+     row,
+     openSeconds: door.seconds,
++    innerSeconds: door.innerSeconds,
+     heading: heading + door.heading,
+     points: [
+-      place(door.outMeters, false),
+-      place(door.floorMeters, true),
+-      place(-door.inMeters, true),
++      place(door.outMeters, null),
++      place(door.floorMeters, 0),
++      ...(sill ? [place(SILL_REACH, 0), place(-SILL_REACH, sill)] : []),
++      place(-door.inMeters, sill),
+     ],
+   };
+ }
+@@ -111,6 +114,8 @@ export interface Trip {
+   /** Seconds in which each door opens. 0 for a door that does not. */
+   outOpens: number;
+   inOpens: number;
++  /** Seconds in which the inner door opens where they go in. */
++  innerOpens?: number;
+   /** Whether they are walking already when it begins. Otherwise they turn first. */
+   moving: boolean;
+   /** Seconds that the last of a group is behind the first at a door. */
+@@ -127,6 +132,8 @@ export interface TripMoment {
+   /** How far each door is open, from 0 to 1. */
+   outOpen: number;
+   inOpen: number;
++  /** The same for the inner door where they go in. */
++  innerOpen: number;
+   /** Whether they have not come out yet, or are inside behind a closed door. */
+   hidden: boolean;
+ }
+@@ -167,9 +174,14 @@ function partsOf(trip: Trip): Record<'off' | 'there' | 'opened' | 'in' | 'end',
+ /** Seconds of a way, with the stay at its end. */
+ export const tripSeconds = (trip: Trip): number => partsOf(trip).end;
+ 
++/** Seconds from when they are in the lock to when nobody uses its doors any more. */
++export const lockSeconds = (outer: number, inner: number, behind: number): number =>
++  behind + HOLD_SECONDS + outer + (inner > 0 ? HOLD_SECONDS + 2 * inner + THROUGH_SECONDS : 0);
++
+ /** Where the first one of a group is after some seconds. */
+ export function momentOf(trip: Trip, seconds: number): TripMoment {
+   const { outMeters, wayMeters, inMeters, speed, outOpens, inOpens, moving, behind } = trip;
++  const { innerOpens = 0 } = trip;
+   const parts = partsOf(trip);
+   const stops = inMeters > 0 && inOpens > 0;
+   const all = outMeters + wayMeters + inMeters;
+@@ -184,7 +196,12 @@ export function momentOf(trip: Trip, seconds: number): TripMoment {
+   const inOpen = stops
+     ? move(parts.there, inOpens) - move(parts.in + behind + HOLD_SECONDS, inOpens)
+     : 0;
+-  const base = { outOpen, inOpen, pace: 0, hidden: false };
++  // The outer door is shut for a moment before the inner one begins to open.
++  const innerFrom = parts.in + behind + HOLD_SECONDS + inOpens + HOLD_SECONDS;
++  const innerOpen = stops
++    ? move(innerFrom, innerOpens) - move(innerFrom + innerOpens + THROUGH_SECONDS, innerOpens)
++    : 0;
++  const base = { outOpen, inOpen, innerOpen, pace: 0, hidden: false };
+   if (seconds < parts.off) return { ...base, atMeters: 0, hidden: outMeters > 0 && outOpen <= 0 };
+   if (seconds < parts.there) {
+     const meters = outMeters + wayMeters + (stops ? 0 : inMeters);
+@@ -196,5 +213,7 @@ export function momentOf(trip: Trip, seconds: number): TripMoment {
+     const [gone, pace] = onLeg(seconds - parts.opened, inMeters, speed, false);
+     return { ...base, atMeters: outMeters + wayMeters + gone, pace };
+   }
+-  return { ...base, atMeters: all, hidden: inMeters > 0 && inOpen <= 0 };
++  // Behind two doors, windows show them in the lock until the inner one is open.
++  const isGone = innerOpens > 0 ? seconds >= innerFrom + innerOpens : inOpen <= 0;
++  return { ...base, atMeters: all, hidden: inMeters > 0 && isGone };
+ }
+diff --git a/src/view/homes.ts b/src/view/homes.ts
+index 6559817..a96993c 100644
+--- a/src/view/homes.ts
++++ b/src/view/homes.ts
+@@ -5,11 +5,13 @@
+  * and about the people the house was built for, and finds the version that was made ready.
+  */
+ 
++import { grownId, grownOn, grownWorld } from '../../objects/src/homes/grown.ts';
+ import { planHome, type HomeWorld } from '../../objects/src/homes/plan.ts';
+ import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+ import type { PlanetFacts } from '../core/planet/physics.ts';
+ import { RandomStream } from '../core/random.ts';
+-import { CRATES, homeVariant } from './objects/homes.ts';
++import { CRATES, GROWN_IDS, homeVariant } from './objects/homes.ts';
++import type { Placement } from './settlement.ts';
+ 
+ /** Ages at which people found a household of their own and need a house, in days. */
+ const FOUNDING_DAYS = [18 * DAYS_PER_YEAR, 36 * DAYS_PER_YEAR] as const;
+@@ -60,3 +62,31 @@ export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, num
+     }),
+   );
+ }
++
++/**
++ * What people have added to the crates among these placements, each on the spot of its crate. The
++ * second stage takes the place of the first. Houses built from what was found here do not grow.
++ */
++export function additionsTo(
++  placements: readonly Placement[],
++  state: ColonyState,
++  facts: PlanetFacts,
++): Placement[] {
++  const world = grownWorld(homeWorldOf(facts));
++  return placements.flatMap((house, on): Placement[] => {
++    const { kind, structure, variant, x, y, z, heading, scale } = house;
++    if (kind !== 'house' || structure === null || variant >= CRATES) return [];
++    const [first, second] = grownOn(structure, state.people, state.clock.day);
++    const stage = (number: 1 | 2, from: number, until?: number): Placement => ({
++      kind: 'grown',
++      structure: null,
++      variant: GROWN_IDS.indexOf(grownId(world, number, variant)),
++      ...{ x, y, z, heading, scale, on, from },
++      ...(until !== undefined && { until }),
++    });
++    return [
++      ...(first === null ? [] : [stage(1, first, second ?? undefined)]),
++      ...(second === null ? [] : [stage(2, second)]),
++    ];
++  });
++}
+diff --git a/src/view/objects/catalog.ts b/src/view/objects/catalog.ts
+index 6c562c8..41b24fb 100644
+--- a/src/view/objects/catalog.ts
++++ b/src/view/objects/catalog.ts
+@@ -3,7 +3,7 @@
+ import type { StructureKind } from '../../core/colony/types.ts';
+ import { spoilHeap } from '../lookout.ts';
+ import { deckLamp, flotsam, FLOTSAM_VARIANTS, RACK_VARIANTS, skiff, SKIFF_VARIANTS, weedRack, wreckBuoy } from './deck-things.ts';
+-import { HOUSES } from './homes.ts';
++import { GROWN_IDS, HOUSES } from './homes.ts';
+ import { designedModel } from './library.ts';
+ import type { ObjectModel } from './model.ts';
+ import { RACK_STEPS } from './racks.ts';
+@@ -38,6 +38,7 @@ export type SceneryKind =
+   | 'bench'
+   | 'sitter'
+   | 'pennant'
++  | 'grown'
+   | 'stores-rack'
+   | 'raft-link'
+   | 'watch-spar'
+@@ -77,6 +78,8 @@ const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'
+ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
+   // First the crates from the ship, then what people built here. `homes.ts` chooses.
+   house: designed(...HOUSES),
++  // What people added to a crate. It stands on the same spot. `homes.ts` chooses.
++  grown: designed(...GROWN_IDS),
+   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
+   // One row in seven is half rolled up.
+   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
+@@ -113,7 +116,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
+     variants: RESIDENTS.length,
+     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
+   },
+-  walker: designed('walker'),
++  // Grown, about five, and about ten years old, as in `STATURES`.
++  walker: designed('walker', 'walker-five', 'walker-ten'),
+   rover: designed('rover'),
+   boulder: { variants: BOULDER_VARIANTS, create: boulder },
+   'spoil-heap': plain(spoilHeap),
+diff --git a/src/view/objects/homes.ts b/src/view/objects/homes.ts
+index a091587..baa2342 100644
+--- a/src/view/objects/homes.ts
++++ b/src/view/objects/homes.ts
+@@ -7,6 +7,7 @@
+  */
+ 
+ import manifest from 'virtual:objects';
++import { CRATES as SHAPES, GROWN_WORLDS, grownId } from '../../../objects/src/homes/grown.ts';
+ import type { HomePlan } from '../../../objects/src/homes/plan.ts';
+ import { homeValues, homeVersions, type BuiltWay } from '../../../objects/src/homes/versions.ts';
+ 
+@@ -21,6 +22,11 @@ export const HOUSES: readonly string[] = [
+   ...BUILT.map(({ id }) => id),
+ ];
+ 
++/** What people added to each crate: in every kind of world, once and twice. */
++export const GROWN_IDS: readonly string[] = GROWN_WORLDS.flatMap((world) =>
++  ([1, 2] as const).flatMap((stage) => SHAPES.map((_, crate) => grownId(world, stage, crate))),
++);
++
+ /**
+  * How deep a home stands in the ground, in meters, below the place where its mesh ends. Walls of
+  * earth go on below the ground. The floor of a coil lies 28 cm up, so its steps end up in the soil.
+diff --git a/src/view/objects/manifest.ts b/src/view/objects/manifest.ts
+index 18bf8b8..fcd1e72 100644
+--- a/src/view/objects/manifest.ts
++++ b/src/view/objects/manifest.ts
+@@ -101,6 +101,8 @@ export interface Doorway {
+   outMeters: number;
+   /** From the threshold in to where nobody outside sees them once the door is closed. */
+   inMeters: number;
++  /** How much higher the floor behind the threshold is, where one steps over a sill. */
++  sillMeters?: number;
+ }
+ 
+ export interface ObjectEntry {
+diff --git a/src/view/objects/people.ts b/src/view/objects/people.ts
+index 4c1bf02..6c3625d 100644
+--- a/src/view/objects/people.ts
++++ b/src/view/objects/people.ts
+@@ -42,6 +42,8 @@ export const RESIDENTS: readonly Resident[] = [
+   figure('child', 'talking'),
+   figure('small child', 'talking'),
+   figure('small child', 'cold'),
++  // On a seat for grown people, with feet that do not reach the floor.
++  figure('small child', 'book', true),
+ ];
+ 
+ /** What can be told about a person from across the street. */
+@@ -136,7 +138,7 @@ function missOf(figure: Resident, builds: Partial<Record<Build, number>>, pose:
+ 
+ /** Tall and short people, and children on the way from one figure to the next. */
+ function heightOf({ key, female, ageYears }: Appearance, build: Build): number {
+-  if (build === 'small child') return Math.min(1.15, 0.7 + 0.06 * ageYears);
++  if (build === 'small child') return Math.min(1.15, 0.67 + 0.06 * ageYears);
+   if (build === 'child') return Math.min(1.16, 0.62 + 0.038 * ageYears);
+   const grown = ageYears < 17 ? 0.95 + 0.0167 * (ageYears - 14) : 1;
+   const drawn = female && !build.includes('woman') ? 0.95 : 1;
+diff --git a/src/view/places.ts b/src/view/places.ts
+index 52335d9..68d7e56 100644
+--- a/src/view/places.ts
++++ b/src/view/places.ts
+@@ -153,7 +153,7 @@ export class Places {
+     return {
+       key,
+       path: [foot[0], foot[2], ...Array.from(path)],
+-      passage: { row: -1, openSeconds: 0, points, heading },
++      passage: { row: -1, openSeconds: 0, innerSeconds: 0, points, heading },
+       heading,
+       staySeconds: STAY.other,
+     };
+diff --git a/src/view/settlement.ts b/src/view/settlement.ts
+index ec32710..451b09d 100644
+--- a/src/view/settlement.ts
++++ b/src/view/settlement.ts
+@@ -45,6 +45,8 @@ export interface Placement {
+   until?: number;
+   /** Day on which scenery appears. Without one, it has always been there. */
+   from?: number;
++  /** Row of the house that it is a part of. It rises and vanishes with it. */
++  on?: number;
+   /** Row of the house whose lamps light it, for people indoors. */
+   host?: number;
+   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
+diff --git a/src/view/settling.ts b/src/view/settling.ts
+index 53c6aa4..6896feb 100644
+--- a/src/view/settling.ts
++++ b/src/view/settling.ts
+@@ -123,6 +123,8 @@ const PASSING = new Set<ObjectKind>([
+   'gangway',
+   'landing-ship',
+   'person',
++  // It is part of the house on the same spot, which has settled already.
++  'grown',
+   'walker',
+   'rover',
+   'sitter',
+diff --git a/src/view/shown.ts b/src/view/shown.ts
+index 4779bca..54bb11c 100644
+--- a/src/view/shown.ts
++++ b/src/view/shown.ts
+@@ -7,7 +7,7 @@ import { stonesOf, type Stone } from '../core/colony/stones.ts';
+ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
+ import type { Planet } from '../core/planet/parameters.ts';
+ import type { PlanetFacts } from '../core/planet/physics.ts';
+-import { homesOf } from './homes.ts';
++import { additionsTo, homesOf } from './homes.ts';
+ import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
+ import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
+ import { bendAround, type Bend } from './descent.ts';
+@@ -322,6 +322,9 @@ export class ShownColony {
+       world.surface.wind + Math.PI,
+       homes,
+     );
++    // Rafts sway, and only what carries the number of a structure sways with them.
++    if (!this.plan.fleet)
++      this.plan.placements.push(...additionsTo(this.plan.placements, state, facts));
+     this.windward = world.surface.wind + Math.PI;
+     this.flotilla = this.plan.fleet ? new Flotilla(this.plan.fleet, world) : null;
+     const { footing } = world.surface;
+@@ -383,10 +386,12 @@ export class ShownColony {
+   private growthOf(placement: Placement): number {
+     if (placement.kind === 'landing-ship') return this.shipHeight() === null ? 0 : 1;
+     if (this.plan.fleet) return this.afloat(placement);
+-    if (placement.structure === null)
+-      return placement.from === undefined || placement.from <= 0
+-        ? 1
+-        : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - placement.from);
++    if (placement.structure === null) {
++      const { from = 0, until = Infinity, on } = placement;
++      if (this.day >= until) return 0;
++      const risen = from <= 0 ? 1 : smoothstep(-2 * RISE_DAYS, -RISE_DAYS, this.day - from);
++      return on === undefined ? risen : risen * this.growthOf(this.plan.placements[on]!);
++    }
+     const structure = this.state.structures[placement.structure]!;
+     let risen =
+       structure.builtDay <= 0 ? 1 : smoothstep(-RISE_DAYS, 0, this.day - structure.builtDay);
+diff --git a/src/view/town.ts b/src/view/town.ts
+index e0128e5..fa30958 100644
+--- a/src/view/town.ts
++++ b/src/view/town.ts
+@@ -94,6 +94,8 @@ const CASTS_SHADE = {
+     kind !== 'platform' &&
+     kind !== 'mast' &&
+     kind !== 'person' &&
++    // The house below it casts the shade of both.
++    kind !== 'grown' &&
+     kind !== 'bench' &&
+     kind !== 'sitter' &&
+     kind !== 'pennant' &&
+diff --git a/src/view/traffic.ts b/src/view/traffic.ts
+index 4f1069b..4c0c192 100644
+--- a/src/view/traffic.ts
++++ b/src/view/traffic.ts
+@@ -7,9 +7,10 @@
+  * a door and go in at a door, and none of them appears or vanishes in between.
+  */
+ 
++import { growthAt, outlineFor } from '../../objects/src/body/stature.ts';
+ import { clamp, smoothstep } from '../core/math.ts';
+ import { RandomStream } from '../core/random.ts';
+-import { momentOf, tripSeconds, type Trip } from './doors.ts';
++import { INNER_DOOR, lockSeconds, momentOf, tripSeconds, type Trip } from './doors.ts';
+ import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
+ import { objectModel } from './objects/catalog.ts';
+ import type { Movement } from './objects/motions.ts';
+@@ -43,8 +44,6 @@ const EASE_SECONDS = 2.5;
+ const STRIDE_APART = 0.55;
+ /** Way over which a bend turns somebody, in meters. */
+ const BEND = 0.6;
+-/** Size of a child against a grown-up: at birth, and more for each year. */
+-const CHILD_SCALE = [0.55, 0.03] as const;
+ /** Most that a figure grows from one plan to the next. */
+ const GROWTH = 0.02;
+ 
+@@ -121,9 +120,10 @@ export interface Plan {
+   stands: (row: number) => boolean;
+ }
+ 
++/** By height, compared with somebody grown-up. */
+ const isChild = (scale: number): boolean => scale < 0.985;
+ const scaleAt = (ageYears: number): number =>
+-  ageYears >= GROWN ? 1 : Math.min(0.98, CHILD_SCALE[0] + CHILD_SCALE[1] * ageYears);
++  ageYears >= GROWN ? 1 : Math.min(0.98, growthAt(ageYears));
+ 
+ function lineOf(corners: readonly number[], height: HeightProbe): Line {
+   const flat: number[] = [];
+@@ -188,8 +188,8 @@ const turnTo = (from: number, to: number): number => {
+ };
+ 
+ /** What a walker does: a walk that fades into standing still as they slow down. */
+-function gait(walkedMeters: number, pace: number): Movement {
+-  const { walk } = objectModel('walker').joints!.motions;
++function gait(walkedMeters: number, pace: number, variant: number): Movement {
++  const { walk } = objectModel('walker', variant).joints!.motions;
+   return {
+     name: 'walk',
+     share: walkedMeters / walk!.meters!,
+@@ -333,16 +333,23 @@ export class Traffic {
+     // Whoever goes together goes as fast as the slowest of them.
+     const slowest = Math.min(...walk.figures.map(({ person }) => this.speedOf(person)));
+     const speed = luck.between(0.93, 1.07) * slowest;
++    const [openSeconds, innerSeconds] = [
++      to.passage?.openSeconds ?? 0,
++      to.passage?.innerSeconds ?? 0,
++    ];
++    const behind = COMPANY[Math.min(walk.figures.length, COMPANY.length) - 1]!.atDoor / speed;
+     walk.trip = {
+       outMeters,
+       inMeters,
+       wayMeters: Math.max(0.05, lengthOf(walk.line) - outMeters - inMeters),
+       speed,
+       outOpens: here ? 0 : (from.passage?.openSeconds ?? 0),
+-      inOpens: to.passage?.openSeconds ?? 0,
++      inOpens: openSeconds,
++      innerOpens: innerSeconds,
+       moving: here?.moving ?? false,
+-      behind: COMPANY[Math.min(walk.figures.length, COMPANY.length) - 1]!.atDoor / speed,
+-      staySeconds: to.staySeconds * luck.between(0.8, 1.2) + (to.passage?.openSeconds ?? 0),
++      behind,
++      staySeconds:
++        to.staySeconds * luck.between(0.8, 1.2) + lockSeconds(openSeconds, innerSeconds, behind),
+     };
+     walk.began = seconds;
+   }
+@@ -662,11 +669,13 @@ export class Traffic {
+       walk.figures.forEach(({ id, person, scale }, i) => {
+         const { x, y, z, heading, pace, walked, hidden } = drawn(walk, i, seconds);
+         if (hidden) return;
++        // A child has a figure of its own, with a large head and short legs.
++        const { stature, size } = outlineFor(scale);
+         seen.push({
+-          ...thing,
+-          ...{ kind: 'walker', x, y, z, heading, scale },
++          ...{ structure: null, variant: stature.version },
++          ...{ kind: 'walker', x, y, z, heading, scale: size },
+           // Nobody walks in step.
+-          motion: gait(walked / scale + id * STRIDE_APART, pace),
++          motion: gait(walked / size + id * STRIDE_APART, pace, stature.version),
+           figure: id,
+           person,
+           errand: walk.errand,
+@@ -704,7 +713,16 @@ export class Traffic {
+       if (trip.outOpens > 0) open(from.passage!.row, outOpen);
+       if (trip.inOpens > 0) open(to.passage!.row, inOpen);
+     }
+-    return new Map([...doors].map(([row, share]) => [row, { name: 'door', share }]));
++    const moves = new Map<number, Movement>();
++    for (const [row, share] of doors) moves.set(row, { name: 'door', share });
++    // One motion plays in a building at a time, so an inner door waits for an outer one that is open.
++    for (const { trip, to, began } of this.walks) {
++      const row = to.passage?.row;
++      const share = trip.innerOpens ? momentOf(trip, seconds - began).innerOpen : 0;
++      if (row !== undefined && share > 0 && !doors.get(row))
++        moves.set(row, { name: INNER_DOOR, share });
++    }
++    return moves;
+   }
+ }
+ 
+diff --git a/src/view/walkers.ts b/src/view/walkers.ts
+index f537079..ada3c6c 100644
+--- a/src/view/walkers.ts
++++ b/src/view/walkers.ts
+@@ -6,14 +6,16 @@
+  * their years here. That takes the processor some time, so only so many people get it at once.
+  */
+ 
+-import { Matrix4, type Vector3 } from 'three';
+-import { habitsOf, statureOf } from '../../objects/src/body/gait.ts';
++import { Matrix4, Vector3 } from 'three';
++import { FLESH } from '../../objects/src/body/bones.ts';
++import { habitsOf } from '../../objects/src/body/gait.ts';
+ import { windOn } from '../../objects/src/body/gusts.ts';
++import { girthOf, GROWN, outlineOf, STATURES } from '../../objects/src/body/stature.ts';
+ import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
+ import { treadOf } from '../../objects/src/body/walk.ts';
+-import { BONES, solvePose } from '../../objects/src/objects/person/rig.ts';
++import { BONES, type Pose, solvePose } from '../../objects/src/objects/person/rig.ts';
+ import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+-import { smoothstep } from '../core/math.ts';
++import { clamp, smoothstep } from '../core/math.ts';
+ import type { PlanetFacts } from '../core/planet/physics.ts';
+ import { objectModel } from './objects/catalog.ts';
+ import type { ModelJoints } from './objects/model.ts';
+@@ -31,6 +33,9 @@ const FADES_FROM = 0.75;
+ const COMES_IN = 0.5;
+ /** Mass of a suit with its pack. An estimate, below the 90 kg of a suit for the Moon. */
+ const SUIT_KILOGRAMS = 40;
++/** Nobody hands a child more than a third of its weight. That is an estimate too. */
++const suitOf = (ageYears: number): number =>
++  SUIT_KILOGRAMS * clamp(0.2 + 0.8 * ((ageYears - 5) / 13), 0.2, 1);
+ /** How deep the soles of the figure stand in soil, in meters. */
+ const SINK = 0.014;
+ /** Years after which a stride is looked at again. */
+@@ -69,8 +74,8 @@ export class Walkers {
+   /** Places for people whom a tool looks at: free ones, and those in use. */
+   private readonly rehearsing: number[] = [];
+   private readonly rehearsed: number[] = [];
+-  /** From the object into the space of each bone, by joint. */
+-  private binds: Matrix4[] | null = null;
++  /** From the object into the space of each bone, by joint, for each version of the figure. */
++  private readonly binds = new Map<number, Matrix4[]>();
+   private readonly matrices = new Float32Array(BONES.length * BONE_VALUES);
+   /** How many people may still learn to walk in this picture. */
+   private lessons = 0;
+@@ -113,17 +118,18 @@ export class Walkers {
+     const person = state.people[id]!;
+     const sample = state.history.findLast((line) => line.day <= day);
+     const done = hour === null ? 0.5 : smoothstep(SHIFT[0], SHIFT[1], hour);
++    const ageYears = (day - person.bornDay) / DAYS_PER_YEAR;
+     return {
+       key: id,
+       female: person.female,
+-      ageYears: (day - person.bornDay) / DAYS_PER_YEAR,
++      ageYears,
+       bornHere: person.bornHere,
+       yearsHere: Math.max(0, day - person.arrivedDay) / DAYS_PER_YEAR,
+       // The record keeps the health of a person for its last day only.
+       health: 1,
+       morale: sample?.morale ?? 0.7,
+       tired: tiredness(1, sample?.foodDays ?? Infinity, 1, done),
+-      suitKilograms: SUIT_KILOGRAMS,
++      suitKilograms: suitOf(ageYears),
+     };
+   }
+ 
+@@ -163,7 +169,6 @@ export class Walkers {
+   ): Map<number, Movement> {
+     const began = performance.now();
+     const moves = new Map<number, Movement>();
+-    const { joints } = objectModel('walker');
+     const near = outside
+       .map((one, row) => ({
+         one,
+@@ -172,7 +177,7 @@ export class Walkers {
+       }))
+       .filter(({ one, away }) => one.kind === 'walker' && one.person >= 0 && away < widest)
+       .sort((a, b) => a.away - b.away);
+-    if (!joints?.binds || joints.address === null || near.length === 0) {
++    if (near.length === 0 || !jointsOf(0)) {
+       this.letGo(new Set());
+       return moves;
+     }
+@@ -183,6 +188,8 @@ export class Walkers {
+     this.letGo(new Set(chosen.map(({ one }) => one.figure)));
+     this.lessons = atOnce ? Infinity : 1;
+     for (const { one, row, away } of chosen) {
++      // The meshes of a child may come a little later.
++      if (!jointsOf(one.variant)) continue;
+       // Until somebody has learned how they walk three years later, they walk as before.
+       const stride = this.strideOf(one.person) ?? this.bodies.get(one.figure)?.stride;
+       if (!stride) continue;
+@@ -198,13 +205,13 @@ export class Walkers {
+           y: one.y,
+           z: one.z,
+           heading: one.heading,
+-          scale: one.scale,
++          scale: one.scale * (STATURES[one.variant] ?? GROWN).joints,
+           height,
+           pace,
+         },
+         wind: windOn(this.world, scale, kilograms, one.person),
+       });
+-      this.write(body.place, joints, pose);
++      this.write(body.place, one.variant, pose, girthOf(self, this.world.gravity));
+       const kept = Math.max(
+         smoothstep(reach * FADES_FROM, reach, away),
+         1 - smoothstep(0, COMES_IN, seconds - body.since),
+@@ -234,16 +241,22 @@ export class Walkers {
+     { self: wanted, later = 0, storm = this.world.storm }: Rehearsal,
+     seconds: number,
+     height: HeightProbe,
+-  ): { motion: Movement; scale: number } | null {
+-    const { joints } = objectModel('walker');
+-    if (!joints?.binds || joints.address === null) return null;
+-    const [place] = this.rehearsing.length > 0 ? [this.rehearsing.pop()!] : MOTIONS.claim(1);
+-    if (place === undefined) return null;
+-    this.rehearsed.push(place);
++  ): { motion: Movement; scale: number; variant: number } | null {
+     const self: BodySelf = {
+       ...{ key: 7, female: true, ageYears: 34, bornHere: false, yearsHere: 5 },
+-      ...{ health: 1, morale: 0.7, tired: 0.2, suitKilograms: SUIT_KILOGRAMS, ...wanted },
++      ...{
++        health: 1,
++        morale: 0.7,
++        tired: 0.2,
++        suitKilograms: suitOf(wanted.ageYears ?? 34),
++        ...wanted,
++      },
+     };
++    const { stature, size, girth } = outlineOf(self, this.world.gravity);
++    if (!jointsOf(stature.version)) return null;
++    const [place] = this.rehearsing.length > 0 ? [this.rehearsing.pop()!] : MOTIONS.claim(1);
++    if (place === undefined) return null;
++    this.rehearsed.push(place);
+     const world = { ...this.world, storm };
+     const stride = strideOf(treadOf(self, { ...world, windSpeed: 0, storm: 0 }));
+     const { kilograms, scale, speed } = habitsOf(self, world);
+@@ -260,8 +273,8 @@ export class Walkers {
+         ...{ heading, scale, height, wind, pace: 1 },
+       });
+     }
+-    this.write(place, joints, pose!);
+-    return { motion: { live: place }, scale: statureOf(self) };
++    this.write(place, stature.version, pose!, girth);
++    return { motion: { live: place }, scale: size, variant: stature.version };
+   }
+ 
+   /** Before the next rehearsal: all places can be taken again. */
+@@ -293,24 +306,37 @@ export class Walkers {
+       }
+   }
+ 
+-  private write(place: number, joints: ModelJoints, pose: Parameters<typeof solvePose>[0]): void {
++  /** `girth` is how stout somebody is, compared with whoever grew up on Earth. */
++  private write(place: number, variant: number, pose: Pose, girth: number): void {
+     const { matrices } = this;
+-    const frames = solvePose(pose);
+-    this.binds ??= joints.bones!.map((_, j) => {
+-      const rows = joints.binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
+-      return new Matrix4().set(...(rows as unknown as Rows), 0, 0, 0, 1);
+-    });
+-    const { binds } = this;
++    const joints = jointsOf(variant)!;
++    const stature = STATURES[variant] ?? GROWN;
++    const frames = solvePose(pose, stature);
++    const binds = this.bindsOf(variant, joints);
+     joints.bones!.forEach((bone, j) => {
+-      const { elements } = PLACED.multiplyMatrices(frames[BONES[bone]!], binds[j]!);
++      const frame = frames[BONES[bone]!];
++      if (FLESH.has(bone)) frame.scale(STOUT.set(girth, 1, girth));
++      const { elements } = PLACED.multiplyMatrices(frame, binds[j]!);
+       for (let row = 0; row < 3; row += 1)
+         for (let column = 0; column < 4; column += 1)
+           matrices[bone * BONE_VALUES + row * 4 + column] = elements[column * 4 + row]!;
+-      matrices[bone * BONE_VALUES + 7]! -= SINK;
++      matrices[bone * BONE_VALUES + 7]! -= SINK * stature.joints;
+     });
+     MOTIONS.pose(place, joints, matrices);
+   }
+ 
++  private bindsOf(variant: number, { bones, binds }: ModelJoints): Matrix4[] {
++    let own = this.binds.get(variant);
++    if (!own) {
++      own = bones!.map((_, j) => {
++        const rows = binds!.slice(j * BONE_VALUES, (j + 1) * BONE_VALUES);
++        return new Matrix4().set(...(rows as unknown as Rows), 0, 0, 0, 1);
++      });
++      this.binds.set(variant, own);
++    }
++    return own;
++  }
++
+   /** Gives back its places in the store of motions. */
+   dispose(): void {
+     if (this.places)
+@@ -327,3 +353,10 @@ type Rows = [
+   ...[number, number, number, number],
+ ];
+ const PLACED = new Matrix4();
++const STOUT = new Vector3();
++
++/** The joints of a version of the figure, once they are there. */
++function jointsOf(variant: number): ModelJoints | null {
++  const { joints } = objectModel('walker', variant);
++  return joints?.binds && joints.address !== null ? joints : null;
++}
+diff --git a/test/view/objects.test.ts b/test/view/objects.test.ts
+index 06fa8a4..b3466cb 100644
+--- a/test/view/objects.test.ts
++++ b/test/view/objects.test.ts
+@@ -4,6 +4,7 @@ import manifest from 'virtual:objects';
+ import { describe, expect, it } from 'vitest';
+ import { CATALOG, objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
+ import { MAX_LAMPS } from '../../src/view/objects/model.ts';
++import { RESIDENTS } from '../../src/view/objects/people.ts';
+ 
+ /** Halls that people go into. */
+ const HALLS = [
+@@ -17,6 +18,10 @@ const HALLS = [
+   'school',
+ ] as const satisfies readonly ObjectKind[];
+ 
++const SMALL_AND_SEATED = `resident-${RESIDENTS.findIndex(
++  ({ build, seated }) => build === 'small child' && seated,
++)}`;
++
+ describe('every designed object', () => {
+   it.each(Object.keys(manifest))('is complete: %s', (id) => {
+     const entry = manifest[id]!;
+@@ -30,8 +35,9 @@ describe('every designed object', () => {
+       if (i > 0) expect(level.error).toBeGreaterThan(entry.levels[i - 1]!.error);
+       expect(level.length).toBeGreaterThan(0);
+     });
+-    // Whoever sits on a bench may let the feet hang.
+-    expect(entry.low[1]).toBeLessThanOrEqual(id.startsWith('sitter') ? 0.3 : 0.01);
++    // Whoever sits on a bench may let the feet hang, and so does a small child on any seat.
++    const hangs = id.startsWith('sitter') || id === SMALL_AND_SEATED;
++    expect(entry.low[1]).toBeLessThanOrEqual(hangs ? 0.3 : 0.01);
+   });
+ });
+ 
+diff --git a/test/view/traffic.test.ts b/test/view/traffic.test.ts
+index fa866cc..5547deb 100644
+--- a/test/view/traffic.test.ts
++++ b/test/view/traffic.test.ts
+@@ -6,6 +6,7 @@ import { PRESETS } from '../../src/core/planet/presets.ts';
+ import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
+ import { ErrandRecord } from '../../src/view/errands.ts';
+ import { planSettlement } from '../../src/view/settlement.ts';
++import { objectModel } from '../../src/view/objects/catalog.ts';
+ import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts';
+ import { Places } from '../../src/view/places.ts';
+ import { statusAt } from '../../src/view/windows.ts';
+@@ -91,7 +92,10 @@ describe('people outside', () => {
+     const seen = walkers(traffic, 10);
+     const known = seen.filter(({ errand }) => errand);
+     expect(known.length).toBeGreaterThan(4);
+-    expect(known.length / seen.length).toBeGreaterThan(0.85);
++    // Whoever was somebody else a moment ago still has to get in, and that door has to open first.
++    const between = seen.filter((one) => fromDoor(one) > 1.5);
++    const named = between.filter(({ errand }) => errand);
++    expect(named.length / between.length).toBeGreaterThan(0.85);
+     const people = known.map(({ person }) => person);
+     expect(new Set(people).size).toBe(people.length);
+     for (const id of people) {
+@@ -147,6 +151,37 @@ describe('a way through doors', () => {
+     expect(last).toBeCloseTo(67.6, 5);
+     expect(momentOf(trip, tripSeconds(trip) - 1).hidden).toBe(true);
+   });
++
++  it('opens the inner door of a lock only while the outer one is shut, and once', () => {
++    const lock: Trip = { ...trip, innerOpens: 1.9 };
++    let most = 0;
++    let wasHidden = false;
++    for (let t = 30; t < tripSeconds(lock); t += 0.05) {
++      const { hidden, inOpen, innerOpen } = momentOf(lock, t);
++      expect(Math.min(inOpen, innerOpen)).toBe(0);
++      // They stand in the lock until they can leave it on the other side.
++      if (hidden && !wasHidden) expect(innerOpen).toBeGreaterThan(0.95);
++      wasHidden = hidden;
++      most = Math.max(most, innerOpen);
++    }
++    expect(most).toBe(1);
++    const last = momentOf(lock, tripSeconds(lock) - 1);
++    expect([last.hidden, last.inOpen, last.innerOpen]).toEqual([true, 0, 0]);
++  });
++
++  it('leads over the sill of a lock, and opens every door that has a motion', () => {
++    for (const kind of ['house', 'greenhouse'] as const) {
++      const { door, joints } = objectModel(kind, 0);
++      const building = { ...{ kind, variant: 0, structure: null }, ...{ x: 5, y: 1, z: 2 } };
++      const way = passageOf({ ...building, heading: 0.7, scale: 1 }, 3, () => 0)!;
++      expect(way.openSeconds).toBe(joints!.motions.door!.seconds);
++      expect(way.innerSeconds).toBe(joints!.motions.inner!.seconds);
++      const heights = way.points.map(([, y]) => y);
++      expect(heights[0]).toBe(0);
++      expect(heights[1]).toBeCloseTo(1 + door!.at[1], 6);
++      expect(heights.at(-1)).toBeCloseTo(1 + door!.at[1] + (door!.sillMeters ?? 0), 6);
++    }
++  });
+ });
+ 
+ describe('ways', () => {
+diff --git a/tools/objects/thread/bake.ts b/tools/objects/thread/bake.ts
+index 1be76df..92c33fd 100644
+--- a/tools/objects/thread/bake.ts
++++ b/tools/objects/thread/bake.ts
+@@ -164,7 +164,11 @@ export async function bake(recipe: Recipe, log = (text: string): void => void te
+     );
+     const drawn = compacted(joined([mesh, drawBars(shown, BAR_SIDES[i]!, error * 0.5, moving?.farthest)]));
+     if (i === 0) {
+-      relit = relighter(drawn, about.lamps, about.windows ?? []);
++      relit = relighter(
++        drawn,
++        about.lamps,
++        (about.windows ?? []).filter((_, i) => !about.clear?.includes(i)),
++      );
+       lights = lightsIn(drawn);
+     }
+     const level = i === 0 ? drawn : relit(drawn, error);
+diff --git a/tools/objects/thread/homes.ts b/tools/objects/thread/homes.ts
+index 7b8064c..01d7fd5 100644
+--- a/tools/objects/thread/homes.ts
++++ b/tools/objects/thread/homes.ts
+@@ -1,9 +1,9 @@
+ /** Recipes for the homes that people build from what they find. See `objects/src/homes/`. */
+ 
+-import { Color, DoubleSide, Mesh, Raycaster, Vector3, type Object3D } from 'three';
++import { Color } from 'three';
+ import type { HomeDescription, HomeModule } from '../../../objects/src/homes/description';
+ import type { BuiltWay } from '../../../objects/src/homes/versions';
+-import type { Doorway, ObjectLamp, Point } from '../../../src/view/objects/manifest.ts';
++import type { ObjectLamp } from '../../../src/view/objects/manifest.ts';
+ import { BROWN_LOAM } from '../../../src/view/objects/model.ts';
+ import { MADE_HOMES } from '../homes.ts';
+ import type { Recipe } from './recipe.ts';
+@@ -41,54 +41,6 @@ function lampsOf({ lamps, windows }: HomeDescription): ObjectLamp[] {
+   return lamps.map((lamp, i) => (i === PEOPLE - 1 ? { at, room } : lamp));
+ }
+ 
+-/** Height of the hips over the floor, and the highest step that somebody takes, in meters. */
+-const HIPS = 1.1;
+-const STEP = 0.38;
+-/** How finely the way to a door is felt out, and how long it may be, in meters. */
+-const FEEL = 0.05;
+-const LONGEST_WAY = 4.5;
+-/** A sill at the foot of a leaf is no floor. Only what lies this far before it is, in meters. */
+-const BEFORE_LEAF = 0.3;
+-
+-/**
+- * Where people go in. A design says only where the path begins, so this walks from there toward the
+- * house, up its steps, until something stands in the way at the height of the hips.
+- */
+-function doorwayOf(root: Object3D, [startX, , startZ]: Point, heading: number): Doorway {
+-  root.updateMatrixWorld(true);
+-  root.traverse((child) => {
+-    // A ray has to find the back of a leaf as well.
+-    if (child instanceof Mesh) for (const one of [child.material].flat()) one.side = DoubleSide;
+-  });
+-  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+-  const ray = new Raycaster();
+-  const from = (meters: number, y: number): Vector3 =>
+-    new Vector3(startX - sin * meters, y, startZ - cos * meters);
+-  const [down, on] = [new Vector3(0, -1, 0), new Vector3(-sin, 0, -cos)];
+-  const floors = [0];
+-  const standing = (): number => Math.min(...floors.slice(-1 - Math.round(BEFORE_LEAF / FEEL)));
+-  for (let gone = 0; gone < LONGEST_WAY; gone += FEEL) {
+-    const floor = floors.at(-1)!;
+-    ray.set(from(gone, standing() + HIPS), on);
+-    ray.far = FEEL;
+-    if (ray.intersectObject(root, true).length > 0) break;
+-    ray.set(from(gone + FEEL, floor + STEP), down);
+-    ray.far = 2 * STEP;
+-    // Between two steps there may be nothing at all.
+-    floors.push(ray.intersectObject(root, true)[0]?.point.y ?? floor);
+-  }
+-  const floor = standing();
+-  const way = (floors.length - 1) * FEEL;
+-  const edge = floors.findIndex((y) => y > floor - 0.05) * FEEL;
+-  return {
+-    at: [startX - sin * way, floor, startZ - cos * way],
+-    heading,
+-    floorMeters: way - edge,
+-    outMeters: way,
+-    inMeters: 0.8,
+-  };
+-}
+-
+ /** All versions of one way to build that are worth their bytes. */
+ export const homeRecipes = (
+   wanted: BuiltWay,
+@@ -104,22 +56,17 @@ export const homeRecipes = (
+       soil: LOAM,
+       describe: (built) => {
+         const about = describeHome(built, values, footing);
+-        const { door, ...rest } = about;
+         const lamps = lampsOf(about);
+-        const [x, , z] = lamps.at(-1)!.at;
+-        // A wall that winds has its door on the slant, below a lamp. All others look ahead.
+-        const heading = wanted === 'strata' ? Math.atan2(door[0] - x, door[2] - z) : 0;
+         const earth = Object.fromEntries(
+           Object.entries(EARTH).filter(
+             ([name]) => values.matter === 0 && built.root.getObjectByName(name),
+           ),
+         );
+         return {
+-          ...rest,
++          ...about,
+           lamps,
+           earth,
+-          door: doorwayOf(built.root as Object3D, door, heading),
+-          outside: { room: rest.lamps.at(-1)!.room, lamps: [DOOR_LAMP] },
++          outside: { room: about.lamps.at(-1)!.room, lamps: [DOOR_LAMP] },
+         };
+       },
+     }),
+diff --git a/tools/objects/thread/recipe.ts b/tools/objects/thread/recipe.ts
+index 05992cd..f8a319a 100644
+--- a/tools/objects/thread/recipe.ts
++++ b/tools/objects/thread/recipe.ts
+@@ -26,6 +26,11 @@ export interface Description {
+   earth?: Record<string, number>;
+   /** Groups that the picture draws in its own way or not at all. */
+   skip?: string[];
++  /**
++   * Windows, by number, that are a whole wall of clear film. No card may stand for them from afar,
++   * because it would hide what grows behind them.
++   */
++  clear?: number[];
+   /** Lamps of the design that shine on the outside, and the room that they belong to. */
+   outside?: { room: number; lamps: number[] };
+   /** Where people walk in and out, if the design can open there. */
+diff --git a/tools/objects/thread/recipes/clinic.ts b/tools/objects/thread/recipes/clinic.ts
+index 11fc3d9..8be4150 100644
+--- a/tools/objects/thread/recipes/clinic.ts
++++ b/tools/objects/thread/recipes/clinic.ts
+@@ -1,8 +1,8 @@
+ /** The house that anybody finds in the dark. */
+ 
+-import { BAY, BAYS, BEACON, DOOR } from '../../../../buildings/clinic/form';
+-import { definition } from '../../../../buildings/clinic/index';
+-import { LAMPS } from '../../../../buildings/clinic/ward';
++import { BAY, BAYS, BEACON, DOOR } from '../../../../objects/src/objects/clinic/form';
++import { definition } from '../../../../objects/src/objects/clinic/index';
++import { LAMPS } from '../../../../objects/src/objects/clinic/ward';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+diff --git a/tools/objects/thread/recipes/electronics-works.ts b/tools/objects/thread/recipes/electronics-works.ts
+index 0c6c468..fc3aed9 100644
+--- a/tools/objects/thread/recipes/electronics-works.ts
++++ b/tools/objects/thread/recipes/electronics-works.ts
+@@ -1,8 +1,8 @@
+ /** The cleanest house of the town, with one long window. */
+ 
+-import { LAMPS } from '../../../../buildings/electronics-works/clean-room';
+-import { DOOR, SLIT } from '../../../../buildings/electronics-works/form';
+-import { definition } from '../../../../buildings/electronics-works/index';
++import { LAMPS } from '../../../../objects/src/objects/electronics-works/clean-room';
++import { DOOR, SLIT } from '../../../../objects/src/objects/electronics-works/form';
++import { definition } from '../../../../objects/src/objects/electronics-works/index';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+diff --git a/tools/objects/thread/recipes/foundry.ts b/tools/objects/thread/recipes/foundry.ts
+index c92fc26..e0bc1f4 100644
+--- a/tools/objects/thread/recipes/foundry.ts
++++ b/tools/objects/thread/recipes/foundry.ts
+@@ -1,8 +1,8 @@
+ /** Where ore becomes metal: the strongest light among the works. */
+ 
+-import { DOOR, FRONT, MOUTH } from '../../../../buildings/foundry/form';
+-import { LAMPS } from '../../../../buildings/foundry/hearth';
+-import { definition } from '../../../../buildings/foundry/index';
++import { DOOR, FRONT, MOUTH } from '../../../../objects/src/objects/foundry/form';
++import { LAMPS } from '../../../../objects/src/objects/foundry/hearth';
++import { definition } from '../../../../objects/src/objects/foundry/index';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+diff --git a/tools/objects/thread/recipes/greenhouse.ts b/tools/objects/thread/recipes/greenhouse.ts
+index cb807c8..78d75ea 100644
+--- a/tools/objects/thread/recipes/greenhouse.ts
++++ b/tools/objects/thread/recipes/greenhouse.ts
+@@ -1,10 +1,19 @@
+ /** Greenhouses. Their crops grow behind clear film, and lamps feed them by night. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
++import { greenhouseDoorway, lockLamp } from '../../../../objects/src/objects/greenhouse/door';
++import { Hull } from '../../../../objects/src/objects/greenhouse/form';
+ import { definition } from '../../../../objects/src/objects/greenhouse/index';
+ import { pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+-function describe({ lamps }: ColonyObject): Description {
++/**
++ * The page lets the lamps of a greenhouse burn low, because the star shines on its beds as well. No
++ * star gets into the lock, so its lamp is about as bright as one at the door of a home.
++ */
++const LOCK_TINT = [6, 6, 6] as const;
++
++function describe({ lamps }: ColonyObject, { values }: Recipe): Description {
++  const hull = new Hull(values.length!, 0);
+   const beds = lamps!.slice(0, 5);
+   const [left, right] = [beds[2]!.position.x, beds[0]!.position.x];
+   const middle = (left + right) / 2;
+@@ -15,6 +24,7 @@ function describe({ lamps }: ColonyObject): Description {
+   return {
+     lamps: [
+       { at: [middle, 2.35, 0.36], room: 0, reach, tint },
++      { at: pointOf(lockLamp(hull)), room: 2, tint: LOCK_TINT },
+       { at: pointOf(door), room: 1 },
+     ],
+     windows: [
+@@ -22,8 +32,10 @@ function describe({ lamps }: ColonyObject): Description {
+       { center: [middle, 1.5, -2.4], heading: Math.PI, width: 2 * reach, height: 1, room: 0 },
+       { center: [door.x + 0.3, 1.5, door.z], heading: Math.PI / 2, width: 1.5, height: 2, room: 1 },
+     ],
+-    rooms: { room: 0, plants: 0, porch: 1, 'film inner': 0, 'film outer': 0 },
++    clear: [0, 1],
++    rooms: { room: 0, plants: 0, porch: 1, lock: 2, 'inner-left': 2, 'inner-right': 2, 'film inner': 0, 'film outer': 0 },
+     shining: { glow: 0 },
++    door: greenhouseDoorway(hull),
+     outside: { room: 1, lamps: [5] },
+   };
+ }
+diff --git a/tools/objects/thread/recipes/grown-crate.ts b/tools/objects/thread/recipes/grown-crate.ts
+new file mode 100644
+index 0000000..ea14f5e
+--- /dev/null
++++ b/tools/objects/thread/recipes/grown-crate.ts
+@@ -0,0 +1 @@
++export { recipes } from '../../../../objects/recipes/grown-crate';
+diff --git a/tools/objects/thread/recipes/heat-well.ts b/tools/objects/thread/recipes/heat-well.ts
+index ea08a4b..df1a585 100644
+--- a/tools/objects/thread/recipes/heat-well.ts
++++ b/tools/objects/thread/recipes/heat-well.ts
+@@ -1,8 +1,8 @@
+ /** The well that brings heat up from the rock, with its turbine. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
+-import { CRATE, OPENING, SHIFT_Z } from '../../../../buildings/heat-well/form';
+-import { definition } from '../../../../buildings/heat-well/index';
++import { CRATE, OPENING, SHIFT_Z } from '../../../../objects/src/objects/heat-well/form';
++import { definition } from '../../../../objects/src/objects/heat-well/index';
+ import { pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+ function describe({ lamps }: ColonyObject): Description {
+diff --git a/tools/objects/thread/recipes/house.ts b/tools/objects/thread/recipes/house.ts
+index f6ce618..e249411 100644
+--- a/tools/objects/thread/recipes/house.ts
++++ b/tools/objects/thread/recipes/house.ts
+@@ -2,7 +2,8 @@
+ 
+ import { type Material, type Mesh, type Object3D, Raycaster, Vector3 } from 'three';
+ import { FLOOR_METERS, HouseForm } from '../../../../objects/src/objects/house/form';
+-import { BAY_LAMP, DOOR_LAMP, LOCK_LAMP } from '../../../../objects/src/objects/house/crate';
++import { BAY_LAMP, DOOR_LAMP } from '../../../../objects/src/objects/house/crate';
++import { houseDoorway, LOCK_LAMP } from '../../../../objects/src/objects/house/door';
+ import { definition } from '../../../../objects/src/objects/house/index';
+ import { planRoom, type RoomPlan, STOOLS } from '../../../../objects/src/objects/house/room';
+ import type { Point, Stand } from '../../../../src/view/objects/manifest.ts';
+@@ -117,8 +118,9 @@ function describe(built: ColonyObject, { values, footing }: Recipe): Description
+       living: plan.living + shift,
+       bed: plan.bed + shift,
+     }),
+-    rooms: { room: 0, bay: 1, lock: 2, porch: 3 },
++    rooms: { room: 0, bay: 1, lock: 2, inner: 2, porch: 3 },
+     shining: { skylight: 0, lantern: 0, glow: 0 },
++    door: houseDoorway(shift),
+   };
+ }
+ 
+diff --git a/tools/objects/thread/recipes/oxygen-plant.ts b/tools/objects/thread/recipes/oxygen-plant.ts
+index c76af8f..1ee052a 100644
+--- a/tools/objects/thread/recipes/oxygen-plant.ts
++++ b/tools/objects/thread/recipes/oxygen-plant.ts
+@@ -1,8 +1,8 @@
+ /** Three tied balls, and the window behind which water becomes bubbles. */
+ 
+-import { CELL_LAMPS } from '../../../../buildings/oxygen-plant/cells';
+-import { DOOR, FRONT, WINDOW } from '../../../../buildings/oxygen-plant/form';
+-import { definition } from '../../../../buildings/oxygen-plant/index';
++import { CELL_LAMPS } from '../../../../objects/src/objects/oxygen-plant/cells';
++import { DOOR, FRONT, WINDOW } from '../../../../objects/src/objects/oxygen-plant/form';
++import { definition } from '../../../../objects/src/objects/oxygen-plant/index';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+diff --git a/tools/objects/thread/recipes/person.ts b/tools/objects/thread/recipes/person.ts
+index 1d4b2a2..5620efc 100644
+--- a/tools/objects/thread/recipes/person.ts
++++ b/tools/objects/thread/recipes/person.ts
+@@ -2,10 +2,13 @@
+ 
+ import { SkinnedMesh } from 'three';
+ import type { Motion } from '../../../../buildings/motion';
++import { GROWN, type Stature, STATURES } from '../../../../objects/src/body/stature.ts';
++import { type Tread, treadOf } from '../../../../objects/src/body/walk.ts';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { definition } from '../../../../objects/src/objects/person/index';
+ import {
+   createStance,
++  sunk,
+   WALK_METERS_PER_SECOND,
+ } from '../../../../objects/src/objects/person/poses';
+ import { BONES, solvePose, type ArmPose, type Pose } from '../../../../objects/src/objects/person/rig';
+@@ -35,11 +38,15 @@ const mirrored = ({ wrist, pole, fingers, back }: ArmPose): ArmPose => {
+  * The poses of the design, without its breath. That runs at a pace of its own, so no step of it
+  * would end where it began. How somebody stands comes from the other poses, with both hands free.
+  */
+-function motions({ root }: ColonyObject): Record<string, Motion> {
++function motions(
++  { root }: ColonyObject,
++  stature: Stature = GROWN,
++  tread?: Tread,
++): Record<string, Motion> {
+   const { bones } = (root.children.find((child) => child instanceof SkinnedMesh) as SkinnedMesh)
+     .skeleton;
+   const take = (pose: Pose): void => {
+-    const frames = solvePose({ ...pose, breath: 0 });
++    const frames = solvePose({ ...pose, breath: 0 }, stature);
+     BONES.forEach((name, i) => {
+       bones[i]!.matrix.copy(frames[name]);
+       bones[i]!.matrixWorldNeedsUpdate = true;
+@@ -50,12 +57,19 @@ function motions({ root }: ColonyObject): Record<string, Motion> {
+   );
+   const { arms, ...rest } = stand!.at(0);
+   return {
+-    walk: {
+-      seconds: STEP_SECONDS,
+-      loops: true,
+-      meters: STEP_SECONDS * WALK_METERS_PER_SECOND,
+-      pose: (seconds) => take(walk!.at(seconds)),
+-    },
++    walk: tread
++      ? {
++          seconds: tread.seconds,
++          loops: true,
++          meters: (tread.meters / tread.scale) * stature.joints,
++          pose: (seconds) => take(sunk(tread.at(seconds), SINK)),
++        }
++      : {
++          seconds: STEP_SECONDS,
++          loops: true,
++          meters: STEP_SECONDS * WALK_METERS_PER_SECOND,
++          pose: (seconds) => take(walk!.at(seconds)),
++        },
+     stand: {
+       seconds: 1,
+       loops: true,
+@@ -64,6 +78,27 @@ function motions({ root }: ColonyObject): Record<string, Motion> {
+   };
+ }
+ 
++/** A walk of a child for the page that does not know the world yet: born on Mars, in still air. */
++const childTread = (ageYears: number): Tread =>
++  treadOf(
++    {
++      ...{ key: 3, female: false, ageYears, bornHere: true, yearsHere: ageYears },
++      ...{ health: 1, morale: 0.8, tired: 0.1, suitKilograms: 10 },
++    },
++    { gravity: 3.7, airDensity: 0, windSpeed: 0, windHeading: 0, storm: 0, footing: 'soil' },
++  );
++
++/** The figures of children, by their places in `STATURES`. */
++const child = (id: string, build: number, ageYears: number, seed: number): Recipe => ({
++  id,
++  definition,
++  seed,
++  values: { pose: 1, accent: 0, wear: 0.5, dust: 0.5, seat: 0, lit: 1, build },
++  footing: 'soil',
++  motions: (object) => motions(object, STATURES[build], childTread(ageYears)),
++  describe,
++});
++
+ export const recipes: Recipe[] = [
+   {
+     id: 'walker',
+@@ -71,7 +106,9 @@ export const recipes: Recipe[] = [
+     seed: 3,
+     values: { pose: 1, accent: 0, wear: 0.5, dust: 0.5, seat: 0, lit: 1 },
+     footing: 'soil',
+-    motions,
++    motions: (object) => motions(object),
+     describe,
+   },
++  child('walker-five', 1, 5, 6),
++  child('walker-ten', 2, 10, 2),
+ ];
+diff --git a/tools/objects/thread/recipes/resident.ts b/tools/objects/thread/recipes/resident.ts
+index da575fd..ad054b8 100644
+--- a/tools/objects/thread/recipes/resident.ts
++++ b/tools/objects/thread/recipes/resident.ts
+@@ -1,6 +1,6 @@
+ /** People at home. `src/view/objects/people.ts` lists them, and gives each their colors. */
+ 
+-import { definition, DYED } from '../../../../buildings/resident/index';
++import { definition, DYED } from '../../../../objects/src/objects/resident/index';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { FINISH, type Finish } from '../../../../src/view/objects/model.ts';
+ import { RESIDENTS } from '../../../../src/view/objects/people.ts';
+diff --git a/tools/objects/thread/recipes/school.ts b/tools/objects/thread/recipes/school.ts
+index 0681f4d..0dc275f 100644
+--- a/tools/objects/thread/recipes/school.ts
++++ b/tools/objects/thread/recipes/school.ts
+@@ -1,11 +1,11 @@
+ /** The place that belongs to everybody. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
+-import { LAMPS } from '../../../../buildings/school/classroom';
+-import { DOOR, SHOW, SHOW_MIDDLE } from '../../../../buildings/school/form';
+-import { GLOBE } from '../../../../buildings/school/lantern';
+-import { EDGE_LAMP } from '../../../../buildings/school/show';
+-import { definition } from '../../../../buildings/school/index';
++import { LAMPS } from '../../../../objects/src/objects/school/classroom';
++import { DOOR, SHOW, SHOW_MIDDLE } from '../../../../objects/src/objects/school/form';
++import { GLOBE } from '../../../../objects/src/objects/school/lantern';
++import { EDGE_LAMP } from '../../../../objects/src/objects/school/show';
++import { definition } from '../../../../objects/src/objects/school/index';
+ import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+ /** Lamps outside the classroom are weaker, because part of their light counts in there as well. */
+diff --git a/tools/objects/thread/recipes/sitter.ts b/tools/objects/thread/recipes/sitter.ts
+index 34b02ac..57d60b1 100644
+--- a/tools/objects/thread/recipes/sitter.ts
++++ b/tools/objects/thread/recipes/sitter.ts
+@@ -1,7 +1,7 @@
+ /** People on the bench at the lookout. The last one is a child. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
+-import { definition } from '../../../../buildings/sitter/index';
++import { definition } from '../../../../objects/src/objects/sitter/index';
+ import { pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+ function describe({ lamps }: ColonyObject): Description {
+diff --git a/tools/objects/thread/recipes/solar-field.ts b/tools/objects/thread/recipes/solar-field.ts
+index 47d78b6..383e2a1 100644
+--- a/tools/objects/thread/recipes/solar-field.ts
++++ b/tools/objects/thread/recipes/solar-field.ts
+@@ -1,7 +1,7 @@
+ /** Rows of a field of solar sails. `src/view/settlement.ts` puts a dozen of them side by side. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
+-import { definition } from '../../../../buildings/solar-field/index';
++import { definition } from '../../../../objects/src/objects/solar-field/index';
+ import { pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+ function describe({ lamps }: ColonyObject): Description {
+diff --git a/tools/objects/thread/recipes/stores-rack.ts b/tools/objects/thread/recipes/stores-rack.ts
+index 61f600e..d55df8b 100644
+--- a/tools/objects/thread/recipes/stores-rack.ts
++++ b/tools/objects/thread/recipes/stores-rack.ts
+@@ -1,7 +1,7 @@
+ /** The open shelf for spare parts, from full to empty. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
+-import { CRATES, definition } from '../../../../buildings/stores-rack/index';
++import { CRATES, definition } from '../../../../objects/src/objects/stores-rack/index';
+ import { RACK_STEPS } from '../../../../src/view/objects/racks.ts';
+ import { pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+@@ -18,6 +18,6 @@ export const recipes: Recipe[] = Array.from({ length: RACK_STEPS + 1 }, (_, step
+   definition,
+   seed: 1,
+   values: { crates: (step / RACK_STEPS) * CRATES, wear: 0.4, dust: 0.3, lit: 1 },
+-  footing: 'deck',
++  footing: 'soil',
+   describe,
+ }));
+diff --git a/tools/objects/thread/recipes/wind-turbine.ts b/tools/objects/thread/recipes/wind-turbine.ts
+index f2a6dda..7d09f2b 100644
+--- a/tools/objects/thread/recipes/wind-turbine.ts
++++ b/tools/objects/thread/recipes/wind-turbine.ts
+@@ -1,7 +1,7 @@
+ /** The wind turbine. Its rotor turns while it works. */
+ 
+ import type { ColonyObject } from '../../../../objects/src/contract';
+-import { definition } from '../../../../buildings/wind-turbine/index';
++import { definition } from '../../../../objects/src/objects/wind-turbine/index';
+ import { pointOf, type Description, type Recipe } from '../recipe.ts';
+ 
+ function describe({ lamps }: ColonyObject): Description {
+diff --git a/tools/objects/thread/recipes/workshop.ts b/tools/objects/thread/recipes/workshop.ts
+index 691df02..8307211 100644
+--- a/tools/objects/thread/recipes/workshop.ts
++++ b/tools/objects/thread/recipes/workshop.ts
+@@ -1,8 +1,8 @@
+ /** The hall that stands open, with a rail out of its mouth. */
+ 
+-import { DOOR, MOUTH } from '../../../../buildings/workshop/form';
+-import { definition } from '../../../../buildings/workshop/index';
+-import { LAMPS } from '../../../../buildings/workshop/shop';
++import { DOOR, MOUTH } from '../../../../objects/src/objects/workshop/form';
++import { definition } from '../../../../objects/src/objects/workshop/index';
++import { LAMPS } from '../../../../objects/src/objects/workshop/shop';
+ import type { ColonyObject } from '../../../../objects/src/contract';
+ import { doorway, pointOf, type Description, type Recipe } from '../recipe.ts';
+ 

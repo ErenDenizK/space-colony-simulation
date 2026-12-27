@@ -1,0 +1,135 @@
+/* ---------------------------------------------------------------------------------------------- */
+/* Over the picture */
+
+.border {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 21px;
+  margin-left: -10.5px;
+  cursor: ew-resize;
+  touch-action: none;
+  /* It fades into the sky, and it ends over the tools. */
+  background: linear-gradient(transparent, rgb(255 255 255 / 0.6) 90px) center / 1px 100% no-repeat;
+}
+
+.border::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  width: 7px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+  transition:
+    scale 0.18s,
+    background-color 0.18s;
+}
+
+.border:hover::after {
+  scale: 1.15;
+}
+
+.border:active::after {
+  background: var(--lit);
+}
+
+/* One small piece of glass rides on the line, which splits it: a name on each side. */
+.border span {
+  position: absolute;
+  top: 51px;
+  right: 11px;
+  height: 26px;
+  padding: 0 11px 0 12px;
+  border-radius: 13px 0 0 13px;
+  background: var(--body);
+  -webkit-backdrop-filter: blur(var(--frost)) brightness(var(--through)) saturate(1.6);
+  backdrop-filter: blur(var(--frost)) brightness(var(--through)) saturate(1.6);
+  color: #fff;
+  line-height: 26px;
+  white-space: nowrap;
+  transition: opacity 0.18s;
+}
+
+/* In a narrow window, the news stands where they would be. */
+@media (width < 760px) {
+  .border span {
+    top: 116px;
+  }
+}
+
+.border span + span {
+  right: auto;
+  left: 11px;
+  padding: 0 12px 0 11px;
+  border-radius: 0 13px 13px 0;
+}
+
+.border.at-left span:first-child,
+.border.at-right span + span {
+  opacity: 0;
+}
+
+.far {
+  position: fixed;
+  inset: 0;
+  color: #fff;
+  pointer-events: none;
+}
+
+.far svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.orbit,
+.flown {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.22);
+}
+
+.flown {
+  stroke: rgb(255 255 255 / 0.7);
+}
+
+.far-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 22px;
+  color: var(--quiet);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.far-name.open {
+  opacity: 1;
+}
+
+.far-name.colony {
+  color: #fff;
+}
+
+.far-words {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+}
+
+.far-words > div {
+  width: 300px;
+}
+
+.far-words .fine {
+  color: rgb(255 255 255 / 0.55);
+}
+
+.far-words .gone {
+  display: none;
+}
