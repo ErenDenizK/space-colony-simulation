@@ -1,33 +1,52 @@
-{"name":"Orver","worldMs":2901,"runMs":226,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
-wind-home {"ms":95,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3763346,"calls":569,"textures":14}
-wind-low-sun {"ms":99,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":684609,"calls":126,"textures":14}
-wind-hill {"ms":100,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3167680,"calls":467,"textures":14}
-{"name":"TRAPPIST-1e","worldMs":3946,"runMs":182,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
-shore-bench {"ms":84,"eye":[12,12,226],"star":0.16,"error":0,"triangles":3014265,"calls":616,"textures":15}
-{"name":"TRAPPIST-1e","worldMs":3955,"runMs":129,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
-shore-walk {"ms":125,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":3602305,"calls":634,"textures":15}
-{"name":"Mars","worldMs":3138,"runMs":1315,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
-home-mars {"ms":196,"eye":[13751,25865,16750],"star":0.5,"error":0,"triangles":5858929,"calls":607,"textures":14}
-{"name":"TRAPPIST-1e","worldMs":4354,"runMs":235,"outcome":{"kind":"alive","day":29200,"event":1107},"structures":37}
-home-trappist-1e {"ms":82,"eye":[27753,33929,5006],"star":0.16,"error":0,"triangles":3022461,"calls":518,"textures":15}
-{"name":"Titan","worldMs":2789,"runMs":966,"outcome":{"kind":"alive","day":29200,"event":6355},"structures":342}
-home-titan {"ms":291,"eye":[-55464,9485,-34702],"star":0.31,"error":0,"triangles":5053386,"calls":529,"textures":14}
-{"name":"Maren","worldMs":4339,"runMs":295,"outcome":{"kind":"alive","day":29200,"event":1508},"structures":70}
-home-maren {"ms":99,"eye":[-84408,12220,1650],"star":0.5,"error":0,"triangles":3862896,"calls":563,"textures":15}
-{"name":"The starless planet","worldMs":4739,"runMs":452,"outcome":{"kind":"alive","day":29200,"event":3040},"structures":123}
-home-starless {"ms":164,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":4445497,"calls":613,"textures":15}
-night-round-window {"ms":82,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":4128736,"calls":546,"textures":15}
-{"name":"Venus, 54 km up","worldMs":1093,"runMs":92,"outcome":{"kind":"died-out","day":5150,"event":376},"structures":60}
-home-venus {"ms":20,"eye":[8121,33961,28095],"star":0.5,"error":0,"triangles":2561084,"calls":202,"textures":14}
-{"name":"Neral","worldMs":4515,"runMs":140,"outcome":{"kind":"alive","day":9130,"event":471},"structures":63}
-neral-window-night {"ms":98,"eye":[-15999,38753,27853],"star":-0.6,"error":0,"triangles":3816926,"calls":629,"textures":15}
-{"name":"TRAPPIST-1e","worldMs":3939,"runMs":126,"outcome":{"kind":"alive","day":9130,"event":436},"structures":60}
-trappist-1e-town-dusk {"ms":87,"eye":[27714,33928,5076],"star":0.16,"error":0,"triangles":3084370,"calls":519,"textures":15}
-{"name":"Maren","worldMs":4313,"runMs":383,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
-volcano-morning {"ms":92,"eye":[-225,7,-90],"star":0.12,"error":0,"triangles":3677951,"calls":645,"textures":15}
-volcano-noon {"ms":92,"eye":[-225,7,-90],"star":0.93,"error":0,"triangles":2871676,"calls":576,"textures":15}
-volcano-evening {"ms":99,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":3517167,"calls":649,"textures":15}
-volcano-night {"ms":44,"eye":[-225,7,-90],"star":-0.98,"error":0,"triangles":3333855,"calls":582,"textures":15}
-{"name":"Mars","worldMs":3114,"runMs":970,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
-mars-space {"ms":74,"eye":[5731,25595,20593],"star":0.1,"error":0,"triangles":4176925,"calls":579,"textures":12}
-mars-above {"ms":158,"eye":[1174,1845,2449],"star":0.1,"error":0,"triangles":1208171,"calls":198,"textures":12}
+
+ RUN  v5.1.2 .
+
+ ❯ test/view/unbroken.test.ts (4 tests | 4 failed) 21419ms
+   ❯ a life behind one window (1)
+     × passes without a break on mars 8451ms
+   ❯ a century as it is told (3)
+     × passes without a break on mars 8103ms
+     × passes without a break on trappist-1e 2951ms
+     × passes without a break on undine 1914ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/view/unbroken.test.ts > a life behind one window > passes without a break on mars
+TypeError: this.town.restate is not a function
+ ❯ ShownColony.restate src/view/shown.ts:1064:15
+    1062|       });
+    1063|     });
+    1064|     this.town.restate(rows);
+       |               ^
+    1065|   }
+    1066|
+ ❯ ShownColony.move src/view/shown.ts:1545:10
+ ❯ ShownColony.appear src/view/shown.ts:976:10
+ ❯ filmYears test/view/filmed.ts:366:12
+ ❯ test/view/unbroken.test.ts:40:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/view/unbroken.test.ts > a century as it is told > passes without a break on mars
+ FAIL  test/view/unbroken.test.ts > a century as it is told > passes without a break on trappist-1e
+ FAIL  test/view/unbroken.test.ts > a century as it is told > passes without a break on undine
+TypeError: this.town.restate is not a function
+ ❯ ShownColony.restate src/view/shown.ts:1064:15
+    1062|       });
+    1063|     });
+    1064|     this.town.restate(rows);
+       |               ^
+    1065|   }
+    1066|
+ ❯ ShownColony.move src/view/shown.ts:1545:10
+ ❯ ShownColony.appear src/view/shown.ts:976:10
+ ❯ filmYears test/view/filmed.ts:366:12
+ ❯ test/view/unbroken.test.ts:60:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  23:14:43
+   Duration  22.58s (tests 95%, transform 4%, import 1%)
