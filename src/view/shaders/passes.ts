@@ -36,6 +36,19 @@ float axisDistance(float depth) {
 }
 `;
 
+/**
+ * Where the image of the air lies in the picture. See `air-window.ts`. Needs `uDepth`. Bars do not ask
+ * for it: they are far too thin to be seen where that is not the whole picture.
+ */
+const AIR_PIXEL = /* glsl */ `
+uniform vec4 uAirWindow; // size and corner of that image in the picture
+/** Middle of the pixel of the scene that stands for a place in the image of the air. */
+vec2 pixelOfAir(vec2 uv) {
+  vec2 size = vec2(textureSize(uDepth, 0));
+  return (floor((uv * uAirWindow.xy + uAirWindow.zw) * size - 0.25) + 0.5) / size;
+}
+`;
+
 /** Lies behind everything, also behind the stars and the bodies between them. */
 export const GALAXY_VERTEX = /* glsl */ `
 precision highp float;
@@ -100,6 +113,7 @@ ${RAY}
 #define GLOWS 6
 uniform sampler2D uDepth;
 uniform vec3 uForward;
+${AIR_PIXEL}
 ${STAR_SHADOW}
 uniform vec4 uLow; // extinction at the ground, height, how far it scatters forward, extinction of spray
 uniform vec3 uLowColor;
@@ -992,8 +1006,11 @@ void lightFromBelow(inout Cloud cloud, vec3 below) {
 }
 
 void main() {
-  vec3 ray = rayAt(vUv);
-  float depth = texture(uDepth, vUv).r;
+  // A ray between four pixels would end at the ground of any one of them. Where a pixel is as wide as
+  // hills are high, that ground lies above the clouds here and below them there.
+  vec2 spot = pixelOfAir(vUv);
+  vec3 ray = rayAt(spot);
+  float depth = texture(uDepth, spot).r;
   bool open = depth >= 1.0;
   float skipped = airless(ray);
   airEye = uEye + ray * skipped;
@@ -1041,7 +1058,7 @@ void main() {
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
         if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
       }
-      if (uFar > 0.0 && !open) lightFromBelow(first, uFar * texture(uScene, vUv).rgb);
+      if (uFar > 0.0 && !open) lightFromBelow(first, uFar * texture(uScene, spot).rgb);
     }
     if (limb > 0.0) {
       Cloud band = cloudsAtLimb(from, ray, t1);
@@ -1082,7 +1099,7 @@ void main() {
   // ends in clouds or in space, the whole planet lies below it.
   float bright = 1.0;
   if (uFar > 0.0) {
-    float mark = open ? 0.0 : texture(uScene, vUv).a - 1.0;
+    float mark = open ? 0.0 : texture(uScene, spot).a - 1.0;
     float sea = mark > 0.004 ? 0.0 : clamp(mark / SEA_MARK, 0.0, 1.0);
     // A flat ray crosses the air above many kilometers of ground, and its end says little about them.
     float steep = open ? 0.0 : smoothstep(0.05, 0.45, abs(dot(ray, normalize(from + ray * reach))));
@@ -1275,6 +1292,7 @@ in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
 ${NEAR_AIR}
+${AIR_PIXEL}
 /** Where a place stands in the picture, and how far along the view axis. */
 vec3 seenAt(vec3 p) {
   vec4 clip = uToClip * vec4(p - uEye, 1.0);
@@ -1366,9 +1384,15 @@ void main() {
   // Four air samples lie around this pixel. Solid parts use those at a like distance, and
   // open sky uses those that saw the sky. At an outline, both are mixed by how much of the
   // pixel each one covers.
-  vec2 spot = vUv * uAirSize - 0.5;
+  vec2 spot = (vUv - uAirWindow.zw) / uAirWindow.xy * uAirSize - 0.5;
   vec2 base = floor(spot);
-  vec2 f = spot - base;
+  vec2 before = pixelOfAir((base + 0.5) / uAirSize);
+  vec2 after = pixelOfAir((base + 1.5) / uAirSize);
+  vec2 next = step(after, vUv);
+  base += next;
+  before = mix(before, after, next);
+  after = mix(after, pixelOfAir((base + 1.5) / uAirSize), next);
+  vec2 f = clamp((vUv - before) / (after - before), 0.0, 1.0);
   vec3 solidLight = vec3(0.0);
   vec4 skyLight = vec4(0.0);
   vec3 solidKept = vec3(0.0);
@@ -1408,6 +1432,8 @@ void main() {
   float solidSum = 0.0;
   for (int i = 0; i < 4; i++) {
     float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
+    // So far out, all ground is stored as equally far, and nearly as far as the sky.
+    if (goal >= 59000.0 && (goal > 62000.0) != (distances[i] > 62000.0)) like *= 0.001;
     float w = weights[i] * like;
     vec3 light = lights[i].rgb;
     vec3 kept = kepts[i];
@@ -1594,11 +1620,33 @@ uniform vec2 uTexel;
 uniform float uSmooth;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
+const float POINT_SOFT = 0.5; // how far a single point of light is spread, from 0 to 1
 float luma(vec2 at) { return texture(uImage, at).a; }
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
+}
+/**
+ * Whether the brightest thing next to this pixel is a point, such as a star or a far town, and no edge.
+ * Smoothed along an edge that is not there, it would lose its sides and keep its corners: a cross.
+ */
+bool besidePoint(float low) {
+  vec2 peak = vec2(0.0);
+  float most = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 to = vec2(i % 3, i / 3) - 1.0;
+    float here = luma(vUv + to * uTexel);
+    if (here > most) { most = here; peak = to; }
+  }
+  // A line or an edge goes on through the ring of 16 pixels around it. Each look takes two of them.
+  float ring = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 a = i == 0 ? vec2(-1.5, -2.0) : i == 1 ? vec2(2.0, -1.5) : i == 2 ? vec2(1.5, 2.0) : vec2(-2.0, 1.5);
+    vec2 b = i == 0 ? vec2(0.5, -2.0) : i == 1 ? vec2(2.0, 0.5) : i == 2 ? vec2(-0.5, 2.0) : vec2(-2.0, -0.5);
+    ring = max(ring, max(luma(vUv + (peak + a) * uTexel), luma(vUv + (peak + b) * uTexel)));
+  }
+  return ring < low + 0.2 * (most - low);
 }
 void main() {
   vec3 color = texture(uImage, vUv).rgb;
@@ -1609,7 +1657,13 @@ void main() {
   float se = luma(vUv + vec2(1.0, 1.0) * uTexel);
   float low = min(m, min(min(nw, ne), min(sw, se)));
   float high = max(m, max(max(nw, ne), max(sw, se)));
-  if (uSmooth > 0.5 && high - low > max(0.035, high * 0.11)) {
+  bool uneven = uSmooth > 0.5 && high - low > max(0.035, high * 0.11);
+  if (uneven && besidePoint(low)) {
+    // Spread evenly, a point is round wherever it lies between pixels.
+    vec3 soft = 0.25 * (texture(uImage, vUv + vec2(-0.5, -0.5) * uTexel).rgb + texture(uImage, vUv + vec2(0.5, -0.5) * uTexel).rgb
+      + texture(uImage, vUv + vec2(-0.5, 0.5) * uTexel).rgb + texture(uImage, vUv + vec2(0.5, 0.5) * uTexel).rgb);
+    color = mix(color, soft, POINT_SOFT);
+  } else if (uneven) {
     vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
     float reduce = max((nw + ne + sw + se) * 0.03125, 0.0078125);
     float shrink = 1.0 / (min(abs(dir.x), abs(dir.y)) + reduce);

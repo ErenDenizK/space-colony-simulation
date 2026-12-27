@@ -57,6 +57,7 @@ import {
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
+import { WHOLE_PICTURE, airWindow, type AirWindow } from './air-window.ts';
 import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
@@ -927,6 +928,7 @@ export class Stage {
       uAirLight: value<Texture | null>(null),
       uAirKept: value<Texture | null>(null),
       uAirSize: value(new Vector2()),
+      uAirWindow: value(new Vector4(1, 1, 0, 0)),
       uNearLoss: value(new Vector3()),
       uPixelsPerRadian: value(1000),
       uLens: value(new Vector3()),
@@ -2047,6 +2049,21 @@ export class Stage {
     this.makeRoom();
   }
 
+  /** Where the image of the air lies, for a planet that has its middle there. */
+  private airWindow(center: Vector3, perRadian: number): AirWindow {
+    const { camera, sceneTarget, airTarget } = this;
+    const { radius, airTop } = this.world!.look;
+    const share = (radius + airTop) / camera.position.distanceTo(center);
+    if (share >= 1) return WHOLE_PICTURE;
+    const middle = center.clone().project(camera);
+    return airWindow(
+      [middle.x * 0.5 + 0.5, middle.y * 0.5 + 0.5],
+      perRadian * Math.tan(Math.asin(share)),
+      sceneTarget!,
+      airTarget!,
+    );
+  }
+
   /** Says who walks outside, so that pictures that add up can follow them. */
   setPeople(people: readonly Passerby[]): void {
     this.gathering.people = people;
@@ -2767,7 +2784,10 @@ export class Stage {
     shared.uDepth!.value = this.sceneTarget.depthTexture;
     // Where the world is a point, its air is thinner than a pixel.
     const air = look.cloudWorld ? this.deckMaterial : this.airMaterial;
-    shared.uAirFoot!.value = 1 / (perRadian * this.quality.airScale);
+    const { scale, offset, finer } =
+      parts.length > 1 || this.eyes.isOpen ? WHOLE_PICTURE : this.airWindow(center, perRadian);
+    (shared.uAirWindow!.value as Vector4).set(...scale, ...offset);
+    shared.uAirFoot!.value = lerp(1 / this.quality.airScale, 1, finer) / perRadian;
     air.uniforms.uScene!.value = this.sceneTarget.texture;
     // The haze of this day, which a storm may have made thicker.
     const { gas } = look;
