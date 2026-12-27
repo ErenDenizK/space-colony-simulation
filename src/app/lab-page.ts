@@ -159,6 +159,7 @@ export class FilmedPage {
       rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       programs: view.stage.renderer.info.programs?.length ?? 0,
       unforeseen: view.stage.programs.unforeseen,
+      exposure: (view.stage as never as { exposureNow: number }).exposureNow,
       // Each of them is a second look at the town from above.
       maps: (view.stage as never as { rainfall: { mapsDrawn: number } }).rainfall.mapsDrawn,
     };

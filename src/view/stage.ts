@@ -323,6 +323,14 @@ const RAIN_SHADES = 0.225;
 const CLOSED_WHITE = 0.8;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
+/**
+ * Cover of a sky that has closed so far. The last gaps go between 0.98 and 1, see `cloudBorder`, so half
+ * of the time belongs to them. Otherwise the sky would shut within a second.
+ */
+const closingCover = (open: number, closes: number): number =>
+  closes < 0.5
+    ? lerp(open, Math.max(open, 0.98), 2 * closes)
+    : lerp(Math.max(open, 0.98), 1, 2 * closes - 1);
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
@@ -2086,7 +2094,7 @@ export class Stage {
       closes > 0
         ? {
             fair: lerp(storm.fair, 0, closes),
-            coverage: lerp(storm.coverage, 1, closes),
+            coverage: closingCover(storm.coverage, closes),
             opticalDepth: lerp(storm.opticalDepth, shower!.cloudDepth, closes * closes),
           }
         : storm;
