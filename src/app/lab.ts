@@ -18,6 +18,7 @@ import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
+import type { RainMoment } from '../view/rain.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
@@ -42,6 +43,8 @@ interface LabRequest {
   seed?: number;
   years?: number;
   crew?: number;
+  /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
+  fallen?: number;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
   land?: 'pages' | 'pixels';
@@ -58,6 +61,8 @@ interface LabRequest {
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
   height: number;
+  /** Tells where buildings stand, for a script that looks for a place. */
+  tells?: boolean;
 }
 
 export interface LabShot {
@@ -71,8 +76,14 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** Rain that falls, or that has fallen. A trial. */
+  rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
+  /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
+  blown?: number;
+  /** The dial of the photographer: how many times the light is doubled, or halved below zero. */
+  stops?: number;
   /** Seconds that people walk on before the picture, from where the day has put them. */
   wait?: number;
   /** A free eye: position and target in meters around the settlement. */
@@ -85,6 +96,8 @@ export interface LabShot {
     afloat?: boolean;
     /** Distance to the nearest thing that must stay visible, in meters. */
     clearance?: number;
+    /** What the lens is focused on, in meters. Left out, it is the middle of the town. */
+    focus?: number;
   };
   /**
    * Things to look at that the town does not have there: x and z in meters, or beside what `near`
@@ -159,6 +172,7 @@ let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
 let moment = { day: 0, clock: 0 };
+let wind = { wind: 0, windMetersPerSecond: 0 };
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
@@ -224,7 +238,11 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(planet, quality.terrainSegments);
+    const world = buildWorld(
+      planet,
+      quality.terrainSegments,
+      request.fallen === undefined ? undefined : { fallen: request.fallen },
+    );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -242,6 +260,7 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land === 'pages', true);
     if (request.foresees) view.stage.foresee();
+    wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
     if (life) view.grow(state);
@@ -249,10 +268,14 @@ export const lab = {
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
+      ...(world.bed && { tide: world.bed.tide, ebb: world.bed.ebb }),
       worldMs: Math.round(t1 - t0),
       runMs: Math.round(t2 - t1),
       outcome: state.outcome,
       structures: state.structures.length,
+      ...(request.tells && {
+        stands: view.site?.standing.map((one) => JSON.stringify(one).slice(0, 220)),
+      }),
     };
   },
   /**
@@ -353,7 +376,18 @@ export const lab = {
     view.setEye(shot.sight ?? null, shot.opened === undefined);
     view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
+    view.stage.stops = shot.stops ?? 0;
+    // Clouds are read this far upwind of where they are drawn.
+    const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
+    const hand_ = view as unknown as { drift: Vector3 };
+    hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    view.stage.setRain(shot.rain ?? null, {
+      gravity: facts.gravity,
+      airDensity: facts.site.airDensity,
+      windMetersPerSecond: facts.site.windMetersPerSecond,
+      light: facts.site.panelLight,
+    });
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -373,7 +407,7 @@ export const lab = {
         shift: [0, 0],
         clearance:
           shot.eye.clearance ?? (shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2)),
-        focus: position.length(),
+        focus: shot.eye.focus ?? position.length(),
         height: shot.eye.height ?? 0,
       };
     }
