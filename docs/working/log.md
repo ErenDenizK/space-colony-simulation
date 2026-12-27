@@ -6,8 +6,6 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-27: Looking back at the way of working
 
-- **A fast road is worth nothing while a slow one lies beside it.** The workshop on the Mac drew six pictures in half a minute, and still helpers spent 82% of the next hour and a half in calls of more than 20 seconds, more than in the two days before it opened (61%). Three causes, each a line of ours: a closed workshop sent everybody to this machine at once, one missing answer kept them here for twenty minutes, and `tools/turns.ts`, which our own briefs told them to use, drew here in any case. Now jobs wait in line while the Mac measures, and `turns.ts` lets tools ask the workshop first. Measure after each repair whether the thing itself got better, not whether the tool works. An hour later it had not: over 80% still. The larger cause was that the Mac closed its workshop six times in that hour to measure frame times, for more than half of it. The next one is ours: each helper ran the whole suite several times.
-- **Whirls that only turn on become watch springs.** A design for moving clouds looked complete until somebody drew it for days 0 to 8 as gray maps. That took seven minutes and turned the design around.
 - **The lead named a suspect, and it was another one.** The order said that the shadows of the night make the window slow. The Mac measured them first and found 5 ms, and then asked what else is dear: the ground was drawn first, below every house. One number that says when something is drawn halved the time of the window. Ask for the cause and not for the repair of a suspect.
 - **The pictures of the founding told the end of the story.** Nine pictures of the trial, and most tests of its town, had lived the very colony that everybody will watch, up to day 1,500. The core had a rule against that since the morning, and the picture had been built beside it. The luck of the trial is now its date, and whatever looks ahead takes a rehearsal. When two pieces come together, ask which promise of the one the other does not know.
 - **The same frames twice, before and after a merge, on one machine, say what the merge did.** Against the kept frames, all twenty had moved, because rules 20 let towns grow differently. Against the state one commit before, eighteen were the same but for the grain of the JPG, and the two from orbit had changed as they should. With the workshop that costs three minutes.
@@ -437,13 +435,3 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Browsers disagree on basic math.** Chrome's and Safari's engines returned slightly different values for sine, exponential, and logarithm. In a toy colony, stocks differed in 94 of 100 seeds after 100 colony years. Found by measuring, before any core existed.
 - **Style sketches were stopped halfway and still settled the direction.** Three of five planned styles were enough to choose from (Opus 5.6).
 - **A long planning phase left few results that run.** The throwaway simulation test ended without an answer. The next batch therefore builds, and keeps its plan to one page.
-
-## 2026-12-27: The view of Mars, second round
-
-- **One circle around each stretch of a way swept away the stones beside it.** Adding more stones changed nothing in the picture until a count of what `avoid` had removed showed why. Count what is left before adding more.
-- **A person appears outside at once in the told century of TRAPPIST-1e, depending on the ground.** With walls 0.42 of their height wide, `unbroken.test.ts` found somebody who comes at 27 pixels, and with 0.34 or 0.48 nobody. The width stayed at 0.34. The cause is not in the walls, and nobody has looked for it yet.
-
-## 2026-12-27: The view of Mars, third round
-
-- **A picture with one thing switched off found causes that ten pictures of tuning had not.** Without skylight, the missing shadows were there. With the ways painted red, they ran past every door in the frame, in the same color as the ground.
-- **A shader that does not compile still gives a picture.** All homes were gone from it, and the tool ended with 1. Read the end of the log before looking at the picture.
