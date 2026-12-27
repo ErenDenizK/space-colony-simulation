@@ -1,0 +1,30 @@
+{"name":"TRAPPIST-1e","worldMs":3968,"runMs":129,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
+street-dry-0 {"ms":88,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204534,"calls":407,"textures":15}
+street-dry-1 {"ms":36,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734651,"calls":185,"textures":15}
+street-dry-2 {"ms":37,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734651,"calls":185,"textures":15}
+street-dry-3 {"ms":86,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204550,"calls":411,"textures":15}
+street-dry-4 {"ms":34,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":15}
+street-dry-5 {"ms":34,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":15}
+street-dry-6 {"ms":35,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":15}
+street-dry-7 {"ms":33,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":15}
+street-dry-8 {"ms":33,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":15}
+{"name":"Mars","worldMs":3115,"runMs":35,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-dry-0 {"ms":107,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":3310234,"calls":471,"textures":14}
+mars-dry-1 {"ms":37,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-2 {"ms":36,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-3 {"ms":51,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-4 {"ms":36,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-5 {"ms":35,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-6 {"ms":35,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-7 {"ms":36,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-8 {"ms":34,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+{"name":"Maren","worldMs":4312,"runMs":162,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+maren-dry-0 {"ms":102,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":3873297,"calls":529,"textures":15}
+maren-dry-1 {"ms":50,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":1495510,"calls":268,"textures":15}
+maren-dry-2 {"ms":49,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
+maren-dry-3 {"ms":70,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
+maren-dry-4 {"ms":49,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
+maren-dry-5 {"ms":63,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
+maren-dry-6 {"ms":77,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
+maren-dry-7 {"ms":77,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
+maren-dry-8 {"ms":51,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":15}
