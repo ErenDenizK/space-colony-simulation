@@ -802,8 +802,9 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
       if (uFree.w <= 0.0 && ray.y > 0.7) break;
       continue;
     }
-    // It drifts in sheets that the wind draws out.
-    float sheet = texture(uNoise, vec3(dot(p.xz, uWind) + uDrift.x * 2.0, (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
+    // It drifts in sheets that the wind draws out, at the pace of the wind. So near to the eye, the haste
+    // of the clouds would make the whole street flicker.
+    float sheet = texture(uNoise, vec3(dot(p.xz + uDrift.xz / 9.0, uWind), (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
     float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * share * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);

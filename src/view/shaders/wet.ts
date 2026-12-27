@@ -166,7 +166,10 @@ vec3 wetSheen(float moist, float gloss, vec3 n, vec3 up, vec3 eye, vec3 sky, vec
 /** Image of the star, or of the lamp of the night, in still water. */
 vec3 keyOnWater(vec3 n, vec3 up, vec3 eye, float variance, float ahead, Light level) {
   if (dot(up, key.to) <= 0.002) return vec3(0.0);
-  return level.beam * nightSharp() * glintOf(WATER_LEAST, n, eye, key.to, variance + 0.25 * key.wide * key.wide, ahead);
+  // A giant is no point, and the picture holds it as bright as clouds and mist let it be. Low over the
+  // horizon it is mirrored out of there, see \`waterMirror\`, and a second image would shine through them.
+  float pictured = key.night * smoothstep(0.01, 0.03, key.wide) * (1.0 - smoothstep(0.25, 0.5, ahead));
+  return (1.0 - pictured) * level.beam * nightSharp() * glintOf(WATER_LEAST, n, eye, key.to, variance + 0.25 * key.wide * key.wide, ahead);
 }
 
 /**

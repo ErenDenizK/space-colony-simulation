@@ -124,11 +124,14 @@ export function variantsOf(source: string): Defines[] {
         ]),
     );
   const hosts = asks('HOSTED') ? [{}, { HOSTED: '1' }] : [{}];
-  return shapes.flatMap((shape) =>
+  const all: Defines[] = shapes.flatMap((shape) =>
     planets
       .filter((planet) => !('PAGE' in shape && 'WETTED' in planet))
       .flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
   );
+  // Methane only changes two numbers of the water, so one program for it is enough.
+  if (asks('METHANE')) all.push({ ...planets.at(-1), METHANE: '1' });
+  return all;
 }
 
 /**
