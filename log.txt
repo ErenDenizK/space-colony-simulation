@@ -1,6 +1,0 @@
-{"name":"Orver","worldMs":2871,"runMs":224,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
-wind-home {"ms":110,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":4167814,"calls":590,"textures":15}
-wind-low-sun {"ms":133,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":879225,"calls":143,"textures":15}
-wind-hill {"ms":110,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3238822,"calls":480,"textures":15}
-{"name":"Mars","worldMs":3250,"runMs":1283,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
-home-mars {"ms":213,"eye":[13751,25865,16750],"star":0.5,"error":0,"triangles":6036535,"calls":649,"textures":15}
