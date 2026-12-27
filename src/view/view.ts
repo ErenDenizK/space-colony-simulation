@@ -752,6 +752,7 @@ export class ColonyView {
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
   private letRain(seconds: number): boolean {
+    this.rains.isMoving = false;
     if (!this.place || !this.stage.mayRain) return false;
     let changed = false;
     this.colonies.forEach((colony, i) => {
@@ -767,7 +768,8 @@ export class ColonyView {
       this.stage.setRain(colony.town, shower);
       changed = true;
     });
-    return changed;
+    // From far above, nobody sees it fall, and the next moment of the page is soon enough.
+    return changed && this.position > SEA_MOVES_FROM;
   }
 
   /** Proportions of the part of the canvas that nothing covers. */

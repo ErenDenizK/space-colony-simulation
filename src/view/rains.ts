@@ -56,7 +56,10 @@ export const rainFactsOf = ({ facts }: Pick<Place, 'facts'>): RainFacts => ({
 
 export class Rains {
   private followed = new WeakMap<ShownColony, Followed>();
-  /** Whether anything falls or runs that has to move from picture to picture. */
+  /**
+   * Whether anything falls or runs that has to move from picture to picture, in any of the towns.
+   * Whoever begins a new picture sets it back.
+   */
   isMoving = false;
 
   /**
@@ -83,9 +86,10 @@ export class Rains {
     const last = one.shown;
     one.shown = one.turned < 1 ? between(one.before, wanted, smoothstep(0, 1, one.turned)) : wanted;
     const { rate, water, eaves, closes } = one.shown;
-    this.isMoving = rate > 0 || eaves > 0.05;
+    const isMoving = rate > 0 || eaves > 0.05;
+    this.isMoving ||= isMoving;
     const isSame =
-      !this.isMoving && Math.abs(water - last.water) < LEAST_WATER && closes === last.closes;
+      !isMoving && Math.abs(water - last.water) < LEAST_WATER && closes === last.closes;
     if (isSame) {
       // Many small steps are a large one, so the next picture is compared with what was drawn.
       one.shown = last;
