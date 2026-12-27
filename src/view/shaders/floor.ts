@@ -445,6 +445,7 @@ out vec2 vOn;
 flat out vec4 vPress;
 flat out float vHalf;
 flat out vec2 vFrom; // where the wind comes from, in the space of the print
+out vec2 vAt; // the place on the ground, in meters
 void main() {
   float reach = press.x == 0.0 ? 1.3 : 1.8;
   vec2 p = corner * spot.w * reach;
@@ -454,8 +455,8 @@ void main() {
   vPress = press;
   vHalf = spot.w;
   vFrom = -vec2(c * uWind.x - s * uWind.y, s * uWind.x + c * uWind.y);
-  vec2 world = spot.xy + vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
-  gl_Position = vec4((world - uTile.xy) / uTile.z, 0.0, 1.0);
+  vAt = spot.xy + vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
+  gl_Position = vec4((vAt - uTile.xy) / uTile.z, 0.0, 1.0);
 }
 `;
 export const PRINT_FRAGMENT = /* glsl */ `
@@ -467,6 +468,7 @@ in vec2 vOn;
 flat in vec4 vPress;
 flat in float vHalf;
 flat in vec2 vFrom;
+in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
 ${SOLE}
@@ -525,8 +527,10 @@ void main() {
   rim *= wheel ? 1.0 : 1.0 + 1.1 * dot(normalize(vOn + 1e-4), vec2(cos(seed * 40.0), sin(seed * 40.0)));
   float share = inside * fades * smoothstep(0.0, 0.3, stay);
   float floor_ = -depth * stay * max(1.0 + lean, 0.15) * (1.0 - 0.22 * tread * hold) * (1.0 - 0.75 * filled);
-  // Where it is wet, water seeps into the deepest prints.
-  float seep = uFeel.z * smoothstep(0.35, 0.75, uFeel.z + (seed - 0.5) * 0.5) * 0.9;
+  // Where it is wet, water seeps into the deepest prints. A track is many short pieces, so how wet
+  // it is follows from the ground: a number for each piece would show where one ends.
+  float wetter = wheel ? 0.8 * (textureLod(uNoise, vec3(vAt / 19.0, 0.3), 1.0).g - 0.5) : seed - 0.5;
+  float seep = uFeel.z * smoothstep(0.35, 0.75, uFeel.z + wetter * 0.5) * 0.9;
   outColor = vec4(floor_ * share + rim * depth * 0.42 * stay * fades * (0.7 + rag.x), (0.3 + 0.6 * stay) * (1.0 - 0.6 * filled) * share, seep * share, share);
 }
 `;
