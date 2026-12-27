@@ -1,0 +1,8 @@
+{"name":"TRAPPIST-1e","worldMs":3811,"runMs":125,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
+02-t1e-shower {"ms":102,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":3371979,"calls":437,"textures":15}
+03-t1e-after {"ms":51,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2403450,"calls":403,"textures":15}
+{"name":"Maren","worldMs":4251,"runMs":159,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+04-maren-shower {"ms":125,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3760636,"calls":420,"textures":15}
+05-maren-after {"ms":62,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3060103,"calls":384,"textures":15}
+{"name":"Titan","worldMs":2392,"runMs":282,"outcome":{"kind":"alive","day":14970,"event":1581},"structures":156}
+06-titan-shower {"ms":150,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":5093223,"calls":622,"textures":14}
