@@ -1,0 +1,41 @@
+{
+  "dry": {
+    "ms": 77,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 2172275,
+    "calls": 407,
+    "textures": 14
+  },
+  "trace": {
+    "ms": 237,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 2414464,
+    "calls": 438,
+    "textures": 15
+  },
+  "dry2": {
+    "ms": 29,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 2025750,
+    "calls": 351,
+    "textures": 15
+  }
+}
