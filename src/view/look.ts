@@ -34,6 +34,13 @@ export interface Medium {
   forward: Rgb;
 }
 
+/** The same amount of a medium in a layer of another height. */
+export const pressed = (medium: Medium, share: number): Medium => ({
+  ...medium,
+  scaleHeight: medium.scaleHeight * share,
+  extinction: scale(medium.extinction, 1 / share),
+});
+
 /**
  * What hangs right over the ground, no higher than a house: sand or snow in the wind, fog over
  * wet soil, crystals of ice in cold air. Low light shines through it from far away.
@@ -185,6 +192,8 @@ export interface Look {
   belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
+  /** Height of the same haze for an eye in space, as a share of its height near the ground. */
+  hazeInSpace: number;
   low: LowHaze;
   shells: readonly HazeShell[];
   /** Share of the sky under thin ice clouds, far above the others. */
@@ -371,8 +380,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   ]);
   // Dust is mixed through all of the air, whose real height hardly depends on its pressure. Only the rim
   // that one sees from space was made thinner above. Dust that followed it down would lie so shallow
-  // that a level look crosses nothing else, and a wall of rock 2.5 km away would drown in it. Where
-  // there is nearly no air, nothing hangs in it.
+  // that a level look crosses nothing else, and a wall of rock 2.5 km away would drown in it. From
+  // space it still does, see `hazeInSpace`. Where there is nearly no air, nothing hangs in it.
   const mixed = lerp(1, 1 / dense, smoothstep(0.0005, 0.004, facts.site.pressureBar));
   const hazeHeight =
     gasHeight *
@@ -449,6 +458,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
+    hazeInSpace: lerp(1, 1 / mixed, dust / Math.max(dust + mist + acid + rime, 1e-3)),
     low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
     shells:

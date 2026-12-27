@@ -76,7 +76,7 @@ import { lotsOf } from './shaders/cut.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
-import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
+import { climateAt, pressed, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { wallsAround } from './objects/frame.ts';
 import { onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
@@ -2363,8 +2363,11 @@ export class Stage {
     // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
     else this.shared.uSpray!.value = NO_SEA;
     this.shared.uAirTables!.value = texture;
-    this.shared.uHazeHeight!.value = haze.scaleHeight;
-    (this.shared.uHaze!.value as Vector3).copy(vector(haze.extinction));
+    // The rim that one sees from space is thin, so dust comes down with it on the way out.
+    const { hazeInSpace } = this.world!.look;
+    const seen = pressed(haze, lerp(1, hazeInSpace, this.shared.uFar!.value as number));
+    this.shared.uHazeHeight!.value = seen.scaleHeight;
+    (this.shared.uHaze!.value as Vector3).copy(vector(seen.extinction));
     const calm = this.world!.look.haze.extinction[1];
     this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
