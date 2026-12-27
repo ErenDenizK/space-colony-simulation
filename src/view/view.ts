@@ -576,6 +576,7 @@ export class ColonyView {
           p.kind === 'boulder' ||
           // It belongs to its house, which stands in the way already unless the eye goes there.
           p.kind === 'grown' ||
+          p.kind === 'beside' ||
           p.kind === 'stone' ||
           p.kind === 'spoil-heap' ||
           p.kind === 'mast' ||
