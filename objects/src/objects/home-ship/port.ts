@@ -59,8 +59,8 @@ const PLATE = { cabin: 0.32, common: 0.52 } as const;
 export const cornerOf = (width: number, height: number): number => Math.min(width, height) * 0.32;
 
 /** Dark green like the crates. Hands and grit have rubbed its outer edge thin. */
-const SLEEVE = blend(PALETTE.shellDark, PALETTE.shell, 0.5);
-const EDGE = blend(PALETTE.shell, PALETTE.shellInside, 0.55);
+const SLEEVE = blend(PALETTE.shellDark, PALETTE.shell, 0.9);
+const EDGE = blend(PALETTE.shell, PALETTE.shellInside, 0.7);
 
 /** Lids hang in the light of the room, but only near the eye: from afar they would float as dashes. */
 export const browOf = (room: string): string => `${room}-brow`;
