@@ -373,7 +373,10 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
   float facing = 0.0;
   float high = highAbove();
   float over = smoothstep(0.35, 0.7, uCloud.x);
-  if (length(airEye - uCenter) - uRadius > uCloud.w) {
+  // Among the clouds, nobody sees a deck. Its slopes fade before the eye gets there, or all clouds
+  // would turn from gray to white at once.
+  float seen = smoothstep(0.0, 0.8 * (uCloud.w - uCloud.z), length(airEye - uCenter) - uRadius - uCloud.w);
+  if (seen > 0.0) {
     vec3 q = from + ray * mix(t0, t1, 0.25);
     vec3 up = normalize(q);
     float sine = dot(up, uStarDirection);
@@ -402,6 +405,7 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
     // The low parts of a deck lie deeper in the air and in the shade of the rest.
     slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high, 0.0)), over);
     slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 1.9, -0.45, 0.3);
+    slopes = mix(1.0, slopes, seen);
   }
   // The sheet of ice above throws its own soft shade on the deck.
   vec3 middle = from + ray * mix(t0, t1, 0.3);
