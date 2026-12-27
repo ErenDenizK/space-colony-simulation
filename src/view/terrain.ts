@@ -392,6 +392,8 @@ export class Terrain {
     v += base * 0.22;
     const slope = Math.max(Math.sqrt(gx * gx + gy * gy + gz * gz), 0.00006);
 
+    // While a place for the town is looked for, walls have the form near a town everywhere. Otherwise
+    // deeper gullies would move whole towns.
     const { frame } = this;
     this.apart = frame
       ? smoothstep(
@@ -399,7 +401,7 @@ export class Terrain {
           2 * SPARED,
           Math.hypot(d[0] - frame.up[0], d[1] - frame.up[1], d[2] - frame.up[2]) * look.radius,
         )
-      : 1;
+      : 0;
     this.rock = 0;
     this.raised = 0;
     this.seam = 0;
@@ -917,6 +919,8 @@ export class Terrain {
     const [x, z] = [dot(frame.east), dot(frame.south)];
     // On the high ground and in its walls, they would only be lumps.
     const open = smoothstep(0, -120, this.outside) * smoothstep(2, 30, ground - this.seaLevel);
+    if (open === 0) return 0;
+    const { rock, deep, coarse } = this;
     let height = 0;
     for (const { x: atX, z: atZ, radius, long, along, rise } of this.buttes) {
       const [dx, dz] = [x - atX, z - atZ];
@@ -944,6 +948,10 @@ export class Terrain {
         rise * (this.wall(distance, rise, spacing, 0, piled) + 0.1 * Math.min(1, skirt * skirt));
       height = Math.max(height, own);
     }
+    // Where only a part of the butte stands, the ground is only so far what a butte is made of.
+    this.rock = lerp(rock, this.rock, open);
+    this.deep = lerp(deep, this.deep, open);
+    this.coarse = lerp(coarse, this.coarse, open);
     return height * open;
   }
 
