@@ -6,8 +6,9 @@
  *
  * All sheets have the same ship, square, and streets, which people chose. Luck only moves buildings
  * by a few meters, and it decides what fits into which gap. A sheet counts by what can be named:
- * whether anything lacks a lot, how far the first 37 houses are from the square, whether the quiet
- * window sees the first twelve, and how long the ways are. 37 is what the trial builds in 40 years.
+ * whether anything lacks a lot, how far the first 37 houses are from the square, how much of the
+ * first fourteen the quiet window shows, and how long the ways are. 37 is what the trial builds in 40
+ * years.
  *
  * Run it again when an object grows or the land changes, but only until the trial has landed. After
  * that, the file is what people have built on.
@@ -17,8 +18,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { FOUNDING_TRIAL, sharedExperiment } from '../src/core/shared.ts';
 import { probeOf } from '../src/view/ground-probe.ts';
 import { shipFor } from '../src/view/objects/home-ship.ts';
-import { laySurvey, seenByEye, type Site } from '../src/view/survey/lay.ts';
-import { cornersOf, lengthOf, spotsIn } from '../src/view/survey/plane.ts';
+import { laySurvey, shownOf, type Site } from '../src/view/survey/lay.ts';
+import { lengthOf, spotsIn } from '../src/view/survey/plane.ts';
 import { ROOM } from '../src/view/survey/sizes.ts';
 import { lotsOf, type Survey } from '../src/view/survey/survey.ts';
 import { buildWorld, terrainOf } from '../src/view/world.ts';
@@ -26,7 +27,7 @@ import { planOf } from './survey/plan.ts';
 
 const FILE = new URL('../shared/founding-trial.json', import.meta.url);
 const HOUSES = 37;
-const FIRST = 12;
+const FIRST = 14;
 
 const [first = '', folder] = process.argv.slice(2);
 const experiment = sharedExperiment(FOUNDING_TRIAL);
@@ -45,10 +46,11 @@ if (first === 'plan') {
     const key = `${experiment.planet.id} ${luck}`;
     const survey = laySurvey(site, { key, crew, ship: shipFor(crew) });
     const found = measured(survey);
-    const { lacking, meters, seen, detour } = found;
+    const { lacking, meters, seen, least, detour } = found;
     console.log(
       `${key}: ${lacking} without a lot, houses ${meters.toFixed(0)} m from the square, ` +
-        `${seen} of ${FIRST} seen, ways ${detour.toFixed(3)} times as long as a straight line`,
+        `${(100 * seen).toFixed(0)}% of ${FIRST} houses seen and ${(100 * least).toFixed(0)}% of ` +
+        `the least, ways ${detour.toFixed(3)} times as long as a straight line`,
     );
     return { survey, cost: costOf(found) };
   });
@@ -62,8 +64,9 @@ interface Measured {
   lacking: number;
   /** How far the houses of 40 years are from the square on average. */
   meters: number;
-  /** How many of the first houses the quiet window shows from one end to the other. */
+  /** Which share of the first houses the quiet window shows on average, and of the one it hides most. */
   seen: number;
+  least: number;
   /** Length of the ways to the square against a straight line. */
   detour: number;
 }
@@ -73,13 +76,12 @@ function measured(survey: Survey): Measured {
   const houses = lots.filter(({ kind }) => kind === 'house');
   const mean = (values: readonly number[]): number =>
     values.reduce((sum, value) => sum + value, 0) / values.length;
+  const shown = shownOf(survey, site, FIRST);
   return {
     lacking: Object.values(ROOM).reduce((sum, room) => sum + room, 0) - lots.length,
     meters: mean(houses.slice(0, HOUSES).map(({ x, z }) => Math.hypot(x, z))),
-    seen: houses
-      .slice(0, FIRST)
-      .filter((lot) => cornersOf(lot).every((corner) => seenByEye(survey, corner).isInPicture))
-      .length,
+    seen: mean(shown),
+    least: Math.min(...shown),
     detour: mean(
       lots.map(({ way }) => {
         const line = spotsIn(way);
@@ -89,9 +91,9 @@ function measured(survey: Survey): Measured {
   };
 }
 
-/** In meters: a house that the picture cuts or lacks is as bad as if all houses stood 4 m farther out. */
-function costOf({ lacking, meters, seen, detour }: Measured): number {
-  return 1000 * lacking + meters + 4 * (FIRST - seen) + 100 * detour;
+/** In meters: hiding all of the first houses is as bad as if all houses stood 60 m farther out. */
+function costOf({ lacking, meters, seen, least, detour }: Measured): number {
+  return 1000 * lacking + meters + 60 * (1 - seen) + 20 * (1 - least) + 100 * detour;
 }
 
 /** One line for each thing that somebody may want to find or compare. */

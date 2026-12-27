@@ -6,16 +6,32 @@ import { findPreset } from '../../src/core/planet/presets.ts';
 import { FOUNDING_TRIAL, sharedExperiment } from '../../src/core/shared.ts';
 import { probeOf } from '../../src/view/ground-probe.ts';
 import { CATALOG, type ObjectKind } from '../../src/view/objects/catalog.ts';
-import { shipFor } from '../../src/view/objects/home-ship.ts';
-import { footprint } from '../../src/view/settlement.ts';
+import { objectModel } from '../../src/view/objects/catalog.ts';
+import {
+  loadingOf,
+  shipFor,
+  shipPieces,
+  SHIP_SIZES,
+  type ShipSize,
+} from '../../src/view/objects/home-ship.ts';
+import { footprint, unitsOf } from '../../src/view/settlement.ts';
+import { doorOf } from '../../src/view/settling.ts';
+import {
+  frontOf,
+  pileOf,
+  pilesOf,
+  SCAFFOLD_METERS,
+  WAY_FROM_WALLS,
+  wayFrom,
+} from '../../src/view/survey/approach.ts';
+import { fromCompass } from '../../src/view/survey/land.ts';
 import {
   addLots,
   heapBox,
   isBeforeEye,
   laySurvey,
-  SCAFFOLD_METERS,
+  shownOf,
   soilAt,
-  WAY_FROM_WALLS,
   type Site,
 } from '../../src/view/survey/lay.ts';
 import {
@@ -28,7 +44,8 @@ import {
   type Box,
   type Spot,
 } from '../../src/view/survey/plane.ts';
-import { reliefFor, ROOM, SIZES, type Sized } from '../../src/view/survey/sizes.ts';
+import { quietFor, reliefFor, ROOM, SIZES, type Sized } from '../../src/view/survey/sizes.ts';
+import { SHIP_GROUND, type SurveyedShip } from '../../src/view/survey/outline.ts';
 import { lotsOf, stonesOf, type Lot, type Survey } from '../../src/view/survey/survey.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 
@@ -44,7 +61,7 @@ function siteOn(planet: Planet): Site {
 let site: Site;
 beforeAll(() => {
   site = siteOn(experiment.planet);
-});
+}, 60_000);
 
 const nameOf = ({ kind, number }: Lot): string => `${kind} ${number}`;
 /** Places all over a box, no more than two meters from each other. */
@@ -86,7 +103,7 @@ function faultsOf(drawn: Survey, { probe }: Site = site): string[] {
     for (const [round, { x, z, radius }] of Object.entries({ ship, square, pad }))
       if (awayFromBox(box, [x, z]) < radius) faults.push(`${name} stands in the ${round}`);
     if (gapBetween(box, heapBox(drawn)) < 0) faults.push(`the heap will bury ${name}`);
-    if (field.some((stone) => awayFromBox(box, stone) < 10))
+    if (field.some((stone) => awayFromBox(box, stone) < 7))
       faults.push(`${name} is among the dead`);
     if (overBox(box, 0).some((spot) => isBeforeEye(drawn, spot)))
       faults.push(`${name} stands before the eye`);
@@ -102,15 +119,22 @@ function faultsOf(drawn: Survey, { probe }: Site = site): string[] {
     const own = lines.find(({ name }) => name === `the way to ${nameOf(lot)}`)!;
     if (apart(own.line.at(-1)!, [square.x, square.z]) > 0.1)
       faults.push(`${nameOf(lot)} has no way to the square`);
-    for (const one of lines)
-      if (lineFromBox(one.line, lot.pile) < 0.3)
-        faults.push(`${one.name} leads over the pile of ${nameOf(lot)}`);
-    for (const { name, box } of solid)
-      if (gapBetween(lot.pile, box) < SCAFFOLD_METERS)
-        faults.push(`the pile of ${nameOf(lot)} lies in the scaffold of ${name}`);
-    for (const other of all)
-      if (other !== lot && gapBetween(lot.pile, other.pile) < 0.3)
-        faults.push(`the piles of ${nameOf(lot)} and ${nameOf(other)} are one`);
+    if (field.some((stone) => awayFromBox(lot, stone) < quietFor(lot.kind)))
+      faults.push(`the dead would hear ${nameOf(lot)}`);
+    for (const { name: street, line } of streets)
+      if (lineFromBox(spotsIn(line), lot) < ROVER_METERS)
+        faults.push(`a rover in ${street} scrapes along ${nameOf(lot)}`);
+    for (const pile of pilesOf(lot)) {
+      for (const one of lines)
+        if (lineFromBox(one.line, pile) < 0.3)
+          faults.push(`${one.name} leads over a pile of ${nameOf(lot)}`);
+      for (const { name, box } of solid)
+        if (gapBetween(pile, box) < SCAFFOLD_METERS)
+          faults.push(`a pile of ${nameOf(lot)} lies in the scaffold of ${name}`);
+      for (const other of all)
+        if (other !== lot && pilesOf(other).some((one) => gapBetween(pile, one) < 0.3))
+          faults.push(`the piles of ${nameOf(lot)} and ${nameOf(other)} are one`);
+    }
   }
   for (const { name, line } of lines) {
     if (
@@ -126,6 +150,8 @@ function faultsOf(drawn: Survey, { probe }: Site = site): string[] {
   if (apart([ship.x, ship.z], [eye.x, eye.z]) < 60) faults.push('the ship fills the picture');
   return faults;
 }
+/** Half of a rover, how far it drives beside the middle of a street, and room to pass a wall. */
+const ROVER_METERS = 3.4;
 const dot = ([x, z]: Spot): Box => ({ x, z, heading: 0, width: 0.4, depth: 0.4 });
 
 const countOf = (drawn: Survey): Partial<Record<StructureKind, number>> => {
@@ -174,6 +200,77 @@ describe('the survey of the founding trial', () => {
     expect(uneven(survey.square, survey.square.radius)).toBeLessThan(0.3);
     // A pad is 32 m long. No free place for one is more level by much.
     expect(uneven(survey.pad, 16)).toBeLessThan(1);
+  });
+
+  it('knows the ground and the stair of each ship that it can plan for', () => {
+    for (const size of SHIP_SIZES.filter((one): one is SurveyedShip => one in SHIP_GROUND)) {
+      const { radius, stair } = SHIP_GROUND[size];
+      const at = { x: 0, y: 0, z: 0, heading: 0, scale: 1, structure: null };
+      const [hull] = shipPieces(size);
+      const { width, depth } = objectModel('home-ship', hull!.variant);
+      // Nothing of it but its ramp reaches farther out, also at the corners of its box.
+      expect(radius, `${size}`).toBeGreaterThan(Math.min(width, depth) / 2);
+      const door = doorOf({ ...at, kind: 'home-ship', variant: hull!.variant })!;
+      expect(apart(stair, [door.x, door.z]), `${size}`).toBeLessThan(2.6);
+      expect(stair[1]).toBeGreaterThan(door.z);
+      const { to, crates } = loadingOf(size);
+      for (const [x, , z] of [to, ...crates]) expect(Math.hypot(x, z)).toBeLessThan(radius);
+    }
+  });
+
+  it('refuses a ship that is too wide for its streets, instead of drawing one through them', () => {
+    const largest: ShipSize = 200;
+    expect(() => laySurvey(site, { key: 'any', crew: 200, ship: largest })).toThrow(
+      'needs streets',
+    );
+  });
+
+  it('leads from the door of every version around its own panels', () => {
+    for (const lot of [...new Map(lots.map((one) => [one.kind, one])).values()]) {
+      const front = frontOf(lot);
+      for (let version = 0; version < CATALOG[lot.kind].variants; version += 1) {
+        const [unit] = unitsOf({ id: null, kind: lot.kind }, version, lot, () => 0);
+        const door = doorOf(unit!);
+        if (!door?.isStep) continue;
+        const pile = pileOf(lot, door);
+        const way = wayFrom(door, lot);
+        const name = `${lot.kind} ${version}`;
+        // Past the pile, nobody's shoulder touches a panel, and from then on it is the drawn way.
+        expect(lineFromBox(way.slice(1), pile), name).toBeGreaterThan(0.3);
+        expect(gapBetween(pile, front), name).toBeGreaterThan(SCAFFOLD_METERS);
+        expect(way.at(-1), name).toEqual(spotsIn(lot.way).at(-1));
+        expect(lineFromBox(way.slice(1), front), name).toBeGreaterThan(WAY_FROM_WALLS - 0.01);
+      }
+    }
+  });
+
+  it('shows the first houses in the quiet window, and not one behind the other', () => {
+    // The first one stands free. The next two stand beside the green, one shoulder behind another.
+    const [one, ...next] = shownOf(survey, site, 3);
+    expect(one).toBe(1);
+    expect(Math.min(...next)).toBeGreaterThan(1 / 3);
+    // After fourteen houses, a third of all walls still shows.
+    const seen = shownOf(survey, site, 14);
+    expect(seen).toHaveLength(14);
+    expect(seen.reduce((sum, one) => sum + one, 0) / 14).toBeGreaterThan(0.3);
+    expect(seen.filter((one) => one > 0).length).toBeGreaterThan(6);
+  });
+
+  it('lets whoever stands among the dead see the water, and nothing that people built', () => {
+    const solid = lots.map((lot) => lot as Box);
+    for (const stone of stonesOf(survey)) {
+      // Somewhere between southwest and west, where the sun goes down in the summer.
+      const open = [215, 225, 235, 245, 255].filter((degrees) => {
+        const line = [stone, beside(stone, fromCompass(degrees), 0, 260)];
+        return solid.every((box) => lineFromBox(line, box) > 1);
+      });
+      const wet = open.filter((degrees) =>
+        Array.from({ length: 65 }, (_, i) => beside(stone, fromCompass(degrees), 0, 4 * i)).some(
+          (spot) => site.probe(...spot).wet,
+        ),
+      );
+      expect(wet.length, stone.join(' ')).toBeGreaterThan(2);
+    }
   });
 
   it('keeps every lot, way, and pile clear of all others, on dry and level ground', () => {

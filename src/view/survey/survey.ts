@@ -42,9 +42,10 @@ export interface Lot extends Box {
   kind: StructureKind;
   /** The first lot of its kind is 1. */
   number: number;
-  /** Where whoever builds there puts down panels and crates. It lies beside the way to the gate. */
-  pile: Box;
-  /** x and z from the gate in front of its walls to the middle of the square, by the streets. */
+  /**
+   * x and z from the gate in front of its walls to the middle of the square, by the streets. The
+   * second place is the one where people are past what lies beside the gate. See `approach.ts`.
+   */
   way: readonly number[];
 }
 

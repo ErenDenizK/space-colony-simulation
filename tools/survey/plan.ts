@@ -1,12 +1,7 @@
 /** Draws a survey from above, as a planner would pin it to the wall. */
 
-import {
-  isBeforeEye,
-  SCAFFOLD_METERS,
-  seenByEye,
-  soilAt,
-  type Site,
-} from '../../src/view/survey/lay.ts';
+import { pilesOf, SCAFFOLD_METERS } from '../../src/view/survey/approach.ts';
+import { isBeforeEye, seenByEye, soilAt, type Site } from '../../src/view/survey/lay.ts';
 import {
   beside,
   cornersOf,
@@ -169,7 +164,9 @@ export function planOf(survey: Survey, { probe }: Site): string {
         SCAFFOLD_METERS,
       ),
       box(lot, `fill="${fill}" stroke="#4a3b2e"`),
-      box(lot.pile, 'fill="#efeae0" stroke="#4a3b2e" stroke-width="0.6"'),
+      ...pilesOf(lot).map((pile) =>
+        box(pile, 'fill="#efeae0" stroke="#4a3b2e" stroke-width="0.5"'),
+      ),
       word(lot.x, lot.z, label, Math.min(13, (1.5 * room) / label.length)),
     );
   }

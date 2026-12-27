@@ -14,9 +14,18 @@ import { layStones } from '../graves.ts';
 import { heightWithHeap } from '../lookout.ts';
 import { loadingOf, type ShipSize } from '../objects/home-ship.ts';
 import type { GroundProbe } from '../settlement.ts';
+import { gateOf, pilesOf, porchOf, SCAFFOLD_METERS, WAY_FROM_WALLS } from './approach.ts';
 import { fromCompass, Land } from './land.ts';
 import { Net } from './net.ts';
-import { HEAP_SCALE, outlineOf, SQUARE_METERS, STONES, type Fixed } from './outline.ts';
+import {
+  HEAP_SCALE,
+  outlineOf,
+  SHIP_GROUND,
+  SQUARE_METERS,
+  STONES,
+  type Fixed,
+  type SurveyedShip,
+} from './outline.ts';
 import {
   apart,
   awayFromBox,
@@ -33,14 +42,16 @@ import {
   type Box,
   type Spot,
 } from './plane.ts';
+import { shipBox, SHIP_METERS, Sight, tallOf, WINDOW_ASPECT, type Solid } from './sight.ts';
 import {
+  awayFor,
+  comesOn,
   isEndways,
-  isLarge,
   isSized,
+  quietFor,
   reliefFor,
   ROOM,
   SIZES,
-  awayFor,
   spreadOf,
   type Sized,
 } from './sizes.ts';
@@ -69,12 +80,12 @@ export interface Arrival {
   ship: ShipSize;
 }
 
-/** A scaffold needs so much beyond the walls, in meters. See `objects/frame.ts`. */
-export const SCAFFOLD_METERS = 0.55;
-/** A way keeps so far from all walls: a scaffold, and room for a shoulder beside it. */
-export const WAY_FROM_WALLS = 1.65;
-/** From a street to the walls along it, in meters. Panels and crates lie there while people build. */
-const FRONT_YARD = { least: 3.4, most: 4.8 };
+/**
+ * From a street to the walls along it, in meters. Panels and crates lie there while people build. A
+ * rover needs 3.2 m to each side of the middle of a street, so along a narrow one the walls stand as
+ * far away as along one that is this wide.
+ */
+const FRONT_YARD = { least: 3.6, most: 4.8, half: 2.9 };
 /** From one building to the next along a street. No two gaps are the same. */
 const GAP = { least: 2.3, most: 5 };
 /**
@@ -85,23 +96,26 @@ const BACK_WAY = 70;
 const LONG_WAY = 220;
 /** Places behind the rows are tried on a grid like this, in meters. */
 const GRID = { reach: 330, step: 3 };
-/** Panels and crates at a site. */
-const PILE = { width: 4.6, depth: 1.8, ahead: 1.85, fromCorner: 0.3, fromWay: 1 };
-/** From a gate, people walk straight ahead for so many meters, until they are past the pile. */
-const PORCH = 2.1;
-/** Free ground around each stone of the dead. See `FREE` in `graves.ts`. */
-const STILL = 7;
+/** Panels lie so far from whatever stands or passes beside them, in meters. */
+const BESIDE_PILE = { walls: SCAFFOLD_METERS + 0.1, way: 0.35, street: 0.4 };
 /** The heap covers so much around its edge when it is full grown. See the shape in `lookout.ts`. */
 const HEAP = { width: 140, ahead: 72, behind: 178 };
 /** Nobody builds nearer to the water of the highest storm than the strand. */
 const LEAST_FROM_WATER = 19;
 /** The quiet window. See `docs/working/founding-picture.md`. */
-const EYE = { up: 13, down: 2, lens: 34, aspect: 640 / 360, free: 60, around: 30 };
+const EYE = { up: 21, down: 4, lens: 31, free: 60, around: 30 };
+/**
+ * What people build in their first years should stand in the picture and not behind something else.
+ * For that, they go up to so many meters farther. A house that hides another one costs as much.
+ */
+const SHOWN = { untilDay: 1000, meters: 70 };
 
 /** Draws the ground plan and the first sheet of lots, with room for 40 years. */
 export function laySurvey(site: Site, { key, crew, ship }: Arrival): Survey {
   const land = new Land(site.probe, site.front);
-  const outline = outlineOf(land);
+  if (!(ship in SHIP_GROUND))
+    throw new Error(`A ship for ${ship} people needs streets that somebody draws for it.`);
+  const outline = outlineOf(land, ship as SurveyedShip);
   const [eyeX, eyeZ] = roundedSpot(outline.eye.at);
   const [heapX, heapZ] = roundedSpot(outline.heap.at);
   const drawn: Omit<Survey, 'stones' | 'ways' | 'sheets'> = {
@@ -167,6 +181,28 @@ export function soilAt({ heap }: Pick<Survey, 'heap'>, [x, z]: Spot): number {
 }
 
 /**
+ * How much the quiet window shows of the first houses, each from 0 to 1, once the last of them is
+ * there with everything that people build before it.
+ */
+export function shownOf(survey: Survey, { probe }: Pick<Site, 'probe'>, houses: number): number[] {
+  const { eye } = survey;
+  const solidOf = (box: Box, tall: number): Solid => {
+    const foot = probe(box.x, box.z).y;
+    return { box, foot, top: foot + tall };
+  };
+  const day = comesOn('house', houses);
+  const standing = lotsOf(survey).filter(
+    ({ kind, number }) => comesOn(kind as Sized, number) <= day,
+  );
+  const solids = standing.map((lot) => solidOf(lot, tallOf(lot.kind)));
+  const all = [solidOf(shipBox(survey), SHIP_METERS), ...solids];
+  const sight = new Sight(eye, probe(eye.x, eye.z).y + eye.up);
+  return standing.flatMap(({ kind }, i) =>
+    kind === 'house' ? [sight.shareSeen(solids[i]!, all)] : [],
+  );
+}
+
+/**
  * Where the eye of the quiet window sees a place: how far it is, and by how many radians it lies to
  * the right of the middle of the picture.
  */
@@ -176,7 +212,7 @@ export function seenByEye(
 ): { away: number; aside: number; isInPicture: boolean } {
   const turn = fromCompass(eye.heading) - headingTo([eye.x, eye.z], spot);
   const aside = Math.atan2(Math.sin(turn), Math.cos(turn));
-  const half = Math.atan(Math.tan((eye.lens / 2) * DEGREES) * EYE.aspect);
+  const half = Math.atan(Math.tan((eye.lens / 2) * DEGREES) * WINDOW_ASPECT);
   return { away: apart([eye.x, eye.z], spot), aside, isInPicture: Math.abs(aside) < half };
 }
 
@@ -185,23 +221,6 @@ export function isBeforeEye(survey: Pick<Survey, 'eye'>, spot: Spot): boolean {
   const { away, isInPicture } = seenByEye(survey, spot);
   return away < EYE.around || (away < EYE.free && isInPicture);
 }
-
-/** Which way the doors of a kind look when it stands with this heading. */
-const doorsOf = (kind: StructureKind, heading: number): number =>
-  isEndways(kind) ? heading + Math.PI / 2 : heading;
-
-/** A place in front of the middle of one side of a box, so far from it that a way may begin there. */
-const beforeSide = ({ x, z, heading, depth }: Box): Spot =>
-  // Two centimeters more, because places are rounded to one.
-  beside([x, z], heading, 0, depth / 2 + WAY_FROM_WALLS + 0.02);
-
-/** Where the way to a building begins: in front of the side with its doors. */
-export const gateOf = ({ kind, ...box }: Box & { kind: StructureKind }): Spot =>
-  beforeSide(
-    isEndways(kind)
-      ? { ...box, heading: doorsOf(kind, box.heading), width: box.depth, depth: box.width }
-      : box,
-  );
 
 const roundedSpot = ([x, z]: Spot): Spot => [toCentimeter(x), toCentimeter(z)];
 const rounded = <T extends { x: number; z: number; heading: number }>(one: T): T => ({
@@ -263,11 +282,14 @@ function waysOf({
   const aboard = (right: number, ahead: number): Spot =>
     beside([ship.x, ship.z], ship.heading, right, ahead);
   const [rampX, , rampZ] = loadingOf(ship.size).to;
+  const [stairX, stairZ] = SHIP_GROUND[ship.size as SurveyedShip].stair;
+  const before = ({ x, z, heading, depth }: Box): Spot =>
+    beside([x, z], heading, 0, depth / 2 + WAY_FROM_WALLS + 0.02);
   const ways = [
-    from('stair', aboard(STAIR.x, STAIR.z)),
+    from('stair', aboard(stairX, stairZ)),
     from('ramp', aboard(rampX, rampZ + 0.8)),
-    from('yard', beforeSide({ ...yard, heading: yard.heading + Math.PI })),
-    from('shelves', beforeSide(shelves)),
+    from('yard', before({ ...yard, heading: yard.heading + Math.PI })),
+    from('shelves', before(shelves)),
     // Rovers climb the heap from behind.
     from('heap', beside([heap.x, heap.z], heap.heading, 0, 20 - HEAP.behind)),
     from('pad', beside([pad.x, pad.z], pad.heading, 0, 18)),
@@ -276,8 +298,10 @@ function waysOf({
   if (stoneX !== undefined && stoneZ !== undefined) ways.push(from('stones', [stoneX, stoneZ]));
   return ways;
 }
-/** Two steps in front of the stair of the ship for 80 people. */
-const STAIR = { x: 2.55, z: 9.6 };
+
+/** How much more of a kind somebody wants than the trial needs, and never less than 1. */
+const paceOf = (kind: string, lots: number): number =>
+  lots / (ROOM[kind as keyof typeof ROOM] ?? Infinity);
 
 /** Free ground for one building, and how far it is for those who build. */
 interface Found {
@@ -297,6 +321,17 @@ interface Behind {
 /** From the middle of any building to its walls, and on to the next one. No building is smaller. */
 const BEHIND_LEAST = 3.4 + GAP.least;
 
+/** A lot that was given away, with what lies around it. */
+interface Taken {
+  lot: Lot;
+  /** Its way as far as the first street. Nobody builds in a street anyway. */
+  way: readonly Spot[];
+  /** Where that way begins and how far it reaches from there. Most lots are nowhere near it. */
+  around: Circle;
+  piles: readonly Box[];
+  solid: Solid;
+}
+
 /** Looks for ground for one building after the other. */
 class Surveyor {
   private readonly survey: Survey;
@@ -308,7 +343,8 @@ class Surveyor {
   private readonly stones: readonly Spot[];
   /** Places close before the eye. */
   private readonly sight: readonly Spot[];
-  private readonly taken: { lot: Lot; way: readonly Spot[] }[];
+  private readonly taken: Taken[];
+  private readonly window: Sight;
   /** For a kind in a row, up to where all of it is taken. */
   private readonly passed = new Map<string, number>();
 
@@ -327,30 +363,58 @@ class Surveyor {
         beside([x, z], (4 * i) / away, 0, away),
       ).filter((spot) => isBeforeEye(survey, spot)),
     );
-    this.taken = lotsOf(survey).map((lot) => ({ lot, way: spotsIn(lot.way) }));
+    this.window = new Sight(survey.eye, probe(x, z).y + survey.eye.up);
+    this.taken = lotsOf(survey).map((lot) => this.withGround(lot));
+  }
+
+  private withGround(lot: Lot): Taken {
+    const way = spotsIn(lot.way);
+    const joins = way.findIndex((spot) => this.net.nearest(spot).away < 0.6);
+    const own = joins < 0 ? way : way.slice(0, joins + 3);
+    const [[x, z]] = own as [Spot];
+    return {
+      lot,
+      way: own,
+      around: { x, z, radius: Math.max(...own.map((spot) => apart(spot, [x, z]))) },
+      piles: pilesOf(lot),
+      solid: this.solidOf(lot, tallOf(lot.kind)),
+    };
+  }
+
+  private solidOf(box: Box, tall: number): Solid {
+    const foot = this.land.probe(box.x, box.z).y;
+    return { box, foot, top: foot + tall };
   }
 
   /** Appends one sheet. Some lots may be chosen already. */
   add(wanted: Partial<Record<Sized, number>>, fixed: readonly Fixed[] = []): Survey {
     const before = this.taken.length;
-    for (const { kind, at, heading } of fixed) {
+    const chosen = fixed.filter(({ kind, at, heading }) => {
       const [width, depth] = SIZES[kind];
       const box = rounded({ x: at[0], z: at[1], heading, width, depth });
-      this.take(kind, box, gateOf({ ...box, kind }));
-    }
-    // Kinds take turns, as they will when people build, so none is left with the far end of town.
-    const turns = Object.entries(wanted).flatMap(([kind, lots]) => {
-      if (!isSized(kind as StructureKind)) return [];
-      const left = lots - fixed.filter((one) => one.kind === kind).length;
+      // On other land, streets bend in other ways. Then it finds its own ground, as all others do.
+      const gate = gateOf({ ...box, kind });
+      if (!this.isFree(kind, box, GAP.least) || this.turnsBack(kind, box, gate)) return false;
+      this.take(kind, box, gate);
+      return true;
+    });
+    // Whatever people build first chooses first. A larger crew does it in the same order, only faster.
+    const pace = Math.max(1, ...Object.entries(wanted).map(([kind, lots]) => paceOf(kind, lots)));
+    const turns = Object.entries(wanted).flatMap(([name, lots]) => {
+      if (!isSized(name as StructureKind)) return [];
+      const kind = name as Sized;
+      const known = this.taken.filter(({ lot }) => lot.kind === kind).length;
+      const left = lots - chosen.filter((one) => one.kind === kind).length;
       return Array.from({ length: Math.max(0, left) }, (_, i) => ({
-        kind: kind as Sized,
-        turn: ((i + 0.5) / left) * (isLarge(kind as Sized) ? 0.5 : 1),
+        kind,
+        day: comesOn(kind, Math.ceil((known + i + 1) / pace)),
       }));
     });
-    turns.sort((a, b) => a.turn - b.turn);
+    // On one day, the kind of which there are fewest chooses first. No other lot could stand in for it.
+    turns.sort((a, b) => a.day - b.day || (wanted[a.kind] ?? 0) - (wanted[b.kind] ?? 0));
     const late: Sized[] = [];
-    for (const { kind } of turns) {
-      const found = this.inRows(kind);
+    for (const { kind, day } of turns) {
+      const found = this.inRows(kind, day < SHOWN.untilDay);
       if (found) this.take(kind, found.box, found.gate, found.street);
       else late.push(kind);
     }
@@ -371,23 +435,13 @@ class Surveyor {
 
   private take(kind: Sized, box: Box, gate: Spot, street?: string): void {
     const number = this.taken.filter(({ lot }) => lot.kind === kind).length + 1;
-    const past = beside(gate, doorsOf(kind, box.heading), 0, PORCH);
-    const way = flat(this.net.between([past, street], [[0, 0]], [gate]));
-    this.taken.push({
-      lot: { kind, number, ...box, pile: this.pileOf(kind, box), way },
-      way: spotsIn(way),
-    });
+    const way = flat(this.wayOf(kind, box, gate, street));
+    this.taken.push(this.withGround({ kind, number, ...box, way }));
   }
 
-  /** Beside the way to the gate, on one side or on the other. */
-  private pileOf(kind: Sized, box: Box): Box {
-    const heading = doorsOf(kind, box.heading);
-    const [across, out] = isEndways(kind) ? [box.depth, box.width] : [box.width, box.depth];
-    const side = this.luck('pile', box).chance(0.5) ? 1 : -1;
-    const width = Math.min(PILE.width, across / 2 - PILE.fromCorner - PILE.fromWay);
-    const aside = side * (across / 2 - PILE.fromCorner - width / 2);
-    const [x, z] = beside([box.x, box.z], heading, aside, out / 2 + PILE.ahead);
-    return rounded({ x, z, heading, width: toCentimeter(width), depth: PILE.depth });
+  /** The way from a building to the square. */
+  private wayOf(kind: Sized, box: Box, gate: Spot, street?: string): Spot[] {
+    return this.net.between([porchOf({ ...box, kind }), street], [[0, 0]], [gate]);
   }
 
   private luck(purpose: string, { x, z }: Box): RandomStream {
@@ -400,22 +454,48 @@ class Surveyor {
     return apart(gate, [square.x, square.z]) + 0.6 * apart(gate, [ship.x, ship.z]);
   }
 
-  /** The nearest free ground in the rows along the streets. */
-  private inRows(kind: Sized): Found | null {
+  /** By how many meters a place is worse than its way says, because of what the window then shows. */
+  private hiding(kind: Sized, box: Box): number {
+    const own = this.solidOf(box, tallOf(kind));
+    const all = [
+      this.solidOf(shipBox(this.survey), SHIP_METERS),
+      ...this.taken.map(({ solid }) => solid),
+    ];
+    let lost = kind === 'house' ? 1 - this.window.shareSeen(own, all) : 0;
+    for (const one of this.taken) {
+      if (one.lot.kind !== 'house' || !this.window.isBefore(own, one.solid)) continue;
+      const rest = all.filter((other) => other !== one.solid);
+      const before = this.window.shareSeen(one.solid, rest);
+      if (before > 0) lost += before - this.window.shareSeen(one.solid, [...rest, own]);
+    }
+    return SHOWN.meters * lost;
+  }
+
+  /**
+   * The nearest free ground in the rows along the streets. What is `shown` in the window for years
+   * also goes farther, if the window then shows more of it or of the houses behind it.
+   */
+  private inRows(kind: Sized, isShown: boolean): Found | null {
     let best: Found | null = null;
     this.survey.rows.forEach((row, i) => {
       if (!row.kinds.includes(kind)) return;
       const id = `${i} ${kind}`;
+      let isFirst = true;
       for (let along = this.passed.get(id) ?? row.from; along <= row.to; along += 1) {
         const box = this.boxAt(row, along, kind);
         if (!box) return;
-        this.passed.set(id, along);
+        if (isFirst) this.passed.set(id, along);
         const gap = this.luck('gap', box).between(GAP.least, GAP.most);
         if (!this.isFree(kind, box, gap)) continue;
+        isFirst = false;
         const gate = gateOf({ ...box, kind });
         const cost = this.costOf(gate) + row.after;
-        if (!best || cost < best.cost) best = { box, gate, street: row.street, cost };
-        return;
+        // Farther along a street, the way only gets longer, but it may bend.
+        if (best && cost > best.cost + SHOWN.meters) return;
+        if (best && cost > best.cost) continue;
+        const all = cost + (isShown ? this.hiding(kind, box) : 0);
+        if (!best || all < best.cost) best = { box, gate, street: row.street, cost: all };
+        if (!isShown) return;
       }
     });
     return best;
@@ -437,7 +517,7 @@ class Surveyor {
     const luck = new RandomStream(this.survey.key, 'survey', 'lot', street, side, along);
     const [width, depth] = SIZES[kind];
     const yard = luck.between(FRONT_YARD.least, FRONT_YARD.most);
-    const inward = half + yard + (isEndways(kind) ? width : depth) / 2;
+    const inward = Math.max(half, FRONT_YARD.half) + yard + (isEndways(kind) ? width : depth) / 2;
     const [x, z] = beside(at, toStreet, 0, -inward);
     const looks = toStreet + luck.between(-0.05, 0.05);
     return rounded({
@@ -456,6 +536,7 @@ class Surveyor {
     const { yard, shelves } = this.survey;
     const square: Spot = [this.survey.square.x, this.survey.square.z];
     const walls: Box[] = [...this.taken.map(({ lot }) => lot), yard, shelves, heapBox(this.survey)];
+    const piles = this.taken.flatMap((one) => one.piles);
     const stones = this.stones.map(([x, z]) => ({ x, z, heading: 0, width: 1, depth: 1 }));
     for (const { spot, at, street, away } of this.back) {
       if (away < least || away > most || apart(spot, square) < awayFor(kind)) continue;
@@ -466,6 +547,7 @@ class Surveyor {
       const gate = gateOf({ ...box, kind });
       const path = [gate, this.net.nearest(gate, new Set([street])).at];
       if (walls.some((other) => lineFromBox(path, other, 2.5) < 2.2)) continue;
+      if (piles.some((pile) => lineFromBox(path, pile, 1) < BESIDE_PILE.way)) continue;
       if (stones.some((stone) => lineFromBox(path, stone, 2) < 1.5)) continue;
       return { box, gate, street, cost: this.costOf(gate) };
     }
@@ -496,16 +578,55 @@ class Surveyor {
         const both = reach + Math.hypot(lot.width, lot.depth) / 2;
         return away > both + gap || gapBetween(box, lot) > gap;
       }) &&
-      this.isOpen(box, reach) &&
+      this.isOpen(kind, box, reach) &&
       cornersOf(box).every((corner) => this.land.back(corner) > LEAST_FROM_WATER) &&
       // The way to an older lot leads where it always did.
-      this.taken.every(({ way }) => lineFromBox(way, box, 2.5) > 2.2) &&
+      this.taken.every(
+        ({ way, around: { x, z, radius } }) =>
+          apart(at, [x, z]) > radius + reach + 2.5 || lineFromBox(way, box, 2.5) > 2.2,
+      ) &&
+      this.canPile({ ...box, kind }) &&
       this.land.isFirm(box, reliefFor(kind))
     );
   }
 
+  /** Whether the streets lie behind a building, so that its way would go back along its own walls. */
+  private turnsBack(kind: Sized, box: Box, gate: Spot): boolean {
+    const path = this.wayOf(kind, box, gate);
+    return (
+      lineFromBox(path, box, 2) < WAY_FROM_WALLS - 0.01 ||
+      pilesOf({ ...box, kind }).some((pile) => lineFromBox(path, pile, 1) < BESIDE_PILE.way)
+    );
+  }
+
+  /** Whether panels can lie on both sides of the gate, and none lie where the building would be. */
+  private canPile(ground: Box & { kind: Sized }): boolean {
+    const own = pilesOf(ground);
+    const { yard, shelves } = this.survey;
+    const near = this.taken.filter(({ lot }) => apart([lot.x, lot.z], [ground.x, ground.z]) < 60);
+    return (
+      near.every(({ piles }) =>
+        piles.every((pile) => gapBetween(pile, ground) > BESIDE_PILE.walls),
+      ) &&
+      own.every(
+        (pile) =>
+          [yard, shelves].every((box) => gapBetween(pile, box) > BESIDE_PILE.walls) &&
+          near.every(
+            ({ lot, way, piles }) =>
+              gapBetween(pile, lot) > BESIDE_PILE.walls &&
+              piles.every((other) => gapBetween(pile, other) > BESIDE_PILE.way) &&
+              lineFromBox(way, pile, 1) > BESIDE_PILE.way,
+          ) &&
+          [...this.streets.values()].every(
+            ({ half, line }) => lineFromBox(line, pile, half + 1) > half + BESIDE_PILE.street,
+          ),
+      )
+    );
+  }
+
   /** Whether nothing else was drawn there before the lots. */
-  private isOpen(box: Box, reach: number): boolean {
+  private isOpen(kind: Sized, box: Box, reach: number): boolean {
+    const still = quietFor(kind);
     const { ship, square, pad, open, yard, shelves } = this.survey;
     const at: Spot = [box.x, box.z];
     const isOff = ({ x, z, radius }: Circle): boolean =>
@@ -520,7 +641,7 @@ class Surveyor {
         ({ half, line }) => lineFromBox(line, box, half + 2) > half + 1.4,
       ) &&
       this.stones.every(
-        (stone) => apart(stone, at) > reach + STILL || awayFromBox(box, stone) > STILL,
+        (stone) => apart(stone, at) > reach + still || awayFromBox(box, stone) > still,
       )
     );
   }
