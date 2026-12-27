@@ -21,7 +21,6 @@ import * as object from '../../src/view/shaders/object.ts';
 import * as openSea from '../../src/view/shaders/open-sea.ts';
 import * as pages from '../../src/view/shaders/pages.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
-import * as rain from '../../src/view/shaders/rain.ts';
 import * as rimSpray from '../../src/view/shaders/rim-spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
@@ -54,7 +53,6 @@ export const PROGRAMS: ReadonlyMap<string, string> = new Map([
     openSea,
     pages,
     passes,
-    rain,
     rimSpray,
     settled,
     spray,
@@ -132,8 +130,6 @@ const CORNERS: Readonly<Record<string, readonly string[]>> = {
   LAND_FRAGMENT: ['TERRAIN_VERTEX'],
   QUIET_FRAGMENT: ['OBJECT_VERTEX'],
   SHADES_FRAGMENT: ['FLOOR_VERTEX'],
-  SPLASH_FRAGMENT: ['SPLASH_VERTEX'],
-  STREAK_FRAGMENT: ['DROP_VERTEX', 'DRIP_VERTEX'],
   SPRAY_FRAGMENT: ['SPRAY_VERTEX', 'RIM_SPRAY_VERTEX'],
   TERRAIN_FRAGMENT: ['TERRAIN_VERTEX', 'PAGE_VERTEX'],
   THING_EYE_FRAGMENT: ['OBJECT_VERTEX'],
