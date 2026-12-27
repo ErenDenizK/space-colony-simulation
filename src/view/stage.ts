@@ -320,8 +320,6 @@ const NIGHT_LEVEL = 0.945;
 const NIGHT_MAPS = { past: 0.01, over: 0.06 };
 /** From the middle of the widest map to its corners, in meters. */
 const SHADOWS_REACH = Math.max(...SHADOW_HALVES) * Math.SQRT2;
-/** Share of the light of a night that thick haze sends back to an eye above it. */
-const SMOG_SHARE = 0.4;
 /** Share of the light of a lamp in the night sky that clouds spread out where they cover all of it. */
 const CLOUDS_HOLD = 0.85;
 /** Light of a giant after the eye has lost most of its color. */
@@ -2097,12 +2095,16 @@ export class Stage {
       this.daylight *
       Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
-    // By night, the lamps of a town fill thick smog with their light, and the eye closes for that.
-    const deep = haze.extinction[1] * haze.scaleHeight;
-    const hidden = -Math.expm1(deep * Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight));
-    const filled = hidden * hidden * (1 - this.daylight) * (1 - smoothstep(0.55, 0.95, height));
+    // Thick smog glows all night with what is left of a star far behind the edge of a small planet. Seen from
+    // above, that is more light than the land has, and the eye closes for it. Else a night would be a dull day.
+    const smogged =
+      look.smog *
+      (1 - this.daylight) *
+      smoothstep(50, 450, altitude) *
+      (1 - smoothstep(0.55, 0.95, height));
     const exposure =
-      Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) * Math.exp(-2.6 * veil - 1.8 * filled);
+      Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
+      Math.exp(-2.6 * veil - 0.9 * smogged);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
@@ -2165,9 +2167,7 @@ export class Stage {
     const level = NIGHT_LEVEL * luminance(nightly) * glow;
     // Near the ground, the eye settles for the soil around the town. From above it sees both kinds.
     const second = lerp(this.world!.soil[0], 0.5, height);
-    // From above, smog lies before the land, and sends back more of the light than dark ground does.
-    const sent = lerp(landShare(look.ground, second), SMOG_SHARE, hidden);
-    const land = sent * level * exposure;
+    const land = landShare(look.ground, second) * level * exposure;
     // By day nothing of this counts, and at dusk only its share. Over a sea of clouds there is no land.
     const gain = look.cloudWorld
       ? 1
