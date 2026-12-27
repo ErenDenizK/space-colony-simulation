@@ -1,14 +1,18 @@
 import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { findPreset } from '../../src/core/planet/presets.ts';
 import type { ShownBody } from '../../src/view/bodies.ts';
 import {
   bandOver,
   dayInSight,
   heldWay,
+  landShare,
   nightGain,
   nightLamp,
   type NightAir,
 } from '../../src/view/night.ts';
+import { createLook } from '../../src/view/look.ts';
 import { GALAXY_FRAGMENT } from '../../src/view/shaders/passes.ts';
 
 const RADIUS = 40_000;
@@ -259,6 +263,23 @@ describe('what throws the shadows of a night', () => {
 });
 
 describe('how wide an eye opens for a night', () => {
+  it('knows dark ground from pale ground, and both from snow', () => {
+    const gray = (light: number): [number, number, number] => [light, light, light];
+    const mars = findPreset('mars')!;
+    const { ground } = createLook(mars, derivePlanet(mars.parameters));
+    const land = {
+      ...ground,
+      plain: gray(0.5),
+      patch: gray(0.08),
+      frostColor: gray(0.8),
+      frost: 0,
+    };
+    expect(landShare(land, 0)).toBeCloseTo(0.5, 6);
+    expect(landShare(land, 0.5)).toBeCloseTo(0.2, 6);
+    expect(landShare(land, 1)).toBeCloseTo(0.08, 6);
+    expect(landShare({ ...land, frost: 1 }, 1)).toBeCloseTo(0.8, 6);
+  });
+
   const shown = (land: number, high = 0): number => land * nightGain(land, high);
 
   it('leaves usual land as it was, and brings dark and bright land closer to it', () => {

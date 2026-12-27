@@ -294,11 +294,16 @@ export function heldWay(held: Vector3, now: Vector3, wide: number): Vector3 {
 }
 
 /**
- * Share of the light that the land around a town sends back. Some land is mostly dark patches, such as old
- * lava between pale dust, and an eye sees both alike.
+ * Share of the light that land sends back.
+ *
+ * @param second Share of the second kind of soil there. Around a town, `WorldData.soil` tells it. On some
+ * worlds that soil is old lava, and a town stands on ground seven times darker than the hills.
  */
-export function landShare({ plain, patch, frostColor, frost }: Look['ground']): number {
-  const bare = Math.sqrt(luminanceOf(plain) * luminanceOf(patch));
+export function landShare(
+  { plain, patch, frostColor, frost }: Look['ground'],
+  second: number,
+): number {
+  const bare = Math.pow(luminanceOf(plain), 1 - second) * Math.pow(luminanceOf(patch), second);
   return lerp(bare, luminanceOf(frostColor), frost);
 }
 

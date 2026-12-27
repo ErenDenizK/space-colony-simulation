@@ -482,7 +482,7 @@ export class Town {
     const above = Math.max(eye.position.y - ground, 1);
     const around =
       smoothstep(Math.log(AROUND.low), Math.log(AROUND.high), Math.log(above)) *
-      Math.min(1, AROUND.soil / landShare(world.look.ground));
+      Math.min(1, AROUND.soil / landShare(world.look.ground, world.soil[0]));
     if (this.poolsStale) this.buildPools();
     if (Math.abs(around - this.around) > 0.02 || (around === 0 && this.around > 0)) {
       this.around = around;

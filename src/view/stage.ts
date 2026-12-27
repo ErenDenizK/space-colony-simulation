@@ -2128,7 +2128,9 @@ export class Stage {
         (1 - 0.45 * look.cloud.coverage),
     ) as [number, number, number];
     const level = NIGHT_LEVEL * luminance(nightly) * glow;
-    const land = landShare(look.ground) * level * exposure;
+    // Near the ground, the eye settles for the soil around the town. From above it sees both kinds.
+    const second = lerp(this.world!.soil[0], 0.5, height);
+    const land = landShare(look.ground, second) * level * exposure;
     // By day nothing of this counts, and at dusk only its share. Over a sea of clouds there is no land.
     const gain = look.cloudWorld
       ? 1
