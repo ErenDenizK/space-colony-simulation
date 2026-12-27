@@ -25,7 +25,8 @@ import {
   aboardOn,
   builtBetween,
   nightsLeft,
-  proudestOf,
+  newestWork,
+  proudOf,
   sharesOf,
   sleepsAboard,
 } from './building-words.ts';
@@ -236,7 +237,7 @@ function changeFor(absence: Absence, person: Person): string | null {
   if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && trade)
     return `${known} is grown up now, and works as ${trade === 'engineer' ? 'an' : 'a'} ${trade}.`;
   const latest = sharesOf(state, person.id, to).findLast(({ isLead }) => isLead);
-  if (latest && latest.last > from) return `${known} ${proudestOf(state, person.id, to)}.`;
+  if (latest && latest.last > from) return `${known} ${proudOf(state, person.id, to)[0]}.`;
   return null;
 }
 
@@ -270,8 +271,11 @@ function stillThere(absence: Absence, person: Person): string {
   const years = bond?.until === null ? roundYears(absence, bond.from, 5) : null;
   if (bond && years)
     return `${still} ${capital(she(person))} and ${first(state.people[bond.id]!)} have been together for ${inWords(years)} years.`;
-  // What somebody has done here says more about them than their age, as long as that is the same.
-  const work = grew(person) ? null : proudestOf(state, person.id, to);
+  // What somebody has done here says more about them than their age. Whoever comes every day hears
+  // first what is new, then of a birthday, and then of one building after the other.
+  const proud = proudOf(state, person.id, to);
+  const turn = Math.floor(to / (DAYS_PER_YEAR / 2)) % (proud.length + 1);
+  const work = newestWork(state, person.id, from, to) ?? (grew(person) ? null : proud[turn]);
   if (work) return `${still} ${capital(she(person))} ${work}.`;
   return `${still} ${capital(she(person))} is ${inWords(ageOn(person, to))}${grew(person) ? ' now' : ''}.`;
 }

@@ -131,19 +131,36 @@ export function sharesOf(state: ColonyState, person: number, day: number): Share
   return shares.sort((a, b) => a.last - b.last);
 }
 
-/** The finest thing that somebody has built, as the end of "She ...", or null if there is none. */
-export function proudestOf(state: ColonyState, person: number, day: number): string | null {
+/** What somebody did on one building, as the end of "She ...". */
+function shareInWords({ site, isLead, days, isLongest }: Share, day: number): string {
+  const name = structureName(site);
+  if (isLead)
+    return 'doneDay' in site && site.doneDay <= day
+      ? `led the work on ${name}`
+      : `leads the work on ${name} now`;
+  const work = `worked on ${name} for ${countOf(days, 'day')}`;
+  return isLongest ? `${work}, longer than anybody else` : work;
+}
+
+/** Everything that somebody has built, in words as the end of "She ...", the finest first. */
+export function proudOf(state: ColonyState, person: number, day: number): string[] {
   const shares = sharesOf(state, person, day);
-  const led = shares.findLast(({ isLead }) => isLead);
-  const isDone = ({ site }: Share): boolean => 'doneDay' in site && site.doneDay <= day;
-  if (led) {
-    const name = structureName(led.site);
-    return isDone(led) ? `led the work on ${name}` : `leads the work on ${name} now`;
-  }
-  const longest = shares.filter(({ days }) => days > 0).sort((a, b) => b.days - a.days)[0];
-  if (!longest) return null;
-  const work = `worked on ${structureName(longest.site)} for ${countOf(longest.days, 'day')}`;
-  return longest.isLongest ? `${work}, longer than anybody else` : work;
+  const led = shares.filter(({ isLead }) => isLead).reverse();
+  const helped = shares.filter(({ isLead, days }) => !isLead && days > 0);
+  return [...led, ...helped.sort((a, b) => b.days - a.days)].map((one) => shareInWords(one, day));
+}
+
+/** What somebody has worked on since a day, in the same words, or null if there is nothing new. */
+export function newestWork(
+  state: ColonyState,
+  person: number,
+  from: number,
+  day: number,
+): string | null {
+  const latest = sharesOf(state, person, day).findLast(
+    ({ isLead, days, last }) => last > from && (isLead || days > 0),
+  );
+  return latest ? shareInWords(latest, day) : null;
 }
 
 /** Days for which people can still sleep aboard on a day, or null if nobody does. */

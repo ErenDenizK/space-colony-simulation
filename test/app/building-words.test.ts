@@ -7,7 +7,8 @@ import {
   builtBetween,
   howItBegan,
   nightsLeft,
-  proudestOf,
+  newestWork,
+  proudOf,
   sharesOf,
   whyItIsBuilt,
 } from '../../src/app/building-words.ts';
@@ -129,13 +130,34 @@ describe('the greeting while people still sleep in the ship', () => {
     expect(words).not.toContain('will be used up');
   });
 
+  it('does not say the same about somebody at every visit', () => {
+    const daily = new SharedLife(TRIAL);
+    const said: string[] = [];
+    for (let day = 168; day <= 16 * 168; day += 168) {
+      const { state } = daily.on(day);
+      const person = state.people.find(({ name }) => name === 'Efua Oz')!;
+      const { lines } = greet({
+        ...TRIAL,
+        state,
+        world: 'Maren',
+        now: begins + (day / 7) * HOUR,
+        before: { begins: TRIAL.begins, day: day - 168, person: person.id },
+      });
+      said.push(lines[0]!);
+    }
+    const most = Math.max(...said.map((line) => said.filter((other) => other === line).length));
+    expect(most, said.join('\n')).toBeLessThanOrEqual(2);
+  });
+
   it('names what somebody has built, and that they are ill', () => {
     const { state } = life.on(700);
     const { lead } = state.structures.find(({ kind, number }) => kind === 'house' && number === 1)!;
-    expect(proudestOf(state, lead!, 100)).toMatch(/^led the work on/);
+    expect(proudOf(state, lead!, 100)[0]).toMatch(/^led the work on/);
     const share = sharesOf(state, lead!, 100).find(({ isLead }) => isLead)!;
     const structure = share.site as Structure;
     expect(share.last).toBe(structure.doneDay);
+    expect(newestWork(state, lead!, 0, 100)).not.toBeNull();
+    expect(newestWork(state, lead!, 699, 699)).toBeNull();
     // Before the first crew has begun, nobody has built anything.
     expect(sharesOf(state, lead!, 0)).toEqual([]);
 
