@@ -5,6 +5,9 @@
  * around the place and hang cloth on it. What stands behind the cloth changes while nobody can see
  * it. Then the cloth comes down, and the scaffold goes last. Only what is too tall or too light for
  * that goes up in the open.
+ *
+ * What reaches out beyond the walls, such as a stay or a crate beside the door, would go through the
+ * cloth. So people take it in before the first pole, and put it out again after the last one.
  */
 
 import { clamp } from '../core/math.ts';
@@ -17,23 +20,35 @@ import { isCovered } from './unfolding.ts';
 
 /** Shares of the work at which something begins to go up, stands, begins to go down, and is gone. */
 type Phases = readonly [up: number, stands: number, down: number, gone: number];
-const SCAFFOLD: Phases = [0, 0.36, 0.64, 1];
-const CLOTH: Phases = [0.24, 0.47, 0.53, 0.76];
+const SCAFFOLD: Phases = [0.06, 0.39, 0.61, 0.94];
+const CLOTH: Phases = [0.27, 0.47, 0.53, 0.73];
 /** At this share, the building takes its place. */
 const CHANGES = 0.485;
-/** With so much of a building, its walls and roof stand, and only the soil around it is missing. */
-const WALLS_STAND = 0.72;
 
 const within = ([up, stands, down, gone]: Phases, share: number): number =>
   clamp(Math.min((share - up) / (stands - up), (gone - share) / (gone - down)), 0, 1);
 
-/** How much of the scaffold, of its cloth, and of the building stands, from 0 to 1. */
-export function siteAt(share: number): { scaffold: number; cover: number; built: number } {
-  const heaped = clamp((share - CHANGES) / (CLOTH[2] - CHANGES), 0, 1);
+/** How much of what reaches out beyond the walls is out, from 0 to 1, while a scaffold comes or goes. */
+const reachedOut = (share: number): number =>
+  clamp(Math.max(1 - share / SCAFFOLD[0], (share - SCAFFOLD[3]) / (1 - SCAFFOLD[3])), 0, 1);
+
+/**
+ * How much of the scaffold and of its cloth stands, from 0 to 1, whether the building does, and how
+ * far people are with what is around it, see `Shown.apron`.
+ */
+export function siteAt(share: number): {
+  scaffold: number;
+  cover: number;
+  built: number;
+  apron: number;
+} {
+  const heaped = clamp((share - CHANGES) / (CLOTH[3] - CHANGES), 0, 1);
+  const isBuilt = share >= CHANGES;
   return {
     scaffold: within(SCAFFOLD, share),
     cover: within(CLOTH, share),
-    built: share < CHANGES ? 0 : WALLS_STAND + (1 - WALLS_STAND) * heaped,
+    built: isBuilt ? 1 : 0,
+    apron: isBuilt ? (heaped + reachedOut(share)) / 2 : 0,
   };
 }
 
@@ -43,7 +58,21 @@ export function siteAt(share: number): { scaffold: number; cover: number; built:
  */
 export type Turn = 'comes' | 'makes room' | 'goes';
 
-/** A scaffold with its cloth, as they stand now. */
+/** What the picture shows of each row, from 0 to 1. */
+export interface Shown {
+  /** How much of it stands. */
+  shown: number[];
+  /**
+   * How much of what is around its walls: in the first half people heap soil against them, and in
+   * the second one they put out what reaches beyond them.
+   */
+  apron: number[];
+}
+
+/**
+ * A scaffold with its cloth, as they stand now. People keep away from its place from the moment when
+ * the work begins, a little before the first pole stands.
+ */
 export interface Cover {
   /** The frame that both of them have. */
   frame: Frame;
@@ -155,6 +184,8 @@ interface Site {
 
 /** With so much of the work done, the cloth is closed, and the building does not stand yet. */
 const CLOSED = 0.48;
+/** Most sites on which people begin from one picture to the next. Each one is worked out first. */
+const MOST_BEGIN = 2;
 
 /** The building sites of a plan. */
 export class Sites {
@@ -180,18 +211,38 @@ export class Sites {
   /**
    * How much of the work may be done on each row, when so much of it should be, and `stands` tells
    * how much is. Two buildings never stand on one place, and nobody adds to a house whose scaffold
-   * is still there.
+   * is still there. Nor does anybody hang cloth between a house and the eye that is `close` to it:
+   * the work there waits, with bare poles at most.
    */
   inTurn(
     wanted: readonly number[],
     stands: (row: number) => number,
     turnOf: (row: number) => Turn,
+    close: number | null = null,
   ): number[] {
     const next = [...wanted];
-    for (const { rows, on } of this.sites) {
+    let begun = 0;
+    for (const site of this.sites) {
+      const { rows, on } = site;
+      // After a jump in time, everything has to be there at once.
+      if (site.at === null && rows.some((row) => wanted[row]! > 0 && stands(row) === 0)) {
+        begun += 1;
+        if (begun > MOST_BEGIN) for (const row of rows) next[row] = stands(row);
+      }
       if (on !== null) {
-        const isBusy = turnOf(on) === 'comes' && Math.min(stands(on), wanted[on]!) < 1;
-        if (isBusy) for (const row of rows) next[row] = 0;
+        const isGoing = turnOf(on) !== 'comes';
+        const isBusy = !isGoing && Math.min(stands(on), wanted[on]!) < 1;
+        rows.forEach((row, i) => {
+          if (isBusy) next[row] = 0;
+          if (isGoing) return;
+          const larger = rows[i + 1];
+          // What people added before stays until something larger takes its place.
+          if (larger !== undefined && wanted[larger]! > 0 && stands(larger) < CHANGES)
+            next[row] = Math.max(next[row]!, stands(row));
+          if (on !== close) return;
+          next[row] =
+            stands(row) < CHANGES ? Math.min(next[row]!, CLOTH[0]) : Math.max(next[row]!, CLOTH[3]);
+        });
         continue;
       }
       rows.slice(1).forEach((row, i) => {
@@ -229,12 +280,15 @@ export class Sites {
     const isEmpty = most === 0 && !isMaking;
     if (isEmpty || !live.some((row) => turns.get(row) === 'comes')) site.isTaken = false;
     const row = live.findLast((one) => shares[one]! > 0) ?? live[0];
-    if (row === undefined) return null;
-    if (!site.isTaken) return { ...siteAt(most), row };
+    if (row === undefined || (isEmpty && !site.isTaken)) return null;
+    if (!site.isTaken) return most < 1 ? { ...siteAt(most), row } : null;
     // The cloth behind which the old walls went stays until the new ones stand.
     const all = live.map((one) => siteAt(Math.max(CLOSED, shares[one]!)));
+    const scaffold = Math.min(...all.map((one) => one.scaffold));
+    // Nobody works on what is whole.
+    if (most === 1 && scaffold === 0) return null;
     return {
-      scaffold: Math.min(...all.map((one) => one.scaffold)),
+      scaffold,
       cover: Math.min(...all.map((one) => one.cover)),
       row,
     };
@@ -245,13 +299,24 @@ export class Sites {
     { rows }: Site,
     shares: readonly number[],
     turnOf: (row: number) => Turn,
-  ): { scaffold: number; cover: number; row: null } {
-    const all = rows.filter((row) => turnOf(row) !== 'goes').map((row) => siteAt(shares[row]!));
+  ): { scaffold: number; cover: number; row: null } | null {
+    // Once something larger stands in the place of what people had added before, that is over. The
+    // work on it must not run backward in the open.
+    const all = rows
+      .filter((row, i) => turnOf(row) !== 'goes' && !this.isReplaced(rows, i, shares))
+      .flatMap((row) => (shares[row]! > 0 && shares[row]! < 1 ? [siteAt(shares[row]!)] : []));
+    if (all.length === 0) return null;
     return {
       scaffold: Math.max(0, ...all.map(({ scaffold }) => scaffold)),
       cover: Math.max(0, ...all.map(({ cover }) => cover)),
       row: null,
     };
+  }
+
+  /** Whether something larger already stands in the place of what people had added to a house. */
+  private isReplaced(rows: readonly number[], i: number, shares: readonly number[]): boolean {
+    const larger = rows[i + 1];
+    return larger !== undefined && siteAt(shares[larger]!).built > 0;
   }
 
   /** After a jump in time, nobody knows what stood on a place before. */
@@ -261,30 +326,32 @@ export class Sites {
 
   /**
    * How much of each row the picture shows, and what stands around the sites. `shares` tells how
-   * much of the work on each row is done. No cloth comes between the eye and a house that it is
-   * `close` to.
+   * much of the work on each row is done.
    */
-  on(
-    shares: readonly number[],
-    turnOf: (row: number) => Turn,
-    close: number | null,
-  ): { shown: number[]; covers: Cover[] } {
+  on(shares: readonly number[], turnOf: (row: number) => Turn): Shown & { covers: Cover[] } {
     const shown = [...shares];
+    const apron = shares.map(() => 1);
     const covers = new Map<number, Cover>();
     for (const site of this.sites) {
       const { rows, on } = site;
-      const isClose = close !== null && (on === close || rows.includes(close));
       rows.forEach((row, i) => {
         if (turnOf(row) === 'goes') return;
-        const { built } = siteAt(shares[row]!);
-        shown[row] = isClose ? Math.ceil(built) : built;
-        const next = rows[i + 1];
+        const now = siteAt(shares[row]!);
+        shown[row] = now.built;
+        apron[row] = Math.min(apron[row]!, now.apron);
+        if (on === null) return;
         // Something larger takes the place of what people had added before, behind the same cloth.
-        if (on !== null && next !== undefined && siteAt(shares[next]!).built > 0) shown[row] = 0;
+        if (this.isReplaced(rows, i, shares)) {
+          shown[row] = 0;
+          return;
+        }
+        // The house stays, with all that was added before, and only what is around it makes room.
+        for (const other of [on, ...rows.slice(0, i)])
+          apron[other] = Math.min(apron[other]!, (1 + reachedOut(shares[row]!)) / 2);
       });
       const now =
         on === null ? this.around(site, shares, turnOf) : this.aroundAddition(site, shares, turnOf);
-      if (isClose || !now || now.scaffold + now.cover === 0) continue;
+      if (!now) continue;
       const { scaffold, cover, row } = now;
       const over = on ?? row!;
       const other = covers.get(over);
@@ -292,6 +359,6 @@ export class Sites {
       const at = this.placeOf(site);
       covers.set(over, { at, frame: frameOf(at.variant), scaffold, cover, over, row });
     }
-    return { shown, covers: [...covers.values()] };
+    return { shown, apron, covers: [...covers.values()] };
   }
 }

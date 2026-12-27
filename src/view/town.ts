@@ -241,6 +241,7 @@ export class Town {
   private worn: number[] = [];
   /** What the past has left on each building, packed. */
   private marks: number[] = [];
+  private aprons: number[] = [];
   /** How buildings move, by their row. */
   private acts: ReadonlyMap<number, Movement> = new Map();
   /** The number of each row among the copies. */
@@ -482,18 +483,23 @@ export class Town {
     return this.stonesInSurf;
   }
 
-  /** Places the objects. Rows of `growth`, `wear`, and `marks` match `placements`. */
+  /**
+   * Places the objects. Rows of `growth`, `wear`, `marks`, and `apron` match `placements`. The last
+   * one is that of `Shown` in `sites.ts`.
+   */
   setSettlement(
     placements: readonly Placement[],
     paths: readonly WornPath[],
     growth: (row: number) => number,
     wear: (row: number) => number,
     marks: (row: number) => number = () => 0,
+    apron: (row: number) => number = () => 1,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
+    this.aprons = placements.map((_, row) => apron(row));
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -545,7 +551,11 @@ export class Town {
       const { tall, built, lean } = standing(p.kind, share);
       // What is built onto a house leans, cracks, and fades like that house.
       const lot = p.structure ?? (p.on === undefined ? null : this.placements[p.on]!.structure);
-      const random = new RandomStream('tone', lot ?? row);
+      // The row of a scaffold changes whenever another site begins or ends, and its shape does not.
+      const isAround = p.kind === 'scaffold' || p.kind === 'site-cloth';
+      const random = isAround
+        ? new RandomStream('tone', 'site', p.variant)
+        : new RandomStream('tone', lot ?? row);
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),
@@ -554,7 +564,9 @@ export class Town {
           row,
           this.worn[row]!,
           random.uniform(),
-          p.dyes ?? random.between(0.9, 1.06) + TONE_ROOM * withBuilt(this.marks[row]!, built),
+          p.dyes ??
+            random.between(0.9, 1.06) +
+              TONE_ROOM * withBuilt(this.marks[row]!, built, this.aprons[row]!),
         ],
         scale: p.scale,
         motion: this.acts.get(row) ?? p.motion,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { bulkOf } from '../../src/view/objects/bulk.ts';
+import { LOW } from '../../src/view/objects/frame.ts';
 import type { ObjectMesh } from '../../src/view/objects/model.ts';
 import { scaffoldAround } from '../../src/view/objects/scaffold.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -19,36 +20,36 @@ const comes = (): Turn => 'comes';
 describe('a building site', () => {
   it('never shows a building that is half built', () => {
     for (const share of steps) {
-      const { scaffold, cover, built } = siteAt(share);
-      // The cloth is closed whenever something changes behind it, except for the soil at the walls.
-      if (built > 0 && built < 0.72) throw new Error(`${built} stands at ${share}`);
+      const { scaffold, cover, built, apron } = siteAt(share);
+      // The cloth is closed whenever something changes behind it.
+      expect([0, 1]).toContain(built);
       if (share > 0.47 && share < 0.53) expect(cover).toBe(1);
       // Cloth hangs on something.
       expect(scaffold).toBeGreaterThanOrEqual(cover);
+      // What reaches out beyond the walls is taken in as long as there is anything of a scaffold.
+      if (scaffold > 0) expect(apron).toBeLessThanOrEqual(0.5);
     }
-    expect(siteAt(0)).toEqual({ scaffold: 0, cover: 0, built: 0 });
-    expect(siteAt(1)).toEqual({ scaffold: 0, cover: 0, built: 1 });
+    expect(siteAt(0)).toEqual({ scaffold: 0, cover: 0, built: 0, apron: 0 });
+    expect(siteAt(1)).toEqual({ scaffold: 0, cover: 0, built: 1, apron: 1 });
   });
 
   it('changes a building only behind closed cloth', () => {
     const sites = sitesOf([at({})]);
-    let before = sites.on([0], comes, null);
+    let before = sites.on([0], comes);
     for (const share of steps) {
-      const now = sites.on([share], comes, null);
+      const now = sites.on([share], comes);
       const isNew = before.shown[0] === 0 && now.shown[0]! > 0;
       if (isNew) expect(now.covers[0]!.cover).toBe(1);
       before = now;
     }
-    expect(before).toEqual({ shown: [1], covers: [] });
+    expect(before).toEqual({ shown: [1], apron: [1], covers: [] });
   });
 
   it('keeps the same cloth closed from the old walls to the new ones', () => {
     const sites = sitesOf([at({ until: 900 }), at({ structure: 1, variant: 9 })]);
     const turnOf = (row: number): Turn => (row === 0 ? 'makes room' : 'comes');
-    const goes = steps
-      .slice(0, -1)
-      .map((share) => sites.on([1 - share, 0], turnOf, null).covers[0]);
-    const come = steps.map((share) => sites.on([0, share], turnOf, null).covers[0]);
+    const goes = steps.slice(0, -1).map((share) => sites.on([1 - share, 0], turnOf).covers[0]);
+    const come = steps.map((share) => sites.on([0, share], turnOf).covers[0]);
     expect(goes.slice(47).every((one) => one?.cover === 1)).toBe(true);
     expect(come.slice(0, 53).every((one) => one?.cover === 1)).toBe(true);
     expect(come.at(-1)).toBeUndefined();
@@ -66,7 +67,7 @@ describe('a building site', () => {
     let last = 0;
     shares.forEach((now, i) => {
       const turnOf = (row: number): Turn => (row === 0 && i > 41 ? 'makes room' : 'comes');
-      const cover = sites.on(now, turnOf, null).covers[0]?.cover ?? 0;
+      const cover = sites.on(now, turnOf).covers[0]?.cover ?? 0;
       expect(Math.abs(cover - last)).toBeLessThan(0.06);
       last = cover;
     });
@@ -75,8 +76,8 @@ describe('a building site', () => {
 
   it('leaves nothing behind when the days go back to before it was built', () => {
     const sites = sitesOf([at({})]);
-    expect(sites.on([0.5], comes, null).covers).toHaveLength(1);
-    expect(sites.on([0], comes, null).covers).toHaveLength(0);
+    expect(sites.on([0.5], comes).covers).toHaveLength(1);
+    expect(sites.on([0], comes).covers).toHaveLength(0);
   });
 
   it('begins with an addition only when the scaffold of the house is gone', () => {
@@ -92,20 +93,60 @@ describe('a building site', () => {
     const second = at({ kind: 'grown', structure: null, on: 0, from: 500, variant: 1 });
     const sites = sitesOf([house, first, second]);
     for (const share of steps) {
-      const { shown, covers } = sites.on([1, 1, share], comes, null);
+      const { shown, covers } = sites.on([1, 1, share], comes);
       expect(shown[0]).toBe(1);
       // Exactly one of the two is there at any time.
       expect([shown[1]! > 0, shown[2]! > 0].filter(Boolean)).toHaveLength(1);
       expect(covers.length).toBeLessThan(2);
       expect(covers.every(({ over }) => over === 0)).toBe(true);
     }
+    // What was there before is gone for good, and nobody works on that. A scaffold for it would
+    // stand around the house once more, for nothing.
+    for (const share of steps) {
+      const { shown, apron, covers } = sites.on([1, 1 - share, 1], comes);
+      expect(shown).toEqual([1, 0, 1]);
+      expect([apron[0], apron[2]]).toEqual([1, 1]);
+      expect(covers).toEqual([]);
+    }
   });
 
-  it('leaves the view free to a house that the eye is close to', () => {
+  it('keeps what people had added before until something larger can take its place', () => {
+    const first = at({ kind: 'grown', structure: null, on: 0, from: 100, until: 500 });
+    const second = at({ kind: 'grown', structure: null, on: 0, from: 500, variant: 1 });
+    const sites = sitesOf([at({}), first, second]);
+    sites.on([1, 1, 0.5], comes);
+    expect(sites.inTurn([1, 0, 1], (row) => [1, 1, 0.3][row]!, comes)).toEqual([1, 1, 1]);
+    expect(sites.inTurn([1, 0, 1], (row) => [1, 1, 0.6][row]!, comes)).toEqual([1, 0, 1]);
+  });
+
+  it('takes in what reaches out beyond the walls of a house before a scaffold comes', () => {
     const sites = sitesOf([at({}), at({ kind: 'grown', structure: null, on: 0, from: 100 })]);
-    const { shown, covers } = sites.on([1, 0.5], comes, 0);
-    expect(covers).toEqual([]);
-    expect(shown).toEqual([1, 1]);
+    for (const share of steps) {
+      const { apron, covers } = sites.on([1, share], comes);
+      if ((covers[0]?.scaffold ?? 0) > 0) expect(apron[0]).toBe(0.5);
+    }
+    expect(sites.on([1, 0], comes).apron[0]).toBe(1);
+    expect(sites.on([1, 1], comes).apron).toEqual([1, 1]);
+  });
+
+  it('begins with few sites from one picture to the next', () => {
+    const many = Array.from({ length: 5 }, (_, i) => at({ x: 100 * i, structure: i }));
+    const sites = sitesOf(many);
+    expect(sites.inTurn([1, 1, 1, 1, 1], () => 0, comes)).toEqual([1, 1, 0, 0, 0]);
+    // After a jump in time, all of it is there.
+    expect(sites.inTurn([1, 1, 1, 1, 1], () => 1, comes)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it('lets the work wait while somebody looks into the house', () => {
+    const sites = sitesOf([at({}), at({ kind: 'grown', structure: null, on: 0, from: 100 })]);
+    const next = (stands: number, wanted = 1): number =>
+      sites.inTurn([1, wanted], (row) => [1, stands][row]!, comes, 0)[1]!;
+    // The poles may stay. The cloth goes the way that it came, or the way that is left.
+    for (const share of steps) expect(siteAt(next(share)).cover).toBe(0);
+    expect(siteAt(next(0.4)).built).toBe(0);
+    expect(siteAt(next(0.6)).built).toBe(1);
+    expect(next(0.1, 0.12)).toBe(0.12);
+    expect(next(1)).toBe(1);
   });
 });
 
@@ -143,7 +184,8 @@ describe('a scaffold', () => {
     levels[0]!.request();
     const mesh = levels[0]!.mesh!;
     bulk.heights.forEach((height, i) => {
-      if (height < 0.6) return;
+      // What is lower is taken in, or stands behind the cloth of something higher.
+      if (height <= LOW) return;
       const [x, z] = [
         bulk.x + (i % bulk.columns) + 0.5,
         bulk.z + Math.floor(i / bulk.columns) + 0.5,

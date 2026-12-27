@@ -569,6 +569,7 @@ export class ShownColony {
         wanted,
         (row) => (seconds === null ? wanted[row]! : this.growthOf(row)),
         (row) => this.turnOf(row),
+        this.watched.closeUp && this.target ? this.target.placement : null,
       ),
       seconds,
       (row) => {
@@ -773,10 +774,9 @@ export class ShownColony {
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
     const stores = this.stores.at(0);
-    const { shown, covers } = this.sites.on(
+    const { shown, apron, covers } = this.sites.on(
       plan.placements.map((_, row) => this.growthOf(row)),
       (row) => this.turnOf(row),
-      closeUp && this.target ? this.target.placement : null,
     );
     this.covers = covers;
     const [firstCloth, firstInside] = [1, 2].map(
@@ -841,7 +841,7 @@ export class ShownColony {
         if (p.structure === null && p.from === undefined) return '';
         return `${Math.round(this.growthOf(row) * RISING_STEPS)}`;
       }),
-      ...around.map((share) => Math.round(share * RISING_STEPS)),
+      ...[...around, ...apron].map((share) => Math.round(share * RISING_STEPS)),
       ...covers.map(({ over }) => over),
       flying,
       this.leaning.shaken(this.day).toFixed(1),
@@ -860,6 +860,7 @@ export class ShownColony {
         (row) => shown[row] ?? around[row - shown.length] ?? 1,
         (row) => wear[row]!,
         (row) => marks[row]!,
+        (row) => apron[row] ?? 1,
       );
     }
     if (this.flotilla !== this.town.flotilla) this.town.setFlotilla(this.flotilla);

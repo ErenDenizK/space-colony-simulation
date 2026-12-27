@@ -6,7 +6,8 @@
  */
 
 import { clamp } from '../../core/math.ts';
-import type { Bulk } from './bulk.ts';
+import { bulkOf, type Bulk } from './bulk.ts';
+import type { ObjectModel } from './model.ts';
 
 /** One building behind the cloth. All of them have the same middle. */
 export interface Block {
@@ -46,6 +47,8 @@ export interface Frame {
   readonly room: readonly (readonly number[])[];
   /** Everything goes on so far below the site, because the ground is not even. */
   readonly buried: number;
+  /** How far the cloth of the front, the right, the back, and the left wall may hang inward. */
+  readonly loose: readonly number[];
 }
 
 /** What a scaffold has to go around, and what it has to leave alone. */
@@ -69,8 +72,11 @@ export const FARTHEST = 3.5;
 const LEVEL = 0.22;
 /** Rooms that make a difference to what fits there. Fewer kinds of them make fewer scaffolds. */
 const ROOMS = [0, 0.7, 1.3, 1.75, 2.1, 2.6, 3.25] as const;
-/** What is lower than this may stand in the open. */
-const LOW = 0.5;
+/**
+ * What is no higher than this needs no cover. Where it reaches out beyond the walls, people take it
+ * in before they put up a scaffold, see `src/view/sites.ts`.
+ */
+export const LOW = 1.5;
 /** Distance from one pole to the next. */
 const BAY = 2.2;
 /** The ridge of a roof has poles of its own if it is at least this far from the walls. */
@@ -79,6 +85,8 @@ const LEAST_BAY = 1.2;
 const APART = { usual: 0.35, least: 0.08 };
 /** Poles, ledgers, and folds reach so far out from the cloth. */
 export const THICK = 0.2;
+/** So close to a wall, folds of cloth end, in meters. */
+const TOUCHES = 0.05;
 /** Distance from a building to the cloth over it. The cloth hangs a little between its lines. */
 const ABOVE = 0.4;
 /** The least height of the cloth, and that beside a gate. */
@@ -102,10 +110,10 @@ interface Cell {
 }
 
 /** The squares of a building that need cover. */
-function cellsOf({ bulk, scale, half }: Block): Cell[] {
+function cellsOf({ bulk, scale, half }: Block, above: number): Cell[] {
   const within = (value: number, axis: 0 | 1): number => clamp(value, -half[axis], half[axis]) * scale;
   return bulk.heights.flatMap((height, i): Cell[] => {
-    if (height < LOW) return [];
+    if (height <= above) return [];
     const [column, row] = [bulk.x + (i % bulk.columns), bulk.z + Math.floor(i / bulk.columns)];
     return [
       {
@@ -115,6 +123,23 @@ function cellsOf({ bulk, scale, half }: Block): Cell[] {
       },
     ];
   });
+}
+
+/** From where to where cells reach along one axis. */
+const spanOf = (cells: readonly Cell[], axis: 0 | 1): readonly [number, number] => [
+  Math.min(...cells.map(({ low }) => low[axis])),
+  Math.max(...cells.map(({ high }) => high[axis])),
+];
+
+/** The left, the back, the right, and the front of what cloth has to cover of an object. */
+export function wallsAround(
+  model: ObjectModel,
+): [left: number, back: number, right: number, front: number] {
+  const half = [model.width / 2, model.depth / 2] as const;
+  const cells = cellsOf({ bulk: bulkOf(model), scale: 1, half }, LOW);
+  if (cells.length === 0) return [-half[0], -half[1], ...half];
+  const [[left, right], [back, front]] = [spanOf(cells, 0), spanOf(cells, 1)];
+  return [left, back, right, front];
 }
 
 const rounded = (value: number): number => Math.round(value * 100) / 100;
@@ -200,7 +225,7 @@ function drapedOver(cells: readonly Cell[], xs: readonly number[], zs: readonly 
 }
 
 /** The ridge and the eaves of the cloth rise and fall by no more than this along a site. */
-const GENTLE = 0.12;
+const GENTLE = 0.4;
 
 /** Takes the bumps out of the cloth along the site, as people do who tie poles to a straight line. */
 function tidied(heights: number[], xs: readonly number[], zs: readonly number[]): number[] {
@@ -254,9 +279,10 @@ function gapsOf(
         fromZ = Math.min(fromZ, z - apart);
       }
     if (fromX > endX || fromZ > endZ || fromX < LEFT_OF_WALL || fromZ < LEFT_OF_WALL) return null;
+    // What reaches out beyond the walls lies against them for now.
     const isNeeded = cells.some(({ low, high }) => {
-      const x = isRight ? high[0] - midX : midX - low[0];
-      const z = isFront ? high[1] - midZ : midZ - low[1];
+      const x = Math.min(endX, isRight ? high[0] - midX : midX - low[0]);
+      const z = Math.min(endZ, isFront ? high[1] - midZ : midZ - low[1]);
       return x > fromX && z > fromZ;
     });
     return isNeeded ? null : { isRight, isFront, x: midX + signX * fromX, z: midZ + signZ * fromZ };
@@ -285,12 +311,8 @@ export function frameAround({
   levelTo = () => 0,
   isOnDeck = false,
 }: Lot): Frame {
-  const cells = blocks.flatMap(cellsOf);
-  const spanOf = (axis: 0 | 1): readonly [number, number] => [
-    Math.min(...cells.map(({ low }) => low[axis])),
-    Math.max(...cells.map(({ high }) => high[axis])),
-  ];
-  const [[left, right], [back, front]] = [spanOf(0), spanOf(1)];
+  const cells = blocks.flatMap((block) => cellsOf(block, LOW));
+  const [[left, right], [back, front]] = [spanOf(cells, 0), spanOf(cells, 1)];
   /** Where whoever comes out of a door goes through a wall. */
   const passages = doors.map(({ x, z, heading }) => {
     const [dx, dz] = [Math.sin(heading), Math.cos(heading)];
@@ -300,7 +322,8 @@ export function frameAround({
     return { side, passes };
   });
   // A gate needs its whole wall.
-  const gaps = doors.length > 0 ? [] : gapsOf(cells, [left, right], [back, front], isTaken);
+  const everything = blocks.flatMap((block) => cellsOf(block, 0));
+  const gaps = doors.length > 0 ? [] : gapsOf(everything, [left, right], [back, front], isTaken);
   const isInGap = (side: number, along: number): boolean =>
     gaps.some(({ isRight, isFront, x, z }) =>
       side % 2 === 0
@@ -330,11 +353,14 @@ export function frameAround({
     }
     return least;
   };
-  const walls = [front, right, back, left].map((wall, side) => {
+  const bare = [front, right, back, left];
+  const aparts = bare.map((wall, side) => {
     const free = roomAt(side, wall, side % 2 === 0 ? [left, right] : [back, front], false);
-    const apart = clamp(free - THICK - 0.05, APART.least, APART.usual);
-    return wall + OUT[side]!.reduce((a: number, b) => a + b, 0) * apart;
+    return clamp(free - THICK - 0.05, APART.least, APART.usual);
   });
+  const walls = bare.map(
+    (wall, side) => wall + OUT[side]!.reduce((a: number, b) => a + b, 0) * aparts[side]!,
+  );
   const [frontWall, rightWall, backWall, leftWall] = walls as [number, number, number, number];
 
   const passes = passages.map((one) => ({
@@ -371,7 +397,7 @@ export function frameAround({
     ...{ isRight, isFront },
     ...{ column: nearest(xs, x), row: nearest(zs, z) },
   }));
-  const room = wallsOf({ xs, zs, notches, gates, room: [], heights, buried: 0 }).map((wall, i) =>
+  const room = wallsOf({ xs, zs, notches, gates, room: [], heights, buried: 0, loose: [] }).map((wall, i) =>
     wall.lines.slice(1).map((to, field) => {
       // Nothing fits between a notch and what stands in it.
       if (i > 3) return 0;
@@ -388,9 +414,10 @@ export function frameAround({
       ),
     ),
   );
-  const buried = isOnDeck ? 0.03 : Math.min(1.5, 0.25 + Math.ceil(-lowest / 0.25) * 0.25);
+  const buried = isOnDeck ? 0.03 : 0.25 + Math.ceil(-lowest / 0.25) * 0.25;
   return {
     ...{ xs, zs, gates, notches, room, buried },
+    loose: aparts.map((apart) => rounded(apart - TOUCHES)),
     heights: heights.map(rounded),
   };
 }
@@ -427,6 +454,7 @@ export class Wall {
   readonly room: readonly number[];
   /** Its end in the inner corner of a notch, where another wall stands across: 0, `fields`, or null. */
   readonly inner: number | null;
+  private readonly isAtNotch: boolean;
   /** The line that it stands on, and that of its first pole. */
   private readonly across: number;
   private readonly first: number;
@@ -445,6 +473,12 @@ export class Wall {
     this.lines = (side % 2 === 0 ? frame.xs : frame.zs).slice(first, last + 1);
     this.room = frame.room[number] ?? [];
     this.inner = inner;
+    this.isAtNotch = number !== side;
+  }
+
+  /** How far its cloth may hang inward, in meters. */
+  get loose(): number {
+    return (this.isAtNotch ? null : this.frame.loose[this.side]) ?? TOUCHES;
   }
 
   /** Where it stands on the other axis. */

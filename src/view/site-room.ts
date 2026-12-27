@@ -11,19 +11,26 @@ import { passageOf } from './doors.ts';
 import { RAFT_HALF } from './honeycomb.ts';
 import { bulkOf } from './objects/bulk.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { FARTHEST, GATE_HALF, type Block, type Lot } from './objects/frame.ts';
+import { FARTHEST, GATE_HALF, wallsAround, type Block, type Lot } from './objects/frame.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
+import { isCovered } from './unfolding.ts';
 import { waysOf } from './ways.ts';
+import { isTrack, spotsOf } from './yards.ts';
 
-/** Half of the ground that people on foot need, and that rovers need on both lanes, in meters. */
+/**
+ * Half of the ground that people on foot need, and that rovers need on both lanes, in meters. A
+ * rover is 3.2 meters wide and keeps 1.6 meters beside the middle.
+ */
 const FEET = GATE_HALF - 0.02;
-const ROVERS = 2.75;
+const ROVERS = 3.4;
 /** Half the width of a way that is a track. */
 const TRACK = 1;
 /** Free ground to keep in front of other things, and before the edge of a deck, in meters. */
 const APART = 0.12;
 const BEFORE_EDGE = 0.4;
 const STEP = 0.2;
+/** No plot reaches farther than this from its middle, in meters. */
+const LARGEST = 17;
 const CELL = 0.2;
 /** What carries a town, what does not stay where it is, and ropes, which nobody has measured. */
 const NOT_BESIDE = new Set<ObjectKind>([
@@ -86,14 +93,58 @@ class Taken {
   }
 }
 
+/** Everything that ever stands on one place: a house, the next one there, and what people add. */
+interface Plot {
+  x: number;
+  z: number;
+  sin: number;
+  cos: number;
+  /** Its walls to the right and ahead. */
+  low: [number, number];
+  high: [number, number];
+}
+
+/** How far a place is from the walls of a plot, in meters. */
+function beside({ x, z, sin, cos, low, high }: Plot, atX: number, atZ: number): number {
+  const [dx, dz] = [atX - x, atZ - z];
+  const [right, ahead] = [cos * dx - sin * dz, sin * dx + cos * dz];
+  return Math.hypot(
+    Math.max(low[0] - right, 0, right - high[0]),
+    Math.max(low[1] - ahead, 0, ahead - high[1]),
+  );
+}
+
 export class SiteRoom {
   private readonly plan: SettlementPlan;
   private readonly height: (x: number, z: number) => number;
   private lanes: readonly NearLane[] | null = null;
+  /** By row, the plot that it belongs to. */
+  private readonly plots = new Map<number, Plot>();
 
   constructor(plan: SettlementPlan, height: (x: number, z: number) => number) {
     this.plan = plan;
     this.height = height;
+    const known = new Map<string, Plot>();
+    plan.placements.forEach((p, row) => {
+      if (!isCovered(p.kind)) return;
+      const { x, z, heading } = p;
+      const place = `${x} ${z}`;
+      let plot = known.get(place);
+      if (!plot) {
+        const bare = { low: [0, 0], high: [0, 0] } satisfies Partial<Plot>;
+        plot = { x, z, sin: Math.sin(heading), cos: Math.cos(heading), ...bare } as Plot;
+        known.set(place, plot);
+      }
+      this.plots.set(row, plot);
+      const [left, back, right, front] = wallsAround(objectModel(p.kind, p.variant));
+      for (const [axis, low, high] of [
+        [0, left, right],
+        [1, back, front],
+      ] as const) {
+        plot.low[axis] = Math.min(plot.low[axis], low * p.scale);
+        plot.high[axis] = Math.max(plot.high[axis], high * p.scale);
+      }
+    });
   }
 
   /** The ways of a town, and the last steps from there to each door. */
@@ -101,6 +152,12 @@ export class SiteRoom {
     const { placements, paths } = this.plan;
     const ways = paths.length > 0 ? waysOf(placements, paths) : [];
     const lanes = [
+      // Rovers drive on the path itself. Where ways join, what feet wear into the ground leaves it.
+      ...paths
+        .filter(isTrack)
+        .flatMap(({ points }) =>
+          spotsOf(points).map((to, i, all): Lane => ({ from: all[i - 1] ?? to, to, half: ROVERS })),
+        ),
       ...ways.flatMap(({ points, half }) =>
         points.slice(1).map((to, i): Lane => ({
           ...{ from: points[i]!, to },
@@ -134,7 +191,11 @@ export class SiteRoom {
     const at = placements[rows[0]!]!;
     const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
     const homes = [...new Set(rows.flatMap((row) => placements[row]!.on ?? []))];
-    const own = new Set([...rows, ...homes]);
+    // What people had added to a house still stands when they begin to put another one there.
+    const added = placements.flatMap(({ on }, row) =>
+      on !== undefined && rows.slice(0, -1).includes(on) ? [row] : [],
+    );
+    const own = new Set([...rows, ...homes, ...added]);
     const reachOf = ({ kind, variant, scale }: Placement): number => {
       const { width, depth } = objectModel(kind, variant);
       return (Math.hypot(width, depth) / 2) * scale;
@@ -175,6 +236,20 @@ export class SiteRoom {
         for (const map of [taken, things]) map.take(x, z, half * Math.SQRT2, isIn);
       });
     });
+    // People may build on two plots at a time. Then each of them has only its half of the room.
+    const plot = this.plots.get(rows[0]!)!;
+    for (const other of new Set(this.plots.values())) {
+      if (other === plot || !isClose(other.x, other.z, reach + LARGEST)) continue;
+      const isTheirs = (right: number, ahead: number): boolean => {
+        const [x, z] = inWorld(right, ahead);
+        const away = beside(other, x, z);
+        return away < FARTHEST + 1 && away < beside(plot, x, z) + CELL / 2;
+      };
+      const half = Math.hypot(
+        ...([0, 1] as const).map((i) => Math.max(-other.low[i], other.high[i])),
+      );
+      taken.take(...inSite(other.x, other.z), half + FARTHEST + 1, isTheirs);
+    }
     this.lanes ??= this.allLanes();
     for (const lane of this.lanes) {
       if (!isClose(lane.x, lane.z, reach + lane.reach)) continue;

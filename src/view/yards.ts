@@ -19,8 +19,8 @@ type Spot = readonly [x: number, z: number];
 const BESIDE = [1.5, 1.25, 1, 0.8, 0.5] as const;
 /** Rovers drive beside the middle of their track, so it stays farther away. */
 const BESIDE_TRACK = [3.4, 3, 2.6, ...BESIDE] as const;
-/** Paths at least this wide are tracks of rovers, in meters. */
-const TRACK_WIDTH = 2;
+/** Whether rovers drive on a path. Those are wider than any others. */
+export const isTrack = ({ width }: Pick<WornPath, 'width'>): boolean => width > 2;
 /** So far from the straight way between two places, a way around is looked for, in meters. */
 const LOOKS = [8, 20, 45] as const;
 /** Some yards are this long, in meters, and whoever goes around one may meet the next. */
@@ -355,6 +355,6 @@ export const pathsAround = (yards: Yards, paths: readonly WornPath[]): WornPath[
   paths.map((path) => ({
     ...path,
     points: Float32Array.from(
-      yards.lead(spotsOf(path.points), path.width > TRACK_WIDTH ? BESIDE_TRACK : BESIDE).flat(),
+      yards.lead(spotsOf(path.points), isTrack(path) ? BESIDE_TRACK : BESIDE).flat(),
     ),
   }));

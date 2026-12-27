@@ -1,7 +1,7 @@
 /** Everything that people built, with one shader for outside and inside. */
 
 import { DUG_EDGE } from '../lookout.ts';
-import { FLOOR_LEFT, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
+import { FLOOR_LEFT, LAST_UNWALLED, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
 import { EASE, STEPS } from '../objects/raising.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
@@ -64,7 +64,15 @@ bool isBurned(float packed) { return markOf(packed, ${mark('burned')}) > 0.5; }
 /** 0 without a crack, 1 or 3 with an open one, and 2 or 4 with a closed one. From 3 on, it runs across. */
 float crackOf(float packed) { return markOf(packed, ${mark('crack')}); }
 /** How much of a building stands, from 0 to 1. */
-float builtOf(float packed) { return 1.0 - markOf(packed, ${mark('unbuilt')}) / ${(MARK_CHOICES.unbuilt - 1).toFixed(1)}; }
+float builtOf(float packed) {
+  float missing = markOf(packed, ${mark('unbuilt')});
+  return missing > ${LAST_UNWALLED}.5 ? 1.0 : 1.0 - missing / ${LAST_UNWALLED}.0;
+}
+/** How much there is of what is around the walls of a whole one, from 0 to 1. See Shown.apron. */
+float apronOf(float packed) {
+  float missing = markOf(packed, ${mark('unbuilt')}) - ${LAST_UNWALLED}.0;
+  return 1.0 - max(missing, 0.0) / ${(MARK_CHOICES.unbuilt - 1 - LAST_UNWALLED).toFixed(1)};
+}
 /** People take a building apart from the top down. This high it still stands, in meters. */
 float leftOf(float wreck) { return ${FLOOR_LEFT.toFixed(2)} * exp2(5.0 * (1.0 - wreck)); }
 /** Soil that lay on a roof has nothing below it any more. It slides in behind the low walls, and below the floor. */
@@ -76,6 +84,20 @@ uniform vec3 uSize; // width, height, and depth of the whole object, in meters
 
 /** Only corners know about it. */
 const GOING_UP = /* glsl */ `
+uniform vec4 uWalls; // the left, back, right, and front of what cloth has to cover, in meters
+/**
+ * Where a corner is while work goes on around the walls. Soil rises first. What reaches out beyond
+ * the walls, such as a stay, lies against them until people pull it out. What stands farther away,
+ * such as a fence, goes there below the ground and rises in its place.
+ */
+vec3 putOut(vec3 p, bool isSoil, float apron) {
+  if (isSoil) return vec3(p.x, p.y * smoothstep(0.0, 0.5, apron), p.z);
+  float way = smoothstep(0.5, 1.0, apron);
+  vec2 taken = clamp(p.xz, uWalls.xy, uWalls.zw);
+  if (distance(taken, p.xz) < 1.5) return vec3(mix(taken, p.xz, way), p.y).xzy;
+  float below = smoothstep(0.0, 0.3, way) * (1.0 - smoothstep(0.6, 1.0, way));
+  return vec3(mix(taken, p.xz, smoothstep(0.3, 0.6, way)), mix(p.y, -0.5, below)).xzy;
+}
 in vec4 origin; // where a corner comes from that goes up in its turn, and when. The last is 1 for all others
 #define EASE ${EASE}
 /**
@@ -254,10 +276,13 @@ void main() {
   }
 #ifndef HOSTED
   float built = builtOf(state.w);
+  float apron = apronOf(state.w);
 #ifdef BAR
   if (built < 1.0) at = goingUp(at, 0.0, false, built);
+  if (apron < 1.0) at = putOut(at, false, apron);
 #else
   if (built < 1.0) at = goingUp(at, abs(n.y), finish == 1, built);
+  if (apron < 1.0) at = putOut(at, finish == 1, apron);
 #endif
 #endif
 #ifdef BAR
@@ -954,6 +979,8 @@ void main() {
   }
   float built = builtOf(state.w);
   if (built < 1.0) at = goingUp(at, abs(normal.y) / max(length(normal.xyz), 1e-4), finishOf() == 1, built);
+  float apron = apronOf(state.w);
+  if (apron < 1.0) at = putOut(at, finishOf() == 1, apron);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
   float lies = instanceMatrix[3].y;
