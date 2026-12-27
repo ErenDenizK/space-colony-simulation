@@ -1,0 +1,71 @@
+
+ RUN  v5.1.2 .
+
+ ❯ test/view/works.test.ts (12 tests | 6 failed) 36807ms
+   ❯ a house that people build act by act (8)
+     × gets its panels on a cart, and its pile grows only when one is set down 1171ms
+     × moves only where somebody stands beside it, by day and by night 14493ms
+     × gets its panels through the porch, and nobody walks through the house after that 6887ms
+     × is built as well in other rehearsals 1278ms
+     × comes out of its cloth before its last day, and stands dark and shut 4209ms
+     × gets its people from the ship, who have one home at any moment 6367ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > gets its panels on a cart, and its pile grows only when one is set down
+ FAIL  test/view/works.test.ts > a house that people build act by act > is built as well in other rehearsals
+ FAIL  test/view/works.test.ts > a house that people build act by act > comes out of its cloth before its last day, and stands dark and shut
+ FAIL  test/view/works.test.ts > a house that people build act by act > gets its people from the ship, who have one home at any moment
+ReferenceError: isThrough is not defined
+ ❯ src/view/carts.ts:144:33
+    142|       const [front, back] = [long, -long].map((ahead) => besideOf({ x,…
+    143|       return (
+    144|         blocks.every((block) => !isThrough(block, front!, back!, ROOM_…
+       |                                 ^
+    145|         way.slice(1).every((spot, i) => !isThrough({ x, z, heading, ..…
+    146|       );
+ ❯ isFree src/view/carts.ts:144:16
+ ❯ Carts.standAt src/view/carts.ts:148:19
+ ❯ Works.haul src/view/works.ts:1658:30
+ ❯ Works.plan src/view/works.ts:963:64
+ ❯ Works.next src/view/works.ts:918:12
+ ❯ src/view/traffic.ts:654:29
+ ❯ Traffic.smoothly src/view/traffic.ts:288:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > moves only where somebody stands beside it, by day and by night
+AssertionError: rammer 0 moves alone on day 14.282893518524128: expected 2.236001071630131 to be less than 1.2
+ ❯ test/view/works.test.ts:189:67
+    187|         ),
+    188|       );
+    189|       expect(nearest, `${kind} moves alone on day ${living.day}`).toBe…
+       |                                                                   ^
+    190|       seen.add(kind);
+    191|     }
+ ❯ Living.watch test/view/living.ts:179:7
+ ❯ watchClosely test/view/works.test.ts:121:10
+ ❯ test/view/works.test.ts:289:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/view/works.test.ts > a house that people build act by act > gets its panels through the porch, and nobody walks through the house after that
+AssertionError: rake 0 moves alone on day 35.073472222219486: expected 1.2188481850194437 to be less than 1.2
+ ❯ test/view/works.test.ts:189:67
+    187|         ),
+    188|       );
+    189|       expect(nearest, `${kind} moves alone on day ${living.day}`).toBe…
+       |                                                                   ^
+    190|       seen.add(kind);
+    191|     }
+ ❯ Living.watch test/view/living.ts:179:7
+ ❯ watchClosely test/view/works.test.ts:121:10
+ ❯ test/view/works.test.ts:294:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 6 passed (12)
+   Start at  02:44:36
+   Duration  39.66s (tests 93%, import 5%, transform 2%)
