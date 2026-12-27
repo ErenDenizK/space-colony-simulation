@@ -8,9 +8,9 @@
  * of it. Time slows down for them, and hurries on in between.
  */
 
-import { countOf, eventsOf, spokenDays } from '../core/colony/colony.ts';
+import { countOf, spokenDays } from '../core/colony/colony.ts';
 import { hasTwin } from '../core/colony/compare.ts';
-import { EVENT_TYPES, isYours } from '../core/colony/events.ts';
+import { EVENT_TYPES, firstLike, isYours } from '../core/colony/events.ts';
 import type { Question } from '../core/colony/questions.ts';
 import { HOW_THEY_DIE, traceCauses } from '../core/colony/report.ts';
 import {
@@ -189,15 +189,6 @@ function reasonOf(event: ColonyEvent, told: ReadonlySet<string>): string | null 
   return null;
 }
 
-/**
- * The first event of the kind in the log, which says what in this world does it, and which was too
- * small to be told here. What a visitor did has a reason of its own.
- */
-function firstLike(state: ColonyState, event: ColonyEvent): ColonyEvent {
-  if (isYours(event)) return event;
-  return eventsOf(state, event.kind).find((one) => !isYours(one)) ?? event;
-}
-
 /** A sentence for what came of an event, or for why it happened. */
 function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<string>): string {
   const { state } = record;
@@ -210,6 +201,7 @@ function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<stri
   // The first of each kind that is told says what in this world does it.
   const { fromTheWorld } = EVENT_TYPES[event.kind];
   const isFirst = fromTheWorld && !told.has(event.kind);
+  // That one may have been too small to be told here.
   if (isFirst) tell(reasonOf(firstLike(state, event), told));
   if (fromTheWorld) told.add(event.kind);
   const alone = event.people.length === 1 && (event.kind === 'death' || event.kind === 'birth');

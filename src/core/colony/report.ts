@@ -12,7 +12,7 @@ import {
   structuresOf,
 } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
-import { EVENT_TYPES } from './events.ts';
+import { EVENT_TYPES, firstLike } from './events.ts';
 import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
 import { cameBackWorse } from './systems/farm.ts';
 import { generatorOutput } from './systems/power.ts';
@@ -173,7 +173,10 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
     visited.add(event.id).add(worst.id);
     if (!sameKind && !told) steps.push({ day: worst.day, text: blow.text, event: worst.id });
     const root = worst.causes[0];
-    const fact = worst.causes.find((cause) => 'fact' in cause);
+    // Why the world does this is told with the first blow of its kind, and later ones only count.
+    const { fromTheWorld } = EVENT_TYPES[worst.kind];
+    const { causes } = fromTheWorld ? firstLike(state, worst) : worst;
+    const fact = causes.find((cause) => 'fact' in cause);
     const events = causeEvents(state, worst).filter(
       // A ship makes it possible to leave. It is never the reason.
       (candidate) => !visited.has(candidate.id) && candidate.kind !== 'ship-arrived',

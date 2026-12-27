@@ -6,6 +6,7 @@
 
 import { listOf } from '../core/colony/colony.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
+import { sleepsAboard } from './building-words.ts';
 
 /** Years in which somebody is told with their family, in a town and in a small village. */
 const FAMILY_YEARS = 8;
@@ -16,6 +17,8 @@ const VILLAGE = 60;
 const NEWS_YEARS = 3;
 /** Children below this age do not remember somebody who is gone, as in `systems/rules.ts`. */
 const MEMORY_YEARS = 5;
+/** Letters that the line at the window has room for. */
+const ROOM = 64;
 /** Whoever is younger than this lands as somebody's child. */
 const GROWN_UP_YEARS = 18;
 
@@ -73,39 +76,76 @@ const homeOn = ({ homes }: Person, day: number): number | null =>
 const childWord = ({ female }: Person): string => (female ? 'daughter' : 'son');
 const parentWord = ({ female }: Person): string => (female ? 'mother' : 'father');
 
-/** "her son Luca", or "2 children" where their names would take too much room. */
-function childrenOf(person: Person, children: readonly Person[]): string | null {
+const her = ({ female }: Person): string => (female ? 'her' : 'his');
+
+/** "her son Luca", or "their 2 children" for a couple. More names would take too much room. */
+function childrenOf(person: Person, children: readonly Person[], mate?: Person): string | null {
   const [child] = children;
   if (!child) return null;
-  if (children.length > 1) return `${children.length} children`;
-  return `${person.female ? 'her' : 'his'} ${childWord(child)} ${first(child)}`;
+  const areTheirs = mate && children.every(({ parents }) => parents?.includes(mate.id));
+  const whose = areTheirs ? 'their' : her(person);
+  if (children.length > 1) return `${whose} ${children.length} children`;
+  return `${whose} ${childWord(child)} ${first(child)}`;
 }
 
 /** "her parents Ada and Luca", or "his mother Ada". */
 function parentsOf(person: Person, parents: readonly Person[]): string | null {
   const [parent] = parents;
   if (!parent) return null;
-  const her = person.female ? 'her' : 'his';
   return parents.length > 1
-    ? `${her} parents ${parents.map(first).join(' and ')}`
-    : `${her} ${parentWord(parent)} ${first(parent)}`;
+    ? `${her(person)} parents ${parents.map(first).join(' and ')}`
+    : `${her(person)} ${parentWord(parent)} ${first(parent)}`;
+}
+
+/** Who walked down the first ramp with somebody. Whoever has a family of their own came with that. */
+function companyOf(state: ColonyState, person: Person): { mate?: Person; others: Person[] } {
+  const people = (ids: readonly number[]): Person[] =>
+    ids.map((id) => state.people[id]!).filter(isFounder);
+  const [mate] = people(person.partners.filter(({ from }) => from < 0).map(({ id }) => id));
+  const children = people(person.children);
+  if (mate) return { mate, others: children };
+  return { others: children.length > 0 ? children : people(person.parents ?? []) };
 }
 
 /**
- * Whom somebody walked down the first ramp with, such as "Luca and 2 children", or null for whoever
- * came alone. A day leaves out those who are gone by then.
+ * Whom somebody landed with, such as "his partner Mei and their 2 children", or null for whoever
+ * came alone. All of them are told, whatever became of them.
  */
-export function cameWith(state: ColonyState, person: Person, day = 0): string | null {
+export function cameWith(state: ColonyState, person: Person): string | null {
   if (!isFounder(person)) return null;
-  const isAlong = (other: Person): boolean => isFounder(other) && isHere(other, day);
-  const people = (ids: readonly number[]): Person[] =>
-    ids.map((id) => state.people[id]!).filter(isAlong);
-  const mates = people(person.partners.filter(({ from }) => from < 0).map(({ id }) => id));
-  const own = [...mates.map(first), childrenOf(person, people(person.children))].filter(
-    (part) => part !== null,
-  );
-  // Whoever has a family of their own is told with that one.
-  return own.length > 0 ? listOf(own) : parentsOf(person, people(person.parents ?? []));
+  const { mate, others } = companyOf(state, person);
+  const isChild = others.some(({ id }) => person.children.includes(id));
+  const words = [
+    mate && `${her(person)} partner ${first(mate)}`,
+    isChild ? childrenOf(person, others, mate) : parentsOf(person, others),
+  ].filter((part) => part);
+  return words.length > 0 ? words.join(' and ') : null;
+}
+
+/** The same for the first year, in one line, and who of them is gone by then. */
+function cameAlong(state: ColonyState, person: Person, day: number): string | null {
+  const along = cameWith(state, person);
+  if (!along) return null;
+  const { mate, others } = companyOf(state, person);
+  const gone = [...(mate ? [mate] : []), ...others].filter((one) => !isHere(one, day));
+  const [one] = gone;
+  const haveDied = gone.every(({ end }) => end?.kind === 'died');
+  const fate = (who: string): string =>
+    !one ? '' : ` ${who} ${gone.length === 1 ? 'has' : 'have'} ${haveDied ? 'died' : 'gone home'}.`;
+  const names = fate(listOf(gone.map(first)));
+  const age = Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
+  // Where names are long, "Mei and their son Luca" says as well who Mei is.
+  const briefly = along.replace(/^(?:her|his) partner (?=.* and )/, '');
+  const atLeast = briefly.replace(/(?:their|her|his) (son|daughter) \S+$/, 'a $1');
+  const inShort = `${first(person)}, ${age}, came with`;
+  const lines = [
+    `${person.name}, ${age}, came with ${along}.${names}`,
+    `${person.name}, ${age}, came with ${briefly}.${names}`,
+    `${inShort} ${briefly}.${names}`,
+    `${inShort} ${atLeast}.${names}`,
+    `${inShort} ${atLeast}.${fate(gone.length === 1 ? 'One' : String(gone.length))}`,
+  ];
+  return lines.find(({ length }) => length <= ROOM) ?? lines.at(-1)!;
 }
 
 /** Who of the closest family shares a home with somebody, in words, or who else of it is here. */
@@ -119,12 +159,17 @@ function familyOf(state: ColonyState, person: Person, day: number): string {
     .map((id) => state.people[id]!)
     .filter((child) => isHere(child, day));
   const house = homeOn(person, day);
-  const isNear = (other: Person): boolean => house !== null && homeOn(other, day) === house;
+  // Everybody who sleeps aboard shares one roof.
+  const isAboard = sleepsAboard(state, house, day);
+  const isNear = (other: Person): boolean =>
+    house === null
+      ? isAboard && sleepsAboard(state, homeOn(other, day), day)
+      : homeOn(other, day) === house;
   const home: string[] = [];
   const isMateHere = mate !== null && isHere(mate, day);
   if (isMateHere && isNear(mate)) home.push(first(mate));
   const near = children.filter(isNear);
-  const own = childrenOf(person, near);
+  const own = childrenOf(person, near, isMateHere ? mate : undefined);
   if (own) home.push(own);
   const parents = (person.parents ?? [])
     .map((id) => state.people[id]!)
@@ -218,8 +263,8 @@ export function knownLine(
   const hasFamily =
     person.partners.some(({ from }) => from <= day) ||
     person.children.some((id) => state.people[id]!.bornDay <= day);
-  const along = day < DAYS_PER_YEAR ? cameWith(state, person, day) : null;
-  if (along) return `${person.name}, ${age}, came with ${along}.`;
+  const along = day < DAYS_PER_YEAR ? cameAlong(state, person, day) : null;
+  if (along) return along;
   if (day < DAYS_PER_YEAR && !hasFamily)
     return `The youngest of the ${foundersOf(state).length} who came is ${person.name}.`;
   const familyYears = here.length <= VILLAGE ? VILLAGE_YEARS : FAMILY_YEARS;

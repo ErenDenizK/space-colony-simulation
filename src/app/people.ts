@@ -1,6 +1,6 @@
 /** Tells who lives behind a window, as far as the visitor has come in time. */
 
-import { countOf, listOf, tradeOn } from '../core/colony/colony.ts';
+import { countOf, listOf, spokenAge, tradeOn } from '../core/colony/colony.ts';
 import { HOW_THEY_DIE } from '../core/colony/report.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import { cameWith, foundersOf, known } from './known.ts';
@@ -23,6 +23,12 @@ function year(day: number): number {
   return Math.floor(day / DAYS_PER_YEAR);
 }
 
+/** The age that somebody had on a day, such as "at 41", or "not yet a year old". */
+export function ageAt({ bornDay }: Person, day: number, word = 'at'): string {
+  const years = (day - bornDay) / DAYS_PER_YEAR;
+  return years < 1 ? spokenAge(years) : `${word} ${spokenAge(years)}`;
+}
+
 function names(state: ColonyState, ids: readonly number[]): string {
   const found = ids
     .map((id) => state.people[id]?.name.split(' ')[0])
@@ -43,9 +49,8 @@ export function farewell(state: ColonyState, id: number, day: number): Portrait 
   } else if (end.kind === 'left') {
     lines.push(`Lived here until year ${year(end.day)}, and went home by ship.`);
   } else {
-    const age = Math.floor((end.day - person.bornDay) / DAYS_PER_YEAR);
     lines.push(
-      `Lived here and died ${HOW_ONE_DIES[end.cause!]} in year ${year(end.day)}, aged ${age}.`,
+      `Lived here and died ${HOW_ONE_DIES[end.cause!]} in year ${year(end.day)}, ${ageAt(person, end.day, 'aged')}.`,
     );
   }
   const survivors = state.people.some(
@@ -60,7 +65,7 @@ export function portrait(state: ColonyState, id: number, day: number): Portrait 
   const person = state.people[id] as Person;
   const { end } = person;
   if (end && end.day <= day) {
-    const then = `in year ${year(end.day)}, at ${Math.floor((end.day - person.bornDay) / DAYS_PER_YEAR)}.`;
+    const then = `in year ${year(end.day)}, ${ageAt(person, end.day)}.`;
     const how = end.kind === 'left' ? 'Went home by ship' : `Died ${HOW_ONE_DIES[end.cause!]}`;
     return { name: person.name, lines: [`${how} ${then}`] };
   }

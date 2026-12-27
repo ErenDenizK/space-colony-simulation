@@ -95,6 +95,41 @@ describe('the trail in the report', () => {
     expect(chain[at + 1]).toBe('There is not enough power.');
   });
 
+  it('ends with what the world does and not with how often it has done it', () => {
+    const { tell, dies, end } = story();
+    const nature = 'The ground here moves because the giant kneads the moon.';
+    tell(3, 'quake', 'The ground shakes.', [{ fact: nature }]);
+    tell(9, 'quake', 'The ground shakes.', [{ fact: 'It is the second quake in ten years.' }]);
+    const last = tell(20, 'quake', 'The ground shakes, and 9 buildings crack.', [
+      { fact: 'It is the third quake in twenty years.' },
+    ]);
+    const chain = end(20.1, [dies(20.1, 40, [last])]);
+    expect(chain.join(' ')).toContain(nature);
+    expect(chain.join(' ')).not.toContain('third quake');
+  });
+
+  it('does not say of a baby that it was zero years old', () => {
+    const { context } = story();
+    const { state } = context;
+    const [one, other] = living(state);
+    one!.bornDay = state.clock.day - 200;
+    other!.bornDay = state.clock.day - 400;
+    for (const person of [one!, other!])
+      recordDeaths(context, [person], 'illness', WHY, 'after an illness');
+    const texts = state.log.slice(-2).map(({ text }) => text);
+    expect(texts[0]).toBe(`${one!.name}, not yet a year old, dies after an illness.`);
+    expect(texts[1]).toBe(`${other!.name}, 1, dies after an illness.`);
+  });
+
+  it('gives a blow that a visitor has dealt its own reason', () => {
+    const { tell, dies, end } = story();
+    const nature = 'The ground here moves because the giant kneads the moon.';
+    tell(3, 'quake', 'The ground shakes.', [{ fact: nature }]);
+    const yours = tell(20, 'quake', 'The ground shakes.', [{ fact: 'You changed this.' }]);
+    const chain = end(20.1, [dies(20.1, 40, [yours])]);
+    expect(chain.join(' ')).not.toContain(nature);
+  });
+
   it('speaks of a sinking platform and not of a lack of lift', () => {
     const { tell, dies, end } = story();
     const low = tell(12, 'shortage', 'The platform is sinking.', WHY, { shortage: 'lift' });

@@ -19,7 +19,7 @@ import { GROWN, type Errand } from '../view/errands.ts';
 import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
 import { howItBegan, sleepsAboard } from './building-words.ts';
-import { HOW_ONE_DIES } from './people.ts';
+import { ageAt, HOW_ONE_DIES } from './people.ts';
 
 export interface Reply {
   readonly text: string;
@@ -196,7 +196,7 @@ class Words {
   stone(id: number): string {
     const person = this.person(id);
     const { day, cause } = person.end!;
-    return `${person.name} died ${HOW_ONE_DIES[cause!]} in year ${yearOf(day)}, aged ${ageOn(person, day)}.`;
+    return `${person.name} died ${HOW_ONE_DIES[cause!]} in year ${yearOf(day)}, ${ageAt(person, day, 'aged')}.`;
   }
 
   structure(structure: Structure): string {

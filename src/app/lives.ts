@@ -6,7 +6,7 @@
  * those with the rarest ones are offered.
  */
 
-import { countOf, listOf, structureName } from '../core/colony/colony.ts';
+import { countOf, listOf, spokenAge, structureName } from '../core/colony/colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -18,7 +18,7 @@ import { clamp } from '../core/math.ts';
 import type { Beat } from './beats.ts';
 import { sharesOf, sleepsAboard } from './building-words.ts';
 import { cameWith, known } from './known.ts';
-import { HOW_ONE_DIES } from './people.ts';
+import { ageAt, HOW_ONE_DIES } from './people.ts';
 
 /** One thing that happened to somebody. */
 interface Fact {
@@ -69,9 +69,8 @@ const LONELY_YEARS = 3;
 
 const first = (person: Person): string => person.name.split(' ')[0]!;
 
-function ageOn(person: Person, day: number): number {
-  return Math.floor((day - person.bornDay) / DAYS_PER_YEAR);
-}
+const yearsOn = ({ bornDay }: Person, day: number): number => (day - bornDay) / DAYS_PER_YEAR;
+const ageOn = (person: Person, day: number): number => Math.floor(yearsOn(person, day));
 
 function homeOn(person: Person, day: number): number | null {
   return person.homes.findLast((home) => home.day <= day)?.house ?? null;
@@ -209,7 +208,7 @@ function factsOf(record: Record, person: Person): Fact[] {
       'arrived',
       0,
       Math.max(0, person.arrivedDay),
-      `${first(person)} steps off ${person.arrivedDay <= 0 ? 'the first ship' : 'a ship'}${along ? ` with ${along}` : ''}, ${ageOn(person, person.arrivedDay)} years old.`,
+      `${first(person)}, ${ageOn(person, person.arrivedDay)}, steps off ${person.arrivedDay <= 0 ? 'the first ship' : 'a ship'}${along ? ` with ${along}` : ''}.`,
     );
 
   // Losses in childhood
@@ -217,27 +216,31 @@ function factsOf(record: Record, person: Person): Fact[] {
     .filter(({ end }) => end?.kind === 'died' && ageOn(person, end.day) < CHILDHOOD_YEARS)
     .filter(({ end }) => end!.day >= person.bornDay)
     .sort((a, b) => a.end!.day - b.end!.day);
-  const [one, two] = lost;
-  if (one && (!two || two.end!.day > one.end!.day)) {
+  const [one] = lost;
+  // Whoever landed with one parent has only that one to lose.
+  const last = lost.length === parents.length ? lost.at(-1) : undefined;
+  if (one && one !== last && one.end!.day !== last?.end!.day) {
     const violent = VIOLENT.has(one.end!.cause!);
     add(
       'lost a parent',
       violent ? 2 : 1,
       one.end!.day,
-      `${first(one)}, the ${parentWord(one)}, dies${howItEnded(one.end!.cause)}. ${first(person)} is ${ageOn(person, one.end!.day)}.`,
+      `${first(one)}, the ${parentWord(one)}, dies${howItEnded(one.end!.cause)}. ${first(person)} is ${spokenAge(yearsOn(person, one.end!.day))}.`,
     );
   }
-  if (two) {
-    const age = ageOn(person, two.end!.day);
-    const both = one!.end!.day === two.end!.day;
+  if (last) {
+    const { day, cause } = last.end!;
+    const age = ageOn(person, day);
+    const both = one !== last && one!.end!.day === day;
+    const when = age < 1 ? 'before the first birthday' : null;
     add(
       'orphan',
       4,
-      two.end!.day,
+      day,
       both
-        ? `Both parents die on one day${howItEnded(two.end!.cause)}. ${first(person)} is ${age}.`
-        : `${first(two)}, the ${parentWord(two)}, dies${howItEnded(two.end!.cause)}. ${first(person)} is an orphan at ${age}.`,
-      `an orphan at ${inWords(age)}`,
+        ? `Both parents die on one day${howItEnded(cause)}. ${first(person)} is ${spokenAge(yearsOn(person, day))}.`
+        : `${first(last)}, the ${parentWord(last)}, dies${howItEnded(cause)}. ${first(person)} is an orphan ${when ?? `at ${age}`}.`,
+      `an orphan ${when ?? `at ${inWords(age)}`}`,
     );
   }
 
@@ -280,8 +283,8 @@ function factsOf(record: Record, person: Person): Fact[] {
       1.2 * grief.length,
       day,
       grief.length === 1
-        ? `${first(grief[0]!)}, the ${childWord(grief[0]!)}, dies${howItEnded(cause)}, at ${ageOn(grief[0]!, day)}.`
-        : `${listOf(grief.map((child) => `${first(child)}, ${ageOn(child, child.end!.day)}`))}: ${inWords(grief.length)} children die${howItEnded(cause)}.`,
+        ? `${first(grief[0]!)}, the ${childWord(grief[0]!)}, dies${howItEnded(cause)}, ${ageAt(grief[0]!, day)}.`
+        : `${listOf(grief.map((child) => `${first(child)}, ${spokenAge(yearsOn(child, child.end!.day))}`))}: ${inWords(grief.length)} children die${howItEnded(cause)}.`,
       last ? `who outlived ${howMany} children` : undefined,
     );
   }
@@ -438,13 +441,18 @@ function factsOf(record: Record, person: Person): Fact[] {
         'the last of all',
       );
     else if (end.kind === 'left')
-      add('left', 1, end.day, `${first(person)} boards a ship and leaves, at ${age}.`);
+      add(
+        'left',
+        1,
+        end.day,
+        `${first(person)} boards a ship and leaves, ${ageAt(person, end.day)}.`,
+      );
     else
       add(
         'died',
         age >= 90 ? 1.5 : 0,
         end.day,
-        `${first(person)} dies${howItEnded(end.cause)}, at ${age}.`,
+        `${first(person)} dies${howItEnded(end.cause)}, ${ageAt(person, end.day)}.`,
         age >= 90 ? `who lived to ${age}` : undefined,
       );
   }

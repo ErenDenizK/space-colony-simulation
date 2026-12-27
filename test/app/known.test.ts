@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foundersOf, hostOn, known, knownLine } from '../../src/app/known.ts';
-import { runColony, runColonyUntil } from '../../src/core/colony/engine.ts';
+import { foundColony, runColony, runColonyUntil } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
@@ -63,7 +63,7 @@ describe('the person a visitor gets to know', () => {
       expect(parents).toContain(person);
       for (const other of parents) expect(other.bornDay).toBeLessThanOrEqual(person.bornDay);
       expect(knownLine(state, person, 0)).toMatch(
-        /^\S+ \S+, \d\d, came with (\S+ and )?(\d children|(her|his) (son|daughter) \S+)( and .+)?\.$/,
+        /^\S+ \S+, \d\d, came with (((her|his) partner )?\S+ and )?(their|her|his) (\d children|(son|daughter) \S+)\.$/,
       );
     }
   });
@@ -85,6 +85,46 @@ describe('the person a visitor gets to know', () => {
             /no family|alone|youngest/,
           );
         }
+  });
+
+  it('names all who landed with them in the first year, and says who has died since', () => {
+    let lost = 0;
+    for (const planet of PRESETS) {
+      const { state } = foundColony(createExperiment(planet, 1, { party: 'families' }));
+      for (const person of foundersOf(state)) {
+        const children = person.children.map((id) => state.people[id]!);
+        const mates = person.partners.map(({ id }) => state.people[id]!);
+        const landed = [...mates, ...children];
+        for (const [i, other] of landed.entries()) {
+          const line = knownLine(state, person, 90);
+          expect(line.length, line).toBeLessThan(65);
+          if (children.length > 1) expect(line).toContain(` ${children.length} children`);
+          expect(/ died\.$/.test(line), line).toBe(i > 0);
+          // One after the other dies, and nobody is dropped from the line.
+          other.end = { day: 50, kind: 'died', cause: 'illness', event: 0 };
+          lost += 1;
+          expect(knownLine(state, person, 90)).toMatch(/ (has|have) died\.$/);
+          expect(knownLine(state, person, 49)).not.toMatch(/died/);
+        }
+        for (const other of landed) other.end = null;
+      }
+    }
+    expect(lost).toBeGreaterThan(100);
+  });
+
+  it('lives with the family also aboard the ship, where all share one roof', () => {
+    const { state } = runColonyUntil(
+      {
+        ...createExperiment(findPreset('maren'), 2, { crew: 12, cargoTonnes: 100, party: 'crew' }),
+        founding: 'gradual',
+      },
+      300,
+    );
+    const [ada, luca] = state.people as [Person, Person];
+    for (const one of [ada, luca]) one.homes = [{ house: null, day: 0 }];
+    ada.partners = [{ id: luca.id, from: 10, until: null, end: null }];
+    expect(state.ship!.days.findLast((one) => one.day <= 100)!.aboard).toBeGreaterThan(0);
+    expect(knownLine(state, ada, 100)).toContain(`and lives with ${luca.name.split(' ')[0]}.`);
   });
 
   it('is told in one short line, and to the end once nobody is there', () => {
