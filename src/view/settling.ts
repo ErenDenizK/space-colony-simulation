@@ -75,6 +75,8 @@ export interface Pad {
   slope: readonly [number, number];
   /** How far the thing has sunk in, drawn as ground that rises around it, in meters. */
   sunk: number;
+  /** Whether machines have cleared it: no slab of rock and no puddle is left there. */
+  isCleared?: boolean;
 }
 
 export interface Settling {
@@ -130,6 +132,8 @@ const PASSING = new Set<ObjectKind>([
   'rover',
   'sitter',
   'spoil-heap',
+  // Each stake has a foot of its own.
+  'stakes',
 ]);
 
 /** What people heap soil against where no air protects them. */
@@ -429,6 +433,8 @@ function cellsOf(pads: readonly Pad[]): ReadonlyMap<number, readonly Pad[]> {
   if (known) return known;
   const found = new Map<number, Pad[]>();
   for (const pad of pads) {
+    // Ground that was only cleared lies as high as before.
+    if (pad.sunk === 0 && pad.slope[0] === 0 && pad.slope[1] === 0) continue;
     const reach = padReach(pad);
     const last = (at: number): number => Math.floor((at + reach) / CELL);
     for (let i = Math.floor((pad.x - reach) / CELL); i <= last(pad.x); i += 1)

@@ -313,6 +313,13 @@ const PASSAGE_LAMP = 0.1;
 /** Steam above molten rock, lit from below. */
 const HOT_STEAM: Rgb = [1, 0.16, 0.025];
 /**
+ * How bright molten rock is at most, against the light that the eye is used to. The town that people
+ * found themselves has one picture that shows for years, and by night the ship is what counts in it.
+ */
+const MOLTEN_SHOWS = { usual: 3.2, surveyed: 0.8 };
+/** How strongly molten rock shines on the sea before that town, against the rock itself. */
+const MOLTEN_ON_SEA = 0.5;
+/**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
  * something. The lamps get a part of that back on the water, or their paths would drown in it.
  */
@@ -652,6 +659,7 @@ export class Stage {
   /** Where the star stood when its shadows were last asked for. */
   private readonly shadesFrom = new Vector3(0, 1, 0);
   private world: WorldData | null = null;
+  private moltenShows = MOLTEN_SHOWS.usual;
   private storms: StormAir = [];
   private seaSeconds = 0;
   private readonly airs = new Map<Town, ShownAir>();
@@ -808,6 +816,7 @@ export class Stage {
       uVents: value(0),
       uVent: value(Array.from({ length: 14 }, () => new Vector4())),
       uEmber: value(0),
+      uEmberPath: value(new Vector3()),
       uCrater: value(new Vector4()),
       uCraterLean: value(new Vector3()),
       uCraterLight: value(new Vector3()),
@@ -1188,9 +1197,18 @@ export class Stage {
     return galaxy;
   }
 
-  /** Shows another planet. */
-  setWorld(world: WorldData): void {
+  /** Shows another planet. `isSurveyed` tells whether people build their town on it by a plan. */
+  setWorld(world: WorldData, isSurveyed = false): void {
     this.world = world;
+    this.moltenShows = isSurveyed ? MOLTEN_SHOWS.surveyed : MOLTEN_SHOWS.usual;
+    // Of all volcanoes, the nearest one lights the sea.
+    const near = world.vents.reduce<WorldData['vents'][number] | null>(
+      (best, vent) => (best && best.direction[1] > vent.direction[1] ? best : vent),
+      null,
+    );
+    const [east = 0, , south = 0] = near && isSurveyed ? near.direction : [];
+    const level = Math.hypot(east, south) || 1;
+    (this.shared.uEmberPath!.value as Vector3).set(east / level, 0, south / level);
     const { look, frame, mesh } = world;
     const set = (name: string, v: unknown): void => {
       this.shared[name]!.value = v;
@@ -2267,8 +2285,9 @@ export class Stage {
       star ? vector(shadeBeside(star.color, this.daylight)) : new Vector3(1, 1, 1),
     );
     // Molten rock is about as bright as sunlit ground. At night it would blind, so it is held back.
-    const ember = Math.min(0.05, 3.2 / exposure);
+    const ember = Math.min(0.05, this.moltenShows / exposure);
     this.shared.uEmber!.value = ember;
+    (this.shared.uEmberPath!.value as Vector3).y = MOLTEN_ON_SEA * ember;
     (this.shared.uCraterLight!.value as Vector3).copy(vector(HOT_STEAM, ember));
     // Lamps and the night sky are drawn relative to the adapted eye.
     const open = 260 / exposure;
