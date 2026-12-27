@@ -814,6 +814,17 @@ vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
   return vec4(light * (1.0 - kept), kept);
 }
 
+/**
+ * What a cloud lets through is only in part light that goes straight on. The rest of it arrives from
+ * the ground below on many ways. Without it, thin cloud over bright ice would be darker than the ice,
+ * and every cloud there would have a dark rim, as if it were made of clay.
+ */
+void lightFromBelow(inout Cloud cloud, vec3 below) {
+  if (cloud.kept >= 0.999) return;
+  float deep = -log(max(cloud.kept, 1e-4)) / BEAM;
+  cloud.light += below * uCloudColor * max(cloudThrough(deep, 0.6) - cloud.kept, 0.0);
+}
+
 void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
@@ -862,6 +873,7 @@ void main() {
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
         if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
       }
+      if (uFar > 0.0 && !open) lightFromBelow(first, uFar * texture(uScene, vUv).rgb);
       first.light *= 1.0 - 0.85 * limb;
       first.kept = mix(first.kept, 1.0, 0.85 * limb);
       second.light *= 1.0 - 0.85 * limb;
