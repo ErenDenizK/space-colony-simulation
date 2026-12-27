@@ -525,7 +525,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       float lower = 12.0 * (round_.x - here.x) + 1.1 * (texture(uNoise, cutAt(at / 2.3 + 4.0)).g - 0.5) + 1.6 * (texture(uNoise, cutAt(at / 0.41 + 9.0)).b - 0.5);
       float runs = smoothstep(0.03, 0.12, length(tilted)) * runnels(at * 4.0, -tilted);
       float speckled = texture(uNoise, cutAt(at / 0.13 + 2.0)).r;
-      coats = soak * mix(1.0 - exp(-told / 3.0), 1.0, closed) * lies * min(0.06 + 0.7 * smoothstep(-0.35, 0.75, lower) + 0.6 * runs, 0.75) * mix(0.65, smoothstep(0.2, 0.75, speckled), 1.0 - smoothstep(0.004, 0.03, skin.foot));
+      coats = soak * mix(1.0 - exp(-told / 3.0), 1.0, closed) * lies * min(0.06 + 0.7 * smoothstep(-0.25, 0.55, lower) + 0.6 * runs, 0.75) * mix(0.75, smoothstep(0.15, 0.6, speckled), 1.0 - smoothstep(0.004, 0.03, skin.foot));
       float close = lies * soak * (1.0 - cover) * (1.0 - stone) * (1.0 - smoothstep(0.003, 0.018, skin.foot));
       if (close > 0.0) {
         // Drops beat small pits into bare soil, and wash the fines away from its pebbles.
@@ -533,9 +533,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
         float pit = texture(uNoise, cutAt(at / 0.21)).a;
         vec2 beaten = vec2(texture(uNoise, cutAt((at + vec2(STEP, 0.0)) / 0.21)).a, texture(uNoise, cutAt((at + vec2(0.0, STEP)) / 0.21)).a) - pit;
         n = normalize(n - 0.011 * close / STEP * vec3(beaten.x, 0.0, beaten.y));
-        float bare = smoothstep(0.68, 0.74, texture(uNoise, cutAt(at / 0.29 + 6.0)).g);
-        color *= 1.0 + close * (0.7 * bare + 0.5 * (pit - 0.5));
-        coats *= 1.0 - 0.8 * close * bare;
+        float bare = smoothstep(0.7, 0.8, texture(uNoise, cutAt(at / 0.11 + 6.0)).g);
+        color *= 1.0 + close * (0.45 * bare + 0.6 * (pit - 0.5));
+        coats *= 1.0 - 0.6 * close * bare;
       }
       wetness = wetAt(deep, within + 0.012 * smoothstep(0.05, 0.5, wide), 0.0, 0.03, 0.0, 0.45, soak);
       wetness.under *= lies * (1.0 - cover) * (1.0 - stone);

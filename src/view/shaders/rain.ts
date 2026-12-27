@@ -147,7 +147,8 @@ void main() {
   if (any(greaterThan(abs(spot - 0.5), vec2(0.5)))) return;
   vec3 ray = rayAt(spot);
   vec3 seen = uEye + ray * axisDistance(textureLod(uDepth, spot, 0.0).r) / dot(ray, uForward);
-  if (abs(seen.y - p.y) > 0.35 || length(seen - p) > 0.05 * clip.w + 0.25) return;
+  // It does not know the mounds in a street at all, but whatever is out in the rain gets hit.
+  if (length(seen - p) > 0.05 * clip.w + 1.2 || rainAt(seen + vec3(0.0, 0.08, 0.0)) < 0.5) return;
   p = seen;
   float meters = min(uDrops.x - log(max(1.0 - lot.z, 1e-6)) * uDrops.y, uDrops.z);
   // The crown of a drop is about four times as wide and high as the drop, and its droplets fly higher.
@@ -158,7 +159,8 @@ void main() {
   p.y += size * corner.y;
   p += vec3(-uForward.z, 0.0, uForward.x) * size * corner.x * 1.2;
   clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  float share = high / size;
+  // The field has no border that one could see.
+  float share = high / size * smoothstep(1.0, 0.6, length(lot.xy * 2.0 - 1.0));
   vAt = corner;
   vSize = vec4(share * share, size / pixel, 0.0, 0.0);
   vLight = uDropLight + lampsIn(p, 0.0);
@@ -182,10 +184,10 @@ void main() {
   if (vAway > axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r)) discard;
   float up = 4.0 * vBeat * (1.0 - vBeat);
   // Seen from afar, a splash is a soft spot that stands on the ground.
-  vec2 to = vec2(vAt.x * 2.4, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
+  vec2 to = vec2(vAt.x * 5.0, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
   float spot = 0.2 * exp(-dot(to, to));
   // Close by, the crown opens and sinks, and droplets fly on from its rim.
-  float close = smoothstep(7.0, 16.0, vSize.y);
+  float close = smoothstep(5.0, 11.0, vSize.y);
   if (close > 0.0) {
     float wall = 0.12 + 0.3 * vBeat;
     float sum = 0.55 * smoothstep(0.1, 0.02, abs(abs(vAt.x) - wall)) * smoothstep(0.42 * up + 0.03, 0.1 * up, vAt.y);
