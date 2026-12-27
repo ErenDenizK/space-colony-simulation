@@ -268,15 +268,20 @@ void main() {
   vec3 each = lotAt(ivec3(site, turn, int(floor(beat))));
   float age = fract(beat) * whole - 0.6 * gap * each.x;
   float ends = age + uFall.z + (many - 1.0) * gap;
+  vec3 rim = before + normalize(vec3(next.x - before.x, 0.0, next.z - before.z) + 1e-5) * 0.03;
+  if (turn == 0 && age > lasts) {
+    // The next one hangs at the edge and grows until it lets go. It holds the whole sky.
+    rim.y -= 0.03;
+    gl_Position = streak(position.xy, rim, rim, uDrip.w * (0.6 + 0.6 * each.y), 1.8, 1.5 * uDropLight + lampsIn(rim, rim.y - ground));
+    return;
+  }
   if (ends < 0.0 || age > lasts) return;
   age = clamp(age, 0.0, lasts);
   ends = clamp(ends, 0.0, lasts);
   // The wind takes hold of a large drop slowly.
   vec3 blown = vec3(uFall.x, 0.0, uFall.y) * 0.35;
-  vec3 out_ = vec3(next.x - before.x, 0.0, next.z - before.z);
-  out_ = normalize(out_ + 1e-5) * 0.03;
-  vec3 p = before + out_ + vec3(0.0, -0.5 * uFall.w * age * age - 0.03, 0.0) + blown * age * age;
-  vec3 q = before + out_ + vec3(0.0, -0.5 * uFall.w * ends * ends - 0.03, 0.0) + blown * ends * ends;
+  vec3 p = rim + vec3(0.0, -0.5 * uFall.w * age * age - 0.03, 0.0) + blown * age * age;
+  vec3 q = rim + vec3(0.0, -0.5 * uFall.w * ends * ends - 0.03, 0.0) + blown * ends * ends;
   gl_Position = streak(position.xy, p, q, uDrip.w * (0.8 + 0.4 * each.y), many * (0.4 + 1.2 * each.z), uDropLight + lampsIn(p, p.y - ground));
 }
 `;

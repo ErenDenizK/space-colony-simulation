@@ -50,16 +50,16 @@ const EXPOSURE = 1 / 50;
  * that hold together. Thinner ones, and all that are farther away, are only seen as a veil.
  */
 const BOXES = [
-  { from: 0.3, to: 3, least: 0.12 },
-  { from: 3, to: 8.5, least: 0.2 },
+  { from: 0.35, to: 3, least: 0.2 },
+  { from: 3, to: 9, least: 0.3 },
 ] as const;
 /** Splashes reach so far, in meters. Seconds for which one lasts. */
 const FIELD = 13;
 const SPLASH_SECONDS = 0.07;
 const SPLASH_LEAST = 0.2;
 /** Places on the map from which water looks for the edge of a roof, and streaks that each has in the air. */
-const SITES = 5000;
-const FALLING = 12;
+const SITES = 9000;
+const FALLING = 8;
 /** Roof that sheds its water into one valley between tiles, in square meters: 4 m long, 0.2 m wide. */
 const VALLEY = 0.8;
 /** A drop that lets go of an edge, against the largest that holds together while it falls. */
@@ -175,7 +175,7 @@ export class Rainfall {
       seconds,
       shower.rate > 0 ? Math.min(1, shower.rate / 20) : 0,
     );
-    toward.set(-way.x, -way.y, -way.z, shower.water);
+    toward.set(-way.x, -way.y, -way.z, shower.water + (shower.rate > 0 ? 1000 : 0));
 
     if (!this.map) {
       const depthTexture = new DepthTexture(MAP, MAP, UnsignedIntType);

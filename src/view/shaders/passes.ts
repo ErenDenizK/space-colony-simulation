@@ -1122,6 +1122,10 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away, vec2 tilt) {
   ripple += tilt;
   vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
   vec3 way = reflect(ray, n);
+  // Light that would come up through the water comes over the next wave instead. Without this, the
+  // ground before a puddle would stand in it as black dashes.
+  float climb = dot(way, up);
+  way = normalize(way + up * (max(climb, 0.012) - climb));
   float cosine = clamp(dot(-ray, n), 0.0, 1.0);
   float fresnel = 0.02 + 0.98 * pow(max(1.0 - cosine, 0.0), 5.0);
   float grow = 1.16;
@@ -1178,25 +1182,23 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away, vec2 tilt) {
 }
 
 /**
- * The same on water that rain falls on. Large drops draw rings. Small ones make so many that water only
- * looks rough: it draws a light out toward the eye, because there one slope after the other faces it.
+ * The same on water that rain falls on. Close by, one sees its rings. Farther away, slopes in one
+ * pixel point all ways, most of all toward and away from the eye, which draws a lamp out to a streak.
  */
 vec3 mirroredInRain(vec3 light, float share, vec3 ray, float away) {
   vec3 p = uEye + ray * away;
   float reached = uRain.y > 0.0 ? rainAt(p + vec3(0.0, 0.1, 0.0)) : 0.0;
-  float grainy = uRain.x > 0.0 ? 1.0 - 0.8 * smoothstep(0.25, 0.6, share) : 0.0;
-  if (reached + grainy <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
+  if (reached <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
   float foot = away / uPixelsPerRadian;
-  // A pixel is long where one looks along the ground, and what is finer than it only softens the image.
-  float level = log2(max(5.0 * foot / sqrt(max(-ray.y, 0.02)) / 0.013, 1.0));
-  vec2 rough = textureLod(uNoise, vec3(p.xz * 1.2, uRain.z * 1.7), level).ba - 0.5;
-  vec2 tilt = reached * (ringsAt(p.xz, 1.6 * foot) + 0.1 * uRain.w * rough);
-  // The film on wet sand follows its grains, and draws a light out in the same way.
-  vec2 along = normalize(ray.xz) * (0.035 * uRain.w * reached + 0.03 * grainy);
+  // Waves of a hand's width that all drops together keep going. What is finer than a pixel is long
+  // would only turn a lamp to dots.
+  float level = log2(max(foot / max(-ray.y, 0.02) / 0.05, 1.0));
+  vec2 sways = textureLod(uNoise, vec3(p.xz * 0.31, uRain.z * 0.9), level).ba - 0.5;
+  vec2 tilt = reached * (ringsAt(p.xz, -ray, foot) + 0.07 * uRain.w * sways);
+  vec2 along = normalize(ray.xz) * 0.042 * uRain.w * reached;
   vec3 sum = vec3(0.0);
-  // Neighbors look between each other's looks, so that a lamp is drawn out and does not turn to dots.
-  float between = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) - 0.375;
-  for (int i = -3; i <= 3; i++) sum += (4.0 - abs(float(i))) * mirrored(light, share, ray, away, tilt + along * (float(i) + between) * 0.8);
+  float between = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  for (int i = -3; i <= 3; i++) sum += (4.0 - abs(float(i))) * mirrored(light, share, ray, away, tilt + along * (float(i) + between) * 0.6);
   return sum / 16.0;
 }
 

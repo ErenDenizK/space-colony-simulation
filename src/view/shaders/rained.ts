@@ -27,17 +27,20 @@ float rainAt(vec3 p) {
   return sum / 6.0;
 }
 /**
- * Slopes that drops leave on standing water. A large drop sends out a ring of waves about 3.5 cm long,
- * which run at 0.26 m/s: the speed of such waves between weight and surface tension.
+ * Slopes that drops leave on standing water. A large drop sends out a ring of waves about 4 cm long,
+ * which run at 0.26 m/s: the speed of such waves between weight and surface tension. The vector eye
+ * points to the eye, and foot is how wide a pixel is there, in meters.
  */
-vec2 ringsAt(vec2 at, float foot) {
+vec2 ringsAt(vec2 at, vec3 eye, float foot) {
   if (uRain.y <= 0.0) return vec2(0.0);
   const float CELL = 0.3;
   const float BEAT = 0.55;
-  const float LONG = 0.035;
-  float clear_ = 1.0 - smoothstep(0.35 * LONG, 1.1 * LONG, foot);
+  const float LONG = 0.04;
+  // A pixel is far longer than wide where one looks along the ground.
+  vec2 ahead = normalize(eye.xz + 1e-5);
+  float long_ = foot / max(eye.y, 0.02);
   vec2 sum = vec2(0.0);
-  if (clear_ > 0.0)
+  if (foot < 0.8 * LONG)
     for (int k = 0; k < 4; k++) {
       float turn = float(k) * 0.9;
       vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * at / CELL + float(k) * vec2(0.37, 0.71);
@@ -51,9 +54,11 @@ vec2 ringsAt(vec2 at, float foot) {
       float behind = (far - 0.26 * age) / LONG;
       float rim = min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y)));
       float wave = sin(behind * 6.2832) * exp(-1.6 * behind * behind) * exp(-age / 0.22);
-      vec2 out_ = to / far * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.6 * pow(lot.z / uRain.y, 5.0));
-      sum += transpose(mat2(cos(turn), -sin(turn), sin(turn), cos(turn))) * out_;
+      vec2 out_ = transpose(mat2(cos(turn), -sin(turn), sin(turn), cos(turn))) * (to / far);
+      float across = dot(out_, ahead);
+      float seen = length(vec2(across * long_, (1.0 - across * across) * foot)) / LONG;
+      sum += out_ * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.2 * pow(lot.z / uRain.y, 5.0)) * exp(-3.0 * seen * seen);
     }
-  return sum * 0.5 * clear_;
+  return sum * 0.4;
 }
 `;

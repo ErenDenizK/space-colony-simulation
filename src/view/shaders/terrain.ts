@@ -391,13 +391,16 @@ float grainsAt(vec2 at, float foot, float snow) {
  * what boots have brought up. The vector land is the normal of the ground without all of that. The
  * number heaped is 1 on soil that people have piled up: there is no rock below it, and no crater in it.
  */
-float told = 0.0; // water of a shower at this place, in mm. Only the ground itself knows it.
+float told = 0.0; // water of a shower at this place, in mm
 vec2 stirred = vec2(0.0); // slopes that drops leave on standing water
 float hollow = 0.0; // meters by which the ground a few steps around is higher than here
-float sheet = 0.0; // thin water that a shower has left between the grains
+float lifted = 0.0; // meters that have been heaped up here, below 0 where feet and wheels have dug
+float soak = 0.0; // how far rain has filled the gaps between the grains, from 0 to 1
+float brink = 0.0; // how close below the ground water stands, from 0 to 1
 Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, float heaped, inout vec3 color, inout vec3 n, inout float open) {
   Skin skin;
   vec2 at = skinPlace(p);
+  vec2 tilted = n.xz / max(dot(n, up), 0.05); // slope of the ground without its relief
   vec2 dx = dFdx(at);
   vec2 dy = dFdy(at);
   skin.day = smoothstep(-0.02, 0.14, dot(n, uStarDirection));
@@ -451,14 +454,17 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
   // Where most go, grains are pressed into each other until the ground is smooth and pale again. What
   // feet and wheels have loosened there lies dark and rough along the sides, and ends in prints.
-  float smooth_ = firm * mix(0.45, 0.2, cover);
+  soak = (1.0 - exp(-told / 0.35)) * (1.0 - cover);
+  // Once all of it is wet, freshly trodden soil is hardly darker than the rest.
+  float smooth_ = max(firm * mix(0.45, 0.2, cover), 0.55 * soak);
   // A pixel that holds many prints holds the light ground between them as well.
   float shown = (1.0 - stone) * (1.0 - 0.35 * smoothstep(0.03, 0.16, skin.foot)) * (1.0 - smooth_);
   color = mix(color, below, pressed * mix(0.85, 0.95, cover) * shown);
   color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * shown;
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
-  color *= mix(1.0, 0.52, wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
+  float darkened = mix(1.0, 0.52, wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
+  color *= darkened;
   float soaked = 0.0;
   float pool = 0.0;
   float stands = 1.0;
@@ -480,27 +486,33 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   }
   // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
   // share of each.
-  color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
+  float bank = 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
+  color *= bank;
   float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
-  // Rain fills hollows further than the usual damp of this place does, and they empty again.
-  // It runs off a mound, and comes together in what lies lower than the ground around it.
-  float filled_ = (1.0 - exp(-told / 2.0)) * (0.42 + 0.2 * smoothstep(0.0, 0.05, hollow)) * smoothstep(-0.05, -0.008, hollow);
-  skin.film = smoothstep(0.6 - filled_ - mixed, 0.76 - 0.8 * filled_ + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
+  skin.film = smoothstep(0.6 - mixed, 0.76 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
   if (told > 0.0) {
-    // The first tenths of a millimeter fill the gaps between grains: light goes in and stays.
-    color *= mix(1.0, 0.45, (1.0 - exp(-told / 0.3)) * (1.0 - cover));
-    // Water gathers in every print and dent, from the deepest on. What stands out is wet as well, but
-    // sheds it. Where a pixel holds many dents, only their share is known.
-    float over = here.x - around;
-    float full = 1.0 - exp(-told / 3.0);
-    float brims = smoothstep(0.004, -0.003, over - mix(-0.03, -0.006, full)) * smoothstep(-0.05, -0.008, hollow);
-    brims = mix(brims, 0.3 * full, smoothstep(0.02, 0.09, wide));
-    brims *= 0.9 * covered * stands * (1.0 - cover) * (1.0 - stone);
-    color *= 1.0 - 0.3 * brims;
-    skin.film = max(skin.film, brims);
-    sheet = (1.0 - exp(-told / (0.7 + 1.5 * smoothstep(-0.01, 0.02, over)))) * (1.0 - cover) * flat_;
-    // A slope sheds it, and hills only turn dark.
-    sheet *= 1.0 - 0.9 * smoothstep(0.12, 0.35, length(land - up * dot(land, up)));
+    // Rain that finds no way into the ground runs together, and stands level wherever the ground
+    // around it is higher. So the depth of a puddle is its level less the height of the ground, and
+    // clods, ruts, and prints draw its edge. All of these are meters.
+    float full = 1.0 - exp(-told / 2.5);
+    vec2 wideX = vec2(max(1.1, wide), 0.0);
+    vec4 round_ = floorAt(at, wideX, wideX.yx);
+    float lies = covered * (1.0 - heaped);
+    float depth = 0.085 * (round_.z - mix(0.62, 0.17, full)) - (here.x - round_.x) * 0.9;
+    // It runs off a mound and into what lies lower than the ground a few steps around it.
+    depth += 0.8 * clamp(hollow, -0.08, 0.03) - 0.9 * max(lifted, 0.0) - 0.45 * min(-lifted, 0.0);
+    depth -= 0.5 * max(length(tilted) - 0.02, 0.0);
+    // The height changes within a pixel, and only the share of it that lies below the water shines.
+    float within = clamp(0.5 * (abs(dot(slope, dx)) + abs(dot(slope, dy))), 0.0015, 0.03) + 0.012 * smoothstep(0.05, 0.5, wide);
+    skin.film = lies * (1.0 - cover) * (1.0 - stone) * smoothstep(-within, within, depth);
+    // Water climbs between grains, about two centimeters in soil like this.
+    brink = lies * (1.0 - cover) * smoothstep(-0.024 - within, 0.002, depth);
+    // Wet soil is about half as bright as dry soil, because light goes into the water between the
+    // grains and stays (Lekner and Dorf 1988). It gets no darker than that by being damp before.
+    float wetted = mix(1.0, mix(0.52, 0.4, brink), soak);
+    color *= min(1.0, wetted / max(darkened * bank, 0.05));
+    // Rain on mud stirs it up, so a puddle hides its own ground.
+    color = mix(color, uPlain * 0.3, 0.6 * skin.film);
   }
   // Below water, little light and shadow is left of the relief.
   n = normalize(mix(n, land, 0.85 * skin.film));
@@ -594,15 +606,33 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
-  float film = max(skin.film, max(damp, 0.35 * sheet));
+  float film = told > 0.0 ? skin.film : max(skin.film, damp);
+  if (soak > 0.0) {
+    // Wet ground between the puddles: every grain has a skin of water, and they face all ways. Seen
+    // along the ground, one hides the other. Close to a puddle, water has filled the gaps.
+    float rough = mix(0.62, 0.26, brink);
+    float ahead = clamp(dot(n, eye), 0.03, 1.0);
+    float grazes = 0.02 + max(0.98 - rough, 0.0) * pow(1.0 - ahead, 5.0);
+    float half_ = 0.5 * rough * rough;
+    grazes *= ahead / (ahead * (1.0 - half_) + half_);
+    vec3 way = reflect(-eye, n);
+    float climb = dot(way, up);
+    vec3 above = skyOnWet(normalize(way + up * (max(climb, 0.0) - climb + 0.3 * rough)), up, light.sky);
+    above *= smoothstep(-0.5, 0.3, climb);
+    float power = 2.0 / pow(rough, 4.0) - 2.0;
+    float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 60.0;
+    result += soak * (1.0 - skin.film) * grazes * (above + light.beam * skin.lit * skin.day * shine);
+  }
   if (film > 0.01) {
     // The share of a pixel that is water is already flat.
-    vec3 calm = normalize(mix(n, up, max(0.95 * smoothstep(0.0, 0.3, skin.film), 0.6 * sheet)));
-    calm = normalize(calm + vec3(stirred.x, 0.0, stirred.y) * smoothstep(0.1, 0.5, skin.film));
+    vec3 calm = told > 0.0 ? up : normalize(mix(n, up, 0.95 * smoothstep(0.0, 0.3, skin.film)));
+    calm = normalize(calm + vec3(stirred.x, 0.0, stirred.y));
     float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(calm, eye), 0.0, 1.0), 5.0);
     vec3 way = reflect(-eye, calm);
-    vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, dot(way, up));
-    float power = mix(mix(26.0, 90.0, sheet), 900.0, skin.film);
+    float climb = dot(way, up);
+    if (told > 0.0) way = normalize(way + up * (max(climb, 0.01) - climb));
+    vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, max(climb, told > 0.0 ? 0.1 : -1.0));
+    float power = mix(26.0, 900.0, skin.film);
     float shine = pow(max(dot(normalize(eye + uStarDirection), calm), 0.0), power) * (power + 8.0) / 60.0;
     mirrored += light.beam * skin.lit * shine * 0.6;
     vec3 to = uLampPosition.xyz - p;
@@ -613,8 +643,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     }
     vec3 sent = film * fresnel * mirrored;
     result = mix(result, result * 0.92, film) + sent;
-    // A thin film mirrors as well, but follows the grains. See \`mirroredInRain\`.
-    imaged = max(smoothstep(0.08, 0.3, skin.film), 0.45 * sheet) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+    imaged = smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
   }
   return result;
 }
@@ -938,7 +967,8 @@ void main() {
       float reached = rainAt(vPosition + up * (settled.lift + 0.1));
       told = uRain.x * reached;
       closed = step(0.001, uRain.w);
-      if (uRain.y > 0.0) stirred = reached * ringsAt(vPosition.xz, 1.6 * pixel);
+      if (uRain.y > 0.0) stirred = reached * ringsAt(vPosition.xz, eye, pixel);
+      lifted = settled.lift;
     }
 #endif
     skin = skinOf(vPosition, up, normalize(vNormal), snowAt(color), worn, settled.firm, 0.0, color, n, open);
