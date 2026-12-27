@@ -75,7 +75,7 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
  * How much more of its light a falling drop shows than a clear ball would. A large one wobbles, and
  * gathers the sky in bright spots. Invented, so that a still picture shows what a film shows by motion.
  */
-const GLINT = 2.4;
+const GLINT = 3.2;
 
 /** Drops in a box before the eye. Each keeps its place in the air, and comes back above when it leaves. */
 export const DROP_VERTEX = /* glsl */ `
@@ -183,7 +183,7 @@ void main() {
   float up = 4.0 * vBeat * (1.0 - vBeat);
   // Seen from afar, a splash is a soft spot that stands on the ground.
   vec2 to = vec2(vAt.x * 2.4, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
-  float spot = 0.17 * exp(-dot(to, to));
+  float spot = 0.12 * exp(-dot(to, to));
   // Close by, the crown opens and sinks, and droplets fly on from its rim.
   float close = smoothstep(7.0, 16.0, vSize.y);
   if (close > 0.0) {
@@ -195,7 +195,7 @@ void main() {
       vec2 off = vAt - vec2((lot.x - 0.5) * (0.3 + 0.9 * vBeat), up * (0.45 + 0.5 * lot.y));
       sum += 0.6 * smoothstep(round_ * 1.8, round_ * 0.4, length(off));
     }
-    spot = mix(spot, min(sum, 1.0) * 0.4, close);
+    spot = mix(spot, min(sum, 1.0) * 0.3, close);
   }
   float hides = spot * vSize.x * smoothstep(0.0, 0.12, vBeat) * smoothstep(1.0, 0.75, vBeat);
   outColor = vec4(vLight * hides, hides);

@@ -500,7 +500,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     float lies = covered * (1.0 - heaped);
     float depth = 0.085 * (round_.z - mix(0.62, 0.17, full)) - (here.x - round_.x) * 0.9;
     // It runs off a mound and into what lies lower than the ground a few steps around it.
-    depth += 0.8 * clamp(hollow, -0.08, 0.03) - 0.9 * max(lifted, 0.0) - 0.45 * min(-lifted, 0.0);
+    depth += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
+    // Trodden soil is never quite level. The same dents that gather water on the map, see FLOOR_FRAGMENT.
+    depth += 0.11 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.05 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
     depth -= 0.5 * max(length(tilted) - 0.02, 0.0);
     // The height changes within a pixel, and only the share of it that lies below the water shines.
     float within = clamp(0.5 * (abs(dot(slope, dx)) + abs(dot(slope, dy))), 0.0015, 0.03) + 0.012 * smoothstep(0.05, 0.5, wide);
@@ -509,7 +511,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     brink = lies * (1.0 - cover) * smoothstep(-0.024 - within, 0.002, depth);
     // Wet soil is about half as bright as dry soil, because light goes into the water between the
     // grains and stays (Lekner and Dorf 1988). It gets no darker than that by being damp before.
-    float wetted = mix(1.0, mix(0.52, 0.4, brink), soak);
+    float wetted = mix(1.0, mix(0.44, 0.32, brink), soak);
     color *= min(1.0, wetted / max(darkened * bank, 0.05));
     // Rain on mud stirs it up, so a puddle hides its own ground.
     color = mix(color, uPlain * 0.3, 0.6 * skin.film);
@@ -570,6 +572,9 @@ vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
  * and water mirrors the sky at low angles.
  */
 float imaged = 0.0; // share of the light that answered() returned which is a mirror image
+// With rain, 1: then the mirror image is still missing, and imaged is the share of the pixel that is
+// water. The pass that joins the picture adds it, see \`rainedOn\` there.
+float isLeftOut = 0.0;
 vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light light) {
   float back = max(dot(eye, uStarDirection), 0.0);
   light.star *= skin.lit * mix(1.0, 0.86 + 0.5 * pow(back, 5.0) + 0.75 * pow(back, 60.0), skin.powder);
@@ -613,7 +618,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     float rough = mix(0.62, 0.26, brink);
     float ahead = clamp(dot(n, eye), 0.03, 1.0);
     float grazes = 0.02 + max(0.98 - rough, 0.0) * pow(1.0 - ahead, 5.0);
-    float half_ = 0.5 * rough * rough;
+    float half_ = 0.125 * (1.0 + rough) * (1.0 + rough);
     grazes *= ahead / (ahead * (1.0 - half_) + half_);
     vec3 way = reflect(-eye, n);
     float climb = dot(way, up);
@@ -631,7 +636,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     vec3 way = reflect(-eye, calm);
     float climb = dot(way, up);
     if (told > 0.0) way = normalize(way + up * (max(climb, 0.01) - climb));
-    vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, max(climb, told > 0.0 ? 0.1 : -1.0));
+    vec3 mirrored = skyOnWet(way, up, light.sky) * smoothstep(-0.05, 0.1, max(climb, told > 0.0 ? 0.1 : -1.0)) * (1.0 - isLeftOut);
     float power = mix(26.0, 900.0, skin.film);
     float shine = pow(max(dot(normalize(eye + uStarDirection), calm), 0.0), power) * (power + 8.0) / 60.0;
     mirrored += light.beam * skin.lit * shine * 0.6;
@@ -642,8 +647,8 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
       mirrored += uWindowLight * lamp * min(1.0, dot(light.colony, vec3(0.333)) / max(dot(uWindowLight, vec3(0.333)), 1e-6) * 14.0);
     }
     vec3 sent = film * fresnel * mirrored;
-    result = mix(result, result * 0.92, film) + sent;
-    imaged = smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+    result = mix(result, result * mix(0.92, 1.0 - fresnel, isLeftOut), film) + sent;
+    imaged = isLeftOut > 0.0 ? film : smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
   }
   return result;
 }
@@ -865,7 +870,7 @@ void main() {
     if (uRain.x > 0.0) {
       float middle = layAt(at, vPosition.y);
       // The map does not know what the wind has heaped up against a wall.
-      hollow = near * (dot(round_, vec4(0.25)) - middle - 0.3 * max(vPosition.y - middle - 0.04, 0.0));
+      hollow = near * (dot(round_, vec4(0.25)) - middle - 0.5 * max(vPosition.y - middle - 0.12, 0.0));
     }
 #endif
     // What lies against a wall has a slope of its own on top of that.
@@ -963,6 +968,7 @@ void main() {
     vec3 smoothNormal = n;
     float smoothOpen = open;
 #ifndef PAGE
+    isLeftOut = step(1e-4, uRain.x);
     if (uRain.x > 0.0) {
       float reached = rainAt(vPosition + up * (settled.lift + 0.1));
       told = uRain.x * reached;

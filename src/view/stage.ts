@@ -2351,9 +2351,9 @@ export class Stage {
     const veil = this.shared.uRainVeil!.value as Vector4;
     const isFalling = shower !== null && shower.rate > 0;
     this.shared.uUnderRain!.value = isFalling ? RAIN_SHADES : 1;
-    if (isFalling) {
+    if (shower) {
       const { x, y, z } = this.skyNow();
-      veil.set(x, y, z, shower.extinction);
+      veil.set(x, y, z, isFalling ? shower.extinction : 0);
     } else veil.set(0, 0, 0, 0);
   }
 
