@@ -30,7 +30,7 @@ const LIGHTS: Readonly<Record<string, Part>> = {
     pixels: [
       [
         'Light lightAt(vec3 p, vec3 n, float open, vec3 ground) {',
-        'return Light(uStarLight * 0.1, uStarLight * 0.1, uStarLight * 0.05, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);',
+        'return Light(uStarLight * 0.1, uStarLight * 0.1, uStarLight * 0.05, vec3(0.0), vec3(0.0));',
       ],
     ],
   },
@@ -38,17 +38,6 @@ const LIGHTS: Readonly<Record<string, Part>> = {
     pixels: [
       ['float starShadow(vec3 p, vec3 n) {', 'return 1.0;'],
       ['float lampReach(vec3 p, vec3 n) {', 'return 0.0;'],
-    ],
-  },
-  'without the shadows of the night': {
-    pixels: [['float nightShadow(vec3 p, vec3 n) {', 'return 1.0;']],
-  },
-  "without the night's own lamp": {
-    pixels: [
-      [
-        'void byNight(inout Light light, vec3 p, vec3 n, vec3 up, float open) {',
-        'light.pale = NIGHT_PALE; light.level = light.beam = light.star = vec3(0.0); return;',
-      ],
     ],
   },
 };
@@ -135,8 +124,7 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
 export const OBJECT_PARTS: Readonly<Record<string, Part>> = {
   'none at all': { hides: 'all' },
   // Every corner lies outside of the picture. So this gains the price of pixels, and what is missing
-  // to 'none at all' is the price of corners. Whatever hides ground is dearer than it looks here,
-  // because the ground comes after the objects, and without them it is drawn there.
+  // to 'none at all' is the price of corners.
   'all pixels, with corners still worked out': {
     corners: [
       [
