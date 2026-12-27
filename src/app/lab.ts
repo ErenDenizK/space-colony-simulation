@@ -3,7 +3,7 @@
 import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
-import { FOUNDING_REHEARSAL, lastStepDay, SharedLife, withWorkUnderWay } from '../core/shared.ts';
+import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
@@ -75,12 +75,6 @@ export interface LabShot {
   seconds?: number;
   /** Seconds that people walk on before the picture, from where the day has put them. */
   wait?: number;
-  /**
-   * Lets the founding go on as in front of the quiet window, for some seconds before the picture.
-   * With `from`, it begins on that day, with its fraction. Without it, it goes on from the last
-   * picture, so a row of such pictures is a film.
-   */
-  lives?: { from?: number; seconds: number };
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
@@ -161,17 +155,6 @@ let view: ColonyView | null = null;
 let planet: Planet | null = null;
 /** The day on which the founding trial is shown, or null for any other colony. */
 let founded: number | null = null;
-/** How the quiet window lets time pass: days in an hour, and seconds between two moments. */
-const QUIET_DAYS_PER_HOUR = 7;
-const MOMENT_SECONDS = 4;
-/** Seconds between two steps of whatever moves, and those that have passed since `LabShot.lives` began. */
-const LIVING_STEP = 0.1;
-let lived = 0;
-/** The hour on a day there, if everybody landed at noon. */
-function clockThere({ parameters }: Planet, day: number): number {
-  const { dayHours } = derivePlanet(parameters).site;
-  return dayHours > 0 ? (0.5 + (24 * day) / dayHours) % 1 : 0.5;
-}
 let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
@@ -303,51 +286,17 @@ export const lab = {
   /** Draws a picture as soon as all of its meshes are there, and gives null while some are not. */
   async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
     await allArrived();
-    if (shot.lives) await this.live(shot.lives);
-    let info = this.shoot(shot);
-    // Nobody can live the same seconds again, so only the picture is drawn anew.
-    while (shot.lives && meshesOnTheWay() > 0) {
-      await allArrived();
-      info = this.shoot(shot);
-    }
+    const info = this.shoot(shot);
     return meshesOnTheWay() > 0 ? null : info;
-  },
-  /** Lets time pass at the pace of the quiet window. */
-  async live({ from, seconds }: NonNullable<LabShot['lives']>): Promise<void> {
-    if (!view || !planet) throw new Error('Load a planet first.');
-    view.position = 1;
-    view.playing = false;
-    if (from !== undefined) {
-      moment = { day: from, clock: clockThere(planet, from) };
-      view.setMoment(moment.day, moment.clock);
-      lived = 0;
-    }
-    for (let left = seconds; left > 1e-6; left -= LIVING_STEP) {
-      const step = Math.min(left, LIVING_STEP);
-      const before = Math.floor(lived / MOMENT_SECONDS);
-      lived += step;
-      moment.day += (step * QUIET_DAYS_PER_HOUR) / 3600;
-      const today = lastStepDay(moment.day);
-      if (founded !== null && today > founded) {
-        founded = today;
-        view.grow(withWorkUnderWay(new SharedLife(FOUNDING_REHEARSAL).on(today)));
-      }
-      if (Math.floor(lived / MOMENT_SECONDS) > before) {
-        moment.clock = clockThere(planet, moment.day);
-        view.setMoment(moment.day, moment.clock);
-        await allArrived();
-      }
-      view.advance(step);
-    }
   },
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const clock = shot.lives ? moment.clock : clockOf(shot, planet);
+    const clock = clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
-    if (!shot.lives) view.position = 0;
+    view.position = 0;
     const day = founded ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
@@ -356,25 +305,23 @@ export const lab = {
       x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
       z: z - Math.sin(heading) * right + Math.cos(heading) * ahead,
     });
-    if (!shot.lives) {
-      view.showBeside(
-        (shot.stand ?? []).map(({ at, over, ...thing }) => ({
-          structure: null,
-          variant: 0,
-          scale: 1,
-          ...thing,
-          ...beside(at),
-          ...(over && { over: beside(over) }),
-          heading: heading + (thing.heading ?? 0),
-        })),
-        shot.seconds,
-      );
-      moment = { day, clock };
-      view.playing = false;
-      view.setMoment(moment.day, clock);
-    }
+    view.showBeside(
+      (shot.stand ?? []).map(({ at, over, ...thing }) => ({
+        structure: null,
+        variant: 0,
+        scale: 1,
+        ...thing,
+        ...beside(at),
+        ...(over && { over: beside(over) }),
+        heading: heading + (thing.heading ?? 0),
+      })),
+      shot.seconds,
+    );
+    moment = { day, clock };
+    view.playing = false;
+    view.setMoment(moment.day, clock);
     view.camera.leave();
-    view.position = shot.s ?? (shot.lives ? 1 : 0);
+    view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     if (shot.wait) {
       const place = view.position;

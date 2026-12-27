@@ -71,8 +71,6 @@ export interface Placement {
   person?: number;
   /** It stands on the heap of soil, so what is heaped around it has that color too. */
   dug?: boolean;
-  /** For what moves outside: how much of it is there, from 0 to 1. Without it, that is all. */
-  built?: number;
   /** Colors of a person indoors, as `figureOf` packs them. */
   dyes?: number;
 }
