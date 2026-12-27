@@ -11,6 +11,7 @@ export { BOULDER_VARIANTS } from './rock-form.ts';
 const LEVELS = [
   { rows: 30, columns: 50, error: 0 },
   { rows: 15, columns: 24, error: 0.012 },
+  { rows: 10, columns: 16, error: 0.025 },
   { rows: 7, columns: 11, error: 0.05 },
   // Hundreds of stones are only a few pixels wide.
   { rows: 4, columns: 6, error: 0.13 },
