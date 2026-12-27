@@ -238,6 +238,12 @@ float cloudThrough(float depth, float sine) {
  */
 const vec3 CURLS = vec3(60.0, 140.0, 0.2);
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
+/**
+ * How far inside of a small cloud of a fair day the place lies that \`cloudBorder\` was last asked for: about
+ * 0 at its rim and 0.2 in its middle, and 1 where there are no such clouds. Their border stops to grow at
+ * 0.09 on this scale, too early to tell the middle from the rim.
+ */
+float fairHeap = 1.0;
 
 /**
  * Where clouds end to the side over a point on the ground, seen from the planet's center: 0 at the
@@ -259,11 +265,15 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
   float fair = -1.0;
+  fairHeap = 1.0;
   if (uFair.x * uFair.y > 0.0 && free < 1.0) {
     // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
     vec3 adrift = q + uDrift * 1.3;
     float puffs = noiseLevel(adrift / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(adrift / 1150.0, fine - 4.2).g * 0.35;
-    fair = min((puffs - 0.63 + 0.15 * uFair.x) / 0.13, 0.72) - free * 2.0 - (1.0 - uFair.y);
+    float inside = puffs - 0.63 + 0.15 * uFair.x;
+    fair = min(inside / 0.13, 0.72) - free * 2.0 - (1.0 - uFair.y);
+    // Where the weather has a cloud of its own, that one counts.
+    fairHeap = max(inside, 0.5 * (n - edge + 0.06)) + 0.4 * free;
   }
   free *= 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
   if (free > 0.0) {

@@ -193,12 +193,14 @@ in vec4 trait; // gloss, room, height up to which soil clings, square root of th
 in mat4 instanceMatrix;
 in vec4 state; // row of the light table and how high the copy stands above the ground, packed neglect, dust, tone (2 on a heap) with the marks of the past above it, or the colors of a person
 out vec3 vPosition;
-out vec3 vNormal;
+// Where a triangle does not reach the middle of a pixel, \`centroid\` keeps these from being made up
+// beyond its edge. A far house would flash white there.
+centroid out vec3 vNormal;
 out vec3 vLocal;
 flat out mat4x3 vPlace;
-out vec3 vColor;
+centroid out vec3 vColor;
 flat out vec3 vKind; // finish, room, how bright the room is
-out vec4 vTrait; // gloss, height up to which soil clings, share of the light around, lamp light from outside
+centroid out vec4 vTrait; // gloss, height up to which soil clings, share of the light around, lamp light from outside
 flat out vec4 vState;
 #ifdef BAR
 out vec3 vAxis; // nearest point on the middle line of a bar
@@ -386,12 +388,12 @@ uniform vec4 uIce;
 uniform vec4 uSoil; // share of the second soil at the settlement, and its slope per meter; meters that the sea has fallen
 uniform vec4 uRainUp; // way that rain comes from, and the water that it has left, in mm, and 1000 more while it falls
 in vec3 vPosition;
-in vec3 vNormal;
+centroid in vec3 vNormal;
 in vec3 vLocal;
 flat in mat4x3 vPlace;
-in vec3 vColor;
+centroid in vec3 vColor;
 flat in vec3 vKind;
-in vec4 vTrait;
+centroid in vec4 vTrait;
 flat in vec4 vState;
 #ifdef BAR
 in vec3 vAxis;
@@ -1060,6 +1062,7 @@ uniform float uPixelsPerRadian;
 uniform float uPixelRatio;
 uniform float uFar; // 1 for an eye in orbit
 uniform float uCloudWorld;
+uniform float uDarkness; // 1 by night, 0 by day
 uniform vec3 uHaze;
 uniform float uHazeHeight;
 in vec3 position;
@@ -1077,10 +1080,12 @@ void main() {
   float ahead = dot(facing.xyz, toEye / away);
   float seen = mix(smoothstep(-0.25, 0.5, ahead), 1.0, smoothstep(600.0, 9000.0, away) * 0.85);
   float size = 2.6 * uPixelRatio;
-  // Far away, light spreads over a fixed spot and dims, but slowly, so that it can be found.
-  // Under thick smog nobody finds it from orbit, and it dims as fast as light really does.
+  // Far away, light spreads over a fixed spot and dims. By night it does so slowly, so that it can be
+  // found. By day it dims as fast as light really does, or a town would glow brighter than its roofs in
+  // the sun. Under thick smog nobody finds it from orbit either.
   float hidden = uFar * (1.0 - uCloudWorld) * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
-  float level = pow(min(side * side / (size * size), 1.0), mix(0.17, 1.0, hidden));
+  float share = min(side * side / (size * size), 1.0);
+  float level = mix(share, pow(share, mix(0.17, 1.0, hidden)), uDarkness);
   vTint = tint * level * need * seen;
   gl_PointSize = size * 1.6;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(stands, 1.0);
