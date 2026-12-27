@@ -280,30 +280,53 @@ describe('how wide an eye opens for a night', () => {
     expect(landShare({ ...land, frost: 1 }, 1)).toBeCloseTo(0.8, 6);
   });
 
-  const shown = (land: number, high = 0): number => land * nightGain(land, high);
+  const USUAL = 2e-9;
+  const shown = (land: number, high = 0, real = USUAL): number =>
+    land * nightGain(land, high, real);
 
   it('leaves usual land as it was, and brings dark and bright land closer to it', () => {
-    expect(nightGain(0.01, 0)).toBeGreaterThan(0.9);
-    expect(nightGain(0.01, 0)).toBeLessThan(1.1);
+    expect(nightGain(0.01, 0, USUAL)).toBeGreaterThan(0.9);
+    expect(nightGain(0.01, 0, USUAL)).toBeLessThan(1.1);
     expect(shown(0.004)).toBeGreaterThan(1.4 * 0.004);
     expect(shown(0.05)).toBeLessThan(0.6 * 0.05);
   });
 
   it('never makes a night as bright as a day, and keeps the order of what is brighter', () => {
-    for (const high of [0, 0.5, 1]) {
-      let last = 0;
-      for (let land = 1e-5; land < 1; land *= 1.05) {
-        const now = shown(land, high);
-        expect(now).toBeGreaterThan(last);
-        expect(now).toBeLessThan(0.03);
-        last = now;
+    // The brightest night there is stands under a giant that sends a hundredth of sunlight.
+    for (const real of [1e-10, USUAL, 1e-2])
+      for (const high of [0, 0.5, 1]) {
+        let last = 0;
+        for (let land = 1e-5; land < 1; land *= 1.05) {
+          const now = shown(land, high, real);
+          expect(now).toBeGreaterThan(last);
+          expect(now).toBeLessThan(0.03);
+          last = now;
+        }
       }
+  });
+
+  it('lets a night with more light look a little brighter, and one with less a little darker', () => {
+    const giant = lampWith([bodyAt(57, 0.15)]).real;
+    const stars = lampWith([]).real;
+    expect(giant / stars).toBeGreaterThan(1e5);
+    const more = shown(0.01, 0, giant) / shown(0.01, 0, stars);
+    expect(more).toBeGreaterThan(1.15);
+    expect(more).toBeLessThan(1.4);
+    // A giant below the horizon adds nothing.
+    expect(lampWith([bodyAt(-5, 0.15)]).real).toBeCloseTo(stars, 12);
+    // One that rises brings its light bit by bit.
+    let last = stars;
+    for (let height = 0; height < 20; height += 0.05) {
+      const { real } = lampWith([bodyAt(height, 0.15)]);
+      expect(shown(0.01, 0, real) / shown(0.01, 0, last)).toBeLessThan(1.2);
+      expect(real).toBeGreaterThanOrEqual(last * 0.999);
+      last = real;
     }
   });
 
   it('opens it wider high above, and gives a number even for no light at all', () => {
-    expect(nightGain(0.005, 1)).toBeGreaterThan(nightGain(0.005, 0));
+    expect(nightGain(0.005, 1, USUAL)).toBeGreaterThan(nightGain(0.005, 0, USUAL));
     expect(shown(0)).toBe(0);
-    expect(Number.isFinite(nightGain(0, 1))).toBe(true);
+    expect(Number.isFinite(nightGain(0, 1, 0))).toBe(true);
   });
 });

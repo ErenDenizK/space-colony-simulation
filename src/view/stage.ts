@@ -2134,7 +2134,10 @@ export class Stage {
     // By day nothing of this counts, and at dusk only its share. Over a sea of clouds there is no land.
     const gain = look.cloudWorld
       ? 1
-      : Math.pow(nightGain(land / nightShare, height - toDay), 1 - this.daylight);
+      : Math.pow(
+          nightGain(land / nightShare, height - toDay, this.nightLamp?.real ?? 0),
+          1 - this.daylight,
+        );
     (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
     this.shareNight(up, Math.PI * level * gain);
     (this.shared.uWindowLight!.value as Vector3).copy(

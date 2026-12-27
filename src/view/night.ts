@@ -188,6 +188,8 @@ export interface NightLamp {
   /** Light on a surface that faces it, and light from everywhere else, as shares of what level ground gets. */
   beam: number;
   dome: number;
+  /** All light on level ground above the air, before any choice for the picture. */
+  real: number;
 }
 
 /** What the lamp has to come through. */
@@ -273,13 +275,14 @@ export function nightLamp(
     AIRGLOW * air.glows +
     0.5 * BAND * Math.max(band.sum - bandLight, 0) +
     found.reduce((sum, { light }) => sum + light, -more) * height;
+  const real = even + more * height;
   const beam = lead * through;
   const dome = Math.max(
     even + lead * (1 - through) * height,
     IN_SHADOW * beam * Math.max(height, SLOPE),
   );
   const all = beam * level + dome;
-  return { to, wide, tint, beam: beam / all, dome: dome / all };
+  return { to, wide, tint, beam: beam / all, dome: dome / all, real };
 }
 
 /** How far a lamp turns before its shadows follow, in radians: half a degree, and more for a wide one. */
@@ -316,18 +319,26 @@ const SEEN = { usual: 0.011, most: 0.016 };
 const LIFTS = 0.65;
 /** From high above, no lamp stands close enough to dazzle, and the eye opens for so many times the light. */
 const ALOFT = 1.6;
+/**
+ * No eye settles all the way. A night with a hundred times the light of a usual one looks 8% brighter, and one
+ * under a giant that fills a good part of the sky about a quarter. With twice this power, the sky over
+ * Maren pales behind its stars.
+ */
+const UNSETTLED = { usual: 2e-9, power: 1 / 60 };
 
 /**
  * How many times brighter the eye lets the light of a night look, against what it would be if it had settled
- * for the light alone. All of this is chosen: an eye opens for dark land, it closes under a giant that
- * fills a good part of the sky, and it stops at both ends before it is done.
+ * for the light alone. All of this is chosen: an eye opens for dark land and closes over snow, and it stops
+ * at both ends before it is done.
  *
  * @param land How bright level land would look.
  * @param high How far the eye stands above the night, from 0 on the ground to 1 in orbit.
+ * @param real Light that the night has, see `NightLamp`.
  */
-export function nightGain(land: number, high: number): number {
+export function nightGain(land: number, high: number, real: number): number {
   const wide = Math.max(land, 1e-9) * Math.pow(ALOFT, high);
   const lifted = wide < SEEN.usual ? SEEN.usual * Math.pow(wide / SEEN.usual, 1 - LIFTS) : wide;
   const held = lifted / Math.cbrt(1 + Math.pow(lifted / SEEN.most, 3));
-  return held / Math.max(land, 1e-9);
+  const more = Math.pow(Math.max(real, 0.1 * UNSETTLED.usual) / UNSETTLED.usual, UNSETTLED.power);
+  return (held * more) / Math.max(land, 1e-9);
 }
