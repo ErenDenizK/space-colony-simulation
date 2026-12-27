@@ -386,7 +386,10 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
       float wide = (deckTop(q + side * e * 3.2, high, e) - deckTop(q - side * e * 3.2, high, e)) / (6.4 * e);
       float tall = mix(1000.0, 3400.0, high);
       float tilt = -(rise * 0.6 + wide) * tall;
-      float near = clamp(1.0 + tilt * leaning / max(sine, 0.25), 0.34, 1.6);
+      // Under a low star nearly every slope would reach a hard limit, and each cloud would fall into
+      // a lit and a dark half with a line between them. So the limits, 0.47 and 2.1, are never met.
+      float slant = tilt * leaning / max(sine, 0.6);
+      float near = exp(0.75 * slant / (1.0 + abs(slant)));
       slopes = mix(1.0, near, max(high, over) * lit * (1.0 - uFar));
       // Cut off like that, half of a cloud would be one even gray from orbit, with an edge along
       // which it begins. No side of a cloud is steeper than a roof.
