@@ -8,7 +8,7 @@
 
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { laterAt, BARS, wallsOf, type Frame, type Wall } from './frame.ts';
+import { laterAt, BARS, isLeftOut, wallsOf, type Frame, type Wall } from './frame.ts';
 import { FINISH, type ObjectModel } from './model.ts';
 import { outOfPlane, reached, type Raising } from './raising.ts';
 import { frameOf, raisedModel } from './scaffold.ts';
@@ -59,7 +59,7 @@ export function scaffoldCloth(number: number): ObjectModel {
   const frame = frameOf(number);
   const lamps = lampsOf(frame);
   // Light comes through all of the cloth. These stand for that on the ground, in the air, and afar.
-  const windows = wallsOf(frame).map((wall) => ({
+  const windows = wallsOf(frame).slice(0, 4).map((wall) => ({
     center: wall.at((wall.lines[0]! + wall.lines.at(-1)!) / 2, 1.2, 0),
     heading: (wall.side * Math.PI) / 2,
     ...{ width: 1.6, height: 1, room: 0 },
@@ -213,6 +213,7 @@ class Weaver {
     const colors = Array.from({ length: isLong ? columns : rows }, () => this.paint(0.1));
     for (let row = 0; row < rows; row += 1)
       for (let column = 0; column < columns; column += 1) {
+        if (isLeftOut(frame, column, row)) continue;
         const [a, b, c, d] = [
           node(column, row),
           node(column + 1, row),

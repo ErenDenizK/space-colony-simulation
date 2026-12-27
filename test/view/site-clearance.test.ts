@@ -107,16 +107,59 @@ class Body {
     return height > 0.3 && (y - at.y) / at.scale < height - 0.25;
   }
 
-  /** Whether a place is over its ground or so close to a wall that no scaffold can stay farther in. */
-  isBeside(x: number, z: number): boolean {
+  /** Whether a place is in the box around it, or close to that. */
+  isAround(x: number, z: number): boolean {
     const [right, ahead] = within(this.at, x, z);
     return Math.abs(right) < this.half[0] + HUGS && Math.abs(ahead) < this.half[1] + HUGS;
   }
+
+  /** Whether a place is over its ground or so close to a wall that no scaffold can stay farther in. */
+  isBeside(x: number, z: number): boolean {
+    const { bulk } = this;
+    const [right, ahead] = within(this.at, x, z);
+    const isNear = (column: number, row: number): boolean =>
+      column >= 0 &&
+      row >= 0 &&
+      column < bulk.columns &&
+      row < bulk.rows &&
+      bulk.heights[row * bulk.columns + column]! > 0;
+    // The empty corner of a round hall is not its ground.
+    return [-HUGS, 0, HUGS].some((a) =>
+      [-HUGS, 0, HUGS].some((b) =>
+        isNear(Math.floor(right + a - bulk.x), Math.floor(ahead + b - bulk.z)),
+      ),
+    );
+  }
+}
+
+/** Whether two buildings touch by themselves. Then no scaffold can stand between them. */
+function isTouching(one: Body, other: Body): boolean {
+  const { at, bulk } = one;
+  const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
+  const beyond = [-HUGS, 0.5, 1 + HUGS];
+  return bulk.heights.some((height, i) => {
+    if (height === 0) return false;
+    const [column, row] = [i % bulk.columns, Math.floor(i / bulk.columns)];
+    return beyond.some((a) =>
+      beyond.some((b) => {
+        const right = (bulk.x + column + a) * at.scale;
+        const ahead = (bulk.z + row + b) * at.scale;
+        const [x, z] = [at.x + cos * right + sin * ahead, at.z - sin * right + cos * ahead];
+        return other.holds(x, at.y + 0.2, z);
+      }),
+    );
+  });
 }
 
 /** Whether somebody would be behind the cloth, or in it, anywhere but in a gate. */
 function isBlocked({ frame }: Cover, x: number, z: number, half: number): boolean {
-  const { xs, zs, gates } = frame;
+  const { xs, zs, gates, notches } = frame;
+  const isInNotch = notches.some(
+    ({ isRight, isFront, column, row }) =>
+      (isRight ? x - half > xs[column]! : x + half < xs[column]!) &&
+      (isFront ? z - half > zs[row]! : z + half < zs[row]!),
+  );
+  if (isInNotch) return false;
   const isIn =
     x > xs[0]! - half && x < xs.at(-1)! + half && z > zs[0]! - half && z < zs.at(-1)! + half;
   return (
@@ -213,18 +256,21 @@ describe.each([
       const deck = decks.length > 0 && decks.reduce((a, b) => (away(b) < away(a) ? b : a));
       const covered = [body, ...(own.on === undefined ? [] : [bodies[own.on]!])];
       const hit = new Set<string>();
+      const others = new Set<Body>();
       for (let i = 0; i < corners.length; i += 3) {
         const [x, y, z] = [corners[i]!, corners[i + 1]!, corners[i + 2]!];
         if (deck && y < own.y - 0.35) hit.add('the deck');
-        if (covered.some((one) => one.isBeside(x, z))) continue;
-        for (const other of near) if (other!.holds(x, y, z)) hit.add(other!.at.kind);
-        if (!deck) continue;
+        if (!covered.some((one) => one.isBeside(x, z)))
+          for (const other of near) if (other!.holds(x, y, z)) others.add(other!);
+        if (!deck || covered.some((one) => one.isAround(x, z))) continue;
         const [right, ahead] = within({ ...deck, heading: fleet ? front : deck.heading }, x, z);
         const isOff = fleet
           ? outOf(right, ahead) > RAFT_HALF
           : Math.abs(right) > DECK.length / 2 || Math.abs(ahead) > DECK.depth / 2;
         if (isOff) hit.add('the edge');
       }
+      for (const other of others)
+        if (!covered.some((one) => isTouching(one, other))) hit.add(other.at.kind);
       for (const kind of hit) wrong.push(`${own.kind} at row ${row}: ${kind}`);
     }
     expect(wrong).toEqual([]);

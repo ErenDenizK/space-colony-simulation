@@ -66,12 +66,18 @@ const DOORS_WITHIN = 40;
 
 /** Whether a place is behind the cloth of a site or in it, and not in one of its gates. */
 export function isBehind({ at, frame }: Cover, x: number, z: number, half = SHOULDER): boolean {
-  const { xs, zs, gates } = frame;
+  const { xs, zs, gates, notches } = frame;
   const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
   const [dx, dz] = [x - at.x, z - at.z];
   const [right, ahead] = [cos * dx - sin * dz, sin * dx + cos * dz];
   if (right < xs[0]! - half || right > xs.at(-1)! + half) return false;
   if (ahead < zs[0]! - half || ahead > zs.at(-1)! + half) return false;
+  const isInNotch = notches.some(
+    ({ isRight, isFront, column, row }) =>
+      (isRight ? right - half > xs[column]! : right + half < xs[column]!) &&
+      (isFront ? ahead - half > zs[row]! : ahead + half < zs[row]!),
+  );
+  if (isInNotch) return false;
   return !gates.some(({ side, field }) => {
     const [lines, along] = side % 2 === 0 ? [xs, right] : [zs, ahead];
     return along - half > lines[field]! - 0.05 && along + half < lines[field + 1]! + 0.05;

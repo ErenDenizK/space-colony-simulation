@@ -153,6 +153,8 @@ export class SiteRoom {
       at.z - sin * right + cos * ahead,
     ];
     const taken = new Taken(reach);
+    /** The same without ways, which lead around the ground of every building anyway. */
+    const things = new Taken(reach);
     placements.forEach((p, row) => {
       if (own.has(row) || NOT_BESIDE.has(p.kind) || isClose(p.x, p.z, 0.5)) return;
       if (!isClose(p.x, p.z, reach + reachOf(p))) return;
@@ -166,10 +168,11 @@ export class SiteRoom {
         const right = (bulk.x + (i % bulk.columns) + 0.5) * p.scale;
         const ahead = (bulk.z + Math.floor(i / bulk.columns) + 0.5) * p.scale;
         const [x, z] = [atRight + c * right + s * ahead, atAhead - s * right + c * ahead];
-        taken.take(x, z, half * Math.SQRT2, (toX, toZ) => {
+        const isIn = (toX: number, toZ: number): boolean => {
           const [dx, dz] = [toX - x, toZ - z];
           return Math.abs(c * dx - s * dz) < half && Math.abs(s * dx + c * dz) < half;
-        });
+        };
+        for (const map of [taken, things]) map.take(x, z, half * Math.SQRT2, isIn);
       });
     });
     this.lanes ??= this.allLanes();
@@ -216,6 +219,7 @@ export class SiteRoom {
         }
         return free;
       },
+      isTaken: (right, ahead) => things.has(right, ahead),
       levelTo: isAfloat ? () => 0 : levelAt,
       isOnDeck: isAfloat,
     };

@@ -24,6 +24,15 @@ export interface Gate {
   field: number;
 }
 
+/** A corner that the scaffold leaves out, because something else stands there. */
+export interface Notch {
+  isRight: boolean;
+  isFront: boolean;
+  /** The lines at which it begins. It goes on from there to the corner. */
+  column: number;
+  row: number;
+}
+
 /** A frame, or what the cloth and the poles have in common. */
 export interface Frame {
   /** Lines of the grid that the cloth lies on. The first and the last ones are the walls. */
@@ -32,7 +41,8 @@ export interface Frame {
   /** Height of the cloth where two lines cross, row after row. */
   readonly heights: readonly number[];
   readonly gates: readonly Gate[];
-  /** For each side and each of its fields, how far out the ground is free and nearly level. */
+  readonly notches: readonly Notch[];
+  /** For each wall and each of its fields, how far out the ground is free and nearly level. */
   readonly room: readonly (readonly number[])[];
   /** Everything goes on so far below the site, because the ground is not even. */
   readonly buried: number;
@@ -45,6 +55,8 @@ export interface Lot {
   doors?: readonly { x: number; z: number; heading: number }[];
   /** How far the ground is free from a place in a direction, up to `FARTHEST`. */
   freeFrom?: (x: number, z: number, out: readonly [number, number]) => number;
+  /** Whether something else stands at a place. */
+  isTaken?: (x: number, z: number) => boolean;
   /** Height of the ground at a place, against the ground that the site was set on. */
   levelTo?: (x: number, z: number) => number;
   /** Whether it stands on a deck, below which people see whatever reaches through. */
@@ -205,11 +217,71 @@ function tidied(heights: number[], xs: readonly number[], zs: readonly number[])
   });
 }
 
+/** Free ground between a notch and whatever stands in it, in meters, and the grid of the search. */
+const NOTCH_APART = { usual: 0.4, least: 0.2 };
+const NOTCH_STEP = 0.1;
+/** So much is left of each wall beside a notch, in meters. */
+const LEFT_OF_WALL = 1.2;
+
+/** A corner that is left out, before the scaffold has lines. */
+interface Gap {
+  isRight: boolean;
+  isFront: boolean;
+  x: number;
+  z: number;
+}
+
+/**
+ * The corners that something else stands on. A round hall leaves them free, and a gangway may end
+ * there. Where the building itself reaches into the corner, nothing can be left out.
+ */
+function gapsOf(
+  cells: readonly Cell[],
+  [left, right]: readonly [number, number],
+  [back, front]: readonly [number, number],
+  isTaken: (x: number, z: number) => boolean,
+): Gap[] {
+  const [midX, midZ] = [(left + right) / 2, (back + front) / 2];
+  const gapAt = (
+ isRight: boolean, isFront: boolean, beside: number, apart: number): Gap | null => {
+    const [endX, endZ] = [(right - left) / 2, (front - back) / 2];
+    const [signX, signZ] = [isRight ? 1 : -1, isFront ? 1 : -1];
+    let [fromX, fromZ] = [Infinity, Infinity];
+    for (let x = 0; x <= endX + beside; x += NOTCH_STEP)
+      for (let z = 0; z <= endZ + beside; z += NOTCH_STEP) {
+        if (!isTaken(midX + signX * x, midZ + signZ * z)) continue;
+        fromX = Math.min(fromX, x - apart);
+        fromZ = Math.min(fromZ, z - apart);
+      }
+    if (fromX > endX || fromZ > endZ || fromX < LEFT_OF_WALL || fromZ < LEFT_OF_WALL) return null;
+    const isNeeded = cells.some(({ low, high }) => {
+      const x = isRight ? high[0] - midX : midX - low[0];
+      const z = isFront ? high[1] - midZ : midZ - low[1];
+      return x > fromX && z > fromZ;
+    });
+    return isNeeded ? null : { isRight, isFront, x: midX + signX * fromX, z: midZ + signZ * fromZ };
+  };
+  // What only stands beside a wall may reach along all of it. Then the corner alone has to do.
+  const tries = [APART.least + THICK, 0].flatMap((beside) =>
+    [NOTCH_APART.usual, NOTCH_APART.least].map((apart) => [beside, apart] as const),
+  );
+  return [true, false].flatMap((isRight) =>
+    [true, false].flatMap((isFront) => {
+      for (const [beside, apart] of tries) {
+        const gap = gapAt(isRight, isFront, beside, apart);
+        if (gap) return gap;
+      }
+      return [];
+    }),
+  );
+}
+
 /** The scaffold around a lot. */
 export function frameAround({
   blocks,
   doors = [],
   freeFrom = () => FARTHEST,
+  isTaken = () => false,
   levelTo = () => 0,
   isOnDeck = false,
 }: Lot): Frame {
@@ -227,6 +299,14 @@ export function frameAround({
       side % 2 === 0 ? x + ((wall - z) / dz) * dx : z + ((wall - x) / dx) * dz;
     return { side, passes };
   });
+  // A gate needs its whole wall.
+  const gaps = doors.length > 0 ? [] : gapsOf(cells, [left, right], [back, front], isTaken);
+  const isInGap = (side: number, along: number): boolean =>
+    gaps.some(({ isRight, isFront, x, z }) =>
+      side % 2 === 0
+        ? isFront === (side === 0) && (isRight ? along > x - 0.01 : along < x + 0.01)
+        : isRight === (side === 1) && (isFront ? along > z - 0.01 : along < z + 0.01),
+    );
   /** How far the ground is free in front of a part of a wall, without its gates. */
   const roomAt = (
     side: number,
@@ -241,7 +321,7 @@ export function frameAround({
       const isInGate = passages.some(
         (one) => one.side === side && Math.abs(one.passes(wall) - along) < GATE_HALF - 0.01,
       );
-      if (isInGate) continue;
+      if (isInGate || isInGap(side, along)) continue;
       const at = side % 2 === 0 ? ([along, wall] as const) : ([wall, along] as const);
       const out = OUT[side]!;
       least = Math.min(least, freeFrom(...at, out));
@@ -271,7 +351,8 @@ export function frameAround({
   const linesOn = (axis: 0 | 1, from: number, to: number): number[] => {
     const hasRidge = isWide === (axis === 1) && ridge > from + LEAST_BAY && ridge < to - LEAST_BAY;
     const gated = edgesOn(axis).filter((edge) => edge > from + 0.2 && edge < to - 0.2);
-    return divided([from, ...gated, ...(hasRidge ? [ridge] : []), to]).map(rounded);
+    const left = gaps.map((gap) => (axis === 0 ? gap.x : gap.z));
+    return divided([from, ...gated, ...left, ...(hasRidge ? [ridge] : []), to]).map(rounded);
   };
   const [xs, zs] = [linesOn(0, leftWall, rightWall), linesOn(1, backWall, frontWall)];
   const gates = passes.map(({ side, along }) => ({
@@ -284,15 +365,20 @@ export function frameAround({
       const node = nodeOn({ xs, zs }, side, line);
       heights[node] = Math.max(heights[node]!, OVER_GATE);
     }
-  const room = walls.map((wall, side) => {
-    const lines = side % 2 === 0 ? xs : zs;
-    return lines
-      .slice(1)
-      .map((to, i) => {
-        const free = roomAt(side, wall, [lines[i]!, to], true);
-        return ROOMS.findLast((room) => room <= free) ?? 0;
-      });
-  });
+  const nearest = (lines: readonly number[], value: number): number =>
+    lines.reduce((best, line, i) => (Math.abs(line - value) < Math.abs(lines[best]! - value) ? i : best), 0);
+  const notches = gaps.map(({ isRight, isFront, x, z }) => ({
+    ...{ isRight, isFront },
+    ...{ column: nearest(xs, x), row: nearest(zs, z) },
+  }));
+  const room = wallsOf({ xs, zs, notches, gates, room: [], heights, buried: 0 }).map((wall, i) =>
+    wall.lines.slice(1).map((to, field) => {
+      // Nothing fits between a notch and what stands in it.
+      if (i > 3) return 0;
+      const free = roomAt(wall.side, walls[wall.side]!, [wall.lines[field]!, to], true);
+      return ROOMS.findLast((room) => room <= free) ?? 0;
+    }),
+  );
   /** The lowest ground under the cloth. */
   const lowest = Math.min(
     0,
@@ -304,7 +390,7 @@ export function frameAround({
   );
   const buried = isOnDeck ? 0.03 : Math.min(1.5, 0.25 + Math.ceil(-lowest / 0.25) * 0.25);
   return {
-    ...{ xs, zs, gates, room, buried },
+    ...{ xs, zs, gates, notches, room, buried },
     heights: heights.map(rounded),
   };
 }
@@ -323,21 +409,56 @@ export function nodeOn(
 export const isGate = ({ gates }: Frame, side: number, field: number): boolean =>
   gates.some((gate) => gate.side === side && gate.field === field);
 
+/** Whether a field of the grid is in a corner that the scaffold leaves out. */
+export const isLeftOut = ({ notches }: Pick<Frame, 'notches'>, column: number, row: number): boolean =>
+  notches.some(
+    (one) =>
+      (one.isRight ? column >= one.column : column < one.column) &&
+      (one.isFront ? row >= one.row : row < one.row),
+  );
+
 /** One wall of a frame, seen from outside. */
 export class Wall {
   readonly side: number;
   readonly frame: Frame;
   /** Places of its poles along the wall. */
   readonly lines: readonly number[];
-  /** Where it stands on the other axis. */
-  private readonly wall: number;
+  /** For each field, how far out the ground is free. */
+  readonly room: readonly number[];
+  /** Its end in the inner corner of a notch, where another wall stands across: 0, `fields`, or null. */
+  readonly inner: number | null;
+  /** The line that it stands on, and that of its first pole. */
+  private readonly across: number;
+  private readonly first: number;
 
-  constructor(frame: Frame, side: number) {
-    const { xs, zs } = frame;
+  constructor(
+    frame: Frame,
+    side: number,
+    [across, first, last]: readonly [number, number, number],
+    number = side,
+    inner: number | null = null,
+  ) {
     this.side = side;
     this.frame = frame;
-    this.lines = side % 2 === 0 ? xs : zs;
-    this.wall = [zs.at(-1)!, xs.at(-1)!, zs[0]!, xs[0]!][side]!;
+    this.across = across;
+    this.first = first;
+    this.lines = (side % 2 === 0 ? frame.xs : frame.zs).slice(first, last + 1);
+    this.room = frame.room[number] ?? [];
+    this.inner = inner;
+  }
+
+  /** Where it stands on the other axis. */
+  private get wall(): number {
+    return (this.side % 2 === 0 ? this.frame.zs : this.frame.xs)[this.across]!;
+  }
+
+  /** The number of the crossing at one of its poles. */
+  node(line: number): number {
+    const { across, first, side } = this;
+    const { xs } = this.frame;
+    return side % 2 === 0
+      ? across * xs.length + first + line
+      : (first + line) * xs.length + across;
   }
 
   /** Number of fields between its poles. */
@@ -360,7 +481,7 @@ export class Wall {
 
   /** Height of the cloth at one of its poles. */
   high(line: number): number {
-    return this.frame.heights[nodeOn(this.frame, this.side, line)]!;
+    return this.frame.heights[this.node(line)]!;
   }
 
   /** The lower one of the two ends of a field. */
@@ -403,5 +524,36 @@ export function laterAt(frame: Frame, at: readonly [number, number, number]): nu
   return ONWARD * alongOf(frame, at) * Math.max(xs.at(-1)! - xs[0]!, zs.at(-1)! - zs[0]!);
 }
 
-/** The four walls: the front, the right, the back, and the left one. */
-export const wallsOf = (frame: Frame): Wall[] => OUT.map((_, side) => new Wall(frame, side));
+/** The front, the right, the back, and the left wall, and then two more around each notch. */
+export function wallsOf(frame: Frame): Wall[] {
+  const { xs, zs, notches } = frame;
+  const [right, front] = [xs.length - 1, zs.length - 1];
+  const outer = OUT.map((_, side) => {
+    const isFlat = side % 2 === 0;
+    let [first, last] = [0, isFlat ? right : front];
+    for (const { isRight, isFront, column, row } of notches) {
+      if (isFlat ? isFront !== (side === 0) : isRight !== (side === 1)) continue;
+      const [line, isLate] = isFlat ? [column, isRight] : [row, isFront];
+      if (isLate) last = Math.min(last, line);
+      else first = Math.max(first, line);
+    }
+    return new Wall(frame, side, [[front, right, 0, 0][side]!, first, last]);
+  });
+  const around = notches.flatMap(({ isRight, isFront, column, row }, i) => [
+    new Wall(
+      frame,
+      isFront ? 0 : 2,
+      [row, ...(isRight ? ([column, right] as const) : ([0, column] as const))],
+      4 + 2 * i,
+      isRight ? 0 : column,
+    ),
+    new Wall(
+      frame,
+      isRight ? 1 : 3,
+      [column, ...(isFront ? ([row, front] as const) : ([0, row] as const))],
+      5 + 2 * i,
+      isFront ? 0 : row,
+    ),
+  ]);
+  return [...outer, ...around];
+}

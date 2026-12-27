@@ -9,7 +9,7 @@
 
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { frameAround, laterAt, BARS, nodeOn, THICK, wallsOf, type Frame, type Lot, type Wall } from './frame.ts';
+import { frameAround, laterAt, BARS, isLeftOut, THICK, wallsOf, type Frame, type Lot, type Wall } from './frame.ts';
 import type { ObjectMesh, ObjectModel } from './model.ts';
 import { outOfPlane, Raising, reached, type RaisedModel, type Turn } from './raising.ts';
 import type { Point, Shape } from './shape.ts';
@@ -135,7 +135,7 @@ class Builder {
 
   /** When a pole of a wall reaches a height, so that something can be tied to it there. */
   private reaches(wall: Wall, line: number, y: number): number {
-    return this.passes(this.poled.get(nodeOn(this.frame, wall.side, line))!, y);
+    return this.passes(this.poled.get(wall.node(line))!, y);
   }
 
   /** When the top of a pole that comes out of the ground passes a height. */
@@ -161,10 +161,10 @@ class Builder {
   }
 
   private poles(): void {
-    const { frame, random, poled } = this;
+    const { random, poled } = this;
     for (const wall of this.walls)
       wall.lines.forEach((along, line) => {
-        const node = nodeOn(frame, wall.side, line);
+        const node = wall.node(line);
         const isCorner = line === 0 || line === wall.fields;
         // Two walls share the pole at a corner.
         if (poled.has(node)) return;
@@ -184,6 +184,8 @@ class Builder {
     const { raising, random, round, isFine } = this;
     for (const wall of this.walls) {
       const { lines, fields } = wall;
+      /** In the inner corner of a notch, a bar ends before the cloth of the other wall. */
+      const pastEnd = (line: number): number => (line === wall.inner ? -0.05 : 0.15);
       for (let field = 0; field < fields; field += 1) {
         const [from, to] = [lines[field]!, lines[field + 1]!];
         const levels = Math.max(1, Math.floor((wall.low(field) - 0.25) / BARS));
@@ -196,8 +198,8 @@ class Builder {
           const begins = Math.max(...[field, field + 1].map((line) => this.reaches(wall, line, y)));
           raising.bar(
             begins,
-            wall.at(from - (field === 0 ? 0.15 : past), y + random.between(-0.05, 0.05), BAR_OUT),
-            wall.at(to + (field === fields - 1 ? 0.15 : past), y, BAR_OUT),
+            wall.at(from - (field === 0 ? pastEnd(0) : past), y + random.between(-0.05, 0.05), BAR_OUT),
+            wall.at(to + (field === fields - 1 ? pastEnd(fields) : past), y, BAR_OUT),
             0.036,
             round,
           );
@@ -255,14 +257,25 @@ class Builder {
       const [column, row] = isAlongX ? [step, line] : [line, step];
       return [xs[column]!, heights[row * xs.length + column]! - 0.07, zs[row]!];
     };
+    /** Whether the cloth has a field at either side of a line and after a step. */
+    const isCovered = (line: number, step: number): boolean =>
+      step >= 0 &&
+      step + 1 < steps.length &&
+      [line - 1, line].some((other) =>
+        isAlongX ? !isLeftOut(frame, step, other) : !isLeftOut(frame, other, step),
+      );
     for (let line = 1; line + 1 < lines.length; line += 1) {
-      const all = steps.map((_, step) => at(line, step));
+      const over = steps.flatMap((_, step) =>
+        isCovered(line, step - 1) || isCovered(line, step) ? [step] : [],
+      );
+      const nodes = over.map((step) => (isAlongX ? line * xs.length + step : step * xs.length + line));
+      const all = over.map((step) => at(line, step));
       // They come from both walls and meet in the middle.
-      const middle = Math.floor(steps.length / 2);
+      const middle = Math.floor(all.length / 2);
       const halves = [all.slice(0, middle + 1), all.slice(middle).toReversed()] as const;
       halves.forEach((half, i) => {
-        const wall = this.walls[isAlongX ? [3, 1][i]! : [2, 0][i]!]!;
-        let begins = this.reaches(wall, line, half[0]![1]);
+        const pole = this.poled.get((i === 0 ? nodes[0] : nodes.at(-1))!)!;
+        let begins = this.passes(pole, half[0]![1]);
         half.slice(1).forEach((to, step) => {
           raising.shape.use(this.wood);
           const turn = raising.bar(begins, half[step]!, to, 0.038, this.isFine ? 5 : 3);
@@ -284,7 +297,7 @@ class Builder {
             (field) =>
               !wall.isGate(field) &&
               wall.low(field) > DECK + 0.3 &&
-              wall.frame.room[wall.side]![field]! >= reach,
+              wall.room[field]! >= reach,
           )
           .slice(0, 1)
           .map(([first, last]) => ({ wall, first, last, long: wall.lines[last + 1]! - wall.lines[first]! })),
@@ -365,10 +378,10 @@ class Builder {
   /** It leans on the boards from outside, or stands steep where there is less room. */
   private ladder(wall: Wall, first: number, last: number, begins: number): void {
     const { raising, round } = this;
-    const { room } = wall.frame;
+    const { room } = wall;
     let field = last;
-    while (field > first && room[wall.side]![field]! < DECK_OUT + 0.9) field -= 1;
-    const free = room[wall.side]![field]!;
+    while (field > first && room[field]! < DECK_OUT + 0.9) field -= 1;
+    const free = room[field]!;
     const away = DECK_OUT + Math.min(0.75, free - DECK_OUT - 0.1);
     const middle = (wall.lines[field]! + wall.lines[field + 1]!) / 2;
     const top = DECK + 0.9;
@@ -395,7 +408,7 @@ class Builder {
         ({ wall, line }) =>
           !wall.isGate(line - 1) &&
           !wall.isGate(line) &&
-          Math.min(...[line - 1, line].map((f) => wall.frame.room[wall.side]![f]!)) >= 1.75,
+          Math.min(...[line - 1, line].map((f) => wall.room[f]!)) >= 1.75,
       )
       .reduce<{ wall: Wall; along: number; line: number; high: number } | null>(
         (best, one) => (best && best.high >= one.high ? best : one),
@@ -406,7 +419,7 @@ class Builder {
     const top = high + 1.5;
     const load = Math.max(0.5, high * random.between(0.4, 0.7));
     // It is tied to its pole on the ground and goes up with it, only a little farther.
-    const { begins } = this.poled.get(nodeOn(this.frame, wall.side, line))!;
+    const { begins } = this.poled.get(wall.node(line))!;
     raising.shape.use(this.wood);
     raising.part(begins, outOfPlane([0, -this.frame.buried, 0], [0, 1, 0]), (shape) => {
       shape.bar(wall.at(along, high - 1.2, 0.2), wall.at(along, top, 0.2), 0.05, round, 0.05);
@@ -433,7 +446,7 @@ class Builder {
       return wall
         .runs(
           (field) =>
-            !wall.isGate(field) && wall.frame.room[wall.side]![field]! >= Math.min(near + 1.4, 3.25),
+            !wall.isGate(field) && wall.room[field]! >= Math.min(near + 1.4, 3.25),
         )
         .slice(0, 1)
         .map(([first, last]) => ({
