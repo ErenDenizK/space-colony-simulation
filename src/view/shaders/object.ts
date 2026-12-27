@@ -308,7 +308,10 @@ void main() {
 #endif
 #endif
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  vNormal = mat3(instanceMatrix) * n;
+  // Some stones and rising walls are pressed flat. Their sides then face farther up, not down.
+  mat3 turned = mat3(instanceMatrix);
+  vec3 sizes = vec3(dot(turned[0], turned[0]), dot(turned[1], turned[1]), dot(turned[2], turned[2]));
+  vNormal = normalize(turned * (n / max(sizes, 1e-6)));
 #ifdef SOILED
   // Their steps know the open ground. This is what wind and feet have made of it since.
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
