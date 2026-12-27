@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { DRY, HOLDS } from '../../src/core/planet/showers.ts';
+import {
+  dropsAbove,
+  fallingNow,
+  fallSpeed,
+  hitsAbove,
+  rippleSpeed,
+  showerOf,
+  type RainFacts,
+} from '../../src/view/rain.ts';
+
+const EARTH: RainFacts = { gravity: 9.81, airDensity: 1.2, windMetersPerSecond: 5, light: 200 };
+const TITAN: RainFacts = { gravity: 1.35, airDensity: 5.4, windMetersPerSecond: 0.6, light: 1 };
+
+describe('showerOf', () => {
+  it('lets the largest drops fall at about 9 m/s on Earth, and at under 2 on Titan', () => {
+    const rain = showerOf({ rate: 20, minutes: 10 }, 'water', EARTH);
+    expect(fallSpeed(rain.largestDiameter, rain)).toBeGreaterThan(8.5);
+    expect(fallSpeed(rain.largestDiameter, rain)).toBeLessThan(10);
+    const methane = showerOf({ rate: 20, minutes: 10 }, 'methane', TITAN);
+    // Lorenz 1993: about 1.6 m/s.
+    expect(fallSpeed(methane.largestDiameter, methane)).toBeGreaterThan(1.2);
+    expect(fallSpeed(methane.largestDiameter, methane)).toBeLessThan(2);
+  });
+
+  it('has as many drops as it takes to bring down the rate', () => {
+    for (const rate of [2, 20, 80]) {
+      const rain = showerOf({ rate, minutes: 10 }, 'water', EARTH);
+      let cubicMeters = 0;
+      const step = rain.largestDiameter / 400;
+      for (let d = step / 2; d < rain.largestDiameter; d += step)
+        cubicMeters +=
+          (Math.PI / 6) *
+          d ** 3 *
+          (dropsAbove(d - step / 2, rain) - dropsAbove(d + step / 2, rain)) *
+          fallSpeed(d, rain);
+      expect((cubicMeters * 3.6e6) / rate).toBeCloseTo(1, 1);
+    }
+  });
+
+  it('leaves water that runs off to the brim and then dries, and stops falling at once', () => {
+    const during = showerOf({ rate: 80, minutes: 30 }, 'water', EARTH);
+    const after = showerOf({ rate: 80, minutes: 30, since: 90 }, 'water', EARTH);
+    expect(during.water).toBeGreaterThan(HOLDS);
+    expect(after.water).toBeLessThan(HOLDS + 0.1);
+    expect(after).toMatchObject({ rate: 0, extinction: 0, closes: 0 });
+    expect(hitsAbove(0, after)).toBe(0);
+  });
+});
+
+describe('fallingNow', () => {
+  it('keeps the size of the drops while a shower rises and fades', () => {
+    const [weak, strong] = [1, 30].map((rate) =>
+      fallingNow({ ...DRY, rate, peak: 30 }, 'water', EARTH),
+    );
+    expect(weak!.meanDiameter).toBe(strong!.meanDiameter);
+    expect(weak!.largestSpeed).toBe(strong!.largestSpeed);
+    expect(strong!.crowd / weak!.crowd).toBeCloseTo(30, 6);
+  });
+});
+
+describe('rippleSpeed', () => {
+  it('is slowest at 0.23 m/s for waves of 1.7 cm on Earth, and half as fast on Titan', () => {
+    expect(rippleSpeed(0.017, 9.81, 'water')).toBeCloseTo(0.231, 2);
+    expect(rippleSpeed(0.01, 9.81, 'water')).toBeGreaterThan(0.231);
+    expect(rippleSpeed(0.03, 9.81, 'water')).toBeGreaterThan(0.231);
+    const slower = rippleSpeed(0.04, 1.35, 'methane') / rippleSpeed(0.04, 9.81, 'water');
+    expect(slower).toBeCloseTo(0.45, 1);
+  });
+});
