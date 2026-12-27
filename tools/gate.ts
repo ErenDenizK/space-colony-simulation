@@ -20,7 +20,9 @@
  * - nobody dies of thirst, bad air, cold, or hunger in the first 400 days without an event that
  *   caused it.
  *
- * It names the worst colony of each world with its seed, so that somebody can go and look.
+ * It names the worst colony of each world with its seed, so that somebody can go and look. It also
+ * counts the colonies that did much better than their finished twin. One storm or one door kills
+ * half of a small town, so with few seeds a world can fail by luck: then run it with more of them.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -247,11 +249,15 @@ function summarize(world: string, lives: readonly Life[]): string[] {
   const worst = [...gradual.own].sort(
     (a, b) => moreDeaths(b, finished) - moreDeaths(a, finished) || b.longestHalt - a.longestHalt,
   )[0];
+  const apart = gradual.own.map((life) => moreDeaths(life, finished));
+  const worse = apart.filter((more) => more > MOST_MORE_DEATHS_IN_ONE).length;
+  const better = apart.filter((more) => more < -MOST_MORE_DEATHS_IN_ONE).length;
   lines.push(
     `${world.padEnd(13)}${faults.length === 0 ? 'passes' : `FAILS: ${faults.join('; ')}`}`,
     ...(worst
       ? [
           `${''.padEnd(13)}worst: seed ${worst.seed}, ${worst.deathsInThreeYears} of ${worst.landed} dead in three years, ${Math.round(moreDeaths(worst, finished))} in a hundred more than its finished twin, no way to build for ${worst.longestHalt} days`,
+          `${''.padEnd(13)}many more deaths than the finished twin: ${worse}, many fewer: ${better}`,
         ]
       : []),
   );
