@@ -304,7 +304,7 @@ vec4 cracksAt(vec2 at, float foot) {
  * where two of them meet, a worn rim is left.
  */
 vec2 hollowsAt(vec2 at) {
-  vec2 q = at / 0.19;
+  vec2 q = at / 0.13;
   vec2 home = floor(q);
   vec3 sum = vec3(0.0, 0.0, 1e-6);
   for (int y = -1; y <= 1; y++)
@@ -611,9 +611,9 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   bare = mix(bare, mix(uIceColor, uFrostColor, 0.55) * 0.82, min(1.4 * soaked, 1.0) * smoothstep(0.0, 0.7, from));
   // Wind eats hollows into bare ice, as wide as a hand, with sharp rims between them.
   float eaten = mix(0.25, 1.0, blown) * (1.0 - inside) * (1.0 - 0.6 * uShell.x);
-  float close = smoothstep(0.1, 0.02, foot);
+  float close = smoothstep(0.07, 0.014, foot);
   vec2 cups = vec2(0.0);
-  if (close > 0.0 && snow < 0.98) cups = hollowsAt(at + 0.3 * (crumbs.rg - 0.5)) * eaten * close * (0.5 + crumbs.b);
+  if (close > 0.0 && snow < 0.98) cups = hollowsAt(at + 0.08 * (crumbs.rg - 0.5)) * eaten * close * (0.5 + crumbs.b);
   if (foot < 0.16 && snow < 0.98) {
     // One looks into it. Old cracks stand in the clear ice as pale sheets, and the deeper ones move
     // against the upper ones when the eye moves.

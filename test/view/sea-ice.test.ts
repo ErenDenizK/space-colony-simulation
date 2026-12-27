@@ -131,5 +131,13 @@ describe('the ice on a frozen sea', () => {
     // As much as `rough` counts where a pixel hides them.
     expect(mean(steep.map((one) => one * one)) / 2).toBeGreaterThan(0.01);
     expect(mean(steep.map((one) => one * one)) / 2).toBeLessThan(0.04);
+    // From one rim to the next, it is 10 to 20 cm, as on Earth.
+    const along = Array.from(
+      { length: 8000 },
+      (_, i) => (hollowsAt!([0.005 * i, 3.1]) as number[])[0]!,
+    );
+    const rims = along.filter((slope, i) => slope <= 0 && i > 0 && along[i - 1]! > 0).length;
+    expect(40 / rims).toBeGreaterThan(0.1);
+    expect(40 / rims).toBeLessThan(0.2);
   });
 });
