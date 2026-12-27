@@ -4,6 +4,14 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: The second round of that picture
+
+- **One wrong list threw a shadow over the first day.** Four stakes and a cord darkened the ground like a house, because the list of what throws shade names what does *not*. Whatever is new throws one until somebody remembers to add it. An art director who had not built the picture saw it at once.
+- **A price that grows from nothing forgives a corner.** Three buildings leaned on the ship. The price for that grew with the ground they filled beside the hull, so a corner that looked out by a few meters cost next to nothing, and a corner is what spoils an outline. Now even the smallest one costs 130 m of way.
+- **What was moved by hand was wrong again.** The shelves had a better place in the window, and stood in the road. The test of the sheet named it, as it had the first time. A free place in the picture is not a free place on the ground.
+- **Each repair brings a fault of its own.** Clearing the ground of slabs drew a rectangle on the shore, which only the next picture showed. And people aboard climbed half a meter of air before the stair of the ship, from the first day on which anybody used it, until a test watched them at every step. Look again after a repair, at the whole picture and not at the place that you repaired.
+- **Everybody was there, and still nobody.** Once people aboard had errands, 9 to 18 of them were outside at any hour of the first day. In a picture of 960 pixels, each is 13 pixels tall. Count what an eye can find, not what the state holds.
+
 ## 2026-12-27: The first picture of a founding
 
 - **What everybody calls a wall looked like timber.** The yard had the right number of panels, each of the right size and weight, lying flat with boards in between. In the first real picture they were bundles of planks. Precast panels are stored standing, and that also shows what they are for. Numbers can be right and tell the wrong story, so look before you count further.

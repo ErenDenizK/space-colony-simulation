@@ -212,11 +212,11 @@ A part goes up by itself if it is added with `Raising.part`: say when it begins,
 
 ## Ground that is staked out
 
-A town that people build on its survey ([decision 0073](decisions/0073-a-town-planned-before-the-landing.md)) needs two things that no other town has. `src/view/objects/plots.ts` holds both. They are built when the page asks for them, as scaffolds are, and not baked by the tool.
+A town that people build on its survey ([decision 0073](decisions/0073-a-survey-before-the-landing.md)) needs two things that no other town has. `src/view/objects/plots.ts` holds both. They are built when the page asks for them, as scaffolds are, and not baked by the tool.
 
 | Kind | Variants | Measures |
 |---|---|---|
-| `panels` | how many wall panels lean on the rack, 0 to 10, half of them on each side. With 0, the rack waits. The yard keeps as many rows of racks as its panels need (`racksInYard`) | A panel is 2.2 by 2.3 m, 0.12 m thick, and weighs 1.7 t (invented). A rack takes 2.3 by 1.8 m |
+| `panels` | what a rack holds (`LOADS`: flat walls, walls with openings for doors and windows, halves of gables, or timber and rolls of canvas), times how many pieces lean on it, 0 to 10, half of them on each side. `loadVariant` gives the number of a version. With 0 pieces, the rack waits. The yard keeps as many rows of racks as its panels need (`racksInYard`) | A panel is 2.2 by 2.3 m, 0.12 m thick, and weighs 1.7 t (invented). A rack takes 2.3 by 1.8 m, and timber on it is 3.5 m tall |
 | `stakes` | one for each ground that somebody has asked for with `stakesAround` | A stake every 6 m at most, 0.75 m tall, 1.15 m at the corners, with a cord at 0.6 m |
 
 - **Panels are a number in the state.** `src/view/survey/panels.ts` turns tonnes into panels. `panelsInYard` counts what lies outside and was not carried away, and `panelsAt` what lies at a site and is not built in. Both count for the hour that is shown, and the ship's hold is never among them.
