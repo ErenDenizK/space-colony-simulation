@@ -1,1 +1,1 @@
-{"kind":"test","files":[],"id":"test-my6ei30f-fiv"}
+{"kind":"draw","shots":[{"load":{"planet":"mars","seed":3,"years":30,"width":960,"height":600,"quality":"high"},"shots":[{"name":"k1","year":25,"clock":0.38,"free":{"size":9000,"lean":0}},{"name":"k2","year":25,"clock":0.38,"free":{"size":9000,"lean":0}},{"name":"k3","year":24,"clock":0.38,"free":{"size":9000,"lean":0}},{"name":"o1","year":25,"clock":0.38,"s":0},{"name":"o2","year":25,"clock":0.38,"s":0}]}],"pictures":"jpg","id":"draw-my6ei6cr-flv"}
