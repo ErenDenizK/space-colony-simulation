@@ -14,6 +14,7 @@ import type { Footing } from '../core/planet/footing.ts';
 import { contactOf, isExact, type Touching } from './contact.ts';
 import { doorstepOf } from './doors.ts';
 import { footOf, guessedFoot, wallEndsOf, type Foot } from './foot.ts';
+import { blastsOf } from './landing.ts';
 import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
@@ -85,7 +86,7 @@ export interface Settling {
   touching: Touching[];
   /** How high the ground may lie in front of each window and door. */
   sills: Sill[];
-  /** What disasters have left. */
+  /** What disasters have left, and the engines of the first ship. */
   traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
@@ -341,14 +342,17 @@ export function settlingOf(
   const { walks, sink } = treadOf(footing);
   // As high as snow and dust lie everywhere along a wall that nobody shovels free.
   const kept = 0.6 * (bankOf(footing).height + sink);
+  const lying: Lying[] = [...traces];
   let isRough = false;
   // Where the wind brings nothing, people push soil against their walls: a little against the cold,
   // and under a bare sky as much as they can, against rays and small impacts.
   const shielded = (1 - driftAfter(Infinity, footing)) * (footing.windReach === 0 ? 1 : 0.45);
   placements.forEach((p, row) => {
     const { risen, years, neglect, slope } = standing(row);
-    if (risen < SETTLES_FROM) return;
+    // A piece that stands on another one does not touch the ground.
+    if (risen < SETTLES_FROM || (p.up ?? 0) > 0) return;
     const isStone = p.kind === 'boulder';
+    lying.push(...blastsOf(p, years, footing));
     const model = objectModel(p.kind, p.variant);
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
     isRough ||= measured === undefined;
@@ -399,7 +403,11 @@ export function settlingOf(
     const lies = Math.max(0.4 * wall.banked, 0.15 * grown) * wall.height;
     sills.push(...sillsOf(p, model, slope, ground, used, lies, kept));
   });
-  return { fresh, pads, obstacles, doorsteps, touching, sills, traces, isRough, vague: [...vague] };
+  return {
+    ...{ fresh, pads, obstacles, doorsteps, touching, sills, isRough },
+    traces: lying,
+    vague: [...vague],
+  };
 }
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */

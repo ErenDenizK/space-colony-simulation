@@ -256,7 +256,7 @@ in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a st
 // For what touches the ground, size holds half the size of its image, the number of that image, and
 // the scale of the thing. Life holds the middle of the image in the space of the thing, how far its
 // drift has grown, and how often somebody comes there.
-// Or for a trace: how much of it is left, nothing, and its number in TRACE_CODES. Its height is its depth.
+// Or for a trace: how much of it is left, how much of its soot, and its number in TRACE_CODES. Its height is its depth.
 out vec2 vAt;
 ${DRIFT_SIZE}
 flat out vec4 vSpot;
@@ -305,7 +305,8 @@ void main() {
   if (life.z > 1.5) {
     // A trace has nothing to do with the wind. This is its room to the right and ahead.
     vec2 room = life.z < ${TRACE_CODES.crater}.5 ? size.xy * ${THROWN.toFixed(1)}
-      : life.z < ${TRACE_CODES.soot}.5 ? vec2(size.x + 1.4 * size.y, 1.4 * size.y) : size.xy + vec2(14.0, 0.0);
+      : life.z < ${TRACE_CODES.soot}.5 ? vec2(size.x + 1.4 * size.y, 1.4 * size.y)
+      : life.z < ${TRACE_CODES.crack}.5 ? size.xy + vec2(14.0, 0.0) : size.yy;
     vec2 q = corner * room;
     at = spot.xy + vec2(spot.w, -spot.z) * q.x + spot.zw * q.y;
   }
@@ -425,6 +426,23 @@ vec4 traced(vec2 at) {
     float grains = 0.3 * ragged(vAt, 5.0) + 0.5 * ragged(vAt, 1.3) * smoothstep(0.0, 0.5, away / ends);
     float black = fan * smoothstep(1.0, 0.2, away / ends + grains);
     return vec4(0.0, 0.0, 0.0, -${BLACK.toFixed(1)} * left * black);
+  }
+  if (vLife.z > ${TRACE_CODES.crack}.5) {
+    // An engine has blown at the ground for some seconds: a shallow bowl, a low rim on the side where
+    // the dust could fly away, and that dust in tongues beyond it. The jet itself was sooty.
+    float away = length(at);
+    vec2 to = at / max(away, 1e-3);
+    float uneven = textureLod(uNoise, vec3(to * 0.23, vSize.w), 1.0).r - 0.5;
+    float r = away / (vSize.x * (1.0 + 0.5 * uneven)) + 0.12 * wavy(vAt, 3.0);
+    float free = 0.5 + 0.5 * to.y;
+    float bowl = r < 1.0 ? hump(r) : 0.0;
+    float rim = hump((r - 1.12) / 0.42) * mix(0.3, 1.0, free) * (0.75 + 0.8 * ragged(vAt, 2.6));
+    float tongue = smoothstep(-0.12, 0.3, textureLod(uNoise, vec3(to * 0.9 + 3.0, vSize.w), 2.0).g - 0.5 + 0.5 * wavy(vAt, 6.0));
+    float flown = smoothstep(vSize.y, 1.2 * vSize.x, away) * smoothstep(0.85, 1.25, r);
+    flown *= flown * tongue * mix(0.25, 1.0, free);
+    float grit = smoothstep(1.15, 0.5, r) * smoothstep(-0.2, 0.25, ragged(vAt, 1.9));
+    float black = vLife.y * smoothstep(0.75, 0.05, r + 0.7 * ragged(vAt, 1.6) + 0.3 * wavy(vAt, 5.0));
+    return vec4(left * (vSize.z * (0.4 * rim - bowl) + 0.055 * flown), 0.0, 0.6 * left * grit, -0.4 * ${BLACK.toFixed(1)} * black);
   }
   float t = at.y / vSize.y;
   float ends = sqrt(max(1.0 - t * t, 0.0));
