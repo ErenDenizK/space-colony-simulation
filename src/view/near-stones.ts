@@ -74,6 +74,13 @@ export interface StonyGround {
   outcrop?: (x: number, z: number) => number;
 }
 
+/**
+ * Share of the large stones that sand has buried. Under gusts that just move it, as on Mars, it
+ * only gathers around them. A little more wind, and ripples and low dunes go over them.
+ */
+const buriedShare = ({ windReach, loose, wet }: Footing): number =>
+  0.95 * smoothstep(0.4, 0.48, windReach) * smoothstep(0.5, 0.9, loose) * (1 - wet);
+
 /** Share of the cells that hold a stone where many lie. */
 function stoniness({ wet, frozen, windReach, loose, snow }: Footing): number {
   // Where no wind blows, rock lies below the dust that impacts have made of it. Sand that moves
@@ -317,7 +324,8 @@ export class NearStones {
     const x = (i + random.between(-0.45, 0.45)) * cell;
     const z = (k + random.between(-0.45, 0.45)) * cell;
     const gathered = this.gatheredAt(tier, x, z);
-    if (luck > many * gathered) return null;
+    const bare = tier === 0 ? 1 - buriedShare(ground.footing) : 1;
+    if (luck > many * gathered * bare) return null;
     const rest = 1 - Math.pow(from / to, RARER);
     // Toward the edge of a heap, only small ones have come that far.
     const scale =
@@ -366,7 +374,7 @@ export class NearStones {
     const z = (k + random.between(-0.5, 0.5)) * cell;
     const out = ground.outcrop!(x, z);
     const edge = smoothstep(-0.13, -0.02, out) * (1 - 0.7 * smoothstep(0.03, 0.14, out));
-    if (luck > 0.8 * edge) return null;
+    if (luck > 0.8 * edge * (1 - buriedShare(ground.footing))) return null;
     const rest = 1 - Math.pow(from / to, RARER);
     const scale = from * Math.pow(1 - random.uniform() * rest, -1 / RARER) * lerp(0.6, 1, edge);
     const until = this.openUntil(x, z, 0.5 * scale);
