@@ -1141,7 +1141,7 @@ void main() {
     ruled = 1.0;
     closed = cloudCloses();
     if (uRain.x > 0.0) {
-      float reached = rainAt(vPosition + up * (settled.lift + 0.1));
+      float reached = 1.0;
       told = uRain.x * reached;
       falls = min(beatenShare() * 8.0, 1.0);
       stirred = reached * ringsAt(vPosition.xz, eye, pixel);
@@ -1322,7 +1322,7 @@ void main() {
   if (ruled * max(wetness.under, wetness.gloss) > 0.01) {
     // A skin of water lies as the ground does, and so does its light. Only what stands is level.
     Light level_ = light;
-    if (wetness.under > 9.01) level_ = lightAt(vPosition, up, openSea, uPlain);
+    if (wetness.under > 0.01) level_ = lightAt(vPosition, up, openSea, uPlain);
     // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
     vec3 body = uPlain * 0.3;
     vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
