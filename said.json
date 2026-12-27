@@ -1,0 +1,6266 @@
+{
+  "f0000": {
+    "ms": 5282,
+    "day": 2387.671,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 3
+  },
+  "f0001": {
+    "ms": 43,
+    "day": 2387.671,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 3
+  },
+  "f0002": {
+    "ms": 340,
+    "day": 2387.671,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 3
+  },
+  "f0003": {
+    "ms": 1485,
+    "day": 2387.671,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 3
+  },
+  "f0004": {
+    "ms": 211,
+    "day": 2387.671,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 3
+  },
+  "f0005": {
+    "ms": 743,
+    "day": 2387.672,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 4
+  },
+  "f0006": {
+    "ms": 91,
+    "day": 2387.672,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0007": {
+    "ms": 104,
+    "day": 2387.672,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0008": {
+    "ms": 75,
+    "day": 2387.672,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0009": {
+    "ms": 82,
+    "day": 2387.672,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0010": {
+    "ms": 66,
+    "day": 2387.672,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0011": {
+    "ms": 77,
+    "day": 2387.673,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0012": {
+    "ms": 62,
+    "day": 2387.673,
+    "clock": 0.536,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0013": {
+    "ms": 73,
+    "day": 2387.673,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0014": {
+    "ms": 65,
+    "day": 2387.673,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0015": {
+    "ms": 64,
+    "day": 2387.673,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0016": {
+    "ms": 68,
+    "day": 2387.673,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0017": {
+    "ms": 67,
+    "day": 2387.674,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0018": {
+    "ms": 68,
+    "day": 2387.674,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0019": {
+    "ms": 71,
+    "day": 2387.674,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0020": {
+    "ms": 67,
+    "day": 2387.674,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0021": {
+    "ms": 66,
+    "day": 2387.674,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0022": {
+    "ms": 64,
+    "day": 2387.674,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0023": {
+    "ms": 60,
+    "day": 2387.675,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0024": {
+    "ms": 64,
+    "day": 2387.675,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0025": {
+    "ms": 63,
+    "day": 2387.675,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0026": {
+    "ms": 67,
+    "day": 2387.675,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0027": {
+    "ms": 64,
+    "day": 2387.675,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0028": {
+    "ms": 61,
+    "day": 2387.675,
+    "clock": 0.537,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0029": {
+    "ms": 68,
+    "day": 2387.676,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0030": {
+    "ms": 63,
+    "day": 2387.676,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0031": {
+    "ms": 63,
+    "day": 2387.676,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0032": {
+    "ms": 60,
+    "day": 2387.676,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0033": {
+    "ms": 65,
+    "day": 2387.676,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0034": {
+    "ms": 62,
+    "day": 2387.676,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0035": {
+    "ms": 59,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0036": {
+    "ms": 64,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0037": {
+    "ms": 63,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0038": {
+    "ms": 54,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0039": {
+    "ms": 59,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0040": {
+    "ms": 64,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0041": {
+    "ms": 55,
+    "day": 2387.677,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0042": {
+    "ms": 56,
+    "day": 2387.678,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0043": {
+    "ms": 54,
+    "day": 2387.678,
+    "clock": 0.538,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0044": {
+    "ms": 60,
+    "day": 2387.678,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0045": {
+    "ms": 56,
+    "day": 2387.678,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0046": {
+    "ms": 49,
+    "day": 2387.678,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0047": {
+    "ms": 57,
+    "day": 2387.678,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0048": {
+    "ms": 55,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0049": {
+    "ms": 53,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0050": {
+    "ms": 51,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0051": {
+    "ms": 56,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0052": {
+    "ms": 59,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0053": {
+    "ms": 55,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0054": {
+    "ms": 55,
+    "day": 2387.68,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0055": {
+    "ms": 56,
+    "day": 2387.68,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0056": {
+    "ms": 57,
+    "day": 2387.68,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0057": {
+    "ms": 60,
+    "day": 2387.68,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0058": {
+    "ms": 61,
+    "day": 2387.68,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0059": {
+    "ms": 56,
+    "day": 2387.68,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0060": {
+    "ms": 64,
+    "day": 2387.681,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0061": {
+    "ms": 56,
+    "day": 2387.681,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0062": {
+    "ms": 60,
+    "day": 2387.681,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0063": {
+    "ms": 60,
+    "day": 2387.681,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0064": {
+    "ms": 61,
+    "day": 2387.681,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0065": {
+    "ms": 61,
+    "day": 2387.681,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0066": {
+    "ms": 59,
+    "day": 2387.682,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0067": {
+    "ms": 56,
+    "day": 2387.682,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0068": {
+    "ms": 56,
+    "day": 2387.682,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0069": {
+    "ms": 61,
+    "day": 2387.682,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0070": {
+    "ms": 66,
+    "day": 2387.682,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0071": {
+    "ms": 51,
+    "day": 2387.682,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0072": {
+    "ms": 62,
+    "day": 2387.683,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0073": {
+    "ms": 63,
+    "day": 2387.683,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0074": {
+    "ms": 61,
+    "day": 2387.683,
+    "clock": 0.54,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0075": {
+    "ms": 62,
+    "day": 2387.683,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0076": {
+    "ms": 61,
+    "day": 2387.683,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0077": {
+    "ms": 62,
+    "day": 2387.683,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0078": {
+    "ms": 60,
+    "day": 2387.683,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0079": {
+    "ms": 61,
+    "day": 2387.684,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0080": {
+    "ms": 64,
+    "day": 2387.684,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0081": {
+    "ms": 60,
+    "day": 2387.684,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0082": {
+    "ms": 65,
+    "day": 2387.684,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0083": {
+    "ms": 61,
+    "day": 2387.684,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0084": {
+    "ms": 62,
+    "day": 2387.684,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0085": {
+    "ms": 61,
+    "day": 2387.685,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0086": {
+    "ms": 61,
+    "day": 2387.685,
+    "clock": 0.541,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0087": {
+    "ms": 65,
+    "day": 2387.685,
+    "clock": 0.541,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0088": {
+    "ms": 60,
+    "day": 2387.685,
+    "clock": 0.541,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0089": {
+    "ms": 61,
+    "day": 2387.685,
+    "clock": 0.541,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0090": {
+    "ms": 61,
+    "day": 2387.685,
+    "clock": 0.542,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0091": {
+    "ms": 63,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0092": {
+    "ms": 64,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0093": {
+    "ms": 70,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0094": {
+    "ms": 62,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0095": {
+    "ms": 71,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0096": {
+    "ms": 63,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0097": {
+    "ms": 63,
+    "day": 2387.687,
+    "clock": 0.542,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0098": {
+    "ms": 59,
+    "day": 2387.687,
+    "clock": 0.542,
+    "rain": 0.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0099": {
+    "ms": 65,
+    "day": 2387.687,
+    "clock": 0.542,
+    "rain": 0.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0100": {
+    "ms": 73,
+    "day": 2387.687,
+    "clock": 0.542,
+    "rain": 1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0101": {
+    "ms": 60,
+    "day": 2387.687,
+    "clock": 0.542,
+    "rain": 1.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 5
+  },
+  "f0102": {
+    "ms": 61,
+    "day": 2387.687,
+    "clock": 0.542,
+    "rain": 1.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0103": {
+    "ms": 63,
+    "day": 2387.688,
+    "clock": 0.542,
+    "rain": 1.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0104": {
+    "ms": 66,
+    "day": 2387.688,
+    "clock": 0.542,
+    "rain": 1.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0105": {
+    "ms": 63,
+    "day": 2387.688,
+    "clock": 0.542,
+    "rain": 1.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0106": {
+    "ms": 61,
+    "day": 2387.688,
+    "clock": 0.543,
+    "rain": 2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0107": {
+    "ms": 61,
+    "day": 2387.688,
+    "clock": 0.543,
+    "rain": 2.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0108": {
+    "ms": 58,
+    "day": 2387.688,
+    "clock": 0.543,
+    "rain": 2.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0109": {
+    "ms": 65,
+    "day": 2387.688,
+    "clock": 0.543,
+    "rain": 2.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0110": {
+    "ms": 62,
+    "day": 2387.689,
+    "clock": 0.543,
+    "rain": 2.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0111": {
+    "ms": 66,
+    "day": 2387.689,
+    "clock": 0.543,
+    "rain": 2.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0112": {
+    "ms": 60,
+    "day": 2387.689,
+    "clock": 0.543,
+    "rain": 3.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0113": {
+    "ms": 64,
+    "day": 2387.689,
+    "clock": 0.543,
+    "rain": 3.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0114": {
+    "ms": 69,
+    "day": 2387.689,
+    "clock": 0.543,
+    "rain": 3.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0115": {
+    "ms": 63,
+    "day": 2387.689,
+    "clock": 0.543,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0116": {
+    "ms": 61,
+    "day": 2387.69,
+    "clock": 0.543,
+    "rain": 4.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0117": {
+    "ms": 64,
+    "day": 2387.69,
+    "clock": 0.543,
+    "rain": 4.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0118": {
+    "ms": 65,
+    "day": 2387.69,
+    "clock": 0.543,
+    "rain": 4.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0119": {
+    "ms": 67,
+    "day": 2387.69,
+    "clock": 0.543,
+    "rain": 5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0120": {
+    "ms": 65,
+    "day": 2387.69,
+    "clock": 0.543,
+    "rain": 5.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0121": {
+    "ms": 65,
+    "day": 2387.69,
+    "clock": 0.544,
+    "rain": 5.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0122": {
+    "ms": 63,
+    "day": 2387.691,
+    "clock": 0.544,
+    "rain": 5.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0123": {
+    "ms": 57,
+    "day": 2387.691,
+    "clock": 0.544,
+    "rain": 6.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0124": {
+    "ms": 56,
+    "day": 2387.691,
+    "clock": 0.544,
+    "rain": 6.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0125": {
+    "ms": 61,
+    "day": 2387.691,
+    "clock": 0.544,
+    "rain": 6.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0126": {
+    "ms": 78,
+    "day": 2387.691,
+    "clock": 0.544,
+    "rain": 7.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0127": {
+    "ms": 65,
+    "day": 2387.691,
+    "clock": 0.544,
+    "rain": 7.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0128": {
+    "ms": 64,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 7.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0129": {
+    "ms": 64,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 8.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0130": {
+    "ms": 65,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 8.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0131": {
+    "ms": 66,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 8.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0132": {
+    "ms": 69,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 9.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0133": {
+    "ms": 67,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 9.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0134": {
+    "ms": 64,
+    "day": 2387.693,
+    "clock": 0.544,
+    "rain": 10,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0135": {
+    "ms": 60,
+    "day": 2387.693,
+    "clock": 0.544,
+    "rain": 10.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0136": {
+    "ms": 61,
+    "day": 2387.693,
+    "clock": 0.544,
+    "rain": 10.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0137": {
+    "ms": 63,
+    "day": 2387.693,
+    "clock": 0.545,
+    "rain": 11.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0138": {
+    "ms": 65,
+    "day": 2387.693,
+    "clock": 0.545,
+    "rain": 11.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0139": {
+    "ms": 66,
+    "day": 2387.693,
+    "clock": 0.545,
+    "rain": 12,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0140": {
+    "ms": 71,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 12.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0141": {
+    "ms": 62,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 12.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0142": {
+    "ms": 62,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 13.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0143": {
+    "ms": 66,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 13.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0144": {
+    "ms": 66,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 13.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0145": {
+    "ms": 62,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 14.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0146": {
+    "ms": 63,
+    "day": 2387.694,
+    "clock": 0.545,
+    "rain": 14.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0147": {
+    "ms": 64,
+    "day": 2387.695,
+    "clock": 0.545,
+    "rain": 15.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0148": {
+    "ms": 64,
+    "day": 2387.695,
+    "clock": 0.545,
+    "rain": 15.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0149": {
+    "ms": 61,
+    "day": 2387.695,
+    "clock": 0.545,
+    "rain": 15.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0150": {
+    "ms": 65,
+    "day": 2387.695,
+    "clock": 0.545,
+    "rain": 16.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0151": {
+    "ms": 64,
+    "day": 2387.695,
+    "clock": 0.545,
+    "rain": 16.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0152": {
+    "ms": 65,
+    "day": 2387.695,
+    "clock": 0.546,
+    "rain": 17.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0153": {
+    "ms": 65,
+    "day": 2387.696,
+    "clock": 0.546,
+    "rain": 17.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0154": {
+    "ms": 68,
+    "day": 2387.696,
+    "clock": 0.546,
+    "rain": 17.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0155": {
+    "ms": 62,
+    "day": 2387.696,
+    "clock": 0.546,
+    "rain": 18.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0156": {
+    "ms": 63,
+    "day": 2387.696,
+    "clock": 0.546,
+    "rain": 18.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0157": {
+    "ms": 60,
+    "day": 2387.696,
+    "clock": 0.546,
+    "rain": 18.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0158": {
+    "ms": 62,
+    "day": 2387.696,
+    "clock": 0.546,
+    "rain": 19.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0159": {
+    "ms": 60,
+    "day": 2387.697,
+    "clock": 0.546,
+    "rain": 19.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0160": {
+    "ms": 60,
+    "day": 2387.697,
+    "clock": 0.546,
+    "rain": 19.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0161": {
+    "ms": 56,
+    "day": 2387.697,
+    "clock": 0.546,
+    "rain": 20.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0162": {
+    "ms": 61,
+    "day": 2387.697,
+    "clock": 0.546,
+    "rain": 20.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0163": {
+    "ms": 60,
+    "day": 2387.697,
+    "clock": 0.546,
+    "rain": 20.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0164": {
+    "ms": 66,
+    "day": 2387.697,
+    "clock": 0.546,
+    "rain": 21.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0165": {
+    "ms": 71,
+    "day": 2387.698,
+    "clock": 0.546,
+    "rain": 21.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0166": {
+    "ms": 64,
+    "day": 2387.698,
+    "clock": 0.546,
+    "rain": 21.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0167": {
+    "ms": 69,
+    "day": 2387.698,
+    "clock": 0.546,
+    "rain": 22.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0168": {
+    "ms": 65,
+    "day": 2387.698,
+    "clock": 0.547,
+    "rain": 22.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0169": {
+    "ms": 68,
+    "day": 2387.698,
+    "clock": 0.547,
+    "rain": 22.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0170": {
+    "ms": 61,
+    "day": 2387.698,
+    "clock": 0.547,
+    "rain": 22.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0171": {
+    "ms": 66,
+    "day": 2387.699,
+    "clock": 0.547,
+    "rain": 23.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0172": {
+    "ms": 64,
+    "day": 2387.699,
+    "clock": 0.547,
+    "rain": 23.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0173": {
+    "ms": 64,
+    "day": 2387.699,
+    "clock": 0.547,
+    "rain": 23.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0174": {
+    "ms": 60,
+    "day": 2387.699,
+    "clock": 0.547,
+    "rain": 23.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0175": {
+    "ms": 66,
+    "day": 2387.699,
+    "clock": 0.547,
+    "rain": 23.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0176": {
+    "ms": 63,
+    "day": 2387.699,
+    "clock": 0.547,
+    "rain": 24.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0177": {
+    "ms": 58,
+    "day": 2387.7,
+    "clock": 0.547,
+    "rain": 24.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0178": {
+    "ms": 61,
+    "day": 2387.7,
+    "clock": 0.547,
+    "rain": 24.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0179": {
+    "ms": 66,
+    "day": 2387.7,
+    "clock": 0.547,
+    "rain": 24.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0180": {
+    "ms": 67,
+    "day": 2387.7,
+    "clock": 0.547,
+    "rain": 24.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0181": {
+    "ms": 68,
+    "day": 2387.7,
+    "clock": 0.547,
+    "rain": 24.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0182": {
+    "ms": 67,
+    "day": 2387.7,
+    "clock": 0.547,
+    "rain": 24.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 6
+  },
+  "f0183": {
+    "ms": 68,
+    "day": 2387.7,
+    "clock": 0.548,
+    "rain": 25,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0184": {
+    "ms": 75,
+    "day": 2387.701,
+    "clock": 0.548,
+    "rain": 25.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0185": {
+    "ms": 75,
+    "day": 2387.701,
+    "clock": 0.548,
+    "rain": 25.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0186": {
+    "ms": 65,
+    "day": 2387.701,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0187": {
+    "ms": 63,
+    "day": 2387.701,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0188": {
+    "ms": 72,
+    "day": 2387.701,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0189": {
+    "ms": 69,
+    "day": 2387.701,
+    "clock": 0.548,
+    "rain": 25.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0190": {
+    "ms": 69,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0191": {
+    "ms": 64,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0192": {
+    "ms": 62,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0193": {
+    "ms": 61,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0194": {
+    "ms": 58,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0195": {
+    "ms": 60,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0196": {
+    "ms": 63,
+    "day": 2387.703,
+    "clock": 0.548,
+    "rain": 25,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0197": {
+    "ms": 62,
+    "day": 2387.703,
+    "clock": 0.548,
+    "rain": 24.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0198": {
+    "ms": 70,
+    "day": 2387.703,
+    "clock": 0.548,
+    "rain": 24.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0199": {
+    "ms": 67,
+    "day": 2387.703,
+    "clock": 0.549,
+    "rain": 24.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0200": {
+    "ms": 66,
+    "day": 2387.703,
+    "clock": 0.549,
+    "rain": 24.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 7
+  },
+  "f0201": {
+    "ms": 79,
+    "day": 2387.703,
+    "clock": 0.549,
+    "rain": 24.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0202": {
+    "ms": 55,
+    "day": 2387.704,
+    "clock": 0.549,
+    "rain": 24.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0203": {
+    "ms": 61,
+    "day": 2387.704,
+    "clock": 0.549,
+    "rain": 24.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0204": {
+    "ms": 59,
+    "day": 2387.704,
+    "clock": 0.549,
+    "rain": 24.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0205": {
+    "ms": 61,
+    "day": 2387.704,
+    "clock": 0.549,
+    "rain": 23.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0206": {
+    "ms": 67,
+    "day": 2387.704,
+    "clock": 0.549,
+    "rain": 23.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0207": {
+    "ms": 63,
+    "day": 2387.704,
+    "clock": 0.549,
+    "rain": 23.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0208": {
+    "ms": 60,
+    "day": 2387.705,
+    "clock": 0.549,
+    "rain": 23.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0209": {
+    "ms": 56,
+    "day": 2387.705,
+    "clock": 0.549,
+    "rain": 23.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0210": {
+    "ms": 57,
+    "day": 2387.705,
+    "clock": 0.549,
+    "rain": 23,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0211": {
+    "ms": 61,
+    "day": 2387.705,
+    "clock": 0.549,
+    "rain": 22.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0212": {
+    "ms": 63,
+    "day": 2387.705,
+    "clock": 0.549,
+    "rain": 22.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0213": {
+    "ms": 57,
+    "day": 2387.705,
+    "clock": 0.549,
+    "rain": 22.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0214": {
+    "ms": 56,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 22.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0215": {
+    "ms": 64,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 22,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0216": {
+    "ms": 61,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 21.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0217": {
+    "ms": 58,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 21.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0218": {
+    "ms": 58,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 21.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0219": {
+    "ms": 55,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 21.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0220": {
+    "ms": 60,
+    "day": 2387.706,
+    "clock": 0.55,
+    "rain": 20.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0221": {
+    "ms": 61,
+    "day": 2387.707,
+    "clock": 0.55,
+    "rain": 20.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0222": {
+    "ms": 60,
+    "day": 2387.707,
+    "clock": 0.55,
+    "rain": 20.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0223": {
+    "ms": 66,
+    "day": 2387.707,
+    "clock": 0.55,
+    "rain": 20.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0224": {
+    "ms": 54,
+    "day": 2387.707,
+    "clock": 0.55,
+    "rain": 20.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0225": {
+    "ms": 55,
+    "day": 2387.707,
+    "clock": 0.55,
+    "rain": 19.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0226": {
+    "ms": 53,
+    "day": 2387.707,
+    "clock": 0.55,
+    "rain": 19.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0227": {
+    "ms": 55,
+    "day": 2387.708,
+    "clock": 0.55,
+    "rain": 19.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0228": {
+    "ms": 56,
+    "day": 2387.708,
+    "clock": 0.55,
+    "rain": 19.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0229": {
+    "ms": 59,
+    "day": 2387.708,
+    "clock": 0.551,
+    "rain": 19.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0230": {
+    "ms": 58,
+    "day": 2387.708,
+    "clock": 0.551,
+    "rain": 19,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0231": {
+    "ms": 55,
+    "day": 2387.708,
+    "clock": 0.551,
+    "rain": 18.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0232": {
+    "ms": 59,
+    "day": 2387.708,
+    "clock": 0.551,
+    "rain": 18.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0233": {
+    "ms": 63,
+    "day": 2387.709,
+    "clock": 0.551,
+    "rain": 18.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0234": {
+    "ms": 67,
+    "day": 2387.709,
+    "clock": 0.551,
+    "rain": 18.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0235": {
+    "ms": 61,
+    "day": 2387.709,
+    "clock": 0.551,
+    "rain": 18.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0236": {
+    "ms": 61,
+    "day": 2387.709,
+    "clock": 0.551,
+    "rain": 18.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0237": {
+    "ms": 68,
+    "day": 2387.709,
+    "clock": 0.551,
+    "rain": 18,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0238": {
+    "ms": 60,
+    "day": 2387.709,
+    "clock": 0.551,
+    "rain": 17.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0239": {
+    "ms": 59,
+    "day": 2387.71,
+    "clock": 0.551,
+    "rain": 17.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0240": {
+    "ms": 58,
+    "day": 2387.71,
+    "clock": 0.551,
+    "rain": 17.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0241": {
+    "ms": 57,
+    "day": 2387.71,
+    "clock": 0.551,
+    "rain": 17.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0242": {
+    "ms": 58,
+    "day": 2387.71,
+    "clock": 0.551,
+    "rain": 17.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0243": {
+    "ms": 64,
+    "day": 2387.71,
+    "clock": 0.551,
+    "rain": 17.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0244": {
+    "ms": 61,
+    "day": 2387.71,
+    "clock": 0.551,
+    "rain": 17.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0245": {
+    "ms": 55,
+    "day": 2387.711,
+    "clock": 0.552,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0246": {
+    "ms": 56,
+    "day": 2387.711,
+    "clock": 0.552,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0247": {
+    "ms": 64,
+    "day": 2387.711,
+    "clock": 0.552,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0248": {
+    "ms": 67,
+    "day": 2387.711,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0249": {
+    "ms": 56,
+    "day": 2387.711,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0250": {
+    "ms": 57,
+    "day": 2387.711,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0251": {
+    "ms": 68,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0252": {
+    "ms": 60,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0253": {
+    "ms": 67,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0254": {
+    "ms": 63,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0255": {
+    "ms": 60,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0256": {
+    "ms": 57,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0257": {
+    "ms": 57,
+    "day": 2387.712,
+    "clock": 0.552,
+    "rain": 17.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0258": {
+    "ms": 61,
+    "day": 2387.713,
+    "clock": 0.552,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0259": {
+    "ms": 57,
+    "day": 2387.713,
+    "clock": 0.552,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0260": {
+    "ms": 58,
+    "day": 2387.713,
+    "clock": 0.553,
+    "rain": 17.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0261": {
+    "ms": 57,
+    "day": 2387.713,
+    "clock": 0.553,
+    "rain": 17.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0262": {
+    "ms": 64,
+    "day": 2387.713,
+    "clock": 0.553,
+    "rain": 17.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0263": {
+    "ms": 62,
+    "day": 2387.713,
+    "clock": 0.553,
+    "rain": 17.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0264": {
+    "ms": 63,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 17.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0265": {
+    "ms": 55,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 17.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0266": {
+    "ms": 58,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 17.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0267": {
+    "ms": 68,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 18,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0268": {
+    "ms": 56,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 18.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0269": {
+    "ms": 57,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 18.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0270": {
+    "ms": 57,
+    "day": 2387.715,
+    "clock": 0.553,
+    "rain": 18.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0271": {
+    "ms": 59,
+    "day": 2387.715,
+    "clock": 0.553,
+    "rain": 18.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0272": {
+    "ms": 53,
+    "day": 2387.715,
+    "clock": 0.553,
+    "rain": 18.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0273": {
+    "ms": 55,
+    "day": 2387.715,
+    "clock": 0.553,
+    "rain": 18.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0274": {
+    "ms": 58,
+    "day": 2387.715,
+    "clock": 0.553,
+    "rain": 19,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0275": {
+    "ms": 59,
+    "day": 2387.715,
+    "clock": 0.553,
+    "rain": 19.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0276": {
+    "ms": 57,
+    "day": 2387.716,
+    "clock": 0.554,
+    "rain": 19.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0277": {
+    "ms": 59,
+    "day": 2387.716,
+    "clock": 0.554,
+    "rain": 19.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0278": {
+    "ms": 112,
+    "day": 2387.716,
+    "clock": 0.554,
+    "rain": 19.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0279": {
+    "ms": 77,
+    "day": 2387.716,
+    "clock": 0.554,
+    "rain": 19.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0280": {
+    "ms": 67,
+    "day": 2387.716,
+    "clock": 0.554,
+    "rain": 20,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0281": {
+    "ms": 56,
+    "day": 2387.716,
+    "clock": 0.554,
+    "rain": 20.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0282": {
+    "ms": 61,
+    "day": 2387.717,
+    "clock": 0.554,
+    "rain": 20.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0283": {
+    "ms": 75,
+    "day": 2387.717,
+    "clock": 0.554,
+    "rain": 20.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0284": {
+    "ms": 55,
+    "day": 2387.717,
+    "clock": 0.554,
+    "rain": 20.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0285": {
+    "ms": 59,
+    "day": 2387.717,
+    "clock": 0.554,
+    "rain": 21,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0286": {
+    "ms": 65,
+    "day": 2387.717,
+    "clock": 0.554,
+    "rain": 21.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0287": {
+    "ms": 59,
+    "day": 2387.717,
+    "clock": 0.554,
+    "rain": 21.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0288": {
+    "ms": 54,
+    "day": 2387.718,
+    "clock": 0.554,
+    "rain": 21.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0289": {
+    "ms": 56,
+    "day": 2387.718,
+    "clock": 0.554,
+    "rain": 21.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0290": {
+    "ms": 53,
+    "day": 2387.718,
+    "clock": 0.554,
+    "rain": 22.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0291": {
+    "ms": 56,
+    "day": 2387.718,
+    "clock": 0.555,
+    "rain": 22.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0292": {
+    "ms": 56,
+    "day": 2387.718,
+    "clock": 0.555,
+    "rain": 22.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0293": {
+    "ms": 59,
+    "day": 2387.718,
+    "clock": 0.555,
+    "rain": 22.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0294": {
+    "ms": 61,
+    "day": 2387.718,
+    "clock": 0.555,
+    "rain": 23.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0295": {
+    "ms": 57,
+    "day": 2387.719,
+    "clock": 0.555,
+    "rain": 23.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0296": {
+    "ms": 56,
+    "day": 2387.719,
+    "clock": 0.555,
+    "rain": 23.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0297": {
+    "ms": 82,
+    "day": 2387.719,
+    "clock": 0.555,
+    "rain": 23.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 8
+  },
+  "f0298": {
+    "ms": 60,
+    "day": 2387.719,
+    "clock": 0.555,
+    "rain": 24,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 9
+  },
+  "f0299": {
+    "ms": 53,
+    "day": 2387.719,
+    "clock": 0.555,
+    "rain": 24.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 9
+  },
+  "f0300": {
+    "ms": 60,
+    "day": 2387.719,
+    "clock": 0.555,
+    "rain": 24.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 9
+  },
+  "f0301": {
+    "ms": 60,
+    "day": 2387.72,
+    "clock": 0.555,
+    "rain": 24.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 9
+  },
+  "f0302": {
+    "ms": 56,
+    "day": 2387.72,
+    "clock": 0.555,
+    "rain": 25,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 10
+  },
+  "f0303": {
+    "ms": 54,
+    "day": 2387.72,
+    "clock": 0.555,
+    "rain": 25.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 10
+  },
+  "f0304": {
+    "ms": 58,
+    "day": 2387.72,
+    "clock": 0.555,
+    "rain": 25.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 11
+  },
+  "f0305": {
+    "ms": 55,
+    "day": 2387.72,
+    "clock": 0.555,
+    "rain": 25.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 11
+  },
+  "f0306": {
+    "ms": 58,
+    "day": 2387.72,
+    "clock": 0.555,
+    "rain": 25.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 12
+  },
+  "f0307": {
+    "ms": 59,
+    "day": 2387.721,
+    "clock": 0.556,
+    "rain": 26.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 12
+  },
+  "f0308": {
+    "ms": 59,
+    "day": 2387.721,
+    "clock": 0.556,
+    "rain": 26.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 13
+  },
+  "f0309": {
+    "ms": 53,
+    "day": 2387.721,
+    "clock": 0.556,
+    "rain": 26.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 13
+  },
+  "f0310": {
+    "ms": 55,
+    "day": 2387.721,
+    "clock": 0.556,
+    "rain": 26.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 13
+  },
+  "f0311": {
+    "ms": 57,
+    "day": 2387.721,
+    "clock": 0.556,
+    "rain": 27,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 14
+  },
+  "f0312": {
+    "ms": 51,
+    "day": 2387.721,
+    "clock": 0.556,
+    "rain": 27.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 14
+  },
+  "f0313": {
+    "ms": 55,
+    "day": 2387.722,
+    "clock": 0.556,
+    "rain": 27.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 14
+  },
+  "f0314": {
+    "ms": 54,
+    "day": 2387.722,
+    "clock": 0.556,
+    "rain": 27.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 15
+  },
+  "f0315": {
+    "ms": 55,
+    "day": 2387.722,
+    "clock": 0.556,
+    "rain": 27.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 15
+  },
+  "f0316": {
+    "ms": 62,
+    "day": 2387.722,
+    "clock": 0.556,
+    "rain": 27.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 15
+  },
+  "f0317": {
+    "ms": 54,
+    "day": 2387.722,
+    "clock": 0.556,
+    "rain": 28.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 16
+  },
+  "f0318": {
+    "ms": 53,
+    "day": 2387.722,
+    "clock": 0.556,
+    "rain": 28.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 16
+  },
+  "f0319": {
+    "ms": 101,
+    "day": 2387.723,
+    "clock": 0.556,
+    "rain": 28.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 16
+  },
+  "f0320": {
+    "ms": 50,
+    "day": 2387.723,
+    "clock": 0.556,
+    "rain": 28.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 16
+  },
+  "f0321": {
+    "ms": 53,
+    "day": 2387.723,
+    "clock": 0.556,
+    "rain": 28.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 17
+  },
+  "f0322": {
+    "ms": 53,
+    "day": 2387.723,
+    "clock": 0.557,
+    "rain": 28.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 17
+  },
+  "f0323": {
+    "ms": 52,
+    "day": 2387.723,
+    "clock": 0.557,
+    "rain": 28.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 17
+  },
+  "f0324": {
+    "ms": 48,
+    "day": 2387.723,
+    "clock": 0.557,
+    "rain": 28.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 17
+  },
+  "f0325": {
+    "ms": 52,
+    "day": 2387.723,
+    "clock": 0.557,
+    "rain": 29,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 17
+  },
+  "f0326": {
+    "ms": 96,
+    "day": 2387.724,
+    "clock": 0.557,
+    "rain": 29.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0327": {
+    "ms": 55,
+    "day": 2387.724,
+    "clock": 0.557,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0328": {
+    "ms": 55,
+    "day": 2387.724,
+    "clock": 0.557,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0329": {
+    "ms": 50,
+    "day": 2387.724,
+    "clock": 0.557,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0330": {
+    "ms": 56,
+    "day": 2387.724,
+    "clock": 0.557,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0331": {
+    "ms": 63,
+    "day": 2387.724,
+    "clock": 0.557,
+    "rain": 29.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0332": {
+    "ms": 55,
+    "day": 2387.725,
+    "clock": 0.557,
+    "rain": 29.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0333": {
+    "ms": 58,
+    "day": 2387.725,
+    "clock": 0.557,
+    "rain": 29.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0334": {
+    "ms": 53,
+    "day": 2387.725,
+    "clock": 0.557,
+    "rain": 29.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0335": {
+    "ms": 63,
+    "day": 2387.725,
+    "clock": 0.557,
+    "rain": 29.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0336": {
+    "ms": 54,
+    "day": 2387.725,
+    "clock": 0.557,
+    "rain": 29.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0337": {
+    "ms": 51,
+    "day": 2387.725,
+    "clock": 0.557,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0338": {
+    "ms": 50,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0339": {
+    "ms": 54,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0340": {
+    "ms": 55,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0341": {
+    "ms": 51,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0342": {
+    "ms": 51,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0343": {
+    "ms": 48,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 28.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0344": {
+    "ms": 50,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0345": {
+    "ms": 51,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 18
+  },
+  "f0346": {
+    "ms": 67,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 19
+  },
+  "f0347": {
+    "ms": 56,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 19
+  },
+  "f0348": {
+    "ms": 55,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 19
+  },
+  "f0349": {
+    "ms": 64,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 19
+  },
+  "f0350": {
+    "ms": 89,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 28,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 20
+  },
+  "f0351": {
+    "ms": 74,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 20
+  },
+  "f0352": {
+    "ms": 53,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 20
+  },
+  "f0353": {
+    "ms": 56,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 21
+  },
+  "f0354": {
+    "ms": 56,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 21
+  },
+  "f0355": {
+    "ms": 59,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 21
+  },
+  "f0356": {
+    "ms": 61,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 22
+  },
+  "f0357": {
+    "ms": 50,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 22
+  },
+  "f0358": {
+    "ms": 55,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 22
+  },
+  "f0359": {
+    "ms": 56,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 23
+  },
+  "f0360": {
+    "ms": 53,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 23
+  },
+  "f0361": {
+    "ms": 53,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 25.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 24
+  },
+  "f0362": {
+    "ms": 92,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 25.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 24
+  },
+  "f0363": {
+    "ms": 58,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 25
+  },
+  "f0364": {
+    "ms": 51,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 25,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 25
+  },
+  "f0365": {
+    "ms": 60,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0366": {
+    "ms": 49,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0367": {
+    "ms": 51,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0368": {
+    "ms": 53,
+    "day": 2387.73,
+    "clock": 0.56,
+    "rain": 23.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0369": {
+    "ms": 52,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0370": {
+    "ms": 51,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0371": {
+    "ms": 53,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0372": {
+    "ms": 51,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0373": {
+    "ms": 49,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0374": {
+    "ms": 49,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0375": {
+    "ms": 55,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0376": {
+    "ms": 52,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0377": {
+    "ms": 54,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0378": {
+    "ms": 53,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0379": {
+    "ms": 54,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0380": {
+    "ms": 64,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0381": {
+    "ms": 58,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0382": {
+    "ms": 60,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0383": {
+    "ms": 64,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0384": {
+    "ms": 61,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0385": {
+    "ms": 56,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0386": {
+    "ms": 55,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0387": {
+    "ms": 55,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0388": {
+    "ms": 66,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0389": {
+    "ms": 56,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0390": {
+    "ms": 59,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0391": {
+    "ms": 60,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0392": {
+    "ms": 63,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0393": {
+    "ms": 61,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0394": {
+    "ms": 65,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0395": {
+    "ms": 58,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0396": {
+    "ms": 84,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0397": {
+    "ms": 63,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0398": {
+    "ms": 58,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0399": {
+    "ms": 102,
+    "day": 2387.735,
+    "clock": 0.562,
+    "rain": 14,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0400": {
+    "ms": 52,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0401": {
+    "ms": 52,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0402": {
+    "ms": 52,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0403": {
+    "ms": 47,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0404": {
+    "ms": 87,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0405": {
+    "ms": 73,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0406": {
+    "ms": 48,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 12,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0407": {
+    "ms": 56,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0408": {
+    "ms": 66,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0409": {
+    "ms": 51,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0410": {
+    "ms": 53,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 10.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0411": {
+    "ms": 53,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 10.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0412": {
+    "ms": 57,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0413": {
+    "ms": 56,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0414": {
+    "ms": 52,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 9.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0415": {
+    "ms": 54,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0416": {
+    "ms": 53,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0417": {
+    "ms": 55,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0418": {
+    "ms": 58,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0419": {
+    "ms": 56,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0420": {
+    "ms": 54,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0421": {
+    "ms": 59,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0422": {
+    "ms": 62,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0423": {
+    "ms": 59,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0424": {
+    "ms": 64,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0425": {
+    "ms": 66,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0426": {
+    "ms": 57,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0427": {
+    "ms": 57,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0428": {
+    "ms": 58,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0429": {
+    "ms": 62,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0430": {
+    "ms": 53,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0431": {
+    "ms": 57,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0432": {
+    "ms": 60,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0433": {
+    "ms": 61,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0434": {
+    "ms": 58,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0435": {
+    "ms": 55,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0436": {
+    "ms": 54,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 5.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0437": {
+    "ms": 53,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0438": {
+    "ms": 60,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0439": {
+    "ms": 67,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0440": {
+    "ms": 68,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0441": {
+    "ms": 52,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0442": {
+    "ms": 64,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0443": {
+    "ms": 60,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 5.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0444": {
+    "ms": 64,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0445": {
+    "ms": 52,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 4.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0446": {
+    "ms": 59,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0447": {
+    "ms": 56,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 26
+  },
+  "f0448": {
+    "ms": 55,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0449": {
+    "ms": 54,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0450": {
+    "ms": 55,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0451": {
+    "ms": 50,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0452": {
+    "ms": 51,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0453": {
+    "ms": 50,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0454": {
+    "ms": 50,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0455": {
+    "ms": 56,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0456": {
+    "ms": 55,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0457": {
+    "ms": 53,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0458": {
+    "ms": 55,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0459": {
+    "ms": 62,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0460": {
+    "ms": 62,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0461": {
+    "ms": 62,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0462": {
+    "ms": 56,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0463": {
+    "ms": 59,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0464": {
+    "ms": 54,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0465": {
+    "ms": 77,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0466": {
+    "ms": 59,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0467": {
+    "ms": 63,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0468": {
+    "ms": 61,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0469": {
+    "ms": 59,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0470": {
+    "ms": 59,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0471": {
+    "ms": 59,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0472": {
+    "ms": 61,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0473": {
+    "ms": 63,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0474": {
+    "ms": 63,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0475": {
+    "ms": 64,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0476": {
+    "ms": 67,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0477": {
+    "ms": 66,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0478": {
+    "ms": 66,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0479": {
+    "ms": 79,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0480": {
+    "ms": 76,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0481": {
+    "ms": 69,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0482": {
+    "ms": 76,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0483": {
+    "ms": 77,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0484": {
+    "ms": 67,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0485": {
+    "ms": 72,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0486": {
+    "ms": 68,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0487": {
+    "ms": 63,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0488": {
+    "ms": 68,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0489": {
+    "ms": 71,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0490": {
+    "ms": 69,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0491": {
+    "ms": 69,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0492": {
+    "ms": 74,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0493": {
+    "ms": 71,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0494": {
+    "ms": 68,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0495": {
+    "ms": 68,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0496": {
+    "ms": 64,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0497": {
+    "ms": 63,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0498": {
+    "ms": 70,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.9,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0499": {
+    "ms": 74,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0500": {
+    "ms": 61,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.8,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0501": {
+    "ms": 59,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0502": {
+    "ms": 57,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0503": {
+    "ms": 62,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0504": {
+    "ms": 57,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0505": {
+    "ms": 56,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0506": {
+    "ms": 57,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0507": {
+    "ms": 53,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0508": {
+    "ms": 59,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0509": {
+    "ms": 59,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0510": {
+    "ms": 55,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0511": {
+    "ms": 56,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0512": {
+    "ms": 59,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0513": {
+    "ms": 56,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0514": {
+    "ms": 56,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0515": {
+    "ms": 54,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0516": {
+    "ms": 55,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0517": {
+    "ms": 54,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0518": {
+    "ms": 52,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0519": {
+    "ms": 55,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0520": {
+    "ms": 53,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0521": {
+    "ms": 54,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0522": {
+    "ms": 53,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0523": {
+    "ms": 60,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0524": {
+    "ms": 54,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0525": {
+    "ms": 65,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0526": {
+    "ms": 63,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0527": {
+    "ms": 59,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0528": {
+    "ms": 64,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0529": {
+    "ms": 55,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0530": {
+    "ms": 52,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0531": {
+    "ms": 68,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0532": {
+    "ms": 62,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0533": {
+    "ms": 58,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0534": {
+    "ms": 54,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0535": {
+    "ms": 60,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0536": {
+    "ms": 62,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0537": {
+    "ms": 52,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0538": {
+    "ms": 54,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0539": {
+    "ms": 57,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0540": {
+    "ms": 58,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0541": {
+    "ms": 61,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0542": {
+    "ms": 62,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0543": {
+    "ms": 62,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 27
+  },
+  "f0544": {
+    "ms": 66,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0545": {
+    "ms": 53,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0546": {
+    "ms": 59,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0547": {
+    "ms": 60,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0548": {
+    "ms": 59,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0549": {
+    "ms": 62,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0550": {
+    "ms": 69,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0551": {
+    "ms": 57,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0552": {
+    "ms": 54,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0553": {
+    "ms": 57,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0554": {
+    "ms": 59,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0555": {
+    "ms": 64,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0556": {
+    "ms": 61,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0557": {
+    "ms": 53,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0558": {
+    "ms": 52,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0559": {
+    "ms": 57,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0560": {
+    "ms": 52,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0561": {
+    "ms": 61,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0562": {
+    "ms": 53,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0563": {
+    "ms": 54,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0564": {
+    "ms": 50,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0565": {
+    "ms": 53,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0566": {
+    "ms": 54,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0567": {
+    "ms": 63,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0568": {
+    "ms": 60,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0569": {
+    "ms": 55,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0570": {
+    "ms": 62,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0571": {
+    "ms": 58,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0572": {
+    "ms": 60,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0573": {
+    "ms": 53,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0574": {
+    "ms": 54,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0575": {
+    "ms": 51,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0576": {
+    "ms": 64,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0577": {
+    "ms": 50,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0578": {
+    "ms": 55,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0579": {
+    "ms": 55,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0580": {
+    "ms": 56,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0581": {
+    "ms": 52,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0582": {
+    "ms": 51,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0583": {
+    "ms": 53,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0584": {
+    "ms": 57,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0585": {
+    "ms": 66,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0586": {
+    "ms": 61,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0587": {
+    "ms": 53,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0588": {
+    "ms": 60,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0589": {
+    "ms": 55,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0590": {
+    "ms": 65,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0591": {
+    "ms": 59,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0592": {
+    "ms": 57,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0593": {
+    "ms": 59,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0594": {
+    "ms": 57,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0595": {
+    "ms": 60,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0596": {
+    "ms": 61,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0597": {
+    "ms": 65,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0598": {
+    "ms": 56,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0599": {
+    "ms": 52,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0600": {
+    "ms": 52,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0601": {
+    "ms": 53,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0602": {
+    "ms": 53,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0603": {
+    "ms": 53,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0604": {
+    "ms": 60,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0605": {
+    "ms": 58,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0606": {
+    "ms": 57,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0607": {
+    "ms": 55,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0608": {
+    "ms": 61,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0609": {
+    "ms": 64,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0610": {
+    "ms": 63,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0611": {
+    "ms": 54,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0612": {
+    "ms": 64,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0613": {
+    "ms": 57,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0614": {
+    "ms": 61,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0615": {
+    "ms": 53,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0616": {
+    "ms": 50,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0617": {
+    "ms": 55,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0618": {
+    "ms": 56,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0619": {
+    "ms": 52,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0620": {
+    "ms": 54,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0621": {
+    "ms": 51,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0622": {
+    "ms": 52,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0623": {
+    "ms": 55,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0624": {
+    "ms": 57,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0625": {
+    "ms": 58,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0626": {
+    "ms": 66,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0627": {
+    "ms": 60,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0628": {
+    "ms": 61,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0629": {
+    "ms": 60,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0630": {
+    "ms": 54,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0631": {
+    "ms": 59,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0632": {
+    "ms": 60,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0633": {
+    "ms": 59,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0634": {
+    "ms": 59,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0635": {
+    "ms": 55,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0636": {
+    "ms": 55,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0637": {
+    "ms": 54,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0638": {
+    "ms": 57,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0639": {
+    "ms": 56,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 28
+  },
+  "f0640": {
+    "ms": 59,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0641": {
+    "ms": 60,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0642": {
+    "ms": 69,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0643": {
+    "ms": 57,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0644": {
+    "ms": 57,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0645": {
+    "ms": 54,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0646": {
+    "ms": 64,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0647": {
+    "ms": 69,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0648": {
+    "ms": 68,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0649": {
+    "ms": 61,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0650": {
+    "ms": 58,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0651": {
+    "ms": 61,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0652": {
+    "ms": 59,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0653": {
+    "ms": 65,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0654": {
+    "ms": 60,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0655": {
+    "ms": 60,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0656": {
+    "ms": 58,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0657": {
+    "ms": 69,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0658": {
+    "ms": 54,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0659": {
+    "ms": 56,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0660": {
+    "ms": 59,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0661": {
+    "ms": 52,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0662": {
+    "ms": 60,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0663": {
+    "ms": 55,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0664": {
+    "ms": 57,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0665": {
+    "ms": 55,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0666": {
+    "ms": 53,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0667": {
+    "ms": 59,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0668": {
+    "ms": 65,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0669": {
+    "ms": 52,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0670": {
+    "ms": 64,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0671": {
+    "ms": 69,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0672": {
+    "ms": 65,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0673": {
+    "ms": 62,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0674": {
+    "ms": 56,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0675": {
+    "ms": 56,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0676": {
+    "ms": 53,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0677": {
+    "ms": 55,
+    "day": 2387.781,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0678": {
+    "ms": 52,
+    "day": 2387.781,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0679": {
+    "ms": 53,
+    "day": 2387.781,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0680": {
+    "ms": 56,
+    "day": 2387.781,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0681": {
+    "ms": 52,
+    "day": 2387.781,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0682": {
+    "ms": 61,
+    "day": 2387.781,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0683": {
+    "ms": 54,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0684": {
+    "ms": 63,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0685": {
+    "ms": 54,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0686": {
+    "ms": 55,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0687": {
+    "ms": 56,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0688": {
+    "ms": 51,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0689": {
+    "ms": 57,
+    "day": 2387.782,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0690": {
+    "ms": 55,
+    "day": 2387.783,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0691": {
+    "ms": 58,
+    "day": 2387.783,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0692": {
+    "ms": 55,
+    "day": 2387.783,
+    "clock": 0.58,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0693": {
+    "ms": 62,
+    "day": 2387.783,
+    "clock": 0.581,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0694": {
+    "ms": 54,
+    "day": 2387.783,
+    "clock": 0.581,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  },
+  "f0695": {
+    "ms": 57,
+    "day": 2387.783,
+    "clock": 0.581,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "maps": 29
+  }
+}
