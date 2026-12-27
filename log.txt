@@ -1,0 +1,21 @@
+{"name":"TRAPPIST-1e","worldMs":5329,"runMs":99,"outcome":{"kind":"alive","day":10950,"event":289},"structures":28}
+01-trappist-eye {"ms":133,"eye":[27747,33929,5027],"star":0.16,"error":0,"triangles":3931052,"calls":667,"textures":15}
+{"name":"Maren","worldMs":5770,"runMs":129,"outcome":{"kind":"alive","day":10950,"event":404},"structures":44}
+02-maren-hill {"ms":118,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":3648257,"calls":658,"textures":15}
+{"name":"Titan","worldMs":3669,"runMs":243,"outcome":{"kind":"alive","day":10950,"event":1074},"structures":137}
+03-titan-eye {"ms":165,"eye":[-55656,9487,-34511],"star":0.25,"error":0,"triangles":5203673,"calls":627,"textures":15}
+{"name":"Venus, 54 km up","worldMs":1345,"runMs":199,"outcome":{"kind":"died-out","day":10600,"event":1290},"structures":107}
+04-venus-hill {"ms":28,"eye":[161,7,-43],"star":0.8,"error":0,"triangles":3020822,"calls":335,"textures":15}
+{"name":"Molinoma","worldMs":4990,"runMs":190,"outcome":{"kind":"alive","day":10950,"event":757},"structures":99}
+05-airless-eye {"ms":173,"eye":[15972,30635,-19693],"star":0.42,"error":0,"triangles":5185206,"calls":603,"textures":15}
+{"name":"Sulira","worldMs":3598,"runMs":301,"outcome":{"kind":"alive","day":10950,"event":1512},"structures":271}
+06-r12-hill {"ms":117,"eye":[125,20,270],"star":0.28,"error":0,"triangles":5325492,"calls":737,"textures":15}
+{"name":"Orlis","worldMs":4249,"runMs":155,"outcome":{"kind":"alive","day":10950,"event":541},"structures":100}
+07-r69-eye {"ms":173,"eye":[-2170,32987,-27250],"star":0.47,"error":0,"triangles":5159300,"calls":701,"textures":15}
+{"name":"Maren","worldMs":5812,"runMs":3,"outcome":null,"structures":4}
+08-founding-day10 {"ms":128,"eye":[-160,16,-56],"hand":"town, 93.9 m","star":0.68,"error":0,"triangles":3808554,"calls":701,"textures":15}
+{"name":"Mars","worldMs":4601,"runMs":260,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
+09-mars-night {"ms":154,"eye":[214,17,-13],"star":-0.94,"error":0,"triangles":5047189,"calls":731,"textures":15}
+10-mars-700m {"ms":81,"eye":[0,1145,1390],"hand":"town, 700.0 m","star":0.56,"error":0,"triangles":5923170,"calls":733,"textures":15}
+11-mars-9km {"ms":242,"eye":[0,13150,9062],"hand":"land, 9000.0 m","star":0.56,"error":0,"triangles":3164546,"calls":323,"textures":15}
+12-mars-orbit {"ms":89,"eye":[-15051,25866,15338],"star":0.56,"error":0,"triangles":2625523,"calls":378,"textures":15}
