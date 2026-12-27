@@ -37,13 +37,26 @@ export function pastUntil(state: ColonyState, day: number): Record<string, unkno
   const { people } = state;
   const ties = state.ties as TiesState | undefined;
   const ship = state.ship as HomeShip | null | undefined;
-  // A disease has its last day from the start, and nobody there knows it.
+  // A storm and a disease have their last day from the start, and nobody there knows it.
   const seen = Math.min(day, state.clock.day);
+  const dated = <T extends { day: number }>(list: readonly T[] | undefined): T[] | undefined =>
+    kept(
+      list,
+      day,
+      (entry) => entry.day,
+      (entry) => entry,
+    );
   const over = (end: number | null): number | null => (end !== null && end > seen ? null : end);
   return {
     log: upTo(state.log, day, (event) => event.day),
     history: upTo(state.history, day, (sample) => sample.day),
-    storms: upTo(state.environment.storms, day, (storm) => storm.startDay),
+    storms: upTo(state.environment.storms, day, (storm) => storm.startDay).map((storm) => ({
+      ...storm,
+      endDay: over(storm.endDay),
+    })),
+    quakes: dated(state.environment.quakes),
+    flares: dated(state.environment.flares),
+    fields: dated(state.site.fields),
     people: upTo(people, day, (person) => person.arrivedDay).map((person) => ({
       id: person.id,
       name: person.name,

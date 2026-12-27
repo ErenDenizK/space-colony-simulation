@@ -62,7 +62,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 19;
+export const RULES_VERSION = 20;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -113,6 +113,8 @@ function blankState(experiment: Experiment): ColonyState {
     environment: {
       storm: null,
       storms: [],
+      quakes: [],
+      flares: [],
       dustFactor: 1,
       dusty: null,
       temperatureDrift: 0,
@@ -120,7 +122,14 @@ function blankState(experiment: Experiment): ColonyState {
       lightFactor: 1,
       winter: null,
     },
-    site: { waterTaken: 0, waterEffort: waterLuck, waterLuck, depositsOpened: 0, sealed: false },
+    site: {
+      waterTaken: 0,
+      waterEffort: waterLuck,
+      waterLuck,
+      depositsOpened: 0,
+      fields: [],
+      sealed: false,
+    },
     air: {
       origin: null,
       filling: 1,
@@ -130,7 +139,7 @@ function blankState(experiment: Experiment): ColonyState {
       asked: null,
       fire: null,
     },
-    farm: { blight: null, lastBlight: null, spores: null, past: [] },
+    farm: { blight: null, lastGreat: null, lastBlight: null, spores: null, past: [] },
     people: [],
     structures: [],
     stocks: emptyStocks(),

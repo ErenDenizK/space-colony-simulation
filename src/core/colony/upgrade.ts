@@ -15,6 +15,8 @@ import { WORKING_AGE } from './systems/labor.ts';
 import {
   DAYS_PER_YEAR,
   type Blight,
+  type Blow,
+  type ColonyEvent,
   type ColonyState,
   type Experiment,
   type PastBlight,
@@ -43,6 +45,7 @@ export const UPGRADES: Ways = {
   16: takeToSea,
   17: noteTrades,
   18: stakeSites,
+  19: keepBlows,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -210,6 +213,28 @@ function stakeSites({ state }: Saved): void {
     if (laborDone > 0) addGrowth(site, state.clock.day, state.clock.day, laborDone);
     projects.push({ ...site, id, laborDone, haul: 0, decision });
   }
+}
+
+/**
+ * Rules 20 write down how strong a storm, a quake, or a flare was, and where a new field of water
+ * lies. Before that, nobody did, so the old ones keep their days and no numbers. Whoever landed
+ * then was a work crew, and an experiment that does not say who lands means just that.
+ */
+function keepBlows({ state }: Saved): void {
+  const { environment, farm, log, site } = state;
+  for (const storm of [environment.storm, ...environment.storms]) if (storm) storm.strength = null;
+  const blowsOf = (kind: ColonyEvent['kind']): Blow[] =>
+    log
+      .filter((event) => event.kind === kind)
+      .map(({ id, day }) => ({ event: id, day, strength: null }));
+  environment.quakes = blowsOf('quake');
+  environment.flares = blowsOf('flare');
+  site.fields = [];
+  // A great failure of the crops could be told by the first line about it.
+  const great = log.filter(({ kind, weight }) => kind === 'blight' && weight === 3);
+  farm.lastGreat = great.at(-1)?.day ?? null;
+  for (const blight of [farm.blight, farm.lastBlight])
+    if (blight) blight.great = great.some(({ day }) => day === blight.startedDay);
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

@@ -12,8 +12,16 @@ import { rehearsalOf, SharedLife, writeCheckpoint, type SharedPlan } from '../sr
 /** The colony that stands for the shared one wherever rules are compared. */
 export const REHEARSAL = rehearsalOf({ world: 'maren', crew: 80, cargoTonnes: 900 });
 
-/** The same place, where people build their town themselves. */
-export const GRADUAL_REHEARSAL: SharedPlan = { ...REHEARSAL, founding: 'gradual' };
+/**
+ * The same place, where families build their town themselves. It has a luck of its own, because that
+ * of the first rehearsal is the luck of the trial, whose future nobody writes down.
+ */
+export const GRADUAL_REHEARSAL: SharedPlan = {
+  ...REHEARSAL,
+  founding: 'gradual',
+  party: 'families',
+  rehearsal: 1,
+};
 
 /** Changes with every digit of a state. */
 export function fingerprintOf(state: ColonyState): string {

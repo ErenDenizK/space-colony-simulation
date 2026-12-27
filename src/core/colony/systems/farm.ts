@@ -2,7 +2,7 @@
 
 import { smoothstep } from '../../math.ts';
 import { chanceWithin } from '../../random.ts';
-import { eventsOf, isSpared, luck, record, structuresOf } from '../colony.ts';
+import { isSpared, luck, record, structuresOf } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -124,11 +124,11 @@ export const farmSystem: ColonySystem = {
     const returns = spores !== null && random.chance(chanceWithin(again, STEP_DAYS));
     if (!returns && !random.chance(chanceWithin(rate, STEP_DAYS))) return;
     const ordinary = random.between(0.25, 0.8);
-    const last = eventsOf(state, 'blight').findLast((event) => event.weight === 3);
     const rare = luck(context, 'great blight');
     const great =
       !returns &&
-      (!last || state.clock.day - last.day > GREAT_GAP_YEARS * DAYS_PER_YEAR) &&
+      (farm.lastGreat === null ||
+        state.clock.day - farm.lastGreat > GREAT_GAP_YEARS * DAYS_PER_YEAR) &&
       rare.chance(GREAT_CHANCE * smoothstep(...GREAT_BEDS, beds));
     const { day } = state.clock;
     const losses = GREAT_LOSSES.map(([least, most]) => rare.between(least, most));
@@ -154,7 +154,8 @@ export const farmSystem: ColonySystem = {
       return { day: until, share: next };
     });
     const endDay = until + (great ? rare.between(...SOWING_DAYS) : random.between(80, 210));
-    farm.blight = { event, startedDay: day, endDay, share, disease, turns };
+    farm.blight = { event, startedDay: day, endDay, share, disease, great, turns };
+    if (great) farm.lastGreat = day;
     farm.past.push({ source: event, event, share, startDay: day, endDay });
     farm.spores = { disease, event, endDay: endDay + SPORES_LAST_DAYS };
   },

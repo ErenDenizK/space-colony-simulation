@@ -207,6 +207,7 @@ function runStorms(context: ColonyContext): void {
     endDay: state.clock.day + days,
     opticalDepth: depth,
     force,
+    strength,
   };
   environment.storms.push({ ...environment.storm });
 
@@ -347,6 +348,7 @@ function runFlares(context: ColonyContext): void {
       },
     ],
   });
+  state.environment.flares.push({ event, day: state.clock.day, strength });
   if (irradiated.length > 0) {
     recordDeaths(context, irradiated, 'radiation', [{ event }], 'of radiation sickness');
   }
@@ -419,6 +421,7 @@ function runQuakes(context: ColonyContext): void {
           },
         ],
   });
+  state.environment.quakes.push({ event, day: state.clock.day, strength });
   for (const structure of cracked) {
     const text = `The quake cracks ${structureName(structure)}.`;
     breakStructure(context, structure, [{ event }], text, 0);
