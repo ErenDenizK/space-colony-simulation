@@ -12,7 +12,7 @@ import { loadOn, sleepersOn, unloadedBy } from '../../src/view/aboard.ts';
 import { Hearing } from '../../src/view/heard.ts';
 import { NeglectRecord } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
-import { PANEL } from '../../src/view/objects/plots.ts';
+import { LOADS, PANEL, PANELS_IN_STACK, piecesOn } from '../../src/view/objects/plots.ts';
 import { touchdownsOf } from '../../src/view/pad.ts';
 import { atOnce, Reading, type Place } from '../../src/view/reading.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -133,7 +133,8 @@ describe('a town that people build on its survey', () => {
       const state = stateOn(day);
       const living = townOn(day, state);
       const piles = rowsOf(living, 'panels');
-      const lying = (of: typeof piles): number => of.reduce((sum, { p }) => sum + p.variant, 0);
+      const lying = (of: typeof piles): number =>
+        of.reduce((sum, { p }) => sum + piecesOn(p.variant), 0);
       expect(lying(piles.filter(({ p }) => p.plot === undefined)), `day ${day}`).toBe(
         panelsInYard(state, living.day),
       );
@@ -155,12 +156,40 @@ describe('a town that people build on its survey', () => {
       const living = townOn(day);
       const yard = rowsOf(living, 'panels').filter(({ p }) => p.plot === undefined);
       const standing = yard.filter(({ row }) => living.told.growth[row]! > 0);
-      const full = yard.filter(({ p }) => p.variant > 0);
+      const full = yard.filter(({ p }) => piecesOn(p.variant) > 0);
       expect(
         full.every((one) => standing.includes(one)),
         `day ${day}`,
       ).toBe(true);
       expect(standing.length).toBeLessThan(Math.max(1, full.length) + 6);
+    }
+  });
+
+  it('has in its yard whatever a house is made of', () => {
+    const yard = rowsOf(townOn(0), 'panels').filter(
+      ({ p }) => p.plot === undefined && piecesOn(p.variant) > 0,
+    );
+    const loads = yard.map(({ p }) => LOADS[Math.floor(p.variant / (PANELS_IN_STACK + 1))]);
+    expect(new Set(loads)).toEqual(new Set(LOADS));
+  });
+
+  it('puts up the tunnels of a greenhouse one after the other', () => {
+    for (const [day, least, most] of [
+      [10, 1, 2],
+      [30, 2, 4],
+      [50, 5, 6],
+    ] as const) {
+      const living = townOn(day);
+      const { covers } = living.colony;
+      const { plot } = living.colony.state.projects.find(({ kind }) => kind === 'greenhouse')!;
+      const cloth = rowsOf(living, 'greenhouse')
+        .filter(({ p }) => p.plot === plot)
+        .map(({ row }) => covers.find(({ over }) => over === row)?.cover ?? 0);
+      expect(cloth).toHaveLength(6);
+      expect(cloth, `day ${day}`).toEqual(cloth.toSorted((a, b) => b - a));
+      const begun = cloth.filter((cover) => cover > 0).length;
+      expect(begun, `day ${day}`).toBeGreaterThanOrEqual(least);
+      expect(begun, `day ${day}`).toBeLessThanOrEqual(most);
     }
   });
 
