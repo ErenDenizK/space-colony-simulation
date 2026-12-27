@@ -314,7 +314,7 @@ export function landShare(
  * How bright level land looks to an eye that has settled for the night, where 1 is white: that of most
  * worlds, and the most that a night may have before one would take it for a dull day.
  */
-const SEEN = { usual: 0.011, most: 0.016 };
+const SEEN = { usual: 0.011, most: 0.02 };
 /** Dark land and faint light are lifted this far toward the usual, on a scale of powers. */
 const LIFTS = 0.65;
 /** From high above, no lamp stands close enough to dazzle, and the eye opens for so many times the light. */
