@@ -11,7 +11,7 @@ const survey = JSON.parse(readFileSync('shared/founding-trial.json', 'utf8')) as
 const nameOf = ({ kind, number }: Lot): string => `${kind} ${number}`;
 const fellOn = ({ timeline }: Structure): number =>
   timeline.find(({ status }) => status === 'ruined')?.day ?? Infinity;
-/** The colony of the trial with another luck. Luck 0 is the trial itself. */
+/** The colony of the trial with another luck. */
 const lifeOf = (luck: number): SharedLife => new SharedLife({ ...FOUNDING_TRIAL, rehearsal: luck });
 
 describe('the lots of a colony', () => {

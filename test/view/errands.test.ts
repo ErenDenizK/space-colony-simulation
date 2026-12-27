@@ -16,7 +16,7 @@ import {
   type Errand,
   type Goal,
 } from '../../src/view/errands.ts';
-import { FOUNDING_TRIAL, SharedLife, withWorkUnderWay } from '../../src/core/shared.ts';
+import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../../src/core/shared.ts';
 import { shipAwayOn, touchdownsOf } from '../../src/view/pad.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
@@ -150,7 +150,7 @@ describe('errands', () => {
 });
 
 describe('errands in a town that people found', () => {
-  const life = new SharedLife(FOUNDING_TRIAL);
+  const life = new SharedLife(FOUNDING_REHEARSAL);
   const townOn = (day: number): { state: ColonyState; on: ErrandRecord['on'] } => {
     const state = structuredClone(withWorkUnderWay(life.on(day)));
     const errandsOf = new ErrandRecord(state, stonesOf(state));
