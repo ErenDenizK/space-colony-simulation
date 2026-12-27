@@ -1184,7 +1184,7 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away, vec2 tilt) {
 vec3 mirroredInRain(vec3 light, float share, vec3 ray, float away) {
   vec3 p = uEye + ray * away;
   float reached = uRain.y > 0.0 ? rainAt(p + vec3(0.0, 0.1, 0.0)) : 0.0;
-  float grainy = uRain.x > 0.0 ? 1.0 - smoothstep(0.25, 0.6, share) : 0.0;
+  float grainy = uRain.x > 0.0 ? 1.0 - 0.8 * smoothstep(0.25, 0.6, share) : 0.0;
   if (reached + grainy <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
   float foot = away / uPixelsPerRadian;
   // A pixel is long where one looks along the ground, and what is finer than it only softens the image.

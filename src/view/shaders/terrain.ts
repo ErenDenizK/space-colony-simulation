@@ -499,6 +499,8 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     color *= 1.0 - 0.3 * brims;
     skin.film = max(skin.film, brims);
     sheet = (1.0 - exp(-told / (0.7 + 1.5 * smoothstep(-0.01, 0.02, over)))) * (1.0 - cover) * flat_;
+    // A slope sheds it, and hills only turn dark.
+    sheet *= 1.0 - 0.9 * smoothstep(0.12, 0.35, length(land - up * dot(land, up)));
   }
   // Below water, little light and shadow is left of the relief.
   n = normalize(mix(n, land, 0.85 * skin.film));
@@ -831,7 +833,11 @@ void main() {
       layAt(at + E.yx, vPosition.y), layAt(at - E.yx, vPosition.y));
     vec2 fall = (round_.xz - round_.yw) / (2.0 * E.x);
 #ifndef PAGE
-    if (uRain.x > 0.0) hollow = near * (dot(round_, vec4(0.25)) - layAt(at, vPosition.y));
+    if (uRain.x > 0.0) {
+      float middle = layAt(at, vPosition.y);
+      // The map does not know what the wind has heaped up against a wall.
+      hollow = near * (dot(round_, vec4(0.25)) - middle - 0.3 * max(vPosition.y - middle - 0.04, 0.0));
+    }
 #endif
     // What lies against a wall has a slope of its own on top of that.
     vec3 lies = vSea > 500.0 ? vNormal - vec3(0.0, 1.0, 0.0) : vec3(0.0);

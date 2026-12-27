@@ -75,7 +75,7 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
  * How much more of its light a falling drop shows than a clear ball would. A large one wobbles, and
  * gathers the sky in bright spots. Invented, so that a still picture shows what a film shows by motion.
  */
-const GLINT = 1.8;
+const GLINT = 2.4;
 
 /** Drops in a box before the eye. Each keeps its place in the air, and comes back above when it leaves. */
 export const DROP_VERTEX = /* glsl */ `
@@ -130,12 +130,18 @@ void main() {
   vec2 at = uField.xy + (lot.xy * 2.0 - 1.0) * uField.z;
   float depth = textureLod(uShelter, at, 0.0).r;
   vec3 p = (uShelterBack * vec4(at, depth, 1.0)).xyz;
+  // Nobody sees the splashes on a roof from below it.
+  float texel = 2.0 / float(textureSize(uShelter, 0).x);
+  vec3 east = (uShelterBack * vec4(at + vec2(texel, 0.0), textureLod(uShelter, at + vec2(texel, 0.0), 0.0).r, 1.0)).xyz - p;
+  vec3 north = (uShelterBack * vec4(at + vec2(0.0, texel), textureLod(uShelter, at + vec2(0.0, texel), 0.0).r, 1.0)).xyz - p;
+  vec3 faces = cross(east, north);
+  faces *= sign(faces.y);
   vec4 clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vSize = vec4(0.0);
   vLots = vec3(lot.z, own.yz);
   vBeat = fract(beat);
   gl_Position = GONE;
-  if (depth >= 1.0 || clip.w < 0.4) return;
+  if (depth >= 1.0 || clip.w < 0.4 || dot(faces, uEye - p) <= 0.0) return;
   // The map knows the ground only roughly. The picture says where it is.
   vec2 spot = clip.xy / clip.w * 0.5 + 0.5;
   if (any(greaterThan(abs(spot - 0.5), vec2(0.5)))) return;
