@@ -12,8 +12,10 @@ import type { ObjectKind } from './objects/catalog.ts';
 
 /** Seconds of the visitor that a building takes to rise, or a ship to come down. */
 export const BUILDING_SECONDS = 2.6;
-/** Seconds that a hall of cloth takes to come over a site, stand there, and go again. */
-export const COVERED_SECONDS = 6.5;
+/** Seconds in which a scaffold goes up around a site, is covered with cloth, and goes again. */
+export const COVERED_SECONDS = 10.4;
+/** Poles around what is higher than this are longer, so all of it takes longer. In meters. */
+const COVERED_METERS = 6;
 /** Seconds for what one person sets up: a stone, a battery, a lamp on a pole. */
 const SMALL_SECONDS = 1.2;
 /** Seconds in which a lamp comes on or goes off. */
@@ -35,7 +37,7 @@ export const LITTLE_SOIL = 0.03;
 const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
 ]);
-/** What a hall of cloth stands over while people build it. See `sites.ts`. */
+/** What people build behind cloth. See `sites.ts`. */
 const COVERED = new Set<ObjectKind>([
   ...(['house', 'grown', 'greenhouse', 'reactor', 'water-plant', 'oxygen-plant'] as const),
   ...(['foundry', 'workshop', 'electronics-works', 'clinic', 'school'] as const),
@@ -57,8 +59,6 @@ export function standing(
   kind: ObjectKind,
   share: number,
 ): { tall: number; built: number; lean: number } {
-  // `Town` draws a hall out by itself.
-  if (kind === 'site-tent') return { tall: 1, built: 1, lean: 0 };
   if (OPENS.has(kind)) return { tall: share, built: 1, lean: 0 };
   if (kind !== 'wind-turbine') return { tall: 1, built: share, lean: 0 };
   // People put it together on the ground, and then pull it up around its foot.
@@ -71,9 +71,14 @@ export function standing(
 
 /** So few seconds that the next picture shows all of it. */
 export const AT_ONCE = 1e-6;
-/** Seconds of the visitor that a thing takes to rise. */
-export const secondsFor = (kind: ObjectKind): number =>
-  isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
+/** Seconds of the visitor that a thing of some height takes to rise. */
+export function secondsFor(kind: ObjectKind, heightMeters = 0): number {
+  if (isCovered(kind)) return COVERED_SECONDS * Math.max(1, heightMeters / COVERED_METERS);
+  return SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
+}
+/** The seconds to give to `Following`, so that a thing never rises faster than it should. */
+export const paceOf = (kind: ObjectKind, heightMeters: number): number =>
+  secondsFor(kind, heightMeters) * (isCovered(kind) ? STEEPEST / COVERED_STEEPEST : 1);
 /** While the years stand still, what changes is drawn again so soon, in seconds. */
 const FIRST_STEP = 0.1;
 /**
@@ -87,6 +92,8 @@ const PAUSE_SECONDS = 1;
 const PACE_SECONDS = 0.35;
 /** So much faster than on average `smoothstep` rises in its middle. */
 export const STEEPEST = 1.5;
+/** The same for work behind cloth. Each part of a scaffold sets out softly, so the whole goes evenly. */
+const COVERED_STEEPEST = 1.15;
 
 /** How fast the days pass for whoever looks. */
 export class Pace {
@@ -201,6 +208,11 @@ export class Following {
 /** How much of something stands that is done on `doneDay` and takes some days. */
 export function risenBy(doneDay: number, day: number, days: number): number {
   return smoothstep(doneDay - days, doneDay, day);
+}
+
+/** The same for work behind cloth, which goes on evenly. */
+export function coveredBy(doneDay: number, day: number, days: number): number {
+  return clamp(1 + (day - doneDay) / days, 0, 1);
 }
 
 /** How much of something is left that has to be gone on `goneDay`, when that takes some days. */

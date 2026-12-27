@@ -1,8 +1,9 @@
 /** The designed objects: their sizes at once, and their meshes when somebody needs them. */
 
 import manifest from 'virtual:objects';
+import { setBulk } from './bulk.ts';
 import { decodeCorners } from './corners.ts';
-import type { JointsEntry, LevelEntry, ObjectEntry } from './manifest.ts';
+import type { JointsEntry, LevelEntry } from './manifest.ts';
 import { meshOf, type Level, type ModelJoints, type ObjectModel } from './model.ts';
 import { MOTIONS } from './motions.ts';
 import { decodeTracks } from './tracks.ts';
@@ -138,10 +139,10 @@ export function versionsOf(name: string): string[] {
 }
 
 export function designedModel(id: string): ObjectModel {
-  const entry: ObjectEntry | undefined = manifest[id];
+  const entry = manifest[id];
   if (!entry) throw new Error(`No object is called "${id}".`);
-  const { low, high, lamps, windows, stands, outside, levels, joints, door } = entry;
-  return {
+  const { low, high, lamps, windows, stands, outside, levels, joints, door, bulk } = entry;
+  const model: ObjectModel = {
     // The origin is where a thing stands, so its space reaches equally far to both sides.
     width: 2 * Math.max(-low[0], high[0]),
     depth: 2 * Math.max(-low[2], high[2]),
@@ -155,4 +156,6 @@ export function designedModel(id: string): ObjectModel {
     joints: joints ? jointsOf(joints) : null,
     door: door ?? null,
   };
+  if (bulk !== undefined) setBulk(model, bulk);
+  return model;
 }

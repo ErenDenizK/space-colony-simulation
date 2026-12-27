@@ -21,7 +21,11 @@ const ASIDE = 0.45;
 const ASIDE_WITHIN = 5;
 /** What each one is behind the one before while they walk one behind the other, in meters. */
 export const IN_FILE = 1;
-/** Way in which a group closes up in front of a door, in meters. */
+/**
+ * In front of a door, everybody walks in single file for so many meters, because there may be a gate
+ * in a scaffold. Before that, a group closes up over as many meters.
+ */
+const SINGLE_FILE = 4;
 const DOOR_METERS = 2.5;
 /** Way in which a figure that takes another way gets there, in meters. */
 const EASE_METERS = 3.5;
@@ -113,6 +117,8 @@ export interface Walk {
   waits: InLine | null;
   /** Whether they walk one behind the other, from 0 to 1. */
   file: number;
+  /** Whether something may be built on the rest of their way since they set out. */
+  isOutdated: boolean;
   /** Where they go as soon as they have stopped. Side by side, nobody can turn back in a loop. */
   turn: { from: Place; to: Place } | null;
   /** Whether they are gone once they go in somewhere. */
@@ -185,13 +191,14 @@ function spotAt(walk: Walk, index: number, at: number): [x: number, z: number, r
   const [dx, dz] = aheadAt(line, at);
   const fromStart = moving ? ASIDE_WITHIN : at - outMeters;
   const fromEnd = Math.min(fromStart, front - at);
-  // In front of a door they fall in behind each other.
-  const { left, behind } = COMPANY[index]!;
+  // In front of a door they fall in behind each other, in the middle of the way.
+  const { left } = COMPANY[index]!;
   const inLine = Math.max(
-    outMeters > 0 ? smoothstep(DOOR_METERS - behind, 0, at - outMeters) : 0,
-    inMeters > 0 ? smoothstep(-behind, 0.4, at - front) : 0,
+    outMeters > 0 ? smoothstep(DOOR_METERS, 0, at - outMeters - SINGLE_FILE) : 0,
+    inMeters > 0 ? smoothstep(DOOR_METERS, 0, front - SINGLE_FILE - at) : 0,
   );
-  const right = ASIDE * smoothstep(0, ASIDE_WITHIN, fromEnd) - left * (1 - inLine) * (1 - file);
+  const middle = Math.max(0, fromEnd - (outMeters + inMeters > 0 ? SINGLE_FILE : 0));
+  const right = ASIDE * smoothstep(0, ASIDE_WITHIN, middle) - left * (1 - inLine) * (1 - file);
   const { shift, aside } = walk.figures[index]!;
   const beside = right + aside * smoothstep(0, DOOR_METERS, doorAway(trip, at));
   const spot: [number, number] = [x - dz * beside, z + dx * beside];

@@ -10,7 +10,9 @@
 import type { WornPath } from './paths.ts';
 import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
+import { isCovered } from './unfolding.ts';
 import { keepWays, Net, waysOf, type Way } from './ways.ts';
+import { pathAround, spotsOf, type Yards } from './yards.ts';
 
 /** What stands in a town, how it is called, and how people get from there to the square. */
 export interface Streets {
@@ -31,9 +33,9 @@ const isSamePlace = (a: Placement, b: Placement): boolean =>
 
 /**
  * Keeps the ways of the town that was there before, and returns the paths of the new one. Whoever
- * asks for the ways of these paths gets the kept ones.
+ * asks for the ways of these paths gets the kept ones. `yards` are those of the new town.
  */
-export function keepStreets(before: Streets, now: Streets): WornPath[] {
+export function keepStreets(before: Streets, now: Streets, yards: Yards): WornPath[] {
   const rows = new Map(now.names.map((name, row) => [name, row]));
   /** The row that something has now, or -1 where it is gone or stands elsewhere. */
   const rowNow = before.names.map((name, was) => {
@@ -41,21 +43,26 @@ export function keepStreets(before: Streets, now: Streets): WornPath[] {
     return row >= 0 && isSamePlace(before.placements[was]!, now.placements[row]!) ? row : -1;
   });
   const known = new Set(rowNow);
+  // Around buildings, people leave more room.
   const plots = now.placements.flatMap((placement, row) =>
-    known.has(row) || ON_A_POINT.has(placement.kind) ? [] : [new Plot(placement)],
+    known.has(row) || ON_A_POINT.has(placement.kind) || isCovered(placement.kind)
+      ? []
+      : [new Plot(placement)],
   );
 
   const old = new Map(before.paths.map((path) => [rowNow[path.placement]!, path]));
   const paths = now.paths.map((path): WornPath => {
-    const { points, width } = old.get(path.placement) ?? path;
-    return points === path.points
-      ? path
-      : { placement: path.placement, points: around(plots, points), width };
+    const kept = old.get(path.placement);
+    if (!kept) return path;
+    const { width } = kept;
+    const points = pathAround(yards, { ...kept, points: around(plots, kept.points) });
+    return { placement: path.placement, points, width };
   });
 
   const ways = waysOf(before.placements, before.paths).flatMap((way): Way[] => {
     const ends = way.ends.map((row) => rowNow[row]!);
-    return ends.includes(-1) ? [] : [{ ...way, ends, points: aroundAll(plots, way.points) }];
+    if (ends.includes(-1)) return [];
+    return [{ ...way, ends, points: yards.leadIfNeeded(aroundAll(plots, way.points)) }];
   });
   const hasNewEnds =
     now.paths.some(({ placement }) => !known.has(placement)) ||
@@ -93,11 +100,10 @@ const lengthOf = (points: Way['points']): number =>
 const aroundAll = (plots: readonly Plot[], way: Way['points']): Way['points'] =>
   plots.reduce((points, plot) => plot.passedBy(points), way);
 
-/** The same for the corners of a path. */
+/** The same for the corners of a path. Where nothing stands on it, it returns the very same ones. */
 function around(plots: readonly Plot[], points: Float32Array): Float32Array {
-  const line = Array.from(
-    { length: points.length / 2 },
-    (_, i) => [points[2 * i]!, points[2 * i + 1]!] as const,
-  );
-  return Float32Array.from(aroundAll(plots, line).flat());
+  const line = spotsOf(points);
+  const led = aroundAll(plots, line);
+  const isSame = led.length === line.length && led.every((spot, i) => spot === line[i]);
+  return isSame ? points : Float32Array.from(led.flat());
 }

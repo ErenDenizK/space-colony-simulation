@@ -39,6 +39,16 @@ export class Shape {
   private matrix = new Matrix4();
   private lamp: { at: Vector3; strength: number } | null = null;
 
+  /** How many corners it has so far. */
+  get count(): number {
+    return this.positions.length / 3;
+  }
+
+  /** Where one of its corners is. */
+  corner(i: number): Point {
+    return [this.positions[i * 3]!, this.positions[i * 3 + 1]!, this.positions[i * 3 + 2]!];
+  }
+
   /** Sets the surface for everything that follows. */
   use(paint: Paint): this {
     this.paint = paint;

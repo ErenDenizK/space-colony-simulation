@@ -7,7 +7,7 @@ const STEP = 0.1;
 
 function drive(): Rovers {
   const rovers = new Rovers(() => 0);
-  rovers.tracks = [TRACK];
+  rovers.lay(new Map([[0, TRACK]]));
   rovers.plan(20, 0, true);
   return rovers;
 }
@@ -34,8 +34,13 @@ describe('a rover', () => {
   it('has a track of its own, however many there are', () => {
     for (let count = 4; count < 30; count += 1) {
       const rovers = new Rovers(() => 0);
-      rovers.tracks = Array.from({ length: count }, (_, i) =>
-        Float32Array.from([60, 40 * i, 30, 40 * i, 0, 40 * i]),
+      rovers.lay(
+        new Map(
+          Array.from({ length: count }, (_, i) => [
+            i,
+            Float32Array.from([60, 40 * i, 30, 40 * i, 0, 40 * i]),
+          ]),
+        ),
       );
       rovers.plan(500, 0, true);
       const used = rovers.at(0).map(({ z }) => Math.round(z / 40));

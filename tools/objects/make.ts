@@ -25,7 +25,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { build, type Plugin } from 'vite';
-import type { Manifest, ObjectEntry } from '../../src/view/objects/manifest.ts';
+import type { ObjectEntry } from '../../src/view/objects/manifest.ts';
+import { bulkIn } from './bulk.ts';
 import type { Made, Order } from './made.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -35,8 +36,11 @@ const KEPT_FOR = 3 * 86_400_000;
 const WORKER = path.join(ROOT, 'tools/objects/thread/worker.ts');
 const RECIPES = path.join(ROOT, 'tools/objects/thread/recipes');
 
+/** An object as the page gets it. See `src/view/objects/bulk.ts` for the last value. */
+export type MeasuredEntry = ObjectEntry & { bulk?: string };
+
 export interface Objects {
-  manifest: Manifest;
+  manifest: Readonly<Record<string, MeasuredEntry>>;
   /** Where each file of the manifest is. */
   files: ReadonlyMap<string, string>;
 }
@@ -183,7 +187,8 @@ async function findOrMake(): Promise<Objects> {
           readFileSync(path.join(folder, 'entry.json'), 'utf8'),
         ) as ObjectEntry;
         for (const { file } of entry.levels) files.set(file, path.join(folder, file));
-        return [id, entry];
+        const bulk = bulkIn(folder, entry);
+        return [id, bulk === undefined ? entry : { ...entry, bulk }];
       }),
     );
     return { manifest, files };

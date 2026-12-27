@@ -27,7 +27,12 @@ export const TONE_ROOM = 4;
 /** The place of each mark in the packed number: the product of the choices of those before it. */
 export const MARK_PLACES = { burned: 1, crack: 2, takenApart: 10, unbuilt: 20 } as const;
 /** How many choices each mark has. A crack is open or closed, and runs one way or the other. */
-export const MARK_CHOICES = { burned: 2, crack: 5, takenApart: 2, unbuilt: 64 } as const;
+export const MARK_CHOICES = { burned: 2, crack: 5, takenApart: 2, unbuilt: 96 } as const;
+/**
+ * Up to this choice of `unbuilt`, walls are missing. After it, only something around them is, see
+ * `Shown.apron` in `sites.ts`.
+ */
+export const LAST_UNWALLED = 63;
 /** How high the walls of a building are that has been taken apart, in meters. Floors lie below. */
 export const FLOOR_LEFT = 0.95;
 
@@ -50,12 +55,15 @@ export function packMarks({
 }
 
 /**
- * Adds to packed marks how much of a building stands, from 0 to 1. A whole one adds nothing, so
- * whatever knows nothing of building work is right for it.
+ * Adds to packed marks how much of a building stands, and how much of what is around the walls of a
+ * whole one, from 0 to 1. If nothing is missing, that adds nothing, so whatever knows nothing of
+ * building work is right for it.
  */
-export function withBuilt(packed: number, built: number): number {
-  const steps = MARK_CHOICES.unbuilt - 1;
-  return packed + MARK_PLACES.unbuilt * Math.round((1 - clamp(built, 0, 1)) * steps);
+export function withBuilt(packed: number, built: number, apron = 1): number {
+  const missing = Math.round((1 - clamp(built, 0, 1)) * LAST_UNWALLED);
+  const steps = MARK_CHOICES.unbuilt - 1 - LAST_UNWALLED;
+  const around = Math.round((1 - clamp(apron, 0, 1)) * steps);
+  return packed + MARK_PLACES.unbuilt * (missing || (around && LAST_UNWALLED + around));
 }
 
 /** Whether packed marks tell of a building that people took apart. */

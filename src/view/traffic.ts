@@ -12,7 +12,7 @@ import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
-import { INNER_DOOR, momentOf, tripSeconds, type Trip } from './doors.ts';
+import { INNER_DOOR, momentOf, timesOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
 import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
 import type { Movement } from './objects/motions.ts';
@@ -35,7 +35,7 @@ import {
   type Figure,
   type Walk,
 } from './walk.ts';
-import { lengthOf, lineOver, measured, pointAt, type Line } from './walk-line.ts';
+import { lengthOf, lineOver, measured, pointAt, spotsAlong, type Line } from './walk-line.ts';
 
 /** Most people whom the picture shows outside. */
 export const MOST_WALKERS = 44;
@@ -131,19 +131,21 @@ export class Traffic {
 
   /**
    * Hands over the town as it is laid out anew. Whoever is on their way goes on along the line that
-   * they are on. Places have names, so nothing about it has to be found again.
+   * they are on, and only turns off it where something is built now. Places have names, so nothing
+   * else has to be found again.
    */
   resettle(plan: SettlementPlan, places: Places): void {
     const rows = new Map<number, number>();
-    const tracks: Float32Array[] = [];
+    const tracks = new Map<number | string, Float32Array>();
     for (const { placement, points, width } of plan.paths) {
       const { structure, kind } = plan.placements[placement]!;
       if (structure !== null) rows.set(structure, placement);
-      if (width > 2 && kind !== 'landing-pad') tracks.push(points);
+      if (width > 2 && kind !== 'landing-pad') tracks.set(structure ?? kind, points);
     }
     this.places = places;
     this.rowOf = rows;
-    this.rovers.tracks = tracks;
+    this.rovers.lay(tracks);
+    for (const walk of this.walks) walk.isOutdated = true;
   }
 
   get isEmpty(): boolean {
@@ -330,7 +332,7 @@ export class Traffic {
       line: { points: new Float32Array(6), along: new Float32Array(2) },
       trip: {} as Trip,
       ...{ began: 0, spots: null, pace: 1, stood: 0, waits: null, file: 0, turn: null },
-      isOver: false,
+      ...{ isOutdated: false, isOver: false },
     };
     const luck = new RandomStream('round', errand.people[0]!, goal.key);
     const [from, to] = errand.kind === 'from the ship' ? [goal, home] : [home, goal];
@@ -466,6 +468,33 @@ export class Traffic {
     else this.setOut(walk, from, to, seconds, { corners: [x, z, ...corners], moving: true });
   }
 
+  /** Leads a walk around what was built on the rest of its way after it had begun. */
+  private goAround(walk: Walk, seconds: number): void {
+    const { trip, line, from, to, began, turn } = walk;
+    const stage = stageOf(walk, seconds);
+    // Whoever comes out of a door is led on as soon as everybody is there.
+    if (stage === 'door' && seconds - began < timesOf(trip).gathered) return;
+    walk.isOutdated = false;
+    // Those who turn back, or have not set out from where they are, ask for the way anew.
+    if (turn || stage === 'door' || stage === 'there' || stage === 'inside') return;
+    const { atMeters, pace } = momentOf(trip, seconds - began);
+    const rest = spotsAlong(
+      line,
+      Math.max(atMeters, trip.outMeters),
+      trip.outMeters + trip.wayMeters,
+    );
+    const led = this.places.onward(rest);
+    if (led === rest) return;
+    if (stage === 'waiting') {
+      this.setOut(walk, from, to, began);
+      return;
+    }
+    const isMoving = pace * walk.pace >= MOVES;
+    this.smoothly(walk, seconds, () => {
+      this.setOut(walk, from, to, seconds, { corners: led.flat(), moving: isMoving });
+    });
+  }
+
   /** Lets a group that has stopped turn around, each on their spot. */
   private turnBack(walk: Walk, { from, to }: { from: Place; to: Place }, seconds: number): void {
     this.smoothly(walk, seconds, () => {
@@ -534,10 +563,26 @@ export class Traffic {
           isUsed(other) && this.places.of({ structure: other }, 0) && peopleOf(walk, other);
         if (!family) continue;
         comeHome(walk, family, other, stage === 'from' ? walk.from : walk.to);
-        break;
+        return true;
       }
+      const back = this.openPlace(walk, isUsed);
+      if (back)
+        this.smoothly(walk, seconds, () => {
+          this.redirect(walk, stage === 'from' ? walk.from : walk.to, back, seconds);
+        });
       return true;
     });
+  }
+
+  /** Where somebody can go in whom nobody knows: where they come from, or any house. */
+  private openPlace({ from, to }: Walk, isUsed: (structure: number) => boolean): Place | null {
+    const house = structureOf(from);
+    if (house !== null && isUsed(house)) return from;
+    for (const other of this.rowOf.keys()) {
+      const place = isUsed(other) ? this.places.of({ structure: other }, 0) : null;
+      if (place?.passage && place.key !== to.key) return place;
+    }
+    return null;
   }
 
   // -------------------------------------------------------------------------
@@ -632,6 +677,7 @@ export class Traffic {
   /** Where everybody is who can be seen after some seconds. Time only runs forward. */
   at(seconds: number): Outsider[] {
     this.walks = this.walks.filter((walk) => this.advance(walk, seconds));
+    for (const walk of this.walks) if (walk.isOutdated) this.goAround(walk, seconds);
     this.makeRoom(seconds);
     const passed = seconds - this.seenAt;
     this.seenAt = seconds;

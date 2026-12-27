@@ -33,7 +33,7 @@ describe('a step of the calendar', () => {
   it('lets everything go on from where it was, ten times', () => {
     const living = new Living(place, states[0]!, FIRST - 0.02, DAYS_PER_SECOND);
     const watcher = new Watcher(living);
-    let seen = 0;
+    let [seen, sites] = [0, 0];
     for (const state of states.slice(1)) {
       const day = state.clock.day;
       living.watch((day - living.day) / DAYS_PER_SECOND - 0.5, () => {
@@ -46,12 +46,19 @@ describe('a step of the calendar', () => {
         watcher.look();
       });
       seen += living.people.filter(({ figure }) => before.has(figure)).length;
+      // Whoever is outside has to get around a scaffold for as long as it stands.
+      for (let i = 0; i < 10 && living.colony.covers.length > 0; i += 1)
+        living.watch(1, () => {
+          sites += 1;
+          watcher.look();
+        });
       // Most of a step passes while nobody looks, or this would take a day.
       living.skip(day + STEP - 0.004 - living.day);
       living.watch(0.5);
       watcher.lookAway();
     }
     expect(watcher.jumps).toEqual([]);
+    expect(sites).toBeGreaterThan(80);
     // Most people are outside for longer than a few seconds.
     expect(seen).toBeGreaterThan(30);
   }, 120_000);

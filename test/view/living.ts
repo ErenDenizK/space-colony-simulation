@@ -17,6 +17,7 @@ import { atOnce, type Place } from '../../src/view/reading.ts';
 import type { Placement, SettlementPlan } from '../../src/view/settlement.ts';
 import { padLift, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
+import { isBehind } from '../../src/view/sites.ts';
 import type { Town } from '../../src/view/town.ts';
 import type { Outsider } from '../../src/view/traffic.ts';
 import { isCovered } from '../../src/view/unfolding.ts';
@@ -198,7 +199,8 @@ const LIMITS: Readonly<Record<string, number>> = {
   // How far a thing has risen, burns, or has fallen in, from 0 to 1.
   risen: 0.2,
   walls: 0.2,
-  hall: 0.12,
+  scaffold: 0.12,
+  'site-cloth': 0.12,
   lamp: 0.5,
   wreck: 0.1,
   taken: 0.1,
@@ -278,6 +280,10 @@ export class Watcher {
     for (const [key, is] of now.others) this.compare(key, before.others.get(key) ?? 0, is);
     for (const [key, was] of before.others) if (!now.others.has(key)) this.compare(key, was, 0);
     this.compareMoving(before.moving, now.moving);
+    for (const cover of this.living.colony.covers)
+      for (const [name, { kind, x, z }] of now.moving)
+        if ((kind === 'walker' || kind === 'rover') && isBehind(cover, x, z))
+          this.note(`${name} is in a cloth`, Infinity);
     if (before.plan !== now.plan) this.compareStreets(before, now);
   }
 
@@ -425,18 +431,14 @@ function sightOf(living: Living): Sight {
   const grounds = groundsOf(living);
   const count = FIELDS.length;
   const values = new Float64Array(names.length * count);
-  /** Where a hall of cloth hides everything. */
-  const closed = new Set(
-    told.placements.flatMap(({ kind, x, z }, row) =>
-      kind === 'site-tent' && told.growth[row] === 1 ? [`${x} ${z}`] : [],
-    ),
-  );
+  /** Rows that a closed cloth hides. */
+  const closed = new Set(colony.covers.flatMap(({ over, cover }) => (cover >= 1 ? [over] : [])));
   const shapes = names.map((_, row) => {
-    const { kind, variant, x, y, z, heading, scale, roll = 0 } = told.placements[row]!;
+    const { kind, variant, y, heading, scale, roll = 0 } = told.placements[row]!;
     // The walls behind a closed cloth change at once, and only the work on them goes on evenly.
     const shown = isCovered(kind) ? living.risenAt(row) : told.growth[row]!;
     if (shown <= 0) return '';
-    const walls = closed.has(`${x} ${z}`) ? NaN : told.growth[row]!;
+    const walls = closed.has(row) ? NaN : told.growth[row]!;
     const wreck = wreckIn(told.wear[row]!);
     // What people have taken apart lies there in another way than what fell in.
     const taken = isTakenApart(told.marks[row]!) ? wreck : 0;
@@ -458,9 +460,10 @@ function sightOf(living: Living): Sight {
       others.set(`${act.name === 'door' ? 'door' : 'turns'} ${names[row]} ${act.name}`, act.share);
   for (const { x, z, radius } of told.rings)
     others.set(`frost ${x.toFixed(1)} ${z.toFixed(1)}`, radius);
-  // Halls of cloth stand over the sites, and come after everything else.
-  told.placements.forEach(({ kind, x, z }, row) => {
-    if (kind === 'site-tent') others.set(`hall ${x.toFixed(2)} ${z.toFixed(2)}`, told.growth[row]!);
+  // Scaffolds stand around the sites, and come after everything else.
+  told.placements.forEach(({ kind, variant, x, z }, row) => {
+    if (kind === 'scaffold' || kind === 'site-cloth')
+      others.set(`${kind} ${x.toFixed(2)} ${z.toFixed(2)} ${variant}`, told.growth[row]!);
   });
 
   const { eye } = colony.lookout() ?? {};

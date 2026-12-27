@@ -5,10 +5,12 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
-import { planSettlement } from '../../src/view/settlement.ts';
+import { planSettlement, type Placement } from '../../src/view/settlement.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
-import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts';
+import { MOST_WALKERS, Traffic, type Outsider, type Plan } from '../../src/view/traffic.ts';
 import { Places } from '../../src/view/places.ts';
+import { Plot } from '../../src/view/plot.ts';
+import { pathsAround, Yards } from '../../src/view/yards.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
 const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));
@@ -44,7 +46,8 @@ function crowdOn(): {
           ...{ outings, seconds, anew, fast },
           near: { x: 0, z: 0 },
           stands: (row) => {
-            const { structure, until } = plan.placements[row]!;
+            // What a test adds to the town stands from the first moment.
+            const { structure = null, until } = plan.placements[row] ?? {};
             const works =
               structure === null || statusAt(state.structures[structure]!, day) === 'working';
             return works && (until === undefined || until > day);
@@ -130,6 +133,92 @@ describe('people outside', () => {
     expect(traffic.at(2)).toEqual([]);
     expect(traffic.at(1e5)).toEqual([]);
   });
+});
+
+describe('somebody in front of a door', () => {
+  it('turns back when it has been shut, however fast the years fly', () => {
+    const isHouse = (row: number): boolean => plan.placements[row]!.kind === 'house';
+    let bound = 0;
+    for (const day of [5000, 8000, 11_000, 14_000]) {
+      const traffic = new Traffic(plan, places, flat, () => 1.1);
+      const goOn = (seconds: number, more: Partial<Plan>): void =>
+        traffic.plan(
+          {
+            ...{ outings: record.on(day, 0.4), seconds, anew: false, fast: true },
+            ...{ near: { x: 0, z: 0 }, stands: () => true, ...more },
+          },
+          (person) => (day - state.people[person]!.bornDay) / 365,
+        );
+      goOn(0, { anew: true });
+      const away = traffic.at(1).filter(({ homeward, errand }) => !homeward && errand);
+      bound += away.length;
+      // Nobody is at home who could be one of them.
+      const outings = { ...record.on(day, 0.4), errands: [], idle: new Map() };
+      goOn(1, { outings, stands: isHouse });
+      const entered = new Set<number>();
+      // Whoever was at the door already goes in at once.
+      for (let seconds = 1; seconds < 240; seconds += 0.25) {
+        // A family stops before it turns around.
+        traffic.at(seconds);
+        if (seconds < 15) continue;
+        for (const [row, motion] of traffic.doorsAt(seconds))
+          if ('share' in motion && motion.share > 0 && !isHouse(row)) entered.add(row);
+      }
+      expect([...entered]).toEqual([]);
+    }
+    expect(bound).toBeGreaterThan(4);
+  });
+});
+
+describe('a town that grows', () => {
+  const PICTURE = 1 / 12;
+  const NOW = 40;
+  /** A crowd that has been out for a while. */
+  const crowd = (until: number): Traffic => {
+    const { traffic, goTo } = crowdOn();
+    goTo(12_000, 0, { anew: true });
+    for (let seconds = PICTURE; seconds < until; seconds += PICTURE) traffic.at(seconds);
+    return traffic;
+  };
+  const later = new Map(
+    crowd(NOW + 12)
+      .at(NOW + 12)
+      .map((one, i) => [one.kind === 'rover' ? `rover ${i}` : one.figure, one]),
+  );
+
+  it('lets nobody walk into what was built on their way, and nobody jumps', () => {
+    let built = 0;
+    for (const [name, { kind, x, z, heading }] of later) {
+      const now = crowd(NOW).at(NOW);
+      const house: Placement = {
+        ...{ kind: 'house', variant: 0, structure: 9999, x, y: 0, z, heading, scale: 1 },
+      };
+      const plot = new Plot(house);
+      // Nobody builds on a spot where somebody stands, or around the door of somebody else.
+      if (now.some((one) => plot.holds([one.x, one.z], -2))) continue;
+      if (doors.some(([doorX, , doorZ]) => plot.holds([doorX, doorZ], -4))) continue;
+      if (Math.hypot(x, z) < 15) continue;
+      built += 1;
+      const placements = [...plan.placements, house];
+      const paths = pathsAround(new Yards(placements), plan.paths);
+      const grown = { ...plan, placements, paths };
+      const traffic = crowd(NOW);
+      let before = new Map(traffic.at(NOW).map((one) => [one.figure, one]));
+      traffic.resettle(grown, new Places(grown, stones, flat));
+      for (let seconds = NOW + PICTURE; seconds < NOW + 45; seconds += PICTURE) {
+        const all = traffic.at(seconds);
+        for (const one of all) {
+          const inside = plot.holds([one.x, one.z], 0.6);
+          expect(inside, `${one.kind} ${one.figure} at ${seconds}, ${name} ${kind}`).toBe(false);
+          const old = before.get(one.figure);
+          if (one.kind === 'rover' || !old) continue;
+          expect(Math.hypot(one.x - old.x, one.z - old.z)).toBeLessThan(0.35);
+        }
+        before = new Map(all.map((one) => [one.figure, one]));
+      }
+    }
+    expect(built).toBeGreaterThan(3);
+  }, 60_000);
 });
 
 describe('a way through doors', () => {

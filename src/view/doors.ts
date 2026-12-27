@@ -113,6 +113,18 @@ export function passageOf(
   };
 }
 
+/**
+ * A place behind a door that lies straight in front of its middle, as x and z. The last place of a
+ * passage may lie to the side of it.
+ */
+export function straightBehind({ points, heading }: Passage): readonly [x: number, z: number] {
+  const [[x, , z]] = points as [readonly [number, number, number]];
+  const [lastX, , lastZ] = points.at(-1)!;
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const deep = (x - lastX) * sin + (z - lastZ) * cos;
+  return [x - deep * sin, z - deep * cos];
+}
+
 /** Where people wait in front of a door, where the path to it ends, and which way the door looks. */
 export function doorstepOf(building: Placement): { x: number; z: number; heading: number } | null {
   const passage = passageOf(building, 0, () => 0);

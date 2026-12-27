@@ -29,8 +29,17 @@ const ROVER_STOPS = 4;
 const SLOWS_WITHIN = 4;
 /** How fast a rover stops for people, as a share of its speed in a second. */
 const PACE_GAIN = 1.4;
+/** Two tracks are compared at places so far apart, in meters. */
+const LOOKS = 0.5;
+/** A rover changes over where the new track is as close as this, in meters, and as straight. */
+const SAME = 0.03;
+const SAME_WAY = 0.9998;
 
 interface Rover {
+  /** What its track leads to. */
+  to: Goal;
+  /** The track as it was laid out when the rover took it. */
+  track: Float32Array;
   /** Along the track and back on its other side. */
   line: Line;
   speed: number;
@@ -41,9 +50,12 @@ interface Rover {
   pace: number;
 }
 
+/** The structure that a track leads to, or what else stands at its end. */
+type Goal = number | string;
+
 /** Keeps the rovers on the tracks of one town. */
 export class Rovers {
-  tracks: readonly Float32Array[] = [];
+  private tracks: ReadonlyMap<Goal, Float32Array> = new Map();
   private rovers: Rover[] = [];
   private readonly height: HeightProbe;
 
@@ -51,13 +63,47 @@ export class Rovers {
     this.height = height;
   }
 
+  /** Hands over the tracks as they lie now. */
+  lay(tracks: ReadonlyMap<Goal, Float32Array>): void {
+    this.tracks = tracks;
+  }
+
   get isEmpty(): boolean {
     return this.rovers.length === 0;
   }
 
+  private lineAlong(track: Float32Array): Line {
+    return lineOver(aroundTrack(withoutEnd(track, BEFORE_SQUARE), ROVER_ASIDE), this.height);
+  }
+
+  /** Lets a rover change over to its track as it lies now, as soon as both are the same there. */
+  private changeOver(rover: Rover, seconds: number): void {
+    const track = this.tracks.get(rover.to);
+    if (!track || track === rover.track) return;
+    const { x, z, heading } = drivenTo(rover, seconds);
+    const line = this.lineAlong(track);
+    const next = { ...rover, track, line, began: seconds };
+    for (let at = 0; at < lengthOf(line); at += LOOKS) {
+      const began = seconds - at / rover.speed;
+      const now = drivenTo({ ...next, began }, seconds);
+      if (Math.hypot(now.x - x, now.z - z) > LOOKS) continue;
+      // Between two places that were looked at is the one where it is.
+      const ahead = (x - now.x) * Math.sin(heading) + (z - now.z) * Math.cos(heading);
+      next.began = began - ahead / rover.speed;
+      const then = drivenTo(next, seconds);
+      const isThere =
+        Math.hypot(then.x - x, then.z - z) < SAME && Math.cos(then.heading - heading) > SAME_WAY;
+      if (!isThere) continue;
+      if (rover.until !== null) next.until = seconds + (lengthOf(line) - at - ahead) / rover.speed;
+      Object.assign(rover, next);
+      return;
+    }
+  }
+
   /** Fits their number to that of the people who live there. */
   plan(living: number, seconds: number, anew: boolean): void {
-    const wanted = Math.min(MOST_ROVERS, Math.ceil(living / PEOPLE_PER_ROVER), this.tracks.length);
+    const { size } = this.tracks;
+    const wanted = Math.min(MOST_ROVERS, Math.ceil(living / PEOPLE_PER_ROVER), size);
     // While a town shrinks, a rover finishes its lap. When nobody is left, nobody drives it.
     if (anew || living === 0) this.rovers = [];
     this.rovers.forEach((rover, i) => {
@@ -66,12 +112,12 @@ export class Rovers {
       else rover.until ??= rover.began + Math.ceil((seconds - rover.began) / lap) * lap;
     });
     // Neighbors in this list lead the same way out, so rovers do not take one after the other.
-    const step = this.tracks.length % APART === 0 ? 1 : APART;
+    const step = size % APART === 0 ? 1 : APART;
     for (let i = this.rovers.length; i < wanted; i += 1) {
       const luck = new RandomStream('rover', i);
-      const track = this.tracks[(i * step) % this.tracks.length]!;
+      const [to, track] = [...this.tracks][(i * step) % size]!;
       const rover: Rover = {
-        line: lineOver(aroundTrack(withoutEnd(track, BEFORE_SQUARE), ROVER_ASIDE), this.height),
+        ...{ to, track, line: this.lineAlong(track) },
         speed: luck.between(2.6, 3.6),
         began: seconds - (anew ? luck.between(0, 900) : 0),
         ...{ until: null, pace: 1 },
@@ -103,6 +149,7 @@ export class Rovers {
   /** Where they are after some seconds. */
   at(seconds: number): Placement[] {
     this.rovers = this.rovers.filter(({ until }) => until === null || seconds < until);
+    for (const rover of this.rovers) this.changeOver(rover, seconds);
     return this.rovers.map((rover): Placement => {
       const { x, z, heading } = drivenTo(rover, seconds);
       const y = this.height(x, z);

@@ -5,6 +5,7 @@
 
 import { clamp } from '../core/math.ts';
 import type { HeightProbe } from './places.ts';
+import type { Spot } from './together.ts';
 
 /** The corners of a way with the meters from its start to each. */
 export interface Line {
@@ -85,6 +86,19 @@ export function pointAt(line: Line, at: number): [x: number, y: number, z: numbe
     return before + (points[3 * i + axis]! - before) * t;
   };
   return [value(0), value(1), value(2)];
+}
+
+/** The corners of a line from some meters along it to others, with both ends, as x and z. */
+export function spotsAlong(line: Line, from: number, to: number): Spot[] {
+  const { points, along } = line;
+  const spotAt = (at: number): Spot => {
+    const [x, , z] = pointAt(line, at);
+    return [x, z];
+  };
+  const between = Array.from(along).flatMap((at, i): Spot[] =>
+    at > from + SAME_CORNER && at < to - SAME_CORNER ? [[points[3 * i]!, points[3 * i + 2]!]] : [],
+  );
+  return [spotAt(from), ...between, spotAt(to)];
 }
 
 /**

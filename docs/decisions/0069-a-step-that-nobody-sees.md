@@ -23,6 +23,10 @@ A field that somebody adds to `ShownColony` is remembered without another line o
 
 **Streets stay where feet have worn them** (`kept-ways.ts`). The plan looks for the best streets of a whole town, so one new house changed a little of each. When a school came, 838 of 6,199 meters of streets lay elsewhere in the next picture. A later layout now keeps the streets of the one before. They only bend around what stands on them now (`Plot.passedBy`), and whoever is new goes to the nearest of them. The same school moves 72 meters, all right beside it.
 
+**Whoever is on the way walks around what is new.** The line that somebody walks on was laid when they set out, and a step may put a building on it. The rest of the line then bends around the place, from where they are just now (`Traffic.goAround`). A rover changes over to its new track where both tracks are the same, so nobody sees it turn off. Without this, somebody walks through the scaffold of a new house.
+
+**A building site goes on through a step** (`Sites`). Its scaffold keeps its place and its shape, although the town around it is another one and its row has changed.
+
 **What is new begins at nothing** and takes the time that it takes in the film. What is in the way of a new house, such as a rock, sinks away under its old name. A part that takes the place of another one is there at once, or a gap would show.
 
 **Nobody notices a long sleep either.** A page that slept for hours takes all steps at once. Buildings that came meanwhile rise in front of whoever comes back, because whatever lies within one step of the calendar counts as the same moment. The sun does not run after the hours. People are placed anew only after more than a hundred days.

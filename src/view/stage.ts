@@ -74,6 +74,7 @@ import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
+import { wallsAround } from './objects/frame.ts';
 import { onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
@@ -885,7 +886,7 @@ export class Stage {
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
-    this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) });
+    this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) }, { value: new Vector4() });
     this.samples = [true, false].flatMap((hosted) => {
       const { solid, torn, bars, lines, films } = this.objectMaterials({
         ...{ hosted, width: 1, height: 1, depth: 1 },
@@ -1466,7 +1467,7 @@ export class Stage {
   }
 
   /** What an object writes into the shadow maps. `uSize` is its size. */
-  private objectDepth(uSize: IUniform<Vector3>): RawShaderMaterial {
+  private objectDepth(uSize: IUniform<Vector3>, uWalls: IUniform<Vector4>): RawShaderMaterial {
     const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
       .shared as Record<string, IUniform>;
     return still(
@@ -1475,7 +1476,14 @@ export class Stage {
         vertexShader: OBJECT_DEPTH_VERTEX,
         // What lies on the ground follows it in the shadow maps too.
         uniforms: {
-          ...{ uSize, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
+          ...{
+            uSize,
+            uWalls,
+            uLay: uLay!,
+            uLayHalf: uLayHalf!,
+            uAfloat: uAfloat!,
+            uMotions: uMotions!,
+          },
           ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
           uTread: uTread!,
         },
@@ -1490,9 +1498,10 @@ export class Stage {
     model: Pick<ObjectModel, 'hosted' | 'width' | 'height' | 'depth'> | ObjectModel | SuitedModel,
   ): ModelMaterials {
     const uSize = { value: new Vector3(model.width, model.height, model.depth) };
+    const uWalls = { value: new Vector4(...('levels' in model ? wallsAround(model) : [])) };
     const uniforms = {
       ...this.shared,
-      uSize,
+      ...{ uSize, uWalls },
       uSuited: { value: 'suited' in model ? 1 : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
       ...(!model.hosted && 'levels' in model && lampUniforms(model)),
@@ -1525,7 +1534,7 @@ export class Stage {
       bars: material({ BAR: 'NEAR', TORN: 1 }),
       lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
       films: material({ FILM: 1, TORN: 1 }, over),
-      depth: this.objectDepth(uSize),
+      depth: this.objectDepth(uSize, uWalls),
       hidden: this.materials.hidden,
     };
   }

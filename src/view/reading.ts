@@ -49,6 +49,7 @@ import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
 import { stretchesOf, waysOf } from './ways.ts';
+import { pathsAround, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** The planet that a colony stands on, as the picture knows it. */
@@ -227,12 +228,17 @@ function* layOut(
     names.push(name);
     placements.push(thing);
   }
+  // Every way leads around the buildings and what people add to them. The ways of a town at sea hang
+  // on its rafts.
+  const yards = new Yards(placements);
   const plan = { ...planned, placements };
-  // The ways of a town without ground hang on its rafts and decks.
+  if (!planned.fleet) plan.paths = pathsAround(yards, planned.paths);
+  // Above the clouds, they hang on decks.
   if (before && drawn)
     plan.paths = keepStreets(
       { placements: before.plan.placements, names: before.names, paths: before.plan.paths },
-      { placements, names, paths: planned.paths },
+      { placements, names, paths: plan.paths },
+      yards,
     );
   const ways = waysOf(placements, plan.paths);
   yield;
@@ -262,7 +268,7 @@ function* layOut(
   }
   const layout: Layout = {
     ...{ key, planned, added, plan, names, places, nearStones },
-    sites: new Sites(placements),
+    sites: new Sites(plan, (x, z) => probe(x, z).y, { names, before: before?.sites }),
     flotilla: plan.fleet ? new Flotilla(plan.fleet, world) : null,
     bends: new Map(),
     slopes: before?.slopes ?? new Map(),

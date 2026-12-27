@@ -19,6 +19,7 @@ import { findTower } from './deck-tower.ts';
 import { PITCH, placeOfCell, RAFT_HALF, type Steps, wayHome } from './honeycomb.ts';
 import { PLATE_VARIANTS } from './objects/name-plates.ts';
 import { DECK_HEIGHT, RAFT_VARIANTS } from './objects/rafts.ts';
+import { coveredBy } from './unfolding.ts';
 import {
   alongStand,
   GANGWAY_OUT,
@@ -554,6 +555,11 @@ export function linksOf(
 /** Share of a raft, a bridge, or a home that has appeared on a day. Nothing shrinks at sea: it sinks. */
 export function risenAt(from: number, day: number, days = CAST_DAYS): number {
   return from <= 0 ? 1 : smoothstep(from - Math.max(days, CAST_DAYS), from, day);
+}
+
+/** The same for what people build behind cloth. That goes on evenly, see `unfolding.ts`. */
+export function castUnderCover(from: number, day: number, days = CAST_DAYS): number {
+  return from <= 0 ? 1 : coveredBy(from, day, Math.max(days, CAST_DAYS));
 }
 
 /** How far a raft has gone down on a day: meters, and how far it leans, in radians. */
