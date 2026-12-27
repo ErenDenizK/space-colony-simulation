@@ -1,0 +1,67 @@
+{"name":"Mars","worldMs":3818,"runMs":928,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+12:21:54 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2202: 'luckOf' : no matching overloaded function found
+ERROR: 0:2202: 'luckOf' : no matching overloaded function found
+ERROR: 0:2209: 'luckOf' : no matching overloaded function found
+ERROR: 0:2212: 'luckOf' : no matching overloaded function found
+ERROR: 0:2213: 'luckOf' : no matching overloaded function found
+
+[error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2202: 'luckOf' : no matching overloaded function found
+ERROR: 0:2202: 'luckOf' : no matching overloaded function found
+ERROR: 0:2209: 'luckOf' : no matching overloaded function found
+ERROR: 0:2212: 'luckOf' : no matching overloaded function found
+ERROR: 0:2213: 'luckOf' : no matching overloaded function found
+
+[warning] WebGL: INVALID_OPERATION: useProgram: program not valid
+12:21:56 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2203: 'luckOf' : no matching overloaded function found
+ERROR: 0:2203: 'luckOf' : no matching overloaded function found
+ERROR: 0:2210: 'luckOf' : no matching overloaded function found
+ERROR: 0:2213: 'luckOf' : no matching overloaded function found
+ERROR: 0:2214: 'luckOf' : no matching overloaded function found
+
+[error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2203: 'luckOf' : no matching overloaded function found
+ERROR: 0:2203: 'luckOf' : no matching overloaded function found
+ERROR: 0:2210: 'luckOf' : no matching overloaded function found
+ERROR: 0:2213: 'luckOf' : no matching overloaded function found
+ERROR: 0:2214: 'luckOf' : no matching overloaded function found
+
+12:21:56 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2204: 'luckOf' : no matching overloaded function found
+ERROR: 0:2204: 'luckOf' : no matching overloaded function found
+ERROR: 0:2211: 'luckOf' : no matching overloaded function found
+ERROR: 0:2214: 'luckOf' : no matching overloaded function found
+ERROR: 0:2215: 'luckOf' : no matching overloaded function found
+
+[error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2204: 'luckOf' : no matching overloaded function found
+ERROR: 0:2204: 'luckOf' : no matching overloaded function found
+ERROR: 0:2211: 'luckOf' : no matching overloaded function found
+ERROR: 0:2214: 'luckOf' : no matching overloaded function found
+ERROR: 0:2215: 'luckOf' : no matching overloaded function found
+
+12:21:56 AM [vite] (client) [console.error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2205: 'luckOf' : no matching overloaded function found
+ERROR: 0:2205: 'luckOf' : no matching overloaded function found
+ERROR: 0:2212: 'luckOf' : no matching overloaded function found
+ERROR: 0:2215: 'luckOf' : no matching overloaded function found
+ERROR: 0:2216: 'luckOf' : no matching overloaded function found
+
+[error] The graphics card refuses a program. Fragment shader is not compiled.
+
+ERROR: 0:2205: 'luckOf' : no matching overloaded function found
+ERROR: 0:2205: 'luckOf' : no matching overloaded function found
+ERROR: 0:2212: 'luckOf' : no matching overloaded function found
+ERROR: 0:2215: 'luckOf' : no matching overloaded function found
+ERROR: 0:2216: 'luckOf' : no matching overloaded function found
+
+town {"ms":205,"eye":[6432,25866,20462],"star":0.14,"error":1282,"triangles":7806598,"calls":756,"textures":11}
