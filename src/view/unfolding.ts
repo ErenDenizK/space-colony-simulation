@@ -80,7 +80,7 @@ const PAUSE_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */
 const PACE_SECONDS = 0.35;
 /** So much faster than on average `smoothstep` rises in its middle. */
-const STEEPEST = 1.5;
+export const STEEPEST = 1.5;
 
 /** How fast the days pass for whoever looks. */
 export class Pace {
@@ -189,35 +189,6 @@ export class Following {
       if (old === undefined) return;
       this.values.set(values.subarray(old * shares, (old + 1) * shares), row * shares);
     });
-  }
-}
-
-/** Lets what comes while somebody looks take its time, although its day is over already. */
-export class Arrivals {
-  /** Seconds that had passed when something came, by its name. */
-  private readonly since = new Map<string, number>();
-
-  /** Notes that something begins to come now. */
-  begin(name: string, passed: number): void {
-    this.since.set(name, passed);
-  }
-
-  /** How much of a thing may stand by now if it takes some seconds to come, from 0 to 1. */
-  share(name: string, passed: number, seconds: number): number {
-    const since = this.since.get(name);
-    if (since === undefined) return 1;
-    const share = passed < since ? 1 : smoothstep(0, seconds, passed - since);
-    if (share >= 1) this.since.delete(name);
-    return share;
-  }
-
-  /** Everything is there. */
-  end(): void {
-    this.since.clear();
-  }
-
-  get isSettled(): boolean {
-    return this.since.size === 0;
   }
 }
 

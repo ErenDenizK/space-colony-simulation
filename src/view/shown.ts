@@ -56,7 +56,6 @@ import { Walkers, type Rehearsal } from './walkers.ts';
 import { isExact } from './contact.ts';
 import { Rooms, type Inside } from './rooms.ts';
 import {
-  Arrivals,
   AT_ONCE,
   BUILDING_SECONDS,
   FALLING_SECONDS,
@@ -68,6 +67,7 @@ import {
   Pace,
   risenBy,
   secondsFor,
+  STEEPEST,
   Steady,
   STORES_SECONDS,
   STORES_SPAN,
@@ -191,8 +191,6 @@ export class ShownColony {
   private readonly heaped = new Following();
   /** How far the ship is away from its pad. */
   private readonly away = new Following();
-  /** What was not there in an earlier state. */
-  private readonly arrivals = new Arrivals();
   private readonly spinning = new Spinning();
   private readonly traffic: Traffic;
   /** The bodies of whoever is near the eye. */
@@ -268,12 +266,6 @@ export class ShownColony {
    */
   grow(reading: Reading): void {
     const { target, house, reading: before } = this;
-    const known = new Set(before.names);
-    reading.names.forEach((name, row) => {
-      // One thing in the place of another: nobody may see the gap between them.
-      const isSwap = reading.plan.placements[row]!.replaces;
-      if (!known.has(name) && !isSwap) this.arrivals.begin(name, this.passed);
-    });
     this.reading = reading;
     const { state, plan, layout } = reading;
     this.follow(this.followed);
@@ -400,21 +392,16 @@ export class ShownColony {
     const flight = this.pace.days(BUILDING_SECONDS, SHIP_DAYS);
     const away = shipAwayOn(touchdowns, this.day, flight);
     this.away.follow(ONLY, [away], seconds, () => BUILDING_SECONDS);
-    if (seconds === null) this.arrivals.end();
     this.risen.follow(
       names,
-      placements.map((p, row) =>
-        Math.min(
-          this.wantedOf(p),
-          this.arrivals.share(names[row]!, this.passed, secondsFor(p.kind)),
-        ),
-      ),
+      placements.map((p) => this.wantedOf(p)),
       seconds,
       (row) => {
         const { kind, replaces, isReplaced, until = Infinity } = placements[row]!;
         // One thing in the place of another: nobody may see the gap between them.
         const isSwap = this.day >= until ? isReplaced : replaces;
-        return isSwap ? AT_ONCE : secondsFor(kind);
+        // While the years stand still, a thing is due at once, and rises evenly in its time.
+        return isSwap ? AT_ONCE : secondsFor(kind) * (this.watched.playing ? 1 : STEEPEST);
       },
       (row) => !this.isGoing(placements[row]!),
     );
@@ -445,7 +432,6 @@ export class ShownColony {
       this.stores,
       this.heaped,
       this.rooms,
-      this.arrivals,
     ].some(({ isSettled }) => !isSettled);
   }
 

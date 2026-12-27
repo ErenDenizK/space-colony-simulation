@@ -4,7 +4,7 @@ import { withBuilt, isTakenApart, packMarks } from '../../src/view/marks.ts';
 import { shipAwayOn } from '../../src/view/pad.ts';
 import { Rooms, type Inside } from '../../src/view/rooms.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { Arrivals, Following, ONLY, Pace, risenBy } from '../../src/view/unfolding.ts';
+import { Following, ONLY, Pace, risenBy } from '../../src/view/unfolding.ts';
 
 describe('the pace of the years', () => {
   it('gives something that is built the same seconds at any speed', () => {
@@ -68,17 +68,6 @@ describe('what follows a share', () => {
     const wanted = [1, 1, 0.3, 0.4, 0.1, 0.2];
     const next = lamps.follow(['new', 'b', 'a'], wanted, 0, () => 1);
     expect([...next]).toEqual([0, 0, 0.3, 0.4, 0.1, 0.2]);
-  });
-
-  it('lets what comes take its time, and is over then', () => {
-    const arrivals = new Arrivals();
-    arrivals.begin('school', 10);
-    expect(arrivals.share('house', 10, 2)).toBe(1);
-    expect(arrivals.share('school', 10, 2)).toBe(0);
-    expect(arrivals.share('school', 11, 2)).toBeCloseTo(0.5);
-    expect(arrivals.isSettled).toBe(false);
-    expect(arrivals.share('school', 12, 2)).toBe(1);
-    expect(arrivals.isSettled).toBe(true);
   });
 });
 
