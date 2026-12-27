@@ -29,8 +29,6 @@ const TRACK = 1;
 const APART = 0.12;
 const BEFORE_EDGE = 0.4;
 const STEP = 0.2;
-/** No plot reaches farther than this from its middle, in meters. */
-const LARGEST = 17;
 const CELL = 0.2;
 /** What carries a town, what does not stay where it is, and ropes, which nobody has measured. */
 const NOT_BESIDE = new Set<ObjectKind>([
@@ -239,16 +237,18 @@ export class SiteRoom {
     // People may build on two plots at a time. Then each of them has only its half of the room.
     const plot = this.plots.get(rows[0]!)!;
     for (const other of new Set(this.plots.values())) {
-      if (other === plot || !isClose(other.x, other.z, reach + LARGEST)) continue;
-      const isTheirs = (right: number, ahead: number): boolean => {
-        const [x, z] = inWorld(right, ahead);
-        const away = beside(other, x, z);
-        return away < FARTHEST + 1 && away < beside(plot, x, z) + CELL / 2;
-      };
+      if (other === plot) continue;
       const half = Math.hypot(
         ...([0, 1] as const).map((i) => Math.max(-other.low[i], other.high[i])),
       );
-      taken.take(...inSite(other.x, other.z), half + FARTHEST + 1, isTheirs);
+      // Two scaffolds with more ground than that between them never meet.
+      if (beside(plot, other.x, other.z) > half + 2 * FARTHEST) continue;
+      const isTheirs = (right: number, ahead: number): boolean => {
+        const [x, z] = inWorld(right, ahead);
+        const away = beside(plot, x, z);
+        return away <= FARTHEST + CELL && beside(other, x, z) < away + CELL / 2;
+      };
+      taken.take(...inSite(other.x, other.z), half + FARTHEST, isTheirs);
     }
     this.lanes ??= this.allLanes();
     for (const lane of this.lanes) {

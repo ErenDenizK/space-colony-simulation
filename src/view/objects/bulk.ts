@@ -40,6 +40,7 @@ export function unpackBulk(text: string): Bulk {
 }
 
 const measured = new WeakMap<ObjectModel, string>();
+const unpacked = new WeakMap<ObjectModel, Bulk>();
 
 /** Remembers what was measured for a model. */
 export function setBulk(model: ObjectModel, text: string): void {
@@ -48,8 +49,14 @@ export function setBulk(model: ObjectModel, text: string): void {
 
 /** What stands over the lot of a model. Without a measure, that is a box of its size. */
 export function bulkOf(model: ObjectModel): Bulk {
+  const known = unpacked.get(model);
+  if (known) return known;
   const text = measured.get(model);
-  if (text !== undefined) return unpackBulk(text);
+  if (text !== undefined) {
+    const bulk = unpackBulk(text);
+    unpacked.set(model, bulk);
+    return bulk;
+  }
   const [x, z] = [-Math.ceil(model.width / 2), -Math.ceil(model.depth / 2)];
   const [columns, rows] = [-2 * x, -2 * z];
   return { x, z, columns, rows, heights: Array<number>(columns * rows).fill(model.height) };

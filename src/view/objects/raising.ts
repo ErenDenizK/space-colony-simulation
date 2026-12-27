@@ -80,7 +80,7 @@ interface Part extends Turn {
 }
 
 export class Raising {
-  readonly shape = new Shape();
+  shape = new Shape();
   private readonly parts: Part[] = [];
 
   /**
@@ -128,6 +128,8 @@ export class Raising {
         origin.set([...part.origin(this.shape.corner(i)), turn], i * 4);
     }
     mesh.geometry.setAttribute('origin', new BufferAttribute(origin, 4));
+    // The mesh has its own copy of all corners, and from now on only the turns matter.
+    this.shape = new Shape();
     return mesh;
   }
 
