@@ -174,6 +174,14 @@ function changeFor(absence: Absence, person: Person): string | null {
   }
 
   const ill = aboutTheirIllness(absence, person);
+  const mate = coupleSince(absence, person);
+  const loss = aboutTheirLoss(absence, person);
+  if (loss) {
+    // Both can be true of somebody, and neither takes anything from the loss.
+    if (mate && !ill) told.add(mate.id);
+    const more = ill ?? (mate ? `and ${mate.name} are a couple now.` : null);
+    return [`${known} ${loss}`, ...(more ? [`${capital(she(person))} ${more}`] : [])].join(' ');
+  }
   if (ill) return `${known} ${ill}`;
   const born = peopleOf(state, person.children).filter(
     (child) => during(absence, child.bornDay) && isHere(child, to),
@@ -183,28 +191,9 @@ function changeFor(absence: Absence, person: Person): string | null {
     if (born.length === 1) return `${known} has a ${childWord(born[0]!)} now, ${first(born[0]!)}.`;
     return `${known} has ${inWords(born.length)} more children now, ${listOf(born.map(first))}.`;
   }
-  const loss = person.partners.findLast(
-    (bond) => bond.until !== null && during(absence, bond.until),
-  );
-  const bond = person.partners.at(-1);
-  if (bond && bond.until === null && during(absence, bond.from)) {
-    const partner = state.people[bond.id]!;
-    told.add(partner.id);
-    return `${known} and ${partner.name} are a couple now.`;
-  }
-  if (loss) {
-    const partner = state.people[loss.id]!;
-    told.add(partner.id);
-    return loss.end === 'left'
-      ? `${known} stayed when ${first(partner)} went home by ship.`
-      : `${known} has lost ${first(partner)}, who died ${HOW_ONE_DIES[partner.end!.cause!]}.`;
-  }
-  const buried = peopleOf(state, person.children).filter(
-    ({ end: gone }) => gone?.kind === 'died' && during(absence, gone.day),
-  );
-  if (buried.length > 0) {
-    for (const child of buried) told.add(child.id);
-    return `${known} has lost ${her(person)} ${childWord(buried[0]!)} ${first(buried[0]!)}.`;
+  if (mate) {
+    told.add(mate.id);
+    return `${known} and ${mate.name} are a couple now.`;
   }
   if (
     state.log.some(
@@ -233,12 +222,52 @@ function changeFor(absence: Absence, person: Person): string | null {
   }
 
   const age = ageOn(person, to);
-  const trade = tradeOn(person, to);
-  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && trade)
-    return `${known} is grown up now, and works as ${trade === 'engineer' ? 'an' : 'a'} ${trade}.`;
+  if (age >= GROWN_UP && ageOn(person, from) < GROWN_UP && tradeOn(person, to))
+    return `${known} ${atWork(person, to)}.`;
   const latest = sharesOf(state, person.id, to).findLast(({ isLead }) => isLead);
   if (latest && latest.last > from) return `${known} ${proudOf(state, person.id, to)[0]}.`;
   return null;
+}
+
+/** The partner whom somebody has found in the absence, or null. */
+function coupleSince(absence: Absence, { partners }: Person): Person | null {
+  const bond = partners.at(-1);
+  if (!bond || bond.until !== null || !during(absence, bond.from)) return null;
+  return absence.state.people[bond.id]!;
+}
+
+/**
+ * Everybody of their own whom somebody has lost, as the end of "Ada Kim ...", or null. Whoever
+ * comes back hears of all of them at once: a second child must not stand among the strangers.
+ */
+function aboutTheirLoss(absence: Absence, person: Person): string | null {
+  const { state, told } = absence;
+  const bond = person.partners.findLast(
+    ({ until, end }) => until !== null && end !== null && during(absence, until),
+  );
+  const partner = bond ? state.people[bond.id]! : null;
+  const children = peopleOf(state, person.children).filter(
+    ({ end }) => end?.kind === 'died' && during(absence, end.day),
+  );
+  for (const one of [...(partner ? [partner] : []), ...children]) told.add(one.id);
+  const [child] = children;
+  const areTheirs = children.every(({ parents }) => parents?.includes(partner?.id ?? -1));
+  const names = (whose: string): string =>
+    children.length === 1
+      ? `${whose} ${childWord(child!)} ${first(child!)}`
+      : `${whose} ${inWords(children.length)} children ${listOf(children.map(first))}`;
+  if (partner && bond!.end === 'left') {
+    const stayed = `stayed when ${first(partner)} went home by ship`;
+    return child ? `${stayed}, and has lost ${names(her(person))}.` : `${stayed}.`;
+  }
+  if (partner) {
+    const died = `has lost ${first(partner)}, who died ${HOW_ONE_DIES[partner.end!.cause!]}`;
+    return child ? `${died}, and ${names(areTheirs ? 'their' : her(person))}.` : `${died}.`;
+  }
+  if (!child) return null;
+  return children.length === 1
+    ? `has lost ${names(her(person))}.`
+    : `has lost ${inWords(children.length)} children, ${listOf(children.map(first))}.`;
 }
 
 /** An illness that began or ended in somebody's absence, as the end of "Ada Kim ...", or null. */
@@ -323,10 +352,17 @@ function aboutTheirHouse(absence: Absence, person: Person): string | null {
 /** Age at which children begin to work, as in the rules. */
 const GROWN_UP = 16;
 
+/** What a child has become who works now. */
+function atWork(person: Person, day: number): string {
+  const trade = tradeOn(person, day);
+  return `is grown up now, and works as ${trade === 'engineer' ? 'an' : 'a'} ${trade}`;
+}
+
 /** Turns a sentence of the log, which stands in the present, into one about the past. */
 const PAST: readonly (readonly [RegExp, string])[] = [
   [/\bis born\b/, 'was born'],
   [/\bmoves? from the ship\b/, 'moved from the ship'],
+  [/\bmoves? in with them\b/g, 'moved in with them'],
   [/\bNobody can build now\. There are\b/, 'For a while, nobody could build. There were'],
   [/\bcome down the ramp\b/, 'came down the ramp'],
   [/\bleaves the ship\b.*/, 'left the ship.'],
@@ -343,6 +379,8 @@ const PAST: readonly (readonly [RegExp, string])[] = [
   [/\bis back in\b/, 'came back to'],
   [/\bcomes back with\b/, 'came back with'],
   [/\bPlants sicken\b/, 'Plants fell ill'],
+  [/\bbeds sicken\b/, 'beds sickened'],
+  [/\bbeds are sown, and it is\b/, 'beds were sown, and it was'],
   [/\bstay under cover\b/, 'stayed under cover'],
   [/\btakes\b/, 'took'],
   [/\bshakes\b/, 'shook'],
@@ -522,6 +560,25 @@ function settlingIn(absence: Absence): string | null {
   return words.length > 0 ? words.join(' ') : null;
 }
 
+/** What there is to say of a time in which nobody was born, died, or was in danger. */
+function smallNews({ state, from, to, told }: Absence): string {
+  const built = builtBetween(state, from, to);
+  if (built) return `They have finished ${built}.`;
+  const grown = state.people.filter(
+    (one) =>
+      !told.has(one.id) &&
+      isHere(one, to) &&
+      ageOn(one, from) < GROWN_UP &&
+      ageOn(one, to) >= GROWN_UP &&
+      tradeOn(one, to) !== null,
+  );
+  const [one] = grown;
+  if (!one) return 'It was a quiet time.';
+  if (grown.length === 1) return `${one.name} ${atWork(one, to)}.`;
+  const who = grown.length > FEW ? inWords(grown.length) : listOf(grown.map(first));
+  return `${capital(who)} are grown up now, and work.`;
+}
+
 /** What the page needs to know to greet somebody. */
 export interface Arrival extends Landing {
   state: ColonyState;
@@ -622,7 +679,7 @@ export function greet(arrival: Arrival): Greeting {
     (line) => line !== null,
   );
   // Whoever has just read of a death or a child would not call it quiet.
-  if (!change && town.every((line) => line === null)) lines.push('It was a quiet time.');
+  if (!change && town.every((line) => line === null)) lines.push(smallNews(absence));
   const passed = stretch(day - before.day);
   return {
     opening: `${when} ${capital(passed)} ${isOne(passed) ? 'has' : 'have'} passed there.`,
