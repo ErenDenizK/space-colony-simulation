@@ -382,9 +382,12 @@ Weather weatherAt(vec3 p, float sine) {
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
   if (uCloud.x <= 0.0) return weather;
   float thin = 0.0;
-  if (height < uCloud.z) {
+  // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
+  // bit by bit, or a line would run around every summit.
+  float below = clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0);
+  if (below > 0.0) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
-    float climb = (0.5 * (uCloud.z + uCloud.w) - height) / max(sine, 0.12);
+    float climb = max(0.5 * (uCloud.z + uCloud.w) - height, 0.0) / max(sine, 0.12);
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     float open = exp(-field.x * depth * 0.55 * uShadeKept);
@@ -414,8 +417,8 @@ Weather weatherAt(vec3 p, float sine) {
     // stains that their shade has left behind. This is its mean: the map is spread evenly, and a cloud
     // begins 0.17 inside of its share.
     field.y = mix(0.9 * max(uCloud.x - 0.17, 0.0), field.y, uShadeKept);
-    weather.direct *= open * veiled;
-    weather.overcast = uCloud.x * (1.0 - exp(-depth * 0.35));
+    weather.direct *= mix(1.0, open * veiled, below);
+    weather.overcast = below * uCloud.x * (1.0 - exp(-depth * 0.35));
     thin = 1.0 - field.y;
   }
   // Clouds trade direct light for a soft gray light from everywhere.
