@@ -2,40 +2,101 @@
  * Light of the night that comes from somewhere: a giant, another body, or the band of stars.
  *
  * `src/view/night.ts` finds it. While the star's light can still reach a place, that place knows
- * nothing of it. Deeper in the night it takes the star's place, with the same maps of shadows, the
- * same craters, and the same relief. So a night costs what a day costs, and no light is there twice.
+ * nothing of it. Behind the edge of the day it takes the star's place, with the same maps of shadows,
+ * the same craters, and the same relief. So a night costs what a day costs, and no light is there twice.
  */
 
-/** What a place needs to know about that lamp. Needs its uniforms, see `AIR`. */
+/** Sine of the height from which the band of stars lights a plain, at most. Chosen, see decision 0070. */
+export const BAND_HIGH = 0.22;
+/** Sine of the height of the middle of the brighter side of the night sky. */
+export const NIGHT_SIDE_HIGH = 0.12;
+/** How far below a horizon the bright part of the band may stand before nothing of its light is left there. */
+export const BAND_SINKS = 0.6;
+
+const number = (value: number): string => (Number.isInteger(value) ? `${value}.0` : `${value}`);
+const cosineOf = (sine: number): number => Number(Math.sqrt(1 - sine * sine).toFixed(6));
+
+/** What throws the shadows of a place. Needs its uniforms, see `AIR`. */
 export const NIGHT = /* glsl */ `
 /** Share of their color that things lose at night, when eyes see little of it. */
 const float NIGHT_PALE = 0.72;
 /** Sine of half the width from which on a lamp lights a side of things and throws no shadow of small ones. */
 const float WIDE_LAMP = 0.15;
-/** How far the night has its own lamp, where the star stands at a sine. */
-float nightLit(float sine) { return 1.0 - smoothstep(uNightFrom.x - 0.2, uNightFrom.x, sine); }
-/** Share of the night's light that comes from everywhere there. */
-float evenShare(float sine) { return mix(1.0, uNightFrom.y, nightLit(sine)); }
-/** Where the light comes from that throws the shadows of a place: the star, or the lamp of its night. */
-vec3 keyAt(float sine) { return sine > uNightFrom.x ? uStarDirection : uNightTo.xyz; }
-/** Sine of half the width of that lamp. That of a star is too small to count. */
-float keyWide(float sine) { return sine > uNightFrom.x ? 0.0 : uNightTo.w; }
+
+/** The star, or the lamp of the night. */
+struct Key {
+  vec3 to; // direction to it
+  float wide; // sine of half its width. That of a star is too small to count.
+  float night; // how far the night has its own lamp here, or 0 while the star counts
+  float most; // share of that lamp's light that comes down to this part of the planet
+};
+Key key = Key(vec3(0.0, 1.0, 0.0), 0.0, 0.0, 0.0);
+
+/**
+ * Finds out what lights a place. The star has gone where even its height does not help it to look past
+ * the edge of the planet, as \`starlightAt\` has it. From there on, its night has its own lamp.
+ *
+ * A giant is so far away that it stands in the same direction for the whole planet, higher or lower over
+ * each horizon. The band of stars goes around all of the sky, so no part of the planet lies on the dark
+ * side of it. Its light comes from the side of its brightest part, and as low as anywhere else.
+ */
+void findKey(vec3 p) {
+  vec3 from = p - uCenter;
+  float r = max(length(from), uRadius);
+  vec3 up = from / r;
+  float sine = dot(up, uStarDirection);
+  float gone = uNightFrom.x > 1.0 ? uNightFrom.x : -sqrt(r * r - uRadius * uRadius) / r - 0.012;
+  if (sine > gone) {
+    key = Key(uStarDirection, 0.0, 0.0, 0.0);
+    return;
+  }
+  key.wide = uNightTo.w;
+  key.night = 1.0 - smoothstep(gone - 0.1, gone, sine);
+  key.to = uNightTo.xyz;
+  float high = dot(up, key.to);
+  if (uNightFrom.z > 0.5) {
+    vec3 aside = key.to - up * high;
+    float side = max(length(aside), 1e-4);
+    float low = min(high, ${number(BAND_HIGH)});
+    // Straight above, the band has no side, and its light comes from everywhere.
+    key.most = min(side / ${number(cosineOf(BAND_HIGH))}, 1.0) * smoothstep(${number(-BAND_SINKS)}, 0.0, high);
+    low = max(low, 0.5 * ${number(BAND_HIGH)});
+    key.to = aside / side * sqrt(1.0 - low * low) + up * low;
+  } else key.most = smoothstep(-0.02, 0.1, high);
+}
+
+/** Share of the night's light that comes from everywhere at that place. */
+float evenShare() { return mix(1.0, uNightFrom.y, key.night); }
 /** 1 for a light that is small enough to be mirrored as a point, and 0 for a wide one. */
-float nightSharp(float sine) { return 1.0 - smoothstep(0.5 * WIDE_LAMP, WIDE_LAMP, keyWide(sine)); }
+float nightSharp() { return 1.0 - smoothstep(0.5 * WIDE_LAMP, WIDE_LAMP, key.wide); }
+
+/** Light of the night sky as an eye sees it on land. Too much blue would lie over all as a veil. */
+vec3 nightSky() {
+  return mix(uNight, dot(uNight, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.79, 1.02, 1.42), uNightFrom.w);
+}
+/**
+ * Light of the sky itself. One side of it is brighter, low above the horizon, so that shapes stay
+ * readable. That side is the same all around the planet, and level ground gets as much of it everywhere.
+ */
+vec3 nightOver(vec3 n, vec3 up, float dome) {
+  vec3 aside = uNightSide - up * dot(uNightSide, up);
+  float side = 0.5 + 0.5 * dot(n, aside * ${number(cosineOf(NIGHT_SIDE_HIGH))} + up * ${number(NIGHT_SIDE_HIGH)});
+  return nightSky() * PI * (0.3 + 0.7 * dome) * (0.55 + 2.25 * side * side * side);
+}
 `;
 
-/** Turns the rays of `nightShadow`, for the programs that draw pixels. */
-export const RAY_TURN =
-  'rayTurn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));';
+/** Begins a program that draws pixels: finds what lights the place, and turns the rays of its shadow. */
+export const FIND_KEY = `findKey(vPosition);
+  rayTurn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));`;
 
 /** Shadows of a lamp that is as wide as a giant in the sky, or as the band of stars. */
 export const NIGHT_SHADOW = /* glsl */ `
 /** Whether small relief throws a shadow at a place. */
-bool keyIsSharp(float sine) {
-  return sine > uNightFrom.x ? uShadowOn > 0.5 : uNightTo.w < WIDE_LAMP;
+bool keyIsSharp() {
+  return key.night > 0.0 ? key.wide < WIDE_LAMP : uShadowOn > 0.5;
 }
 
-/** Turns the pattern of rays from pixel to pixel, so that their edges blend. See \`RAY_TURN\`. */
+/** Turns the pattern of rays from pixel to pixel, so that their edges blend. See \`FIND_KEY\`. */
 float rayTurn = 0.0;
 const int NIGHT_RAYS = 8;
 /** Stretches of a ray, in units in which its cone grows by a texel: one for what is near, one for what is far. */
@@ -48,16 +109,18 @@ const vec2 STRETCH = vec2(2.0, 24.0);
  * Eight rays go to places all over the lamp. The maps do not say how far away something is that hides the
  * lamp, only whether it is farther than some way. So each ray asks at the start and at the end of a stretch,
  * and what lies between the two counts at the place where the ray is there.
+ *
+ * Where two maps overlap, chance decides for each pixel which one it asks, so none pays for both.
  */
 float nightShadow(vec3 p, vec3 n) {
-  if (uNightTo.w < 0.02) return mapShadow(p, n, uNightTo.xyz);
-  float lit = 0.0;
-  float open = 1.0;
-  float facing = clamp(dot(n, uNightTo.xyz), 0.0, 1.0);
+  if (key.wide < 0.02) return mapShadow(p, n, key.to);
+  float facing = clamp(dot(n, key.to), 0.0, 1.0);
   // The part of the lamp that a slope hides from itself is not a shadow. See \`byNight\`.
-  float wide = min(uNightTo.w, max(0.75 * facing, 0.04));
+  float wide = min(key.wide, max(0.75 * facing, 0.04));
   float slant = sqrt(1.0 - facing * facing);
-  for (int i = 0; i < 4; i++) {
+  // The widest map is for hills. They hide next to nothing of a light that comes from half of the sky.
+  int maps = uNightFrom.z > 0.5 ? 3 : 4;
+  for (int i = 0; i < maps; i++) {
     float size = uShadowTexel[i];
     vec3 q = p + n * size * (0.6 + 1.9 * slant);
     if (i == 3) q += filled;
@@ -65,7 +128,7 @@ float nightShadow(vec3 p, vec3 n) {
     vec3 at = (map * vec4(q, 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
-    if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
+    if (inside <= rayTurn || at.z <= 0.0 || at.z >= 1.0) continue;
     // Depth that one unit of a ray crosses.
     float rise = length(vec3(map[0].z, map[1].z, map[2].z)) * size / wide;
     float hidden = 0.0;
@@ -86,29 +149,28 @@ float nightShadow(vec3 p, vec3 n) {
         break;
       }
     }
-    lit += (1.0 - hidden / float(rays)) * inside * open;
-    open *= 1.0 - inside;
-    if (open < 0.01) break;
+    return 1.0 - hidden / float(rays);
   }
-  return lit + open;
+  return 1.0;
 }
 `;
 
 /** Puts the lamp in the place of the star. Needs `Light`. */
 export const BY_NIGHT = /* glsl */ `
-void byNight(inout Light light, vec3 p, vec3 n, vec3 up, float sine, float open) {
-  float wide = uNightTo.w;
-  float high = dot(up, uNightTo.xyz);
-  vec3 sent = uNightBeam.rgb * nightLit(sine) * smoothstep(-0.02, 0.1, high);
+void byNight(inout Light light, vec3 p, vec3 n, vec3 up, float open) {
+  float wide = key.wide;
+  vec3 sent = uNightBeam.rgb * key.night * key.most;
   light.pale = NIGHT_PALE;
-  light.level = sent * max(high, 0.0);
+  light.level = sent * max(dot(up, key.to), 0.0);
   light.beam = light.star = vec3(0.0);
   // A part of a wide lamp still looks over the edge of what turns away from its middle.
-  float facing = dot(n, uNightTo.xyz);
+  float facing = dot(n, key.to);
   float met = facing > wide ? facing : facing < -wide ? 0.0 : (facing + wide) * (facing + wide) / (4.0 * wide);
-  if (uNightBeam.g <= 0.0 || (starFrom >= 0.0 && met <= starFrom)) return;
-  // What hides a part of the sky hides as much of a lamp that fills a good part of it.
-  light.beam = sent * mix(1.0, open, min(2.0 * wide, 1.0));
+  if (max(sent.r, sent.g) <= 0.0 || (starFrom >= 0.0 && met <= starFrom)) return;
+  // A wide lamp stands low. So what hides little of the sky, as the rim of a flat hole does, hides much of it.
+  float rim = sqrt(clamp(1.0 - open, 0.0, 1.0));
+  float gone = 0.8 * min(rim / max(dot(up, key.to) + wide, 0.05), 1.0);
+  light.beam = sent * (1.0 - gone * smoothstep(0.04, 0.3, wide));
   if (uNightBeam.w > 0.0) light.beam *= mix(1.0, nightShadow(p, facing > 0.0 ? n : up), uNightBeam.w);
   light.star = light.beam * met;
 }

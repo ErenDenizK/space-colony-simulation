@@ -33,10 +33,10 @@ uniform vec3 uHazeForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
-uniform vec3 uNightSide; // the side of the night sky that is brighter than the rest
+uniform vec3 uNightSide; // toward the side of the night sky that is brighter than the rest, and shorter than 1 where no side is
 uniform vec4 uNightTo; // direction to what throws the shadows of the night, and the sine of half its width
 uniform vec4 uNightBeam; // its light on a surface that faces it, and share of its shadows that the maps know, or 0 while they are those of the star
-uniform vec2 uNightFrom; // height of the star, as a sine, below which that lamp counts, and share of the night's light that still comes from everywhere
+uniform vec4 uNightFrom; // 2 where it is always night, share of the night's light that still comes from everywhere, 1 where the lamp is the band of stars, and how silver the light of the sky is on land
 uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
@@ -339,11 +339,6 @@ float domeOver(vec3 n, vec3 up, float sine, float overcast) {
   return mix(0.5 + 0.5 * dot(n, up), 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
 }
 
-/** One side of the night sky is brighter, as with the Milky Way, so that shapes stay readable. */
-vec3 nightOver(vec3 n, float dome) {
-  float side = 0.5 + 0.5 * dot(n, uNightSide);
-  return uNight * PI * (0.3 + 0.7 * dome) * (0.55 + 2.25 * side * side * side);
-}
 ${NIGHT}
 `;
 
@@ -530,21 +525,23 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   Light light;
   light.level = vec3(0.0);
   light.pale = 0.0;
-  if (sine > uNightFrom.x) {
+  findKey(p);
+  if (key.night <= 0.0) {
     float facing = max(dot(n, uStarDirection), 0.0);
     float shade = facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
     light.beam = uStarLight * weather.direct * shade;
     light.star = light.beam * facing;
-  } else byNight(light, p, n, up, sine, open);
+  } else byNight(light, p, n, up, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
   vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection)) * last;
   float upward = dot(n, up);
   float dome = domeOver(n, up, sine, weather.overcast);
   vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
-  light.night = nightOver(n, dome) * evenShare(sine) * last * mix(open, 1.0, 0.1);
+  // The night sky is brightest low above the horizon, and a hole loses that part first.
+  light.night = nightOver(n, up, dome) * evenShare() * last * mix(open * sqrt(open), 1.0, 0.06);
   // Snow and pale dust send some of the night back up.
-  light.night += (light.level + uNight * PI * evenShare(sine) * nightLit(sine)) * ground * (0.4 - 0.4 * upward) * open;
+  light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
   light.colony = colonyAt(p, n, upward);
   return light;
