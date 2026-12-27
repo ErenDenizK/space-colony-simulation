@@ -265,8 +265,10 @@ export function familiesOf(
     first: () => partyOf({ ...visit.colony, party: first() }) === 'families',
     idle: () => FAMILIES_ROW.idle(visit.colony),
     source: (place) => {
-      // Whoever has moved the world to where ships can fly, or away from there, knows better.
-      if (usualOn(visit.planet) === first()) place.textContent = FAMILIES_ROW.why[first()];
+      // Not for a few people, who come without them, nor for a world that somebody has moved to
+      // where ships can fly, or away from there.
+      if (FAMILIES_ROW.idle(visit.colony) || usualOn(visit.planet) !== first()) return;
+      place.textContent = FAMILIES_ROW.why[first()];
     },
     change: (isWith) =>
       visit.changeColony({ ...visit.colony, party: isWith ? 'families' : 'crew' }, visit.seed),

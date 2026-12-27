@@ -70,13 +70,16 @@ describe('the line of the families', () => {
   });
 
   it('gives a reason that holds in the world as it is now', () => {
-    const { visit } = visitOf('maren');
+    const { visit, land } = visitOf('maren');
     const why = (): string => {
       const place = { textContent: '' };
       familiesOf(visit).source(place as HTMLElement);
       return place.textContent;
     };
     expect(why()).toMatch(/^No ship ever comes here/);
+    land(4);
+    expect(why()).toBe('');
+    land(80);
     visit.planet = findPreset('mars');
     expect(why()).toBe('');
   });
