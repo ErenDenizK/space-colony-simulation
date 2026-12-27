@@ -1,6 +1,0 @@
-{"name":"TRAPPIST-1e","worldMs":3996,"runMs":129,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
-02-t1e-shower {"ms":93,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":3371979,"calls":437,"textures":15}
-{"name":"Maren","worldMs":4424,"runMs":152,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
-04-maren-shower {"ms":113,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3760636,"calls":420,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":6016,"runMs":130,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-12-maren-bed-shower {"ms":141,"eye":[-84386,12220,1679],"star":0.35,"error":0,"triangles":4119791,"calls":383,"textures":15}
