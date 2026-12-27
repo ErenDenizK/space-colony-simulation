@@ -51,6 +51,7 @@ The Mac session has a graphics card, and the lead has none. It watches the branc
   - **b. Bodies on the ground of the town (the trial of step 3). For the Mac, after a.** Half a day, and no promise: the heights that the floor map already holds lift the mesh to about 60 m from the eye. Strangers say whether the slabs of 05a are stone or paper. The ground between the houses is what Eren looks at most, and nothing else in the design reaches it.
   - **c. Worn slopes (step 2).** The lead builds them. The sketch is `work/depth`.
   - Hills away from the town and a mesh that follows the eye (steps 4 and 7) come after strangers have judged these three.
+- **C25. Water that answers to whatever stands or moves in it. Do not begin yet.** Eren wants it at everything that water touches, not only at the coast. Today `shore-stones.ts` hands 12 boulders to the shader as circles, and `wash.ts` knows only rafts. A proposal, not tried: one small map around the town that holds what stands in the water, how far off it is, and how hard and how steep its side is. The sea reads foam, spray, the wave that comes back, and the calm behind from it, so a post, a boat, a cliff, and a plate of ice need no code of their own. What moves pushes a wave of its own. It waits for the trial of the sea that leaves, which changes the same files. The lead begins with a picture of one rock, one boat, and one steep coast, before and after.
 
 ## Measure on the Mac
 
