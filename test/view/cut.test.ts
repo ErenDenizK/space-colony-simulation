@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { CUT, cutAround, cutAt, cutThrough, lotsOf } from '../../src/view/shaders/cut.ts';
+import {
+  CUT,
+  cutAround,
+  cutAt,
+  cutGently,
+  cutThrough,
+  lotsOf,
+} from '../../src/view/shaders/cut.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 import { shaderFunctions } from './glsl.ts';
 
@@ -76,7 +83,7 @@ describe('a pattern cut out of the block of noise', () => {
   });
 
   it('is cut in the same way by the shader', () => {
-    const names = ['riseAt', 'cutAt', 'cutAround', 'cutThrough'];
+    const names = ['riseAt', 'cutAt', 'cutAround', 'cutThrough', 'cutGently'];
     const shader = shaderFunctions(CUT, names, { uLots: ['vec3', [0, 0, 0]] });
     for (let i = 0; i < 60; i += 1) {
       const [x, y, z] = [31.7 * Math.sin(i), 0.37 * i, 58.3 * Math.cos(2.1 * i)];
@@ -84,9 +91,28 @@ describe('a pattern cut out of the block of noise', () => {
         [shader.cutAt!([x, y]), cutAt(x, y)],
         [shader.cutAround!([x, y], 184), cutAround(x, y, 184)],
         [shader.cutThrough!([x, y, z]), cutThrough(x, y, z)],
+        [shader.cutGently!([x, y, z]), cutGently(x, y, z)],
       ] as [number[], Place][])
         here.forEach((value, axis) => expect(there[axis]).toBeCloseTo(value, 5));
     }
+  });
+
+  it('draws nothing out to more than about one and a half times its length for the relief', () => {
+    let least = Infinity;
+    for (let i = 0; i < 1500; i += 1) {
+      const place = [37 * Math.sin(1.1 * i), 29 * Math.cos(0.7 * i), 41 * Math.sin(0.37 * i + 1)];
+      const from = cutGently(place[0]!, place[1]!, place[2]!);
+      for (let k = 0; k < 60; k += 1) {
+        const z = 1 - (2 * (k + 0.5)) / 60;
+        const flat = Math.sqrt(1 - z * z);
+        const way = [flat * Math.cos(2.4 * k), flat * Math.sin(2.4 * k), z];
+        const to = place.map((value, axis) => value + 1e-4 * way[axis]!);
+        const there = cutGently(to[0]!, to[1]!, to[2]!);
+        const moved = Math.hypot(...there.map((value, axis) => value - from[axis]!)) / 1e-4;
+        least = Math.min(least, moved);
+      }
+    }
+    expect(1 / least).toBeLessThan(1.6);
   });
 
   it('begins somewhere else on every world', () => {
@@ -135,6 +161,10 @@ describe('a pattern cut out of the block of noise', () => {
         returns((x, y) => cutThrough(...at(x, y))),
         `${latitude}`,
       ).toBeLessThan(0.37);
+      expect(
+        returns((x, y) => cutGently(...at(x, y))),
+        `${latitude}, gently`,
+      ).toBeLessThan(0.75);
     }
   });
 });
