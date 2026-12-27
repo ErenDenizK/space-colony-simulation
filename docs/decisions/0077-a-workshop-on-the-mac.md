@@ -22,7 +22,7 @@ What spoke for the other way, a second session that only starts what it is sent,
 ## Consequences
 
 - Unfinished work of the lead lies open on `claude/workshop-jobs`, as everything in this repository does. Only changed files and new ones in the folders for code travel along. Folder names of the Mac are taken out of what it sends back.
-- The code of a job runs on the Mac. So whoever may push to this repository may run code there. Today that is Eren alone, and the sessions that work for him. Close the workshop before anybody else gets that right.
+- The code of a job runs on the Mac. So whoever may push to this repository may run code there. The lead cannot see that list, so Eren checks it before the start. Close the workshop before anybody else gets that right.
 - The two branches grow with each job. The cloud cannot delete branches. Delete both on GitHub now and then, while the workshop is closed. The next job makes them anew.
 - Pictures from the Mac and from the cloud differ a little. Both sides of a pair come from the same machine.
 - Times of frames are never measured while the workshop works.

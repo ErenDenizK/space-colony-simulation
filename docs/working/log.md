@@ -6,6 +6,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-27: Looking back at the way of working
 
+- **A picture that is black in one place of four is easy to miss.** The new light of the night asked for the root of a number a last digit below 0 when the eye stood in a hollow, below the middle height of the planet, and the whole picture turned black. None of the many views of the night was drawn from such a place. The check on GitHub that draws a few views found it, and so did the Mac, each without the other. The lead had pushed and not read the result of that check. Read it after every push.
 - **A lesson that was only written down changed nothing.** On 26 December the lead had found that long-lived helpers lose most while they wait, and had written it into the guide. The next day's records showed the same loss, to the percent. Tools that draw now join a queue by themselves, and the queue answers within four minutes.
 - **The lead's own cure would have cost more.** He wanted a fresh helper for every step, so that none grows old. A doubter counted: a helper's calls cost the same at every age, and a fresh one first has to read itself in. What costs is the wait of more than five minutes, whoever does it.
 - **Good doubters came too late.** They found a real fault every time, but after 6 to 12 hours of building. Within two hours, the same look would have saved the rebuild.
