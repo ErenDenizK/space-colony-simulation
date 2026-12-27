@@ -19,10 +19,12 @@ import type { Placement } from './settlement.ts';
 import { windowsOf } from './vents.ts';
 
 /** Each kind of trace, with the number by which the shader knows it. A drift is 0, and a stone 1. */
-export const TRACE_CODES = { crater: 2, soot: 3, crack: 4 } as const;
+export const TRACE_CODES = { crater: 2, soot: 3, crack: 4, blast: 5 } as const;
 export type TraceKind = keyof typeof TRACE_CODES;
 
-/** Something that a disaster has left on the ground. Lengths are in meters. */
+/**
+ * Something that a disaster has left on the ground, or the engine of a ship. Lengths are in meters.
+ */
 export interface Trace {
   kind: TraceKind;
   /** The building that was hit. */
@@ -31,11 +33,11 @@ export interface Trace {
   days: readonly number[];
   x: number;
   z: number;
-  /** Direction in which a crack runs, or in which soot flew, as an angle around y. */
+  /** Direction in which a crack runs, or in which soot or dust flew, as an angle around y. */
   heading: number;
   /** Radius of a crater, half the width of a crack, or that of the opening that soot came from. */
   halfWidth: number;
-  /** Half the length of a crack, or how far soot flew. */
+  /** Half the length of a crack, or how far soot or dust flew. */
   halfDepth: number;
   /** How deep it is, or 0 for a film of soot. */
   depth: number;
@@ -49,6 +51,8 @@ export interface Trace {
 export interface Lying extends Trace {
   /** What the world has left of it, from 0 to 1. */
   left: number;
+  /** The same for the soot in the bowl below an engine. */
+  soot?: number;
 }
 
 /** Days in which a trace appears in the picture. The disaster itself takes seconds. */

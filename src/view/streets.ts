@@ -7,6 +7,7 @@
  */
 
 import { lerp, smoothstep } from '../core/math.ts';
+import { shipWays } from './landing.ts';
 import type { WornPath } from './paths.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -82,6 +83,8 @@ export class Streets {
   private trodden: readonly number[] = [];
   private printed: readonly Printed[] = [];
   private paths: readonly WornPath[] = [];
+  /** Where the ways of the first ship begin. */
+  private beatenKey = '';
   private before: readonly Stretch[] = [];
   private after: readonly Stretch[] = [];
   private shown: readonly Stretch[] = [];
@@ -95,9 +98,13 @@ export class Streets {
     paths: readonly WornPath[],
     grown: (row: number) => number,
   ): void {
-    const isNew = paths !== this.paths;
-    if (isNew) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
+    // The people of the first ship tread their own ways, which no plan of a town knows.
+    const beaten = shipWays(placements);
+    const key = beaten.map(({ ends, points }) => [...ends, ...points[0]!].join()).join('/');
+    const isNew = paths !== this.paths || key !== this.beatenKey;
+    if (isNew) this.ways = [...(paths.length > 0 ? waysOf(placements, paths) : []), ...beaten];
     this.paths = paths;
+    this.beatenKey = key;
     const trodden = this.ways.map((way) => troddenBy(way, grown));
     if (!isNew && trodden.every((one, i) => one === this.trodden[i])) return;
     this.trodden = trodden;

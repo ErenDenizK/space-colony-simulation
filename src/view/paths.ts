@@ -24,8 +24,11 @@ const CELL = 5;
 const HALF = 78;
 const SIZE = HALF * 2 + 1;
 
-/** Nothing walks to these, or they are too far out. */
-const SKIPPED = new Set(['lifting-envelope', 'platform', 'mast', 'boulder', 'landing-ship']);
+/** Nobody walks to these, or they are too far out, or they are pieces of a ship with a door. */
+const SKIPPED = new Set([
+  ...['lifting-envelope', 'platform', 'mast', 'boulder', 'landing-ship'],
+  ...['home-ship-cabins', 'home-ship-load'],
+]);
 
 export function planPaths(placements: readonly Placement[], key: string): WornPath[] {
   const cost = new Float32Array(SIZE * SIZE);

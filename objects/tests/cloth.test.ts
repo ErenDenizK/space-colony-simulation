@@ -4,6 +4,7 @@ import type { ObjectDefinition } from '../src/contract';
 import { createRandom } from '../src/kit/random';
 import { SurfaceKit } from '../src/kit/surfaces';
 import { definition as batteryBank } from '../src/objects/battery-bank/index';
+import { definition as homeShip } from '../src/objects/home-ship/index';
 import { definition as waterPlant } from '../src/objects/water-plant/index';
 
 /** Every so many triangles of cloth one is asked. A prime number, so that all rows get a turn. */
@@ -42,8 +43,8 @@ async function trianglesOf(definition: ObjectDefinition, groups: string[]): Prom
  * The picture works out how much of the sky each corner sees, on the side its normal points to. A
  * sheet that is built inside out therefore turns black wherever the star does not reach it.
  */
-describe.each([batteryBank, waterPlant])('the cloth of $id', (definition) => {
-  it('turns its right side to the sky', { timeout: 60_000 }, async () => {
+describe.each([batteryBank, homeShip, waterPlant])('the cloth of $id', (definition) => {
+  it('turns its right side to the sky', { timeout: 240_000 }, async () => {
     const cloth = await trianglesOf(definition, ['canvas']);
     const all = [...cloth, ...(await trianglesOf(definition, ['hard']))];
     const [met, middle, normal, aside] = [
@@ -84,7 +85,7 @@ describe.each([batteryBank, waterPlant])('the cloth of $id', (definition) => {
       if (isRight) right += area;
       else wrong += area;
     }
-    // Hems that hide each other keep it from being nothing. Inside out, it was 0.30 and 0.14.
+    // Hems that hide each other keep it from being nothing. Inside out, it was 0.30, 0.25, and 0.14.
     expect(wrong / (right + wrong)).toBeLessThan(0.1);
   });
 });

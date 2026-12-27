@@ -11,7 +11,7 @@ As of 26 December 2026.
 - **What is still missing:** nobody can found a colony and come back to it yet. The new interface has a layout, the edges, and does not know the colony of one's own yet. None of the [five scenes](scenes.md) has passed its measure.
 - **How good the picture is:** strangers gave 7 of 10 or more to [10 of 48 views by lot](look/lots-1226.md). The goal is nine of ten. Most of the loss is night, and far views are weak.
 - **How fast it is:** the small window is light on the computer. While the eye moves in the full page, one picture takes four to six times too long.
-- **Now:** a founding that takes time, night, depth, and noon. Building sites, the quiet step of the calendar, and the rules of the founding are merged. Its ship and its picture, night, depth, and noon are not ([now](#now), [next](#next), [later](#later)).
+- **Now:** a founding that takes time, night, depth, and noon. Building sites, the quiet step of the calendar, and the rules and the ship of the founding are merged. Its picture, night, depth, and noon are not ([now](#now), [next](#next), [later](#later)).
 - **Only Eren can decide:** [this list](working/agreed.md#waits-for-eren).
 
 ## What stands
@@ -47,7 +47,7 @@ Begun, and not finished yet. Finish these before anything new begins.
 | **Building sites** with a scaffold in the shape of the building (merged) | A test over a century finds no site that blocks a way or a lived-in door, and Eren has seen the same moment before and after |
 | **A calendar that steps on without a jump,** and nobody who walks through anybody (merged) | In a film across a step, people walk on and lamps stay lit, and tests guard it |
 | **Night, ice, craters, and the cloud over the town** (`work/night`, `work/relief`) | Repairs 1 to 6 and 8 of the [48 views](look/lots-1226.md) are in or put off with a reason, every program compiles, and no loved frame has become worse |
-| **A founding that takes time** (its rules are merged, then `work/ship`, then the picture that joins them) | In the small window one can watch people live in their ship and move into one home after another, each built by people with names |
+| **A founding that takes time** (its rules and its ship are merged, then comes the picture that joins them) | In the small window one can watch people live in their ship and move into one home after another, each built by people with names |
 | **Depth of the ground, and far views** (`work/depth`) | The design names the causes and the share of the test settings, answers [Eren's two ideas](working/agreed.md#almost-lost), and shows before and after, or says that it failed |
 | **Light at noon** ([C9](working/board.md#work-for-the-mac)) | The version that Eren has chosen ([0072](decisions/0072-noon-from-three-causes.md)) is merged, and a stranger finds nothing lost against the pictures of the trial |
 
