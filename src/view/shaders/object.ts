@@ -802,7 +802,7 @@ vec3 shaded() {
         // Wipers and hands reach a part of it, and no two homes were cleaned on the same day.
         float clings = 0.5 + 0.5 * smoothstep(-0.1, 0.7, level) + 0.5 * nook + 0.3 * max(dot(n.xz, -uWind), 0.0)
           + 0.5 * (speckled.r - 0.5) + 0.3 * (speck - 0.5) + 0.7 * (vState.z - 0.5);
-        aged = max(aged, clamp(uSkyFaces.w * clings * (earthen ? 0.75 : 0.85), 0.0, 0.8) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x)));
+        aged = max(aged, clamp(uSkyFaces.w * clings * (earthen ? 0.55 : 0.85), 0.0, 0.8) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x)));
       }
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;

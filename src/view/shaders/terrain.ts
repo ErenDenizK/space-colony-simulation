@@ -926,6 +926,8 @@ void main() {
     windPasses = smoothstep(0.7, 1.0, craters.open) * smoothstep(0.16, 0.03, length(craters.slope));
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     if (!block) settle(settled, even, n, cover, land, color);
+    // What the wind drops behind a wall is the finest and palest of all dust.
+    color *= 1.0 + 0.5 * uSand.a * smoothstep(0.04, 0.3, settled.lift) * (1.0 - settled.packed) * (1.0 - snowAt(color));
 #ifdef SEA
     float rinsed = washed(coast) * (1.0 - ice);
     color = mix(color, uPlain * 0.92, rinsed * snowAt(color));

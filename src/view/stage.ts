@@ -773,6 +773,7 @@ export class Stage {
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
       uFogBanks: value(0),
+      uWellMixed: value(0),
       uSkySide: value(new Vector4(1, 1, 1, 0)),
       uSkyHalo: value(new Vector3()),
       uSkyFaces: value(new Vector4(0.5, 0.5, 0.5, 0)),
@@ -2385,6 +2386,7 @@ export class Stage {
       low.spray * (1 + 1.6 * wet),
     );
     this.shared.uFogBanks!.value = wet;
+    this.shared.uWellMixed!.value = smoothstep(0, 0.5, this.world!.look.ground.coat);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
     // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.

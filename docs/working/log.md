@@ -414,3 +414,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **One circle around each stretch of a way swept away the stones beside it.** Adding more stones changed nothing in the picture until a count of what `avoid` had removed showed why. Count what is left before adding more.
 - **A person appears outside at once in the told century of TRAPPIST-1e, depending on the ground.** With walls 0.42 of their height wide, `unbroken.test.ts` found somebody who comes at 27 pixels, and with 0.34 or 0.48 nobody. The width stayed at 0.34. The cause is not in the walls, and nobody has looked for it yet.
+
+## 2026-12-27: The view of Mars, third round
+
+- **A picture with one thing switched off found causes that ten pictures of tuning had not.** Without skylight, the missing shadows were there. With the ways painted red, they ran past every door in the frame, in the same color as the ground.
+- **A shader that does not compile still gives a picture.** All homes were gone from it, and the tool ended with 1. Read the end of the log before looking at the picture.

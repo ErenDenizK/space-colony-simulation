@@ -67,7 +67,7 @@ Two people studied the pictures without knowing of each other. This is what hold
 - **How low the star stands.** One wanted 4 to 5° and a glow in the dip. The wall forbids the first, and the star never comes near the dip.
 - **How far aside.** One said 35 to 45°, the other 60 to 110°. At 11° the sky burns out (C). At 80° hardly any glow is in the picture (D). At 45° there is a glow, a rim, and shade (E). So 45°.
 - **Turning the hill to bring the town closer.** It does not. On the whole front side of the town, a hill that leaves room for all 196 homes stands 250 to 290 m from the nearest home of year 25 (computed). So this frame has a place of its own, and the hill comes last.
-- **How dark the shade is.** On level ground at this hour, shade keeps about two thirds of the light, and that is honest. Do not deepen shadows. The dark has to come from dark sand. An eye that closes makes all of the ground darker, not the contrast in it.
+- **How dark the shade is.** On level ground at this hour, shade keeps about two thirds of the light, and that is honest. Yet a shade that honest hid every shadow in the frame, and dark sand reads as smudges, so film now sees less of the shade than an eye would (see the third try). An eye that closes makes all of the ground darker, not the contrast in it.
 - **More haze or less.** The depth study finds its amount right for the horizon of somebody who stands, 340 m away. This wall is 2.5 km away, and there the same dust hides 70 to 84% of it. So thin it along level lines, and add none.
 - **Color.** The loved `home-mars` is just as red. Do not drain the color. Dark and pale are what is missing.
 
@@ -111,6 +111,15 @@ Each step ends with one pair of pictures, before and after. After each step, dra
 - **Clean, pale homes hid the light as well.** Dust now lies on everything outside, more on some homes than on others, and most where walls are level, sheltered, or windward.
 - **A farther ridge in the dip is not possible:** it would have to be over 500 m high at 5 km. Buttes stand before the wall instead, so three distances overlap.
 - **Stones are missing in front because the town will grow there.** Lots of later years keep them away.
+
+**What the third try taught (27 December).**
+
+- **The shadows had been there all along.** With nearly all skylight taken away for a test, long, sharp shadows and bright rims stood in the frame at once. A low star behind dust now gives 3 to 4 times its glow to the beam (`GLOW_ON_FILM` in `stage.ts`), and the sum of both lights stays the same. Less haze did not help: the sky lost its warmth.
+- **Beads along the edges of rock** are steps narrower than a texel of the map of the ground. They need edges, slopes, and shade that are at least one and a half texels wide.
+- **Stones make rock.** Plates read as a relief until broken pieces with a body lay beside them. Pieces lie where later homes will stand, too, and go in the 60 days before somebody digs there.
+- **The ways were there as well, in the color of the ground.** Feet and wheels stir up the darker sand below the dust, so on a dusty world a way is dark. This also gives the hill at noon its rover track.
+- **Two shapes make a street of copies,** whatever their paint. One home in three now takes a near relative of the planned version, and height tells homes apart more than color does.
+- **Dust is mixed well.** Banks in the haze looked like a patch across a butte.
 
 **Cheap, at any time:** lamps without the X. Let `FINISH_FRAGMENT` leave a lone bright spot alone. These are a few lines, and they touch every picture with lamps, so look at the night frames as well.
 

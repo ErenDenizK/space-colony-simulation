@@ -209,7 +209,9 @@ export class NearStones {
     const z = Math.round(eyeZ / STEP) * STEP;
     const isLow = high < BELOW;
     const place = isLow ? `${x} ${z}` : 'high';
-    if (place === this.last && day >= this.holds[0] && day < this.holds[1]) return null;
+    const [from, to] = this.holds;
+    const isSame = day >= from && (day < to || to === Infinity);
+    if (place === this.last && isSame) return null;
     this.last = place;
     this.holds = [-Infinity, Infinity];
     if (!isLow) return { x, z, within: 0, stones: [] };

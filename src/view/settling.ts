@@ -488,7 +488,7 @@ export function bankOf(footing: Footing): Bank {
   // Where sand flies, the lowest edge of every wall lies under it after some years.
   const blown = driftAfter(Infinity, footing) * (1 - snow);
   return {
-    height: clamp(0.1 + 0.32 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
+    height: clamp(0.1 + 0.32 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.5),
     reach: 0.4 + 0.7 * blown + 0.9 * snow + 0.4 * crusted,
     snow,
   };
