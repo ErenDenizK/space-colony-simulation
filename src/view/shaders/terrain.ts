@@ -1141,7 +1141,7 @@ void main() {
     ruled = 1.0;
     closed = cloudCloses();
     if (uRain.x > 0.0) {
-      float reached = 1.0;
+      float reached = rainAt(vPosition + up * (settled.lift + 0.1));
       told = uRain.x * reached;
       falls = min(beatenShare() * 8.0, 1.0);
       stirred = reached * ringsAt(vPosition.xz, eye, pixel);
