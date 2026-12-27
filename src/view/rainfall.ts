@@ -261,7 +261,7 @@ export class Rainfall {
       drawn.way.distanceTo(way) < 1e-3 &&
       drawn.shape === town.shape &&
       Math.abs(seconds - drawn.seconds) < KEPT_SECONDS;
-    if (serves) return;
+    if (serves || ((globalThis as unknown as {rainOff?: string}).rainOff ?? '').includes('m') && drawn) return;
     one.images ??= imagesOf();
     one.drawn = { middle, way, shape: town.shape, seconds };
     one.way.copy(way);
@@ -316,6 +316,8 @@ export class Rainfall {
       time * haste,
       Math.round(100 * closes) + Math.min(0.99, rate / 20),
     );
+    if (((globalThis as unknown as {rainOff?: string}).rainOff ?? '').includes('r')) { rain.y = windy; rain.w = Math.round(100 * closes); }
+    if (((globalThis as unknown as {rainOff?: string}).rainOff ?? '').includes('c')) rain.w -= Math.round(100 * closes);
     toward.set(-way.x, -way.y, -way.z, Math.min(water, 999) + 1000 * Math.round(63 * closes));
     if (!images) return;
     shared.uShelter!.value = images.map.depthTexture;
@@ -394,6 +396,10 @@ export class Rainfall {
     );
     this.drips.geometry.instanceCount =
       shower.eaves > LEAST_EAVES ? EAVES.wide * EAVES.high * FALLING : 0;
+    const off = (globalThis as unknown as {rainOff?: string}).rainOff ?? '';
+    if (off.includes('d')) this.boxes.forEach((b) => (b.geometry.instanceCount = 0));
+    if (off.includes('s')) this.splashes.geometry.instanceCount = 0;
+    if (off.includes('e')) this.drips.geometry.instanceCount = 0;
     renderer.render(this.scene, camera);
   }
 }

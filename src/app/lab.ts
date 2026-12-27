@@ -398,6 +398,7 @@ export const lab = {
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    (globalThis as unknown as {rainOff?: string}).rainOff = (shot as {off?: string}).off ?? '';
     const { liquid } = wind.footing;
     view.stage.setRain(
       view.stage.town,
