@@ -8,6 +8,8 @@ import { curveAt, lengthOf, lineOver, pointAt, type Line } from './walk-line.ts'
 
 const MOST_ROVERS = 4;
 const PEOPLE_PER_ROVER = 35;
+/** Rovers take every so-manyth track. A prime number leads to another track each time. */
+const APART = 7;
 /** The turning loop of a rover begins this far before the end of its track, in meters. */
 const ROVER_BEND = 2;
 /** How far to the right of the middle of its track a rover drives, in meters. */
@@ -63,9 +65,11 @@ export class Rovers {
       if (i < wanted) rover.until = null;
       else rover.until ??= rover.began + Math.ceil((seconds - rover.began) / lap) * lap;
     });
+    // Neighbors in this list lead the same way out, so rovers do not take one after the other.
+    const step = this.tracks.length % APART === 0 ? 1 : APART;
     for (let i = this.rovers.length; i < wanted; i += 1) {
       const luck = new RandomStream('rover', i);
-      const track = this.tracks[(i * 7) % this.tracks.length]!;
+      const track = this.tracks[(i * step) % this.tracks.length]!;
       const rover: Rover = {
         line: lineOver(aroundTrack(withoutEnd(track, BEFORE_SQUARE), ROVER_ASIDE), this.height),
         speed: luck.between(2.6, 3.6),
