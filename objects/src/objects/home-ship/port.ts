@@ -128,13 +128,16 @@ export interface PortDress {
 }
 
 /**
- * The sleeve with its deep reveal, the pane, and the curtain that people sewed behind it. A ring
- * faces out of the window where its profile runs inward. The other way round it turns black.
+ * The hard sleeve in the cloth, with the plate behind it. A ring faces out of the window where its
+ * profile runs inward. The other way round it turns black.
  */
-export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
+function addSleeve(
+  parts: PartBin,
+  port: Port,
+  { paint = SLEEVE, detail = 1, isLined = false }: Pick<PortDress, 'paint' | 'detail' | 'isLined'>,
+) {
   const { width, height, space, behindCloth, deep } = port;
   const frame = frameOf(port);
-  const { room, veil, curtain, paint = SLEEVE, lid, detail = 1 } = dress;
   const shape = {
     width,
     height,
@@ -146,7 +149,7 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     profileRing(
       shape,
       [
-        [frame + PLATE[dress.isLined ? 'common' : 'cabin'], 0.1 - deep],
+        [frame + PLATE[isLined ? 'common' : 'cabin'], 0.1 - deep],
         [frame, 0.1 - deep],
         [frame, -0.045],
         [frame - 0.006, -0.012],
@@ -177,6 +180,14 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     ),
     paint === SLEEVE ? EDGE : blend(paint, EDGE, 0.5),
   );
+  return shape;
+}
+
+/** A window: its sleeve with a deep reveal, the pane, and the curtain that people sewed behind it. */
+export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
+  const { width, height, space, deep } = port;
+  const { room, veil, curtain, paint = SLEEVE, lid } = dress;
+  const shape = addSleeve(parts, port, dress);
   // The gasket keeps the pane in, and the lining behind it takes the light of the room.
   parts.add(
     'hard',
@@ -235,7 +246,9 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
 }
 
 /** A window that has lost its pane is closed with the lid of a tank, screwed to its sleeve. */
-export function addPlate(parts: PartBin, { width, height, space }: Port): void {
+export function addPlate(parts: PartBin, port: Port): void {
+  const { width, height, space } = port;
+  addSleeve(parts, port, {});
   const radius = cornerOf(width, height) + 0.12;
   const plate = { width: width + 0.24, height: height + 0.24, radius, cornerSteps: 4 };
   const steel = blend(PALETTE.steel, PALETTE.shellInside, 0.4);

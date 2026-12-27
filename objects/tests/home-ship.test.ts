@@ -30,7 +30,7 @@ import {
   windowsByCabin,
   windowUp,
 } from '../src/objects/home-ship/plan';
-import { addPort, portAt } from '../src/objects/home-ship/port';
+import { addPlate, addPort, portAt } from '../src/objects/home-ship/port';
 import { rod } from '../src/objects/home-ship/shapes';
 import { Veils } from '../src/objects/home-ship/veils';
 
@@ -156,6 +156,22 @@ describe('the frame of a window', () => {
     }).filter((value) => value !== null);
     expect(facing.length).toBeGreaterThan(100);
     expect(Math.max(...facing)).toBeLessThan(0.05);
+  });
+
+  it('closes its sleeve all around where a plate stands in for the pane', () => {
+    const { from, to, lobes } = CLOAKS.wide;
+    const port = portAt(new Shape(from, to, lobes), { lobe: 0, y: 1.4, width: 0.56, height: 0.88 });
+    const parts = new PartBin();
+    addPlate(parts, port);
+    const mesh = parts.mesh('hard', new MeshStandardMaterial({ side: DoubleSide }));
+    mesh.updateMatrixWorld(true);
+    // Whoever looks from the side sees below the plate, down to where the cloth has its hole.
+    for (const eye of [port.space(-3, 0, 1.5), port.space(3, 1, 1.5), port.space(0, -3, 1)])
+      for (const x of [-0.25, 0, 0.25])
+        for (const y of [-0.4, 0, 0.4]) {
+          const way = port.space(x, y, -0.25).sub(eye).normalize();
+          expect(new Raycaster(eye, way).intersectObject(mesh)).not.toEqual([]);
+        }
   });
 });
 
