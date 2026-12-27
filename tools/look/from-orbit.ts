@@ -14,7 +14,6 @@ import { settle } from '../../src/core/planet/neighbors.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
 import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { shareOut, type Sample } from '../../src/view/afar.ts';
 import { buildAirTables, lightAtSite, LOWEST_SINE, type AirTable } from '../../src/view/air.ts';
 import { BEAM, cloudDepthAt, cloudGrowth, litShare, TATTERED } from '../../src/view/clouds.ts';
 import { develop, fromOrbit } from '../../src/view/develop.ts';
@@ -78,18 +77,6 @@ const MIRRORED = 0.021;
 const DETAIL = 0.5;
 /** Share of the layer that clouds fill, for which `Stage.breathe` spreads their depth. */
 const LAYER_FILLED = 0.62;
-
-/**
- * Land for which no mesh is built: places from the crests to the hollows, and slopes as they are spread
- * on the usual world. The steepest are rock.
- */
-const PLACES: readonly Sample[] = Array.from({ length: 60 }, (_, i) => ({
-  low: ((i * 7) % 60) / 59,
-  level: Math.cos(Math.atan(-0.065 * Math.log(1 - (i + 0.5) / 60))),
-  wall: 0,
-  weight: 1,
-  thawed: 1,
-}));
 
 const each = (value: (channel: 0 | 1 | 2) => number): Rgb => [value(0), value(1), value(2)];
 const mix = (a: Rgb, b: Rgb, share: number): Rgb => each((c) => lerp(a[c], b[c], share));
@@ -185,12 +172,14 @@ class Column {
     );
   }
 
-  /** Open ground. See `landAfar`, `seenAfar`, and `answered`. */
+  /** Open ground. See `groundColor` and `answered`. */
   land(): Rgb {
-    const { color } = shareOut(this.look, PLACES);
+    const { plain, patch } = this.look.ground;
+    // From orbit, the sheets of dust are drawn as one even mix.
+    const color = each((c) => lerp(plain[c], patch[c], 0.16) * 0.98);
     const back = this.sine;
-    const dust = (0.86 + 0.5 * back ** 5 + 0.75 * back ** 60) / 1.026;
-    const grains = (1 + 0.3 * back + 0.12 * back ** 12) / 1.217;
+    const dust = 0.86 + 0.5 * back ** 5 + 0.75 * back ** 60;
+    const grains = 1 + 0.3 * back + 0.12 * back ** 12;
     return this.ground(color, lerp(dust, grains, this.wet));
   }
 
