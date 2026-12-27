@@ -358,8 +358,9 @@ Waves wavesAt(vec2 at, vec2 across, vec2 along, float away, float depth, float f
 }
 
 /**
- * The lines into which a strong wind draws old foam, for an eye above. Each begins where a crest broke,
- * thins out against the wind, and bends a little. They lie in loose groups, and between those is none.
+ * The lines into which a strong wind draws old foam, for an eye above. Each thins out against the wind
+ * and bends a little. They lie in loose groups, and between those is none. On a real sea, each begins
+ * where a crest broke. Here chance gives it a place, so it meets a whitecap only by luck.
  */
 float linesAt(vec2 lee, float middle) {
   vec4 loose = noiseAt(cutAt(lee / vec2(700.0, 260.0) + 3.0), middle / 260.0);
