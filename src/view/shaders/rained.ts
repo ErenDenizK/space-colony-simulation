@@ -51,9 +51,9 @@ vec2 ringsAt(vec2 at, float foot) {
       float behind = (far - 0.26 * age) / LONG;
       float rim = min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y)));
       float wave = sin(behind * 6.2832) * exp(-1.6 * behind * behind) * exp(-age / 0.22);
-      vec2 out_ = to / far * wave * smoothstep(0.0, 0.06, rim) * (0.6 + 0.8 * lot.z / uRain.y);
+      vec2 out_ = to / far * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.6 * pow(lot.z / uRain.y, 5.0));
       sum += transpose(mat2(cos(turn), -sin(turn), sin(turn), cos(turn))) * out_;
     }
-  return sum * 0.4 * clear_;
+  return sum * 0.5 * clear_;
 }
 `;

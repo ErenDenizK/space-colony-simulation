@@ -832,6 +832,9 @@ vec3 shaded() {
     float height = length(vPosition - uCenter) - uRadius;
     float sine = dot(up, uStarDirection);
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
+    // What a shower has wetted mirrors the clouds and not a clear sky.
+    // Clouds are darkest along the horizon. See \`AIR_FRAGMENT\`.
+    if (uRainUp.w > 0.0) sky = light.sky / (PI * max(open, 0.2)) * 3.0 / 7.0 * (1.0 + 2.0 * max(dot(mirrored, up), 0.0));
     sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
     float shine = pow(max(dot(normalize(eye + uStarDirection), n), 0.0), power) * (power + 8.0) / 25.0;

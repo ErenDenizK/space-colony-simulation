@@ -684,6 +684,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
   vec3 above = skyAt(0.0, sine);
   // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
   vec3 around = uStarLight * skySide(cosine) * (above * (uLow.w > 0.0 ? 0.95 : 0.6) + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
+  if (uRainVeil.w > 0.0) around = uRainVeil.rgb * 3.0 / 7.0;
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -969,8 +970,11 @@ void main() {
       // Air below a deep cloud is as dark as the ground there. Rain in it is gray and nearly white.
       float falls = uRainVeil.w * curtainAt(site, t);
       // Below thinner cloud it is lighter. Shafts of rain lean, and each shades what is behind it.
-      float thin = smoothstep(0.25, 0.75, textureLod(uNoise, (site + uDrift + lean * site.y) / vec3(3100.0, 12000.0, 3100.0), 0.0).r);
-      source = source * uUnderRain + uRainVeil.rgb * dome * falls * mix(1.0, 0.45 + 1.1 * thin, smoothstep(60.0, 700.0, t));
+      vec3 shaft = site + uDrift + lean * site.y;
+      float thin = 0.65 * textureLod(uNoise, shaft / vec3(3100.0, 12000.0, 3100.0), 0.0).r
+        + 0.35 * textureLod(uNoise, shaft / vec3(1100.0, 3600.0, 1100.0), 0.0).g;
+      thin = smoothstep(0.3, 0.7, thin);
+      source = source * uUnderRain + uRainVeil.rgb * dome * falls * mix(1.0, 0.35 + 1.3 * thin, smoothstep(60.0, 700.0, t));
       lost += falls;
     }
     vec3 stay = exp(-lost * dt);
@@ -1180,15 +1184,20 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away, vec2 tilt) {
 vec3 mirroredInRain(vec3 light, float share, vec3 ray, float away) {
   vec3 p = uEye + ray * away;
   float reached = uRain.y > 0.0 ? rainAt(p + vec3(0.0, 0.1, 0.0)) : 0.0;
-  if (reached <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
+  float grainy = uRain.x > 0.0 ? 1.0 - smoothstep(0.25, 0.6, share) : 0.0;
+  if (reached + grainy <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
   float foot = away / uPixelsPerRadian;
-  float level = log2(max(foot * 3.0 / 0.013, 1.0));
+  // A pixel is long where one looks along the ground, and what is finer than it only softens the image.
+  float level = log2(max(2.0 * foot / sqrt(max(-ray.y, 0.02)) / 0.013, 1.0));
   vec2 rough = textureLod(uNoise, vec3(p.xz * 1.2, uRain.z * 1.7), level).ba - 0.5;
-  vec2 tilt = reached * (ringsAt(p.xz, 1.6 * foot) + 0.16 * uRain.w * rough);
-  vec2 along = normalize(ray.xz) * 0.05 * uRain.w * reached;
+  vec2 tilt = reached * (ringsAt(p.xz, 1.6 * foot) + 0.1 * uRain.w * rough);
+  // The film on wet sand follows its grains, and draws a light out in the same way.
+  vec2 along = normalize(ray.xz) * (0.035 * uRain.w * reached + 0.03 * grainy);
   vec3 sum = vec3(0.0);
-  for (int i = -1; i <= 1; i++) sum += mirrored(light, share, ray, away, tilt + along * float(i));
-  return sum / 3.0;
+  // Neighbors look between each other's looks, so that a lamp is drawn out and does not turn to dots.
+  float between = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) - 0.375;
+  for (int i = -3; i <= 3; i++) sum += (4.0 - abs(float(i))) * mirrored(light, share, ray, away, tilt + along * (float(i) + between) * 0.8);
+  return sum / 16.0;
 }
 
 void main() {

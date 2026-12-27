@@ -393,6 +393,7 @@ float grainsAt(vec2 at, float foot, float snow) {
  */
 float told = 0.0; // water of a shower at this place, in mm. Only the ground itself knows it.
 vec2 stirred = vec2(0.0); // slopes that drops leave on standing water
+float hollow = 0.0; // meters by which the ground a few steps around is higher than here
 float sheet = 0.0; // thin water that a shower has left between the grains
 Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, float heaped, inout vec3 color, inout vec3 n, inout float open) {
   Skin skin;
@@ -482,18 +483,21 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   color *= 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
   float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
   // Rain fills hollows further than the usual damp of this place does, and they empty again.
-  float filled_ = 0.5 * (1.0 - exp(-told / 2.0));
+  // It runs off a mound, and comes together in what lies lower than the ground around it.
+  float filled_ = (1.0 - exp(-told / 2.0)) * (0.42 + 0.2 * smoothstep(0.0, 0.05, hollow)) * smoothstep(-0.05, -0.008, hollow);
   skin.film = smoothstep(0.6 - filled_ - mixed, 0.76 - 0.8 * filled_ + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
   if (told > 0.0) {
     // The first tenths of a millimeter fill the gaps between grains: light goes in and stays.
-    color *= mix(1.0, 0.6, (1.0 - exp(-told / 0.3)) * (1.0 - cover));
+    color *= mix(1.0, 0.45, (1.0 - exp(-told / 0.3)) * (1.0 - cover));
     // Water gathers in every print and dent, from the deepest on. What stands out is wet as well, but
     // sheds it. Where a pixel holds many dents, only their share is known.
     float over = here.x - around;
     float full = 1.0 - exp(-told / 3.0);
     float brims = smoothstep(0.004, -0.003, over - mix(-0.03, -0.001, full));
-    brims = mix(brims, 0.3 * full, smoothstep(0.03, 0.12, wide));
-    skin.film = max(skin.film, 0.9 * brims * covered * stands * (1.0 - cover) * (1.0 - stone));
+    brims = mix(brims, 0.3 * full, smoothstep(0.02, 0.09, wide));
+    brims *= 0.9 * covered * stands * (1.0 - cover) * (1.0 - stone);
+    color *= 1.0 - 0.3 * brims;
+    skin.film = max(skin.film, brims);
     sheet = (1.0 - exp(-told / (0.7 + 1.5 * smoothstep(-0.01, 0.02, over)))) * (1.0 - cover) * flat_;
   }
   // Below water, little light and shadow is left of the relief.
@@ -588,10 +592,10 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
   float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
-  float film = max(skin.film, max(damp, 0.75 * sheet));
+  float film = max(skin.film, max(damp, 0.35 * sheet));
   if (film > 0.01) {
     // The share of a pixel that is water is already flat.
-    vec3 calm = normalize(mix(n, up, max(0.95 * smoothstep(0.0, 0.3, skin.film), 0.75 * sheet)));
+    vec3 calm = normalize(mix(n, up, max(0.95 * smoothstep(0.0, 0.3, skin.film), 0.6 * sheet)));
     calm = normalize(calm + vec3(stirred.x, 0.0, stirred.y) * smoothstep(0.1, 0.5, skin.film));
     float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(calm, eye), 0.0, 1.0), 5.0);
     vec3 way = reflect(-eye, calm);
@@ -607,7 +611,8 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     }
     vec3 sent = film * fresnel * mirrored;
     result = mix(result, result * 0.92, film) + sent;
-    imaged = smoothstep(0.08, 0.3, skin.film) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
+    // A thin film mirrors as well, but follows the grains. See \`mirroredInRain\`.
+    imaged = max(smoothstep(0.08, 0.3, skin.film), 0.45 * sheet) * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0);
   }
   return result;
 }
@@ -822,8 +827,12 @@ void main() {
   if (near > 0.0) {
     const vec2 E = vec2(4.0, 0.0);
     vec2 at = vPosition.xz;
-    vec2 fall = vec2(layAt(at + E.xy, vPosition.y) - layAt(at - E.xy, vPosition.y),
-      layAt(at + E.yx, vPosition.y) - layAt(at - E.yx, vPosition.y)) / (2.0 * E.x);
+    vec4 round_ = vec4(layAt(at + E.xy, vPosition.y), layAt(at - E.xy, vPosition.y),
+      layAt(at + E.yx, vPosition.y), layAt(at - E.yx, vPosition.y));
+    vec2 fall = (round_.xz - round_.yw) / (2.0 * E.x);
+#ifndef PAGE
+    if (uRain.x > 0.0) hollow = near * (dot(round_, vec4(0.25)) - layAt(at, vPosition.y));
+#endif
     // What lies against a wall has a slope of its own on top of that.
     vec3 lies = vSea > 500.0 ? vNormal - vec3(0.0, 1.0, 0.0) : vec3(0.0);
     n = normalize(mix(n, normalize(vec3(-fall.x, 1.0, -fall.y) + lies * 1.4), near));

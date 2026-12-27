@@ -42,6 +42,7 @@ out vec2 vAt; // pixels from the middle of the streak, across and along
 flat out vec4 vSize; // half its width and half its length in pixels, how soft its rim is, and how much of the light behind it hides
 flat out vec3 vLight;
 flat out float vAway;
+flat out vec2 vBeads; // how many drops the streak stands for, and a number by lot
 /** Spreads balls that move from one place to another during the exposure over the pixels that they cross. */
 vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 light) {
   vec4 a = projectionMatrix * viewMatrix * vec4(from, 1.0);
@@ -62,12 +63,19 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
   float soft = max(0.6, 0.35 * blur);
   vSize = vec4(0.5 * wide, 0.5 * tall, soft, min(hides, 0.95));
   vLight = light;
+  vBeads = vec2(many, fract(from.x * 7.3 + from.z * 3.1 + to.y));
   vAway = far;
   vAt = corner * (vec2(wide, tall) + 2.0 * soft);
   vec2 at = 0.5 * (start + end) + along * vAt.y + vec2(along.y, -along.x) * vAt.x;
   return vec4((at / uPicture * 2.0 - 1.0) * 1.0, 0.0, 1.0);
 }
 `;
+
+/**
+ * How much more of its light a falling drop shows than a clear ball would. A large one wobbles, and
+ * gathers the sky in bright spots. Invented, so that a still picture shows what a film shows by motion.
+ */
+const GLINT = 1.8;
 
 /** Drops in a box before the eye. Each keeps its place in the air, and comes back above when it leaves. */
 export const DROP_VERTEX = /* glsl */ `
@@ -96,7 +104,7 @@ void main() {
   vec3 q = p + speed * uFall.z;
   gl_Position = GONE;
   if (rainAt(p) < 0.5 || rainAt(q) < 0.5) return;
-  gl_Position = streak(position.xy, p, q, meters, 1.0, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
+  gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)}, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
 }
 `;
 
@@ -139,7 +147,7 @@ void main() {
   // The crown of a drop is about four times as wide and high as the drop, and its droplets fly higher.
   float high = meters * 14.0;
   float pixel = clip.w / uPixelsPerRadian;
-  float size = max(high, 2.6 * pixel);
+  float size = max(high, 1.6 * pixel);
   vec2 corner = position.xy + vec2(0.0, 0.5);
   p.y += size * corner.y;
   p += vec3(-uForward.z, 0.0, uForward.x) * size * corner.x * 1.2;
@@ -169,7 +177,7 @@ void main() {
   float up = 4.0 * vBeat * (1.0 - vBeat);
   // Seen from afar, a splash is a soft spot that stands on the ground.
   vec2 to = vec2(vAt.x * 2.4, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
-  float spot = 0.5 * exp(-dot(to, to));
+  float spot = 0.17 * exp(-dot(to, to));
   // Close by, the crown opens and sinks, and droplets fly on from its rim.
   float close = smoothstep(7.0, 16.0, vSize.y);
   if (close > 0.0) {
@@ -181,7 +189,7 @@ void main() {
       vec2 off = vAt - vec2((lot.x - 0.5) * (0.3 + 0.9 * vBeat), up * (0.45 + 0.5 * lot.y));
       sum += 0.6 * smoothstep(round_ * 1.8, round_ * 0.4, length(off));
     }
-    spot = mix(spot, min(sum, 1.0) * 0.7, close);
+    spot = mix(spot, min(sum, 1.0) * 0.4, close);
   }
   float hides = spot * vSize.x * smoothstep(0.0, 0.12, vBeat) * smoothstep(1.0, 0.75, vBeat);
   outColor = vec4(vLight * hides, hides);
@@ -275,11 +283,18 @@ in vec2 vAt;
 flat in vec4 vSize;
 flat in vec3 vLight;
 flat in float vAway;
+flat in vec2 vBeads;
 layout(location = 0) out vec4 outColor;
 void main() {
   if (vAway > axisDistance(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r)) discard;
   vec2 rim = smoothstep(vSize.xy + vSize.z, vSize.xy - vSize.z, abs(vAt));
   float hides = vSize.w * rim.x * rim.y;
+  if (vBeads.x > 2.0) {
+    // No two drops of a string are alike, and gaps open between them.
+    float at = (vAt.y / vSize.y * 0.5 + 0.5) * vBeads.x + vBeads.y * 64.0;
+    float lot = fract(sin(floor(at) * 12.9898 + vBeads.y * 78.233) * 43758.5453);
+    hides *= 2.2 * lot * lot * smoothstep(0.0, 0.25, fract(at)) * smoothstep(1.0, 0.6, fract(at)) + 0.12;
+  }
   outColor = vec4(vLight * hides, hides);
 }
 `;
