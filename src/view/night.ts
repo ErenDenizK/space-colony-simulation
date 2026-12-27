@@ -260,7 +260,11 @@ export function nightLamp(
   const height = Math.max(sine, LOW);
   // Before a low lamp, much of the land lies in the shadow of the rest.
   const level = (height * height) / (height + ROUGH);
-  const through = air.straight(Math.max(first!.from, 0));
+  // Haze turns half of what it scatters aside by so little that it still comes from a wide lamp.
+  const through = Math.pow(
+    air.straight(Math.max(first!.from, 0)),
+    1 - 0.5 * Math.min(wide / BAND_WIDE, 1),
+  );
   const more = first!.light - (second?.light ?? 0);
   const apart = smoothstep(1, ALONE, first!.light / Math.max(second?.light ?? 0, 1e-20));
   const lead = ONE_SIDE * apart * more;
