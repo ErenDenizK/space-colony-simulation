@@ -1,0 +1,2 @@
+{"name":"Maren","worldMs":4612,"runMs":173,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+05-maren-after {"ms":138,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3351580,"calls":417,"textures":15}
