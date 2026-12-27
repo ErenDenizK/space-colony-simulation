@@ -117,7 +117,7 @@ vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
 vec3 wetSheen(float moist, float gloss, vec3 n, vec3 up, vec3 eye, vec3 sky, vec3 beam) {
   float rough = mix(0.62, 0.26, gloss);
   float ahead = clamp(dot(n, eye), 0.03, 1.0);
-  float grazes = WATER_LEAST + max(0.98 - rough, 0.0) * pow(1.0 - ahead, 5.0);
+  float grazes = WATER_LEAST + max(0.98 - rough, 0.0) * pow(max(1.0 - ahead, 0.0), 5.0);
   float half_ = 0.125 * (1.0 + rough) * (1.0 + rough);
   grazes *= ahead / (ahead * (1.0 - half_) + half_);
   vec3 way = reflect(-eye, n);

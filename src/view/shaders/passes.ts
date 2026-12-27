@@ -1334,7 +1334,7 @@ vec3 pictured(vec2 spot) {
 }
 /** Sky that nobody has drawn, on the way up from the horizon. See \`skyOnWet\` of the ground. */
 vec3 skyUnseen(float climb) {
-  return uRainVeil.rgb * (uRain.w > 0.0 ? 3.0 / 7.0 * (1.0 + 2.0 * climb) : 0.8 + 0.9 * pow(1.0 - climb, 3.0));
+  return uRainVeil.rgb * (uRain.w > 0.0 ? 3.0 / 7.0 * (1.0 + 2.0 * climb) : 0.8 + 0.9 * pow(max(1.0 - climb, 0.0), 3.0));
 }
 /**
  * The picture at a place, or past its edge. Nobody knows what stands there, but it is much like what

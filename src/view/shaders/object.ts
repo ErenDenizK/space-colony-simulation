@@ -361,6 +361,8 @@ void main() {
 `;
 
 export const OBJECT_FRAGMENT = /* glsl */ `
+// Heaped soil is wet as the ground is.
+#define WETTED
 precision highp float;
 precision highp sampler2DShadow;
 ${AIR}

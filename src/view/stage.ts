@@ -1604,7 +1604,8 @@ export class Stage {
    * Builds into the programs of the ground only what this planet has. What is never used costs time
    * as well: the graphics card keeps room for it at every pixel.
    */
-  private fitGround({ look, vents }: WorldData): void {
+  private fitGround({ look, vents, bed }: WorldData): void {
+    const wetted = Boolean(bed || this.rainfall.shower);
     const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
     const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
     for (const [own, twins] of this.afar)
@@ -1619,8 +1620,11 @@ export class Stage {
       const defines = { ...(material.defines as Record<string, number>) };
       delete defines.CRATERS;
       delete defines.VENTS;
+      delete defines.WETTED;
       if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
       if (vents.length > 0) defines.VENTS = 1;
+      // Only water that somebody has brought needs this. No page of the land keeps it.
+      if (wetted && material.vertexShader === TERRAIN_VERTEX) defines.WETTED = 1;
       if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
       material.defines = defines;
       // three.js keeps the program of every planet that has been here.
@@ -2044,6 +2048,7 @@ export class Stage {
     const { liquid } = surface.footing;
     const hadCloud = (this.rainfall.shower?.rate ?? 0) > 0;
     this.rainfall.shower = moment && liquid ? showerOf(moment, liquid, facts) : null;
+    this.fitGround(this.world!);
     const { shower } = this.rainfall;
     const shown = this.airOver(this.town);
     // The weather of the day stays, and only its clouds give way.
