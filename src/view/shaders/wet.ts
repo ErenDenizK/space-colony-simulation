@@ -195,7 +195,10 @@ vec3 wetLight(vec3 ground, vec3 body, vec3 swallow, float windy, float seconds, 
     float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / WATER_BENDS);
     vec3 clear = exp(-swallow * wetness.depth * (1.0 + 1.0 / cosine));
     vec3 pool = mix(reflected(body, level), ground, clear) * (1.0 - mirrorOf(WATER_LEAST, ahead, spread));
-    pool += keyOnWater(calm, up, eye, spread * spread, ahead, level);
+    // Waves that a pixel cannot show still tilt the water in it, so the image of a far lamp is wide and
+    // pale. Each doubling of their length adds as much as \`trembleAt\` gives it on average.
+    float hidden = 3.5e-5 * windy * windy * max(log2(24.0 * foot / max(dot(eye, up), 0.02)), 0.0);
+    pool += keyOnWater(calm, up, eye, spread * spread + hidden, ahead, level);
     result = mix(result, pool, wetness.under);
   }
   return result;

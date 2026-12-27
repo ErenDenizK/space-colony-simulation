@@ -27,9 +27,12 @@ import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
+import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
+  /** Opens the page itself instead of one world, for a film of what a visitor sees. */
+  page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
   planet: string;
   /**
@@ -68,6 +71,8 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  /** One picture of a film of the page. Everything else here then counts for nothing. */
+  page?: PageShot;
   /** 0 in orbit, 1 at the window. */
   s?: number;
   /** Stands where the eye rests on its way. */
@@ -167,6 +172,8 @@ export interface LabShot {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 let view: ColonyView | null = null;
+/** The page itself, if that is what the pictures show. */
+let filmed: FilmedPage | null = null;
 let planet: Planet | null = null;
 /** The day on which the founding trial is shown, or null for any other colony. */
 let founded: number | null = null;
@@ -227,7 +234,12 @@ function eyeAbove(eye: EyePose | null): number {
 }
 
 export const lab = {
-  load(request: LabRequest): Record<string, unknown> {
+  load(request: LabRequest): Record<string, unknown> | Promise<Record<string, unknown>> {
+    if (request.page)
+      return FilmedPage.open(request.page, canvas, request).then((opened) => {
+        filmed = opened;
+        return { page: request.page!.address };
+      });
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -311,6 +323,7 @@ export const lab = {
   },
   /** Draws a picture as soon as all of its meshes are there, and gives null while some are not. */
   async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
+    if (shot.page && filmed) return filmed.shoot(shot.page);
     await allArrived();
     const info = this.shoot(shot);
     return meshesOnTheWay() > 0 ? null : info;

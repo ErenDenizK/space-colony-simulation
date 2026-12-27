@@ -228,11 +228,11 @@ export class Showers {
   }
 
   /**
-   * The shower of one span of time, or null where none falls. Each span has at most one. `now` is the
-   * hour from which somebody asks. How strong the storm will be later is not known then, so a cloud
-   * that comes up never tells when the storm ends.
+   * The shower of one span of time, or null where none falls. Each span has at most one. Its cloud
+   * takes the strength that the storm has when it begins to gather, and nobody sees anything of it
+   * before. So no cloud tells how the storm goes on, or when it ends.
    */
-  fallIn(span: number, now = Infinity): Fall | null {
+  fallIn(span: number): Fall | null {
     const { millimeters, hours, apart } = this.climate;
     const lot = new RandomStream(this.seed, 'shower', span);
     const comes = lot.uniform();
@@ -242,7 +242,7 @@ export class Showers {
     const begins = (span + lot.uniform() * (1 - lasts / apart)) * apart;
     const phase = lot.uniform();
     // Weak storms have fewer showers, and lighter ones.
-    const strength = this.strengthAt(Math.min(begins, now) / 24);
+    const strength = this.strengthAt((begins - CLOSES_BEFORE * lasts) / 24);
     if (comes >= strength) return null;
     const falls = amount * strength;
     return {
@@ -254,27 +254,33 @@ export class Showers {
     };
   }
 
+  /** Forgets what it has worked out, because the record of the storms has grown. */
+  forget(): void {
+    this.known.clear();
+  }
+
   /** Weather at a moment, in days since the colony was founded. */
   at(day: number): Wetness {
     const { apart } = this.climate;
     const now = day * 24;
     const span = Math.floor(now / apart);
     const [before, on] = this.stateAt(span);
-    const fall = this.fallIn(span, now);
+    const fall = this.fallIn(span);
     const [water, eaves] = this.passed(before, on, span * apart, now, fall);
-    const near = [this.fallIn(span - 1, now), fall, this.fallIn(span + 1, now)];
+    const near = [this.fallIn(span - 1), fall, this.fallIn(span + 1)];
     let closes = 0;
     let last: Fall | null = null;
     for (const one of near) {
       if (!one) continue;
       const { begins, hours } = one;
+      if (now < begins - CLOSES_BEFORE * hours) continue;
       const ends = begins + hours;
       closes = Math.max(
         closes,
         smoothstep(begins - CLOSES_BEFORE * hours, begins + 0.08 * hours, now) *
           (1 - smoothstep(ends - 0.25 * hours, ends + OPENS_AFTER * hours, now)),
       );
-      if (begins <= now || !last) last = one;
+      last = one;
     }
     return {
       rate: fall ? rateOf(fall, now) : 0,

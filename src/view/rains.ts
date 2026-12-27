@@ -34,6 +34,8 @@ export interface RainyMoment {
 
 interface Followed {
   seed: number;
+  /** The record from which its storms are known. */
+  state: ShownColony['state'];
   showers: Showers;
   facts: RainFacts;
   shown: Wetness;
@@ -65,7 +67,10 @@ export class Rains {
     const known = this.followed.get(colony);
     const one = known?.seed === moment.seed ? known : this.follow(colony, place, moment);
     const { day, seconds, skims, storm } = moment;
-    if (skims !== one.skims || (!skims && Math.abs(day - one.day) > JUMP_DAYS)) {
+    const hasNews = colony.state !== one.state;
+    if (hasNews) one.showers.forget();
+    one.state = colony.state;
+    if (hasNews || skims !== one.skims || (!skims && Math.abs(day - one.day) > JUMP_DAYS)) {
       one.before = one.shown;
       one.turned = 0;
     }
@@ -97,6 +102,7 @@ export class Rains {
     const strengthAt = (on: number): number => wetStorm(world.look, stormDepthOn(colony.state, on));
     const one: Followed = {
       seed,
+      state: colony.state,
       showers: new Showers(showerClimate(facts, liquid), seed, strengthAt),
       facts: rainFactsOf(place),
       shown: DRY,

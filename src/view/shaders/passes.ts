@@ -1413,15 +1413,16 @@ vec3 skyUnseen(float climb) {
  * The picture at a place, or past its edge. Nobody knows what stands there, but it is much like what
  * stands near the edge. So the picture is turned back there, and gets softer the farther it is. Only
  * what is far away goes on like that, so a roof beside the eye counts for nothing.
+ * Whoever asks for many places close together needs fewer spots for each, and begins with another one.
  */
-vec3 picturedPast(vec2 at, float climb) {
+vec3 picturedPast(vec2 at, float climb, int first, int spots) {
   vec2 over = max(abs(at - 0.5) - 0.5, 0.0);
   if (over.x + over.y <= 0.0) return pictured(at);
   vec2 spot = 0.5 + sign(at - 0.5) * (min(abs(at - 0.5), vec2(0.496)) - min(0.4 * over, vec2(0.2)));
   float wide = 0.3 * min(over.x + over.y, 0.5);
   vec3 sum = 0.05 * skyUnseen(climb);
   float all = 0.05;
-  for (int i = 0; i < 6; i++) {
+  for (int i = first; i < first + spots; i++) {
     float turn = float(i) * 1.047 + 0.4;
     vec2 one = clamp(spot + vec2(cos(turn), 0.45 * sin(turn)) * wide * (i % 2 == 0 ? 1.0 : 0.5), 0.004, 0.996);
     float depth = texture(uDepth, one).r;
@@ -1438,7 +1439,7 @@ bool isFar(vec2 at) {
   return depth >= 1.0 || axisDistance(depth) > 1200.0;
 }
 /** Where the picture holds what a mirror at a place shows in one direction. That can lie past its edge. */
-vec2 metAlong(vec3 p, vec3 way) {
+vec2 metAlong(vec3 p, vec3 way, float stride) {
   float t = 0.15;
   float last = 0.0;
   vec2 from = seenAt(p).xy;
@@ -1476,9 +1477,10 @@ vec2 metAlong(vec3 p, vec3 way) {
       // A ray that comes in behind a thing has not met its front. Without this, a head would end square.
       if (thick > 2.0 || met.z < axisDistance(texture(uDepth, met.xy).r) + 0.08 + 0.01 * met.z) return met.xy;
     }
-    // A long step close by would pass over a head or a lamp, so none crosses more than a fiftieth of the picture.
-    float next = 0.16 * t + 0.05;
-    next = clamp(0.02 * (t - last) / max(length(at.xy - from), 1e-5), 0.2 * next, next);
+    // A long step close by would pass over a head or a lamp, so none crosses more than a fiftieth of the picture, or a
+    // little more where a rough mirror blurs it.
+    float next = stride * t + 0.05;
+    next = clamp(0.125 * stride * (t - last) / max(length(at.xy - from), 1e-5), 0.2 * next, next);
     from = at.xy;
     last = t;
     t += next;
@@ -1489,10 +1491,12 @@ vec2 metAlong(vec3 p, vec3 way) {
   // roof is no sky, though, so what is above it has to be free as well. Where nothing is, a house
   // hides it all, and its own wall is the best guess.
   vec2 spot = at.xy;
-  for (int i = 0; i < 20; i++) {
+  float rises = 0.007 * stride / 0.16;
+  for (int i = 0; i < 20 && spot.y < at.y + 0.14; i++) {
     if (isFar(spot) && isFar(spot + vec2(0.0, 0.035))) {
+      if (i == 0) return spot;
       // Halfway back a few times, or the edge of a hill would climb in steps.
-      float down = i > 0 ? 0.0035 : 0.0;
+      float down = 0.5 * rises;
       for (int k = 0; k < 3; k++) {
         vec2 lower = spot - vec2(0.0, down);
         if (isFar(lower) && isFar(lower + vec2(0.0, 0.035))) spot = lower;
@@ -1500,7 +1504,7 @@ vec2 metAlong(vec3 p, vec3 way) {
       }
       return spot;
     }
-    spot.y += 0.007;
+    spot.y += rises;
   }
   return at.xy;
 }
@@ -1522,7 +1526,8 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   if (reached > 0.0) {
     // Drops together keep waves of a hand's width going.
     vec2 sways = textureLod(uNoise, vec3(p.xz * 0.31, uRain.z * 0.9), log2(max(long_ * 20.0, 1.0))).ba - 0.5;
-    tilt += reached * (ringsAt(p.xz, -ray, foot) + 0.05 * beaten * sways);
+    if (share > 0.08) tilt += reached * ringsAt(p.xz, -ray, foot);
+    tilt += reached * (0.05 * beaten * sways);
   }
   vec3 calm = normalize(up + vec3(tilt.x, 0.0, tilt.y));
   float still = smoothstep(0.86, 0.99, share);
@@ -1533,27 +1538,28 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is
   // mirrored as well. So a lamp becomes a streak, and not a row of dots.
-  int looks = rough < 0.003 ? 1 : 4;
+  // Where one looks down into it, water mirrors a fiftieth of the light, and nobody sees more than one look.
+  int looks = rough < 0.003 || fresnel * share < 0.015 ? 1 : 3;
   float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
   vec3 image = vec3(0.0);
   float sum = 0.0;
   vec2 before = vec2(0.0);
   float climbed = 0.0;
   for (int i = 0; i < looks; i++) {
-    float lean = looks == 1 ? 0.0 : (float(i) - 1.5) / 0.9;
+    float lean = looks == 1 ? 0.0 : (float(i) - 1.0) / 0.65;
     vec3 way = reflect(ray, normalize(calm - ahead * lean * rough));
     // Light that would come up through the water comes over the next wave instead.
     float climb = dot(way, up);
     way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
-    vec2 met = metAlong(p, way);
+    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : 0.3);
     climb = dot(way, up);
-    if (looks == 1) return light + picturedPast(met, climb) * fresnel * share;
+    if (looks == 1) return light + picturedPast(met, climb, 0, 6) * fresnel * share;
     if (i > 0)
       for (int k = 0; k < 4; k++) {
         float at = (float(k) + chance) / 4.0;
-        float leans = lean - (1.0 - at) / 0.9;
+        float leans = lean - (1.0 - at) / 0.65;
         float weight = exp(-0.5 * leans * leans);
-        image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at));
+        image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2);
         sum += weight;
       }
     before = met;

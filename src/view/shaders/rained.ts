@@ -29,7 +29,9 @@ float rainAt(vec3 p) {
   if (any(greaterThan(abs(at.xy - 0.5), vec2(0.49)))) return 1.0;
   float sum = 0.0;
   vec2 texel = 1.0 / vec2(textureSize(uShelter, 0));
-  for (int i = 0; i < 6; i++) {
+  // The outer ones first. Where all three say the same, the others would too.
+  for (int i = 5; i >= 0; i--) {
+    if (i == 2 && (sum == 0.0 || sum == 3.0)) return sum / 3.0;
     float turn = float(i) * 2.39996;
     vec2 off = vec2(cos(turn), sin(turn)) * sqrt((float(i) + 0.5) / 6.0) * 7.0 * texel;
     sum += step(at.z, textureLod(uShelter, at.xy + off, 0.0).r);
