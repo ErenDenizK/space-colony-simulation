@@ -1,0 +1,106 @@
+{
+  "titan-first": {
+    "ms": 140,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 4675204,
+    "calls": 607,
+    "textures": 14
+  },
+  "titan-first-again": {
+    "ms": 43,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 3780906,
+    "calls": 524,
+    "textures": 14
+  },
+  "none-w": {
+    "ms": 35,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0,
+    "error": 0,
+    "triangles": 4011779,
+    "calls": 681,
+    "textures": 13
+  },
+  "none-e": {
+    "ms": 23,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0,
+    "error": 0,
+    "triangles": 1409272,
+    "calls": 423,
+    "textures": 13
+  },
+  "walk-a2": {
+    "ms": 159,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3537495,
+    "calls": 459,
+    "textures": 15
+  },
+  "bed-w": {
+    "ms": 34,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0,
+    "error": 0,
+    "triangles": 4088006,
+    "calls": 681,
+    "textures": 15
+  },
+  "bed-e": {
+    "ms": 26,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0,
+    "error": 0,
+    "triangles": 1484196,
+    "calls": 422,
+    "textures": 15
+  },
+  "titan-after-maren": {
+    "ms": 143,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 4675204,
+    "calls": 607,
+    "textures": 14
+  }
+}
