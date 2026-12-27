@@ -10,6 +10,9 @@
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { makeObjects } from './objects/make.ts';
+import { takeTurn } from './turns.ts';
+
+await takeTurn();
 
 const SIZE = { width: 320, height: 200 };
 /** A dry world with craters, one with a sea, one with thick air, and a town above the clouds. */

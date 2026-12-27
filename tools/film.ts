@@ -27,6 +27,9 @@ import { chromium, type Page } from 'playwright';
 import { createServer } from 'vite';
 import type {} from '../src/app/main.ts';
 import { makeObjects } from './objects/make.ts';
+import { takeTurn } from './turns.ts';
+
+await takeTurn();
 
 /** Steps of the clock in a second. The small window draws no more pictures than that. */
 const STEPS = 30;

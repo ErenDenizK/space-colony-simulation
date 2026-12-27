@@ -24,6 +24,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { takeTurn } from './turns.ts';
+
+await takeTurn();
 
 interface Request {
   load: Record<string, unknown> & { width?: number; height?: number };

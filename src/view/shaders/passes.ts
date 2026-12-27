@@ -163,7 +163,7 @@ float hazePattern(vec3 p, float high, float share) {
 }
 
 float farShadow(vec3 p) {
-  if (uShadowOn < 0.5) return 1.0;
+  if (uShadowOn < 0.5 || uNightBeam.w > 0.0) return 1.0;
   vec3 at = (uShadowMatrix[3] * vec4(p, 1.0)).xyz;
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
@@ -279,7 +279,7 @@ Spot cloudSpot(vec3 from, float grain) {
   float n = spot.weather.x + (spot.grain < CURLS.y ? 0.5 * CURLS.z : 0.0);
   float edge = 1.0 - uCloud.x;
   float border = (n - edge + 0.06) / 0.46;
-  if (uFairClouds * uFairLeft > 0.0) border = max(border, uFairLeft - 0.28 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
+  if (uFair.x * uFair.y > 0.0) border = max(border, uFair.y - 0.28 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
   if (uCloud.x > 0.98) border = 1.0;
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = min(mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 1.0, over) + max(heaped(spot.weather.y), 0.0), 1.0);
@@ -546,7 +546,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // The map says nothing about the small clouds of a fair day over the town. Their own border
       // does, read backward from \`cloudScale\` and \`cloudBorder\`.
       float gone = 1.0 - smoothstep(900.0, 5200.0, length(last.onSphere + uCenter));
-      if (uFairClouds > 0.0 && gone > 0.0) {
+      if (uFair.x > 0.0 && gone > 0.0) {
         float border = ((at.x * 0.73 + 0.18) / 1.2 - VEILED * lookingDown - 0.5) / 1.45 + 0.5;
         place = max(place, gone * (border * 0.46 - 0.06) / uCloud.x);
       }
@@ -660,7 +660,7 @@ ${CLOUD_DECK}
 
 /** Whether the star is seen from a place near the town, past houses and hills. */
 float nearShadow(vec3 p) {
-  if (uShadowOn < 0.5) return 1.0;
+  if (uShadowOn < 0.5 || uNightBeam.w > 0.0) return 1.0;
   for (int i = 1; i < 3; i++) {
     vec3 at = (uShadowMatrix[i] * vec4(p, 1.0)).xyz;
     if (max(abs(at.x - 0.5), abs(at.y - 0.5)) > 0.47 || at.z <= 0.0 || at.z >= 1.0) continue;

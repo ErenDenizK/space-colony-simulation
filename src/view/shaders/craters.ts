@@ -82,6 +82,9 @@ struct Craters {
 };
 const Craters NO_CRATERS = Craters(vec3(0.0), 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 
+/** Sine of half the width of what lights them. A star is so small that only its rims soften a shadow. */
+float starWide = 0.0;
+
 #ifdef CRATERS
 highp uvec3 scramble(highp uvec3 v) {
   v = v * 1664525u + 1013904223u;
@@ -278,7 +281,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near, float 
         margin = over;
         reach = exit_;
         // The rim of an old or small one is uneven, so its shadow has no sharp edge.
-        blur = exit_ * (0.015 + 0.08 * age + 0.04 * smoothstep(60.0, 10.0, radius));
+        blur = exit_ * (0.015 + 0.08 * age + 0.04 * smoothstep(60.0, 10.0, radius) + starWide);
       }
     }
 
@@ -371,6 +374,9 @@ float raysAt(vec3 place) {
 void holeLight(Craters craters, float share, vec3 ground, float altitude, float sine, inout vec3 color, inout Light light) {
   light.star *= mix(1.0, craters.lit, share);
   light.sky += uStarLight * starlightAt(altitude, sine) * max(sine, 0.0) * ground * craters.glow * share;
+  vec3 back = light.level * ground * craters.glow * share;
+  light.sky += back;
+  light.night += back;
   color *= 1.0 + (0.18 * craters.fresh + 0.24 * craters.runs) * share;
 }
 

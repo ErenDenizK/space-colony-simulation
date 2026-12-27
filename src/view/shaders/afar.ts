@@ -201,7 +201,7 @@ void seenAfar(inout Skin skin, Afar land, float afar) {
   skin.film *= 1.0 - afar;
   skin.crust = mix(skin.crust, land.snow * uSnowFeel.x, afar);
   skin.lamp = mix(skin.lamp, 1.0, afar);
-  skin.day = mix(skin.day, smoothstep(-0.02, 0.14, dot(land.n, uStarDirection)), afar);
+  skin.day = mix(skin.day, smoothstep(-0.02, 0.14, dot(land.n, key.to)), afar);
   skin.powder = mix(skin.powder, powder, afar);
   // Grains and flour send more light back toward the star. As a whole, the land must not send back more
   // than its color says, so what they add on average over all directions is taken away again.

@@ -60,7 +60,8 @@ void main() {
   float dome = domeOver(up, up, sine, weather.overcast);
   vBeam = uStarLight * weather.direct;
   vSky = uStarLight * weather.sky * skySide(0.6 * sine) * dome;
-  vNight = nightOver(up, dome);
+  findKey(position);
+  vNight = nightOver(up, up, dome) * evenShare();
 
   vec3 toEye = cameraPosition - position;
   float far = length(toEye);
@@ -104,9 +105,14 @@ void main() {
   float sine = dot(up, uStarDirection);
   float open = vWater.z * standingShade(vPosition);
   Light light;
-  // One pixel below zero would grow into a black spot, because the glow of the lens spreads it.
-  light.beam = sine > -0.3 ? max(vBeam, 0.0) * starShadow(vPosition, up) : vec3(0.0);
-  light.star = light.beam * max(sine, 0.0);
+  light.level = vec3(0.0);
+  light.pale = 0.0;
+  findKey(vPosition);
+  if (key.night <= 0.0) {
+    // One pixel below zero would grow into a black spot, because the glow of the lens spreads it.
+    light.beam = max(vBeam, 0.0) * starShadow(vPosition, up);
+    light.star = light.beam * max(sine, 0.0);
+  } else byNight(light, vPosition, up, up, open);
   light.night = max(vNight, 0.0) * mix(open, 1.0, 0.1);
   light.sky = max(vSky, 0.0) * open + light.night;
   light.colony = colonyAt(vPosition, up, 1.0);

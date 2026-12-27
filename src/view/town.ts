@@ -36,7 +36,7 @@ import {
   type WebGLRenderer,
   Euler,
 } from 'three';
-import { clamp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
@@ -44,6 +44,7 @@ import type { Flotilla } from './flotilla.ts';
 import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
+import { dazzledBy, landShare, type Pane } from './night.ts';
 import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
@@ -90,6 +91,18 @@ const BEACON_POOL = 0.0035;
 /** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
 const DECK_LAMP_POOL = 4.6;
 const DECK_LAMP_REACH = 16;
+/**
+ * What the walls and the ground around a building with light in it send on, how far that goes in meters, and
+ * how far it counts for the size of the map. An eye close to the ground sees the share `near` of it. From as
+ * high as `high` it opens for the land, so it sees all, and a town stands in its own light. Beside a lit window
+ * it has closed for that, and the dark begins a few steps away. Pale ground sends more back and needs less.
+ */
+const AROUND = {
+  ...{ light: 0.034, most: 0.36, reach: 45, counts: 30 },
+  ...{ near: 0.3, low: 8, high: 300, soil: 0.2 },
+  /** Share of its color that this light keeps for eyes that have opened for the night. */
+  color: 0.7,
+};
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -299,11 +312,19 @@ export class Town {
   private readonly star = new Vector3(0, 1, 0);
   private copiesStale = true;
   private shadowsStale = true;
+  /** Whether the maps of shadows show what the lamp of the night sees, and not what the star does. */
+  shadesNight = false;
   /** Whether the maps of shadows have been drawn at least once. */
   private hasShadows = false;
   /** Something small has moved close to the settlement. */
   private hasStepped = false;
   private poolsStale = true;
+  private panes: Pane[] | null = null;
+  /** What `dazzleAt` found for the eye of this picture. */
+  private dazzled = 0;
+  /** Whether the map of the pools shows them as they are, and how much light around homes it has. */
+  private poolsDrawn = false;
+  private around = 0;
   private lampStale = true;
   /** The windows are at other places than those that the lights were last set for. */
   private windowsStale = true;
@@ -443,8 +464,12 @@ export class Town {
     return [...this.settled.programs, ...this.floor.programs];
   }
 
-  /** Points the star. The shadow maps are redrawn only when it has moved. */
+  /**
+   * Points the star, or what throws the shadows of the night. The shadow maps are redrawn only when it
+   * has moved.
+   */
   setStar(direction: Vector3): void {
+    if (direction.equals(this.star)) return;
     this.star.copy(direction);
     this.shadowsStale = true;
   }
@@ -473,7 +498,21 @@ export class Town {
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
     this.keepShadows(world, eye.hand, this.chooseLamp(eye));
+    const above = Math.max(eye.position.y - ground, 1);
+    const around =
+      lerp(
+        AROUND.near,
+        1,
+        smoothstep(Math.log(AROUND.low), Math.log(AROUND.high), Math.log(above)),
+      ) *
+      (1 - this.dazzled) *
+      Math.min(1, AROUND.soil / landShare(world.look.ground, world.soil[0]));
     if (this.poolsStale) this.buildPools();
+    if (Math.abs(around - this.around) > 0.02 || (around === 0 && this.around > 0)) {
+      this.around = around;
+      this.poolsDrawn = false;
+    }
+    if (!this.poolsDrawn) this.drawPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 
@@ -544,6 +583,7 @@ export class Town {
     this.poolsStale = true;
     this.lampStale = true;
     this.windowsStale = true;
+    this.panes = null;
   }
 
   /**
@@ -695,6 +735,7 @@ export class Town {
       return;
     this.windowsStale = false;
     this.lights = Float32Array.from(lights);
+    this.panes = null;
     this.target = target;
     // What moves outside has no rows of its own. Behind all others, one row is lit and one dark.
     const rows = this.placements.length + 2;
@@ -1056,9 +1097,16 @@ export class Town {
   private buildPools(): void {
     const spots: number[] = [];
     const lights: number[] = [];
+    const around = new Map<number, Rgb>();
     let reach = 60;
     for (const w of this.litWindows()) {
       if (w.height > 12 || w.height < 0) continue;
+      const shares = w.level * Math.min(w.area, 5);
+      if (this.placements[w.row]!.kind !== 'deck-lamp')
+        around.set(
+          w.row,
+          w.color.map((c, i) => c * shares + (around.get(w.row)?.[i] ?? 0)) as unknown as Rgb,
+        );
       // The real lamp behind the window that is looked at lights the ground there.
       if (w.row === this.lamp?.row && w.window === this.lamp.window) continue;
       // A whole greenhouse glows, not only its windows.
@@ -1083,6 +1131,16 @@ export class Town {
         w.height + 0.4,
       );
       reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
+    }
+    for (const [row, sum] of around) {
+      const { x, z, kind } = this.placements[row]!;
+      const strongest = Math.max(...sum, 1e-6);
+      const strength = AROUND.light * (kind === 'greenhouse' ? 2 : 1);
+      const held = Math.min(strength, AROUND.most / strongest);
+      spots.push(x, z, 0, AROUND.reach);
+      const gray = (sum[0] + sum[1] + sum[2]) / 3;
+      lights.push(...sum.map((c) => lerp(gray, c, AROUND.color) * held), -2.5);
+      reach = Math.max(reach, Math.abs(x) + AROUND.counts, Math.abs(z) + AROUND.counts);
     }
     // The last light of a dead town catches the roofs around the mast.
     for (const at of lights.length > 0 ? [] : this.beacons()) {
@@ -1122,11 +1180,28 @@ export class Town {
     this.poolMesh = new Mesh(geometry, this.tools.materials.pools);
     this.poolMesh.frustumCulled = false;
     this.poolScene.add(this.poolMesh);
+    this.poolsStale = false;
+    this.poolsDrawn = false;
+  }
+
+  /** How far lit windows close by have dazzled an eye, from 0 to 1. */
+  dazzleAt(eye: Vector3): number {
+    this.panes ??= Array.from(this.litWindows(), ({ center, heading, level, area }) => ({
+      at: center,
+      toward: new Vector3(Math.sin(heading), 0, Math.cos(heading)),
+      strength: level * Math.min(area, 5),
+    }));
+    this.dazzled = dazzledBy(this.panes, eye);
+    return this.dazzled;
+  }
+
+  private drawPools(): void {
+    this.tools.materials.pools.uniforms.uAround!.value = this.around;
     this.tools.renderer.setRenderTarget(this.poolTarget);
     this.tools.renderer.setClearColor(0x000000, 0);
     this.tools.renderer.clear(true, false, false);
     this.tools.renderer.render(this.poolScene, FLAT);
-    this.poolsStale = false;
+    this.poolsDrawn = true;
   }
 
   /**
@@ -1134,13 +1209,16 @@ export class Town {
    * free eye `isBusy` with a new lamp, the maps of the star stay where they are.
    */
   private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
-    const hasStar = world.look.star !== null;
+    const { shared } = this.tools;
+    const isNight = (shared.uNightBeam!.value as Vector4).w > 0;
+    const hasStar = isNight || world.look.star !== null;
     const isLit = this.lightLamp();
-    // By night the maps wait for the star to come back, and nobody sees where they lie.
-    const isDark = (this.tools.shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
+    // At dusk the maps wait for what lights the night, or for the star to come back, and nobody sees
+    // where they lie.
+    const isDark = !isNight && (shared.uStarDirection!.value as Vector3).y < DARK_BELOW;
     const starStale = hasStar && this.shadowsStale && !(isDark && this.hasShadows);
     const lampStale = isLit && this.lampStale;
-    const isDay = hasStar && this.star.y > 0;
+    const isDay = isNight || (hasStar && this.star.y > 0);
     const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
     // While the eye slides, each picture pays for one new map at most.
     const moved = mayMove ? this.areas.follow(hand) : null;
@@ -1158,6 +1236,7 @@ export class Town {
       this.renderShadows(world, [...SHADOW_HALVES.keys()], () => null);
       this.shadowsStale = false;
       this.hasShadows = true;
+      this.shadesNight = isNight;
     } else if (isDay) {
       const maps = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || i === moved);
       this.renderShadows(world, maps, (i) => (i === moved ? null : changes));

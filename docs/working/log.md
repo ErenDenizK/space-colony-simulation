@@ -4,6 +4,15 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: Looking back at the way of working
+
+- **A lesson that was only written down changed nothing.** On 26 December the lead had found that long-lived helpers lose most while they wait, and had written it into the guide. The next day's records showed the same loss, to the percent. Tools that draw now join a queue by themselves, and the queue answers within four minutes.
+- **The lead's own cure would have cost more.** He wanted a fresh helper for every step, so that none grows old. A doubter counted: a helper's calls cost the same at every age, and a fresh one first has to read itself in. What costs is the wait of more than five minutes, whoever does it.
+- **Good doubters came too late.** They found a real fault every time, but after 6 to 12 hours of building. Within two hours, the same look would have saved the rebuild.
+- **Seven new pieces began after the lead had promised to finish five first.** Each had a reason, and most came from a wish of Eren's. Together they stood in one line for the same machine.
+- **Holes looked like domes, and the light was right.** After the merge of the night, one view showed craters as bumps. The same ground from four sides, drawn in half a minute, showed holes in three of them. Light from behind the camera fools the eye, because people expect it from above. Turn the camera before you change the light.
+- **Two programs that fit alone do not fit together.** Each side of a merge kept to the 224 values that browsers promise to a shader, and the two together needed 225. Only compiling showed it. Two pairs of single numbers now share one place each.
+
 ## 2026-12-27: Views of our own
 
 - **A finished town had only single people in it.** The plan for the founding wants couples and families together in the cabins of the ship. The rules land nobody but single people between 23 and 41 years, and nobody had compared the two. A model that was asked what nobody had opened yet found it by counting words: "dead" stands eleven times as often as "born" in our pages, although more than two children are born on Maren for each death.
@@ -182,6 +191,17 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Counting reads was better than measuring time.** On a machine that many helpers share, times moved by ten percent and more. A program that counts its own reads of textures gave the same number each time, and showed that at the shore clear air cost more reads than the clouds in it.
 - **A pattern that repeats turns into wallpaper from above.** Drifts of snow on the ice repeated every 90 m, and from above the ice looked like cloth.
 - **A guess about contrast was half right.** Less of it at a low star lets the ground of Mars be seen, but the sky stays burnt out. The trial was taken back, because nobody had seen what it does to TRAPPIST-1e.
+
+## 2026-12-27: Light of the night
+
+- **The cause was written down before it was found.** A dark plain had lost more than half of its brightness, and the decision already blamed its black soil. A script that works out the brightness of land without drawing said that the soil could not explain it. The old formula had counted a giant 2.4 times, so the new one had taken that away. When a number is off, compute what it should be before you explain it.
+- **A repair of plains took the blue from the snow in front of the homes.** The limit that kept snow from looking like a dull day was set on two weak views, and the loved ones stood under the same limit. Each limit has to be looked at in the frames that must not change.
+- **A test proved that nothing jumps, with a lamp that could not make anything jump.** It let a giant set that was as small as a dot. A real one is a hundred times as wide, and the whole picture changed within 4 meters of flight. Somebody else found it with one flight. Give a test the size of the thing that it stands for, and move the eye as well as the hour.
+- **All planets are small in the picture.** A radius of 30 km means that 10 km of flight turn the sky by 20 degrees. Whatever is worked out for the place below the eye and used for the whole picture is wrong at its edge.
+- **A town 500 meters away dazzled like a lamp before the nose.** The light of all its windows was added up, and thousands of far ones beat a near one. Two views had lost the relief of their snow for that, and three guesses about other causes came first. Print the hidden number before the next guess.
+- **Two repairs repaired nothing.** A night over Titan stayed as bright as a dull day, and each guess read well. One closed the eye by how much smog lies below it. But the picture leaves most of that smog out for whoever hovers there, so the number was 0.2 and not 0.7. The printed exposure showed it at once. A repair is done when its picture has been measured.
+- **Octagons in the smog were the smallest numbers of a texture.** Halos of lamps were stored as they are and then multiplied by an exposure of several thousand. A half float ends at 0.00000006, so the outer glow broke into steps with the shape of the blur. Store light as bright as the eye will see it.
+- **A picture from high above depends on the one before it.** The map of the ground's skin is not drawn from more than 420 m up, but the last one is still read. After a picture from close by, dark grains lie on the land for more than a kilometer around the town. The code before this branch does the same. Draw each view from high above on a page of its own, or before the close ones, until `src/view/floor.ts` forgets its maps up there.
 
 ## 2026-12-26: Where people tread
 

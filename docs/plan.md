@@ -57,7 +57,7 @@ The rules and the picture of the founding belong together. The small window ther
 
 | Work | It waits for | It is done when |
 |---|---|---|
-| **One view of Mars, finished to the end** (C21 on the board): far distance, ground, depth, light, and what stands around the homes, in one place until Eren is impressed | Noon, night, and depth, because all three reach the same picture | Eren has seen it moving and says so. Then its means go to the other worlds |
+| **One view of Mars, finished to the end** (C21 on the board): far distance, ground, depth, light, and what stands around the homes, in one place until Eren is impressed | The night. Noon and depth are built here first ([0076](decisions/0076-one-place-first.md)) | Eren has seen it moving and says so. Then its means go to the other worlds |
 | **Judge the same 48 views again** ([by lot](look/lots-1226.md)) | Night, ice, and craters | Strangers have judged them blind, and the [loved frames](look/choice.md) that had become worse are repaired. The goal is nine of ten at 7 of 10 or more |
 | **Limits for the free camera** | The 48 views | Every angle that is allowed holds |
 | **The planet from space,** three of [eight steps](look/planet-from-space.md) | Nothing | Eren has seen before and after, and says whether the rest is worth it |

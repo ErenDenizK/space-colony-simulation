@@ -465,7 +465,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   vec4 region = noiseAt(cutAt(at / 2900.0 + 5.0), foot / 2900.0);
   Torn torn = Torn(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, vec2(0.0));
   float home = length(p.xz);
-  vec3 star = vec3(uStarDirection.x, max(dot(up, uStarDirection), 0.02), uStarDirection.z);
+  vec3 star = vec3(key.to.x, max(dot(up, key.to), 0.02), key.to.z);
   float whole = (1.0 - smoothstep(0.35, 0.6, home / uRadius));
   tearAt(at, aside * 0.914 + push * 0.407, 560.0, 1.0, foot, fine.g, uIce.x * smoothstep(900.0, 200.0, home), star, torn);
   tearAt(at, aside * 0.914 - push * 0.407, 830.0, 2.0, foot, fine.r, uIce.x * smoothstep(1200.0, 200.0, home), star, torn);
@@ -563,23 +563,23 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
     rises = (vec2(right, ahead) - top) / e;
     // Wind undercuts what faces it, and lets the rest run out.
     rises *= 1.0 + 0.7 * blown * clamp(dot(rises, uWind) * 6.0, -0.6, 1.0);
-    float sine = max(dot(up, uStarDirection), 0.03);
+    float sine = max(dot(up, key.to), 0.03);
     if (blown > 0.0 && sine < 0.5 && foot < 0.4) {
       // A crest throws its shadow over the snow behind it.
-      vec2 toStar = uStarDirection.xz / max(length(uStarDirection.xz), 1e-3);
+      vec2 toStar = key.to.xz / max(length(key.to.xz), 1e-3);
       float far = clamp(0.09 / sine, 0.25, 0.9);
       float over = snowTop(lee + far * vec2(dot(toStar, uWind), dot(toStar, vec2(-uWind.y, uWind.x))), foot, blown, worn) - top - far * sine;
       lit = 1.0 - 0.8 * smoothstep(0.0, 0.05 + 0.5 * foot, over) * smoothstep(0.4, 0.15, foot);
     }
   }
-  float level = length(uStarDirection.xz);
-  float toward = dot(plate.toRidge, uStarDirection.xz) / max(level, 1e-3);
+  float level = length(key.to.xz);
+  float toward = dot(plate.toRidge, key.to.xz) / max(level, 1e-3);
   if (toward > 0.05 && plate.ridge < 14.0) {
     // So does a ridge, from the uneven line of its highest blocks.
     float along = plate.ridge / toward;
     vec2 foot_ = p.xz + plate.toRidge * plate.ridge;
     float high = uIce.y * (0.7 + 0.5 * plate.press) * (0.25 + 1.5 * noiseAt(cutAt(foot_ / 9.0), foot / 9.0).a);
-    float over = high - along * max(dot(up, uStarDirection), 0.02) / max(level, 1e-3);
+    float over = high - along * max(dot(up, key.to), 0.02) / max(level, 1e-3);
     lit *= 1.0 - 0.85 * smoothstep(0.0, 0.08 + 0.05 * along + 0.3 * foot, over) * smoothstep(0.3, 1.2, along);
   }
   // From above, the swells are left: some tens of meters wide and less than a meter high, some hundred
@@ -686,6 +686,8 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   color = mix(color, bare * 0.72, 0.55 * rim * (0.4 + 0.6 * breath));
   seen.water = max(seen.water, line * (1.0 - ice.heap * 0.6));
   seen.lit *= mix(1.0, lit, 1.0 - ice.heap);
+  // A wide lamp looks past what is so small.
+  seen.lit = mix(1.0, seen.lit, nightSharp());
   seen.snow = snow;
   seen.bare = (1.0 - snow) * (1.0 - ice.heap) * (1.0 - ice.ledge) * (1.0 - 0.7 * torn.wall) * (1.0 - 0.8 * min(soaked, 1.0)) * (1.0 - seen.water);
   seen.rough = 0.0015 + 0.02 * eaten * eaten * (1.0 - close * close);

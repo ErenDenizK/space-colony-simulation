@@ -17,6 +17,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { compareFrames, drawSheet, type Pair } from './compare.ts';
 import { LOVED, type LovedFrame } from './loved-frames.ts';
+import { takeTurn } from '../turns.ts';
+
+await takeTurn();
 
 const KEPT = 'tools/look/loved';
 const SIZE = { width: 640, height: 400, quality: 'medium' };
