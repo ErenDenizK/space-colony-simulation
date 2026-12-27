@@ -7,7 +7,7 @@
 
 import { grownId, grownOn, grownWorld } from '../../objects/src/homes/grown.ts';
 import { planHome, type HomeWorld } from '../../objects/src/homes/plan.ts';
-import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyState, type Site } from '../core/colony/types.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
 import { CRATES, GROWN_IDS, homeVariant } from './objects/homes.ts';
@@ -52,6 +52,10 @@ const APART = 3;
  * young people of that day, who found the new households. In the years between, both ways to build stand side by side.
  */
 export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, number> {
+  if (state.ship) {
+    const versions = versionsOnPlots(state, facts);
+    return new Map(state.structures.map(({ id, plot }) => [id, versions.get(plot)!]));
+  }
   const world = homeWorldOf(facts);
   const crew = state.people.filter(({ arrivedDay }) => arrivedDay <= 0).length;
   const houses = state.structures.filter(({ kind }) => kind === 'house');
@@ -63,14 +67,53 @@ export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, num
       const plan = planHome(world, { number, crew, bornHere });
       const { way } = plan;
       if (way !== 'crate') return [id, homeVariant({ ...plan, way }, number)];
-      // Homes that follow one another in time stand side by side, and two tents with the same
-      // patches must not. Whatever was built before stays as it is.
-      let crate = id % CRATES;
-      while (crates.slice(1 - APART).includes(crate)) crate = (crate + 1) % CRATES;
+      const crate = nextCrate(id, crates);
       crates.push(crate);
       return [id, crate];
     }),
   );
+}
+
+/**
+ * The version of everything in a town that people build themselves, by the number of its plot.
+ *
+ * There, a site shows for hours what its building will be. A building gets its own number only when
+ * it is finished, so its version follows from its plot and from the day on which people staked it
+ * out.
+ */
+export function versionsOnPlots(state: ColonyState, facts: PlanetFacts): Map<number, number> {
+  const world = homeWorldOf(facts);
+  const crew = state.people.filter(({ arrivedDay }) => arrivedDay <= 0).length;
+  const stakedOn = ({ decision }: Site): number =>
+    decision === null ? 0 : state.log[decision]!.day;
+  const all = [...state.structures, ...state.projects].sort((a, b) => a.plot - b.plot);
+  const crates: number[] = [];
+  let number = 0;
+  return new Map(
+    all.map((site) => {
+      const { kind, plot } = site;
+      if (kind !== 'house') return [plot, plot];
+      const lot = new RandomStream('home', plot);
+      const bornHere = lot.chance(bornHereOn(stakedOn(site), state)) ? 1 : 0;
+      const plan = planHome(world, { number, crew, bornHere });
+      number += 1;
+      const { way } = plan;
+      if (way !== 'crate') return [plot, homeVariant({ ...plan, way }, number - 1)];
+      const crate = nextCrate(plot, crates);
+      crates.push(crate);
+      return [plot, crate];
+    }),
+  );
+}
+
+/**
+ * Homes that follow one another in time stand side by side, and two tents with the same patches must
+ * not. Whatever was built before stays as it is.
+ */
+function nextCrate(luck: number, before: readonly number[]): number {
+  let crate = luck % CRATES;
+  while (before.slice(1 - APART).includes(crate)) crate = (crate + 1) % CRATES;
+  return crate;
 }
 
 /**

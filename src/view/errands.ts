@@ -7,6 +7,7 @@
  */
 
 import { tradeOn } from '../core/colony/colony.ts';
+import { crewOn, openSites } from '../core/colony/sites.ts';
 import type { Stone } from '../core/colony/stones.ts';
 import { tiesOf, type Tie } from '../core/colony/ties.ts';
 import {
@@ -29,6 +30,8 @@ export const ERRANDS = [
   'to the ship',
   'repair',
   'newborn',
+  'build',
+  'carry',
   'school',
   'visit',
   'square',
@@ -47,19 +50,28 @@ export const RARE: ReadonlySet<ErrandKind> = new Set<ErrandKind>([
   'newborn',
 ]);
 
-/** Where an errand leads: to a structure, to the stone of somebody, or to a place of the town. */
+/** The ship in which people live until they have a house, where otherwise a house is named. */
+export const ABOARD = -1;
+
+/**
+ * Where an errand leads: to a structure, to the stone of somebody, to the plot on which people build,
+ * or to a place of the town. The hold is that of the ship, at the foot of its ramp.
+ */
 export type Goal =
   | { readonly structure: number }
   | { readonly stone: number }
-  | { readonly place: 'pad' | 'square' };
+  | { readonly site: number }
+  | { readonly place: 'pad' | 'square' | 'hold' | 'yard' | 'shelves' };
 
 export interface Errand {
   readonly kind: ErrandKind;
   /** Whoever has the reason comes first. The others come along. */
   readonly people: readonly number[];
-  /** The house that they come from and go back to. */
+  /** The house that they come from and go back to, or `ABOARD`. */
   readonly home: number;
   readonly to: Goal;
+  /** Where they fetch what they carry. They go back and forth between it and the goal. */
+  readonly from?: Goal;
   /** Whom it is about: the dead, the newborn, or whoever is visited. */
   readonly about?: number;
 }
@@ -103,6 +115,14 @@ const VISITED = 3;
 /** Shares of people who are on their way to work, by whether their work is outside (invented). */
 const OUTDOOR_WAYS = 0.42;
 const INDOOR_WAYS = 0.12;
+/** Hours of the day shift at a site, and between which somebody still keeps watch there. */
+const SHIFT = { from: 0.27, to: 0.8, watch: [0.2, 0.95] } as const;
+/** Most whom the picture shows at one site and at all of them, and with crates before the hold. */
+const AT_SITE = 4;
+const AT_SITES = 12;
+const AT_HOLD = 4;
+/** Most who look at a plot before work begins there. */
+const MEASURES = 2;
 const OUTDOOR_TRADES: ReadonlySet<Occupation> = new Set<Occupation>([
   'builder',
   'miner',
@@ -177,7 +197,8 @@ class Here {
     for (const person of state.people) {
       if (person.arrivedDay > day || person.bornDay > day) continue;
       if (person.end && person.end.day <= day) continue;
-      const house = person.homes.findLast((home) => home.day <= day)?.house ?? null;
+      const asleep = person.homes.findLast((home) => home.day <= day)?.house ?? null;
+      const house = asleep ?? (state.ship && state.ship.aboard > 0 ? ABOARD : null);
       this.people.push(person);
       if (house === null) continue;
       this.homes.set(person.id, house);
@@ -275,6 +296,7 @@ export class ErrandRecord {
     // Nobody goes out in a storm without need.
     const dares = ({ id }: Person): boolean => outdoors >= 1 || (id * 0.618034) % 1 < outdoors;
     if (outdoors > 0) {
+      this.toSites(here, errands);
       this.toSchool(here, errands, dares);
       this.inTheEvening(here, errands, dares);
       this.toWork(here, errands, dares);
@@ -413,6 +435,78 @@ export class ErrandRecord {
         to: { structure: house },
         about: child.id,
       });
+    }
+  }
+
+  /**
+   * While a town is young, most work is outside. Whoever has a turn at a site goes there. Until the
+   * building begins, all of them carry, and later one of them goes on fetching panels from the yard.
+   * As long as something is left in the hold, others bring it out. By night, one keeps watch.
+   */
+  private toSites(here: Here, errands: Errand[]): void {
+    const { day } = here;
+    const { ship } = this.state;
+    if (!ship) return;
+    const isUp = (person: Person): boolean =>
+      here.isFree(person) && here.age(person) >= GROWN && within(here.hour(person), ...SHIFT.watch);
+    const isDay = (person: Person): boolean => within(here.hour(person), SHIFT.from, SHIFT.to);
+    /** Those who have a turn by day, or one of the others. */
+    const shiftOf = (people: readonly Person[], most: number): Person[] => {
+      const up = people.filter(isUp);
+      const working = up.filter(isDay).slice(0, most);
+      return working.length > 0 ? working : up.slice(0, 1);
+    };
+
+    const left = ship.days.findLast((one) => one.day <= day)?.holdTonnes ?? ship.hold / 1_000;
+    if (left > 0) {
+      const turns = crewOn({ spells: ship.unloading }, day).map((id) => here.person(id));
+      // The record names them when a step is over. Until then, it is whoever has no turn elsewhere.
+      const busy = new Set(openSites(this.state, day).flatMap((site) => crewOn(site, day)));
+      const others = here.people.filter(({ id }) => !busy.has(id));
+      shiftOf(turns.length > 0 ? turns : others, AT_HOLD).forEach((person, i) =>
+        errands.push({
+          kind: 'carry',
+          people: here.take([person]),
+          home: here.homeOf(person)!,
+          from: { place: 'hold' },
+          // Panels go to the yard, and one load in four is food and tools.
+          to: { place: i % 4 === 1 ? 'shelves' : 'yard' },
+        }),
+      );
+    }
+
+    let shown = 0;
+    for (const site of openSites(this.state, day)) {
+      const { plot, begunDay, spells } = site;
+      const isBegun = begunDay !== null && begunDay <= day;
+      const turns = crewOn(site, day);
+      // Before the first turn, those who will have it look at the ground between the stakes.
+      const isMeasured = !isBegun && turns.length === 0;
+      const next = isMeasured
+        ? spells.filter(({ from }) => from > day).map(({ person }) => person)
+        : turns;
+      const crew = shiftOf(
+        next.map((id) => here.person(id)),
+        isMeasured ? MEASURES : Math.min(AT_SITE, AT_SITES - shown),
+      );
+      shown += crew.length;
+      const carriers = crew.length < 2 || isMeasured ? 0 : isBegun ? 1 : crew.length;
+      const builders = new Map<number, Person[]>();
+      crew.forEach((person, i) => {
+        const home = here.homeOf(person)!;
+        if (i < carriers) {
+          const from = { place: 'yard' } as const;
+          errands.push({
+            kind: 'carry',
+            people: here.take([person]),
+            home,
+            from,
+            to: { site: plot },
+          });
+        } else builders.set(home, [...(builders.get(home) ?? []), person]);
+      });
+      for (const [home, people] of builders)
+        errands.push({ kind: 'build', people: here.take(people), home, to: { site: plot } });
     }
   }
 
