@@ -35,9 +35,10 @@ float depthOf(float share) { return share <= 0.0 ? -9.0 : (share - 0.5) * 1.15 -
  */
 export const MIDDLE = /* glsl */ `
 ${COVER_DEPTH}
-/** Three numbers from 0 to 1 that belong to a cell. In whole numbers, so every machine gets the same. */
+/** Three numbers from 0 to 1 that belong to a cell of this world. In whole numbers, so every machine
+    gets the same. */
 vec3 lotOf(vec2 cell, int salt) {
-  uvec3 v = uvec3(ivec3(ivec2(cell), salt)) * 1664525u + 1013904223u;
+  uvec3 v = uvec3(ivec3(ivec2(cell), salt + int(uLots.x * 65536.0))) * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   v ^= v >> 16u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;

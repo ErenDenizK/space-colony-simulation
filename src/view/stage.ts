@@ -70,6 +70,7 @@ import { feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
+import { lotsOf } from './shaders/cut.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -715,6 +716,7 @@ export class Stage {
       uAirTables: value<Texture | null>(null),
       uMirrored: value<Texture | null>(null),
       uNoise: value(noise),
+      uLots: value(new Vector3()),
       uDrift: value(new Vector3()),
       uLow: value(new Vector4()),
       uFogBanks: value(0),
@@ -1184,6 +1186,7 @@ export class Stage {
     const { rock, ridges, nets, pits, ridgeMeters, netMeters, plateMeters, rounded } = middle;
     set('uMiddle', new Vector4(rock, ridges, nets, pits));
     set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
+    set('uLots', new Vector3(...lotsOf(look.key)));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);

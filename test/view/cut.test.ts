@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CUT, cutAround, cutAt, cutThrough } from '../../src/view/shaders/cut.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { CUT, cutAround, cutAt, cutThrough, lotsOf } from '../../src/view/shaders/cut.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 import { shaderFunctions } from './glsl.ts';
 
@@ -75,7 +76,8 @@ describe('a pattern cut out of the block of noise', () => {
   });
 
   it('is cut in the same way by the shader', () => {
-    const shader = shaderFunctions(CUT, ['riseAt', 'cutAt', 'cutAround', 'cutThrough']);
+    const names = ['riseAt', 'cutAt', 'cutAround', 'cutThrough'];
+    const shader = shaderFunctions(CUT, names, { uLots: ['vec3', [0, 0, 0]] });
     for (let i = 0; i < 60; i += 1) {
       const [x, y, z] = [31.7 * Math.sin(i), 0.37 * i, 58.3 * Math.cos(2.1 * i)];
       for (const [there, here] of [
@@ -84,6 +86,19 @@ describe('a pattern cut out of the block of noise', () => {
         [shader.cutThrough!([x, y, z]), cutThrough(x, y, z)],
       ] as [number[], Place][])
         here.forEach((value, axis) => expect(there[axis]).toBeCloseTo(value, 5));
+    }
+  });
+
+  it('begins somewhere else on every world', () => {
+    const begins = PRESETS.map(({ id }) => lotsOf(id));
+    for (const [i, one] of begins.entries()) {
+      expect(lotsOf(PRESETS[i]!.id)).toEqual(one);
+      for (const lot of one) expect(lot >= 0 && lot < 1).toBe(true);
+      // The block of noise returns after its own width, so far apart is half of it at most.
+      for (const other of begins.slice(i + 1)) {
+        const apart = one.map((lot, axis) => 0.5 - Math.abs(Math.abs(lot - other[axis]!) - 0.5));
+        expect(Math.hypot(...apart)).toBeGreaterThan(0.1);
+      }
     }
   });
 

@@ -14,6 +14,8 @@
  * returns.
  */
 
+import { RandomStream } from '../../core/random.ts';
+
 /** Two sides of the plane and the way across it. Each has the length 1, at right angles. */
 const ALONG = [0.8507, 0, 0.5257] as const;
 const ASIDE = [-0.1746, 0.9432, 0.2826] as const;
@@ -62,23 +64,33 @@ export function cutAround(x: number, y: number, around: number): Place {
   return [on(0), on(1), on(2)];
 }
 
+/** Where a world begins in the block of noise, in widths of it. Its name decides. */
+export function lotsOf(world: string): Place {
+  const random = new RandomStream(world, 'lots');
+  // In steps that a shader holds exactly.
+  const lot = (): number => Math.floor(random.uniform() * 65_536) / 65_536;
+  return [lot(), lot(), lot()];
+}
+
 const number = (value: number): string => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 const vector = (values: readonly number[]): string =>
   `vec${values.length}(${values.map(number).join(', ')})`;
 const [A, B, C, D, E, F, G] = WAVES.map(number);
 
 /**
- * The same in the shader. Two patterns that must not know of each other start at different places.
- * Several parts of one program may bring it along.
+ * The same in the shader. Two patterns that must not know of each other start at different places,
+ * and so does each world (`uLots`): towns would stand between the same rocks otherwise, in other
+ * colors. Several parts of one program may bring it along.
  */
 export const CUT = /* glsl */ `
 #ifndef CUT_AT
 #define CUT_AT
+uniform vec3 uLots; // where this world begins in the block of noise, in widths of it
 float riseAt(vec2 q) {
   return ${number(RISE)} * (sin(${A} * q.x + ${B} * sin(${C} * q.y)) + sin(${D} * q.y + ${E} * sin(${F} * q.x + ${G})));
 }
 vec3 cutAt(vec2 q) {
-  return q.x * ${vector(ALONG)} + q.y * ${vector(ASIDE)} + riseAt(q) * ${vector(ACROSS)};
+  return q.x * ${vector(ALONG)} + q.y * ${vector(ASIDE)} + riseAt(q) * ${vector(ACROSS)} + uLots;
 }
 vec3 cutAround(vec2 q, float around) {
   vec4 waves = floor(vec4(${A}, ${C}, ${D}, ${F}) * around / 6.2831853 + 0.5) * 6.2831853 / around;
@@ -88,7 +100,7 @@ vec3 cutAround(vec2 q, float around) {
   return q.x * along + q.y * aside + rise * ${vector(ACROSS)};
 }
 vec3 cutThrough(vec3 q) {
-  return q.x * ${vector(ALONG)} + q.z * ${vector(ASIDE)} + (q.y + riseAt(vec2(dot(q.xy, ${vector(LINE)}), q.z))) * ${vector(ACROSS)};
+  return q.x * ${vector(ALONG)} + q.z * ${vector(ASIDE)} + (q.y + riseAt(vec2(dot(q.xy, ${vector(LINE)}), q.z))) * ${vector(ACROSS)} + uLots;
 }
 #endif
 `;
