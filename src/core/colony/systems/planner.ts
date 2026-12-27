@@ -80,6 +80,7 @@ import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
 import { dailyNeeds, foodTargetDays } from './life-support.ts';
+import { stormsMatter } from './environment.ts';
 import { envelopesNeeded } from './lift.ts';
 import { generatorOutput, measurePowerDemand } from './power.ts';
 
@@ -504,6 +505,9 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
   }
 }
 
+/** A storm that goes on for longer than this makes a council want generators that need no sun. */
+const LONG_STORM_DAYS = 110;
+
 /**
  * Power for the darkest weeks. A council that has seen a storm, or is careful by
  * nature, wants something that runs without light, at least for air and warmth.
@@ -519,7 +523,15 @@ export function missingBackup(context: ColonyContext): number {
     else steady += output;
   }
   if (solar < steady) return 0;
-  const seen = eventsOf(state, 'storm').some((event) => event.weight >= 2);
+  const seen = state.environment.storms.some(
+    ({ event, startDay, endDay, strength }) =>
+      state.log[event]!.weight >= 2 ||
+      // What a long one costs is the light of a season. The council reckons with it from its first
+      // day, a little early, because every colony so far has done so.
+      (strength !== null &&
+        endDay - startDay > LONG_STORM_DAYS &&
+        stormsMatter(context.facts, strength)),
+  );
   const share = clamp(0.75 * state.society.caution + (seen ? 0.2 : -0.1), 0, 0.8);
   return Math.max(0, measurePowerDemand(context).lifeSupport * share - steady);
 }

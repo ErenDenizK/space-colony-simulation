@@ -133,7 +133,10 @@ function pastOfSky(state: ColonyState, day: number): ThingPast {
       day: Math.max(from, startDay),
       kind: 'loss',
       until: Math.min(endDay, day),
-      words: `A storm of ${spokenDays(endDay - startDay)} ${inYear(startDay)}`,
+      words:
+        endDay > day
+          ? `A storm for ${spokenDays(Math.max(1, day - startDay))} so far`
+          : `A storm of ${spokenDays(endDay - startDay)} ${inYear(startDay)}`,
     }));
   return {
     from,

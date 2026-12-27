@@ -7,6 +7,7 @@ import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type Blight,
+  type ColonyEvent,
   type ColonyState,
   type ColonySystem,
 } from '../types.ts';
@@ -66,22 +67,34 @@ function sayLoss(share: number): string {
         : 'a third of the crops';
 }
 
+/** From this share on, a loss is news for the whole town. */
+const HEAVY_LOSS = 0.55;
+
 /** The next sowing of a great failure: first worse, because the seeds came from sick plants. */
 function turnBlight(state: ColonyState, blight: Blight): void {
   const [next] = blight.turns;
   if (!next || state.clock.day < next.day) return;
   blight.turns.shift();
   const worse = next.share > blight.share;
+  // What a harvest has lost is known when it is in, and not on the day on which a leaf wilts.
+  const took = `The ${blight.disease} took ${sayLoss(blight.share)}.`;
+  const heavy = blight.share > HEAVY_LOSS;
   blight.share = next.share;
   const event = record(state, {
     kind: 'blight',
-    weight: worse ? 2 : 0,
+    weight: worse ? 3 : heavy ? 2 : 0,
     text: worse
-      ? `The ${blight.disease} comes back with the next sowing, and worse. It takes ${sayLoss(next.share)}.`
-      : `More beds are healthy again. The ${blight.disease} still takes ${sayLoss(next.share)}.`,
+      ? `${took} It comes back with the next sowing, and worse.`
+      : `${took} More beds are healthy now.`,
     causes: [
       { event: blight.event },
-      ...(worse ? [{ fact: 'The new seeds came from sick plants.' }] : []),
+      ...(worse
+        ? [
+            {
+              fact: 'The new seeds came from sick plants. It is in the pipes, and every bed drinks from them.',
+            },
+          ]
+        : []),
     ],
   });
   if (worse) blight.event = event;
@@ -91,6 +104,22 @@ function turnBlight(state: ColonyState, blight: Blight): void {
   const { source } = before;
   const { share, endDay } = blight;
   state.farm.past.push({ source, event, share, startDay: state.clock.day, endDay });
+}
+
+/**
+ * The first line about the disease that a line of the log tells of. What is asked about it, and
+ * how heavy it was, belongs to that day.
+ */
+export function beginningOf({ farm, log }: ColonyState, event: ColonyEvent): ColonyEvent {
+  const stretch = farm.past.findLast((one) => one.event === event.id || one.startDay < event.day);
+  return stretch ? log[stretch.source]! : event;
+}
+
+/** Whether the disease that a line begins with came back worse, or was called great by old rules. */
+export function cameBackWorse(state: ColonyState, first: ColonyEvent): boolean {
+  return state.log.some(
+    (event) => event.kind === 'blight' && event.weight === 3 && beginningOf(state, event) === first,
+  );
 }
 
 export const farmSystem: ColonySystem = {
@@ -104,8 +133,8 @@ export const farmSystem: ColonySystem = {
     if (farm.blight && state.clock.day >= farm.blight.endDay) {
       record(state, {
         kind: 'blight',
-        weight: 0,
-        text: 'The new beds are healthy.',
+        weight: farm.blight.share > HEAVY_LOSS ? 2 : 0,
+        text: `The ${farm.blight.disease} took ${sayLoss(farm.blight.share)}. The new beds are healthy.`,
         causes: [{ event: farm.blight.event }],
       });
       farm.lastBlight = farm.blight;
@@ -140,10 +169,10 @@ export const farmSystem: ColonySystem = {
         : random.pick(DISEASES);
     const event = record(state, {
       kind: 'blight',
-      weight: great ? 3 : share > 0.55 ? 2 : 1,
+      weight: 1,
       text: returns
-        ? `The ${disease} is back and takes ${sayLoss(share)}.`
-        : `A ${disease} takes ${sayLoss(share)}.${great ? ' It is in the pipes, and every bed drinks from them.' : ''}`,
+        ? `The ${disease} is back in the greenhouses.`
+        : `Plants sicken in the greenhouses. A ${disease} spreads from bed to bed.`,
       causes: returns
         ? [{ event: spores.event }, { fact: 'It had stayed in the pipes and in the seeds.' }]
         : [{ fact: 'All the beds share the same water, the same air, and the same seeds.' }],

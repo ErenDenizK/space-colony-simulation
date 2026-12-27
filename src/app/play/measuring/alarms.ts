@@ -122,7 +122,8 @@ const ALARMS: Partial<Record<MeasureName, Alarm>> = {
   crops: (past, day) => {
     const blight = blightOn(past, day);
     if (!blight) return 0;
-    const isGreat = past.state.log[blight.source]!.weight === 3;
+    // Up to rules 19, its first line said so, and since then the one about the second sowing does.
+    const isGreat = [blight.source, blight.event].some((id) => past.state.log[id]!.weight === 3);
     // Whoever hears that it is in the pipes knows that it can take the next harvest as well.
     return isGreat ? 0.45 + 0.4 * blight.share : 0.45 * blight.share;
   },

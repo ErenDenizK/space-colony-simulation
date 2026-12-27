@@ -51,9 +51,9 @@ const PLAIN: EventType = {
   machines: null,
 };
 
-/** The name of a disease, as the text of its first event gives it. */
+/** The name of a disease, as one of the lines about it gives it. */
 function nameDisease({ text }: ColonyEvent): string | null {
-  const name = /^(?:An?|The) (.+?) (?:spreads|takes|is back)/.exec(text)?.[1];
+  const name = /(?:^|\. )(?:An?|The) (.+?) (?:spreads|takes|took|is back)/.exec(text)?.[1];
   return name ? `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}` : null;
 }
 
