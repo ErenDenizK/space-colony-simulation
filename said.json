@@ -1,0 +1,314 @@
+{
+  "town-0": {
+    "ms": 200,
+    "eye": [
+      6432,
+      25866,
+      20462
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 7050170,
+    "calls": 792,
+    "textures": 16
+  },
+  "a-hill-morning-0": {
+    "ms": 171,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5794370,
+    "calls": 805,
+    "textures": 16
+  },
+  "b-hill-noon-0": {
+    "ms": 171,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 4656365,
+    "calls": 649,
+    "textures": 16
+  },
+  "c-hill-evening-0": {
+    "ms": 169,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5893404,
+    "calls": 825,
+    "textures": 16
+  },
+  "town-1": {
+    "ms": 262,
+    "eye": [
+      6432,
+      25866,
+      20462
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 7350225,
+    "calls": 807,
+    "textures": 16
+  },
+  "a-hill-morning-1": {
+    "ms": 199,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5751530,
+    "calls": 786,
+    "textures": 16
+  },
+  "b-hill-noon-1": {
+    "ms": 205,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 4561531,
+    "calls": 601,
+    "textures": 16
+  },
+  "c-hill-evening-1": {
+    "ms": 112,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5797713,
+    "calls": 774,
+    "textures": 16
+  },
+  "town-2": {
+    "ms": 290,
+    "eye": [
+      6432,
+      25866,
+      20462
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 7350225,
+    "calls": 807,
+    "textures": 16
+  },
+  "a-hill-morning-2": {
+    "ms": 199,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5751530,
+    "calls": 786,
+    "textures": 16
+  },
+  "b-hill-noon-2": {
+    "ms": 203,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 4561531,
+    "calls": 601,
+    "textures": 16
+  },
+  "c-hill-evening-2": {
+    "ms": 112,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5797713,
+    "calls": 774,
+    "textures": 16
+  },
+  "town-3": {
+    "ms": 282,
+    "eye": [
+      6432,
+      25866,
+      20462
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 7350225,
+    "calls": 807,
+    "textures": 16
+  },
+  "a-hill-morning-3": {
+    "ms": 179,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5751530,
+    "calls": 786,
+    "textures": 16
+  },
+  "b-hill-noon-3": {
+    "ms": 203,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 4561531,
+    "calls": 601,
+    "textures": 16
+  },
+  "c-hill-evening-3": {
+    "ms": 112,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5797713,
+    "calls": 774,
+    "textures": 16
+  },
+  "town-4": {
+    "ms": 266,
+    "eye": [
+      6432,
+      25866,
+      20462
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 7350225,
+    "calls": 807,
+    "textures": 16
+  },
+  "a-hill-morning-4": {
+    "ms": 200,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5751530,
+    "calls": 786,
+    "textures": 16
+  },
+  "b-hill-noon-4": {
+    "ms": 205,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 4561531,
+    "calls": 601,
+    "textures": 16
+  },
+  "c-hill-evening-4": {
+    "ms": 113,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5797713,
+    "calls": 774,
+    "textures": 16
+  },
+  "town-5": {
+    "ms": 276,
+    "eye": [
+      6432,
+      25866,
+      20462
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 7350225,
+    "calls": 807,
+    "textures": 16
+  },
+  "a-hill-morning-5": {
+    "ms": 199,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5751530,
+    "calls": 786,
+    "textures": 16
+  },
+  "b-hill-noon-5": {
+    "ms": 201,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 4561531,
+    "calls": 601,
+    "textures": 16
+  },
+  "c-hill-evening-5": {
+    "ms": 111,
+    "eye": [
+      379,
+      15,
+      6
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5797713,
+    "calls": 774,
+    "textures": 16
+  }
+}
