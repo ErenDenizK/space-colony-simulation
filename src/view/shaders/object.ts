@@ -802,7 +802,11 @@ vec3 shaded() {
         // Wipers and hands reach a part of it, and no two homes were cleaned on the same day.
         float clings = 0.5 + 0.5 * smoothstep(-0.1, 0.7, level) + 0.5 * nook + 0.3 * max(dot(n.xz, -uWind), 0.0)
           + 0.5 * (speckled.r - 0.5) + 0.3 * (speck - 0.5) + 0.7 * (vState.z - 0.5);
-        aged = max(aged, clamp(uSkyFaces.w * clings * (earthen ? 0.55 : 0.85), 0.0, 0.8) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x)));
+        float coat = clamp(uSkyFaces.w * clings * (earthen ? 0.55 : 0.85), 0.0, 0.8) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x));
+        // People painted frames, doors, and masts so that one finds them in all that dust. They wipe those,
+        // and a color unlike that of the dust shows through a thin film. Undyed cloth is not that unlike.
+        float painted = smoothstep(0.5, 0.6, distance(normalize(color + 1e-4), normalize(dust)));
+        aged = max(aged, coat * (1.0 - painted * mix(0.8, 0.45, smoothstep(0.35, 0.95, level))));
       }
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;
