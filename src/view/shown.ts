@@ -1152,14 +1152,17 @@ export class ShownColony {
 
   /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
   strew({ x, y, z }: Vector3): void {
-    const near = this.reading.layout.nearStones?.around(x, z, y - this.ground(x, z));
+    const near = this.reading.layout.nearStones?.around(x, z, y - this.ground(x, z), this.day);
     if (!near) return;
     const { footing } = this.place.world.surface;
     this.town.setStones(
       near,
       near.stones
         .filter(({ scale }) => scale > GATHERS)
-        .map((stone) => stoneInWind(stone, objectModel(stone.kind, stone.variant), footing)),
+        .map((stone) => {
+          const lies = stoneInWind(stone, objectModel(stone.kind, stone.variant), footing);
+          return { ...lies, height: lies.height * (stone.flat ?? 1) };
+        }),
     );
   }
 

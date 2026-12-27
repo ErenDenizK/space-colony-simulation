@@ -40,7 +40,15 @@ export const dugDepth = (variant: number): number =>
 /** How wrong a house would look that differs in one of these from what was planned. */
 const MISFIT: Readonly<Record<string, number>> = { hands: 8, matter: 6, frigid: 2, weight: 1 };
 
-/** The version of the house with this number in the order of building. */
+/** A home may be this wrong and still be one that somebody there might have built. */
+const FORGIVEN = 3;
+/** One home in so many was planned by somebody who did not do it as everybody does. */
+const OWN_WAY = 3;
+
+/**
+ * The version of the house with this number in the order of building. Most follow the plan as
+ * closely as they can. Now and then one follows it less closely, or a street would show two shapes.
+ */
 export function homeVariant(plan: HomePlan & { way: BuiltWay }, number: number): number {
   const wanted = homeValues(plan);
   const misfit = (values: Readonly<Record<string, number>>): number =>
@@ -53,6 +61,11 @@ export function homeVariant(plan: HomePlan & { way: BuiltWay }, number: number):
   );
   if (fits.length === 0) return number % CRATES;
   const least = Math.min(...fits.map(({ values }) => misfit(values)));
-  const shapes = fits.filter(({ values }) => misfit(values) === least);
-  return shapes[number % shapes.length]!.variant;
+  const closest = fits.filter(({ values }) => misfit(values) === least);
+  const others = fits.filter(
+    ({ values }) => misfit(values) > least && misfit(values) <= least + FORGIVEN,
+  );
+  const isOwn = number % OWN_WAY === OWN_WAY - 1 && others.length > 0;
+  if (isOwn) return others[Math.floor(number / OWN_WAY) % others.length]!.variant;
+  return closest[number % closest.length]!.variant;
 }

@@ -42,10 +42,8 @@ export function kindsOf(
   { east, up, south, distance }: SiteFrame,
   lay: Lay | null,
   surfDepth: number,
-  /** How far the tide has fallen, in meters. The shore goes on up to where it stood. */
-  ebb = 0,
 ): Uint8Array {
-  const dryAbove = Math.max(DRY.meters, DRY.climbs * stormReach) + ebb;
+  const dryAbove = Math.max(DRY.meters, DRY.climbs * stormReach);
   /** Whether ice may lie on the water somewhere near this place along the axis. */
   const freezes = (along: number): boolean => {
     for (let k = -2; k <= 2; k += 1)
@@ -65,7 +63,7 @@ export function kindsOf(
         (east[1] * cx + up[1] * cy + south[1] * cz) / Math.sqrt(cx * cx + cy * cy + cz * cz);
       return freezes(along) ? SHORE : high < -surfDepth ? DEEP : SURF;
     }
-    const far = Math.hypot(x, z) > DRY_FAR.from ? DRY_FAR.meters + ebb : 0;
+    const far = Math.hypot(x, z) > DRY_FAR.from ? DRY_FAR.meters : 0;
     return low > Math.max(dryAbove, far) ? LAND : SHORE;
   });
 }
