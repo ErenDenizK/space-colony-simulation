@@ -650,7 +650,7 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
-  light.colony = colonyAt(p, n, upward);
+  light.colony = colonyAt(p, n, upward); light.sky *= 0.05; light.star *= 1.6;
   return light;
 }
 
