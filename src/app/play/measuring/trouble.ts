@@ -25,11 +25,31 @@ export function stormOn({ state }: Past, day: number): Storm | null {
   return storm && storm.endDay > day ? storm : null;
 }
 
-/** The disease of the crops on a day, with the share of the harvest that it takes. */
-export function blightOn({ state }: Past, day: number): PastBlight | null {
+/**
+ * The disease of the crops on a day. Its share is what the harvest will have lost when it is in, so
+ * nobody knows it yet: `lossTold` says what can be shown.
+ */
+function blightOn({ state }: Past, day: number): PastBlight | null {
   const { past } = state.farm;
   const blight = past[upTo(past, day, ({ startDay }) => startDay) - 1];
   return blight && blight.endDay > day ? blight : null;
+}
+
+/** The day on which the disease in the beds began that people have to do with on a day. */
+export function blightSince(past: Past, day: number): number | null {
+  const blight = blightOn(past, day);
+  return blight && past.state.log[blight.source]!.day;
+}
+
+/**
+ * Share of the last harvest that the disease in the beds took, as soon as the log has told it.
+ * While it is in the beds for the first time, nobody knows.
+ */
+export function lossTold(past: Past, day: number): number | null {
+  const blight = blightOn(past, day);
+  if (!blight || blight.event === blight.source) return null;
+  const stretches = past.state.farm.past;
+  return stretches[stretches.indexOf(blight) - 1]!.share;
 }
 
 /** What the log says of the disease of the crops on a day. */

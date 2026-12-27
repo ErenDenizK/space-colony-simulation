@@ -26,7 +26,7 @@ import {
   type Draft,
   type Moment,
 } from './draft.ts';
-import { blightOn, fuelDaysOn } from './trouble.ts';
+import { blightSince, fuelDaysOn, lossTold } from './trouble.ts';
 
 const SHARE_OF_NEED = '% of the need';
 /** A single day would miss a dark spell between two counts, so the simulation keeps a mean. */
@@ -181,10 +181,11 @@ export function readWorks(moment: Moment): Draft[] {
     });
   }
 
-  const blight = blightOn(past, day);
+  const sickSince = blightSince(past, day);
   const greenhouses = past.works(day, 'greenhouse');
   const technology = sample?.technology ?? 0;
-  const fed = greenhouses * GREENHOUSE_FEEDS * (1 + 0.35 * technology) * (1 - (blight?.share ?? 0));
+  // What a disease in the beds takes is known when the harvest is in, and not before.
+  const fed = greenhouses * GREENHOUSE_FEEDS * (1 + 0.35 * technology);
   drafts.push({
     name: 'greenhouses',
     label: 'Greenhouses',
@@ -193,16 +194,15 @@ export function readWorks(moment: Moment): Draft[] {
     level: clamp(fed / Math.max(1, past.people.on(day)), 0, 1),
     past: past.dailyLineOf('greenhouses', day, (on) => past.works(on, 'greenhouse')),
   });
-  if (blight)
+  if (sickSince !== null) {
+    const loss = lossTold(past, day);
     drafts.push({
       name: 'crops',
       label: 'Crop disease',
-      value: percent(blight.share),
-      unit: '% of the harvest lost',
-      level: 1 - blight.share,
-      past: past.dailyLineOf('crops', day, (on) => blightOn(past, on)?.share ?? 0),
-      says: shared,
+      ...lastingSince(sickSince, day),
+      when: loss === null ? SO_FAR : `so far, and ${percent(loss)}% of the last harvest lost`,
     });
+  }
 
   const running = past.works(day);
   const standing = past.stands(day);

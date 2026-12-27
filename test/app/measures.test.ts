@@ -6,6 +6,7 @@ import {
   type Measure,
   type MeasureName,
 } from '../../src/app/play/measures.ts';
+import { lastingSince } from '../../src/app/play/measuring/draft.ts';
 import { waveMeters, windNow } from '../../src/core/colony/afloat.ts';
 import { ageYears, living, outsideKelvin } from '../../src/core/colony/colony.ts';
 import { foundColony, runColony, stepColony } from '../../src/core/colony/engine.ts';
@@ -51,7 +52,8 @@ function heldNow(context: ColonyContext): Partial<Record<MeasureName, string>> {
     ...(storm && { storm: String(Math.max(1, day - storm.startDay)) }),
     ...(outbreak && { illness: String(Math.max(1, day - state.log[outbreak.event]!.day)) }),
     ...(strike && { strike: String(Math.max(1, day - state.log[strike.event]!.day)) }),
-    ...(blight && { crops: String(Math.round(blight.share * 100)) }),
+    // What it takes from the harvest is nobody's to know yet, so the reading says since when.
+    ...(blight && { crops: lastingSince(blight.startedDay, day).value }),
     ...(facts.site.kind === 'sea' && {
       wind: windNow(context).toFixed(1).replace('.0', ''),
       waves: waveMeters(facts, windNow(context)).toFixed(1).replace('.0', ''),
@@ -123,6 +125,33 @@ describe('measures of a finished run', () => {
           if (measure.name !== 'ship') expect(now.get(measure.name)).toEqual(measure);
         }
       }
+  });
+
+  it('say what a disease takes from the crops when the log does, and not before', () => {
+    const { state, facts } = runColony(createExperiment(findPreset('titan'), 3, {}, 100));
+    let kept = 0;
+    let told = 0;
+    state.farm.past.forEach((stretch, i) => {
+      const isFirst = stretch.event === stretch.source;
+      const shareNow = String(Math.round(stretch.share * 100));
+      const before = isFirst ? null : String(Math.round(state.farm.past[i - 1]!.share * 100));
+      // Another share must not change a word before the log has told this one.
+      const other = structuredClone(state);
+      other.farm.past[i]!.share = stretch.share / 2;
+      for (let day = stretch.startDay; day < stretch.endDay; day += 10) {
+        const page = measuresOn(state, facts, day);
+        const reading = page.find(({ name }) => name === 'crops')!;
+        expect(reading.when).toBe(
+          before === null ? 'so far' : `so far, and ${before}% of the last harvest lost`,
+        );
+        expect(`${reading.value} ${reading.unit}`).not.toBe(`${shareNow} %`);
+        expect(JSON.stringify(measuresOn(other, facts, day))).toBe(JSON.stringify(page));
+        if (before === null) kept += 1;
+        else told += 1;
+      }
+    });
+    expect(kept).toBeGreaterThan(20);
+    expect(told).toBeGreaterThan(20);
   });
 
   it('say until the first count only what came with the first ship', () => {

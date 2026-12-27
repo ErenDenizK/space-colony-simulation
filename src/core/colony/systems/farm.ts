@@ -70,25 +70,28 @@ function sayLoss(share: number): string {
 /** From this share on, a loss is news for the whole town. */
 const HEAVY_LOSS = 0.55;
 
-/** The next sowing of a great failure: first worse, because the seeds came from sick plants. */
+/**
+ * The next sowing of a great failure. The new plants have only just been set, so the log says what
+ * the last harvest lost and that the disease goes on. What this one loses is told when it is in.
+ */
 function turnBlight(state: ColonyState, blight: Blight): void {
   const [next] = blight.turns;
   if (!next || state.clock.day < next.day) return;
   blight.turns.shift();
-  const worse = next.share > blight.share;
-  // What a harvest has lost is known when it is in, and not on the day on which a leaf wilts.
-  const took = `The ${blight.disease} took ${sayLoss(blight.share)}.`;
-  const heavy = blight.share > HEAVY_LOSS;
+  const before = state.farm.past.at(-1)!;
+  const isFirst = before.event === before.source;
+  const worse = !isFirst && blight.share > state.farm.past.at(-2)!.share;
+  const took = `The ${blight.disease} took ${sayLoss(blight.share)}`;
   blight.share = next.share;
   const event = record(state, {
     kind: 'blight',
-    weight: worse ? 3 : heavy ? 2 : 0,
-    text: worse
-      ? `${took} It comes back with the next sowing, and worse.`
-      : `${took} More beds are healthy now.`,
+    weight: worse ? 3 : 2,
+    text: isFirst
+      ? `${took}, and the new beds sicken as well.`
+      : `${took}${worse ? ', more than the last time' : ''}. New beds are sown, and it is still among them.`,
     causes: [
       { event: blight.event },
-      ...(worse
+      ...(isFirst
         ? [
             {
               fact: 'The new seeds came from sick plants. It is in the pipes, and every bed drinks from them.',
@@ -97,9 +100,8 @@ function turnBlight(state: ColonyState, blight: Blight): void {
         : []),
     ],
   });
-  if (worse) blight.event = event;
+  if (isFirst) blight.event = event;
   // The record starts a new stretch, so that the picture knows how many beds were bare on any day.
-  const before = state.farm.past.at(-1)!;
   before.endDay = state.clock.day;
   const { source } = before;
   const { share, endDay } = blight;
@@ -115,7 +117,7 @@ export function beginningOf({ farm, log }: ColonyState, event: ColonyEvent): Col
   return stretch ? log[stretch.source]! : event;
 }
 
-/** Whether the disease that a line begins with came back worse, or was called great by old rules. */
+/** Whether the disease that a line begins with took more the second time, or was great by old rules. */
 export function cameBackWorse(state: ColonyState, first: ColonyEvent): boolean {
   return state.log.some(
     (event) => event.kind === 'blight' && event.weight === 3 && beginningOf(state, event) === first,

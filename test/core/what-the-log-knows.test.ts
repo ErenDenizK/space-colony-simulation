@@ -95,6 +95,29 @@ describe('a disease in the beds', () => {
     expect(seen).toBeGreaterThan(10);
   });
 
+  it('is said to be worse than the last time only when that harvest is in', () => {
+    const inWords = (share: number): string =>
+      share > 0.8 ? 'nearly all' : share > 0.6 ? 'most' : share > 0.4 ? 'half' : 'a third';
+    let great = 0;
+    for (const state of states)
+      for (const source of new Set(state.farm.past.map((stretch) => stretch.source))) {
+        const stretches = state.farm.past.filter((stretch) => stretch.source === source);
+        const lines = linesOf(state, source);
+        // Each line tells of the harvest before it, and none of the one that has just been sown.
+        lines.slice(1).forEach(({ day, text, weight }, i) => {
+          const { startDay, share } = stretches[i]!;
+          expect(day).toBeGreaterThan(startDay);
+          expect(text).toContain(`took ${inWords(share)}`);
+          const isWorse = i > 0 && share > stretches[i - 1]!.share;
+          expect(text.includes('more than the last time')).toBe(isWorse);
+          expect(weight === 3).toBe(isWorse);
+        });
+        if (stretches.length > 1) great += 1;
+        for (const { text } of lines) expect(text).not.toMatch(/worse|next sowing|will/);
+      }
+    expect(great).toBeGreaterThan(1);
+  });
+
   it('is asked about on its first day, whichever of its lines somebody opens', () => {
     let asked = 0;
     for (const state of states)
