@@ -34,12 +34,15 @@ import {
   flat,
   gapBetween,
   headingTo,
+  isOffLines,
   lineFromBox,
+  piecesOf,
   placeAlong,
   spotsIn,
   toCentimeter,
   toMilliradian,
   type Box,
+  type Piece,
   type Spot,
 } from './plane.ts';
 import { shipBox, SHIP_METERS, Sight, tallOf, WINDOW_ASPECT, type Solid } from './sight.ts';
@@ -338,6 +341,7 @@ class Surveyor {
   private readonly land: Land;
   private readonly net: Net;
   private readonly streets: ReadonlyMap<string, { half: number; line: readonly Spot[] }>;
+  private readonly pieces: readonly Piece[];
   /** Streets with buildings along them. Nobody builds beside the others. */
   private readonly settled: ReadonlySet<string>;
   private readonly stones: readonly Spot[];
@@ -355,6 +359,7 @@ class Surveyor {
     this.streets = new Map(
       survey.streets.map(({ name, half, line }) => [name, { half, line: spotsIn(line) }]),
     );
+    this.pieces = [...this.streets.values()].flatMap(({ half, line }) => piecesOf(half, line));
     this.stones = stonesOf(survey);
     this.settled = new Set(survey.rows.map(({ street }) => street));
     const { x, z } = survey.eye;
@@ -617,9 +622,7 @@ class Surveyor {
               piles.every((other) => gapBetween(pile, other) > BESIDE_PILE.way) &&
               lineFromBox(way, pile, 1) > BESIDE_PILE.way,
           ) &&
-          [...this.streets.values()].every(
-            ({ half, line }) => lineFromBox(line, pile, half + 1) > half + BESIDE_PILE.street,
-          ),
+          isOffLines(this.pieces, pile, BESIDE_PILE.street),
       )
     );
   }
@@ -637,9 +640,7 @@ class Surveyor {
       gapBetween(box, yard) > 5 &&
       gapBetween(box, shelves) > 5 &&
       !this.sight.some((spot) => awayFromBox(box, spot) < 1) &&
-      [...this.streets.values()].every(
-        ({ half, line }) => lineFromBox(line, box, half + 2) > half + 1.4,
-      ) &&
+      isOffLines(this.pieces, box, 1.4) &&
       this.stones.every(
         (stone) => apart(stone, at) > reach + still || awayFromBox(box, stone) > still,
       )

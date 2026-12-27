@@ -35,13 +35,14 @@ import {
   awayFromBox,
   beside,
   flat,
-  lineFromBox,
+  isOffLines,
+  piecesOf,
   spotsIn,
   type Box,
   type Spot,
 } from './plane.ts';
 import { placesOf } from './places.ts';
-import { stonesOf, type Circle, type Lot, type OtherWay, type Survey } from './survey.ts';
+import { stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
 
 /** Days that a stone takes to appear, as in `graves.ts`. */
 const APPEARING = 40;
@@ -258,31 +259,6 @@ export function pileStacks({ x, z, heading, width }: Box): Spot[] {
 
 type Free = (x: number, z: number, r: number) => boolean;
 
-/** A short piece of a street or a way, half as wide as it is, and the circle around it. */
-interface Piece {
-  half: number;
-  line: readonly Spot[];
-  around: Circle;
-}
-/** From corner to corner of a line, in one piece. */
-const CORNERS = 8;
-
-const piecesOf = (half: number, line: readonly Spot[]): Piece[] =>
-  Array.from({ length: Math.ceil((line.length - 1) / CORNERS) }, (_, i) => {
-    const own = line.slice(i * CORNERS, (i + 1) * CORNERS + 1);
-    const [x, z] = own[own.length >> 1]!;
-    const radius = Math.max(...own.map((spot) => apart(spot, [x, z])));
-    return { half, line: own, around: { x, z, radius } };
-  });
-
-/** Whether something round lies beside all lines. It is far from most of them, and asks them first. */
-const isOffLines = (pieces: readonly Piece[], at: Spot, r: number): boolean =>
-  pieces.every(
-    ({ half, line, around: { x, z, radius } }) =>
-      apart(at, [x, z]) > radius + half + r + 1 ||
-      lineFromBox(line, dotAt(...at), half + r + 1) > half + r,
-  );
-
 const dotAt = (x: number, z: number): Box => ({ x, z, heading: 0, width: 0.01, depth: 0.01 });
 
 /** Where a rock of the land may lie. Robots and the first people have cleared the rest. */
@@ -302,7 +278,7 @@ function freeOfTown(survey: Survey): Free {
       boxes.every((box) => awayFromBox(box, at) > r + CLEAR.walls) &&
       stones.every((stone) => apart(stone, at) > r + 2) &&
       !(r > 0.6 && isBeforeEye(survey, at)) &&
-      isOffLines(pieces, at, r)
+      isOffLines(pieces, dotAt(x, z), r)
     );
   };
 }
@@ -313,5 +289,5 @@ function freeOfLots(taken: readonly Lot[]): Free {
   const pieces = taken.flatMap(({ way }) => piecesOf(CLEAR.way, spotsIn(way)));
   return (x, z, r) =>
     boxes.every((box) => awayFromBox(box, [x, z]) > r + CLEAR.walls) &&
-    isOffLines(pieces, [x, z], r);
+    isOffLines(pieces, dotAt(x, z), r);
 }

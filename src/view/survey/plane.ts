@@ -136,6 +136,35 @@ export function lineFromBox(line: readonly Spot[], box: Box, within = Infinity):
   return least;
 }
 
+/** A short piece of a street or a way, and the circle around it. */
+export interface Piece {
+  line: readonly Spot[];
+  /** From the middle of the street to its side, in meters. */
+  half: number;
+  middle: Spot;
+  radius: number;
+}
+/** A piece reaches over so many corners of its line. */
+const CORNERS = 8;
+
+/** Cuts a line into pieces, so that whoever is far away need not look at each of its corners. */
+export const piecesOf = (half: number, line: readonly Spot[]): Piece[] =>
+  Array.from({ length: Math.max(1, Math.ceil((line.length - 1) / CORNERS)) }, (_, i) => {
+    const own = line.slice(i * CORNERS, (i + 1) * CORNERS + 1);
+    const middle = own[own.length >> 1]!;
+    return { line: own, half, middle, radius: Math.max(...own.map((spot) => apart(spot, middle))) };
+  });
+
+/** Whether a box keeps more than `room` meters to the side of every street. */
+export function isOffLines(pieces: readonly Piece[], box: Box, room: number): boolean {
+  const reach = Math.hypot(box.width, box.depth) / 2;
+  return pieces.every(
+    ({ line, half, middle, radius }) =>
+      apart([box.x, box.z], middle) > radius + reach + half + room + 1 ||
+      lineFromBox(line, box, half + room + 1) > half + room,
+  );
+}
+
 /** How far a place is from a box, seen from the middle of the box. */
 function awayFrom(halfWidth: number, halfDepth: number, atRight: number, atAhead: number): number {
   const [right, ahead] = [Math.abs(atRight) - halfWidth, Math.abs(atAhead) - halfDepth];

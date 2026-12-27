@@ -21,9 +21,16 @@ export class Land {
   readonly front: number;
   private readonly heights: Float64Array;
   private readonly inland: Float64Array | null;
+  /** Whoever looks for a lot moves a building by a meter at a time and asks for many spots again. */
+  private readonly known = new Map<string, ReturnType<GroundProbe>>();
 
   constructor(probe: GroundProbe, front: number) {
-    this.probe = probe;
+    this.probe = (x, z) => {
+      const key = `${x} ${z}`;
+      const found = this.known.get(key) ?? probe(x, z);
+      this.known.set(key, found);
+      return found;
+    };
     this.front = front;
     this.heights = new Float64Array(LINES * LINES);
     const flooded = new Uint8Array(LINES * LINES);
@@ -104,20 +111,19 @@ export class Land {
     // The grid tells quickly what is far too uneven.
     const rough = netOver(box, 0).map(([x, z]) => between(this.heights, x, z));
     if (Math.max(...rough) - Math.min(...rough) > 1.4 * most) return false;
-    return this.relief(box, 0.5) <= most && this.isDry(box, 2);
+    // The first spot that is too high or too low is enough.
+    let [low, high] = [Infinity, -Infinity];
+    for (const spot of netOver(box, 0.5)) {
+      const { y, steep } = this.probe(...spot);
+      [low, high] = [Math.min(low, y), Math.max(high, y)];
+      if (steep || high - low > most) return false;
+    }
+    return this.isDry(box, 2);
   }
 
   /** Whether no storm reaches any part of a box, with some room around it. */
   isDry(box: Box, room = 0): boolean {
     return netOver(box, room).every((spot) => !this.probe(...spot).flooded);
-  }
-
-  /** How much the ground under a box differs in height, in meters, or Infinity where it is steep. */
-  relief(box: Box, room = 0): number {
-    const found = netOver(box, room).map((spot) => this.probe(...spot));
-    if (found.some(({ steep }) => steep)) return Infinity;
-    const heights = found.map(({ y }) => y);
-    return Math.max(...heights) - Math.min(...heights);
   }
 }
 

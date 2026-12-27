@@ -59,9 +59,12 @@ function siteOn(planet: Planet): Site {
   return { probe: probeOf(world, terrainOf(world)), front: world.front };
 }
 let site: Site;
+/** Drawing a whole sheet takes 10 s, and a minute on a computer that others use as well. */
+const SLOW = 240_000;
+
 beforeAll(() => {
   site = siteOn(experiment.planet);
-}, 60_000);
+}, SLOW);
 
 const nameOf = ({ kind, number }: Lot): string => `${kind} ${number}`;
 /** Places all over a box, no more than two meters from each other. */
@@ -256,53 +259,73 @@ describe('the survey of the founding trial', () => {
     expect(seen.filter((one) => one > 0).length).toBeGreaterThan(6);
   });
 
-  it('lets whoever stands among the dead see the water, and nothing that people built', () => {
-    const solid = lots.map((lot) => lot as Box);
-    for (const stone of stonesOf(survey)) {
-      // Somewhere between southwest and west, where the sun goes down in the summer.
-      const open = [215, 225, 235, 245, 255].filter((degrees) => {
-        const line = [stone, beside(stone, fromCompass(degrees), 0, 260)];
-        return solid.every((box) => lineFromBox(line, box) > 1);
-      });
-      const wet = open.filter((degrees) =>
-        Array.from({ length: 65 }, (_, i) => beside(stone, fromCompass(degrees), 0, 4 * i)).some(
-          (spot) => site.probe(...spot).wet,
-        ),
-      );
-      expect(wet.length, stone.join(' ')).toBeGreaterThan(2);
-    }
-  });
+  it(
+    'lets whoever stands among the dead see the water, and nothing that people built',
+    () => {
+      const solid = lots.map((lot) => lot as Box);
+      for (const stone of stonesOf(survey)) {
+        // Somewhere between southwest and west, where the sun goes down in the summer.
+        const open = [215, 225, 235, 245, 255].filter((degrees) => {
+          const line = [stone, beside(stone, fromCompass(degrees), 0, 260)];
+          return solid.every((box) => lineFromBox(line, box) > 1);
+        });
+        const wet = open.filter((degrees) =>
+          Array.from({ length: 65 }, (_, i) => beside(stone, fromCompass(degrees), 0, 4 * i)).some(
+            (spot) => site.probe(...spot).wet,
+          ),
+        );
+        expect(wet.length, stone.join(' ')).toBeGreaterThan(2);
+      }
+    },
+    SLOW,
+  );
 
-  it('keeps every lot, way, and pile clear of all others, on dry and level ground', () => {
-    expect(faultsOf(survey)).toEqual([]);
-  });
+  it(
+    'keeps every lot, way, and pile clear of all others, on dry and level ground',
+    () => {
+      expect(faultsOf(survey)).toEqual([]);
+    },
+    SLOW,
+  );
 
-  it('is, to the byte, what the tool draws again', () => {
-    const drawn = laySurvey(site, { key: survey.key, crew, ship: shipFor(crew) });
-    expect(JSON.stringify(drawn)).toBe(JSON.stringify(survey));
-  });
+  it(
+    'is, to the byte, what the tool draws again',
+    () => {
+      const drawn = laySurvey(site, { key: survey.key, crew, ship: shipFor(crew) });
+      expect(JSON.stringify(drawn)).toBe(JSON.stringify(survey));
+    },
+    SLOW,
+  );
 
-  it('takes a second sheet without a change to the first', () => {
-    const before = JSON.stringify(survey);
-    const wanted = { reactor: 2, 'battery-bank': 2, house: 6, 'oxygen-plant': 1 } as const;
-    const more = addLots(survey, site, wanted);
-    expect(JSON.stringify(survey)).toBe(before);
-    expect(JSON.stringify({ ...more, sheets: more.sheets.slice(0, 1) })).toBe(before);
-    expect(more.sheets).toHaveLength(2);
-    expect(countOf({ ...more, sheets: more.sheets.slice(1) })).toEqual(wanted);
-    expect(more.sheets[1]!.filter(({ kind }) => kind === 'house')[0]!.number).toBe(49);
-    expect(faultsOf(more)).toEqual([]);
-  });
+  it(
+    'takes a second sheet without a change to the first',
+    () => {
+      const before = JSON.stringify(survey);
+      const wanted = { reactor: 2, 'battery-bank': 2, house: 6, 'oxygen-plant': 1 } as const;
+      const more = addLots(survey, site, wanted);
+      expect(JSON.stringify(survey)).toBe(before);
+      expect(JSON.stringify({ ...more, sheets: more.sheets.slice(0, 1) })).toBe(before);
+      expect(more.sheets).toHaveLength(2);
+      expect(countOf({ ...more, sheets: more.sheets.slice(1) })).toEqual(wanted);
+      expect(more.sheets[1]!.filter(({ kind }) => kind === 'house')[0]!.number).toBe(49);
+      expect(faultsOf(more)).toEqual([]);
+    },
+    SLOW,
+  );
 
   // The outline was drawn for the cape of the trial. On other land, every building still finds good
   // ground. What was placed by hand does not, so a person has to look at each new place.
   it.each([
     ['mars', ['the yard stands in Strand']],
     ['trappist-1e', ['the way to the heap leads through water']],
-  ])('has good ground for every building on %s as well', (id, faultsByHand) => {
-    const other = siteOn(findPreset(id));
-    const drawn = laySurvey(other, { key: `${id} 0`, crew, ship: shipFor(crew) });
-    expect(countOf(drawn)).toEqual(ROOM);
-    expect(faultsOf(drawn, other)).toEqual(faultsByHand);
-  });
+  ])(
+    'has good ground for every building on %s as well',
+    (id, faultsByHand) => {
+      const other = siteOn(findPreset(id));
+      const drawn = laySurvey(other, { key: `${id} 0`, crew, ship: shipFor(crew) });
+      expect(countOf(drawn)).toEqual(ROOM);
+      expect(faultsOf(drawn, other)).toEqual(faultsByHand);
+    },
+    SLOW,
+  );
 });

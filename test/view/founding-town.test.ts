@@ -24,9 +24,11 @@ import { Living, placeOn } from './living.ts';
 const survey = JSON.parse(readFileSync('shared/founding-trial.json', 'utf8')) as Survey;
 const planet = sharedExperiment(FOUNDING_TRIAL).planet;
 let place: Place;
+/** Finished towns take half a minute, and longer on a computer that others use as well. */
+const SLOW = 240_000;
 beforeAll(() => {
   place = { ...placeOn(planet), survey };
-}, 60_000);
+}, SLOW);
 
 const flat = { lift: () => 0, floor: () => 0 };
 const read = (state: ColonyState, at: Place = place, earlier?: Reading): Reading =>
@@ -245,10 +247,14 @@ describe('a town that people build on its survey', () => {
     expect(Math.max(...over.map(({ y, height }) => y + height)) - foot).toBeGreaterThan(20);
   });
 
-  it('plans a town that stood finished as it always did, with a survey or without one', () => {
-    const state = new SharedLife(TRIAL).on(0).state;
-    const own = placeOn(sharedExperiment(TRIAL).planet);
-    const planOf = (at: Place): string => JSON.stringify(read(state, at).layout.plan);
-    expect(planOf({ ...own, survey })).toBe(planOf(own));
-  });
+  it(
+    'plans a town that stood finished as it always did, with a survey or without one',
+    () => {
+      const state = new SharedLife(TRIAL).on(0).state;
+      const own = placeOn(sharedExperiment(TRIAL).planet);
+      const planOf = (at: Place): string => JSON.stringify(read(state, at).layout.plan);
+      expect(planOf({ ...own, survey })).toBe(planOf(own));
+    },
+    SLOW,
+  );
 });
