@@ -948,6 +948,7 @@ void main() {
   }
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), groundTone(dot(up, uStarDirection)));
   if (settledShare(uSettledNear, vPosition.xz) > 0.0)
     light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);

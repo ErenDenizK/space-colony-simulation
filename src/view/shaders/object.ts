@@ -315,6 +315,9 @@ export const OBJECT_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
 ${AIR}
+#ifndef HOSTED
+#define GROUND_LIT // a guest already reads as many textures as every browser offers
+#endif
 ${LIGHT}
 ${GROUND}
 ${ROCK}
@@ -574,6 +577,8 @@ vec3 shaded() {
     // only the finest shadow map can tell where, so far from a window it does not count.
     starFrom = vTrait.z > 0.02 ? 0.0 : 2.0;
     indoors = true;
+    isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
     Light light = lightAt(vPosition, n, vTrait.z, uPlain);
     light.star *= smoothstep(0.02, 0.12, vTrait.z);
     // Walls and floor pass some of it on.
@@ -751,6 +756,8 @@ vec3 shaded() {
   // Houses stand on a deck as they do on the ground, and take some of its sky away.
   if (uAfloat.z > 0.5 && n.y > 0.6 && aboveGround(vPosition) < 0.2) open *= standingShade(vPosition);
   if (finish != 1) starFrom = 0.0;
+  isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   Light light = lightAt(vPosition, n, open, groundTone(dot(up, uStarDirection)));
 #ifndef BAR
   if (finish == 1)
@@ -838,6 +845,8 @@ vec4 filmed() {
   vec3 mirrored = reflect(-eye, n);
   float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
   starFrom = 0.0;
+  isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   Light light = lightAt(vPosition, n, 1.0, groundTone(sine));
   vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);

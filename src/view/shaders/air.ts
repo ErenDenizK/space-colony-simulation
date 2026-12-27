@@ -264,6 +264,7 @@ vec3 fromShade(vec2 uv) {
 export const WEATHER = /* glsl */ `
 ${SHADE_MAP}
 uniform sampler2D uCloudShade; // cover of the clouds, the same times their height, and the veil far above them
+uniform float uDustBanks; // how much of the haze is dust that wind lifts just now, from 0 to 1
 uniform vec3 uLandTone; // mean color of land and sea for miles around, as the clouds see it from above
 /**
  * Light that arrives at a place, before anything there turns it back. It changes over hundreds of
@@ -307,11 +308,11 @@ Weather weatherAt(vec3 p, float sine) {
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
   float bright = highStar(sine);
   if (bright > 0.0 && height < uHazeHeight) {
-    // Wind lifts dust in banks a few hundred meters wide. Where one drifts past the star, less of its
+    // Strong wind lifts dust in banks a few hundred meters wide. Where one drifts past the star, less of its
     // light comes through, and a part of what is lost arrives from the sky around the star instead.
     vec3 q = (out_ + uDrift) / vec3(620.0, 5200.0, 620.0);
     float bank = textureLod(uNoise, q, 0.0).r * 0.7 + textureLod(uNoise, q * 2.7 + 0.37, 0.0).g * 0.3;
-    float more = (mix(0.2, 2.8, smoothstep(0.49, 0.65, bank)) - 1.0) * bright * (1.0 - uShadeBlurred);
+    float more = (mix(0.2, 2.8, smoothstep(0.49, 0.65, bank)) - 1.0) * bright * (1.0 - uShadeBlurred) * uDustBanks;
     vec3 through = exp(-uHaze * uHazeHeight * more / max(sine, 0.12));
     weather.sky += 0.55 * weather.direct * sine * (1.0 - through) * uHazeAlbedo;
     weather.direct *= through;
@@ -404,6 +405,7 @@ ${WEATHER}
 ${STAR_SHADOW}
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
 uniform float uShadowStep; // the same as a share of a map
+uniform vec4 uShadowShare; // how much each map counts just now, from 0 to 1
 uniform sampler2D uPools;
 uniform vec4 uPoolArea; // center x, center z, half width, unused
 uniform vec3 uWindowLight; // light that a lit window gives off
@@ -432,6 +434,37 @@ float tap(int map, vec3 at, float texel) {
   vec2 b = (floor(on) + 1.5 + f / high) * texel;
   return (low.y * (low.x * starTap(map, a, at.z) + high.x * starTap(map, vec2(b.x, a.y), at.z))
     + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z) + high.x * starTap(map, b, at.z))) / 9.0;
+}
+/**
+ * The same for a surface with a known slope in the map: each tap asks at the depth that the surface's
+ * own plane has there. So it can lie close to what shades it, and short shadows begin at the wall.
+ */
+float tapPlane(int map, vec3 at, float texel, vec2 slope) {
+  vec2 on = at.xy / texel - 0.5;
+  vec2 f = fract(on);
+  vec2 low = 2.0 - f;
+  vec2 high = 1.0 + f;
+  vec2 a = (floor(on) - 0.5 + 1.0 / low) * texel;
+  vec2 b = (floor(on) + 1.5 + f / high) * texel;
+  vec2 da = (a - at.xy) * slope;
+  vec2 db = (b - at.xy) * slope;
+  return (low.y * (low.x * starTap(map, a, at.z + da.x + da.y) + high.x * starTap(map, vec2(b.x, a.y), at.z + db.x + da.y))
+    + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z + da.x + db.y) + high.x * starTap(map, b, at.z + db.x + db.y))) / 9.0;
+}
+/**
+ * Set for what people built. The mesh that throws its shadow is coarser than the one that is seen, and
+ * may lie almost a texel outside of it. The ground is closer to what throws its shadow, except in tracks.
+ */
+bool isThing = false;
+/** Across the triangle that is drawn, where a program knows it. No map holds the bumps of its skin. */
+vec3 facet = vec3(0.0);
+/** How the depth of a plane with this normal changes across a map, per share of its width and height. */
+vec2 slopeIn(mat4 m, vec3 n) {
+  vec3 x = vec3(m[0].x, m[1].x, m[2].x);
+  vec3 y = vec3(m[0].y, m[1].y, m[2].y);
+  vec3 z = vec3(m[0].z, m[1].z, m[2].z);
+  float down = min(dot(n, z), -0.2 * length(z));
+  return -vec2(dot(n, x) / dot(x, x), dot(n, y) / dot(y, y)) * dot(z, z) / down;
 }
 
 /**
@@ -472,18 +505,25 @@ float starShadow(vec3 p, vec3 n) {
   float open = 1.0;
   float facing = clamp(dot(n, uStarDirection), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
+  vec3 plane = dot(facet, facet) > 0.0 ? normalize(facet) : n;
+  if (dot(plane, n) < 0.0) plane = -plane;
   // From close up a texel is wider than a pixel. Where the map has grown with the picture, it is not.
   bool isClose = uShadowTexel[0] < 31.0 * uShadowStep;
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
+    bool isWide = i == 0 && isClose;
     // Lifted so far that no tap of the filter can reach the ground's own depth.
-    vec3 q = p + n * size * (0.6 + (i == 0 && isClose ? 3.1 : 1.9) * slant);
+    vec3 q = p + n * size * (isWide ? 0.6 + 3.1 * slant : isThing ? 1.0 + 1.5 * slant : 1.0 + 0.8 * slant);
     if (i == 3) q += filled;
     vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
-    float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
+    float inside = uShadowShare[i] * (1.0 - smoothstep(0.82, 0.97, max(border.x, border.y)));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
-    lit += (i == 0 && isClose ? tapWide(i, at, uShadowStep) : tap(i, at, uShadowStep)) * inside * open;
+    // The filter is far wider than the soft edge that a star gives, so most of that is taken back.
+    float got = isWide
+      ? tapWide(i, at, uShadowStep)
+      : smoothstep(0.2, 0.8, tapPlane(i, at, uShadowStep, slopeIn(uShadowMatrix[i], plane)));
+    lit += got * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
@@ -522,19 +562,24 @@ float skyPast(vec3 p, vec3 n, vec3 up) {
   }
   return sum / float(COVER_TAPS);
 }
-/** Share of the ground in front of a surface, and below it, that the star shines on. */
+#ifdef GROUND_LIT
+uniform sampler2D uGroundLit; // share of the ground that the star reaches, from above, with ever coarser levels
+uniform vec2 uGroundLitArea; // half the width that it covers, and the width of a texel, in meters
+/**
+ * Share of the ground in front of a surface, and below it, that the star shines on. An upright wall sees
+ * most of its ground about as far away as it is high, over a width that grows with that. So one level of
+ * the map holds the answer.
+ */
 float groundLit(vec3 p, vec3 n, vec3 up) {
-  if (uShadowOn < 0.5 || uCloudWorld > 0.5) return 1.0;
-  float high = aboveGround(p);
-  float reach = clamp(high, 0.5, 7.0);
-  vec3 out_ = n - up * dot(n, up);
-  vec3 side = cross(up, out_);
-  vec3 foot = p - up * (high - 0.2);
-  return 0.24 * starReaches(foot + out_ * 0.5 * reach + side * 0.4 * reach, 0.1)
-    + 0.24 * starReaches(foot + out_ * 0.8 * reach - side * 0.5 * reach, 0.1)
-    + 0.28 * starReaches(foot + out_ * 1.5 * reach, 0.1)
-    + 0.24 * starReaches(foot + out_ * 2.8 * reach + side * 0.5 * reach, 0.1);
+  if (uShadowOn < 0.5 || uCloudWorld > 0.5 || uGroundLitArea.x <= 0.0) return 1.0;
+  float high = max(aboveGround(p), 0.05);
+  vec2 at = p.xz + (n - up * dot(n, up)).xz * 1.3 * high;
+  float inside = 1.0 - smoothstep(0.85, 1.0, max(abs(at.x), abs(at.y)) / uGroundLitArea.x);
+  if (inside <= 0.0) return 1.0;
+  float level = clamp(log2(1.2 * high / uGroundLitArea.y), 0.0, 6.0);
+  return mix(1.0, textureLod(uGroundLit, at / uGroundLitArea.x * 0.5 + 0.5, level).r, inside);
 }
+#endif
 
 /** Share of the target room's lamp that reaches a place inside the room. */
 float lampInside(vec3 p, vec3 n) {
@@ -638,7 +683,12 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
     // What little gets under a roof has met the ground and the walls on its way, and took their color.
     vec3 kept = seen / (1.0 - ground * (1.0 - seen));
     float faced = 0.5 - 0.5 * upward;
-    vec3 lamp = weather.direct * sine * 1.0 + sky * past;
+    float litGround = 1.0;
+#ifdef GROUND_LIT
+    // Between rows of panels and close to walls, much of the ground lies in their shadow.
+    if (faced > 0.02) litGround = groundLit(p, n, up);
+#endif
+    vec3 lamp = weather.direct * sine * litGround + sky * past;
     // It shines from below, so what looks down gets a quarter more than from an even glow.
     vec3 below = lamp * ground * faced * (1.0 + 0.25 * max(-upward, 0.0));
     // Where the lit ground outside is not far, some of its light finds the way in by the walls.

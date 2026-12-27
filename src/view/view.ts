@@ -576,6 +576,7 @@ export class ColonyView {
     // a floating town has none.
     const among = this.colonies.length === 1 && first!.deserted && !first!.plan.watch;
     const stand = first?.lookout(heap, among);
+    for (const colony of this.colonies) colony.town.setLookout(stand?.eye ?? null);
     const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
     const ring =
       world.look.cloudWorld && facts.star && stand ? beforeStar(star, stand, window) : null;

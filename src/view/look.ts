@@ -59,6 +59,8 @@ export interface NoonHaze {
   settled: number;
   /** How often whirls of warm air draw dust up into a column, from 0 to 1. */
   whirls: number;
+  /** Share of the haze that wind lifts from the ground just now, in banks that shade it, from 0 to 1. */
+  banks: number;
 }
 
 /** A thin sheet of haze high above the rest, as rockets saw it over Titan and Mars. */
@@ -573,7 +575,8 @@ function noonHaze(
   // What already hangs in the air of a dusty world is thickest where the ground gives it off.
   const land = facts.landless ? 0 : 1;
   const dry = land * heat * loose * (1 - wet) * (1 - snow);
-  const dust = dry * (2.8 * haze.extinction[1] + 0.0007 * air * smoothstep(0.6, 2.6, windReach));
+  const lifted = smoothstep(0.6, 2.6, windReach);
+  const dust = dry * (2.8 * haze.extinction[1] + 0.0007 * air * lifted);
   const vapor = land * wet * warm * 0.0005;
   // Whitecaps grow far faster than the wind that tears them.
   const spray = hasSea ? 0.2 * sprayOver(facts) * Math.min(3, (windMetersPerSecond / 8) ** 2) : 0;
@@ -587,6 +590,7 @@ function noonHaze(
     color: mix([0.985, 0.988, 0.99], haze.albedo.map((c) => c ** 2) as unknown as Rgb, dust / all),
     settled: clear * 0.75 * smoothstep(0, 0.0004, all),
     whirls: hasSea ? 0 : clear * smoothstep(0.4, 0.8, dry) * smoothstep(0.001, 0.005, pressureBar),
+    banks: clear * dry * lifted,
   };
 }
 

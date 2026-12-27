@@ -17,6 +17,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   OrthographicCamera,
@@ -28,6 +29,7 @@ import {
   RGBAFormat,
   RedFormat,
   Scene,
+  Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
@@ -36,7 +38,7 @@ import {
   type WebGLRenderer,
   Euler,
 } from 'three';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
@@ -44,12 +46,12 @@ import type { Flotilla } from './flotilla.ts';
 import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { FLOOR_LEFT, isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES } from './objects/homes.ts';
-import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
+import { FINISH, MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import { troddenBy, stretchesOf, waysOf, type Way } from './ways.ts';
@@ -167,6 +169,51 @@ interface Waiting {
 }
 
 /** What a town needs from the stage that it stands on. */
+/** Texels along each side of the map of lit ground. In most towns, one is half a meter wide. */
+const GROUND_LIT_SIDE = 1024;
+/** Most of half its width, in meters. Beyond, the ground counts as lit. */
+const MOST_GROUND_LIT = 450;
+/** So much of what stands in a town belongs to its core. */
+const CORE_SHARE = 0.95;
+/** Cosine of the angle beside the way to the window up to which a lookout has things in view. */
+const IN_VIEW = 0.78;
+
+/**
+ * The room that holds a place in the space of an object, or null in the open air. Something of that room
+ * lies below, such as its floor, and a roof lies above. Looks at every triangle of the most exact mesh
+ * that is there, so ask only where the answer may be yes.
+ */
+function roomAround(
+  { levels }: ObjectModel,
+  [x, y, z]: readonly [number, number, number],
+): number | null {
+  const mesh = levels.find((level) => level.mesh)?.mesh;
+  if (!mesh) return null;
+  const { position, paint, trait } = mesh.geometry.attributes as Record<string, BufferAttribute>;
+  const index = mesh.geometry.index!;
+  let highest = -Infinity;
+  let room: number | null = null;
+  let isCovered = false;
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const [ax, az] = [position!.getX(a) - x, position!.getZ(a) - z];
+    const [bx, bz] = [position!.getX(b) - x, position!.getZ(b) - z];
+    const [cx, cz] = [position!.getX(c) - x, position!.getZ(c) - z];
+    const [u, v, w] = [bx * cz - bz * cx, cx * az - cz * ax, ax * bz - az * bx];
+    if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue;
+    const sum = u + v + w;
+    if (sum === 0) continue;
+    const high = (u * position!.getY(a) + v * position!.getY(b) + w * position!.getY(c)) / sum;
+    const finish = Math.round(paint!.getW(a) * 255);
+    if (high > y) isCovered ||= finish !== FINISH.film;
+    else if (finish === FINISH.room && high > highest) {
+      highest = high;
+      room = Math.round(trait!.getY(a) * 255);
+    }
+  }
+  return isCovered ? room : null;
+}
+
 export interface StageTools {
   renderer: WebGLRenderer;
   /** The uniforms that every material reads. */
@@ -178,7 +225,10 @@ export interface StageTools {
     /** The same for a world with a sea. */
     shore: RawShaderMaterial;
     terrainDepth: RawShaderMaterial;
+    groundLit: RawShaderMaterial;
   };
+  /** Fills a whole image. */
+  draw: (material: RawShaderMaterial, target: WebGLRenderTarget) => void;
   materialsFor: (model: ObjectModel) => ModelMaterials;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
@@ -306,6 +356,10 @@ export class Town {
   private stonesInSurf: ShoreStone[] = [];
   /** The placements that `stonesInSurf` was made from. */
   private shoreStonesOf: readonly Placement[] | null = null;
+  private readonly groundLit: WebGLRenderTarget;
+  private lookout: Vector3 | null = null;
+  /** How far the core of the town reaches from its middle, in meters. */
+  private core = 0;
   private readonly own;
 
   constructor(tools: StageTools) {
@@ -329,11 +383,22 @@ export class Town {
     this.shadowMap = new KeptDepths(tools, tools.shadowSize, 2, 'shadow');
     this.lampMap = new KeptDepths(tools, LAMP_MAP, 1, 'lamp');
     this.poolTarget.texture.name = 'pools';
+    this.groundLit = new WebGLRenderTarget(GROUND_LIT_SIDE, GROUND_LIT_SIDE, {
+      format: RedFormat,
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: LinearFilter,
+    });
+    this.groundLit.texture.name = 'ground lit';
     this.floor = new Floor(tools.shared, tools.floorSize);
     this.own = {
       uShadow: this.shadowMap.target.depthTexture,
       uShadowMatrix: SHADOW_HALVES.map(() => new Matrix4()),
       uShadowTexel: new Vector4(),
+      uShadowShare: new Vector4(1, 1, 1, 1),
+      uGroundLit: this.groundLit.texture,
+      uGroundLitArea: new Vector2(),
       uPools: this.poolTarget.texture,
       uPoolArea: new Vector4(),
       uLampPosition: new Vector4(),
@@ -461,7 +526,7 @@ export class Town {
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
-    this.keepShadows(world, eye.hand, this.chooseLamp(eye));
+    this.keepShadows(world, eye.hand, this.chooseLamp(eye), eye.position);
     if (this.poolsStale) this.buildPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
@@ -518,6 +583,15 @@ export class Town {
         this.town = Math.max(this.town, away);
     });
     this.areas.setTown(this.town);
+    // Single mines and pads lie far out, and no map is fine enough for them and the town.
+    const away = placements
+      .filter(
+        ({ kind }, row) => this.grown[row]! > 0 && kind !== 'boulder' && kind !== 'spoil-heap',
+      )
+      .map(({ x, z }) => Math.hypot(x, z))
+      .sort((a, b) => a - b);
+    this.core = away[Math.floor(away.length * CORE_SHARE)] ?? 0;
+    this.areas.setCore(this.core);
     this.layWays(paths);
     this.walksStale = true;
     this.copiesStale = true;
@@ -683,6 +757,30 @@ export class Town {
     this.lampStale = true;
     this.lampSeen = null;
     this.areas.setWindow(target ? this.windowPosition(target) : new Vector3());
+    this.placeLookout();
+  }
+
+  /** Where the film rests on its way down to the window, if it does. */
+  setLookout(eye: Vector3 | null): void {
+    if (eye === this.lookout || (eye && this.lookout?.equals(eye))) return;
+    this.lookout = eye?.clone() ?? null;
+    this.placeLookout();
+  }
+
+  /** Tells the maps of shadows how close to the lookout something stands that one sees from there. */
+  private placeLookout(): void {
+    const eye = this.lookout;
+    let nearest = Infinity;
+    if (eye && this.target) {
+      const to = this.windowPosition(this.target).sub(eye).setY(0).normalize();
+      this.placements.forEach(({ kind, x, z }, row) => {
+        if (this.grown[row]! <= 0 || kind === 'boulder' || kind === 'spoil-heap') return;
+        const [dx, dz] = [x - eye.x, z - eye.z];
+        const away = Math.hypot(dx, dz);
+        if (dx * to.x + dz * to.z > away * IN_VIEW) nearest = Math.min(nearest, away);
+      });
+    }
+    this.areas.setLookout(eye, nearest);
   }
 
   /** Tells people indoors where the lamps of their house are. */
@@ -775,6 +873,58 @@ export class Town {
     const p = this.placements[placement]!;
     const { lamps, windows } = objectModel(p.kind, p.variant);
     return windows.find(({ room }) => room === lamps[slot]!.room)!;
+  }
+
+  /**
+   * How much of an open sky and a lit land an eye has around it, from 0 to 1. In a room it is what the
+   * windows of that room leave: the angle that their glass takes up there, as a share of half of all
+   * directions. Upright glass lets in about a quarter of what falls on level ground, half of it from
+   * the sky and half from the land. At the glass itself the share is 1, as it is outside, so nothing
+   * jumps on the way through.
+   */
+  openFor(eye: Vector3): number {
+    for (const [row, p] of this.placements.entries()) {
+      const [dx, dy, dz] = [eye.x - p.x, (eye.y - p.y) / p.scale, eye.z - p.z];
+      if (dy < 0 || dy > 20 || dx * dx + dz * dz > 900 * p.scale * p.scale) continue;
+      const model = objectModel(p.kind, p.variant);
+      const { width, depth, height, windows } = model;
+      const [s, c] = [Math.sin(p.heading) / p.scale, Math.cos(p.heading) / p.scale];
+      const [x, z] = [c * dx - s * dz, s * dx + c * dz];
+      if (windows.length === 0 || dy > height) continue;
+      if (Math.abs(x) > width / 2 || Math.abs(z) > depth / 2) continue;
+      // Whoever takes a house apart begins with the roof.
+      const wreck = isTakenApart(this.marks[row] ?? 0) ? wreckIn(this.worn[row]!) : 0;
+      if (wreck > 0 && FLOOR_LEFT * 2 ** (5 * (1 - wreck)) < height) continue;
+      // The box around a building holds open air as well, beside whatever is round or has a corner.
+      const room = roomAround(model, [x, dy, z]);
+      if (room === null) continue;
+      let seen = 0;
+      for (const w of windows) {
+        if (w.room !== room) continue;
+        const [sin, cos] = [Math.sin(w.heading), Math.cos(w.heading)];
+        const [right, up, ahead] = [w.center[0] - x, w.center[1] - dy, w.center[2] - z];
+        const away = Math.max(right * sin + ahead * cos, 0);
+        const aside = right * cos - ahead * sin;
+        const corner = (a: number, b: number): number =>
+          Math.atan2(a * b, away * Math.hypot(a, b, away));
+        const [l, r] = [aside - w.width / 2, aside + w.width / 2];
+        const [t, b] = [up + w.height / 2, up - w.height / 2];
+        seen += corner(r, t) - corner(l, t) - corner(r, b) + corner(l, b);
+      }
+      const share = clamp(seen / (2 * Math.PI), 0, 1);
+      return share * lerp(0.25, 1, share);
+    }
+    return 1;
+  }
+
+  /**
+   * Notes where the star reaches the ground of the town. Walls ask it how much light comes to them from
+   * there. It is drawn with the shadows, so hardly ever while the hour stands still.
+   */
+  private lightGround(): void {
+    const half = clamp(this.core * 1.15 + 10, 60, MOST_GROUND_LIT);
+    this.own.uGroundLitArea.set(half, (2 * half) / GROUND_LIT_SIDE);
+    this.tools.draw(this.tools.materials.groundLit, this.groundLit);
   }
 
   /** How bright a room is, with all lamps that burn in it. 1 is one ordinary lamp. */
@@ -1085,7 +1235,12 @@ export class Town {
    * Brings the maps of shadows up to date, as far as something in them has changed. When a picture of a
    * free eye `isBusy` with a new lamp, the maps of the star stay where they are.
    */
-  private keepShadows(world: WorldData, hand: HandPose | undefined, isBusy: boolean): void {
+  private keepShadows(
+    world: WorldData,
+    hand: HandPose | undefined,
+    isBusy: boolean,
+    eye: Vector3,
+  ): void {
     const hasStar = world.look.star !== null;
     const isLit = this.lightLamp();
     // By night the maps wait for the star to come back, and nobody sees where they lie.
@@ -1093,11 +1248,14 @@ export class Town {
     const starStale = hasStar && this.shadowsStale && !(isDark && this.hasShadows);
     const lampStale = isLit && this.lampStale;
     const isDay = hasStar && this.star.y > 0;
+    // The eye that the maps are for has moved, even if none of them has to.
+    for (const i of [0, 1]) this.own.uShadowShare.setComponent(i, this.areas.shareOf(i, hand, eye));
     const mayMove = isDay && !isDark && !starStale && !(hand && isBusy);
     // While the eye slides, each picture pays for one new map at most.
-    const moved = mayMove ? this.areas.follow(hand) : null;
+    const moved = mayMove ? this.areas.follow(hand, eye) : null;
     if (!starStale && !lampStale && !this.hasStepped) {
       if (moved !== null) this.renderShadows(world, [moved], () => null);
+      if (moved === 1) this.lightGround();
       return;
     }
     this.hasStepped = false;
@@ -1106,10 +1264,11 @@ export class Town {
       (starStale || !hasStar || this.star.y <= 0) && (lampStale || !isLit),
     );
     if (starStale) {
-      this.areas.settle(hand);
+      this.areas.settle(hand, eye);
       this.renderShadows(world, [...SHADOW_HALVES.keys()], () => null);
       this.shadowsStale = false;
       this.hasShadows = true;
+      if (isDay) this.lightGround();
     } else if (isDay) {
       const maps = [...SHADOW_HALVES.keys()].filter((i) => i < KEPT_MAPS || i === moved);
       this.renderShadows(world, maps, (i) => (i === moved ? null : changes));

@@ -70,6 +70,7 @@ import { feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
+import { GROUND_LIT_FRAGMENT } from './shaders/ground-lit.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
@@ -721,6 +722,7 @@ export class Stage {
       uFogBanks: value(0),
       uNoonHaze: value(new Vector4()),
       uNoonColor: value(new Vector3()),
+      uDustBanks: value(0),
       uSkySide: value(new Vector4(1, 1, 1, 0)),
       uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
@@ -732,6 +734,9 @@ export class Stage {
       uShadow: value<Texture | null>(null),
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
+      uShadowShare: value(new Vector4(1, 1, 1, 1)),
+      uGroundLit: value<Texture | null>(null),
+      uGroundLitArea: value(new Vector2()),
       uShadowOn: value(0),
       uShadowStep: value(1 / quality.shadowSize),
       uPools: value<Texture | null>(null),
@@ -998,6 +1003,7 @@ export class Stage {
       renderer: this.renderer,
       shared: this.shared,
       materials: this.materials,
+      draw: (material, target) => this.draw(material, target),
       materialsFor: (model) => this.materialsOf(model),
       depthTarget: (width, height) => this.depthTarget(width, height),
       shadowSize: this.quality.shadowSize,
@@ -1147,8 +1153,9 @@ export class Stage {
     this.seaIce = climateAt(look.climate.ice, frame.up[1]);
     const { cloud, low } = look;
     set('uLowColor', vector(low.color));
-    const { extinction, scaleHeight, settled, whirls, color } = look.noon;
+    const { extinction, scaleHeight, settled, whirls, color, banks } = look.noon;
     set('uNoonHaze', new Vector4(extinction, scaleHeight, settled, whirls));
+    set('uDustBanks', banks);
     set('uNoonColor', vector(color));
     set(
       'uShells',
@@ -1357,7 +1364,7 @@ export class Stage {
       this.sharpenMaterial,
       ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
       ...(sea ? [this.mirroredSky.material] : []),
-      ...[own.terrainDepth, this.depthSample, own.pools],
+      ...[own.terrainDepth, this.depthSample, own.pools, own.groundLit],
       ...town.programs,
     ];
   }
@@ -1704,6 +1711,7 @@ export class Stage {
         blendSrcAlpha: ZeroFactor,
         blendDstAlpha: OneFactor,
       }),
+      groundLit: this.pass(GROUND_LIT_FRAGMENT, {}),
       pools: new RawShaderMaterial({
         glslVersion,
         vertexShader: POOL_VERTEX,
@@ -1981,6 +1989,7 @@ export class Stage {
     height: number,
     { up, altitude, toward, aboveClouds, shade, glare }: FreeAir,
     airs: readonly ShownAir[],
+    openness: number,
   ): void {
     const { look } = this.world!;
     const { star } = look;
@@ -2088,7 +2097,7 @@ export class Stage {
     // with the height of the star, since a low one shines past the ground and is looked at through haze.
     const dazzle =
       smoothstep(0.5, 0.74, sine) *
-      smoothstep(-5.5, -1.5, Math.log2(Math.max(arriving, 1e-6))) *
+      smoothstep(-5.5, -1.5, Math.log2(Math.max(arriving * openness, 1e-6))) *
       (1 - look.smog) *
       (1 - smoothstep(0, 0.3, height));
     // Share of light that the haze overhead turns aside. An eye used to such a veil sees through it.
@@ -2420,6 +2429,7 @@ export class Stage {
       eye.height,
       free,
       parts.map(({ town }) => this.airOver(town)),
+      near ? Math.min(...parts.map(({ town }) => town.openFor(eye.position))) : 1,
     );
 
     camera.position.copy(eye.position);

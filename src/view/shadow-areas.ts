@@ -9,6 +9,7 @@
  */
 
 import { OrthographicCamera, Vector3 } from 'three';
+import { clamp, smoothstep } from '../core/math.ts';
 import type { HandPose } from './stage.ts';
 
 /** Half the width of each map for the film, in meters. The last two always keep theirs. */
@@ -32,6 +33,21 @@ const PATIENCE = 1.15;
 const SLACK = [0.22, 0.22, 0.4, 0.4] as const;
 /** In a picture higher than this, in meters, shadows of hills are too small to follow. */
 const TOO_HIGH = 12000;
+/**
+ * Half the width of the finest map of the film, as a share of the way from the lookout to the window.
+ * A texel is then about as wide as a pixel there. Without this, a town seen from its hill lies in the
+ * third map, whose texels are longer than the shadow of a house at noon.
+ */
+const FILM_SHARE = 0.6;
+/** Most times that it halves on the way down. */
+const MOST_HALVINGS = 3;
+/** Share of the half of a map in which it counts fully. */
+const FULL = 0.8;
+/**
+ * Before a map of the film takes another width, it fades out, and afterwards in, each while the way to
+ * the window shrinks by this many halves of itself. Then nobody sees it change.
+ */
+const FADE = 0.25;
 
 export interface ShadowArea {
   center: Vector3;
@@ -89,6 +105,10 @@ export class ShadowAreas {
   /** The window that the film ends at, or the middle of the town. */
   private readonly window = new Vector3();
 
+  private core = 0;
+  private lookout: Vector3 | null = null;
+  private nearest = Infinity;
+
   /** Half the width that a map needs to cover the whole town, in meters. */
   private town: number = SHADOW_HALVES[1];
   /** What `finestHalf` said last. */
@@ -98,18 +118,28 @@ export class ShadowAreas {
     this.window.copy(at);
   }
 
+  /** Where the film rests on its way, or null, and how far the nearest thing in view is from there. */
+  setLookout(eye: Vector3 | null, nearest: number): void {
+    this.lookout = eye;
+    this.nearest = nearest;
+  }
+
+  /** The same for all but the few things that lie far out. */
+  setCore(reach: number): void {
+    this.core = reach;
+  }
+
   /** `reach` is how far the farthest building stands from the middle, in meters. */
   setTown(reach: number): void {
     this.town = Math.max(SHADOW_HALVES[1], reach * AROUND_TOWN);
   }
 
   /** What a map should cover now, or null if it may stay as it is. */
-  private wanted(i: number, hand: HandPose | undefined): ShadowArea | null {
+  private wanted(i: number, hand: HandPose | undefined, away: number): ShadowArea | null {
     const { center, half, isHeld } = this.all[i]!;
     if (!hand) {
-      const middle = i === 0 ? this.window : new Vector3();
-      const usual = SHADOW_HALVES[i]!;
-      return !isHeld && center.distanceTo(middle) < 0.01
+      const { usual, middle } = this.filmArea(i, away);
+      return !isHeld && half === usual && center.distanceTo(middle) < 0.01
         ? null
         : { center: middle, half: usual, isHeld: false };
     }
@@ -131,6 +161,52 @@ export class ShadowAreas {
       : { center: focus, half: wide, isHeld: true };
   }
 
+  /** Meters from the lookout to the window, and how often the finest map halves on the way there. */
+  private get way(): { long: number; halvings: number } {
+    const long = this.lookout?.distanceTo(this.window) ?? 0;
+    const wanted = Math.log2(Math.max(long * FILM_SHARE, 1) / SHADOW_HALVES[0]);
+    return { long, halvings: clamp(Math.round(wanted), 0, MOST_HALVINGS) };
+  }
+
+  /**
+   * What a map of the film covers for an eye that is `away` from the window, in meters. It halves in
+   * the middle between two places, counted from the lookout, so where the film rests nothing changes.
+   */
+  private filmArea(i: number, away: number): { usual: number; middle: Vector3 } {
+    const [finest, second, third] = SHADOW_HALVES;
+    const { long, halvings } = this.way;
+    const closer = halvings === 0 ? 0 : Math.log2(long / Math.max(away, 0.1));
+    if (i > 0) {
+      // The second one stands between its neighbors, until the eye is close to the window.
+      const wide = Math.min(this.core * 1.15, Math.sqrt(finest * 2 ** halvings * third));
+      const usual = i === 1 && closer < halvings ? Math.max(second, wide) : SHADOW_HALVES[i]!;
+      return { usual, middle: new Vector3() };
+    }
+    const left = halvings - clamp(Math.round(closer), 0, halvings);
+    const middle = this.window.clone();
+    if (left > 0 && this.lookout) {
+      // Toward the lookout, but only as far as it takes to have the nearest things in view inside.
+      const widest = finest * 2 ** halvings;
+      const missing = Math.max(0, long - this.nearest - FULL * widest);
+      const share = (2 ** left - 1) / (2 ** halvings - 1);
+      middle.lerp(this.lookout, (missing * share) / long);
+    }
+    return { usual: finest * 2 ** left, middle };
+  }
+
+  /** How much a map counts for an eye of the film, from 0 to 1. Zero where it takes another width. */
+  shareOf(i: number, hand: HandPose | undefined, eye: Vector3): number {
+    const { long, halvings } = this.way;
+    if (hand || i > 1 || halvings === 0) return 1;
+    const closer = Math.log2(long / Math.max(eye.distanceTo(this.window), 0.1));
+    if (i === 1) {
+      const isSame = this.filmArea(1, long).usual === SHADOW_HALVES[1];
+      return isSame ? 1 : smoothstep(0, FADE, Math.abs(closer - halvings));
+    }
+    const change = clamp(Math.floor(closer), 0, halvings - 1) + 0.5;
+    return smoothstep(0, FADE, Math.abs(closer - change));
+  }
+
   private take(i: number, { center, half, isHeld }: ShadowArea): void {
     const area = this.all[i]!;
     area.center.copy(center);
@@ -139,9 +215,9 @@ export class ShadowAreas {
   }
 
   /** Brings all maps to where they should be, for when each is drawn anew in any case. */
-  settle(hand: HandPose | undefined): void {
+  settle(hand: HandPose | undefined, eye?: Vector3): void {
     for (const i of this.all.keys()) {
-      const area = this.wanted(i, hand);
+      const area = this.wanted(i, hand, eye?.distanceTo(this.window) ?? 0);
       if (area) this.take(i, area);
     }
   }
@@ -150,10 +226,10 @@ export class ShadowAreas {
    * Moves the one map that is most out of place, and returns its number, or null if all are where
    * they should be. The others still show true shadows, only not everywhere that the eye looks.
    */
-  follow(hand: HandPose | undefined): number | null {
+  follow(hand: HandPose | undefined, eye?: Vector3): number | null {
     let worst: { i: number; area: ShadowArea; amiss: number } | null = null;
     for (const [i, { center, half }] of this.all.entries()) {
-      const area = this.wanted(i, hand);
+      const area = this.wanted(i, hand, eye?.distanceTo(this.window) ?? 0);
       if (!area) continue;
       const amiss = center.distanceTo(area.center) / half + Math.abs(Math.log2(area.half / half));
       if (!worst || amiss > worst.amiss) worst = { i, area, amiss };
