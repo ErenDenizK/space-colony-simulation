@@ -74,6 +74,23 @@ describe('a building site', () => {
     expect(last).toBe(0);
   });
 
+  it('forgets what stood there before as soon as the next building stands', () => {
+    const sites = sitesOf([at({ until: 900 }), at({ structure: 1, variant: 9 })]);
+    // While years fly, the share of the first one still sinks when the second one falls.
+    const turnOf = (row: number): Turn => (row === 0 ? 'makes room' : 'goes');
+    expect(sites.on([0.25, 1], turnOf).covers).toEqual([]);
+  });
+
+  it('is finished, or taken down again, when the house falls meanwhile', () => {
+    const sites = sitesOf([at({}), at({ kind: 'grown', structure: null, on: 0, from: 100 })]);
+    const before = sites.on([1, 0.3], comes).covers[0]!;
+    const goes = (): Turn => 'goes';
+    expect(sites.on([1, 0.29], goes).covers[0]!.scaffold).toBeCloseTo(before.scaffold, 1);
+    expect(sites.on([1, 0], goes).covers).toEqual([]);
+    // What had stood for long is carried off in the open.
+    expect(sites.on([0.9, 0.9], goes).covers).toEqual([]);
+  });
+
   it('leaves nothing behind when the days go back to before it was built', () => {
     const sites = sitesOf([at({})]);
     expect(sites.on([0.5], comes).covers).toHaveLength(1);

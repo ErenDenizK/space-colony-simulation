@@ -191,7 +191,7 @@ export class SiteRoom {
     const at = placements[rows[0]!]!;
     const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
     const homes = [...new Set(rows.flatMap((row) => placements[row]!.on ?? []))];
-    // What people had added to a house still stands when they begin to put another one there.
+    // What people had added to a house lies there when they begin to put another one up.
     const added = placements.flatMap(({ on }, row) =>
       on !== undefined && rows.slice(0, -1).includes(on) ? [row] : [],
     );
@@ -265,6 +265,7 @@ export class SiteRoom {
       return {
         ...{ bulk: bulkOf(model), scale },
         half: [model.width / 2, model.depth / 2],
+        isWreck: added.includes(row),
       };
     });
     const isAfloat = Boolean(fleet) || this.isAloft;

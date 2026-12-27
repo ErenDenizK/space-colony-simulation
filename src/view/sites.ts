@@ -20,8 +20,8 @@ import { isCovered } from './unfolding.ts';
 
 /** Shares of the work at which something begins to go up, stands, begins to go down, and is gone. */
 type Phases = readonly [up: number, stands: number, down: number, gone: number];
-const SCAFFOLD: Phases = [0.06, 0.39, 0.61, 0.94];
-const CLOTH: Phases = [0.27, 0.47, 0.53, 0.73];
+const SCAFFOLD: Phases = [0.05, 0.38, 0.62, 0.95];
+const CLOTH: Phases = [0.25, 0.47, 0.53, 0.75];
 /** At this share, the building takes its place. */
 const CHANGES = 0.485;
 
@@ -192,6 +192,8 @@ export class Sites {
   private readonly sites: readonly Site[];
   private readonly plan: SettlementPlan;
   private readonly room: SiteRoom;
+  /** Rows on which somebody works and has not finished. */
+  private readonly begun = new Set<number>();
 
   /** The plan must not change any more. `height` is that of the ground. */
   constructor(plan: SettlementPlan, height: (x: number, z: number) => number) {
@@ -271,8 +273,10 @@ export class Sites {
     turnOf: (row: number) => Turn,
   ): { scaffold: number; cover: number; row: number } | null {
     const turns = new Map(site.rows.map((row) => [row, turnOf(row)]));
+    // Once a building stands there, those before it are over, even if their shares still sink.
+    const newest = site.rows.findLastIndex((row) => shares[row]! >= CHANGES);
     // People carry a wreck off in the open.
-    const live = site.rows.filter((row) => turns.get(row) !== 'goes');
+    const live = site.rows.slice(Math.max(0, newest)).filter((row) => turns.get(row) !== 'goes');
     const most = Math.max(0, ...live.map((row) => shares[row]!));
     const isMaking = live.some((row) => turns.get(row) === 'makes room');
     site.isTaken ??= isMaking;
@@ -322,13 +326,31 @@ export class Sites {
   /** After a jump in time, nobody knows what stood on a place before. */
   jump(): void {
     for (const site of this.sites) site.isTaken = null;
+    this.begun.clear();
+  }
+
+  /**
+   * People finish a site that they have begun, or take it down as they put it up, whatever becomes
+   * of the building or of the house that they add to. Otherwise a scaffold would vanish in between.
+   */
+  private finishing(
+    shares: readonly number[],
+    turnOf: (row: number) => Turn,
+  ): (row: number) => Turn {
+    const { begun } = this;
+    for (const { rows } of this.sites)
+      for (const row of rows)
+        if (shares[row]! <= 0 || shares[row]! >= 1) begun.delete(row);
+        else if (turnOf(row) === 'comes') begun.add(row);
+    return (row) => (begun.has(row) ? 'comes' : turnOf(row));
   }
 
   /**
    * How much of each row the picture shows, and what stands around the sites. `shares` tells how
    * much of the work on each row is done.
    */
-  on(shares: readonly number[], turnOf: (row: number) => Turn): Shown & { covers: Cover[] } {
+  on(shares: readonly number[], turnNow: (row: number) => Turn): Shown & { covers: Cover[] } {
+    const turnOf = this.finishing(shares, turnNow);
     const shown = [...shares];
     const apron = shares.map(() => 1);
     const covers = new Map<number, Cover>();

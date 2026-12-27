@@ -15,6 +15,8 @@ export interface Block {
   scale: number;
   /** Half of its designed width and depth, which are more exact than its bulk. */
   half: readonly [number, number];
+  /** Nobody takes anything in around a wreck, so the cloth goes around all of it. */
+  isWreck?: boolean;
 }
 
 /** Where people go in and out of a house that they live in while others build on it. */
@@ -311,7 +313,7 @@ export function frameAround({
   levelTo = () => 0,
   isOnDeck = false,
 }: Lot): Frame {
-  const cells = blocks.flatMap((block) => cellsOf(block, LOW));
+  const cells = blocks.flatMap((block) => cellsOf(block, block.isWreck ? 0 : LOW));
   const [[left, right], [back, front]] = [spanOf(cells, 0), spanOf(cells, 1)];
   /** Where whoever comes out of a door goes through a wall. */
   const passages = doors.map(({ x, z, heading }) => {
