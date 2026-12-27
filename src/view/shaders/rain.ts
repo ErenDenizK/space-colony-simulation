@@ -1,5 +1,5 @@
 /**
- * Rain: what falls, where it lands, and what the ground makes of it. A trial.
+ * Rain: what falls, where it lands, and what runs off the roofs.
  *
  * A map looks down on the town along the way of the rain. What it sees gets wet, and what it does not
  * see stays dry: porches, rooms, and the ground behind a wall. Drops, splashes, and wet ground ask it.
@@ -7,6 +7,9 @@
 
 import { RAY } from './passes.ts';
 import { RAINED } from './rained.ts';
+
+/** Places on roofs from which water looks for an edge, one in each pixel of a small picture. */
+export const EAVES = { wide: 120, high: 75 } as const;
 
 /** What the small programs of the rain share: the picture behind it, and the light in a drop. */
 const FALLING = /* glsl */ `
@@ -18,8 +21,10 @@ uniform vec3 uLens; // see LENS_FRAGMENT
 uniform vec2 uPicture; // pixels of the picture
 uniform vec4 uDrops; // diameters in meters: the least, how much thicker they are on average, and the largest, then the speed of that one
 uniform vec4 uFall; // wind along x and z in m/s, seconds of one exposure, gravity
+uniform float uFalling; // seconds, which start over now and then
 uniform vec3 uDropLight; // what a drop shows: a wide view of the sky and the ground behind it
-uniform mat4 uShelterBack; // from the map to a place
+uniform mat4 uShelterBack; // from the map to a place, seen from the middle of the map
+uniform vec3 uShelterMiddle;
 uniform sampler2D uPools;
 uniform vec4 uPoolArea;
 uniform vec3 uWindowLight;
@@ -29,6 +34,16 @@ vec3 lampsIn(vec3 p, float height) {
   vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
   if (max(abs(at.x), abs(at.y)) >= 1.0) return vec3(0.0);
   return uWindowLight * textureLod(uPools, at * 0.5 + 0.5, 0.0).rgb * exp(-max(height, 0.0) * 0.3) * 2.0 / 3.14159265;
+}
+/**
+ * One of many places that repeat all over the world, namely the one within a box around \`middle\`.
+ * Whoever moves the box takes none of them along: they come in on one side and leave on the other.
+ */
+vec3 tiled(vec3 place, vec3 middle, vec3 box) { return middle + mod(place - middle + 0.5 * box, box) - 0.5 * box; }
+/** The same for a square of the map. The ground below the origin of the world is where it begins. */
+vec2 tiledOnMap(vec2 lot, vec2 middle, float half_) {
+  vec2 zero = (uShelterMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+  return tiled(vec3(zero + lot * 2.0 * half_, 0.0), vec3(middle, 0.0), vec3(2.0 * half_)).xy;
 }
 /** See \`fallSpeed\` in rain.ts. */
 float speedOf(float meters) {
@@ -75,7 +90,7 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
  */
 const GLINT = 3;
 
-/** Drops in a box before the eye. Each keeps its place in the air, and comes back above when it leaves. */
+/** Drops before the eye. Each keeps its place in the world, wherever the eye goes or turns. */
 export const DROP_VERTEX = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -83,7 +98,8 @@ in vec3 position;
 ${RAY}
 ${RAINED}
 ${FALLING}
-uniform vec4 uBox; // meters across, up, and ahead, and where it begins
+uniform vec3 uBox; // meters along each axis of the world after which the drops repeat
+uniform vec4 uReach; // the middle of what this box shows, and half of its length ahead
 uniform float uLeast; // diameter of the thinnest drops in this box
 uniform int uLayer;
 void main() {
@@ -93,15 +109,15 @@ void main() {
   // Eddies between the houses change the wind from drop to drop.
   vec2 gust = uFall.xy * (0.8 + 0.4 * more.y) + vec2(-uFall.y, uFall.x) * 0.24 * (more.z - 0.5);
   vec3 speed = vec3(gust.x, -speedOf(meters), gust.y);
-  vec3 ahead = normalize(vec3(uForward.x, 0.0, uForward.z));
-  vec3 right = vec3(-ahead.z, 0.0, ahead.x);
-  vec3 moved = lot * uBox.xyz + vec3(dot(speed, right), speed.y, dot(speed, ahead)) * uRain.z;
-  vec3 at = mod(moved, uBox.xyz);
-  float middle = uForward.y / max(length(uForward.xz), 0.1) * (uBox.w + 0.5 * uBox.z);
-  vec3 p = uEye + right * (at.x - 0.5 * uBox.x) + vec3(0.0, at.y - 0.5 * uBox.y + middle, 0.0) + ahead * (at.z + uBox.w);
-  vec3 q = p + speed * uFall.z;
+  vec3 p = tiled(lot * uBox + speed * uFalling, uReach.xyz, uBox);
   gl_Position = GONE;
-  if (rainAt(p) < 0.5 || rainAt(q) < 0.5) return;
+  // Most of the box lies beside the picture.
+  if (abs(dot(p - uReach.xyz, uForward)) > uReach.w) return;
+  vec4 seen = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  if (any(greaterThan(abs(seen.xy), vec2(seen.w + 0.7)))) return;
+  vec3 q = p + speed * uFall.z;
+  // Rain comes along a line, so what shelters one end of a streak shelters the other.
+  if (!isRainedOn(p)) return;
   // Those within an arm's length pass out of focus, and would be lost without more light. Invented.
   float near = 1.0 + 0.9 * smoothstep(2.2, 0.6, dot(p - uEye, uForward));
   gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)} * near, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
@@ -125,15 +141,15 @@ out float vBeat;
 flat out vec3 vLots;
 void main() {
   vec3 own = lotAt(ivec3(gl_InstanceID, 3, 21));
-  float beat = uRain.z / uField.w + own.x;
+  float beat = uFalling / uField.w + own.x;
   vec3 lot = lotAt(ivec3(gl_InstanceID, int(floor(beat)), 23));
-  vec2 at = uField.xy + (lot.xy * 2.0 - 1.0) * uField.z;
+  vec2 at = tiledOnMap(lot.xy, uField.xy, uField.z);
   float depth = textureLod(uShelter, at, 0.0).r;
-  vec3 p = (uShelterBack * vec4(at, depth, 1.0)).xyz;
+  vec3 p = uShelterMiddle + (uShelterBack * vec4(at, depth, 1.0)).xyz;
   // Nobody sees the splashes on a roof from below it.
   float texel = 2.0 / float(textureSize(uShelter, 0).x);
-  vec3 east = (uShelterBack * vec4(at + vec2(texel, 0.0), textureLod(uShelter, at + vec2(texel, 0.0), 0.0).r, 1.0)).xyz - p;
-  vec3 north = (uShelterBack * vec4(at + vec2(0.0, texel), textureLod(uShelter, at + vec2(0.0, texel), 0.0).r, 1.0)).xyz - p;
+  vec3 east = (uShelterBack * vec4(at + vec2(texel, 0.0), textureLod(uShelter, at + vec2(texel, 0.0), 0.0).r, 1.0)).xyz + uShelterMiddle - p;
+  vec3 north = (uShelterBack * vec4(at + vec2(0.0, texel), textureLod(uShelter, at + vec2(0.0, texel), 0.0).r, 1.0)).xyz + uShelterMiddle - p;
   vec3 faces = cross(east, north);
   faces *= sign(faces.y);
   vec4 clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -148,7 +164,7 @@ void main() {
   vec3 ray = rayAt(spot);
   vec3 seen = uEye + ray * axisDistance(textureLod(uDepth, spot, 0.0).r) / dot(ray, uForward);
   // It does not know the mounds in a street at all, but whatever is out in the rain gets hit.
-  if (length(seen - p) > 0.05 * clip.w + 1.2 || rainAt(seen + vec3(0.0, 0.08, 0.0)) < 0.5) return;
+  if (length(seen - p) > 0.05 * clip.w + 1.2 || !isRainedOn(seen + vec3(0.0, 0.08, 0.0))) return;
   p = seen;
   float meters = min(uDrops.x - log(max(1.0 - lot.z, 1e-6)) * uDrops.y, uDrops.z);
   // The crown of a drop is about four times as wide and high as the drop, and its droplets fly higher.
@@ -160,7 +176,7 @@ void main() {
   p += vec3(-uForward.z, 0.0, uForward.x) * size * corner.x * 1.2;
   clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
   // The field has no border that one could see.
-  float share = high / size * smoothstep(1.0, 0.6, length(lot.xy * 2.0 - 1.0));
+  float share = high / size * smoothstep(1.0, 0.6, length(at - uField.xy) / uField.z);
   vAt = corner;
   vSize = vec4(share * share, size / pixel, 0.0, 0.0);
   vLight = uDropLight + lampsIn(p, 0.0);
@@ -205,31 +221,26 @@ void main() {
 `;
 
 /**
- * Water that runs off a roof. From a place on it, each site feels its way outward until the roof ends,
- * so nobody has to tell where eaves are. Drops fall from there one after another, as fast as water
- * comes, and jump up where they land.
+ * Where water runs off the roofs: one small picture that is drawn anew only with the map. From a place
+ * on a roof, each site feels its way outward until the roof ends, so nobody has to tell where eaves
+ * are. It keeps the rim, seen from the middle of the map, and how far a drop falls from there.
  */
-export const DRIP_VERTEX = /* glsl */ `
+export const EAVES_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp int;
-in vec3 position;
-${RAY}
 ${RAINED}
-${FALLING}
-uniform vec4 uField;
+uniform mat4 uShelterBack;
+uniform vec4 uField; // middle of the field in the map, and half its width there
 uniform float uFieldScale; // share of the map that a meter takes
-/** Seconds for which one sees where a large drop has landed. */
-const float SPLASHES = 0.09;
-uniform vec4 uDrip; // sites, streaks in the air for each, seconds between two drops, diameter in meters
+layout(location = 0) out vec4 outRim;
 vec3 landsAt(vec2 at) { return (uShelterBack * vec4(at, textureLod(uShelter, at, 0.0).r, 1.0)).xyz; }
 void main() {
-  gl_Position = GONE;
-  vSize = vec4(0.0);
-  int site = gl_InstanceID % int(uDrip.x);
-  int turn = gl_InstanceID / int(uDrip.x);
+  outRim = vec4(0.0);
+  int site = int(gl_FragCoord.y) * ${EAVES.wide} + int(gl_FragCoord.x);
   vec3 lot = lotAt(ivec3(site, 41, 7));
-  vec3 more = lotAt(ivec3(site, 43, 7));
-  vec2 at = uField.xy + (lot.xy * 2.0 - 1.0) * uField.z;
+  // As \`tiledOnMap\`. A site keeps its place on the roof when the map moves on.
+  vec2 zero = (uShelterMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+  vec2 at = uField.xy + mod(zero + lot.xy * 2.0 * uField.z - uField.xy + uField.z, 2.0 * uField.z) - uField.z;
   vec3 before = landsAt(at);
   // Water runs the way that the roof falls, and a little to the side, for no roof is quite even.
   const float WIDE = 0.35;
@@ -271,20 +282,49 @@ void main() {
   }
   float falls = before.y - ground;
   if (falls < 1.2) return;
+  outRim = vec4(before + normalize(vec3(next.x - before.x, 0.0, next.z - before.z) + 1e-5) * 0.03, falls);
+}
+`;
+
+/** Drops fall from the eaves one after another, as fast as water comes, and jump up where they land. */
+export const DRIP_VERTEX = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec3 position;
+${RAY}
+${RAINED}
+${FALLING}
+uniform highp sampler2D uEaves; // see EAVES_FRAGMENT
+/** Seconds for which one sees where a large drop has landed. */
+const float SPLASHES = 0.09;
+uniform vec4 uDrip; // streaks in the air for each site, seconds between two drops where most water comes, diameter in meters, share of the drops that come now
+void main() {
+  gl_Position = GONE;
+  vSize = vec4(0.0);
+  int sites = ${EAVES.wide * EAVES.high};
+  int site = gl_InstanceID % sites;
+  int turn = gl_InstanceID / sites;
+  vec4 kept = texelFetch(uEaves, ivec2(site % ${EAVES.wide}, site / ${EAVES.wide}), 0);
+  float falls = kept.w;
+  if (falls <= 0.0) return;
+  vec3 rim = uShelterMiddle + kept.xyz;
+  float ground = rim.y - falls;
+  vec3 more = lotAt(ivec3(site, 43, 7));
   // Each valley between tiles sheds its own share, in surges.
   float lasts = sqrt(2.0 * falls / uFall.w);
   // No more drops are drawn than there are streaks for them, and no two follow each other evenly.
-  float gap = max(uDrip.z * (0.4 + 2.6 * more.x * more.x * more.x), (lasts + SPLASHES) / uDrip.y);
-  float whole = gap * uDrip.y;
-  float beat = uRain.z / whole + (float(turn) + more.y * 7.0) / uDrip.y;
+  float gap = max(uDrip.y * (0.4 + 2.6 * more.x * more.x * more.x), (lasts + SPLASHES) / uDrip.x);
+  float whole = gap * uDrip.x;
+  float beat = uFalling / whole + (float(turn) + more.y * 7.0) / uDrip.x;
   vec3 each = lotAt(ivec3(site, turn, int(floor(beat))));
+  // With less water, fewer drops let go. Those that do fall as before, so nothing jumps.
+  if (fract(each.y * 7.13 + each.z * 3.7) > uDrip.w) return;
   float age = fract(beat) * whole - 0.9 * gap * each.x;
   float ends = age + uFall.z;
-  vec3 rim = before + normalize(vec3(next.x - before.x, 0.0, next.z - before.z) + 1e-5) * 0.03;
   if (turn == 0 && age > lasts) {
     // The next one hangs at the edge and grows until it lets go. It holds the whole sky.
     rim.y -= 0.03;
-    gl_Position = streak(position.xy, rim, rim, uDrip.w * (0.6 + 0.6 * each.y), 1.8, 1.5 * uDropLight + lampsIn(rim, rim.y - ground));
+    gl_Position = streak(position.xy, rim, rim, uDrip.z * (0.6 + 0.6 * each.y), 1.8, 1.5 * uDropLight + lampsIn(rim, rim.y - ground));
     return;
   }
   // The wind takes hold of a large drop slowly.
@@ -294,9 +334,9 @@ void main() {
     float since = (age - lasts) / SPLASHES;
     vec3 lands = rim + blown * lasts * lasts;
     lands.y = ground;
-    float high = 14.0 * uDrip.w * since * (1.0 - since) * 4.0;
-    vec3 side = vec3(-uForward.z, 0.0, uForward.x) * (each.x - 0.5) * 6.0 * uDrip.w;
-    gl_Position = streak(position.xy, lands, lands + vec3(0.0, high, 0.0) + side, 9.0 * uDrip.w, 0.5 * (1.0 - since), uDropLight + lampsIn(lands, 0.0));
+    float high = 14.0 * uDrip.z * since * (1.0 - since) * 4.0;
+    vec3 side = vec3(-uForward.z, 0.0, uForward.x) * (each.x - 0.5) * 6.0 * uDrip.z;
+    gl_Position = streak(position.xy, lands, lands + vec3(0.0, high, 0.0) + side, 9.0 * uDrip.z, 0.5 * (1.0 - since), uDropLight + lampsIn(lands, 0.0));
     return;
   }
   if (ends < 0.0 || age > lasts) return;
@@ -304,7 +344,7 @@ void main() {
   ends = clamp(ends, 0.0, lasts);
   vec3 p = rim + vec3(0.0, -0.5 * uFall.w * age * age - 0.03, 0.0) + blown * age * age;
   vec3 q = rim + vec3(0.0, -0.5 * uFall.w * ends * ends - 0.03, 0.0) + blown * ends * ends;
-  gl_Position = streak(position.xy, p, q, uDrip.w * (0.8 + 0.4 * each.y), 0.6 + 1.4 * each.z, uDropLight + lampsIn(p, p.y - ground));
+  gl_Position = streak(position.xy, p, q, uDrip.z * (0.8 + 0.4 * each.y), 0.6 + 1.4 * each.z, uDropLight + lampsIn(p, p.y - ground));
 }
 `;
 

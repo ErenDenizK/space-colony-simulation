@@ -1,8 +1,18 @@
-/** What falling rain does to the ground and to standing water. See `rain.ts` beside it. A trial. */
+/** What falling rain does to the ground and to standing water. See `rain.ts` beside it. */
 
 /** Where rain reaches, and rings on standing water. For the ground and for what joins the picture. */
 export const RAINED = /* glsl */ `
-uniform vec4 uRain; // water on open ground in mm, share of the beats of a cell that a large drop fills, seconds, how much small drops roughen water
+/**
+ * Water on open ground in mm. Then two numbers in one: 100 times how strongly the wind stirs shallow
+ * water, and behind the point the share of the beats of a cell that a large drop fills. Seconds, as
+ * many as small waves on this liquid need for what they do on Earth in one. Again two: 100 times how
+ * far the cloud of a shower has closed the sky, and behind the point how much its drops roughen water.
+ */
+uniform vec4 uRain;
+float ringShare() { return fract(uRain.y); }
+float windyShare() { return floor(uRain.y) * 0.01; }
+float cloudCloses() { return floor(uRain.w) * 0.01; }
+float beatenShare() { return fract(uRain.w); }
 uniform mat4 uShelterMatrix;
 uniform highp sampler2D uShelter; // what stands in the way of the rain, seen along its way
 /** Three numbers by lot (Jarzynski and Olano 2020, pcg3d). */
@@ -26,13 +36,20 @@ float rainAt(vec3 p) {
   }
   return sum / 6.0;
 }
+/** The same without a soft border, for a single drop. */
+bool isRainedOn(vec3 p) {
+  vec3 at = (uShelterMatrix * vec4(p, 1.0)).xyz;
+  return any(greaterThan(abs(at.xy - 0.5), vec2(0.49))) || at.z <= textureLod(uShelter, at.xy, 0.0).r;
+}
 /**
  * Slopes that drops leave on standing water. A large drop sends out a ring of waves about 4 cm long,
- * which run at 0.26 m/s: the speed of such waves between weight and surface tension. The vector eye
- * points to the eye, and foot is how wide a pixel is there, in meters.
+ * which run at 0.26 m/s on Earth. Elsewhere, the seconds of \`uRain\` pass as weight and surface tension
+ * have it. The vector eye points to the eye, and foot is how wide a pixel is there, in meters.
  */
 vec2 ringsAt(vec2 at, vec3 eye, float foot) {
-  if (uRain.y <= 0.0) return vec2(0.0);
+  float share = ringShare();
+  // From farther away, no ring is wider than a pixel is long.
+  if (share <= 0.0 || foot >= 1.2 * 0.04) return vec2(0.0);
   const float CELL = 0.3;
   const float BEAT = 0.55;
   const float LONG = 0.04;
@@ -40,14 +57,13 @@ vec2 ringsAt(vec2 at, vec3 eye, float foot) {
   vec2 ahead = normalize(eye.xz + 1e-5);
   float long_ = foot / max(eye.y, 0.02);
   vec2 sum = vec2(0.0);
-  if (foot < 1.2 * LONG)
-    for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < 4; k++) {
       float turn = float(k) * 0.9;
       vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * at / CELL + float(k) * vec2(0.37, 0.71);
       ivec2 cell = ivec2(floor(q));
       float beat = uRain.z / BEAT + lotAt(ivec3(cell, k)).x * 7.0;
       vec3 lot = lotAt(ivec3(cell + ivec2(int(floor(beat)) * 31), k + 11));
-      if (lot.z > uRain.y) continue;
+      if (lot.z > share) continue;
       float age = fract(beat) * BEAT;
       vec2 to = (fract(q) - 0.5 - (lot.xy - 0.5) * 0.45) * CELL;
       float far = max(length(to), 1e-4);
@@ -59,7 +75,7 @@ vec2 ringsAt(vec2 at, vec3 eye, float foot) {
       float behind = (far - 0.26 * age) / wide;
       float rim = min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y)));
       float wave = sin(behind * 6.2832) * exp(-1.6 * behind * behind) * exp(-age / 0.22);
-      sum += out_ * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.2 * pow(lot.z / uRain.y, 5.0)) * sqrt(LONG / wide) * smoothstep(0.16, 0.08, wide);
+      sum += out_ * wave * smoothstep(0.0, 0.06, rim) * (0.25 + 1.2 * pow(lot.z / share, 5.0)) * sqrt(LONG / wide) * smoothstep(0.16, 0.08, wide);
     }
   return sum * 0.4;
 }

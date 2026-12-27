@@ -32,8 +32,14 @@ float glintOf(float least, vec3 n, vec3 eye, vec3 toLight, float variance, float
   float seen = ahead / (ahead + hidden) * low / (low + hidden);
   return fresnel * crowd * seen / (4.0 * max(ahead, 0.015));
 }
-/** What water mirrors of light that comes from straight above: 0.02, and a little less for methane. */
+/** What water mirrors of light that comes from straight above, and the square of how strongly it bends it. */
+#ifdef METHANE
+const float WATER_LEAST = 0.0155;
+const float WATER_BENDS = 1.64;
+#else
 const float WATER_LEAST = 0.02;
+const float WATER_BENDS = 1.78;
+#endif
 `;
 
 /** How water trembles that lies on the ground. For its light, and for what it mirrors. */
@@ -74,12 +80,13 @@ struct Wet {
 Wet wetness = Wet(0.0, 0.0, 0.0, 0.0, 0.0);
 float ruled = 0.0; // share of this place whose water \`wetness\` tells. The rest has only its own damp.
 
-// What a shower has brought here. Whoever draws the ground sets these before \`skinOf\`.
+// What a shower has brought here, or nothing. Whoever draws the ground sets these before \`skinOf\`.
 float told = 0.0; // water of a shower at this place, in mm
 vec2 stirred = vec2(0.0); // slopes that drops leave on standing water
 float hollow = 0.0; // meters by which the ground a few steps around is higher than here
 float lifted = 0.0; // meters that have been heaped up here, below 0 where feet and wheels have dug
-float closed = 0.0; // 1 below the cloud of a shower
+float closed = 0.0; // how far the cloud of a shower has closed the sky
+float falls = 0.0; // 1 while it rains hard enough to keep all of the ground under water
 float coats = 0.0; // share of the ground on which rain lies as a skin of water
 
 /** What the tide has left here. */
@@ -131,11 +138,10 @@ vec3 moistened(vec3 color, float moist, float full) {
 
 /** Sky that a wet place mirrors. It is brightest low above the horizon and toward the star. */
 vec3 skyOnWet(vec3 way, vec3 up, vec3 sky) {
-  // Below a closed cloud, the sky is darkest along the horizon. See \`AIR_FRAGMENT\`.
-  if (closed > 0.0) return sky / PI * 3.0 / 7.0 * (1.0 + 2.0 * max(dot(way, up), 0.0));
   float low = pow(clamp(1.0 - dot(way, up), 0.0, 1.0), 3.0);
   float near = max(dot(way, uStarDirection), 0.0);
-  return sky / PI * (0.8 + 0.9 * low + 2.2 * pow(near, 6.0));
+  // Below a closed cloud, the sky is darkest along the horizon. See \`AIR_FRAGMENT\`.
+  return sky / PI * mix(0.8 + 0.9 * low + 2.2 * pow(near, 6.0), 3.0 / 7.0 * (1.0 + 2.0 * max(dot(way, up), 0.0)), closed);
 }
 
 /**
@@ -186,7 +192,7 @@ vec3 wetLight(vec3 ground, vec3 body, vec3 swallow, float windy, float seconds, 
     float spread = 0.0025 + 0.02 * closed;
     float ahead = clamp(dot(calm, eye), 0.02, 1.0);
     // The light crosses the water on its way down, and again on its way to the eye.
-    float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / 1.78);
+    float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / WATER_BENDS);
     vec3 clear = exp(-swallow * wetness.depth * (1.0 + 1.0 / cosine));
     vec3 pool = mix(reflected(body, level), ground, clear) * (1.0 - mirrorOf(WATER_LEAST, ahead, spread));
     pool += keyOnWater(calm, up, eye, spread * spread, ahead, level);

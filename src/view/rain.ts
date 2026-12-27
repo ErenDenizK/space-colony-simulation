@@ -1,19 +1,24 @@
 /**
- * Rain of one moment and the water that it leaves, from the numbers of a planet. A trial.
+ * Drops of one moment, from the numbers of a planet.
  *
- * One number says how wet the town is: the water that stands on open ground, in millimeters. Rain
- * fills it, and seeping and drying empty it. The ground, the puddles, the roofs, and what drips from
- * them all read this number. How hard it rains is a second one, and it is only what falls.
+ * When it rains, and how wet the ground is, comes from `core/planet/showers.ts`, or from whoever
+ * asks the lab for it. One number says how wet the town is: the water that stands on open ground, in
+ * millimeters. The ground, the puddles, and the walls all read it. What falls is a second one, and
+ * what runs off the roofs a third.
  */
 
-import { clamp } from '../core/math.ts';
-import type { Footing } from '../core/planet/footing.ts';
+import { smoothstep } from '../core/math.ts';
+import {
+  dryingBy,
+  HOLDS,
+  LIQUIDS,
+  standingWater,
+  type Liquid,
+  type Wetness,
+} from '../core/planet/showers.ts';
 
 /** Diameter of the largest drops that hold together, in meters. See `sound/water.ts`. */
 const LARGEST = { water: 0.0065, methane: 0.0095 } as const;
-const DENSITY = { water: 1000, methane: 447 } as const;
-/** Heat that turns a kilogram of it to vapor, in joules. */
-const VAPOR_HEAT = { water: 2.45e6, methane: 5.1e5 } as const;
 /** Drag of the largest drops, which their own wind flattens. */
 const DROP_DRAG = 0.83;
 /**
@@ -25,10 +30,14 @@ const THINNING = { perMeter: 4100, power: -0.21 };
 /** Wind between houses 2 m above the ground, against that at 10 m: a log law over a rough village. */
 const ROUGHNESS = 0.3;
 const BETWEEN_HOUSES = Math.log(2 / ROUGHNESS) / Math.log(10 / ROUGHNESS);
-/** Share of the standing water that seeps away or runs off in an hour (estimate for trodden soil). */
-const SEEPING = 4;
-/** Share of the star's light that dries the ground after a shower (estimate). */
-const DRYING = 0.6;
+/** Optical depth of the cloud above a shower. A layer that rains for hours has about 50. */
+const CLOUD_DEPTH = 50;
+/** Length of the waves that a large drop sends out over a puddle, in meters. See `shaders/rained.ts`. */
+const RING_METERS = 0.04;
+/** On Earth, waves of water that long run at so many meters per second. */
+const RING_SPEED = 0.272;
+/** How far roofs still drip some minutes after a shower that the lab asks for. */
+const ROOF_MINUTES = 12;
 
 /** What a visitor of the lab asks for. */
 export interface RainMoment {
@@ -56,8 +65,20 @@ export interface RainFacts {
 export interface Shower {
   /** Millimeters per hour that fall now. */
   rate: number;
+  /**
+   * The same where this shower falls hardest. The size of its drops follows from this and not from
+   * `rate`. If drops grew while it falls harder, all of them would change their speed at once, and jump.
+   */
+  peak: number;
   /** Millimeters of water that stand on open ground now. The one number that all wet things read. */
   water: number;
+  /** Millimeters that run off the roofs in an hour. */
+  eaves: number;
+  /** How far its cloud has closed the sky, from 0 to 1. */
+  closes: number;
+  liquid: Liquid;
+  /** Speed of small waves on puddles, against those of water on Earth. */
+  haste: number;
   /** Diameter that the drops exceed by this on average, in meters. */
   meanDiameter: number;
   largestDiameter: number;
@@ -96,33 +117,40 @@ export function hitsAbove(meters: number, shower: Shower): number {
   return sum;
 }
 
-/** Water on the ground after some hours of rain and some hours without, in millimeters. */
-export function standingWater(
-  before: number,
-  hours: number,
-  rate: number,
-  dryingPerHour: number,
-): number {
-  const rests = (rate - dryingPerHour) / SEEPING;
-  return Math.max(0, rests + (before - rests) * Math.exp(-SEEPING * hours));
+/**
+ * Speed of waves so short that weight and surface tension both pull them flat, in meters per second,
+ * for a length in meters.
+ */
+export function rippleSpeed(meters: number, gravity: number, liquid: Liquid): number {
+  const { tension, kilogramsPerCubicMeter } = LIQUIDS[liquid];
+  const waves = (2 * Math.PI) / meters;
+  return Math.sqrt(gravity / waves + (tension * waves) / kilogramsPerCubicMeter);
 }
 
-export function showerOf(
-  { rate, minutes, since = 0, cloud = 50 }: RainMoment,
-  liquid: NonNullable<Footing['liquid']>,
+/** The drops of a shower, and the water that it has brought so far. */
+export function fallingNow(
+  wetness: Wetness,
+  liquid: Liquid,
   facts: RainFacts,
+  cloud = CLOUD_DEPTH,
 ): Shower {
+  const { rate } = wetness;
+  // Below that, there are too few drops to say how they differ.
+  const peak = Math.max(wetness.peak, rate, 0.1);
   const largestDiameter = LARGEST[liquid];
   const larger = largestDiameter / LARGEST.water;
-  const meanDiameter = larger / (THINNING.perMeter * Math.pow(Math.max(rate, 0.1), THINNING.power));
+  const meanDiameter = larger / (THINNING.perMeter * Math.pow(peak, THINNING.power));
+  const { kilogramsPerCubicMeter: density } = LIQUIDS[liquid];
   const shower: Shower = {
-    rate: since > 0 ? 0 : rate,
-    water: 0,
+    ...wetness,
+    peak,
+    liquid,
+    haste: rippleSpeed(RING_METERS, facts.gravity, liquid) / RING_SPEED,
     meanDiameter,
     largestDiameter,
     crowd: CROWD,
     largestSpeed: Math.sqrt(
-      (4 * DENSITY[liquid] * facts.gravity * largestDiameter) / (3 * facts.airDensity * DROP_DRAG),
+      (4 * density * facts.gravity * largestDiameter) / (3 * facts.airDensity * DROP_DRAG),
     ),
     wind: facts.windMetersPerSecond * BETWEEN_HOUSES,
     extinction: 0,
@@ -142,17 +170,27 @@ export function showerOf(
   const share = rate / 3.6e6 / falls;
   shower.crowd *= share;
   // A drop bends as much light aside as it blocks.
-  shower.extinction = since > 0 ? 0 : 2 * covers * share;
-  const drying = ((facts.light * DRYING) / (VAPOR_HEAT[liquid] * DENSITY[liquid])) * 3.6e6;
-  shower.water = standingWater(
-    standingWater(0, minutes / 60, rate, drying * shower.cloudLets),
-    since / 60,
-    0,
-    drying,
-  );
+  shower.extinction = 2 * covers * share;
   return shower;
 }
 
-/** Share of the ground on which some water shows, for drops that spread `film` millimeters thin. */
-export const covered = (water: number, film: number): number =>
-  clamp(1 - Math.exp(-water / film), 0, 1);
+/** The shower that somebody asks the lab for: even rain on dry ground, and then a pause. */
+export function showerOf(
+  { rate, minutes, since = 0, cloud = CLOUD_DEPTH }: RainMoment,
+  liquid: Liquid,
+  facts: RainFacts,
+): Shower {
+  const drying = dryingBy(facts.light, liquid);
+  const falls = since > 0 ? 0 : rate;
+  const wetness: Wetness = {
+    rate: falls,
+    peak: rate,
+    water: standingWater(standingWater(0, minutes / 60, rate, drying), since / 60, 0, drying),
+    eaves: since > 0 ? rate * Math.exp(-since / ROOF_MINUTES) : rate,
+    closes: falls > 0 ? 1 : 0,
+  };
+  return fallingNow(wetness, liquid, facts, cloud);
+}
+
+/** Water that a storm leaves on the ground between its showers, for years that pass too fast to see one. */
+export const dampOf = (strength: number): number => 0.45 * HOLDS * smoothstep(0.05, 0.7, strength);

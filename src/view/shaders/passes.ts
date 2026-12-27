@@ -111,6 +111,7 @@ uniform sampler2D uScene; // see SEA_MARK
 uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec4 uRainVeil; // light that falling rain sends to the eye, and what it takes per meter
 uniform float uUnderRain; // share of the light that a rain cloud leaves for the air below it
+uniform float uCloses; // how far such a cloud has closed the sky, from 0 to 1
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
@@ -781,7 +782,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
   vec3 above = skyAt(0.0, sine);
   // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
   vec3 around = uStarLight * skySide(cosine) * (above * (uLow.w > 0.0 ? 0.95 : 0.6) + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
-  if (uRainVeil.w > 0.0) around = uRainVeil.rgb * 3.0 / 7.0;
+  around = mix(around, uRainVeil.rgb * 3.0 / 7.0, uCloses);
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -1159,7 +1160,7 @@ void main() {
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
       + many * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
-    if (uRainVeil.w > 0.0 && height < uCloud.z) {
+    if (uCloses > 0.0 && height < uCloud.z) {
       // Air below a deep cloud is as dark as the ground there. Rain in it is gray and nearly white.
       float falls = uRainVeil.w * curtainAt(site, t);
       // Below thinner cloud it is lighter. Shafts of rain lean, and each shades what is behind it.
@@ -1302,7 +1303,6 @@ uniform vec4 uRainVeil; // light of the sky around where water lies, and what fa
 ${RAINED}
 ${GLINT}
 ${TREMBLE}
-uniform vec4 uRipple; // the first one: mean square slope of the smallest waves of the sea
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -1315,13 +1315,14 @@ vec3 seenAt(vec3 p) {
 }
 
 /**
- * Standing water shows what stands behind it: houses, lit windows, and the clouds. It is looked up
- * in the picture itself. What the picture does not hold keeps the plain sky that the ground drew.
+ * Clear ice shows what stands behind it: houses, lit windows, and the clouds. It is looked up in the
+ * picture itself. What the picture does not hold keeps the plain sky that the ground drew. For water,
+ * see \`waterMirror\`.
  */
 vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   vec3 p = uEye + ray * away;
   vec3 up = normalize(p - uCenter);
-  // Wind keeps shallow water from lying quite still.
+  // It is never quite even.
   vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), 0.0).rg - 0.5;
   ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
   vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
@@ -1406,7 +1407,7 @@ vec3 pictured(vec2 spot) {
 }
 /** Sky that nobody has drawn, on the way up from the horizon. See \`skyOnWet\` of the ground. */
 vec3 skyUnseen(float climb) {
-  return uRainVeil.rgb * (uRain.w > 0.0 ? 3.0 / 7.0 * (1.0 + 2.0 * climb) : 0.8 + 0.9 * pow(max(1.0 - climb, 0.0), 3.0));
+  return uRainVeil.rgb * mix(0.8 + 0.9 * pow(max(1.0 - climb, 0.0), 3.0), 3.0 / 7.0 * (1.0 + 2.0 * climb), cloudCloses());
 }
 /**
  * The picture at a place, or past its edge. Nobody knows what stands there, but it is much like what
@@ -1513,20 +1514,21 @@ vec2 metAlong(vec3 p, vec3 way) {
 vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   vec3 p = uEye + ray * away;
   vec3 up = normalize(p - uCenter);
-  float reached = uRain.y > 0.0 ? rainAt(p + up * 0.1) : 0.0;
+  float beaten = beatenShare();
+  float reached = beaten > 0.0 ? rainAt(p + up * 0.1) : 0.0;
   float foot = away / uPixelsPerRadian;
   float long_ = foot / max(-dot(ray, up), 0.02);
-  vec2 tilt = trembleAt(p.xz, long_, uRain.z) * clamp(length(uRipple.xx) * 40.0, 0.5, 1.0);
+  vec2 tilt = trembleAt(p.xz, long_, uRain.z) * windyShare();
   if (reached > 0.0) {
     // Drops together keep waves of a hand's width going.
     vec2 sways = textureLod(uNoise, vec3(p.xz * 0.31, uRain.z * 0.9), log2(max(long_ * 20.0, 1.0))).ba - 0.5;
-    tilt += reached * (ringsAt(p.xz, -ray, foot) + 0.05 * uRain.w * sways);
+    tilt += reached * (ringsAt(p.xz, -ray, foot) + 0.05 * beaten * sways);
   }
   vec3 calm = normalize(up + vec3(tilt.x, 0.0, tilt.y));
   float still = smoothstep(0.86, 0.99, share);
   float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
   // Far out, a pixel holds many small waves, and shows a little of what each of them does.
-  rough = max(rough, max(0.02 * uRain.w * reached, 0.008 * smoothstep(0.02, 0.12, long_)));
+  rough = max(rough, max(0.02 * beaten * reached, 0.008 * smoothstep(0.02, 0.12, long_)));
   float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), 2.0 * rough);
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is

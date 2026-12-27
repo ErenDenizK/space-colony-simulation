@@ -1,17 +1,14 @@
 /**
- * How far the sea falls at one place. A trial.
+ * How far the sea falls at one place.
  *
  * `tideMeters` in `neighbors.ts` tells the most that it falls anywhere on a locked world. The oval of
  * the water points at the other body, so the place counts: its angle from the line between the two.
  */
 
 import { cos, DEGREES, sin, TAU } from '../math.ts';
+import { EARTH_KILOGRAMS, hasGiant, kneader } from './neighbors.ts';
 import type { PlanetParameters } from './parameters.ts';
 
-const JUPITER = 1.898e27;
-const SUN = 1.989e30;
-const EARTH = 5.972e24;
-const AU = 1.496e11;
 /** Moments of one turn that are looked at. */
 const MOMENTS = 720;
 
@@ -22,15 +19,14 @@ const MOMENTS = 720;
  */
 export function tideAtSite(parameters: PlanetParameters, radiusKilometers: number): number {
   const p = parameters;
-  const isMoon = p.giantMassJupiter > 0;
-  if (!isMoon && !p.tidallyLocked) return 0;
+  const body = kneader(p);
+  if (!body) return 0;
+  const isMoon = hasGiant(p);
   const radius = radiusKilometers * 1000;
-  const heavy = isMoon ? p.giantMassJupiter * JUPITER : p.starMassSolar * SUN;
-  const away = isMoon ? p.giantDistanceKm * 1000 : p.orbitAu * AU;
-  const oval = isMoon ? p.moonEccentricity : p.eccentricity;
+  const oval = body.eccentricity;
   const [north, east] = isMoon ? [p.siteAngleDegrees, p.siteTurnDegrees] : [0, p.siteAngleDegrees];
-  const near = radius / away;
-  const bulge = (heavy / (p.massEarth * EARTH)) * near * near * near * radius;
+  const near = radius / body.meters;
+  const bulge = (body.kilograms / (p.massEarth * EARTH_KILOGRAMS)) * near * near * near * radius;
   let [low, high] = [Infinity, -Infinity];
   for (let k = 0; k < MOMENTS; k += 1) {
     const turn = (k / MOMENTS) * TAU;

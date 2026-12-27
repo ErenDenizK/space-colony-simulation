@@ -83,7 +83,7 @@ float rows(vec2 at, vec2 way, float size) {
   // Narrow crests and wide troughs, as waves that swing to and fro leave them.
   float both = mix(a, b, smoothstep(0.44, 0.56, wide.a));
   // Where the last thin water ran over them, their crests are worn flat.
-  float crest = pow(both, 1.6);
+  float crest = pow(max(both, 0.0), 1.6);
   crest = mix(crest, min(crest, 0.55), smoothstep(0.52, 0.68, bend.a * 0.4 + wide.b * 0.6));
   // Here and there a few of them run out.
   float runs = mix(0.35, 1.0, smoothstep(0.3, 0.5, wide.b));

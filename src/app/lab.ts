@@ -5,6 +5,7 @@ import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
+import type { Surface } from '../view/surface.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
@@ -18,7 +19,8 @@ import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
-import type { RainMoment } from '../view/rain.ts';
+import { showerOf, type RainMoment } from '../view/rain.ts';
+import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
@@ -172,7 +174,7 @@ let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
 let moment = { day: 0, clock: 0 };
-let wind = { wind: 0, windMetersPerSecond: 0 };
+let wind: Surface;
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
@@ -263,6 +265,7 @@ export const lab = {
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
+    view.seed = life ? life.experiment.seed : (request.seed ?? 1);
     if (life) view.grow(state);
     else view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
@@ -382,12 +385,11 @@ export const lab = {
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
-    view.stage.setRain(shot.rain ?? null, {
-      gravity: facts.gravity,
-      airDensity: facts.site.airDensity,
-      windMetersPerSecond: facts.site.windMetersPerSecond,
-      light: facts.site.panelLight,
-    });
+    const { liquid } = wind.footing;
+    view.stage.setRain(
+      view.stage.town,
+      shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
+    );
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
