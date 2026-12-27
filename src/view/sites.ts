@@ -195,7 +195,6 @@ export class Sites {
   private readonly plan: SettlementPlan;
   private readonly room: SiteRoom;
   private readonly names: readonly string[];
-  private readonly isInActs: (row: number) => boolean;
   /** Rows on which somebody works and has not finished. */
   private readonly begun = new Set<number>();
   /** Sites around which something stands, as last asked for. */
@@ -208,18 +207,8 @@ export class Sites {
   constructor(
     plan: SettlementPlan,
     height: (x: number, z: number) => number,
-    {
-      names = [],
-      before,
-      isInActs = () => false,
-    }: {
-      names?: readonly string[];
-      before?: Sites | undefined;
-      /** Whether people put up what stands around a building act by act. See `works.ts`. */
-      isInActs?: (row: number) => boolean;
-    } = {},
+    { names = [], before }: { names?: readonly string[]; before?: Sites | undefined } = {},
   ) {
-    this.isInActs = isInActs;
     this.plan = plan;
     this.names = names;
     this.room = new SiteRoom(plan, height);
@@ -305,10 +294,7 @@ export class Sites {
     if (site.at) return site.at;
     // Whatever comes and goes on one place has the same scaffold, so none ever turns into another.
     const { x, y, z, heading } = this.plan.placements[site.rows[0]!]!;
-    const variant = scaffoldAround({
-      ...this.room.around(site.rows),
-      ...(this.isInActs(site.rows[0]!) && { isInActs: true }),
-    });
+    const variant = scaffoldAround(this.room.around(site.rows));
     site.at = { variant, structure: null, x, y, z, scale: 1, heading };
     return site.at;
   }
