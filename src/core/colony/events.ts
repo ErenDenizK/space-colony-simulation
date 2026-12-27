@@ -5,7 +5,7 @@
  * asks for an entry for every kind. Most events need nothing special.
  */
 
-import type { ColonyEvent, EventKind } from './types.ts';
+import type { ColonyEvent, ColonyState, EventKind } from './types.ts';
 
 /** The cause of everything that a visitor did. */
 export const YOURS = 'You changed this.';
@@ -13,6 +13,15 @@ export const YOURS = 'You changed this.';
 /** Whether a visitor made something happen, and not the world or the people. */
 export function isYours({ causes }: Pick<ColonyEvent, 'causes'>): boolean {
   return causes.some((cause) => 'fact' in cause && cause.fact === YOURS);
+}
+
+/**
+ * The first event of a kind in the log, which says what in this world does it. The later ones only
+ * say what the town has counted. What a visitor did has a reason of its own.
+ */
+export function firstLike({ log }: Pick<ColonyState, 'log'>, event: ColonyEvent): ColonyEvent {
+  if (isYours(event)) return event;
+  return log.find((one) => one.kind === event.kind && !isYours(one)) ?? event;
 }
 
 export interface EventType {
@@ -51,9 +60,9 @@ const PLAIN: EventType = {
   machines: null,
 };
 
-/** The name of a disease, as the text of its first event gives it. */
+/** The name of a disease, as one of the lines about it gives it. */
 function nameDisease({ text }: ColonyEvent): string | null {
-  const name = /^(?:An?|The) (.+?) (?:spreads|takes|is back)/.exec(text)?.[1];
+  const name = /(?:^|\. )(?:An?|The) (.+?) (?:spreads|takes|took|is back)/.exec(text)?.[1];
   return name ? `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}` : null;
 }
 

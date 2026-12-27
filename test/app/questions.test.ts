@@ -20,10 +20,11 @@ import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 
-// A colony without a star that lives for sixty years and then runs out of spare parts.
+// A colony of a work crew without a star that lives for sixty years and then runs out of spare parts.
 const experiment = createExperiment(
   PRESETS.find(({ id }) => id === 'starless')!,
   3,
+  { party: 'crew' },
 );
 const lived = runColony(experiment);
 const was = { state: lived.state, report: writeReport(lived) };

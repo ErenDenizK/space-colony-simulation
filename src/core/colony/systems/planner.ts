@@ -9,7 +9,14 @@
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
 import { berthsFor, isAfloat, raftsWanted } from '../afloat.ts';
-import { filtersLast, haulTo, isSickBayOpen, shipBeds } from '../home-ship.ts';
+import {
+  SICK_BAY_DAYS,
+  filtersLast,
+  haulTo,
+  isSickBayOpen,
+  shipBeds,
+  sickBayLasts,
+} from '../home-ship.ts';
 import { endHalt, haltBuilding, isLastFoundry, metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
@@ -53,6 +60,7 @@ import {
   type EventCause,
   type StructureKind,
 } from '../types.ts';
+import { partyOf } from '../settlers.ts';
 import { stakeOut } from '../sites.ts';
 import {
   foundryBeforeTheLastPanels,
@@ -72,6 +80,7 @@ import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
 import { dailyNeeds, foodTargetDays } from './life-support.ts';
+import { stormsMatter } from './environment.ts';
 import { envelopesNeeded } from './lift.ts';
 import { generatorOutput, measurePowerDemand } from './power.ts';
 
@@ -290,7 +299,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     add(
       kind,
       needed ? 1 + (idle ? 0 : Math.floor(people / wanted.each)) + (isSlow ? 1 : 0) : 0,
-      wanted.weight * (kind === 'foundry' ? (isSlow ? NO_PANELS : urgency.walls) : 1),
+      wanted.weight *
+        (kind === 'foundry' ? (isSlow ? NO_PANELS : urgency.walls) : 1) *
+        (kind === 'clinic' ? clinicPressure(context) : 1),
       (isSlow
         ? 'People stand idle, because the foundry casts wall panels more slowly than they build.'
         : whyInAShip(context, kind)) ?? wanted.reason,
@@ -362,11 +373,25 @@ function addRafts(context: ColonyContext, needs: readonly Need[]): Need[] {
   return at < 0 ? [...needs, raft] : [...needs.slice(0, at), raft, ...needs.slice(at)];
 }
 
+/**
+ * How much more a first clinic counts, the less time the sick bay of the ship has left. Families
+ * need so many houses and greenhouses that the clinic would come last, a year after the sick bay
+ * has closed, and four times as many people would die of illness (decision 0075). A work crew
+ * keeps the plan that it always had, so that no old colony gets another story.
+ */
+function clinicPressure({ experiment, state }: ColonyContext): number {
+  const isLate = state.ship && standing(state, 'clinic').length === 0;
+  if (!isLate || partyOf(experiment.colony) !== 'families') return 1;
+  return 2 - sickBayLasts(state) / SICK_BAY_DAYS;
+}
+
 /** What people say instead of the usual reason while they live on what their ship brought. */
 function whyInAShip(context: ColonyContext, kind: StructureKind): string | null {
   const { state } = context;
   if (kind === 'clinic' && isSickBayOpen(state))
-    return 'The sick bay of the ship can care for only half of them.';
+    return clinicPressure(context) === 1
+      ? 'The sick bay of the ship can care for only half of them.'
+      : `The sick bay of the ship runs out of medicine in ${spokenDays(sickBayLasts(state))}, and no clinic stands yet.`;
   if (kind === 'foundry' && state.ship) {
     const houses = panelsInHouses(context);
     return houses === 0
@@ -480,6 +505,9 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
   }
 }
 
+/** A storm that goes on for longer than this makes a council want generators that need no sun. */
+const LONG_STORM_DAYS = 110;
+
 /**
  * Power for the darkest weeks. A council that has seen a storm, or is careful by
  * nature, wants something that runs without light, at least for air and warmth.
@@ -495,7 +523,15 @@ export function missingBackup(context: ColonyContext): number {
     else steady += output;
   }
   if (solar < steady) return 0;
-  const seen = eventsOf(state, 'storm').some((event) => event.weight >= 2);
+  const seen = state.environment.storms.some(
+    ({ event, startDay, endDay, strength }) =>
+      state.log[event]!.weight >= 2 ||
+      // What a long one costs is the light of a season. The council reckons with it from its first
+      // day, a little early, because every colony so far has done so.
+      (strength !== null &&
+        endDay - startDay > LONG_STORM_DAYS &&
+        stormsMatter(context.facts, strength)),
+  );
   const share = clamp(0.75 * state.society.caution + (seen ? 0.2 : -0.1), 0, 0.8);
   return Math.max(0, measurePowerDemand(context).lifeSupport * share - steady);
 }

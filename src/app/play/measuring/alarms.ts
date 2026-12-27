@@ -16,9 +16,10 @@ import { clamp } from '../../../core/math.ts';
 import type { MeasureName } from '../measures.ts';
 import type { Past } from './past.ts';
 import {
-  blightOn,
+  blightSince,
   fuelWarningOn,
   isLastFuel,
+  lossTold,
   outbreakOn,
   stormOn,
   strikeOn,
@@ -120,11 +121,10 @@ const ALARMS: Partial<Record<MeasureName, Alarm>> = {
   balloons: lacking('lift', 0.9),
   rafts: lacking('rafts', 0.45),
   crops: (past, day) => {
-    const blight = blightOn(past, day);
-    if (!blight) return 0;
-    const isGreat = past.state.log[blight.source]!.weight === 3;
-    // Whoever hears that it is in the pipes knows that it can take the next harvest as well.
-    return isGreat ? 0.45 + 0.4 * blight.share : 0.45 * blight.share;
+    if (blightSince(past, day) === null) return 0;
+    const loss = lossTold(past, day);
+    // Whoever has lost a harvest to it, and sees it in the next one, knows how bad it can get.
+    return loss === null ? 0.25 : 0.45 + 0.4 * loss;
   },
   storm: (past, day) => clamp((stormOn(past, day)?.opticalDepth ?? 0) / 30, 0, 0.35),
 };

@@ -450,6 +450,11 @@ export function endLife(
   }
 }
 
+/** An age between two commas. Nobody says of a baby that it was zero. */
+export function spokenAge(years: number): string {
+  return years < 1 ? 'not yet a year old' : String(Math.floor(years));
+}
+
 /** Records the death of one or more people from the same cause. */
 export function recordDeaths(
   context: ColonyContext,
@@ -463,7 +468,7 @@ export function recordDeaths(
   if (!first) throw new Error('Nobody died.');
   const text =
     people.length === 1
-      ? `${first.name}, ${Math.floor(ageYears(state, first))}, dies ${detail}.`
+      ? `${first.name}, ${spokenAge(ageYears(state, first))}, dies ${detail}.`
       : `${people.length} people die ${detail}.`;
   const share = people.length / Math.max(1, living(state).length);
   const event = record(state, {

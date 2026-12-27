@@ -170,11 +170,13 @@ interface Settler {
 function settlersOf(people: readonly Life[]): Settler[] {
   const settlers = people.map((person): Settler => {
     const { id, parents } = person;
+    // A parent who landed later in the list has no place yet, so only an earlier one counts.
+    const parent = parents?.find((one) => one < id) ?? null;
     const turn = shareOf(id, 'turn') * Math.PI * 2;
     return {
       id,
       day: dayOfComing(person),
-      parent: parents ? parents[0] : null,
+      parent,
       stray: (shareOf(id, 'stray') - 0.5) * (parents ? 3.5 : 1.5),
       cos: Math.cos(turn),
       sin: Math.sin(turn),

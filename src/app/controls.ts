@@ -1,6 +1,7 @@
 /** The list of everything that can be changed about a planet and its colony. */
 
 import { COLONY_LIMITS } from '../core/changes.ts';
+import { FEWEST_WITH_FAMILIES } from '../core/colony/settlers.ts';
 import type { ColonyParameters } from '../core/colony/types.ts';
 import {
   PARAMETER_DEFINITIONS,
@@ -37,6 +38,21 @@ interface RowOptions extends Range {
 
 const STEPS = 1000;
 
+/** Who lands. Very few people always come as a crew, so then the choice rests. */
+export const FAMILIES_ROW = {
+  label: 'Families come along',
+  effect: 'They bring children: fewer hands at first, and new ones when the first grow old.',
+  /** Why it is so on a world where nobody has chosen yet. */
+  why: {
+    families: 'No ship ever comes here, so people bring their families.',
+    crew: 'Ships fly here, so a work crew goes first.',
+  },
+  idle: ({ crew }: ColonyParameters): string | null =>
+    crew < FEWEST_WITH_FAMILIES
+      ? `Fewer than ${FEWEST_WITH_FAMILIES} people always land as a work crew.`
+      : null,
+} as const;
+
 /** What can be decided about the first ship and its crew, beside the luck. Shares go to 100. */
 export const CREW_ROWS: readonly (Range & {
   readonly key: keyof typeof COLONY_LIMITS;
@@ -48,7 +64,7 @@ export const CREW_ROWS: readonly (Range & {
 })[] = [
   {
     key: 'crew',
-    label: 'First crew',
+    label: 'People aboard',
     unit: 'people',
     effect: 'More hands and more trades, but more mouths from the first day.',
     ...COLONY_LIMITS.crew,
@@ -231,8 +247,9 @@ function choice(options: {
   const box = make('input', { attributes: { type: 'checkbox' } });
   const origin = make('span', { class: 'row-origin' });
   showOrigin(origin, options.origin, options.source);
-  box.checked = options.value;
+  let chosen = options.value;
   box.addEventListener('change', () => {
+    chosen = box.checked;
     showOrigin(origin, 'yours');
     options.change(box.checked);
   });
@@ -245,7 +262,8 @@ function choice(options: {
   );
   const explain = (): void => {
     const idle = options.idle();
-    if (idle) box.checked = false;
+    // What was chosen comes back as soon as it can hold again.
+    box.checked = idle === null && chosen;
     box.disabled = idle !== null;
     effect.textContent = idle ? `${options.effect} ${idle}` : options.effect;
     node.classList.toggle('idle', idle !== null);
@@ -347,10 +365,19 @@ export function colonyControls(
   const apply = (changes: Partial<ColonyParameters>): void => {
     current = { ...current, ...changes };
     change(current, luck);
+    for (const child of node.children) child.dispatchEvent(new Event('explain'));
   };
-  return make(
+  const node = make(
     'div',
     { class: 'controls' },
+    choice({
+      label: FAMILIES_ROW.label,
+      effect: FAMILIES_ROW.effect,
+      value: colony.party === 'families',
+      origin: colony.party === base.party ? 'invented' : 'yours',
+      idle: () => FAMILIES_ROW.idle(current),
+      change: (value) => apply({ party: value ? 'families' : 'crew' }),
+    }),
     ...CREW_ROWS.map(({ key, isShare, ...look }) => {
       const whole = isShare ? 100 : 1;
       return row({
@@ -370,4 +397,5 @@ export function colonyControls(
       },
     }),
   );
+  return node;
 }

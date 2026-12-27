@@ -16,24 +16,33 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { sharedExperiment, FOUNDING_TRIAL } from '../../src/core/shared.ts';
 
-/** The trial with other people, or a preset world whose town is built by its people. */
+/**
+ * The trial with other people, or a preset world whose town is built by its people. A work crew
+ * lands unless a test says otherwise, because grown-ups without ties meet all of these rules most
+ * often: they find each other, share beds, and everybody carries.
+ */
 function land(
   world: string,
   seed: number,
-  colony: Partial<Experiment['colony']> = {},
+  { party = 'crew', ...colony }: Partial<Experiment['colony']> = {},
   interventions: Intervention[] = [],
 ): ColonyContext {
+  // That is the colony which everybody will watch, and a failing test would tell its future.
+  if (world === 'trial' && party === FOUNDING_TRIAL.party && seed === FOUNDING_TRIAL.rehearsal)
+    throw new Error('Nobody runs the trial with its own luck. Take another one.');
   const experiment: Experiment =
     world === 'trial'
       ? { ...sharedExperiment({ ...FOUNDING_TRIAL, rehearsal: seed }), years: 10 }
       : createExperiment(findPreset(world), seed, {}, 10);
   return foundColony({
     ...experiment,
-    colony: { ...experiment.colony, ...colony },
+    colony: { ...experiment.colony, ...colony, party },
     founding: 'gradual',
     interventions,
   });
 }
+
+const FAMILIES = { party: 'families' } as const;
 
 /** Lives until a day, and looks at the colony after every step. */
 function live(context: ColonyContext, days: number, look: (state: ColonyState) => void): void {
@@ -51,6 +60,12 @@ const hasFoundry = ({ structures, projects }: ColonyState): boolean =>
   structures.some(({ kind, status }) => kind === 'foundry' && status !== 'ruined') ||
   projects.some(({ kind }) => kind === 'foundry');
 
+describe('the trial', () => {
+  it('is not lived ahead of its time, not even by a test', () => {
+    expect(() => land('trial', FOUNDING_TRIAL.rehearsal!, FAMILIES)).toThrow('its own luck');
+  });
+});
+
 describe('the last wall panels', () => {
   /** The longest time in which nobody builds and nobody will ever cast a panel, in days. */
   const longestHalt = (context: ColonyContext, days: number): number => {
@@ -66,11 +81,12 @@ describe('the last wall panels', () => {
   };
 
   it('go into a foundry, however many people land', () => {
-    for (const crew of [185, 190, 195, 200, 205, 210]) {
-      const context = land('trial', 1, { crew });
-      expect(longestHalt(context, 700), `${crew} people`).toBeLessThan(100);
-      expect(hasFoundry(context.state), `${crew} people`).toBe(true);
-    }
+    for (const party of ['crew', 'families'] as const)
+      for (const crew of [185, 190, 195, 200, 205, 210]) {
+        const context = land('trial', 1, { crew, party });
+        expect(longestHalt(context, 700), `${crew} people`).toBeLessThan(100);
+        expect(hasFoundry(context.state), `${crew} people`).toBe(true);
+      }
   });
 
   it('go into a foundry, however few of them there are', () => {
@@ -109,7 +125,13 @@ describe('a bed', () => {
 
   it('is there for everybody while a house stands, also when the air aboard is used up', () => {
     // The starless world crowds its houses most, and 36 people come back aboard now and then.
-    for (const context of [land('trial', 0), land('starless', 1), land('trial', 7, { crew: 36 })]) {
+    for (const context of [
+      land('trial', 0),
+      land('starless', 1),
+      land('trial', 7, { crew: 36 }),
+      land('trial', 5, FAMILIES),
+      land('starless', 1, FAMILIES),
+    ]) {
       let closed = 0;
       live(context, 1200, (state) => {
         const ship = state.ship!;
@@ -122,8 +144,11 @@ describe('a bed', () => {
     }
   });
 
-  it('is found in the step in which the air is used up, and the log says by whom and where', () => {
-    const context = land('trial', 1);
+  it.each([
+    ['a crew', 'crew'],
+    ['families', 'families'],
+  ] as const)('is found for %s in the step in which the air is used up, and told', (_, party) => {
+    const context = land('trial', 1, { party });
     live(context, 700, () => undefined);
     const { log, ship, people } = context.state;
     const end = log[ship!.ended!]!;
@@ -275,6 +300,14 @@ describe('a time without wall panels', () => {
 });
 
 describe('people whom one can tell apart', () => {
+  it('never share a full name while they live, also where families share one', () => {
+    for (const seed of [5, 6, 7])
+      live(land('trial', seed, FAMILIES), 3000, (state) => {
+        const names = living(state).map(({ name }) => name);
+        expect(new Set(names).size).toBe(names.length);
+      });
+  });
+
   it('never share a full name while they live, and lead in turns', () => {
     const context = land('trial', 5);
     const check = (state: ColonyState): void => {

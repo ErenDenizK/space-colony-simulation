@@ -38,9 +38,13 @@ import { WORKING_AGE } from './labor.ts';
 export interface NewPerson {
   ageYears: number;
   bornHere: boolean;
-  parents?: readonly [Person, Person];
+  parents?: readonly Person[];
   occupation: Occupation | null;
   skill: number;
+  /** Decided by chance where nobody says it. */
+  female?: boolean;
+  /** The family name, where it is known already. */
+  family?: string;
 }
 
 /** One of the names that the fewest people here have, because the log calls people by them. */
@@ -56,10 +60,10 @@ function nameApart(
   state: ColonyState,
   random: RandomStream,
   female: boolean,
-  parents: NewPerson['parents'],
+  { parents, family: known }: NewPerson,
 ): string {
   const names = living(state).map((person) => person.name.split(' '));
-  const inherited = parents?.[random.integer(0, 1)]?.name.split(' ').at(-1);
+  const inherited = known ?? parents?.[random.integer(0, 1)]?.name.split(' ').at(-1);
   const family =
     inherited ??
     rarest(
@@ -84,15 +88,17 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
   state.counters.person += 1;
   // Traits depend only on the seed and the number, not on the day of arrival.
   const random = fate(context.experiment, 'person', id);
-  const female = random.chance(0.5);
+  const byChance = random.chance(0.5);
+  const female = draft.female ?? byChance;
   const nameByChance = (): string => {
     const familyName =
       draft.parents?.[random.integer(0, 1)]?.name.split(' ').at(-1) ?? random.pick(LAST_NAMES);
     return `${random.pick(female ? FIRST_NAMES_FEMALE : FIRST_NAMES_MALE)} ${familyName}`;
   };
   const name =
-    context.experiment.founding === 'gradual'
-      ? nameApart(state, random, female, draft.parents)
+    // Where many share a family name, two of them would soon be called the same.
+    context.experiment.founding === 'gradual' || draft.family
+      ? nameApart(state, random, female, draft)
       : nameByChance();
   const bornDay = Math.round(state.clock.day - draft.ageYears * DAYS_PER_YEAR);
   const person: Person = {
@@ -102,7 +108,7 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     bornDay,
     arrivedDay: state.clock.day,
     bornHere: draft.bornHere,
-    parents: draft.parents ? [draft.parents[0].id, draft.parents[1].id] : null,
+    parents: draft.parents?.map((parent) => parent.id) ?? null,
     partner: null,
     children: [],
     occupation: null,
@@ -294,6 +300,14 @@ function noticeSilence(context: ColonyContext, people: readonly Person[]): void 
 
 export const NO_CHILDREN = 'Ten years have passed, and no child has been born here.';
 
+/** The name of brothers and sisters who came with their parents. A newborn gets the same one. */
+function nameOfSiblings(state: ColonyState, mother: Person, father: Person): string | undefined {
+  const older = mother.children
+    .map((id) => state.people[id]!)
+    .find((child) => !child.bornHere && father.children.includes(child.id));
+  return older?.name.split(' ').at(-1);
+}
+
 function runBirths(context: ColonyContext, people: readonly Person[]): void {
   const { state, facts } = context;
   const { ambition } = context.state.society.council;
@@ -319,12 +333,14 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
     const fertile = age < 34 ? 1 : 1 - (age - 34) / 12;
     const rate = Math.max(0, wish) * fertile * room * hunger * trouble * burden;
     if (!happensWithin(chances(mother.id).uniform(), rate, STEP_DAYS)) continue;
+    const family = nameOfSiblings(state, mother, father);
     const child = addPerson(context, {
       ageYears: 0,
       bornHere: true,
       parents: [mother, father],
       occupation: null,
       skill: 0,
+      ...(family ? { family } : {}),
     });
     mother.children.push(child.id);
     father.children.push(child.id);

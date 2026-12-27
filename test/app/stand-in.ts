@@ -8,6 +8,7 @@ class Element {
   inert = false;
   hidden = false;
   disabled = false;
+  checked = false;
   value = '';
   private text = '';
   private children: Child[] = [];
@@ -63,6 +64,11 @@ class Element {
     this.listeners.set(name, listener);
   }
 
+  /** Lets something happen to it, as if a hand had done it. */
+  dispatch(name: string): void {
+    this.listeners.get(name)?.({ target: this });
+  }
+
   /** Finds by one class, which is all that the parts ask for. */
   querySelector(selector: string): Element | null {
     return this.all((one) => one.className.split(' ').includes(selector.slice(1)))[0] ?? null;
@@ -84,6 +90,19 @@ export function standIn(): { createElement: (tag: string) => Element; createElem
   return {
     createElement: (tag) => new Element(tag),
     createElementNS: (_space: string, tag: string) => new Element(tag),
+  };
+}
+
+/** The first box to tick in a part of the page, and a way to click on it. */
+export function boxIn(node: HTMLElement): { box: HTMLInputElement; click: () => void } {
+  const [box] = (node as unknown as Element).all(({ tag }) => tag === 'input');
+  return {
+    box: box as unknown as HTMLInputElement,
+    click: () => {
+      if (box!.disabled) return;
+      box!.checked = !box!.checked;
+      box!.dispatch('change');
+    },
   };
 }
 

@@ -6,7 +6,8 @@
  *   node tools/same.ts ../before --seeds 6 --years 100
  *
  * New fields are allowed, and nothing else is. All presets run, or those named with `--only`.
- * `--threads` limits the load.
+ * `--gradual` lets them build their towns themselves, and `--threads` limits the load. A work crew
+ * lands everywhere, because rules before 20 know nobody else.
  */
 
 import { availableParallelism } from 'node:os';
@@ -14,6 +15,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { runColony } from '../src/core/colony/engine.ts';
+import type { ColonyParameters } from '../src/core/colony/types.ts';
 import { createExperiment } from '../src/core/experiment.ts';
 import { PRESETS, findPreset } from '../src/core/planet/presets.ts';
 
@@ -27,6 +29,7 @@ interface Job {
   world: string;
   seed: number;
   years: number;
+  isGradual: boolean;
 }
 
 interface Result extends Job {
@@ -70,8 +73,9 @@ async function main(): Promise<void> {
   const worlds = option('only', PRESETS.map(({ id }) => id).join(',')).split(',');
   const seeds = Number(option('seeds', '6'));
   const years = Number(option('years', '100'));
+  const isGradual = process.argv.includes('--gradual');
   const jobs: Job[] = Array.from({ length: seeds }, (_, i) =>
-    worlds.map((world) => ({ world, seed: i + 1, years })),
+    worlds.map((world) => ({ world, seed: i + 1, years, isGradual })),
   ).flat();
   const threads = Math.min(Number(option('threads', String(availableParallelism()))), jobs.length);
   let different = 0;
@@ -98,10 +102,13 @@ else {
   const { folder, mine } = workerData as { folder: string; mine: Job[] };
   const before = await coreOf(folder);
   for (const job of mine) {
-    const live = (core: Core): ReturnType<typeof runColony> =>
-      core.runColony(core.createExperiment(core.findPreset(job.world), job.seed, {}, job.years));
-    const was = live(before).state;
-    const { state } = live({ runColony, createExperiment, findPreset });
+    const live = (core: Core, crew: Partial<ColonyParameters>): ReturnType<typeof runColony> =>
+      core.runColony({
+        ...core.createExperiment(core.findPreset(job.world), job.seed, crew, job.years),
+        ...(job.isGradual ? { founding: 'gradual' } : {}),
+      });
+    const was = live(before, {}).state;
+    const { state } = live({ runColony, createExperiment, findPreset }, { party: 'crew' });
     parentPort!.postMessage({
       ...job,
       at: difference(was, state, 'state'),

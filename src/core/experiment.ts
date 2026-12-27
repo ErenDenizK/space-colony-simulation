@@ -36,7 +36,11 @@ export function isShared({ years }: Pick<Experiment, 'years'>): boolean {
   return years >= ENDLESS_YEARS;
 }
 
-/** A colony that suits the planet: larger and better stocked where nobody can help. */
+/**
+ * A colony that suits the planet: larger and better stocked where nobody can help. Families go
+ * where no ship can ever come or go, because the first one is all that there will ever be. Where
+ * ships fly, whoever wants to work goes first and can go home again.
+ */
 export function defaultColony(planet: Planet, seed: number): ColonyParameters {
   const alone = deriveSupply(planet.parameters) === null;
   const random = new RandomStream(seed, 'colony-name', planet.id);
@@ -47,6 +51,7 @@ export function defaultColony(planet: Planet, seed: number): ColonyParameters {
     caution: 0.5,
     ambition: 0.5,
     training: 0.7,
+    party: alone ? 'families' : 'crew',
   };
 }
 

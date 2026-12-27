@@ -8,15 +8,17 @@ import { checkPlanet, type PlanetIssue } from '../../core/planet/check.ts';
 import { hasGiant, settle } from '../../core/planet/neighbors.ts';
 import type { Planet, PlanetParameters } from '../../core/planet/parameters.ts';
 import { derivePlanet } from '../../core/planet/physics.ts';
+import { CREW_ROWS } from '../controls.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import { Globe } from '../frost/globe.ts';
 import type { Visit } from '../visit.ts';
+import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
 import { key, mark, say, show } from './parts.ts';
 import { EDGE, underTop, type Room } from './room.ts';
-import { GROUPS, dialsOf, type Group } from './values.ts';
+import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
 
 /** Width of the planet in the panel, in pixels. */
 const GLOBE = 60;
@@ -26,6 +28,9 @@ const ALWAYS = ['Gravity', 'Temperature', 'Air pressure', 'Starlight'];
 /** What the panel says while nobody asks about a line. */
 const HOW = 'Pull a line to change it. The further your hand is from the line, the finer it pulls.';
 const ANEW = 'Whatever you change here begins the century anew.';
+
+/** The line below which it stands whether families land. */
+const PEOPLE_ABOARD = CREW_ROWS.find(({ key }) => key === 'crew')!.label;
 
 /** Percent of the air that a gas gets when somebody adds it. */
 const FIRST_SHARE = 1;
@@ -50,6 +55,7 @@ export class World {
   private readonly list = make('div', { class: 'dials' });
   private readonly locked: HTMLInputElement;
   private readonly lockedRow: HTMLElement;
+  private readonly families: Choice;
   /** Gases that are not in the air, each as a key that adds it. */
   private readonly absent = make('div', { class: 'absent' });
   /** The one place for words. A warning takes it from the rest, so that no line ever moves. */
@@ -59,10 +65,10 @@ export class World {
   private readonly shelves: Shelf[];
   private shelf: Shelf;
   /** The line that the mouse rests on, and the one that somebody has clicked. */
-  private pointed: Dial | null = null;
-  private chosen: Dial | null = null;
+  private pointed: Dial | Choice | null = null;
+  private chosen: Dial | Choice | null = null;
   /** What cannot be so, or hardly, by the line that is to blame. The rest is nobody's in this group. */
-  private readonly blamed = new Map<Dial, PlanetIssue>();
+  private readonly blamed = new Map<Dial | Choice, PlanetIssue>();
   private gravest: PlanetIssue | undefined;
 
   /** `onClose` runs whenever the panel goes, so that what had to give way to it can come back. */
@@ -107,6 +113,7 @@ export class World {
       make('span', { text: 'One side always faces the star' }),
       this.locked,
     );
+    this.families = new Choice(familiesOf(visit));
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
     this.page = make(
       'section',
@@ -125,6 +132,7 @@ export class World {
     this.list.addEventListener('pointerleave', () => this.point(null));
     this.list.addEventListener('focusin', ({ target }) => this.choose(target));
     this.list.addEventListener('click', ({ target }) => this.choose(target));
+    this.list.addEventListener('change', () => this.say());
     this.flyout = new Flyout(room, 'world-pane', () => ({
       left: EDGE,
       top: underTop(),
@@ -164,6 +172,8 @@ export class World {
   /** Lets needles swing back. Runs for every picture. */
   advance(seconds: number): void {
     for (const dial of this.shelf.dials ?? []) dial.advance(seconds);
+    // How many people land decides whether they can bring their families.
+    this.families.write();
   }
 
   // -------------------------------------------------------------------------
@@ -189,7 +199,11 @@ export class World {
     shelf.dials ??= dialsOf(group, visit);
     this.pointed = this.chosen = null;
     this.list.replaceChildren(
-      ...shelf.dials.filter(({ isAbsent }) => !isAbsent).map(({ node }) => node),
+      ...shelf.dials
+        .filter(({ isAbsent }) => !isAbsent)
+        .flatMap(({ node, value }) =>
+          value.label === PEOPLE_ABOARD ? [node, this.families.node] : [node],
+        ),
       ...(group.name === 'Star' ? [this.lockedRow] : []),
       this.absent,
     );
@@ -229,8 +243,9 @@ export class World {
       });
   }
 
-  private dialOf(target: EventTarget | null): Dial | null {
-    const node = target instanceof Element ? target.closest('.dial') : null;
+  private dialOf(target: EventTarget | null): Dial | Choice | null {
+    const node = target instanceof Element ? target.closest('.dial, .dial-choice') : null;
+    if (node === this.families.node) return this.families;
     return this.shelf.dials?.find((dial) => dial.node === node) ?? null;
   }
 
@@ -264,6 +279,7 @@ export class World {
     this.locked.checked = planet.parameters.tidallyLocked;
     this.locked.disabled = hasGiant(planet.parameters);
     this.lockedRow.classList.toggle('idle', this.locked.disabled);
+    this.families.write();
     this.findIssues();
     this.say();
     show(this.deeds, run !== null);
@@ -348,7 +364,8 @@ export class World {
     }
     const { value } = dial;
     const source = make('span', { class: 'source' });
-    if (dial.isChanged && value.label !== 'Luck')
+    if (dial instanceof Choice && dial.isChanged) source.textContent = 'Your value.';
+    else if (dial.isChanged && value.label !== 'Luck')
       source.textContent = 'Your value. A double click sets it back.';
     else value.source(source);
     words.replaceChildren(value.idle() ?? value.effect, ' ', source);

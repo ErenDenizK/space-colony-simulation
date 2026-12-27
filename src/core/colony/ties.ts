@@ -87,7 +87,7 @@ function eachTie(
       if (isHere(parent, day)) visit(parent, 'parent', KIN_STRENGTH.parent, person.bornDay, null);
     }
     // Those who share both parents are found through the first one, the others through each.
-    const [one, two] = person.parents.map((id) => people[id]!.children) as [number[], number[]];
+    const [one = [], two = []] = person.parents.map((id) => people[id]!.children);
     for (const id of one) {
       const other = people[id]!;
       if (id !== person.id && isHere(other, day))

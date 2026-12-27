@@ -69,7 +69,8 @@ export function skinOf(people: readonly Person[], id: number): number {
   const { parents } = people[id]!;
   if (!parents) return (id * 3 + (id >> 4)) % DYES[0].length;
   // An odd sum may go either way.
-  return (skinOf(people, parents[0]) + skinOf(people, parents[1]) + (id % 2)) >> 1;
+  const [one = 0, other = one] = parents;
+  return (skinOf(people, one) + skinOf(people, other) + (id % 2)) >> 1;
 }
 
 /** What someone does at home. The same person does the same thing until life changes. */
