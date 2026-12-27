@@ -13,6 +13,7 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/typ
 import { smoothstep } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { outcropAt } from './cover.ts';
 import type { Answering } from './asking.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { ErrandRecord } from './errands.ts';
@@ -21,12 +22,14 @@ import { Flotilla } from './flotilla.ts';
 import { Leaning } from './graves.ts';
 import { probeOf } from './ground-probe.ts';
 import { additionsTo, homesOf, versionsOnPlots } from './homes.ts';
+import { AgeRecord } from './ages.ts';
+import { thingsBeside } from './beside.ts';
 import { heapGrowth, type Stand } from './lookout.ts';
 import { keepStreets } from './kept-ways.ts';
 import { fitPattern } from './look.ts';
 import { MarkRecord } from './marks.ts';
 import { namesOf } from './names.ts';
-import { NearStones } from './near-stones.ts';
+import { NearStones, type Start } from './near-stones.ts';
 import { NeglectRecord } from './neglect.ts';
 import type { ObjectModel } from './objects/model.ts';
 import { touchdownsOf } from './pad.ts';
@@ -50,7 +53,8 @@ import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
-import { nameOf, stretchesOf, waysOf, type Stretch } from './ways.ts';
+import { lotsOf } from './shaders/cut.ts';
+import { nameOf, stretchesOf, waysOf, type Stretch, type Way } from './ways.ts';
 import { pathsAround, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -81,6 +85,8 @@ export interface Earlier {
 
 /** Hour at which the last light stands beside the town, as a share of the day. */
 const EVENING = 0.77;
+/** Work on a building begins about so many days before it is done, where the record does not say it. */
+const UNTOLD_WORK_DAYS = 90;
 /** Share of the ground under frost below which nobody would see where it is gone. */
 const LEAST_FROST = 0.02;
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
@@ -109,6 +115,18 @@ interface Known {
   homes: Homes;
   /** Size of the heap of soil on any day. */
   heap: (day: number) => number;
+}
+
+const streets = new WeakMap<SettlementPlan, readonly Way[]>();
+/** The ways of a town before anybody puts anything beside a house. Each plan is worked out once. */
+function streetsOf(planned: SettlementPlan): readonly Way[] {
+  let ways = streets.get(planned);
+  if (!ways) {
+    const { placements } = planned;
+    ways = waysOf(placements, pathsAround(new Yards(placements), planned.paths));
+    streets.set(planned, ways);
+  }
+  return ways;
 }
 
 /** Whether there is ground that wind, frost, and feet can shape. */
@@ -240,6 +258,17 @@ function* layOut(
 
   // Rafts sway, and only what carries the number of a structure sways with them.
   const additions = planned.fleet ? [] : additionsTo(planned.placements, state, facts);
+  if (firm)
+    additions.push(
+      ...thingsBeside(planned.placements, state, (x, z) => probe(x, z).y, {
+        ways: [
+          ...streetsOf(planned),
+          ...(before ? waysOf(before.plan.placements, before.plan.paths) : []),
+        ],
+        things: before?.plan.placements ?? [],
+      }),
+    );
+  yield;
   const standing = [...planned.placements, ...additions];
   const traces = firm ? new TraceRecord(state, standing, surface.footing, planet.id) : null;
   const blocks = (traces?.blocks ?? []).map((block): Placement => {
@@ -286,10 +315,40 @@ function* layOut(
       wind: surface.wind,
       blocks: world.mesh.blocks,
       key: planet.id,
+      outcrop: outcropAt(lotsOf(world.look.key), surface.middle.rock),
     });
     for (const stretch of stretchesOf(ways, () => 1)) cleared.set(nameOf(stretch), stretch);
-    nearStones.avoid(placements, [...cleared.values()], traces?.holes);
+    const known = new Set(before?.names);
+    const begun = placements.map(({ kind, structure, from }, row): Start => {
+      // It rises before somebody's eyes, however long ago the work on it began. Until then, stones have
+      // been lying there in every picture.
+      if (before && (structure !== null || from !== undefined) && !known.has(names[row]!))
+        return { row };
+      if (structure === null) return kind === 'boulder' ? -Infinity : (from ?? -Infinity);
+      const { begunDay, builtDay } = state.structures[structure]!;
+      return begunDay ?? builtDay - UNTOLD_WORK_DAYS;
+    });
+    const trodden = new Map<string, Start>();
+    for (const { ends, points } of ways) {
+      const starts = ends.map((row) => begun[row]!);
+      const days = starts.filter((start) => typeof start === 'number');
+      const start = starts.find((one) => typeof one !== 'number') ?? Math.max(-Infinity, ...days);
+      points.slice(1).forEach((to, i) => {
+        const name = nameOf({ from: points[i]!, to });
+        const other = trodden.get(name);
+        // Whoever goes there first decides, and what rises only now comes last.
+        if (other === undefined || typeof other !== 'number') trodden.set(name, start);
+        else if (typeof start === 'number') trodden.set(name, Math.min(start, other));
+      });
+    }
+    const named = [...cleared.keys()];
+    nearStones.avoid(placements, [...cleared.values()], traces?.holes, {
+      placement: (row) => begun[row]!,
+      way: (row) => trodden.get(named[row]!) ?? -Infinity,
+    });
     yield;
+    const spot = before?.nearStones?.spot;
+    if (spot) yield* nearStones.gather(...spot);
   }
   const layout: Layout = {
     ...{ key, planned, added, plan, names, places, nearStones, cleared },
@@ -341,6 +400,7 @@ export class Reading {
   /** Null where there is no ground. */
   readonly traces: TraceRecord | null;
   readonly leaning: Leaning;
+  readonly ages: AgeRecord;
   readonly signs: SignRecord;
   /** Null where no air lies frozen on the ground. */
   readonly warmth: WarmthRecord | null;
@@ -377,6 +437,7 @@ export class Reading {
       planet.id,
     );
     this.signs = new SignRecord(state, placements);
+    this.ages = new AgeRecord(state);
     this.errands = new ErrandRecord(state, this.stones);
     this.touchdowns = touchdownsOf(state);
     this.openGround = isFirm(world)

@@ -25,7 +25,20 @@ export interface AirTables {
   scatterOverDark: AirTable;
   /** Light from the whole sky on level ground, per unit of starlight. */
   sky: AirTable;
+  /**
+   * How the same light differs between faces near the ground, by star angle (columns). See `SIDES`
+   * for the rows. It is not for the shader, which gets one column of it at a time.
+   */
+  sides: AirTable;
 }
+
+/**
+ * Rows of the table of sides. The glow right around the star travels with its beam, so the first row
+ * is that glow on a face turned to the star, as a share of the beam. The others are what the rest of
+ * the sky sends to an upright face, as a share of what it sends to level ground: to one that looks
+ * toward the star, away from it, or neither.
+ */
+export const SIDES = { halo: 0, toward: 1, away: 2, beside: 3 } as const;
 
 /** Lowest star height, as a sine, that the scatter and sky tables cover. */
 export const LOWEST_SINE = -0.5;
@@ -331,65 +344,146 @@ function hazePhase(forward: number, cosine: number): number {
 
 const K_WIDTH = 48;
 const K_HEIGHT = 8;
+/** Half of them count, because the sky is the same on both sides of the star. */
+const K_DIRECTIONS = 80;
+
+/** Turns by the golden angle, folded onto one side of the star. */
+function halfTurn(k: number): number {
+  const turn = (k * 2.399963229728653) % (2 * Math.PI);
+  return Math.min(turn, 2 * Math.PI - turn);
+}
+
+/**
+ * Looks into the sky: from a height, under a star, at the sine `mu` above the horizon and at an angle
+ * to the side of the star. What it returns is written over by the next look.
+ */
+function glancer(
+  model: AirModel,
+  transmittance: AirTable,
+  scatter: AirTable,
+): (r: number, sine: number, mu: number, angle: number) => Triple {
+  const steps = 16;
+  const { bottom, look } = model;
+  const light: Triple = [0, 0, 0];
+  const many: Triple = [0, 0, 0];
+  const total: Triple = [0, 0, 0];
+  const through: Triple = [1, 1, 1];
+  return (r, sine, mu, angle) => {
+    const flat = Math.sqrt(1 - sine * sine);
+    const side = Math.sqrt(1 - mu * mu);
+    const dx = side * Math.cos(angle);
+    const dz = side * Math.sin(angle);
+    const cosine = dx * flat + mu * sine;
+    const reach = model.exit(r, mu);
+    const gasPhase = (3 / (16 * Math.PI)) * (1 + cosine * cosine);
+    const phases = look.haze.forward.map((forward) => hazePhase(forward, cosine));
+    total.fill(0);
+    through.fill(1);
+    let before = 0;
+    for (let i = 0; i < steps; i += 1) {
+      const end = reach * Math.pow((i + 1) / steps, 1.7);
+      const dt = end - before;
+      const t = before + dt * 0.5;
+      before = end;
+      const py = r + mu * t;
+      const px = dx * t;
+      const pz = dz * t;
+      const pr = Math.sqrt(px * px + py * py + pz * pz);
+      const starSine = (px * flat + py * sine) / pr;
+      model.sample(pr - bottom);
+      starlightAt(model, transmittance, pr, starSine, light);
+      readScatter(model, scatter, pr, starSine, many);
+      for (let c = 0; c < 3; c += 1) {
+        const lost = Math.max(model.lost[c]!, 1e-12);
+        const once = light[c]! * (model.gasShare[c]! * gasPhase + model.hazeShare[c]! * phases[c]!);
+        const often = many[c]! * turned(model, c) * lost;
+        const kept = Math.exp(-lost * dt);
+        total[c]! += (((once + often) * (1 - kept)) / lost) * through[c]!;
+        through[c]! *= kept;
+      }
+    }
+    return total;
+  };
+}
 
 /** Light from the whole upper half of the sky on level ground. */
 function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): AirTable {
   const data = new Float32Array(K_WIDTH * K_HEIGHT * 4);
-  const { bottom, top, look } = model;
-  const directions = 48;
-  const steps = 16;
-  const light: Triple = [0, 0, 0];
-  const many: Triple = [0, 0, 0];
+  const { bottom, top } = model;
+  const glance = glancer(model, transmittance, scatter);
   for (let y = 0; y < K_HEIGHT; y += 1) {
     const r = bottom + (top - bottom) * Math.pow(y / (K_HEIGHT - 1), 2) * 0.6 + 1;
     for (let x = 0; x < K_WIDTH; x += 1) {
       const sine = LOWEST_SINE + ((1 - LOWEST_SINE) * x) / (K_WIDTH - 1);
-      const flat = Math.sqrt(1 - sine * sine);
       const total: Triple = [0, 0, 0];
-      for (let k = 0; k < directions; k += 1) {
+      for (let k = 0; k < K_DIRECTIONS; k += 1) {
         // Directions are spread by their share of light on level ground.
-        const mu = Math.sqrt((k + 0.5) / directions);
-        const angle = k * 2.399963229728653;
-        const side = Math.sqrt(1 - mu * mu);
-        const dx = side * Math.cos(angle);
-        const dz = side * Math.sin(angle);
-        const cosine = dx * flat + mu * sine;
-        const reach = model.exit(r, mu);
-        const through: Triple = [1, 1, 1];
-        let before = 0;
-        for (let i = 0; i < steps; i += 1) {
-          const end = reach * Math.pow((i + 1) / steps, 1.7);
-          const dt = end - before;
-          const t = before + dt * 0.5;
-          before = end;
-          const py = r + mu * t;
-          const px = dx * t;
-          const pz = dz * t;
-          const pr = Math.sqrt(px * px + py * py + pz * pz);
-          const starSine = (px * flat + py * sine) / pr;
-          model.sample(pr - bottom);
-          starlightAt(model, transmittance, pr, starSine, light);
-          readScatter(model, scatter, pr, starSine, many);
-          const gasPhase = (3 / (16 * Math.PI)) * (1 + cosine * cosine);
-          for (let c = 0; c < 3; c += 1) {
-            const lost = Math.max(model.lost[c]!, 1e-12);
-            const once =
-              light[c]! *
-              (model.gasShare[c]! * gasPhase +
-                model.hazeShare[c]! * hazePhase(look.haze.forward[c]!, cosine));
-            const often = many[c]! * turned(model, c) * lost;
-            const kept = Math.exp(-lost * dt);
-            total[c]! += (((once + often) * (1 - kept)) / lost) * through[c]!;
-            through[c]! *= kept;
-          }
-        }
+        const mu = Math.sqrt((k + 0.5) / K_DIRECTIONS);
+        const seen = glance(r, sine, mu, halfTurn(k));
+        for (let c = 0; c < 3; c += 1) total[c]! += seen[c]!;
       }
       const at = (y * K_WIDTH + x) * 4;
-      for (let c = 0; c < 3; c += 1) data[at + c] = (total[c]! * Math.PI) / directions;
+      for (let c = 0; c < 3; c += 1) data[at + c] = (total[c]! * Math.PI) / K_DIRECTIONS;
       data[at + 3] = 1;
     }
   }
   return { width: K_WIDTH, height: K_HEIGHT, data };
+}
+
+/** Cosine of how far from the star its glow counts as a part of its beam: 20 degrees. */
+const HALO_EDGE = Math.cos((20 * Math.PI) / 180);
+/** The most that the glow may have of the beam. Under thick smog the beam is gone, and all is glow. */
+const HALO_MOST = 0.5;
+
+/**
+ * How the light of the sky differs between faces. Haze throws most light nearly straight on, so with
+ * a low star one side of the sky is many times brighter than the other. Without this, a house would
+ * be as bright on the side that it turns away from the glow as on the one that faces it.
+ *
+ * The split into a glow that belongs to the beam and an uneven rest follows Hay and Davies 1980,
+ * "Calculation of the solar radiation incident on an inclined surface".
+ */
+function sideTable(model: AirModel, transmittance: AirTable, scatter: AirTable): AirTable {
+  const directions = 320;
+  const rows = Object.keys(SIDES).length;
+  const data = new Float32Array(K_WIDTH * rows * 4);
+  const glance = glancer(model, transmittance, scatter);
+  const r = model.bottom + 1;
+  const beam: Triple = [0, 0, 0];
+  for (let x = 0; x < K_WIDTH; x += 1) {
+    const sine = LOWEST_SINE + ((1 - LOWEST_SINE) * x) / (K_WIDTH - 1);
+    const flat = Math.sqrt(1 - sine * sine);
+    // Light on faces that look up, toward the star, away from it, beside it, and at the star itself.
+    const whole = new Float64Array(15);
+    const near = new Float64Array(15);
+    for (let k = 0; k < directions; k += 1) {
+      const mu = (k + 0.5) / directions;
+      const angle = halfTurn(k);
+      const side = Math.sqrt(1 - mu * mu);
+      const dx = side * Math.cos(angle);
+      const cosine = dx * flat + mu * sine;
+      const falls = [mu, Math.max(dx, 0), Math.max(-dx, 0), 0.5 * side * Math.sin(angle), cosine];
+      const seen = glance(r, sine, mu, angle);
+      for (let f = 0; f < 5; f += 1)
+        for (let c = 0; c < 3; c += 1) {
+          const given = (falls[f]! * seen[c]! * 2 * Math.PI) / directions;
+          whole[f * 3 + c]! += given;
+          if (cosine > HALO_EDGE) near[f * 3 + c]! += given;
+        }
+    }
+    starlightAt(model, transmittance, r, sine, beam);
+    for (let c = 0; c < 3; c += 1) {
+      const glow = near[12 + c]!;
+      const taken = Math.min(1, (HALO_MOST * beam[c]!) / Math.max(glow, 1e-12));
+      const level = Math.max(whole[c]! - taken * near[c]!, 1e-12);
+      const row = (f: number): number => (whole[f * 3 + c]! - taken * near[f * 3 + c]!) / level;
+      data[(SIDES.halo * K_WIDTH + x) * 4 + c] = (taken * glow) / Math.max(beam[c]!, 1e-12);
+      data[(SIDES.toward * K_WIDTH + x) * 4 + c] = row(1);
+      data[(SIDES.away * K_WIDTH + x) * 4 + c] = row(2);
+      data[(SIDES.beside * K_WIDTH + x) * 4 + c] = row(3);
+    }
+  }
+  return { width: K_WIDTH, height: rows, data };
 }
 
 /** Where each table lies in the one texture that holds them all. Rows are counted from below, and columns from the left. */
@@ -414,6 +508,27 @@ export function buildAirTables(look: Look): AirTables {
     scatter,
     scatterOverDark: scatterTable(overDark),
     sky: skyTable(model, transmittance, scatter),
+    sides: sideTable(model, transmittance, scatter),
+  };
+}
+
+/** Reads one row of a table whose columns are star angles. */
+function readRow({ width, data }: AirTable, sine: number, row: number): Triple {
+  const fx = Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (width - 1);
+  const x0 = Math.min(width - 2, Math.floor(fx));
+  const w = fx - x0;
+  const from = (row * width + x0) * 4;
+  const at = (c: number): number => data[from + c]! * (1 - w) + data[from + 4 + c]! * w;
+  return [at(0), at(1), at(2)];
+}
+
+/** How the light of the sky differs between faces near the ground. See `SIDES`. */
+export function sidesOf({ sides }: AirTables, sine: number): Record<keyof typeof SIDES, Triple> {
+  return {
+    halo: readRow(sides, sine, SIDES.halo),
+    toward: readRow(sides, sine, SIDES.toward),
+    away: readRow(sides, sine, SIDES.away),
+    beside: readRow(sides, sine, SIDES.beside),
   };
 }
 
@@ -427,12 +542,6 @@ export function lightAtSite(
   const model = new AirModel(look);
   const direct: Triple = [0, 0, 0];
   starlightAt(model, tables.transmittance, model.bottom + height, sine, direct);
-  const fx = Math.min(1, Math.max(0, (sine - LOWEST_SINE) / (1 - LOWEST_SINE))) * (K_WIDTH - 1);
-  const x0 = Math.min(K_WIDTH - 2, Math.floor(fx));
-  const w = fx - x0;
-  const sky: Triple = [0, 0, 0];
-  for (let c = 0; c < 3; c += 1) {
-    sky[c] = tables.sky.data[x0 * 4 + c]! * (1 - w) + tables.sky.data[(x0 + 1) * 4 + c]! * w;
-  }
+  const sky = readRow(tables.sky, sine, 0);
   return { direct, sky };
 }
