@@ -216,10 +216,11 @@ A town that people build on its survey ([decision 0073](decisions/0073-a-town-pl
 
 | Kind | Variants | Measures |
 |---|---|---|
-| `panels` | how many panels lie on the stack, 0 to 10. With 0, its two beams wait | A panel is 2.2 by 1.6 m, 0.2 m thick, and weighs 1.7 t (invented) |
+| `panels` | how many wall panels lean on the rack, 0 to 10, half of them on each side. With 0, the rack waits | A panel is 2.2 by 2.3 m, 0.12 m thick, and weighs 1.7 t (invented). A rack takes 2.3 by 1.8 m |
 | `stakes` | one for each ground that somebody has asked for with `stakesAround` | A stake every 6 m at most, 0.75 m tall, 1.15 m at the corners, with a cord at 0.6 m |
 
 - **Panels are a number in the state.** `src/view/survey/panels.ts` turns tonnes into panels. `panelsInYard` counts what lies outside and was not carried away, and `panelsAt` what lies at a site and is not built in. Both count for the hour that is shown, and the ship's hold is never among them.
+- **They stand on edge, as they will stand in a wall.** Flat stacks looked like bundles of boards from the window. The last panel at the back has the hole for a window, closed with foil.
 - **Stakes stand on the ground as it is.** `stakesAround` takes how high the ground is at each stake against the middle, to a centimeter, and the cord follows. So each slope has a variant of its own, and `y` is the ground in the middle.
 - **They go when the scaffold comes.** `STAKES_UNTIL` in `src/view/shown.ts` says at which share of the labor.
 

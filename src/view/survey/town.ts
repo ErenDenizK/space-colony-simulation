@@ -12,7 +12,7 @@ import { scatterBlocks } from '../blocks.ts';
 import type { Remembered } from '../graves.ts';
 import { heapAt, type Lookout } from '../lookout.ts';
 import { STONE_VARIANTS } from '../objects/stand-ins.ts';
-import { stakesAlong, stakesAround, PANEL } from '../objects/plots.ts';
+import { stakesAlong, stakesAround, RACK } from '../objects/plots.ts';
 import { shipPieces } from '../objects/home-ship.ts';
 import { RandomStream } from '../../core/random.ts';
 import type { WornPath } from '../paths.ts';
@@ -45,7 +45,7 @@ import { stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
 /** Days that a stone takes to appear, as in `graves.ts`. */
 const APPEARING = 40;
 /** From one stack of panels to the next in the yard, in meters, and the aisle for a cart. */
-const STACKS = { across: PANEL.width + 0.42, along: PANEL.depth + 0.4, aisle: 1.5 };
+const STACKS = { across: RACK.width + 0.3, along: RACK.depth + 0.5, aisle: 1.5 };
 /** Rocks lie at least so far from walls and from the middle of a way, in meters. */
 const CLEAR = { walls: 1.5, way: 0.8 };
 /** Widths of ways, in meters. Rovers need the wide ones. See `paths.ts`. */
@@ -89,7 +89,10 @@ export function planOnSurvey(
   // Robots leveled the yard, so all stacks have their feet at one height.
   const [yardY, shelvesY] = [yard, shelves].map(({ x, z }) => heightAt(x, z)) as [number, number];
   yardStacks(yard).forEach(([x, z], i) => {
-    const row = put({ kind: 'panels', variant: 0, x, z, y: yardY, heading: yard.heading });
+    // Some are turned around, so that windows do not all look the same way.
+    const isTurned = new RandomStream(survey.key, 'yard', i).chance(0.5);
+    const heading = yard.heading + (isTurned ? Math.PI : 0);
+    const row = put({ kind: 'panels', variant: 0, x, z, y: yardY, heading });
     if (i === 0) lead(row, drawnFrom('yard'), WIDTHS.rovers);
   });
   for (let i = 0; i < RACKS; i += 1) {
@@ -234,8 +237,8 @@ function makeRoomFor(
 /** Places for stacks in the yard, those far from the ship first. Two rows share an aisle. */
 export function yardStacks({ x, z, heading, width, depth }: Box): Spot[] {
   const { across, along, aisle } = STACKS;
-  const columns = Math.floor((width - aisle + across - PANEL.width) / across);
-  const rows = Math.floor((depth - aisle + along - PANEL.depth) / along);
+  const columns = Math.floor((width - aisle + across - RACK.width) / across);
+  const rows = Math.floor((depth - aisle + along - RACK.depth) / along);
   const wide = columns * across + aisle;
   const deep = rows * along + aisle;
   return Array.from({ length: rows * columns }, (_, i) => {
@@ -248,7 +251,7 @@ export function yardStacks({ x, z, heading, width, depth }: Box): Spot[] {
 
 /** Two stacks side by side beside the way to a site. */
 export function pileStacks({ x, z, heading, width }: Box): Spot[] {
-  const aside = Math.max(0, (width - PANEL.width) / 2);
+  const aside = Math.max(0, (width - RACK.width) / 2);
   return [-aside, aside].map((right) => beside([x, z], heading, right, 0));
 }
 

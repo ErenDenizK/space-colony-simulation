@@ -58,12 +58,12 @@ export function panelsInYard(state: ColonyState, day: number): number {
 }
 
 /**
- * How many panels lie on each stack, for stacks in the order in which people fill them. They take
- * from the last one, so the stacks nearest to the gate are empty first.
+ * How many panels stand on each rack, for racks in the order in which people fill them. They take
+ * from the last one, so the racks nearest to the gate are empty first.
  */
 export function stacked(panels: number, stacks: number, most: number): number[] {
-  const each = clamp(Math.ceil(panels / Math.max(1, stacks)), LEAST_HIGH, most);
+  const each = clamp(Math.ceil(panels / Math.max(1, stacks)), LEAST_FULL, most);
   return Array.from({ length: stacks }, (_, i) => clamp(panels - i * each, 0, each));
 }
-/** Nobody begins a new stack before the last one is as high as this. */
-const LEAST_HIGH = 7;
+/** Nobody begins a new rack before the last one holds so many. */
+const LEAST_FULL = 8;

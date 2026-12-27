@@ -141,7 +141,7 @@ describe('a town that people build on its survey', () => {
     }
     // What robots cast before the landing: 241 tonnes.
     expect(panelsInYard(stateOn(0), 0) * PANEL.kilograms).toBeCloseTo(241_000, -4);
-    expect(stacked(12, 3, 10)).toEqual([7, 5, 0]);
+    expect(stacked(12, 3, 10)).toEqual([8, 4, 0]);
   });
 
   it('leaves the hold emptier from day to day, and never fuller', () => {
