@@ -216,7 +216,7 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   vec4 wide = texture(uNoise, cutThrough(planet / 910.0));
   vec4 middle = texture(uNoise, cutThrough(planet / 260.0));
   float soft = (wide.a - 0.5) * 0.9 + (middle.r - 0.5) * 0.7;
-  tone += near * ((middle.a - 0.5) * 0.13 + (wide.g - 0.5) * 0.1);
+  tone += near * ((middle.a - 0.5) * 0.17 + (wide.g - 0.5) * 0.12);
 
   // Streaks lie along the wind, on level ground alone. What stands or gapes there breaks them off.
   if (uGrain.x > 0.0) {
@@ -229,10 +229,10 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
     float gust = smoothstep(0.5, 0.85, long_ + 0.5 * (middle.b - 0.5));
     float streak = smoothstep(0.3, 0.95, long_) * 0.6 + smoothstep(0.35, 0.8, thin) * mix(0.04, 0.45, gust);
     streak = mix(0.42, streak, windPasses);
-    tone += near * uGrain.x * (streak - 0.42) * 0.2;
-    soft += uGrain.x * (streak - 0.42) * 0.7;
+    tone += near * uGrain.x * (streak - 0.42) * 0.14;
+    soft += uGrain.x * (streak - 0.42) * 0.5;
     // Where sand has gathered, it lies in ridges across the wind, some 30 meters from one to the next.
-    float gathered = smoothstep(0.55, 0.75, 0.6 * wide.b + 0.4 * middle.g) * windPasses * (1.0 - smoothstep(2.5, 8.0, foot)) * smoothstep(0.05, 0.4, foot);
+    float gathered = smoothstep(0.55, 0.75, 0.6 * wide.b + 0.4 * middle.g) * windPasses * (1.0 - smoothstep(4.0, 11.0, foot)) * smoothstep(0.05, 0.4, foot);
     if (gathered > 0.0) {
       float wave = along.x / 31.0 + 0.5 * middle.r + 1.5 * wide.r + 0.3 * sin(along.y / 43.0 + 1.6 * sin(along.x / 59.0));
       float top = 0.5 + 0.5 * cos(2.0 * PI * wave);

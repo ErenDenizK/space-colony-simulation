@@ -49,7 +49,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 | Likeness of the ice on two worlds, at nine places | 0.00 | 0.06 at most (0.22 to 0.67 in the first repair) |
 | Length of a dark line on the ice, seen from 3 and 4.5 km up, and its free ends on each 100 pixels | 392 pixels, 0.63 | 814 pixels, 0.21 |
 | Spread of brightness over its mean, from above, at 0.2, 1.6, and 12.8 m for each pixel, with wind | 0.25, 0.17, 0.12 | 0.18, 0.17, 0.12 (0.15, 0.07, 0.06 in the first repair) |
-| Likeness of Mars to itself 100 m farther along the wind and across it, at 2 m for each pixel | 0.07, 0.01 | 0.15, 0.03 (0.28, 0.00 in the first repair) |
+| Likeness of Mars to itself 100 m farther along the wind and across it, at 2 m for each pixel | 0.07, 0.01 | 0.11, 0.04 (0.28, 0.00 in the first repair) |
 | Reads of the noise for a pixel of ice, from 4 to 300 m up | 39 to 51 | 21 to 27 |
 | The same, from 1.2 to 10 km up | 26 to 29 | 18 to 20 |
 | Reads for a pixel of land, Mars and no air | 18.6 to 25.6 | the same |
