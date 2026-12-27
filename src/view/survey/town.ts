@@ -42,7 +42,7 @@ import {
   type Spot,
 } from './plane.ts';
 import { placesOf } from './places.ts';
-import { stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
+import { lotsOf, stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
 
 /** Days that a stone takes to appear, as in `graves.ts`. */
 const APPEARING = 40;
@@ -196,19 +196,25 @@ function leveledAt(
     (heightAt(x + half, z) - heightAt(x - half, z)) / (2 * half),
     (heightAt(x, z + half) - heightAt(x, z - half)) / (2 * half),
   ] as const;
-  return { x, z, heading, halfWidth, halfDepth, slope, sunk: 0 };
+  return { x, z, heading, halfWidth, halfDepth, slope, sunk: 0, isCleared: true };
 }
 
 /** Where people come out of a building, or null where they only walk up to it. */
 function doorFor(kind: StructureKind, unit: Placement): Door | null {
   // The tunnels of a greenhouse share one place in front of them.
   const door = kind === 'greenhouse' ? null : doorOf(unit);
+    // Whatever comes down the ramp turns there, and nobody carries it over slabs and through water.
+    clearedAt({ ...spotAhead(ship, SHIP_CLEAR.ahead), ...SHIP_CLEAR }),
+    // The robots marked every lot before anybody came, and filled its hollows.
+    ...lotsOf(survey).map(clearedAt),
   return door?.isStep ? door : null;
 }
 
 const spotOf = ({ x, z, heading }: { x: number; z: number; heading: number }) => ({
   x,
   z,
+/** Ground without slabs and puddles around it, whose middle lies ahead of the ship, in meters. */
+const SHIP_CLEAR = { ahead: 5, width: 28, depth: 36 };
   heading,
 });
 
@@ -224,6 +230,18 @@ function makeRoomFor(
   placements: Placement[],
   end: number,
 ): void {
+/** How much farther than its stakes a lot is cleared, in meters. */
+const LOT_MARGIN = 1.5;
+/** Ground as high as the land around it, from which robots took the slabs and filled the hollows. */
+const clearedAt = ({ x, z, heading, width, depth }: Box): Pad => ({
+  ...{ x, z, heading, halfWidth: width / 2 + LOT_MARGIN, halfDepth: depth / 2 + LOT_MARGIN },
+  ...{ slope: [0, 0], sunk: 0, isCleared: true },
+});
+const spotAhead = ({ x, z, heading }: Omit<Box, 'width' | 'depth'>, ahead: number) => {
+  const [atX, atZ] = beside([x, z], heading, 0, ahead);
+  return { x: atX, z: atZ, heading };
+};
+
   const before = state.structures.filter(
     (other) => other.kind === kind && other.plot < plot && lots.get(other.plot) === lot,
   );

@@ -72,15 +72,16 @@ Slab slabAt(vec2 at, float size, int salt) {
   return Slab(edge * size, first * size, second * size, lotOf(cell, salt + 7), lotOf(next, salt + 7));
 }
 
-/** How much people have cleared a place: the ways and everything within a few steps of them. */
+/** How much people have cleared a place: what machines leveled, the ways, and a few steps around those. */
 float yardAt(vec2 at) {
   if (settledShare(uSettledTown, at) <= 0.0) return 0.0;
-  float sum = settledAt(at).packed;
+  Settled here = settledAt(at);
+  float sum = here.packed;
   for (int i = 0; i < 6; i++) {
     float turn = 1.05 * float(i) + 0.3;
     sum += settledAt(at + mix(4.0, 9.0, float(i & 1)) * vec2(sin(turn), cos(turn))).packed;
   }
-  return smoothstep(0.1, 1.6, sum);
+  return max(smoothstep(0.1, 1.6, sum), here.leveled);
 }
 
 /** Turns a way across a net of plates, whose axes follow the joints of the rock, back into one on the ground. */

@@ -360,6 +360,8 @@ void main() {
     float dent = 0.5 - textureLod(uNoise, cutAt(vAt / 13.0), 2.5).r;
     float full = 2.1 * deep + 0.45 * dent + 1.6 * region + 1.5 * sag + 0.92 * wet - 0.72;
     full += 0.4 * worn - 2.0 * shape.lift - 6.0 * height + (0.5 - middle.r) * 0.25 * shows(0.8);
+    // Machines have filled the hollows of a lot, and it drains.
+    full -= 3.0 * shape.leveled;
     float there = smoothstep(0.02, 0.3, wet);
     lying = smoothstep(0.1, 1.5, full) * there;
     // The bank begins outside of the water. On a slope nothing stands, see skinOf.
