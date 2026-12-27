@@ -11,6 +11,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The shader ran without a graphics card.** The real fragment of the ground, translated to C++ by a tool of 270 lines, drew a picture on the processor in half a minute, while the queue for real pictures was over an hour long. It also counted every read of a texture. What it cannot show is the mesh, the air, and the objects. It did not show that floating ice had the skin of the sea floor, that opened clouds left stains, or that Mars looked like marbled paper from the air. Only real pictures from several heights did.
 - **A change in the noise broke a loop in time.** Flakes of foam begin their way again after a whole number of blocks. A cut that is slanted and bent does not return there. A test had known this, but the first attempt ran only the tests with a name that sounded right. Run every test that imports a changed file.
 - **New small craters moved a town to a wet coast.** How a site is rated reads craters 40 m apart, so any change to their ages can move a town. The rating prefers high ground, but it does not demand it. Until it does, a change to craters needs the test of the dry floors.
+- **A smaller picture is not the same picture.** At 480 by 300 and medium quality, clouds seen from 30 km up looked like grains of rice, and distant solar panels lost their cells. Neither was there in the 1440 by 900 originals, and both were in the old state when it was drawn at the same size. Compare pairs only at one size and one quality.
 
 ## 2026-12-26: A window that stays open
 

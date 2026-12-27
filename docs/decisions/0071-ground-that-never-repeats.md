@@ -47,6 +47,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 | Spread of craters per square, where chance gives 1 | 0.1 (no air), 0.6 to 0.8 (Mars) | 1.4 to 4.8, 1.8 to 5.4 |
 | Small craters that have kept two thirds of their height | 3 in 10 | 1 in 7 |
 | Things in hollows, in seven towns with thin air or none | 1298 | 937 |
+| Share of cloud within 2.5 km of a town, seen from 30 km up (from there to 5 km, there is none) | 33% | 0% |
 
 "Return" is the autocorrelation of the picture, as a mean of four places on a world. A single picture reaches 0.28 at most, over 800 m of ice, where only a few leads lie. On the calm world, the 0.25 is no period: at 2.8 to 3.4 m it is the same in all directions, because swells of the snow are wider than that, and from 4.4 m on it is gone.
 
