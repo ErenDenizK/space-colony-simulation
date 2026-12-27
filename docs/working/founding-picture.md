@@ -89,8 +89,6 @@ The scaffold of `found` follows time (`siteAt`, `sites.ts:31`). Here it has to f
 - **Additions to houses** (`grown`) follow time today and would rise in 8.5 seconds in the quiet window. They have no labor in the state, so give them a slow pace of their own, some hours before `from`.
 - **The core has to give a little more,** without changing any rule. On day 0 the page knows of nobody who carries, though all 80 do, because `withWorkUnderWay` (`shared.ts:159`) hands over sites only. It also has to hand over who carries next. A site needs the day on which its material was complete, and each day the panels outside. Add them before the landing, or old records will lack them.
 
-**The first house is built like this now** ([decision 0079](../decisions/0079-one-act-at-a-time.md)). The table was changed in one point: poles and cloth are up at 0.34, because the first panel leaves the pile at 0.35. Greenhouses, wells, and everything else still wait for it.
-
 ## Crates and wall panels
 
 - **One yard for panels** at x -85.5, z -24.5, before the ramp and to the right of the ship as the eye sees it. Its racks hold flat walls, openings, gables, and timber with canvas. It shows what lies outside, `stocks.material` without `ship.panels`, plus what open sites have not fetched yet. That is 254 t on day 0, 104 on day 90, and 240 on day 130. From day 300 to day 700 it is never more than 36. A house takes 30 (measured).
