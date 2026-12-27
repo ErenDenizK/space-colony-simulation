@@ -88,14 +88,21 @@ export const TRIAL: SharedPlan = {
  * build their town themselves, and they land in the morning, so that whoever works beside it sees
  * the first houses rise on the first day. The date only holds a place, far enough ahead that nobody
  * lands unseen, and is set when that picture is there.
+ *
+ * Its luck is its date, written as a number, so both change together. No picture and no test has
+ * ever lived with that luck, and none may: they take `FOUNDING_REHEARSAL`.
  */
 export const FOUNDING_TRIAL: SharedPlan = {
   ...TRIAL,
   begins: '2027-06-01',
+  rehearsal: 2027_06_01,
   landsAtHour: 6,
   founding: 'gradual',
   party: 'families',
 };
+
+/** The same founding with another luck, for pictures, tests, and tools that look ahead. */
+export const FOUNDING_REHEARSAL: SharedPlan = { ...FOUNDING_TRIAL, rehearsal: 0 };
 
 /** Days from January 1, 1970 to a date in the Gregorian calendar. */
 function daysSince1970(year: number, month: number, day: number): number {
