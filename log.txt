@@ -1,0 +1,2 @@
+{"name":"Mars","worldMs":3329,"runMs":933,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+town {"ms":157,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":5515027,"calls":726,"textures":16}
