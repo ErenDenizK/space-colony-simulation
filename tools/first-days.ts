@@ -22,7 +22,8 @@ const { values } = parseArgs({
   options: {
     days: { type: 'string', default: '14' },
     zone: { type: 'string', default: '0' },
-    luck: { type: 'string', default: '0' },
+    // Not that of the trial itself: nobody should know its future.
+    luck: { type: 'string', default: '7' },
     out: { type: 'string' },
   },
 });

@@ -27,6 +27,9 @@ function land(
   { party = 'crew', ...colony }: Partial<Experiment['colony']> = {},
   interventions: Intervention[] = [],
 ): ColonyContext {
+  // That is the colony which everybody will watch, and a failing test would tell its future.
+  if (world === 'trial' && party === FOUNDING_TRIAL.party && seed === FOUNDING_TRIAL.rehearsal)
+    throw new Error('Nobody runs the trial with its own luck. Take another one.');
   const experiment: Experiment =
     world === 'trial'
       ? { ...sharedExperiment({ ...FOUNDING_TRIAL, rehearsal: seed }), years: 10 }
@@ -56,6 +59,12 @@ const facts = (state: ColonyState, event: number): string =>
 const hasFoundry = ({ structures, projects }: ColonyState): boolean =>
   structures.some(({ kind, status }) => kind === 'foundry' && status !== 'ruined') ||
   projects.some(({ kind }) => kind === 'foundry');
+
+describe('the trial', () => {
+  it('is not lived ahead of its time, not even by a test', () => {
+    expect(() => land('trial', FOUNDING_TRIAL.rehearsal!, FAMILIES)).toThrow('its own luck');
+  });
+});
 
 describe('the last wall panels', () => {
   /** The longest time in which nobody builds and nobody will ever cast a panel, in days. */
@@ -120,7 +129,7 @@ describe('a bed', () => {
       land('trial', 0),
       land('starless', 1),
       land('trial', 7, { crew: 36 }),
-      land('trial', 0, FAMILIES),
+      land('trial', 5, FAMILIES),
       land('starless', 1, FAMILIES),
     ]) {
       let closed = 0;
