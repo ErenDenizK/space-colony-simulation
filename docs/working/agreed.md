@@ -64,6 +64,7 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 
 | What | State | Where it is, or what comes next |
 |---|---|---|
+| **The computer does not know the end beforehand.** What happens is lived and seen in the same time, as in an experiment. The small window and the shared colony compute only up to today. The large page still computes the whole century at once and then plays it back (`src/app/worker.ts`) | Wish of 27 December, partly met | The page of a colony of one's own computes only up to the present day. Fast years come later as real steps, and not as a replay |
 | It lives on by the real clock, and one grows attached to it | Partly | One trial colony is the same for everybody, at a week in an hour (`TRIAL` in `src/core/shared.ts`). Missing: found one's own and keep it |
 | A pace that changes: quiet times pass quickly, slower after what matters, never before. Faster choices for whoever likes them | Planned | The board has no step for it yet. Daylight then keeps a calm clock of its own |
 | The way from landing to growth can be watched. People live in the ship, and homes open one after another | In work | The rules are merged ([0067](../decisions/0067-a-founding-that-takes-time.md)), with the 36 people for Maren and the fewer wall panels that Eren approved. The ship is merged as well ([0068](../decisions/0068-a-ship-that-is-a-home.md)), and stands in no town yet. Next comes the picture that joins them. Until it is there, the small window shows a town that stood finished |
@@ -163,7 +164,7 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 | **Worlds that people make themselves must not be worse than ours.** His theory: presets that explore very different corners force us to build systems that then serve every world | Theory of 27 December, to be judged | In study |
 | **Bad values may kill everybody.** If every planet were easy, the magic would go | Wish of 27 December | Today 39% of the colonies on drawn worlds live for a century ([balance](balance-18.md)). In study: what is refused instead of tried |
 | **A guide for people who make a planet:** each setting has a safe range that depends on the others, and going beyond it is always allowed | Idea of 27 December | In study |
-| **Planets of steep slopes, with a purple sky, with tsunamis that never end, or with magnetism that stops machines,** all by parameters | Idea of 27 December, not a wish yet | In study: what causes each, and what it would do |
+| **Conditions that nobody is used to,** all by parameters: land forms, minerals, what the planet is made of, water, air, gas, acid, sky, star system, moons. His examples, only examples: steep slopes everywhere, a purple sky, tsunamis that never end, magnetism that stops machines | Idea of 27 December, not a wish yet | In study: what causes each, and what it would do |
 | A storm with one wind, lightning, and people who struggle, also at the shore. The moment of a quake | Planned | Scene 3. The record has to know the hour |
 | Illness, hunger, and flares leave something visible | Planned | Scene 4. The board has no step for it |
 | From far out one sees what the place of the planet causes. Move its orbit before the landing | Partly | Scene 5. Orbits and turning are built |
