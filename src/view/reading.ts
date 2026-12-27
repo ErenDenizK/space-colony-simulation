@@ -13,6 +13,7 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/typ
 import { smoothstep } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { outcropAt } from './cover.ts';
 import type { Answering } from './asking.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { ErrandRecord } from './errands.ts';
@@ -50,6 +51,7 @@ import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
+import { lotsOf } from './shaders/cut.ts';
 import { nameOf, stretchesOf, waysOf, type Stretch } from './ways.ts';
 import { pathsAround, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
@@ -81,6 +83,8 @@ export interface Earlier {
 
 /** Hour at which the last light stands beside the town, as a share of the day. */
 const EVENING = 0.77;
+/** Work on a building begins about so many days before it is done, where the record does not say it. */
+const UNTOLD_WORK_DAYS = 90;
 /** Share of the ground under frost below which nobody would see where it is gone. */
 const LEAST_FROST = 0.02;
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
@@ -286,9 +290,27 @@ function* layOut(
       wind: surface.wind,
       blocks: world.mesh.blocks,
       key: planet.id,
+      outcrop: outcropAt(lotsOf(world.look.key), surface.middle.rock),
     });
     for (const stretch of stretchesOf(ways, () => 1)) cleared.set(nameOf(stretch), stretch);
-    nearStones.avoid(placements, [...cleared.values()], traces?.holes);
+    const begun = placements.map(({ kind, structure, from }) => {
+      if (structure === null) return kind === 'boulder' ? -Infinity : (from ?? -Infinity);
+      const { begunDay, builtDay } = state.structures[structure]!;
+      return begunDay ?? builtDay - UNTOLD_WORK_DAYS;
+    });
+    const trodden = new Map<string, number>();
+    for (const { ends, points } of ways) {
+      const day = Math.max(-Infinity, ...ends.map((row) => begun[row]!));
+      points.slice(1).forEach((to, i) => {
+        const name = nameOf({ from: points[i]!, to });
+        trodden.set(name, Math.min(day, trodden.get(name) ?? Infinity));
+      });
+    }
+    const named = [...cleared.keys()];
+    nearStones.avoid(placements, [...cleared.values()], traces?.holes, {
+      placement: (row) => begun[row]!,
+      way: (row) => trodden.get(named[row]!) ?? -Infinity,
+    });
     yield;
   }
   const layout: Layout = {
