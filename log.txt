@@ -1,20 +1,41 @@
-{"name":"TRAPPIST-1e","worldMs":4094,"runMs":128,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
-01-t1e-dry {"ms":84,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204534,"calls":407,"textures":14}
-02-t1e-shower {"ms":265,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":3371979,"calls":437,"textures":15}
-03-t1e-after {"ms":50,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2403426,"calls":379,"textures":15}
-{"name":"Maren","worldMs":4277,"runMs":151,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
-04-maren-shower {"ms":126,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3751324,"calls":418,"textures":15}
-05-maren-after {"ms":63,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3050791,"calls":382,"textures":15}
-{"name":"Titan","worldMs":2409,"runMs":298,"outcome":{"kind":"alive","day":14970,"event":1581},"structures":156}
-06-titan-shower {"ms":155,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":5084121,"calls":620,"textures":14}
-{"name":"Maren","tide":10.626959496600193,"ebb":0,"worldMs":6155,"runMs":124,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-07-maren-high {"ms":210,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":3870051,"calls":674,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":6016,"runMs":119,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-08-maren-2.5m-lower {"ms":167,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143910,"calls":686,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":6055,"runMs":123,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-09-maren-low-evening {"ms":140,"eye":[-84313,12219,1767],"star":0.1,"error":0,"triangles":3494579,"calls":356,"textures":15}
-10-maren-eclipse {"ms":803,"eye":[-84313,12219,1767],"star":0.26,"error":0,"triangles":4401174,"calls":642,"textures":15}
-12-maren-bed-shower {"ms":166,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":4231412,"calls":508,"textures":15}
-13-maren-bed-after {"ms":92,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":3687028,"calls":454,"textures":15}
-{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":6059,"runMs":344,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
-11-r1740-low {"ms":166,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337697,"calls":372,"textures":15}
+{"name":"Mars","worldMs":4081,"runMs":936,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+stand-0 {"ms":177,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":5741578,"calls":723,"textures":16}
+stand-1 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-2 {"ms":72,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-3 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-4 {"ms":72,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-5 {"ms":72,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-6 {"ms":72,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-7 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-8 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-9 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-10 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-11 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-12 {"ms":73,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-13 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-14 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-15 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-16 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-17 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-18 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-19 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-20 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-21 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-22 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-23 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-24 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-25 {"ms":71,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-26 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-27 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-28 {"ms":73,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-29 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-30 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-31 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-32 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-33 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-34 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-35 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-36 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-37 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-38 {"ms":70,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
+stand-39 {"ms":69,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1191848,"calls":236,"textures":16}
