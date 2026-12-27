@@ -4,6 +4,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import type { ShownBody } from '../../src/view/bodies.ts';
 import {
+  dazzledBy,
   bandOver,
   dayInSight,
   heldWay,
@@ -16,6 +17,7 @@ import {
   type NightLamp,
   type NightSight,
   type Outlook,
+  type Pane,
 } from '../../src/view/night.ts';
 import { createLook } from '../../src/view/look.ts';
 import { NIGHT } from '../../src/view/shaders/night-light.ts';
@@ -207,6 +209,30 @@ describe('the land in a picture', () => {
       expect(place.angleTo(UP) * RADIUS).toBeLessThan(300);
     const ahead = landInSight(outlook(5000, -30), RADIUS).map((place) => place.x * RADIUS);
     expect(Math.min(...ahead)).toBeGreaterThan(2000);
+  });
+});
+
+describe('how far lit windows dazzle', () => {
+  const pane = (x: number, z: number): Pane => ({
+    at: new Vector3(x, 2, z),
+    toward: new Vector3(0, 0, 1),
+    strength: 3,
+  });
+
+  it('is all beside a window and nothing a street away', () => {
+    const eyeAt = (z: number): number => dazzledBy([pane(0, 0)], new Vector3(0, 1.7, z));
+    expect(eyeAt(7)).toBe(1);
+    expect(eyeAt(14)).toBeGreaterThan(0.2);
+    expect(eyeAt(30)).toBe(0);
+    expect(dazzledBy([], UP)).toBe(0);
+  });
+
+  it('is nothing before a whole town in the distance', () => {
+    const town = Array.from({ length: 6000 }, (_, i) =>
+      pane((i % 100) * 8, -Math.floor(i / 100) * 8),
+    );
+    expect(dazzledBy(town, new Vector3(400, 60, 300))).toBe(0);
+    expect(dazzledBy(town, new Vector3(400, 400, 0))).toBe(0);
   });
 });
 

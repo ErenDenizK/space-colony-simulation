@@ -238,6 +238,36 @@ export interface NightSight {
   dazzled: number;
 }
 
+/** A lit window: where it is, which way it faces, and how bright it is times its area in square meters. */
+export interface Pane {
+  at: Vector3;
+  toward: Vector3;
+  strength: number;
+}
+/**
+ * How much of its picture a lit window has to fill before an eye closes for it, as its area over the square
+ * of its distance: not at all below the first, and wholly from the second on.
+ */
+const DAZZLES = { from: 0.006, to: 0.03 };
+
+/**
+ * How far lit windows close by have dazzled an eye, from 0 to 1. It depends on where the eye is and not on
+ * where it looks, so that a turn of the head changes no light.
+ */
+export function dazzledBy(panes: readonly Pane[], eye: Vector3): number {
+  const to = new Vector3();
+  let seen = 0;
+  for (const { at, toward, strength } of panes) {
+    const away = to.copy(eye).sub(at).lengthSq() + 1;
+    // From the side, little of the room is seen, and its light still lies on the ground.
+    const facing = Math.max(to.dot(toward) / Math.sqrt(away), 0);
+    // As a sum of squares, all windows of a town far away count for less than a single one close by.
+    seen += ((strength * (0.2 + 0.8 * facing)) / away) ** 2;
+  }
+  const { from, to: whole } = DAZZLES;
+  return smoothstep(Math.log(from), Math.log(whole), 0.5 * Math.log(Math.max(seen, 1e-18)));
+}
+
 /** The town stands here, and all lamps of the night keep their direction while an eye flies. */
 const TOWN = new Vector3(0, 1, 0);
 
@@ -354,7 +384,7 @@ export function nightLamp(
     tint,
     beam: (share * beam) / all,
     dome: 1 - share * (1 - dome / all),
-    side: (isBand ? to.clone() : toBand.clone().lerp(to, share)).multiplyScalar(1 - dazzled),
+    side: (isBand ? to.clone() : toBand.clone().lerp(to, share)).multiplyScalar(1 - 0.6 * dazzled),
     real: rest * Math.pow(1 + (light * height) / rest, share),
   };
 }

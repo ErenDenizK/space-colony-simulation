@@ -309,7 +309,7 @@ const NIGHT_LIGHT = 0.0022;
  * How far land loses the blue of the night sky for the silver of its lamps. Beside a lit window the eye has
  * closed, and next to that warm light the snow stays blue.
  */
-const SILVERED = 0.55;
+const SILVERED = 0.4;
 /** What level ground gets of that sky, as a share of a sky that is even. See `nightOver`. */
 const NIGHT_LEVEL = 0.945;
 /**
@@ -2097,7 +2097,12 @@ export class Stage {
       this.daylight *
       Math.min(0.36, glare * -Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight)) *
       (1 - smoothstep(0.55, 0.95, height));
-    const exposure = Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) * Math.exp(-2.6 * veil);
+    // By night, the lamps of a town fill thick smog with their light, and the eye closes for that.
+    const deep = haze.extinction[1] * haze.scaleHeight;
+    const hidden = -Math.expm1(deep * Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight));
+    const filled = hidden * hidden * (1 - this.daylight) * (1 - smoothstep(0.55, 0.95, height));
+    const exposure =
+      Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) * Math.exp(-2.6 * veil - 1.8 * filled);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
@@ -2161,8 +2166,6 @@ export class Stage {
     // Near the ground, the eye settles for the soil around the town. From above it sees both kinds.
     const second = lerp(this.world!.soil[0], 0.5, height);
     // From above, smog lies before the land, and sends back more of the light than dark ground does.
-    const deep = haze.extinction[1] * haze.scaleHeight;
-    const hidden = -Math.expm1(deep * Math.expm1(-Math.max(altitude, 0) / haze.scaleHeight));
     const sent = lerp(landShare(look.ground, second), SMOG_SHARE, hidden);
     const land = sent * level * exposure;
     // By day nothing of this counts, and at dusk only its share. Over a sea of clouds there is no land.
@@ -2170,8 +2173,7 @@ export class Stage {
       ? 1
       : Math.pow(
           nightGain(land / nightShare, height - toDay, this.nightLamp?.real ?? 0),
-          // The lamps of a town fill such smog with light, and the eye closes for it as beside a window.
-          (1 - this.daylight) * (1 - this.dazzled) * (1 - 0.6 * hidden),
+          (1 - this.daylight) * (1 - this.dazzled),
         );
     (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
     this.shareNight(Math.PI * level * gain);

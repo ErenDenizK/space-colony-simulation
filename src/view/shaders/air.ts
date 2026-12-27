@@ -539,7 +539,7 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   float dome = domeOver(n, up, sine, weather.overcast);
   vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
   // The night sky is brightest low above the horizon, and a hole loses that part first.
-  light.night = nightOver(n, up, dome) * evenShare() * last * mix(open * sqrt(open), 1.0, 0.06);
+  light.night = nightOver(n, up, dome) * evenShare() * last * open * mix(open, 1.0, 0.5);
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;

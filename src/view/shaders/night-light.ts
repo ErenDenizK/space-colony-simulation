@@ -167,9 +167,8 @@ void byNight(inout Light light, vec3 p, vec3 n, vec3 up, float open) {
   float facing = dot(n, key.to);
   float met = facing > wide ? facing : facing < -wide ? 0.0 : (facing + wide) * (facing + wide) / (4.0 * wide);
   if (max(sent.r, sent.g) <= 0.0 || (starFrom >= 0.0 && met <= starFrom)) return;
-  // A wide lamp stands low. So what hides little of the sky, as the rim of a flat hole does, hides much of it.
-  float rim = sqrt(clamp(1.0 - open, 0.0, 1.0));
-  float gone = 0.8 * min(rim / max(dot(up, key.to) + wide, 0.05), 1.0);
+  // A wide lamp stands low. So a hole that hides a third of the sky hides most of it.
+  float gone = 0.8 * smoothstep(0.02, 0.45, 1.0 - open);
   light.beam = sent * (1.0 - gone * smoothstep(0.04, 0.3, wide));
   if (uNightBeam.w > 0.0) light.beam *= mix(1.0, nightShadow(p, facing > 0.0 ? n : up), uNightBeam.w);
   light.star = light.beam * met;

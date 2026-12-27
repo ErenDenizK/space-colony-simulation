@@ -44,7 +44,7 @@ import type { Flotilla } from './flotilla.ts';
 import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
-import { landShare } from './night.ts';
+import { dazzledBy, landShare, type Pane } from './night.ts';
 import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
@@ -87,11 +87,6 @@ const BEACON_POOL = 0.0035;
 /** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
 const DECK_LAMP_POOL = 4.6;
 const DECK_LAMP_REACH = 16;
-/**
- * How much of its picture a lit window has to fill before an eye closes for it, as its area over the square
- * of its distance: not at all below the first, and wholly from the second on.
- */
-const DAZZLES = { from: 0.0015, to: 0.01 };
 /**
  * What the walls and the ground around a building with light in it send on, how far that goes in meters, and
  * how far it counts for the size of the map. An eye close to the ground sees the share `near` of it. From as
@@ -316,8 +311,7 @@ export class Town {
   /** Something small has moved close to the settlement. */
   private hasStepped = false;
   private poolsStale = true;
-  /** Lit windows: where they are, which way they face, and how strong they are times their area. */
-  private panes: { at: Vector3; toward: Vector3; strength: number }[] | null = null;
+  private panes: Pane[] | null = null;
   /** What `dazzleAt` found for the eye of this picture. */
   private dazzled = 0;
   /** Whether the map of the pools shows them as they are, and how much light around homes it has. */
@@ -1142,29 +1136,14 @@ export class Town {
     this.poolsDrawn = false;
   }
 
-  /**
-   * How far lit windows close by have dazzled an eye, from 0 to 1. It depends on where the eye is and not on
-   * where it looks, so that a turn of the head changes no light.
-   */
+  /** How far lit windows close by have dazzled an eye, from 0 to 1. */
   dazzleAt(eye: Vector3): number {
     this.panes ??= Array.from(this.litWindows(), ({ center, heading, level, area }) => ({
       at: center,
       toward: new Vector3(Math.sin(heading), 0, Math.cos(heading)),
       strength: level * Math.min(area, 5),
     }));
-    const to = new Vector3();
-    let seen = 0;
-    for (const { at, toward, strength } of this.panes) {
-      const away = to.copy(eye).sub(at).lengthSq() + 1;
-      // From the side, little of the room is seen, and its light still lies on the ground.
-      const facing = Math.max(to.dot(toward) / Math.sqrt(away), 0);
-      seen += (strength * (0.2 + 0.8 * facing)) / away;
-    }
-    this.dazzled = smoothstep(
-      Math.log(DAZZLES.from),
-      Math.log(DAZZLES.to),
-      Math.log(Math.max(seen, 1e-9)),
-    );
+    this.dazzled = dazzledBy(this.panes, eye);
     return this.dazzled;
   }
 
