@@ -36,7 +36,7 @@ import {
   type WebGLRenderer,
   Euler,
 } from 'three';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
@@ -94,11 +94,16 @@ const DECK_LAMP_REACH = 16;
 const DAZZLES = { from: 0.0015, to: 0.01 };
 /**
  * What the walls and the ground around a building with light in it send on, how far that goes in meters, and
- * how far it counts for the size of the map. The eye sees all of it from as high as `high`, and nothing below
- * `low`: beside a lit window it has closed for that, and the dark begins a few steps away. From above it opens
- * for the land, and a town stands in its own light. Pale ground sends more of it back, so it needs less.
+ * how far it counts for the size of the map. An eye close to the ground sees the share `near` of it. From as
+ * high as `high` it opens for the land, so it sees all, and a town stands in its own light. Beside a lit window
+ * it has closed for that, and the dark begins a few steps away. Pale ground sends more back and needs less.
  */
-const AROUND = { light: 0.016, most: 0.2, reach: 75, counts: 45, low: 25, high: 250, soil: 0.2 };
+const AROUND = {
+  ...{ light: 0.034, most: 0.36, reach: 45, counts: 30 },
+  ...{ near: 0.3, low: 8, high: 300, soil: 0.2 },
+  /** Share of its color that this light keeps for eyes that have opened for the night. */
+  color: 0.7,
+};
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -313,6 +318,8 @@ export class Town {
   private poolsStale = true;
   /** Lit windows: where they are, which way they face, and how strong they are times their area. */
   private panes: { at: Vector3; toward: Vector3; strength: number }[] | null = null;
+  /** What `dazzleAt` found for the eye of this picture. */
+  private dazzled = 0;
   /** Whether the map of the pools shows them as they are, and how much light around homes it has. */
   private poolsDrawn = false;
   private around = 0;
@@ -488,7 +495,12 @@ export class Town {
     this.keepShadows(world, eye.hand, this.chooseLamp(eye));
     const above = Math.max(eye.position.y - ground, 1);
     const around =
-      smoothstep(Math.log(AROUND.low), Math.log(AROUND.high), Math.log(above)) *
+      lerp(
+        AROUND.near,
+        1,
+        smoothstep(Math.log(AROUND.low), Math.log(AROUND.high), Math.log(above)),
+      ) *
+      (1 - this.dazzled) *
       Math.min(1, AROUND.soil / landShare(world.look.ground, world.soil[0]));
     if (this.poolsStale) this.buildPools();
     if (Math.abs(around - this.around) > 0.02 || (around === 0 && this.around > 0)) {
@@ -1088,7 +1100,8 @@ export class Town {
       const strength = AROUND.light * (kind === 'greenhouse' ? 2 : 1);
       const held = Math.min(strength, AROUND.most / strongest);
       spots.push(x, z, 0, AROUND.reach);
-      lights.push(...sum.map((c) => c * held), -2.5);
+      const gray = (sum[0] + sum[1] + sum[2]) / 3;
+      lights.push(...sum.map((c) => lerp(gray, c, AROUND.color) * held), -2.5);
       reach = Math.max(reach, Math.abs(x) + AROUND.counts, Math.abs(z) + AROUND.counts);
     }
     // The last light of a dead town catches the roofs around the mast.
@@ -1147,7 +1160,12 @@ export class Town {
       const facing = Math.max(to.dot(toward) / Math.sqrt(away), 0);
       seen += (strength * (0.2 + 0.8 * facing)) / away;
     }
-    return smoothstep(Math.log(DAZZLES.from), Math.log(DAZZLES.to), Math.log(Math.max(seen, 1e-9)));
+    this.dazzled = smoothstep(
+      Math.log(DAZZLES.from),
+      Math.log(DAZZLES.to),
+      Math.log(Math.max(seen, 1e-9)),
+    );
+    return this.dazzled;
   }
 
   private drawPools(): void {

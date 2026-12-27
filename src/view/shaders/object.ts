@@ -1050,11 +1050,13 @@ void main() {
     return;
   }
   if (vLight.a < -1.5) {
-    // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
+    // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it. That of a
+    // home stays closer, so that the night is dark again between one and the next.
+    bool isHome = vLight.a < -2.2;
     float all = dot(vAt, vAt);
     float rim = 1.0 - smoothstep(0.6, 1.0, sqrt(all) / vReach);
-    float seen = vLight.a < -2.2 ? uAround : 1.0;
-    outColor = vec4(vLight.rgb * seen * rim / pow(1.0 + all / 500.0, 1.5), 0.0);
+    float seen = isHome ? uAround : 1.0;
+    outColor = vec4(vLight.rgb * seen * rim / pow(1.0 + all / (isHome ? 130.0 : 500.0), 1.5), 0.0);
     return;
   }
   if (vLight.a < 0.0) {
