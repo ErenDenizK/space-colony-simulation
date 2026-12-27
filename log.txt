@@ -1,94 +1,10 @@
 
  RUN  v5.1.2 .
 
- ❯ test/view/shaders.test.ts (264 tests | 7 failed) 1720ms
-   ❯ programs for the graphics card (264)
-     × are all looked at 48ms
-     × OBJECT_FRAGMENT asks for no more than every browser offers 54ms
-     × TERRAIN_FRAGMENT asks for no more than every browser offers 459ms
-     × LAND_FRAGMENT never raises a number below 0 to a power 1ms
-     × OBJECT_FRAGMENT never raises a number below 0 to a power 0ms
-     × COMPOSE_FRAGMENT never raises a number below 0 to a power 0ms
-     × TERRAIN_FRAGMENT never raises a number below 0 to a power 0ms
+(node:52187) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  test/view/shaders.test.ts > programs for the graphics card > are all looked at
-AssertionError: LAND_FRAGMENT has a switch that this test does not try: expected [ 'BAR', 'FILM', 'TORN', …(34) ] to include 'WETTED'
- ❯ test/view/shaders.test.ts:98:77
-     96|       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef…
-     97|         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))
-     98|           expect(known, `${name} has a switch that this test does not …
-       |                                                                             ^
-     99|   });
-    100|
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
-
- FAIL  test/view/shaders.test.ts > programs for the graphics card > OBJECT_FRAGMENT asks for no more than every browser offers
-AssertionError: values of OBJECT_FRAGMENT {"BAR":"FAR"}: expected 225 to be less than or equal to 224
- ❯ test/view/shaders.test.ts:147:9
-    145|         sum(uniforms.filter((one) => !isTexture(one))),
-    146|         `values of ${what}`,
-    147|       ).toBeLessThanOrEqual(isVertex ? LEAST.vertexValues : LEAST.frag…
-       |         ^
-    148|       const enters = sum(declared(text, 'in'));
-    149|       expect(enters, `inputs of ${what}`).toBeLessThanOrEqual(
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
-
- FAIL  test/view/shaders.test.ts > programs for the graphics card > TERRAIN_FRAGMENT asks for no more than every browser offers
-AssertionError: values of TERRAIN_FRAGMENT {"SEA":"1","AFAR":"1","VENTS":"1"}: expected 225 to be less than or equal to 224
- ❯ test/view/shaders.test.ts:147:9
-    145|         sum(uniforms.filter((one) => !isTexture(one))),
-    146|         `values of ${what}`,
-    147|       ).toBeLessThanOrEqual(isVertex ? LEAST.vertexValues : LEAST.frag…
-       |         ^
-    148|       const enters = sum(declared(text, 'in'));
-    149|       expect(enters, `inputs of ${what}`).toBeLessThanOrEqual(
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
-
- FAIL  test/view/shaders.test.ts > programs for the graphics card > LAND_FRAGMENT never raises a number below 0 to a power
- FAIL  test/view/shaders.test.ts > programs for the graphics card > OBJECT_FRAGMENT never raises a number below 0 to a power
- FAIL  test/view/shaders.test.ts > programs for the graphics card > TERRAIN_FRAGMENT never raises a number below 0 to a power
-AssertionError: expected 'pow(1.0 - ahead, 5.0);' to be '' // Object.is equality
-
-- Expected
-+ Received
-
-+ pow(1.0 - ahead, 5.0);
-
- ❯ test/view/shaders.test.ts:160:86
-    158|     // The cosine of two directions can come out a little above 1, and…
-    159|     // A phase comes from `fract`, which stays below 1.
-    160|     for (const [call] of source.matchAll(/pow\(1\.0 - (?!phase\b).*/g)…
-       |                                                                                      ^
-    161|   });
-    162|
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
-
- FAIL  test/view/shaders.test.ts > programs for the graphics card > COMPOSE_FRAGMENT never raises a number below 0 to a power
-AssertionError: expected 'pow(1.0 - climb, 3.0));' to be '' // Object.is equality
-
-- Expected
-+ Received
-
-+ pow(1.0 - climb, 3.0));
-
- ❯ test/view/shaders.test.ts:160:86
-    158|     // The cosine of two directions can come out a little above 1, and…
-    159|     // A phase comes from `fract`, which stays below 1.
-    160|     for (const [call] of source.matchAll(/pow\(1\.0 - (?!phase\b).*/g)…
-       |                                                                                      ^
-    161|   });
-    162|
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
-
-
- Test Files  1 failed | 17 passed (18)
-      Tests  7 failed | 776 passed (783)
-   Start at  00:04:43
-   Duration  60.40s (tests 53%, import 44%, transform 2%)
+ Test Files  173 passed (173)
+      Tests  2949 passed | 140 skipped (3089)
+   Start at  00:00:46
+   Duration  335.58s (tests 67%, import 33%)
