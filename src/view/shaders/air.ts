@@ -184,8 +184,8 @@ float cloudRelief(vec3 onSphere) {
 /** From this level on, the noise is flat. Every channel has a mean of one half. */
 const float NOISE_FLAT = 5.0;
 /**
- * For an eye in orbit, which sees every wave of the noise, only its long waves bend the pattern of
- * the clouds. Short ones would fold it over itself, and thin clouds would look like marbled paper.
+ * For an eye above the clouds, which sees every wave of the noise, only its long waves bend the
+ * pattern of the clouds. Short ones would fold it over itself, and thin clouds would look like marbled paper.
  */
 const float SMOOTH_BEND = 3.5;
 /** Noise at a level of detail. Where nothing is left of the pattern, nothing is read. */
