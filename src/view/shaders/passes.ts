@@ -1456,7 +1456,7 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   float still = smoothstep(0.86, 0.99, share);
   float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
   // Far out, a pixel holds many small waves, and shows a little of what each of them does.
-  rough = max(rough, max(0.02 * uRain.w * reached, 0.005 * smoothstep(0.06, 0.25, long_)));
+  rough = max(rough, max(0.02 * uRain.w * reached, 0.008 * smoothstep(0.02, 0.12, long_)));
   float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), 2.0 * rough);
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is
