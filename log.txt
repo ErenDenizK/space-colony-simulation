@@ -1,9 +1,9 @@
-{"name":"Maren","worldMs":4379,"runMs":157,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
-05-maren-after {"ms":124,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3351580,"calls":417,"textures":15}
-x-dry {"ms":4350,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":2748585,"calls":337,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":6053,"runMs":124,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-08-maren-2.5m-lower {"ms":166,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143910,"calls":686,"textures":15}
-{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":5888,"runMs":121,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
-13-maren-bed-after {"ms":141,"eye":[-84386,12220,1679],"star":0.35,"error":0,"triangles":3726873,"calls":380,"textures":15}
-{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":6046,"runMs":346,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
-11-r1740-low {"ms":185,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337697,"calls":372,"textures":15}
+{"name":"Mars","worldMs":3844,"runMs":927,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+town {"ms":214,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":7760826,"calls":779,"textures":16}
+a-hill-morning {"ms":182,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5886394,"calls":795,"textures":16}
+b-hill-noon {"ms":176,"eye":[379,15,6],"star":0.77,"error":0,"triangles":4748389,"calls":639,"textures":16}
+c-hill-evening {"ms":175,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5985428,"calls":815,"textures":16}
+{"name":"TRAPPIST-1e","worldMs":3943,"runMs":157,"outcome":{"kind":"alive","day":21900,"event":636},"structures":31}
+other-air {"ms":91,"eye":[13,11,226],"star":0.16,"error":0,"triangles":3167750,"calls":624,"textures":15}
+{"name":"Molinoma","worldMs":3416,"runMs":488,"outcome":{"kind":"alive","day":21900,"event":2762},"structures":264}
+no-air {"ms":101,"eye":[366,41,-138],"star":0.16,"error":0,"triangles":3688382,"calls":641,"textures":15}
