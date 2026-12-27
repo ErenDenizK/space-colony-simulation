@@ -33,6 +33,7 @@ import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
+import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
@@ -372,17 +373,18 @@ export class ShownColony {
     const by = isCovered(placement.kind) ? coveredBy : risenBy;
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
-      const { from = 0, until = Infinity, on, plot, kind, replaces } = placement;
-      if (this.day >= until) return 0;
+      const { from = 0, until = Infinity, on, plot, kind, replaces, isReplaced } = placement;
+      // A wall against the wind stays until the store that people build over it is done.
+      const stays = kind === 'beside' && !isReplaced ? rising : 0;
+      if (this.day >= until + stays) return 0;
       if (plot !== undefined) return this.wantedOnSite(placement, plot);
       if (placement.kind === 'panels') return this.isOut(placement) ? 1 : 0;
-      // Nobody puts up a rack before something breaks.
-      const done = kind === 'beside' ? from + rising : from - RISE_DAYS;
-      const risen = replaces
-        ? Number(this.day >= from)
-        : from <= 0
-          ? 1
-          : by(done, this.day, rising);
+      let risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
+      if (kind === 'beside') {
+        // Nobody puts anything there before the day, and all that follows on one spot rises as one.
+        const { since = from } = placement;
+        risen = this.day < from ? 0 : since <= 0 ? 1 : risenBy(since + rising, this.day, rising);
+      } else if (replaces) risen = Number(this.day >= from);
       // What people added to a house stands and falls with it.
       return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
     }
@@ -922,8 +924,8 @@ export class ShownColony {
       }),
     );
     this.town.setTones(
-      placements.map(({ kind, structure }) =>
-        kind === 'house' ? this.reading.ages.toneAt(structure, this.day) : 1,
+      placements.map(({ kind, structure, variant }) =>
+        kind === 'house' && isEarthen(variant) ? this.reading.ages.toneAt(structure, this.day) : 1,
       ),
     );
     this.town.setLights(allLights, this.target);

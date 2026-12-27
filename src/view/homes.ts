@@ -10,7 +10,7 @@ import { planHome, type HomeWorld } from '../../objects/src/homes/plan.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Site } from '../core/colony/types.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
-import { CRATES, GROWN_IDS, homeVariant } from './objects/homes.ts';
+import { CRATES, GROWN_IDS, homeVariant, outlinesFor } from './objects/homes.ts';
 import type { Placement } from './settlement.ts';
 import { wishesOf } from './wishes.ts';
 
@@ -71,7 +71,11 @@ export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, num
       if (way !== 'crate')
         return [
           id,
-          homeVariant({ ...plan, way }, number, way === 'coil' ? wishOn(builtDay) : undefined),
+          homeVariant(
+            { ...plan, way },
+            number,
+            way === 'coil' ? wishOn(builtDay, outlinesFor({ ...plan, way })) : undefined,
+          ),
         ];
       const crate = nextCrate(id, crates);
       crates.push(crate);
@@ -111,7 +115,7 @@ export function versionsOnPlots(state: ColonyState, facts: PlanetFacts): Map<num
           homeVariant(
             { ...plan, way },
             number - 1,
-            way === 'coil' ? wishOn(stakedOn(site)) : undefined,
+            way === 'coil' ? wishOn(stakedOn(site), outlinesFor({ ...plan, way })) : undefined,
           ),
         ];
       const crate = nextCrate(plot, crates);

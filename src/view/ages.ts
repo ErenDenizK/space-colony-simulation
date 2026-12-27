@@ -29,7 +29,7 @@ export class AgeRecord {
         for (const id of ids) this.coats.get(id)?.push(day);
   }
 
-  /** Light that the walls of a structure throw back on a day. It is 1 for all but homes. */
+  /** Light that the earthen walls of a home throw back on a day. It is 1 for all but homes. */
   toneAt(structure: number | null, day: number): number {
     const coats = structure === null ? undefined : this.coats.get(structure);
     if (!coats) return 1;

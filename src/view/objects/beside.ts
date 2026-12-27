@@ -1,6 +1,7 @@
 /**
  * What stands outside a home because somebody lives there: a low wall against the wind with their
- * things behind it, later a small store with a roof, and a rack for what broke and was replaced.
+ * things behind it, later a small store, and a curb on which leans what broke and was replaced. All
+ * of it is printed in rolls like the home, so that it belongs to it from afar.
  *
  * Each piece looks toward +z like its home. `src/view/beside.ts` knows who gets which, and when.
  */
@@ -26,16 +27,17 @@ export const rackVariant = (parts: number, isOpen: boolean): number =>
   2 * LOOKS + 2 * Math.min(parts, MOST_PARTS) + (isOpen ? 1 : 0);
 export const BESIDE_VARIANTS = rackVariant(MOST_PARTS, true) + 1;
 
-/** How far boards lean on a rack, in radians. */
-const LEANS = 0.24;
+/** How far boards lean on a wall, in radians. */
+const LEANS = 0.33;
 /** All of it stands on a cast floor this high, or the first storm would bury it, in meters. */
 export const FLOOR = 0.2;
 /** Its feet go so far into the ground, which is never quite flat, in meters. */
 const SUNK = 0.35;
 const IRON: Rgb = [0.075, 0.08, 0.08];
-const PALE: Rgb = [0.42, 0.37, 0.31];
+const PALE: Rgb = [0.36, 0.31, 0.25];
 /** The doors of these homes have this color, and so do those that wore out. */
 const DOOR: Rgb = [0.05, 0.13, 0.105];
+const WORN_DOOR: Rgb = [0.085, 0.125, 0.1];
 const DUSTY: Rgb = [0.3, 0.24, 0.18];
 const CLOTH: Rgb = [0.4, 0.31, 0.2];
 /** Paint that sun and dust have faded. */
@@ -46,7 +48,7 @@ const FADED: readonly Rgb[] = [
   [0.27, 0.26, 0.24],
 ];
 /** The wall of a home is soil that something pale binds. What people cast beside it is the same. */
-const CAST: Rgb = [BROWN_LOAM[0] * 1.35, BROWN_LOAM[1] * 2.1, BROWN_LOAM[2] * 3.4];
+const CAST: Rgb = [BROWN_LOAM[0] * 1.5, BROWN_LOAM[1] * 2.7, BROWN_LOAM[2] * 4.7];
 
 /**
  * The floor, and everything after it stands on that. Whoever pours one by hand gets no sharp corners,
@@ -56,23 +58,27 @@ function floor(shape: Shape, width: number, depth: number, middle = 0): void {
   const random = new RandomStream('floor', Math.round(100 * (width + depth)));
   const corners = 28;
   const reach = Array.from({ length: corners }, () => random.between(0.96, 1));
-  const ring = (share: number, y: number): Point[] =>
+  /** An outline so many steps of five centimeters farther in. */
+  const ring = (steps: number, y: number): Point[] =>
     Array.from({ length: corners }, (_, i): Point => {
       const angle = (-2 * Math.PI * (i + 0.5)) / corners;
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
       // Between an oval and a rectangle.
       const out = (Math.abs(cos) ** 5 + Math.abs(sin) ** 5) ** (-1 / 5) * reach[i]!;
-      const inset = 0.05 * (1 - share);
+      const inset = 0.05 * steps;
       return [middle + cos * (out * (width / 2) - inset), y, sin * (out * (depth / 2) - inset)];
     });
-  cast(shape, 0.84);
-  const rings = [ring(1, -SUNK), ring(1, FLOOR - 0.04), ring(0, FLOOR)];
-  shape.face(rings[2]!);
-  for (const [lower, upper] of [[rings[0]!, rings[1]!], [rings[1]!, rings[2]!]] as const)
+  // It is soil, trodden down at its edge, so its side slopes and looks like the ground.
+  shape.use({ color: BROWN_LOAM, finish: FINISH.soil, gloss: 0 });
+  const rings = [ring(-0.6, -SUNK), ring(-1.6, 0.02), ring(4, FLOOR - 0.03), ring(6, FLOOR)];
+  shape.face(rings.at(-1)!);
+  rings.slice(1).forEach((upper, i) => {
+    const lower = rings[i]!;
     lower.forEach((from, at) => {
       const to = (at + 1) % corners;
       shape.face([from, lower[to]!, upper[to]!, upper[at]!]);
     });
+  });
   shape.at(0, FLOOR, 0);
 }
 
@@ -150,118 +156,102 @@ function windbreak(shape: Shape, random: RandomStream, look: number): ObjectMode
   return modelOf({ mesh: shape.build(), ...{ width: 3, depth: 2, height: 1.8 }, windows: [] });
 }
 
-/** A store of cast walls, open to the front, with a roof that slopes to the back. */
+/** A small round store in the manner of the home, with a door that keeps the dust out. */
 function store(shape: Shape, random: RandomStream, look: number): ObjectModel {
   const side = look === 0 ? 1 : -1;
-  const [w, d] = [2.5, 1.6];
-  const [high, low] = [2.05, 1.6];
-  const wall = 0.16;
-  floor(shape, w + 0.3, d + 0.3);
-  cast(shape).box([0, 0, -d / 2 + wall / 2], [w, low, wall], 0.04);
-  for (const x of [-1, 1]) {
-    const [outer, inner] = [(x * w) / 2, x * (w / 2 - wall)];
-    const [left, right] = [Math.min(outer, inner), Math.max(outer, inner)];
-    cast(shape, random.between(0.95, 1.04));
-    const [front, back] = [d / 2, -d / 2];
-    shape.face([[left, 0, front], [right, 0, front], [right, high, front], [left, high, front]]);
-    shape.face([[right, 0, back], [left, 0, back], [left, low, back], [right, low, back]]);
-    shape.face([[right, 0, front], [right, 0, back], [right, low, back], [right, high, front]]);
-    shape.face([[left, 0, back], [left, 0, front], [left, high, front], [left, low, back]]);
-  }
-  // The roof, a curb around it, and stones that keep it down in a storm.
-  const over = 0.22;
-  const slope = (high - low) / d;
-  const roofAt = (z: number, up: number): number => high + slope * (z - d / 2) + up;
-  const [front, back, edge] = [d / 2 + over, -d / 2 - over, w / 2 + over];
-  const slab = (up: number, thick: number, inset: number): void => {
-    const [f, b, e] = [front - inset, back + inset, edge - inset];
-    const corner = (x: number, z: number, top: boolean): [number, number, number] => [
-      ...([x, roofAt(z, up + (top ? thick : 0)), z] as const),
-    ];
-    const ring: [number, number][] = [[-e, f], [e, f], [e, b], [-e, b]];
-    shape.face(ring.map(([x, z]) => corner(x, z, true)));
-    shape.face(ring.toReversed().map(([x, z]) => corner(x, z, false)));
-    ring.forEach(([x, z], i) => {
-      const [nx, nz] = ring[(i + 1) % 4]!;
-      shape.face([corner(x, z, false), corner(nx, nz, false), corner(nx, nz, true), corner(x, z, true)]);
+  const [wide, deep, high] = look === 0 ? [1.16, 0.82, 1.95] : [1.22, 0.84, 1.72];
+  const middle = side * -0.24;
+  floor(shape, 3.05, 1.95);
+  const thick = 0.14;
+  const within = (y: number): number => Math.sqrt(1 - (y / high) ** 2.4);
+  // The rolls lie on a shell that closes the grooves between them.
+  cast(shape, 0.7).ball([middle, 0, 0], [wide - 0.05, high - 0.06, deep - 0.05], 24);
+  for (let y = 0.08; y < high - 0.16; y += thick * 1.62) {
+    const share = within(y);
+    const [a, b] = [wide * share - thick / 2, deep * share - thick / 2];
+    const points = Array.from({ length: 25 }, (_, i): Point => {
+      const angle = (i / 24) * 2 * Math.PI;
+      return [middle + a * Math.sin(angle), y, b * Math.cos(angle)];
     });
-  };
-  painted(shape, look === 0 ? [0.2, 0.2, 0.19] : [0.27, 0.14, 0.08], 0.25);
-  slab(0, 0.09, 0);
-  cast(shape, 0.9);
-  slab(0.09, 0.05, 0.13);
-  for (let i = 0; i < 4; i += 1) {
-    const [x, z] = [-0.95 + 0.62 * i + random.between(-0.1, 0.1), random.between(-0.6, 0.45)];
-    shape.ball([x, roofAt(z, 0.17), z], [0.17, 0.11, 0.14], 10);
+    cast(shape, random.between(0.92, 1.05)).cord(points, thick, 8);
   }
-  // What a household keeps: shelves on one side, tall things on the other.
-  painted(shape, PALE);
-  const shelf = side * -0.52;
-  for (const y of [0.62, 1.16]) shape.box([shelf, y, -0.32], [1.16, 0.05, 0.62], 0.012);
-  for (const x of [-0.56, 0.56]) shape.box([shelf + x, 0.05, -0.05], [0.06, 1.3, 0.06], 0.012);
-  chest(shape, [shelf - 0.2, 0.08, -0.2], [0.62, 0.46, 0.55], FADED[look + 1]!);
-  chest(shape, [shelf - 0.26, 0.67, -0.3], [0.5, 0.36, 0.45], FADED[look]!);
-  chest(shape, [shelf + 0.28, 0.67, -0.28], [0.42, 0.28, 0.42], FADED[3]!);
-  painted(shape, CLOTH);
-  shape.bar([shelf - 0.45, 1.33, -0.28], [shelf + 0.4, 1.33, -0.28], 0.13, 10);
-  tank(shape, [side * 0.36, 0.06, -0.28], 0.22, 1.25, PALE);
-  tank(shape, [side * 0.82, 0.06, -0.3], 0.22, 1.25, FADED[look]!);
-  // Its mouth is dark steel, so that it reads as a door from afar.
-  painted(shape, IRON, 0.3).box([0, high - 0.12, d / 2 - 0.04], [w - 2 * wall, 0.1, 0.08], 0.02);
-  return modelOf({ mesh: shape.build(), ...{ width: 2.94, depth: 2.04, height: 2.45 }, windows: [] });
+  cast(shape).ball([middle, high - 0.2, 0], [0.42, 0.17, 0.32], 14);
+  // The porch and its door, in the paint of all doors here.
+  const [doorAt, doorHigh] = [middle + side * 0.12, 1.28];
+  cast(shape, 1.02).box([doorAt, -0.05, deep - 0.34], [1.02, doorHigh + 0.24, 0.66], 0.09);
+  painted(shape, IRON, 0.3).box([doorAt, 0, deep - 0.01], [0.8, doorHigh + 0.06, 0.06], 0.03);
+  painted(shape, DOOR, 0.3).box([doorAt, 0.03, deep + 0.02], [0.68, doorHigh - 0.03, 0.06], 0.03);
+  painted(shape, IRON, 0.35);
+  for (const y of [0.32, 0.92]) shape.box([doorAt, y, deep + 0.05], [0.7, 0.05, 0.03], 0.01);
+  shape.bar(
+    [doorAt - side * 0.22, 0.56, deep + 0.09],
+    [doorAt - side * 0.22, 0.78, deep + 0.09],
+    0.022,
+    6,
+  );
+  painted(shape, DOOR, 0.3).bar([middle, high - 0.2, -0.1], [middle, high + 0.22, -0.1], 0.06, 10);
+  // What does not fit in stands at its side.
+  tank(shape, [side * 1.22, -0.03, -0.12], 0.2, 1.02, look === 0 ? PALE : FADED[1]!);
+  chest(shape, [side * 1.16, 0, 0.42], [0.5, 0.36, 0.4], FADED[look + 2]!);
+  return modelOf({ mesh: shape.build(), ...{ width: 3, depth: 2, height: 2.1 }, windows: [] });
 }
 
-/** Two frames with worn parts on them, and a crate and a trestle while something is broken. */
+/** A curb with worn parts that lean on it, and a crate and a bench while something is broken. */
 function rack(shape: Shape, parts: number, isOpen: boolean): ObjectModel {
   const middle = -0.62;
   // What is only there until something works again stands on the ground.
-  if (parts > 0) floor(shape, 1.62, 1.42, middle);
   if (parts > 0) {
-    painted(shape, IRON, 0.3);
-    for (const x of [-0.62, 0.62]) {
-      shape.box([middle + x, -0.02, 0], [0.09, 0.09, 1.1], 0.015);
-      shape.bar([middle + x, 0, -0.42], [middle + x, 1.22, -0.12], 0.04, 6);
-      shape.bar([middle + x, 0, 0.18], [middle + x, 1.22, -0.12], 0.03, 6);
+    floor(shape, 1.72, 1.42, middle);
+    const random = new RandomStream('curb', 0);
+    const thick = 0.15;
+    for (let layer = 0; layer < 3; layer += 1) {
+      const reach = 0.72 - 0.1 * layer;
+      const points = Array.from({ length: 9 }, (_, i): Point => {
+        const along = i / 4 - 1;
+        return [middle + along * reach, 0.1 + layer * 0.24, -0.3 + 0.12 * along ** 2];
+      });
+      cast(shape, random.between(0.92, 1.05)).cord(points, thick, 10);
+      for (const end of [points[0]!, points.at(-1)!]) shape.ball(end, thick, 10);
     }
-    shape.bar([middle - 0.7, 1.22, -0.12], [middle + 0.7, 1.22, -0.12], 0.04, 6);
-  }
-  // A leaf of a door, a drum of filters, a tank, and a hose, in the order in which they broke.
-  if (parts > 0) {
-    const [x, z] = [middle - 0.32, 0.34];
-    painted(shape, DOOR, 0.3);
-    lean(shape, [x, z], [0.78, 1.42], 0.07);
+    // A leaf of a door on its long side, with the hole where its round window was.
+    const [x, z] = [middle - 0.2, 0.2];
+    shape.use({ color: WORN_DOOR, gloss: 0.12, soiled: 0.55 });
+    lean(shape, [x, z], [1.1, 0.68], 0.06);
+    // Its ribs, and the rust where its hinges were.
+    for (const along of [-0.42, -0.14, 0.47]) lean(shape, [x + along, z], [0.045, 0.6], 0.085, 0.04);
+    painted(shape, FADED[0]!);
+    for (const along of [-0.3, 0.3]) lean(shape, [x + along, z], [0.13, 0.05], 0.08, 0.05);
     painted(shape, IRON, 0.35);
-    // Its frame, two beams across it, and the hole where its round window was.
-    for (const side of [-0.37, 0.37]) lean(shape, [x + side, z + 0.02], [0.07, 1.46], 0.09);
-    for (const up of [0.02, 0.62, 1.38]) lean(shape, [x, z + 0.02], [0.78, 0.07], 0.09, up);
-    const [hole, face] = [1.02, 0.085];
+    for (const up of [0, 0.63]) lean(shape, [x, z + 0.015], [1.12, 0.05], 0.07, up);
     const at = (out: number): Point => [
-      x,
-      hole * Math.cos(LEANS) + out * Math.sin(LEANS),
-      z - hole * Math.sin(LEANS) + out * Math.cos(LEANS),
+      x + 0.24,
+      0.34 * Math.cos(LEANS) + out * Math.sin(LEANS),
+      z - 0.34 * Math.sin(LEANS) + out * Math.cos(LEANS),
     ];
-    shape.bar(at(0.02), at(face), 0.2, 16);
+    shape.bar(at(0.02), at(0.075), 0.15, 16);
   }
+  // A drum of filters, a tank, and a hose, in the order in which they broke.
   if (parts > 1) {
     // Pleats of paper between two rims of steel, gray with dust.
-    const [x, z] = [middle + 0.42, 0.24];
-    painted(shape, DUSTY, 0.05).bar([x, 0.02, z], [x, 0.62, z], 0.25, 14);
+    const [x, z] = [middle + 0.58, 0.2];
+    painted(shape, DUSTY, 0.05).bar([x, 0, z], [x, 0.44, z], 0.17, 14);
     painted(shape, IRON, 0.35);
-    for (const y of [-0.02, 0.29, 0.6]) shape.bar([x, y, z], [x, y + 0.05, z], 0.28, 18);
+    for (const y of [-0.02, 0.41]) shape.bar([x, y, z], [x, y + 0.05, z], 0.195, 18);
   }
-  if (parts > 2) {
-    painted(shape, FADED[1]!, 0.3).bar([middle - 0.55, 0.23, -0.52], [middle + 0.25, 0.23, -0.5], 0.27, 16);
-    painted(shape, IRON, 0.4);
-    for (const x of [-0.4, 0.08]) shape.bar([middle + x, 0.23, -0.515], [middle + x + 0.05, 0.23, -0.515], 0.29, 16);
-  }
+  if (parts > 2) tank(shape, [middle - 0.42, -0.04, -0.58], 0.17, 1.02, FADED[1]!);
   if (parts > 3) {
-    painted(shape, PALE, 0.3).cord(
-      [[-0.75, 1.36], [-0.3, 1.38], [0.2, 1.36], [0.62, 1.34], [0.76, 1.2], [0.78, 0.86]].map(
-        ([x, y]): [number, number, number] => [middle + x!, y!, -0.12],
-      ),
-      0.1,
-      10,
-    );
+    painted(shape, DUSTY, 0.25);
+    for (const [turn, radius] of [0.2, 0.23, 0.21].entries()) {
+      const points = Array.from({ length: 17 }, (_, i): Point => {
+        const angle = (i / 16) * 2 * Math.PI;
+        return [
+          middle + 0.3 + radius * Math.cos(angle),
+          0.62 + radius * Math.sin(angle),
+          -0.12 + 0.045 * turn - 0.12 * Math.sin(angle),
+        ];
+      });
+      shape.cord(points, 0.03, 6);
+    }
   }
   if (isOpen) {
     const at = 0.74;
@@ -284,7 +274,7 @@ function rack(shape: Shape, parts: number, isOpen: boolean): ObjectModel {
     shape.box([at - 0.38, 0.81, 0.5], [0.3, 0.2, 0.24], 0.03);
     painted(shape, FADED[1]!, 0.3).bar([at + 0.02, 0.89, 0.42], [at + 0.32, 0.89, 0.56], 0.08, 10);
   }
-  return modelOf({ mesh: shape.build(), ...{ width: 2.7, depth: 1.45, height: 1.66 }, windows: [] });
+  return modelOf({ mesh: shape.build(), ...{ width: 2.7, depth: 1.45, height: 1.1 }, windows: [] });
 }
 
 /** A board that leans to the back. `foot` is where the middle of its lower edge stands: x and z. */

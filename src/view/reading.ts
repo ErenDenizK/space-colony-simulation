@@ -242,10 +242,8 @@ function* layOut(
 
   // Rafts sway, and only what carries the number of a structure sways with them.
   const additions = planned.fleet ? [] : additionsTo(planned.placements, state, facts);
-  if (firm)
-    additions.push(
-      ...thingsBeside(planned.placements, planned.paths, state, (x, z) => probe(x, z).y),
-    );
+  if (firm) additions.push(...thingsBeside(planned, state, (x, z) => probe(x, z).y, before?.plan));
+  yield;
   const standing = [...planned.placements, ...additions];
   const traces = firm ? new TraceRecord(state, standing, surface.footing, planet.id) : null;
   const blocks = (traces?.blocks ?? []).map((block): Placement => {

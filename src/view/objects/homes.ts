@@ -38,6 +38,10 @@ const DUG: Partial<Record<BuiltWay, number>> = { coil: 0.2, strata: 0.15 };
 export const dugDepth = (variant: number): number =>
   DUG[BUILT[(variant % HOUSES.length) - CRATES]?.way ?? 'hull'] ?? 0;
 
+/** Whether the walls of a version are soil that something binds, and so take dust in for good. */
+export const isEarthen = (variant: number): boolean =>
+  ['coil', 'strata'].includes(BUILT[(variant % HOUSES.length) - CRATES]?.way ?? 'hull');
+
 /** How wrong a house would look that differs in one of these from what was planned. */
 const MISFIT: Readonly<Record<string, number>> = { hands: 8, matter: 6, frigid: 2, weight: 1 };
 
@@ -49,15 +53,11 @@ const PLANS: Readonly<Record<'landed' | 'born', readonly Outline[]>> = {
 const outlineOf = (id: string): Outline | undefined =>
   PLANS[id.includes('-born-') ? 'born' : 'landed'][Number(id.slice(id.lastIndexOf('-') + 1))];
 
-/**
- * The version of the house with this number in the order of building. A `wish` says which plan it
- * should have, and whether it should be low. What nobody has made ready is left out of it.
- */
-export function homeVariant(
-  plan: HomePlan & { way: BuiltWay },
-  number: number,
-  wish?: Wish,
-): number {
+type Planned = HomePlan & { way: BuiltWay };
+type Ready = (typeof BUILT)[number] & { variant: number };
+
+/** All that are ready of the way in which a home is planned, and those that come closest to it. */
+function relativesOf(plan: Planned): { fits: Ready[]; shapes: Ready[] } {
   const wanted = homeValues(plan);
   const misfit = (values: Readonly<Record<string, number>>): number =>
     Object.entries(MISFIT).reduce(
@@ -67,13 +67,26 @@ export function homeVariant(
   const fits = BUILT.map((home, i) => ({ ...home, variant: CRATES + i })).filter(
     ({ way }) => way === plan.way,
   );
-  if (fits.length === 0) return number % CRATES;
   const least = Math.min(...fits.map(({ values }) => misfit(values)));
-  const shapes = fits.filter(({ values }) => misfit(values) === least);
+  return { fits, shapes: fits.filter(({ values }) => misfit(values) === least) };
+}
+
+/** The outlines that are ready for a plan. A town can wish for no other. */
+export const outlinesFor = (plan: Planned): Outline[] =>
+  relativesOf(plan).shapes.flatMap(({ id }) => outlineOf(id) ?? []);
+
+/**
+ * The version of the house with this number in the order of building. A `wish` says which plan it
+ * should have, and whether it should be low.
+ */
+export function homeVariant(plan: Planned, number: number, wish?: Wish): number {
+  const { fits, shapes } = relativesOf(plan);
+  if (fits.length === 0) return number % CRATES;
   if (!wish) return shapes[number % shapes.length]!.variant;
-  const like = (homes: typeof fits): number | undefined =>
+  const like = (homes: readonly Ready[]): number | undefined =>
     homes.find(({ id }) => outlineOf(id) === wish.outline)?.variant;
   // Homes for a heavier world have lower walls and hold here all the more.
+  const wanted = homeValues(plan);
   const low = fits.filter(
     ({ values }) =>
       values.hands === wanted.hands &&

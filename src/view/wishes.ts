@@ -70,11 +70,16 @@ export function freeBedsBefore(
   return homes * HOUSE_CAPACITY - state.people.filter((person) => isHere(person, day)).length;
 }
 
-/** Says for one home after another, in the order of building, what the town wished it to be. */
-export function wishesOf(state: Pick<ColonyState, 'people' | 'structures'>): (day: number) => Wish {
+/**
+ * Says for one home after another, in the order of building, what the town wished it to be, among
+ * the outlines that somebody can build there.
+ */
+export function wishesOf(
+  state: Pick<ColonyState, 'people' | 'structures'>,
+): (day: number, outlines?: readonly Outline[]) => Wish {
   const built = [0, 0, 0];
   let last: Outline | null = null;
-  return (day) => {
+  return (day, outlines = [TOWER, ANNEX, LONG]) => {
     const people = householdsBefore(day, state);
     const all = Math.max(
       1,
@@ -82,9 +87,11 @@ export function wishesOf(state: Pick<ColonyState, 'people' | 'structures'>): (da
     );
     const homes = built.reduce((sum, count) => sum + count, 1);
     // Homes that follow one another stand side by side, so two of them never get the same plan.
-    const lacking = ([TOWER, ANNEX, LONG] as const)
-      .filter((outline) => outline !== last)
-      .map((outline) => ({ outline, by: (people[outline] / all) * homes - built[outline]! }));
+    const others = outlines.filter((outline) => outline !== last);
+    const lacking = (others.length > 0 ? others : [last ?? TOWER]).map((outline) => ({
+      outline,
+      by: (people[outline] / all) * homes - built[outline]!,
+    }));
     const { outline } = lacking.reduce((most, one) => (one.by > most.by ? one : most));
     built[outline]! += 1;
     last = outline;
