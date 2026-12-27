@@ -1,6 +1,13 @@
-{"name":"Orver","worldMs":2801,"runMs":220,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
-wind-home {"ms":110,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":4658212,"calls":600,"textures":15}
-wind-low-sun {"ms":128,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":1153467,"calls":149,"textures":15}
-wind-hill {"ms":122,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3478248,"calls":496,"textures":15}
-{"name":"Mars","worldMs":3205,"runMs":1265,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
-home-mars {"ms":211,"eye":[13751,25865,16750],"star":0.5,"error":0,"triangles":6036535,"calls":649,"textures":15}
+{"name":"TRAPPIST-1e","worldMs":4110,"runMs":128,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
+03-t1e-after {"ms":99,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2552557,"calls":434,"textures":15}
+{"name":"Maren","worldMs":4323,"runMs":153,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+05-maren-after {"ms":119,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3351580,"calls":417,"textures":15}
+{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":5963,"runMs":123,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+08-maren-2.5m-lower {"ms":164,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143910,"calls":686,"textures":15}
+{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":5986,"runMs":123,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+09-maren-low-evening {"ms":137,"eye":[-84313,12219,1767],"star":0.1,"error":0,"triangles":3494579,"calls":356,"textures":15}
+10-maren-eclipse {"ms":780,"eye":[-84313,12219,1767],"star":0.26,"error":0,"triangles":4401174,"calls":642,"textures":15}
+12-maren-bed-shower {"ms":162,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":4231412,"calls":508,"textures":15}
+13-maren-bed-after {"ms":90,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":3687028,"calls":454,"textures":15}
+{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":6007,"runMs":344,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
+11-r1740-low {"ms":175,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337697,"calls":372,"textures":15}
