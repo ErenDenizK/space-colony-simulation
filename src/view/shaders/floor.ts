@@ -7,6 +7,7 @@
 import { LAY } from './air.ts';
 import { CUT } from './cut.ts';
 import { MIDDLE, MIDDLE_SHADES } from './middle.ts';
+import { BED, BED_RELIEF } from './sea-bed.ts';
 import { SETTLED_MAP } from './settled.ts';
 
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
@@ -99,6 +100,7 @@ ${LAY}
 ${RUNNELS}
 ${LAND}
 ${MIDDLE}
+${BED}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
@@ -201,6 +203,7 @@ float craters(vec2 at, float cell, float share) {
   return sum;
 }
 
+${BED_RELIEF}
 ${SOLE}
 /**
  * Ground on which many have walked: soles over soles, in every direction, until no print is whole
@@ -292,23 +295,19 @@ void main() {
   // hard and flat, and close to a stone it leaves only what is too heavy.
   float heap = textureLod(uNoise, cutAt(along / vec2(19.0, 12.0) + 13.0), 1.6).b - 0.5;
   // Fresh snow is loose everywhere.
-  // Where gusts just move them, grains hop far under thin air and build ripples a step apart.
-  float combed = smoothstep(0.28, 0.4, reach) * (1.0 - smoothstep(0.7, 1.4, reach)) * loose * (1.0 - wet) * bare;
-  float scarce = mix(mix(0.16, -0.2, max(smoothstep(0.5, 1.0, loose) * smoothstep(0.25, 3.5, reach), 0.45 * combed)), -0.5, powder);
+  float scarce = mix(mix(0.16, -0.2, smoothstep(0.5, 1.0, loose) * smoothstep(0.25, 3.5, reach)), -0.5, powder);
   float pocket = smoothstep(scarce, scarce + 0.24, heap + 0.6 * deep) * (1.0 - smoothstep(0.08, 0.5, shape.coarse)) * (1.0 - 0.6 * laid);
 
   // Ripples, and the long low waves that the same wind draws where sand or snow lies deeper. Around
   // whatever stands in their way, they bend. In sand they are nearly as low as on Earth.
   float height = 0.0;
   float ahead = 1.5 * shape.lift + min(1.2 * uWindFeel.y, 0.3) * shape.coarse;
-  height += ripples(vAt, uWindFeel.y, ahead) * uWindFeel.y * mix(mix(0.065, 0.1, moved), 0.13, powder) * pocket * (1.0 - wet) * (1.0 - 0.9 * crusted) * max(smoothstep(0.25, 0.8, reach), 0.7 * combed);
-  // On their backs lie others, a hand apart.
-  if (combed > 0.0) height += combed * pocket * ripples(vAt + 5.0, 0.23 * uWindFeel.y, ahead) * 0.018 * uWindFeel.y;
+  height += ripples(vAt, uWindFeel.y, ahead) * uWindFeel.y * mix(mix(0.065, 0.1, moved), 0.13, powder) * pocket * (1.0 - wet) * (1.0 - 0.9 * crusted) * smoothstep(0.25, 0.8, reach);
   height += ripples(vAt, 2.6, ahead) * 0.09 * moved * pocket;
   height += (middle.r - 0.5) * mix(0.012, 0.04, pocket) * moved * shows(0.4);
 
   // Clods and crumbs, where damp or frost holds grains together. Flour only lies in soft lumps.
-  float clods = bare * mix(0.35 * loose, 1.0, clamp(wet + 0.6 * frozen, 0.0, 1.0)) * (1.0 - 0.75 * moved) * (1.0 - 0.8 * combed * pocket);
+  float clods = bare * mix(0.35 * loose, 1.0, clamp(wet + 0.6 * frozen, 0.0, 1.0)) * (1.0 - 0.75 * moved);
   float lump = smoothstep(0.35, 0.95, middle.b) * 0.6 + smoothstep(0.4, 1.0, fine.b) * 0.4;
   height += clods * ((middle.a - 0.5) * 0.045 * shows(0.35) + (lump - 0.4) * 0.03 * shows(0.12) + (fine.r - 0.5) * 0.018 * shows(0.08));
   height += still * ((middle.g - 0.5) * 0.02 + (fine.r - 0.5) * 0.007 * shows(0.1));
@@ -387,6 +386,18 @@ void main() {
     // Toward its rim it grows thin, so the crests look through before it ends.
     float own = ripples(vAt + 3.0, 1.7 * uWindFeel.y, ahead) * 0.05 * uWindFeel.y + (middle.g - 0.5) * 0.012;
     height += 1.1 * dug * there + lying * (0.016 + max(fill, 0.0) + own);
+  }
+  float bared = bedShare(vAt);
+  if (bared > 0.0) {
+    // What every tide covers has nothing left of the wind, of feet, or of puddles
+    // in the soil. Its own water stands where the map of the bed has it.
+    vec4 bed = bedAt(vAt, vec2(uTexel, 0.0), vec2(0.0, uTexel));
+    bared *= everWet(bed);
+    vec2 own = bedSkin(vAt, bed);
+    height = mix(height, own.x, bared);
+    worn *= 1.0 - bared;
+    lying *= 1.0 - bared;
+    stone = mix(stone, own.y, bared);
   }
   outColor = vec4(height, worn, lying, stone);
 }
