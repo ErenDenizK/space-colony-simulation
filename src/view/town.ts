@@ -48,6 +48,7 @@ import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { isCabins } from './objects/home-ship.ts';
 import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
@@ -57,6 +58,7 @@ import { Streets } from './streets.ts';
 import type { Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
+import { raisedRow } from './raised.ts';
 import type { Placement } from './settlement.ts';
 import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
@@ -96,6 +98,8 @@ const CASTS_SHADE = {
     kind !== 'lifting-envelope' &&
     kind !== 'platform' &&
     kind !== 'mast' &&
+    // Its cloth does, as far as it hangs.
+    kind !== 'scaffold' &&
     kind !== 'person' &&
     // The house below it casts the shade of both.
     kind !== 'grown' &&
@@ -127,6 +131,24 @@ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** A free eye sees the lamps on the water from one of so many sides, in steps of this angle. */
 const SEA_LAMP_TURN = Math.PI / 6;
+/** A window with light behind it. Lengths are in meters. */
+interface LitWindow {
+  row: number;
+  window: Opening;
+  level: number;
+  center: Vector3;
+  /** Direction that it faces in the world. */
+  heading: number;
+  /** As much of it as light comes out of. */
+  area: number;
+  /** Above the ground. */
+  height: number;
+  /** Share of it that light comes out of. */
+  share: number;
+  color: Rgb;
+}
+/** From far away, a cabin with so much open window is half as bright as the window of a house. */
+const CABIN_AREA = 0.6;
 /** Width of a point of light that stands for a window, in pixels. See `SPARK_VERTEX`. */
 const SPARK_WIDTH = 2.6;
 
@@ -328,6 +350,7 @@ export class Town {
       uLampBackMatrix: new Matrix4(),
       uFloor: this.floor.target.texture,
       uFloorTiles: this.floor.tiles,
+      uFloorLeft: 0,
       uLit: null as DataTexture | null,
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
@@ -445,6 +468,7 @@ export class Town {
       this.floor.setWalks(...this.walked(), world.surface.footing);
     }
     if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    this.own.uFloorLeft = this.floor.left;
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
@@ -564,7 +588,7 @@ export class Town {
         model: objectModel(p.kind, p.variant),
         matrix: placed(p, turn, tall, lean),
         state: [
-          row,
+          raisedRow(row, p.up),
           this.worn[row]!,
           random.uniform(),
           p.dyes ??
@@ -610,7 +634,12 @@ export class Town {
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: placed(p, turn),
-      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, luckOf(p), p.dug ? 2 : 1],
+      state: [
+        raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
+        p.neglect ?? 0,
+        luckOf(p),
+        p.dug ? 2 : 1,
+      ],
       scale: p.scale,
       motion: p.motion,
     }));
@@ -798,16 +827,7 @@ export class Town {
     );
   }
 
-  private *litWindows(): Generator<{
-    row: number;
-    window: Opening;
-    level: number;
-    center: Vector3;
-    heading: number;
-    area: number;
-    height: number;
-    color: Rgb;
-  }> {
+  private *litWindows(): Generator<LitWindow> {
     for (let row = 0; row < this.placements.length; row += 1) {
       const p = this.placements[row]!;
       const model = objectModel(p.kind, p.variant);
@@ -815,14 +835,17 @@ export class Town {
         const w = model.windows[slot]!;
         const level = this.roomLevel(row, model, w.room);
         if (level <= 0) continue;
+        // A curtain keeps some of the light in.
+        const share = isCabins(model) ? model.through[slot]! : 1;
         yield {
           row,
           window: w,
           level,
           center: this.toWorld(p, w.center),
           heading: p.heading + w.heading,
-          area: w.width * w.height * p.scale * p.scale,
-          height: w.center[1] * p.scale,
+          area: w.width * w.height * p.scale * p.scale * share,
+          height: w.center[1] * p.scale + (p.up ?? 0),
+          share,
           color: p.kind === 'greenhouse' ? [0.95, 1, 0.8] : [1, 1, 1],
         };
       }
@@ -838,6 +861,26 @@ export class Town {
     );
   }
 
+  /**
+   * The lights that one sees from far away, with how bright each of them is. A cabin of the ship is
+   * one of them, at its clearest window: a point for every window would make a block of flats of it.
+   */
+  private *litPoints(): Generator<LitWindow & { strength: number }> {
+    const cabins = new Map<string, LitWindow & { sum: number }>();
+    for (const w of this.litWindows()) {
+      const { kind, variant } = this.placements[w.row]!;
+      if (!isCabins(objectModel(kind, variant))) {
+        yield { ...w, strength: w.area < 1 ? 0.75 : 1 };
+        continue;
+      }
+      const cabin = `${w.row}/${w.window.room}`;
+      const before = cabins.get(cabin);
+      const sum = (before?.sum ?? 0) + w.area;
+      cabins.set(cabin, { ...(before && before.area >= w.area ? before : w), sum });
+    }
+    for (const { sum, ...w } of cabins.values()) yield { ...w, strength: sum / (sum + CABIN_AREA) };
+  }
+
   private buildSparks(): void {
     this.sparks?.geometry.dispose();
     this.sparks?.removeFromParent();
@@ -850,12 +893,12 @@ export class Town {
       facings.push(0, 0, 0, 6);
       tints.push(0.8, 0.17, 0.11);
     }
-    for (const w of this.litWindows()) {
+    for (const w of this.litPoints()) {
       const n = new Vector3(Math.sin(w.heading), 0, Math.cos(w.heading));
       const at = w.center.clone().addScaledVector(n, 0.4);
       positions.push(at.x, at.y + 0.1, at.z);
-      facings.push(n.x, n.y, n.z, Math.min(w.area, 6));
-      const strength = Math.min(1.3, 0.55 + 0.45 * w.level) * (w.area < 1 ? 0.75 : 1);
+      facings.push(n.x, n.y, n.z, Math.min(w.area / w.share, 6));
+      const strength = Math.min(1.3, 0.55 + 0.45 * w.level) * w.strength;
       tints.push(w.color[0] * strength, w.color[1] * strength, w.color[2] * strength);
     }
     const geometry = new BufferGeometry();
@@ -1049,14 +1092,18 @@ export class Town {
       reach = Math.max(reach, Math.abs(at.x) + far, Math.abs(at.z) + far);
     }
     for (const [row, p] of this.placements.entries()) {
-      if ((this.grown[row] ?? 0) <= 0.3) continue;
-      if (!CASTS_SHADE.has(p.kind)) continue;
+      // It comes evenly with what goes up, or the ground would darken from one picture to the next.
+      // Behind a cloth, a building stands at once, so its shade takes over from that of the cloth.
+      const grown = Math.min(1, this.grown[row]!) * Math.min(1, 2 * (this.aprons[row] ?? 1));
+      if (grown <= 0) continue;
+      // What stands on another piece takes no sky from the ground that the lowest one leaves.
+      if (!CASTS_SHADE.has(p.kind) || (p.up ?? 0) > 0) continue;
       const model = objectModel(p.kind, p.variant);
       const banked = p.kind === 'house' && p.variant < CRATES ? 0.62 : 0.94;
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);
       // A bare floor takes hardly any sky from the ground around it.
       const open = isTakenApart(this.marks[row] ?? 0) ? 0.75 * wreckIn(this.worn[row]!) : 0;
-      lights.push(model.width * banked, model.depth * 0.94, open, -1);
+      lights.push(model.width * banked, model.depth * 0.94, 1 - (1 - open) * grown, -1);
       reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
     }
     reach = Math.min(reach, 900);

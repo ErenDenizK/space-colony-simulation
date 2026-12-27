@@ -12,6 +12,7 @@ import {
   swellAt,
   type SeaCauses,
 } from '../../src/view/sea.ts';
+import { THIN_ICE } from '../../src/view/sea-ice.ts';
 import { ICE_LOOK } from '../../src/view/shaders/ice.ts';
 import { SWELL, WATER } from '../../src/view/shaders/sea.ts';
 import type { Lay } from '../../src/view/shore.ts';
@@ -166,7 +167,7 @@ describe('a frozen sea', () => {
     const step = { ratio: 0.01, least: 2 };
     const uniformsAt = (wind: number, airless = 0) => {
       const causes = { ...CAUSES, wind };
-      return new Water(causes, OPEN, 40_000, 1, step, step, airless).uniforms;
+      return new Water(causes, OPEN, 40_000, 1, step, step, { ...THIN_ICE, airless }).uniforms;
     };
     let before = -1;
     for (const wind of [0, 2, 4, 6, 9]) {
@@ -177,7 +178,7 @@ describe('a frozen sea', () => {
     }
     // Without air, the sheet still grows and shrinks between noon and night, and lifts its rim.
     expect(uniformsAt(0, 1).uIce[1]).toBeGreaterThan(uniformsAt(0).uIce[1]!);
-    // Without a push, a drift is not longer along the wind than across it.
-    expect(ICE_LOOK).toContain('mix(vec2(34.0, 7.0), vec2(90.0, 17.0), uSheet.x)');
+    // Where no wind lifts snow, a drift is not longer along it than across it.
+    expect(ICE_LOOK).toContain('mix(vec2(75.0), vec2(310.0, 95.0), blown)');
   });
 });

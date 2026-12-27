@@ -164,7 +164,7 @@ Two people can share it after step 3: one takes sites (4 and 6), one the ship (5
 
 Go on with the first answer until he has decided.
 
-- **Do those who stay aboard close ranks,** so that windows go dark one after another? Or do they keep their cabins, and the ship only grows dimmer?
+- **Decided on 27 December:** windows go dark one after another, so those who stay aboard close ranks.
 - **Does the ship stay for ever** as the oldest thing in the town, on every world? Or does it leave where the rules have it fly home?
 - **Is the frame right,** with the ship on the left and the houses on the right? He should see the nine pictures of step 2 first.
 

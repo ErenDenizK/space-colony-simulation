@@ -2,6 +2,7 @@
 
 import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
 import { SHORE_STONES } from '../shore-stones.ts';
+import { CUT } from './cut.ts';
 import { MIRRORED_SKY } from './mirrored-sky.ts';
 
 /** Number of lamps on the shore that lie on the water. `Town` picks them. */
@@ -190,6 +191,7 @@ uniform int uStones;
 export const GUSTS = /* glsl */ `
 uniform vec2 uSeaWind; // direction in which the wind blows
 
+${CUT}
 /** Noise without any detail smaller than \`foot\`, a share of its width. */
 vec4 noiseAt(vec3 q, float foot) { return textureLod(uNoise, q, log2(max(foot * 64.0, 1.0))); }
 
@@ -202,7 +204,7 @@ vec2 leeOf(vec2 at) { return vec2(dot(at, uSeaWind), dot(at, vec2(-uSeaWind.y, u
  */
 float gustAt(vec2 at, vec3 planet, float middle) {
   vec2 lee = leeOf(at);
-  float gust = noiseAt(vec3(lee.x / 2600.0, 0.31, lee.y / 900.0), middle / 900.0).r * 0.6 + noiseAt(planet / 9300.0, middle / 9300.0).g * 0.4;
+  float gust = noiseAt(cutAt(lee / vec2(2600.0, 900.0)), middle / 900.0).r * 0.6 + noiseAt(planet / 9300.0, middle / 9300.0).g * 0.4;
   return mix(0.55, 1.45, gust);
 }
 `;
@@ -472,21 +474,21 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   float foam = 0.0;
   float blur = sqrt(waves.blind * waves.blind + 0.02);
   if (uCaps.y > 1e-5 && bellAbove(uCaps.x, waves.crest + 0.57, blur) > 0.002) {
-    vec4 fine = noiseAt(vec3(lee.x / 2.3, uCaps.w * 4.0, lee.y / 3.1), middle / 2.3);
-    float torn = noiseAt(vec3(lee.x / 9.0, uCaps.w * 2.0, lee.y / 21.0), middle / 9.0).r * 0.55 + fine.g * 0.45;
+    vec4 fine = noiseAt(cutAt(lee / vec2(2.3, 3.1)) + vec3(0.0, uCaps.w * 4.0, 0.0), middle / 2.3);
+    float torn = noiseAt(cutAt(lee / vec2(9.0, 21.0) + 5.0) + vec3(0.0, uCaps.w * 2.0, 0.0), middle / 9.0).r * 0.55 + fine.g * 0.45;
     // It is thick at the crest and thin at its torn edge.
     foam = bellAbove(uCaps.x, waves.crest + (torn - 0.62) * 1.5, blur) * gust * (0.45 + 0.7 * smoothstep(0.15, 0.85, fine.a));
     // Close by, foam is a net of bubbles with holes in it.
-    float holes = noiseAt(vec3(lee.x / 0.9, uCaps.w * 6.0, lee.y / 0.6), middle / 0.6).b * 0.6
-      + noiseAt(vec3(lee.x / 0.23, 0.7, lee.y / 0.17), middle / 0.17).g * 0.4;
+    float holes = noiseAt(cutAt(lee / vec2(0.9, 0.6)) + vec3(0.0, uCaps.w * 6.0, 0.0), middle / 0.6).b * 0.6
+      + noiseAt(cutAt(lee / vec2(0.23, 0.17) + 5.0), middle / 0.17).g * 0.4;
     foam *= mix(1.0, 0.35 + 0.75 * smoothstep(0.1, 0.9, holes), smoothstep(0.3, 0.06, middle));
   }
   // Where the waves line up toward the shore, they break in long lines instead.
   foam *= smoothstep(0.25, 0.85, shore.free);
   if (uRipple.z > 1e-4) {
     // A strong wind draws old foam out into long lines.
-    float line = noiseAt(vec3(lee.x / 420.0, 0.13, lee.y / 26.0), middle / 26.0).r * 0.62
-      + noiseAt(vec3(lee.x / 90.0, 0.57, lee.y / 9.0), middle / 9.0).g * 0.38;
+    float line = noiseAt(cutAt(lee / vec2(420.0, 26.0)), middle / 26.0).r * 0.62
+      + noiseAt(cutAt(lee / vec2(90.0, 9.0) + 5.0), middle / 9.0).g * 0.38;
     float thin = smoothstep(4.0, 0.6, foot / steepness);
     foam += uRipple.z * mix(0.06, 0.4 * smoothstep(0.6, 0.86, line), thin) * smoothstep(1.0, 6.0, depth);
   }
@@ -511,13 +513,13 @@ vec2 fallOf(vec2 at, float value) {
 float netOf(vec2 at, float share, float size, float seed, float foot) {
   if (share <= 0.03) return 0.0;
   // Thin walls stay longest, so old foam is a net with growing holes.
-  float wide = 1.0 - noiseAt(vec3(at.x / (9.0 * size), seed + uCaps.w * 2.0, at.y / (9.0 * size)), foot / (9.0 * size)).b;
-  float fine = 1.0 - noiseAt(vec3(at.y / (2.3 * size), seed - uCaps.w * 4.0, at.x / (2.3 * size)), foot / (2.3 * size)).b;
+  float wide = 1.0 - noiseAt(cutAt(at / (9.0 * size) + 9.0 * seed) + vec3(0.0, uCaps.w * 2.0, 0.0), foot / (9.0 * size)).b;
+  float fine = 1.0 - noiseAt(cutAt(at / (2.3 * size) + 9.0 * seed) - vec3(0.0, uCaps.w * 4.0, 0.0), foot / (2.3 * size)).b;
   float web = wide * 0.55 + fine * 0.45;
   float near = smoothstep(0.03, 0.008, foot / size);
   // Close by, every wall of it is made of bubbles.
   near *= smoothstep(0.08, 0.35, share);
-  if (near > 0.0) web = mix(web, web * 0.62 + 0.38 * (1.0 - noiseAt(vec3(at.x / (0.62 * size), seed + 0.41, at.y / (0.62 * size)), foot / (0.62 * size)).b), near);
+  if (near > 0.0) web = mix(web, web * 0.62 + 0.38 * (1.0 - noiseAt(cutAt(at / (0.62 * size) + 9.0 * seed), foot / (0.62 * size)).b), near);
   float soft = mix(0.2, 0.55, smoothstep(0.02, 0.4, foot / size));
   return smoothstep(1.0 - share - soft, 1.0 - share + soft, web) * smoothstep(0.03, 0.5, share);
 }
@@ -572,8 +574,8 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   float reachOut = foot * mix(1.0, 1.0 / max(eye.y, 0.04), abs(dot(ahead, toward)));
   float narrow = reachOut * number * 1.3;
   // Its front line is never as even as its way.
-  float torn = noiseAt(vec3(at.x / 3.1, uCaps.w * 8.0 + lift / 2.6, at.y / 3.1), middle / 3.1).a * 0.6 + noiseAt(vec3(at.y / 0.9, 0.4 - uCaps.w * 12.0 + lift / 0.8, at.x / 0.9), middle / 0.9).r * 0.4;
-  coast.y += (noiseAt(vec3(at.x / 23.0, uCaps.w, at.y / 23.0), middle / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
+  float torn = noiseAt(cutAt(at / 3.1) + vec3(0.0, uCaps.w * 8.0 + lift / 2.6, 0.0), middle / 3.1).a * 0.6 + noiseAt(cutAt(at / 0.9 + 5.0) + vec3(0.0, lift / 0.8 - uCaps.w * 12.0, 0.0), middle / 0.9).r * 0.4;
+  coast.y += (noiseAt(cutAt(at / 23.0) + vec3(0.0, uCaps.w, 0.0), middle / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
   float pushed = pushedUp(depth, reach);
   Roll roll = rollAt(at, depth + pushed, coast.y, reach, narrow);
   // Waves that come in at a slant break in short pieces, one like the other. From far away, a row of
@@ -616,7 +618,7 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   shore.thin = smoothstep(0.35, 0.95, up) * step(roll.past, roll.front + 0.06) * smoothstep(0.1, 0.8, roll.tall) * (1.0 - roll.broken);
 
   // Breakers stir up the sand. It drifts in clouds, and the open sea stays clear.
-  float cloudy = noiseAt(vec3(at.x / 46.0, uCaps.w, at.y / 46.0), middle / 46.0).g;
+  float cloudy = noiseAt(cutAt(at / 46.0 + 5.0) + vec3(0.0, uCaps.w, 0.0), middle / 46.0).g;
   // Only the wind of a storm raises enough of it to turn all of the surf gray.
   float raised = mix(0.3, 0.8, smoothstep(0.004, 0.04, uCaps.y)) * smoothstep(0.1, 0.9, uTrain.y * reach);
   shore.murk = raised * smoothstep(1.9, 0.2, depth / ends + (cloudy - 0.5) * 0.9);
@@ -625,7 +627,7 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   shore.depth = max(depth + level, 0.0);
   if (sea > -1.0) {
     // On the beach, a sheet of water runs up, gets thin, and sinks back.
-    float ragged = (noiseAt(vec3(at.x / 5.3, 0.71, at.y / 5.3), middle / 5.3).r - 0.5) * 0.05 + (noiseAt(vec3(at.x / 1.3, 0.37, at.y / 1.3), middle / 1.3).g - 0.5) * 0.012;
+    float ragged = (noiseAt(cutAt(at / 5.3), middle / 5.3).r - 0.5) * 0.05 + (noiseAt(cutAt(at / 1.3 + 5.0), middle / 1.3).g - 0.5) * 0.012;
     float place = sea + ragged * smoothstep(0.0, 0.1, sea);
     float edge = foot * uRun.w * mix(1.0, 1.0 / max(eye.y, 0.04), 0.7);
     float still = uRun.x * reach;
@@ -729,8 +731,8 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   float rim = mix(0.4, 6.0, smoothstep(1500.0, 7000.0, away * uFree.x));
   float highest = uRipple.w * reach;
   float calm = smoothstep(0.35, 0.1, highest);
-  float wide = noiseAt(vec3(p.x / 37.0, 0.83, p.z / 37.0), foot / 37.0).r;
-  float ragged = noiseAt(vec3(p.x / 6.1, 0.27, p.z / 6.1), foot / 6.1).a;
+  float wide = noiseAt(cutAt(p.xz / 37.0), foot / 37.0).r;
+  float ragged = noiseAt(cutAt(p.xz / 6.1 + 5.0), foot / 6.1).a;
   cover.damp = max(cover.damp, max(shore.damp, 0.8 * smoothstep(rim, 0.0, sea + (ragged - 0.5) * 0.08)));
   if (sea > 4.0 || sea < -2.5 || away * uFree.x > 3000.0) return;
   vec2 landward = fall / max(length(fall), 1e-4);
@@ -768,11 +770,12 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   }
 
   // Foam that a storm beats out of the sea lies on the sand in flakes. Gusts push them on, inland.
+  // Their way begins again after FLAKE_WAY_METERS, a whole number of widths of each pattern.
   float stormy = smoothstep(0.012, 0.06, uCaps.y) * uCaps.z * smoothstep(0.6, 0.1, foot);
   if (stormy > 0.0 && place < 2.2) {
     vec2 blown = p.xz - uFoamDrift - uSeaWind * 0.5 * sin(HALF_TURN * 10.0 * uCaps.w + p.x * 0.13);
-    float heaps = noiseAt(vec3(blown.x / 7.0, 0.43, blown.y / 7.0), foot / 7.0).r;
-    float flakes = noiseAt(vec3(blown.x / 0.8, 0.91, blown.y / 0.8), foot / 0.8).b * 0.5 + noiseAt(vec3(blown.x / 0.23, 0.17, blown.y / 0.23), foot / 0.23).a * 0.5;
+    float heaps = noiseAt(cutAround(blown / 7.0, 184.0), foot / 7.0).r;
+    float flakes = noiseAt(cutAround(blown / 0.8, 1610.0), foot / 0.8).b * 0.5 + noiseAt(cutAround(blown / 0.23, 5600.0), foot / 0.23).a * 0.5;
     float covered = 0.62 * stormy * smoothstep(2.2, 0.9, place) * smoothstep(0.35, 0.7, heaps);
     shore.salt = max(shore.salt, 0.85 * smoothstep(0.98 - covered, 1.22 - covered, flakes) * step(0.02, covered));
   }
@@ -792,7 +795,7 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
     float peak = still + uRun.y * reach * (0.78 + 0.17 * k + 0.3 * arcs) + (ragged - 0.5) * 0.03;
     marks = max(marks, (1.0 - 0.25 * k) * bellOf((sea - peak) / max(0.05 * uRun.w, 1.4 * foot * uRun.w + 0.001)));
   }
-  float grains = noiseAt(vec3(p.x / 0.6, 0.71, p.z / 0.6), foot / 0.6).a;
+  float grains = noiseAt(cutAt(p.xz / 0.6), foot / 0.6).a;
   land.shade = mix(land.shade, 0.2, step(land.stone, 0.01));
   land.stone = max(land.stone, 0.6 * marks * smoothstep(0.35, 0.65, grains) * smoothstep(0.3, 0.05, foot));
 
@@ -800,8 +803,8 @@ void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore sho
   float close = smoothstep(0.05, 0.01, foot) * cover.damp * step(0.0, sea);
   if (close <= 0.0) return;
   vec2 aside = vec2(-landward.y, landward.x);
-  vec3 comb = vec3(dot(p.xz, aside) / 0.9, 0.19, dot(p.xz, landward) / 4.5);
-  float ridge = noiseAt(comb + vec3(0.02, 0.0, 0.0), foot / 0.9).g - noiseAt(comb - vec3(0.02, 0.0, 0.0), foot / 0.9).g;
+  vec2 comb = vec2(dot(p.xz, aside) / 0.9, dot(p.xz, landward) / 4.5);
+  float ridge = noiseAt(cutAt(comb + vec2(0.02, 0.0)), foot / 0.9).g - noiseAt(cutAt(comb - vec2(0.02, 0.0)), foot / 0.9).g;
   n = normalize(n - vec3(aside.x, 0.0, aside.y) * ridge / 0.036 * 0.012 * close);
 }
 

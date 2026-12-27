@@ -11,6 +11,7 @@ function worstLag(metersEach: number): { lag: number; strips: number } {
     uCloudMap: { value: null },
     uDrift: { value: drift },
     uFairClouds: { value: 1 },
+    uFairLeft: { value: 1 },
     uVeil: { value: new Vector2() },
   };
   const { height } = shade.target;

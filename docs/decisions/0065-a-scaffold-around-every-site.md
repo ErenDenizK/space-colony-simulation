@@ -31,6 +31,15 @@ The first cover was a hall of cloth, drawn out over the site like a bellows. It 
 
 `test/view/site-clearance.test.ts` guards this on five worlds without drawing: each scaffold against its neighbors, the edge of its deck, and all ways, and everybody who is outside against the scaffolds of that day. It forgives a scaffold only what the building itself does already, such as a hall that reaches over the edge of its deck. It also takes the exact mesh of each building, down to the last rope, and looks whether anything of it is outside of the closed cloth.
 
+## What a film showed
+
+The Mac filmed a site live, 12 pictures a second (M1 Pro, 960 x 600 points): [by day](../look/site/day.jpg) and [with two lamps by night](../look/site/lamp.jpg).
+
+- Poles stand after 4 to 6 s, the cloth is closed after 15, the building is free after 19 to 22, and the scaffold is gone after 25. Nothing flickers, and nobody touches a pole.
+- The soft shade under the building came whole, while bare poles stood. It now comes with the cloth. The ground was pressed before anybody saw the building, and now waits for it.
+- A site costs up to 1 ms of 19. After a century, the page holds 142 MB, against 136 before. The 282 MB that Node shows do not come up in the browser.
+- By night, a closed cloth is nearly a black box. `SITE_LAMP.dark` at 2.4 instead of 0.36 gives a quiet, warm glow. It waits for the work on the night, which changes how lamps look.
+
 ## What was left out
 
 - **A scaffold only around the part that changes.** The second addition to a house lies over nearly all of its roof, so there is nothing to win. The first one lies over one end of it. A scaffold there would need a wall of cloth across the house, which ends on the roof and has no poles in the rooms. Nobody has designed that yet.

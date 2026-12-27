@@ -100,6 +100,11 @@ describe('the air before a free eye', () => {
       expect(wide[i]!.opening / wide[i]!.shade).toBeGreaterThan(
         wide[i - 1]!.opening / wide[i - 1]!.shade,
       );
+    // Single clouds take their shade with them. A closed deck leaves some, which lies there evenly.
+    const cloudy = (coverage: number) =>
+      of(eyeAt({ size: 1200 }), { ...LOOK, cloud: { ...LOOK.cloud, coverage: coverage as never } });
+    expect(cloudy(0.5).shade).toBeLessThan(0.05);
+    expect(cloudy(1).shade).toBeGreaterThan(0.35);
     // An eye inside of the layer sees all of its picture.
     const inside = of(eyeAt({ size: 1200 }));
     expect(inside.opening).toBeGreaterThan(1.1 * 1200 * 0.8);

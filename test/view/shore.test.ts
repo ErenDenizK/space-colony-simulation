@@ -253,14 +253,14 @@ describe('the waves that arrive', () => {
 
 describe('foam on the beach', () => {
   it('drifts on without a jump when its way begins again', () => {
-    // The scales in which the shader reads the pattern of the flakes, in meters.
-    const scales = [...BEACH.matchAll(/vec3\(blown\.x \/ ([\d.]+)/g)].map(([, scale]) =>
-      Number(scale),
-    );
-    expect(scales).toHaveLength(3);
-    for (const scale of scales) {
-      const times = FLAKE_WAY_METERS / scale;
-      expect(Math.abs(times - Math.round(times))).toBeLessThan(1e-6);
+    // How wide the block of noise is from which the shader cuts the pattern of the flakes, in meters,
+    // and after how many of them the cut returns to its start.
+    const cuts = [...BEACH.matchAll(/cutAround\(blown \/ ([\d.]+), ([\d.]+)\)/g)];
+    expect(cuts).toHaveLength(3);
+    expect(BEACH).not.toMatch(/cutAt\(blown/);
+    for (const [, scale, around] of cuts) {
+      expect(Number.isInteger(Number(around))).toBe(true);
+      expect(Number(scale) * Number(around)).toBeCloseTo(FLAKE_WAY_METERS, 6);
     }
     let last = foamDrift(4, 0);
     for (let seconds = 0.5; seconds < 4000; seconds += 0.5) {

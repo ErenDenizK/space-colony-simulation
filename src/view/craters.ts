@@ -54,6 +54,25 @@ export const ROCK_ALL = 45;
 /** Of the craters that overlap at one place, so many can wipe out smaller ones. */
 export const MOST_AROUND = 8;
 
+/**
+ * Small craters gather, and large ones do not. What a large impact throws out falls in swarms, and
+ * the land is of different ages. Cells in blocks of these sizes share how likely a crater is, times
+ * from `least` to `most` (invented, so that squares of ground differ more than by chance).
+ */
+export const CROWDS = [
+  { cells: 4, least: 0.2, most: 1.8 },
+  { cells: 13, least: 0.3, most: 1.7 },
+] as const;
+/** Between these radii, craters go from the ways of small ones to those of large ones, in meters. */
+export const SMALL_TO_LARGE = [150, 500] as const;
+/** What is left of the height of the oldest craters: of small ones, and of large ones. */
+export const WORN_LEAST = [0.1, 0.2] as const;
+/**
+ * The age of a small crater is a lot from 0 to 1, raised to this. On the Moon, craters 20 to 50 m in
+ * radius are about 0.13 as deep as they are wide, worn ones less than 0.08, and new ones up to 0.2.
+ */
+export const MOSTLY_OLD = 0.7;
+
 /** How many young craters may have rays. */
 export const RAYS = 5;
 /** A crater with rays is at most so old, and at least so wide, in radii of the planet. */
@@ -97,10 +116,25 @@ export function unbend(slope: number): number {
   return w;
 }
 
-/** What wear leaves of the height of a crater: slopes creep, so the old ones are shallow bowls. */
-export function worn(age: number): number {
+/** 0 for a crater that small impacts wear away in a short time, 1 for one that outlasts them. */
+export function largeness(radius: number): number {
+  return smoothstep(SMALL_TO_LARGE[0], SMALL_TO_LARGE[1], radius);
+}
+
+/**
+ * Age of a crater, from 0 to 1, for a lot from 0 to 1. Slopes creep, and the time that this takes
+ * grows with the square of the radius. So a large crater looks nearly as it did when it fell, and
+ * most of the small ones are old: 1 in 7 of them has kept more than two thirds of its height.
+ */
+export function ageOf(lot: number, radius: number): number {
+  return Math.pow(lot, lerp(MOSTLY_OLD, 1, largeness(radius)));
+}
+
+/** What wear leaves of the height of a crater. Without a radius, it is a large one. */
+export function worn(age: number, radius = Infinity): number {
   const young = 1 - age;
-  return 0.2 + 0.8 * young * Math.sqrt(young);
+  const least = lerp(WORN_LEAST[0], WORN_LEAST[1], largeness(radius));
+  return least + (1 - least) * young * Math.sqrt(young);
 }
 
 /** How round the edge of its rim has become, as a share of its radius. */
@@ -147,6 +181,31 @@ export function profile(r: number, floor: number, round: number, wide = 0, lump 
 export function profileSlope(): number {
   return slopeThere;
 }
+
+/**
+ * How much more or less likely a crater is in this part of the ground. Each cell looks up its block
+ * from a place that chance has moved by up to a block, so that no edge of a block can be seen. The
+ * number `sheet` is the one that stands beside the cell when it draws its `lots`.
+ */
+export function crowdAt(
+  seed: readonly [number, number],
+  column: number,
+  row: number,
+  sheet: number,
+  lots: number,
+): number {
+  let crowd = 1;
+  for (const [i, { cells, least, most }] of CROWDS.entries()) {
+    const across = Math.floor((column + (((lots >>> 16) & 255) / 256) * cells) / cells);
+    const along = Math.floor((row + ((lots >>> 24) / 256) * cells) / cells);
+    const [lot] = scramble(across + seed[0], along + seed[1], sheet + 1024 * (i + 1));
+    crowd *= lerp(least, most, (lot & 65535) / 65536);
+  }
+  return crowd;
+}
+
+/** The most that `CROWDS` can make of a share. */
+const MOST_CROWDED = CROWDS.reduce((product, { most }) => product * most, 1);
 
 /** With a smaller share than this, a planet has a handful of craters that nobody would ever find. */
 const FEW = 0.002;
@@ -229,7 +288,12 @@ export class Craters {
     const side = SIDES[layer]!;
     const [a, b, c] = scramble(column + seed[0], row + seed[1], face + 6 * layer);
     const most = this.most[layer]!;
-    if ((c & 65535) / 65536 >= this.shareOf(most)) return null;
+    const share = this.shareOf(most);
+    const lot = (c & 65535) / 65536;
+    const large = largeness(most);
+    if (lot >= share * lerp(MOST_CROWDED, 1, large)) return null;
+    if (large < 1 && lot >= share * lerp(crowdAt(seed, column, row, face + 6 * layer, c), 1, large))
+      return null;
     // Twice as small means four times as many.
     const radius = most / Math.sqrt(1 + ((b & 65535) / 65536) * (FINER * FINER - 1));
     const middle = (at: number): number => ((at + 0.5) / side) * 2 - 1;
@@ -260,7 +324,7 @@ export class Craters {
     return {
       direction,
       radius,
-      age: (b >>> 16) / 65536,
+      age: ageOf((b >>> 16) / 65536, radius),
       kept: this.keptOf(direction, radius, ((c >>> 16) & 255) / 256),
       turn: (c >>> 24) / 256,
     };
@@ -340,7 +404,7 @@ export class Craters {
       if (left > 0 && inMesh > 0 && r < REACH)
         height +=
           radius *
-          worn(age) *
+          worn(age, radius) *
           left *
           inMesh *
           profile(
@@ -439,7 +503,7 @@ export class Craters {
       if (!crater || this.r > 1.15) continue;
       const { radius, age, kept } = crater;
       // Large ones are land of their own, and only their slope counts.
-      const deep = radius * floorOf(radius, this.numbers) * worn(age) * kept;
+      const deep = radius * floorOf(radius, this.numbers) * worn(age, radius) * kept;
       if (radius < 150 && deep > 0.5) return true;
     }
     return false;
@@ -483,7 +547,7 @@ export class Craters {
 }
 
 /** Between these distances from the middle of a town, small craters begin to appear, in meters. */
-export const TOWN_FILLS = [90, 330] as const;
+export const TOWN_FILLS = [120, 420] as const;
 /** So far from the middle of a town, people level even the smallest holes, in meters. */
 export const WALKED = [340, 460] as const;
 

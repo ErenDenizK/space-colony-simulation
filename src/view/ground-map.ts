@@ -280,7 +280,7 @@ export class GroundMap {
       ...traces.map((t) => [
         ...[t.x, t.z, Math.sin(t.heading), Math.cos(t.heading)],
         ...[t.halfWidth, t.halfDepth, t.depth, t.chance],
-        ...[t.left, 0, TRACE_CODES[t.kind], 0],
+        ...[t.left, t.soot ?? 0, TRACE_CODES[t.kind], 0],
       ]),
     ]);
     this.lay(
