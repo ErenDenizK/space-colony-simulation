@@ -381,6 +381,7 @@ uniform vec4 uRun;
 uniform vec4 uSpray;
 uniform vec4 uIce;
 uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
+uniform vec4 uRainUp; // way that rain comes from, and the water that it has left, in mm
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vLocal;
@@ -799,6 +800,17 @@ vec3 shaded() {
       color *= 1.0 - 0.52 * wet;
       gloss = max(gloss, 0.5 * wet);
     }
+  }
+
+  if (uRainUp.w > 0.0 && finish != 2) {
+    // Rain wets what looks toward it and is not below something. No map is left here for the second,
+    // so the share of the sky that a corner sees has to do.
+    float meets = max(dot(n, uRainUp.xyz), 0.0) * smoothstep(0.45, 0.8, vTrait.z);
+    float wet = 1.0 - exp(-3.0 * uRainUp.w * meets);
+    // Water lies in patches where it has begun to dry.
+    wet *= smoothstep(0.0, 0.25, wet - 0.3 * texture(uNoise, vPosition / 1.7).g);
+    color *= 1.0 - 0.45 * wet * (1.0 - gloss);
+    gloss = max(gloss, 0.8 * wet);
   }
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.

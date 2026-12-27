@@ -2,6 +2,7 @@
 
 import { AIR, CLOUDS, LAY, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
+import { RAINED } from './rained.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -96,6 +97,8 @@ uniform float uAirFoot; // width of a pixel of this picture at a distance of one
 uniform float uBrightBelow; // share of the planet that is not open sea
 uniform sampler2D uScene; // see SEA_MARK
 uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
+uniform vec4 uRainVeil; // light that falling rain sends to the eye, and what it takes per meter
+uniform float uUnderRain; // share of the light that a rain cloud leaves for the air below it
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
@@ -149,6 +152,12 @@ float hazePattern(vec3 p, float height, float share) {
     bank = mix(bank, smoothstep(0.28, 0.72, layers), 0.75 * uFogBanks);
   }
   return mix(1.0, 0.35 + 1.3 * bank, low);
+}
+
+/** Rain falls in curtains, some hundred meters wide, that lean with the wind. */
+float curtainAt(vec3 p, float t) {
+  float dense = texture(uNoise, (p + uDrift + vec3(uWind.x, 0.0, uWind.y) * p.y * 0.8) / vec3(1700.0, 9000.0, 1700.0)).g;
+  return mix(1.0, 0.25 + 1.5 * smoothstep(0.25, 0.75, dense), smoothstep(100.0, 600.0, t));
 }
 
 float farShadow(vec3 p) {
@@ -920,8 +929,12 @@ void main() {
   float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
   // A ray that ends at a wall nearby crosses little air, and a few steps tell all about it.
   float crossed = max(uGas.b + uHaze.g, uGas.r + uHaze.r) * exp(-min(height0, uAirTop) / max(uGasHeight, uHazeHeight)) * (t1 - t0);
-  if (height0 > 0.15 * uAirTop) crossed = 1.0;
+  if (height0 > 0.15 * uAirTop || uRainVeil.w * (t1 - t0) > 0.02) crossed = 1.0;
   int steps = int(ceil(mix(min(6.0, float(STEPS)), float(STEPS), smoothstep(0.0, 0.35, crossed))));
+  // Below a closed cloud, the sky overhead is three times as bright as along the horizon (Moon and
+  // Spencer 1942). These numbers keep what arrives on level ground as it is.
+  float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
+  vec3 lean = vec3(uWind.x, 0.0, uWind.y) * 0.8;
   float before = 0.0;
   vec3 along[STEPS + 1];
   along[0] = kept;
@@ -952,6 +965,14 @@ void main() {
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
       + many * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
+    if (uRainVeil.w > 0.0 && height < uCloud.z) {
+      // Air below a deep cloud is as dark as the ground there. Rain in it is gray and nearly white.
+      float falls = uRainVeil.w * curtainAt(site, t);
+      // Below thinner cloud it is lighter. Shafts of rain lean, and each shades what is behind it.
+      float thin = smoothstep(0.25, 0.75, textureLod(uNoise, (site + uDrift + lean * site.y) / vec3(3100.0, 12000.0, 3100.0), 0.0).r);
+      source = source * uUnderRain + uRainVeil.rgb * dome * falls * mix(1.0, 0.45 + 1.1 * thin, smoothstep(60.0, 700.0, t));
+      lost += falls;
+    }
     vec3 stay = exp(-lost * dt);
     vec3 gained = source * (1.0 - stay) / lost;
 
@@ -1072,6 +1093,8 @@ uniform float uExposure;
 uniform highp sampler3D uNoise;
 uniform float uAway; // 1 where the eye is so far out that no air is drawn
 uniform vec2 uMist; // extinction of the air around the eye, per meter, and how fast it falls with height
+uniform float uPixelsPerRadian;
+${RAINED}
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -1086,12 +1109,13 @@ vec3 seenAt(vec3 p) {
  * Standing water shows what stands behind it: houses, lit windows, and the clouds. It is looked up
  * in the picture itself. What the picture does not hold keeps the plain sky that the ground drew.
  */
-vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
+vec3 mirrored(vec3 light, float share, vec3 ray, float away, vec2 tilt) {
   vec3 p = uEye + ray * away;
   vec3 up = normalize(p - uCenter);
   // Wind keeps shallow water from lying quite still.
   vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), 0.0).rg - 0.5;
   ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
+  ripple += tilt;
   vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
   vec3 way = reflect(ray, n);
   float cosine = clamp(dot(-ray, n), 0.0, 1.0);
@@ -1147,6 +1171,24 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   if (isLand) behind.rgb += texture(uScene, spot).rgb * texelFetch(uAirKept, air, 0).rgb;
   else if (depth < 1.0 || behind.a <= 50000.0) return light;
   return mix(light, light * (1.0 - share) + behind.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
+}
+
+/**
+ * The same on water that rain falls on. Large drops draw rings. Small ones make so many that water only
+ * looks rough: it draws a light out toward the eye, because there one slope after the other faces it.
+ */
+vec3 mirroredInRain(vec3 light, float share, vec3 ray, float away) {
+  vec3 p = uEye + ray * away;
+  float reached = uRain.y > 0.0 ? rainAt(p + vec3(0.0, 0.1, 0.0)) : 0.0;
+  if (reached <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
+  float foot = away / uPixelsPerRadian;
+  float level = log2(max(foot * 3.0 / 0.013, 1.0));
+  vec2 rough = textureLod(uNoise, vec3(p.xz * 1.2, uRain.z * 1.7), level).ba - 0.5;
+  vec2 tilt = reached * (ringsAt(p.xz, 1.6 * foot) + 0.16 * uRain.w * rough);
+  vec2 along = normalize(ray.xz) * 0.05 * uRain.w * reached;
+  vec3 sum = vec3(0.0);
+  for (int i = -1; i <= 1; i++) sum += mirrored(light, share, ray, away, tilt + along * float(i));
+  return sum / 3.0;
 }
 
 void main() {
@@ -1227,7 +1269,7 @@ void main() {
   skyKept /= skySum;
 
   float solid = clamp(scene.a, 0.0, 1.0);
-  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + airless(ray));
+  if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirroredInRain(scene.rgb, min(scene.a - 1.0, 1.0), ray, own * 4.0 + airless(ray));
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
   // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,
