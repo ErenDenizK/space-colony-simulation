@@ -49,7 +49,8 @@ function groundAlong(eye: Vector3, toward: Vector3, radius: number): Vector3 {
       .clone()
       .addScaledVector(toward, ahead - Math.sqrt(radius * radius - past))
       .normalize();
-  const horizon = radius / away;
+  // An eye at the radius can lie a last digit below it, and then a root of less than 0 would be asked for.
+  const horizon = Math.min(radius / away, 1);
   const flat = toward.clone().addScaledVector(below, -toward.dot(below));
   if (flat.lengthSq() < 1e-12) return below;
   return flat.setLength(Math.sqrt(1 - horizon * horizon)).addScaledVector(below, horizon);
