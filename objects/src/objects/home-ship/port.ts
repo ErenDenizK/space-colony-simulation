@@ -39,7 +39,11 @@ export interface Port extends PortPlan {
   solid: Solid;
 }
 
-const FRAME = 0.17;
+/**
+ * Width of the face of a sleeve. A large window has a sturdier one: afar, the lit reveal within it
+ * and its outer wall are both off by a hand or two, and the light must not come through.
+ */
+const frameOf = ({ width }: { width: number }): number => (width > 1.5 ? 0.25 : 0.17);
 /** So far behind the cloth a sleeve ends, before the lining of the room begins. */
 const BEHIND = 0.22;
 /** The cloth ends within the frame, so that no lit wall shows between them from afar. */
@@ -70,7 +74,8 @@ export function portAt(shape: Shape, plan: PortPlan): Port {
   const middle = shape.at(turn, y);
   // The sleeve ends where it stands clear of the cloth, which leans out toward the ground.
   const reach = (at: number): number => shape.at(turn, at).sub(middle).dot(out);
-  const [low, high] = [reach(y - height / 2 - FRAME), reach(y + height / 2 + FRAME)];
+  const frame = frameOf(plan);
+  const [low, high] = [reach(y - height / 2 - frame), reach(y + height / 2 + frame)];
   const front = Math.max(low, high) + 0.17 + stand;
   const deep = 0.6 + stand + Math.abs(low - high);
   const origin = middle.addScaledVector(out, front);
@@ -128,6 +133,7 @@ export interface PortDress {
  */
 export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDress): void {
   const { width, height, space, behindCloth, deep } = port;
+  const frame = frameOf(port);
   const { room, veil, curtain, paint = SLEEVE, lid, detail = 1 } = dress;
   const shape = {
     width,
@@ -140,11 +146,11 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     profileRing(
       shape,
       [
-        [FRAME + PLATE[dress.isLined ? 'common' : 'cabin'], 0.1 - deep],
-        [FRAME, 0.1 - deep],
-        [FRAME, -0.045],
-        [FRAME - 0.006, -0.012],
-        [FRAME - 0.035, 0],
+        [frame + PLATE[dress.isLined ? 'common' : 'cabin'], 0.1 - deep],
+        [frame, 0.1 - deep],
+        [frame, -0.045],
+        [frame - 0.006, -0.012],
+        [frame - 0.035, 0],
         [0.04, 0],
         [0.012, -0.012],
         [0, -0.05],
@@ -161,10 +167,10 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
     profileRing(
       shape,
       [
-        [FRAME + 0.002, -0.016],
-        [FRAME - 0.012, 0.008],
-        [FRAME - 0.032, 0.013],
-        [FRAME - 0.05, 0.001],
+        [frame + 0.002, -0.016],
+        [frame - 0.012, 0.008],
+        [frame - 0.032, 0.013],
+        [frame - 0.05, 0.001],
       ],
       space,
       { orient: false },
