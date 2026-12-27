@@ -131,6 +131,27 @@ d  = 0.15 * tau(u(R))                               G = d / (4/3 + d)
 - **Steam** (`plumeOf`) rises at most to the top of the clouds, then leans with the wind. Where the ray ends on ground, fade it over one puff instead of cutting it.
 - **Cost:** none. **Before step 6:** the rim of Maren is at most 7.5 % of R wide, and Titan's is still thick and smooth. Nothing white stands outside of the blue. The film between 34 and 9 km shows clouds sinking slower than 1 pixel per frame against the land.
 
+**Built on 27 December**, and drawn on a Mac M1 Pro at 960 x 600. Width of the rim in the first view (blue > 30, share of R), before and after:
+
+| Maren | Venus | r244 | Undine | r14 | r18 | TRAPPIST-1e | Mars | r19 | Titan |
+|---|---|---|---|---|---|---|---|---|---|
+| 12.7 / 7.4 % | 10.0 / 6.0 % | 8.8 / 6.2 % | 8.1 / 6.2 % | 8.5 / 6.7 % | 7.9 / 5.6 % | 7.9 / 5.5 % | 6.0 / 4.9 % | 4.6 / 4.0 % | 49 / 29 % |
+
+What turned out different:
+
+- 0.0095 left Maren at 8.0 %. It is 0.008 now, and the most (Titan) is 2.24 times.
+- The air sinks toward the mean height of land and sea and not toward the radius. Otherwise Undine, whose sea stands at 680 m, would keep hardly any air above it.
+- On Titan, `0.9*R` is less than twice `airTop`, so all of its air would swell up within a dozen pictures. The upper end is now at least `3*airTop`, and the share follows the logarithm of the altitude, as `uFar` does.
+- The clouds of Mars hang lower than `H99`. The base may sink but never rise, so it stays there.
+- The formula for sheets of haze was fitted again, for a sheet whose density is a Gaussian. It also covers rays that begin or end inside. The sheets are 0.8 scale heights wide instead of 0.1 to 0.16. Their bands fade where a ray grazes them from above, because the one place where the pattern is read runs along the edge there and drew torn wedges.
+- Titan's haze is still 2 % as thick as at the ground where the air ends in the picture. That was its hard outer edge. For an eye outside it now thins out to nothing from 45 % of that height on.
+- The band of clouds covers only the last strip before the edge. When it began farther in, it looked like the rim of a coin. It follows the weather, smoothed over 2.5 km.
+- From the town and from the free camera above it, pictures of eight worlds differ by a few codes at most, and nearly all of their pixels by none or one. Undine is the exception: at the edges of its floating decks, about 0.1 % of the values differ by up to 40. In the view where that was tested, the cause is how the card rounds in a program that was changed. Adding a zero does the same there.
+- The clouds of Maren sink by up to 1.4 pixels per picture (computed for a film of 240 pictures) and not by less than 1. In the film it does not show.
+- **Cost:** none that could be measured at 1440 x 900 on Maren, Titan, Undine, and r18.
+
+Not done: the globe of the interface (`globe-air.ts`) works out its own air and still has the wide rim.
+
 ### Step 6. Land with reasons
 
 **Built on 27 December** (`src/view/afar.ts`, `src/view/shaders/afar.ts`), measured on an Apple M1 Pro. The causes and the goals held. These things turned out different:
