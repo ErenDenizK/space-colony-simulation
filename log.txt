@@ -1,6 +1,30 @@
-{"name":"Orver","worldMs":2770,"runMs":221,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
-wind-home {"ms":90,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3861906,"calls":586,"textures":15}
-wind-low-sun {"ms":94,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":773375,"calls":141,"textures":15}
-wind-hill {"ms":97,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3136112,"calls":474,"textures":15}
-{"name":"Mars","worldMs":3126,"runMs":1255,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
-home-mars {"ms":217,"eye":[13751,25865,16750],"star":0.5,"error":0,"triangles":5911117,"calls":609,"textures":15}
+{"name":"TRAPPIST-1e","worldMs":4043,"runMs":130,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
+street-dry-0 {"ms":83,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204534,"calls":407,"textures":14}
+street-dry-1 {"ms":32,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734651,"calls":185,"textures":14}
+street-dry-2 {"ms":31,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734651,"calls":185,"textures":14}
+street-dry-3 {"ms":84,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204550,"calls":411,"textures":14}
+street-dry-4 {"ms":31,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":14}
+street-dry-5 {"ms":31,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":14}
+street-dry-6 {"ms":35,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":14}
+street-dry-7 {"ms":30,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":14}
+street-dry-8 {"ms":31,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":734663,"calls":188,"textures":14}
+{"name":"Mars","worldMs":3097,"runMs":36,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-dry-0 {"ms":106,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":3310234,"calls":471,"textures":14}
+mars-dry-1 {"ms":33,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-2 {"ms":32,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-3 {"ms":33,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-4 {"ms":34,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-5 {"ms":32,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-6 {"ms":33,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-7 {"ms":33,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+mars-dry-8 {"ms":35,"eye":[-552,25867,21408],"star":-0.5,"error":0,"triangles":600868,"calls":122,"textures":14}
+{"name":"Maren","worldMs":4684,"runMs":168,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+maren-dry-0 {"ms":102,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":3873297,"calls":529,"textures":14}
+maren-dry-1 {"ms":48,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":1495510,"calls":268,"textures":14}
+maren-dry-2 {"ms":46,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
+maren-dry-3 {"ms":55,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
+maren-dry-4 {"ms":47,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
+maren-dry-5 {"ms":45,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
+maren-dry-6 {"ms":44,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
+maren-dry-7 {"ms":51,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
+maren-dry-8 {"ms":45,"eye":[-84345,12220,1740],"star":-0.58,"error":0,"triangles":930694,"calls":225,"textures":14}
