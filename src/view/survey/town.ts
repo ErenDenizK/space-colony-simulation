@@ -27,7 +27,7 @@ import {
 } from '../settlement.ts';
 import { doorOf, type Pad } from '../settling.ts';
 import { isCovered } from '../unfolding.ts';
-import { pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
+import { gateOf, pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
 import { RACKS_IN_ROW } from './panels.ts';
 import { heapBox, isBeforeEye } from './lay.ts';
 import {
@@ -93,7 +93,10 @@ export function planOnSurvey(
     const [x, z] = beside([ship.x, ship.z], ship.heading, right, ahead);
     const row = put({ kind, variant, x, z, y: ground + up, heading: ship.heading + heading, up });
     // People leave by the stair, and whatever is heavy by the ramp.
-    if (kind === 'home-ship' && up === 0) lead(row, drawnFrom('stair'));
+    if (kind === 'home-ship' && up === 0) {
+      const { x: footX, z: footZ } = doorOf(placements[row]!)!;
+      lead(row, [footX, footZ, ...drawnFrom('stair')]);
+    }
     if (kind === 'home-ship-load') lead(row, drawnFrom('ramp'));
   }
   // Robots leveled the yard, so all stacks have their feet at one height.
@@ -140,10 +143,11 @@ export function planOnSurvey(
     if (!lot) continue;
     taken.push(lot);
     const standing = placements.length;
-    const { kind, plot } = structure;
-    for (const unit of unitsOf(structure, versions.get(plot)!, lot, heightAt))
-      put({ ...unit, plot });
-    lead(standing, flat(wayFrom(doorFor(kind, placements[standing]!), lot)));
+    const { plot } = structure;
+    const units = unitsOf(structure, versions.get(plot)!, lot, heightAt);
+    for (const unit of units) put({ ...unit, plot });
+    const entered = enteredOf(units, lot);
+    lead(standing + entered, flat(wayFrom(steppedFrom(units[entered]!), lot)));
     makeRoomFor(structure, lot, state, lots, placements, standing);
   }
   for (const { kind, plot } of state.projects) {
@@ -162,7 +166,8 @@ export function planOnSurvey(
     const units = unitsOf({ id: null, kind }, versions.get(plot)!, lot, heightAt);
     // It goes up behind cloth. Whatever does not shows only its stakes until it is there.
     if (isCovered(kind)) for (const unit of units) put({ ...unit, plot });
-    const pile = pileOf(lot, doorFor(kind, units[0]!));
+    // Tunnels open in the middle of their front, so either side of the gate would do.
+    const pile = pileOf(lot, units.length > 1 ? null : steppedFrom(units[0]!));
     pileStacks(pile).forEach(([atX, atZ], i) => {
       const variant = loadVariant(
         HOMELY.has(kind) ? BY_HOMES[i % BY_HOMES.length]! : 'openings',
@@ -247,10 +252,19 @@ const spotAhead = ({ x, z, heading }: Omit<Box, 'width' | 'depth'>, ahead: numbe
 };
 
 /** Where people come out of a building, or null where they only walk up to it. */
-function doorFor(kind: StructureKind, unit: Placement): Door | null {
-  // The tunnels of a greenhouse share one place in front of them.
-  const door = kind === 'greenhouse' ? null : doorOf(unit);
+function steppedFrom(unit: Placement): Door | null {
+  const door = doorOf(unit);
   return door?.isStep ? door : null;
+}
+
+/** Which part of a building people go into. Only one tunnel of a greenhouse opens at the gate. */
+function enteredOf(units: readonly Placement[], lot: Lot): number {
+  const [gateX, gateZ] = gateOf(lot);
+  const away = units.map((unit) => {
+    const { x, z } = steppedFrom(unit) ?? unit;
+    return Math.hypot(x - gateX, z - gateZ);
+  });
+  return away.indexOf(Math.min(...away));
 }
 
 const spotOf = ({ x, z, heading }: { x: number; z: number; heading: number }) => ({

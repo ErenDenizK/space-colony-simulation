@@ -9,6 +9,7 @@ import {
   withWorkUnderWay,
 } from '../../src/core/shared.ts';
 import { loadOn, sleepersOn, unloadedBy } from '../../src/view/aboard.ts';
+import { passageOf } from '../../src/view/doors.ts';
 import { Hearing } from '../../src/view/heard.ts';
 import { NeglectRecord } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
@@ -19,7 +20,7 @@ import type { Placement } from '../../src/view/settlement.ts';
 import { apart, awayFromBox, gapBetween, type Box } from '../../src/view/survey/plane.ts';
 import { panelsAt, panelsInYard, racksInYard, stacked } from '../../src/view/survey/panels.ts';
 import { lotsOf, type Survey } from '../../src/view/survey/survey.ts';
-import { Living, placeOn } from './living.ts';
+import { Living, placeOn, Watcher } from './living.ts';
 
 const survey = JSON.parse(readFileSync('shared/founding-trial.json', 'utf8')) as Survey;
 const planet = sharedExperiment(FOUNDING_TRIAL).planet;
@@ -164,6 +165,48 @@ describe('a town that people build on its survey', () => {
       expect(standing.length).toBeLessThan(Math.max(1, full.length) + 6);
     }
   });
+
+  it(
+    'has people between hold, yard, and sites by day, and none of them jumps at a step',
+    () => {
+      const pace = FOUNDING_TRIAL.daysPerDay! / 86_400;
+      const living = new Living(place, stateOn(30), 39.98, pace);
+      const watcher = new Watcher(living);
+      const seen: number[] = [];
+      const look = (): void => {
+        seen.push(living.people.length);
+        watcher.look();
+      };
+      living.watch((40 - living.day) / pace - 0.5, look);
+      living.day = 40.001;
+      living.grow(stateOn(40));
+      living.watch(90, look);
+      // The hold and the shelves empty by whole crates, so these may change at a step.
+      const stocks = /^(home-ship-load|stores-rack) .* turns from/;
+      expect(watcher.jumps.filter(({ what }) => !stocks.test(what))).toEqual([]);
+      expect(Math.min(...seen.slice(100))).toBeGreaterThanOrEqual(3);
+    },
+    SLOW,
+  );
+
+  it(
+    'begins every way at the foot of the door that people go through',
+    () => {
+      const { plan } = townOn(1500).colony;
+      const starts = plan.paths.flatMap(({ placement: row, points }) => {
+        const passage = passageOf(plan.placements[row]!, row, () => 0);
+        if (!passage) return [];
+        const [x, , z] = passage.points[0]!;
+        return [
+          { kind: plan.placements[row]!.kind, away: apart([x, z], [points[0]!, points[1]!]) },
+        ];
+      });
+      expect(starts.filter(({ away }) => away > 0.05)).toEqual([]);
+      expect(new Set(starts.map(({ kind }) => kind))).toContain('greenhouse');
+      expect(new Set(starts.map(({ kind }) => kind))).toContain('home-ship');
+    },
+    SLOW,
+  );
 
   it('has in its yard whatever a house is made of', () => {
     const yard = rowsOf(townOn(0), 'panels').filter(
