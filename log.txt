@@ -1,0 +1,54 @@
+{"name":"TRAPPIST-1e","worldMs":3980,"runMs":131,"outcome":{"kind":"alive","day":14970,"event":546},"structures":33}
+10:40:23 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+[error] A program reads 17 textures. Many cards allow 16.
+10:40:25 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:25 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:25 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+01-t1e-dry {"ms":85,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2204558,"calls":431,"textures":17}
+10:40:26 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:26 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+02-t1e-shower {"ms":263,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":3372003,"calls":461,"textures":17}
+10:40:26 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+03-t1e-after {"ms":35,"eye":[27758,33928,5055],"star":0.91,"error":0,"triangles":2403450,"calls":403,"textures":17}
+{"name":"Maren","worldMs":4254,"runMs":155,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+10:40:38 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+[error] A program reads 17 textures. Many cards allow 16.
+10:40:38 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:38 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:38 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+04-maren-shower {"ms":112,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3760660,"calls":444,"textures":17}
+10:40:38 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+05-maren-after {"ms":50,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3060103,"calls":384,"textures":17}
+{"name":"Titan","worldMs":2398,"runMs":304,"outcome":{"kind":"alive","day":14970,"event":1581},"structures":156}
+06-titan-shower {"ms":144,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":5093223,"calls":622,"textures":15}
+{"name":"Maren","tide":10.626959496600193,"ebb":0,"worldMs":5918,"runMs":125,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+10:40:56 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+[error] A program reads 17 textures. Many cards allow 16.
+10:40:57 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:57 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:40:57 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+07-maren-high {"ms":148,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":3870075,"calls":698,"textures":17}
+{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":5961,"runMs":121,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+10:41:07 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+[error] A program reads 17 textures. Many cards allow 16.
+10:41:08 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:41:08 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:41:08 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+08-maren-2.5m-lower {"ms":177,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143934,"calls":710,"textures":17}
+{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":5891,"runMs":123,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+10:41:17 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+[error] A program reads 17 textures. Many cards allow 16.
+10:41:18 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+09-maren-low-evening {"ms":140,"eye":[-84313,12219,1767],"star":0.1,"error":0,"triangles":3494603,"calls":380,"textures":17}
+10:41:18 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10:41:19 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+10-maren-eclipse {"ms":723,"eye":[-84313,12219,1767],"star":0.26,"error":0,"triangles":4401198,"calls":666,"textures":17}
+10:41:19 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+12-maren-bed-shower {"ms":144,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":4231412,"calls":508,"textures":17}
+10:41:19 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+13-maren-bed-after {"ms":91,"eye":[-84313,12219,1767],"star":0.35,"error":0,"triangles":3687028,"calls":454,"textures":17}
+{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":5889,"runMs":362,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
+10:41:30 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+[error] A program reads 17 textures. Many cards allow 16.
+10:41:30 PM [vite] (client) [console.error] A program reads 17 textures. Many cards allow 16.
+11-r1740-low {"ms":174,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337721,"calls":396,"textures":17}
