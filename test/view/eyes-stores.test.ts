@@ -28,7 +28,8 @@ import { StoresSight } from '../../src/view/eyes/stores-sight.ts';
 import { CRATE, layYards } from '../../src/view/eyes/yards.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
-import type { Place, ShownColony } from '../../src/view/shown.ts';
+import type { Place } from '../../src/view/reading.ts';
+import type { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
 
 /** What a run really had in store, noted after each step. */

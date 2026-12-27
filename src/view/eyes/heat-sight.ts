@@ -16,13 +16,14 @@ import {
   type PerspectiveCamera,
   type RawShaderMaterial,
 } from 'three';
-import type { Structure } from '../../core/colony/types.ts';
+import type { ColonyState, Structure } from '../../core/colony/types.ts';
 import { clamp, smoothstep } from '../../core/math.ts';
 import type { ModelMaterials } from '../copies.ts';
 import { CATALOG, objectModel, type ObjectKind } from '../objects/catalog.ts';
 import type { ObjectModel } from '../objects/model.ts';
 import type { Placement } from '../settlement.ts';
-import type { Place, ShownColony } from '../shown.ts';
+import type { Place } from '../reading.ts';
+import type { ShownColony } from '../shown.ts';
 import { SignRecord } from '../signs.ts';
 import { starDirection, trueDirection } from '../sky.ts';
 import type { Town } from '../town.ts';
@@ -112,7 +113,7 @@ interface Hour {
 }
 
 interface Told {
-  colony: ShownColony;
+  state: ColonyState;
   placements: readonly Placement[];
   key: string;
   /** How many linings were measured by then. */
@@ -208,7 +209,7 @@ export class HeatSight implements Sight {
   };
   private readonly materials: ReadonlyMap<ObjectModel, ModelMaterials>;
   private readonly shared: Record<string, IUniform>;
-  private readonly records = new WeakMap<ShownColony, HeatRecord>();
+  private readonly records = new WeakMap<ColonyState, HeatRecord>();
   private readonly worlds = new WeakMap<Place, World>();
   private readonly designs = new Map<ObjectModel, Design>();
   private measured = 0;
@@ -261,21 +262,21 @@ export class HeatSight implements Sight {
     const key = `${day.toFixed(1)} ${clock.toFixed(3)} ${storm.toFixed(2)}`;
     const told = this.towns.get(town);
     if (
-      told?.colony === colony &&
+      told?.state === state &&
       told.key === key &&
       told.placements === placements &&
       told.linings === this.measured
     )
       return;
-    let record = this.records.get(colony);
+    let record = this.records.get(state);
     if (!record) {
       const signs = new SignRecord(state, plan.placements);
       record = new HeatRecord(state, place.facts, plan.placements, signs, shapeOf);
-      this.records.set(colony, record);
+      this.records.set(state, record);
     }
     if (told) this.dispose(told);
     this.towns.set(town, {
-      colony,
+      state,
       placements,
       key,
       linings: this.measured,

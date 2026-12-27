@@ -18,9 +18,13 @@ const TIP_SPEED_RATIO = 5;
 const SLOWEST = 0.35;
 const FASTEST = 2.6;
 
+/** Seconds in which a rotor comes to its full speed, or to a stand. */
+const SPINS_UP_SECONDS = 8;
+
 export interface Rotor {
-  /** Row of the turbine. */
+  /** Row of the turbine, and the number of its structure. */
   row: number;
+  structure: number;
   /** Turns per second. 0 while it stands still. */
   speed: number;
   /** Share of a turn at the start. */
@@ -44,6 +48,7 @@ export function rotorOf(
     luck.between(0.85, 1.12);
   return {
     row,
+    structure: structure.id,
     speed: statusAt(structure, day) === 'working' ? radiansPerSecond / (Math.PI * 2) : 0,
     offset: luck.uniform(),
   };
@@ -57,3 +62,32 @@ export const turned = (rotors: readonly Rotor[], seconds: number): Map<number, M
       { name: 'turn', share: offset + speed * seconds },
     ]),
   );
+
+/**
+ * Remembers how fast every rotor turns. One that breaks down, or runs again, changes its speed
+ * within some seconds, and goes on from the angle at which it is.
+ */
+export class Spinning {
+  private readonly known = new Map<number, { speed: number; offset: number }>();
+  private seconds = 0;
+
+  /** The rotors as they really turn after some seconds. `rotors` holds how they should. */
+  at(rotors: readonly Rotor[], seconds: number): Rotor[] {
+    const passed = seconds - this.seconds;
+    this.seconds = seconds;
+    // For a tool, seconds may go back or jump. Then every moment looks as if it were the first.
+    if (passed < 0 || passed > SPINS_UP_SECONDS) this.known.clear();
+    return rotors.map((rotor) => {
+      const { structure, speed: wanted } = rotor;
+      const { speed: before, offset } = this.known.get(structure) ?? {
+        speed: wanted,
+        offset: rotor.offset,
+      };
+      const most = (FASTEST / (Math.PI * 2) / SPINS_UP_SECONDS) * passed;
+      const speed = before + clamp(wanted - before, -most, most);
+      const now = { speed, offset: offset + (before - speed) * seconds };
+      this.known.set(structure, now);
+      return { ...rotor, ...now };
+    });
+  }
+}

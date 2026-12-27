@@ -67,6 +67,8 @@ function swung(points: Walk['points'], gate: number, from: number, ahead: number
   return joins < 0 ? points : [out(from), out(ahead), ...points.slice(joins)];
 }
 
+const tenth = (meters: number): string => meters.toFixed(1);
+
 /** All walks that have left prints which are still there. */
 export function walksOf(
   homes: readonly InUse<Placement>[],
@@ -84,8 +86,9 @@ export function walksOf(
 
   const walks: Walk[] = [];
   for (const { what, used } of ways) {
-    const { ends, points, used: load, half, loads, gate } = what;
-    const key = ends.join(' ');
+    const { points, used: load, half, loads, gate } = what;
+    // Its ends lie where they are when the town is laid out anew, but they get other rows.
+    const key = [points[0]!, points.at(-1)!].flatMap((end) => end.map(tenth)).join(' ');
     const random = new RandomStream('walkers', key);
     const faded = fadedOf(used);
     walks.push({

@@ -14,7 +14,7 @@ import { Hearing, type TownNow } from '../../src/view/heard.ts';
 import { homesOf } from '../../src/view/homes.ts';
 import { rotorOf } from '../../src/view/rotors.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
-import { probeOf } from '../../src/view/shown.ts';
+import { probeOf } from '../../src/view/ground-probe.ts';
 import { SignRecord } from '../../src/view/signs.ts';
 import { stormDepthOn } from '../../src/view/weather.ts';
 import { assignWindows, windowLights } from '../../src/view/windows.ts';

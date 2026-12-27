@@ -14,7 +14,8 @@ import {
 } from 'three';
 import { OPEN_SEA_VERTEX } from '../shaders/open-sea.ts';
 import { TERRAIN_VERTEX } from '../shaders/terrain.ts';
-import type { ShownColony, Place } from '../shown.ts';
+import type { Place } from '../reading.ts';
+import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
 
 /** A moment, and the world that it is about. */

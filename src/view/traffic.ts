@@ -1,6 +1,6 @@
 /**
- * Who walks outside just now, and where: people on their errands, and rovers on the wide tracks.
- * Everyone keeps to a path that is really there.
+ * Who walks outside just now, and where they go: people on their errands, and rovers on the wide
+ * tracks. Everyone keeps to a path that is really there.
  *
  * A hundred years can pass while somebody crosses the town. So a figure stays when the days run on,
  * and only what it stands for changes: whoever is on the same way on that day. Figures come out of
@@ -8,14 +8,34 @@
  */
 
 import { growthAt, outlineFor } from '../../objects/src/body/stature.ts';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { INNER_DOOR, lockSeconds, momentOf, tripSeconds, type Trip } from './doors.ts';
+import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
+import { makeRoom, type Advice, type Body } from './crowd.ts';
+import { INNER_DOOR, momentOf, tripSeconds, type Trip } from './doors.ts';
+import { Doorways } from './doorways.ts';
 import { GROWN, RARE, type Errand, type Outings } from './errands.ts';
-import { objectModel } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
+import { Rovers } from './rovers.ts';
+import {
+  BEND,
+  doorAway,
+  drawn,
+  gait,
+  isOnWay,
+  NO_SHIFT,
+  regroup,
+  slowDown,
+  spotsOf,
+  stageOf,
+  stepAside,
+  turnTo,
+  type Figure,
+  type Walk,
+} from './walk.ts';
+import { lengthOf, lineOver, measured, pointAt, type Line } from './walk-line.ts';
 
 /** Most people whom the picture shows outside. */
 export const MOST_WALKERS = 44;
@@ -25,68 +45,29 @@ const SPARE_WALKERS = 4;
 const MOST_STARTS = 2;
 /** Seconds within which everybody sets out whom a new day or hour sends out. */
 const START_SECONDS = 25;
-const MOST_ROVERS = 4;
-const PEOPLE_PER_ROVER = 35;
-/** How far to the right of the middle of a path people walk, and over which way they get there. */
-const ASIDE = 0.45;
-const ASIDE_WITHIN = 5;
-/** How far to the left of the first one the others of a group walk, and how far behind, in meters. */
-const COMPANY = [
-  { left: 0, behind: 0, atDoor: 0 },
-  { left: 0.75, behind: 0.3, atDoor: 1.1 },
-  { left: 0.35, behind: 1.2, atDoor: 2.2 },
-] as const;
-/** Way in which a group closes up in front of a door, in meters. */
-const DOOR_METERS = 2.5;
-/** Seconds in which a figure that takes another way gets there. */
-const EASE_SECONDS = 2.5;
+/** Nobody goes aside closer to a door than this, in meters. */
+const ROOM_FROM = 0.8;
+/** Those who go together stand this far apart at their goal, in meters. */
+const STAND_APART = 0.8;
+/** Whoever mends something stands this far beside its door, in meters. */
+const BESIDE_DOOR = 1.4;
+/** Two may stand this close to each other, in meters. */
+const LEAST_APART = 0.7;
 /** What one figure's walk is ahead of the next one's, in meters. */
 const STRIDE_APART = 0.55;
-/** Way over which a bend turns somebody, in meters. */
-const BEND = 0.6;
+/** Whoever is faster than this walks, as a share of their usual speed. */
+const MOVES = 0.5;
+/** Moments further apart than this have nothing to do with each other, in seconds. */
+const LONGEST_STEP = 0.5;
+/** After so many seconds, somebody inside looks again whether they may set out. */
+const ASKS_AGAIN = 1.5;
+/**
+ * How fast somebody can turn while they walk, in radians per second. The way around a sharp corner
+ * is only a few steps long, and a body does not follow it like a compass.
+ */
+const TURNS = 4;
 /** Most that a figure grows from one plan to the next. */
 const GROWTH = 0.02;
-
-interface Shift {
-  x: number;
-  z: number;
-  heading: number;
-  since: number;
-}
-const NO_SHIFT: Shift = { x: 0, z: 0, heading: 0, since: -Infinity };
-
-interface Figure {
-  readonly id: number;
-  person: number;
-  scale: number;
-  /** How far it stood beside its place when it went over to another way, and when that was. */
-  shift: Shift;
-}
-
-/** The corners of a way with the meters from its start to each. */
-interface Line {
-  points: Float32Array;
-  along: Float32Array;
-}
-
-interface Walk {
-  /** What they are out for, or null if nobody is left whom they could be. */
-  errand: Errand | null;
-  figures: Figure[];
-  home: Place;
-  goal: Place;
-  /** Both ends of the way that they are on. */
-  from: Place;
-  to: Place;
-  line: Line;
-  trip: Trip;
-  /** When this way began, in seconds. */
-  began: number;
-  /** Meters that they had walked before. */
-  walked: number;
-  /** Whether they are gone once they go in somewhere. */
-  isOver: boolean;
-}
 
 /** Somebody outside, with what they are out for. */
 export interface Outsider extends Placement {
@@ -96,14 +77,6 @@ export interface Outsider extends Placement {
   errand: Errand | null;
   /** Whether they are on the way home. */
   homeward: boolean;
-}
-
-interface Rover {
-  line: Line;
-  speed: number;
-  began: number;
-  /** When its last lap ends, or null while it stays. */
-  until: number | null;
 }
 
 /** What the day asks for, and how the picture stands to it. */
@@ -125,146 +98,21 @@ const isChild = (scale: number): boolean => scale < 0.985;
 export const scaleAt = (ageYears: number): number =>
   ageYears >= GROWN ? 1 : Math.min(0.98, growthAt(ageYears));
 
-function lineOf(corners: readonly number[], height: HeightProbe): Line {
-  const flat: number[] = [];
-  for (let i = 0; i < corners.length; i += 2) {
-    const [x, z] = [corners[i]!, corners[i + 1]!];
-    const n = flat.length;
-    if (n === 0 || Math.hypot(x - flat[n - 2]!, z - flat[n - 1]!) > 0.05) flat.push(x, z);
-  }
-  if (flat.length < 4) flat.push(flat[0]! + 0.1, flat[1]!);
-  const count = flat.length / 2;
-  const points = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1)
-    points.set([flat[2 * i]!, height(flat[2 * i]!, flat[2 * i + 1]!), flat[2 * i + 1]!], 3 * i);
-  return measured(points);
-}
-
-function measured(points: Float32Array): Line {
-  const along = new Float32Array(points.length / 3);
-  for (let i = 1; i < along.length; i += 1)
-    along[i] =
-      along[i - 1]! +
-      Math.hypot(
-        points[3 * i]! - points[3 * i - 3]!,
-        points[3 * i + 1]! - points[3 * i - 2]!,
-        points[3 * i + 2]! - points[3 * i - 1]!,
-      );
-  return { points, along };
-}
-
-const lengthOf = ({ along }: Line): number => along.at(-1)!;
-
-/** The place at some meters along a line. */
-function pointAt({ points, along }: Line, at: number): [x: number, y: number, z: number] {
-  let i = 1;
-  while (i < along.length - 1 && along[i]! < at) i += 1;
-  const from = along[i - 1]!;
-  const t = clamp((at - from) / Math.max(1e-3, along[i]! - from), 0, 1);
-  const a = 3 * (i - 1);
-  const value = (axis: number): number =>
-    points[a + axis]! + (points[a + 3 + axis]! - points[a + axis]!) * t;
-  return [value(0), value(1), value(2)];
-}
-
-/**
- * Direction of a line at some meters, as an angle around y, and how straight it is there, from 0
- * to 1. Bends are walked in a curve.
- */
-function directionAt(line: Line, at: number): { heading: number; straight: number } {
-  const length = lengthOf(line);
-  const middle = clamp(at, Math.min(BEND, length / 2), Math.max(length - BEND, length / 2));
-  const [ax, , az] = pointAt(line, middle - BEND);
-  const [bx, , bz] = pointAt(line, middle + BEND);
-  const [dx, dz] = [bx - ax, bz - az];
-  const straight = Math.min(1, Math.hypot(dx, dz) / Math.min(2 * BEND, length));
-  return { heading: Math.atan2(dx, dz), straight };
-}
-
-/** The shorter way around from one angle to another. */
-const turnTo = (from: number, to: number): number => {
-  const turn = (to - from) % (2 * Math.PI);
-  return turn > Math.PI ? turn - 2 * Math.PI : turn < -Math.PI ? turn + 2 * Math.PI : turn;
-};
-
-/** What a walker does: a walk that fades into standing still as they slow down. */
-export function gait(walkedMeters: number, pace: number, variant: number): Movement {
-  const { walk } = objectModel('walker', variant).joints!.motions;
-  return {
-    name: 'walk',
-    share: walkedMeters / walk!.meters!,
-    from: { name: 'stand', share: 0, kept: 1 - smoothstep(0, 1, pace) },
-  };
-}
-
-interface Drawn {
-  x: number;
-  y: number;
-  z: number;
-  heading: number;
-  pace: number;
-  walked: number;
-  hidden: boolean;
-}
-
-/** Where one figure of a group is. */
-function drawn(walk: Walk, index: number, seconds: number): Drawn {
-  const { trip, line, figures, to } = walk;
-  const t = seconds - walk.began;
-  const first = momentOf(trip, t);
-  const { left, behind, atDoor } = COMPANY[index]!;
-  const { outMeters, wayMeters, inMeters, speed } = trip;
-  const front = outMeters + wayMeters;
-  const all = front + inMeters;
-  // In front of a door they fall in behind each other.
-  const inLine = Math.max(
-    outMeters > 0 ? smoothstep(outMeters + DOOR_METERS, outMeters, first.atMeters) : 0,
-    inMeters > 0 ? smoothstep(front, front + 1, first.atMeters) : 0,
-  );
-  const late = (behind + (atDoor - behind) * inLine) / speed;
-  const now = index === 0 ? first : momentOf(trip, t - late);
-  const at = now.atMeters;
-  const fromStart = trip.moving ? ASIDE_WITHIN : at - outMeters;
-  const fromEnd = Math.min(fromStart, front - at);
-
-  const [x, y, z] = pointAt(line, at);
-  const { straight, heading: ahead } = directionAt(line, at);
-  // Where a way doubles back, everybody turns in the middle of it.
-  const right = (ASIDE * smoothstep(0, ASIDE_WITHIN, fromEnd) - left * (1 - inLine)) * straight;
-  let heading = ahead;
-  // Whoever has arrived turns to what they came for, and whoever sets out turned that way before.
-  if (inMeters === 0) heading += turnTo(heading, to.heading) * smoothstep(front - 0.8, front, at);
-  const eased = figures[index]!.shift;
-  const kept = 1 - smoothstep(0, EASE_SECONDS, seconds - eased.since);
-  const isOut = outMeters > 0 && at <= 0;
-  const isIn = inMeters > 0 && at >= all;
-  return {
-    x: x - Math.cos(heading) * right + eased.x * kept,
-    y,
-    z: z + Math.sin(heading) * right + eased.z * kept,
-    heading: heading + eased.heading * kept,
-    pace: now.pace,
-    walked: walk.walked + at,
-    hidden:
-      (isOut && (trip.outOpens === 0 || first.outOpen <= 0)) ||
-      (isIn && (trip.inOpens === 0 || first.inOpen <= 0)),
-  };
-}
-
-/** Where somebody is on their way, as far as it matters for where they could go instead. */
-type Stage = 'waiting' | 'door' | 'from' | 'to' | 'there' | 'inside';
-
 /** Keeps the figures outside one town. */
 export class Traffic {
   private walks: Walk[] = [];
-  private rovers: Rover[] = [];
+  /** The last moment at which everybody made room for everybody else, in seconds. */
+  private roomMade = 0;
+  /** The last moment that was drawn, in seconds. */
+  private seenAt = 0;
+  private readonly rovers: Rovers;
+  private readonly doorways = new Doorways();
   private made = 0;
   /** Which buildings stood and were used on the day of the last plan. */
   private stands: Plan['stands'] = () => true;
-  private readonly places: Places;
+  private places: Places;
   private readonly height: HeightProbe;
-  private readonly tracks: Float32Array[];
-  private readonly rowOf = new Map<number, number>();
+  private rowOf: ReadonlyMap<number, number> = new Map();
   private readonly speedOf: (person: number) => number;
 
   constructor(
@@ -275,18 +123,31 @@ export class Traffic {
     speedOf: (person: number) => number,
   ) {
     this.speedOf = speedOf;
-    this.places = places;
     this.height = height;
-    this.tracks = [];
+    this.rovers = new Rovers(height);
+    this.places = places;
+    this.resettle(plan, places);
+  }
+
+  /**
+   * Hands over the town as it is laid out anew. Whoever is on their way goes on along the line that
+   * they are on. Places have names, so nothing about it has to be found again.
+   */
+  resettle(plan: SettlementPlan, places: Places): void {
+    const rows = new Map<number, number>();
+    const tracks: Float32Array[] = [];
     for (const { placement, points, width } of plan.paths) {
       const { structure, kind } = plan.placements[placement]!;
-      if (structure !== null) this.rowOf.set(structure, placement);
-      if (width > 2 && kind !== 'landing-pad') this.tracks.push(points);
+      if (structure !== null) rows.set(structure, placement);
+      if (width > 2 && kind !== 'landing-pad') tracks.push(points);
     }
+    this.places = places;
+    this.rowOf = rows;
+    this.rovers.tracks = tracks;
   }
 
   get isEmpty(): boolean {
-    return this.walks.length + this.rovers.length === 0;
+    return this.walks.length === 0 && this.rovers.isEmpty;
   }
 
   /** Whom the figures stand for, by person. */
@@ -298,7 +159,7 @@ export class Traffic {
   // Ways
 
   private lineBetween(corners: number[], out: Place | null, into: Place | null): Line {
-    const ground = lineOf(corners, this.height);
+    const ground = lineOver(corners, this.height);
     const flat: number[] = [];
     // From the last place inside to the ground, and at the end the other way around.
     if (out?.passage)
@@ -308,17 +169,48 @@ export class Traffic {
     return measured(Float32Array.from(flat));
   }
 
+  /**
+   * Where each of a group stands at its goal: side by side before it, and beside whoever is there
+   * already or on the way there. Whoever mends something does not stand before its door.
+   */
+  private spotsAt(walk: Walk, { key, heading }: Place): Spot[] {
+    const [x, , z] = pointAt(walk.line, lengthOf(walk.line));
+    const taken = this.walks.flatMap((other) => (other === walk ? [] : (other.spots ?? [])));
+    const from = key.startsWith('mend') ? BESIDE_DOOR : 0;
+    // Nobody has to walk through the others to get to a place of their own.
+    const arriving = inCompany(walk.line, lengthOf(walk.line), walk.figures.length);
+    const last = (walk.figures.length - 1) / 2;
+    const spotsFrom = (beside: number): Spot[] => {
+      const row = walk.figures.map((_, i): Spot => {
+        const right = beside + (i - last) * STAND_APART;
+        return [x - Math.cos(heading) * right, z + Math.sin(heading) * right];
+      });
+      return shortestOrder(arriving, row).map((i) => row[i]!);
+    };
+    let spots = spotsFrom(from);
+    for (let step = 0; step < 8; step += 1) {
+      const beside = (from + Math.ceil(step / 2) * STAND_APART) * (step % 2 === 0 ? 1 : -1);
+      spots = spotsFrom(beside);
+      const isFree = spots.every(([a, b]) =>
+        taken.every(([c, d]) => Math.hypot(a - c, b - d) > LEAST_APART),
+      );
+      if (isFree) break;
+    }
+    return spots;
+  }
+
   /** Sends a walk from one of its ends to the other, or from where it is. */
   private setOut(
     walk: Walk,
     from: Place,
     to: Place,
     seconds: number,
-    here?: { rest: number[]; moving: boolean },
+    here?: { corners: number[]; moving: boolean },
   ): void {
-    const corners = this.places.between(here?.rest ?? from.path, to.path, this.stands);
+    const corners = here?.corners ?? this.places.between(from.path, to.path, this.stands);
     walk.from = from;
     walk.to = to;
+    walk.turn = null;
     walk.line = this.lineBetween(corners, here ? null : from, to);
     const inside = (place: Place): number => {
       const points = place.passage?.points ?? [];
@@ -333,61 +225,44 @@ export class Traffic {
     // Whoever goes together goes as fast as the slowest of them.
     const slowest = Math.min(...walk.figures.map(({ person }) => this.speedOf(person)));
     const speed = luck.between(0.93, 1.07) * slowest;
-    const [openSeconds, innerSeconds] = [
-      to.passage?.openSeconds ?? 0,
-      to.passage?.innerSeconds ?? 0,
-    ];
-    const behind = COMPANY[Math.min(walk.figures.length, COMPANY.length) - 1]!.atDoor / speed;
     walk.trip = {
       outMeters,
       inMeters,
       wayMeters: Math.max(0.05, lengthOf(walk.line) - outMeters - inMeters),
       speed,
       outOpens: here ? 0 : (from.passage?.openSeconds ?? 0),
-      inOpens: openSeconds,
-      innerOpens: innerSeconds,
+      inOpens: to.passage?.openSeconds ?? 0,
+      innerOpens: to.passage?.innerSeconds ?? 0,
       moving: here?.moving ?? false,
-      behind,
-      staySeconds:
-        to.staySeconds * luck.between(0.8, 1.2) + lockSeconds(openSeconds, innerSeconds, behind),
+      gaps: walk.figures.map((_, i) => COMPANY[i]!.behind),
+      staySeconds: to.staySeconds * luck.between(0.8, 1.2),
     };
+    walk.spots = to.passage ? null : this.spotsAt(walk, to);
     walk.began = seconds;
   }
 
   /** Does something to a walk without letting anybody jump. */
   private smoothly(walk: Walk, seconds: number, change: () => void): void {
-    const before = walk.figures.map((figure, i) => ({ figure, was: drawn(walk, i, seconds) }));
+    const { line } = walk;
+    const before = new Map(
+      walk.figures.map((figure, i) => [figure, { row: i, was: drawn(walk, i, seconds) }]),
+    );
     change();
-    const strides = before[0]!.was.walked;
-    const order = new Map(before.map(({ figure, was }) => [figure, was]));
-    for (const figure of walk.figures) figure.shift = NO_SHIFT;
-    walk.walked = strides - momentOf(walk.trip, seconds - walk.began).atMeters;
+    // Whoever goes on as before does not get anywhere anew.
+    if (walk.line === line && walk.figures.every((one, i) => before.get(one)?.row === i)) return;
     walk.figures.forEach((figure, i) => {
-      const was = order.get(figure)!;
+      const { was } = before.get(figure)!;
+      Object.assign(figure, { shift: NO_SHIFT, aside: 0, drift: 0 });
       const now = drawn(walk, i, seconds);
+      figure.walked += was.walked - now.walked;
       if (was.hidden || now.hidden) return;
       figure.shift = {
-        x: was.x - now.x,
-        z: was.z - now.z,
-        heading: turnTo(now.heading, was.heading),
-        since: seconds,
+        ...{ x: was.x - now.x, z: was.z - now.z, heading: turnTo(now.heading, was.heading) },
+        ...{ from: now.walked - figure.walked + was.walked - now.walked, since: seconds },
+        isStanding: !walk.trip.moving,
       };
     });
   }
-
-  private stageOf(walk: Walk, seconds: number): Stage {
-    const { trip, from, to, line } = walk;
-    const t = seconds - walk.began;
-    const { atMeters, hidden } = momentOf(trip, t);
-    if (atMeters <= 0) return trip.outMeters > 0 && hidden ? 'waiting' : 'door';
-    if (atMeters < trip.outMeters) return 'door';
-    const front = trip.outMeters + trip.wayMeters;
-    if (atMeters >= front + trip.inMeters) return trip.inMeters > 0 ? 'inside' : 'there';
-    if (atMeters >= front - 0.5) return 'door';
-    const [x, , z] = pointAt(line, atMeters);
-    return nearnessTo(from.path, x, z) <= nearnessTo(to.path, x, z) ? 'from' : 'to';
-  }
-
   // -------------------------------------------------------------------------
   // Plans
 
@@ -423,7 +298,7 @@ export class Traffic {
 
     // Whoever has nobody left to be is gone.
     let count = this.count;
-    while (count > outings.living && this.walks.length > 0)
+    while (fast && count > outings.living && this.walks.length > 0)
       count -= this.walks.pop()!.figures.length;
 
     const asked = wanted.reduce((sum, { ages }) => sum + ages.length, 0);
@@ -437,7 +312,7 @@ export class Traffic {
       count += one.ages.length;
       this.start(one, seconds, anew, isRare || fast ? 1 : START_SECONDS);
     }
-    this.planRovers(outings.living, seconds, anew);
+    this.rovers.plan(outings.living, seconds, anew);
   }
 
   /** Lets a new group come out of a door, or puts it somewhere along its way. */
@@ -449,23 +324,28 @@ export class Traffic {
         id: (this.made += 1),
         person,
         scale: scaleAt(ages[i]!),
-        shift: NO_SHIFT,
+        ...{ shift: NO_SHIFT, walked: 0, aside: 0, drift: 0, facing: null },
       })),
       ...{ home, goal, from: home, to: goal },
       line: { points: new Float32Array(6), along: new Float32Array(2) },
       trip: {} as Trip,
-      began: 0,
-      walked: 0,
+      ...{ began: 0, spots: null, pace: 1, stood: 0, waits: null, file: 0, turn: null },
       isOver: false,
     };
     const luck = new RandomStream('round', errand.people[0]!, goal.key);
     const [from, to] = errand.kind === 'from the ship' ? [goal, home] : [home, goal];
     this.setOut(walk, from, to, seconds);
-    if (anywhere) {
-      // Somewhere on the way there, on the way back, or at one of its ends.
+    let isPlaced = false;
+    // Somewhere on the way there, on the way back, or at one of its ends, where nobody else is.
+    for (let tries = 0; tries < 8 && anywhere && !isPlaced; tries += 1) {
       walk.began = seconds - luck.uniform() * 2 * tripSeconds(walk.trip);
       this.advance(walk, seconds);
-    } else walk.began += luck.uniform() * within;
+      isPlaced = !this.isInTheWay(walk, seconds);
+    }
+    if (!isPlaced) {
+      if (anywhere) this.setOut(walk, from, to, seconds);
+      walk.began += luck.uniform() * within;
+    }
     this.walks.push(walk);
   }
 
@@ -483,20 +363,33 @@ export class Traffic {
   ): void {
     const small = walk.figures.filter(({ scale }) => isChild(scale));
     const large = walk.figures.filter(({ scale }) => !isChild(scale));
-    walk.figures = errand.people.map((person, i) => {
-      const from = ages[i]! < GROWN && small.length > 0 ? small : large.length > 0 ? large : small;
-      const figure = from.find((one) => one.person === person) ?? from[0]!;
-      from.splice(from.indexOf(figure), 1);
-      const wanted = scaleAt(ages[i]!);
-      const scale = figure.scale + clamp(wanted - figure.scale, -GROWTH, GROWTH);
-      figure.person = person;
-      figure.scale = scale;
-      return figure;
-    });
+    const known = new Set(walk.figures.map(({ person }) => person));
+    const areSame = errand.people.every((person) => known.has(person));
+    // Whoever goes on together keeps their order.
+    const figures = areSame
+      ? null
+      : errand.people.map((person, i) => {
+          const from =
+            ages[i]! < GROWN && small.length > 0 ? small : large.length > 0 ? large : small;
+          const figure = from.find((one) => one.person === person) ?? from[0]!;
+          from.splice(from.indexOf(figure), 1);
+          const wanted = scaleAt(ages[i]!);
+          const scale = figure.scale + clamp(wanted - figure.scale, -GROWTH, GROWTH);
+          figure.person = person;
+          figure.scale = scale;
+          return figure;
+        });
+    if (figures) walk.figures = figures;
+    else
+      for (const figure of walk.figures) {
+        const wanted = scaleAt(ages[errand.people.indexOf(figure.person)]!);
+        figure.scale += clamp(wanted - figure.scale, -GROWTH, GROWTH);
+      }
     walk.errand = errand;
     walk.home = home;
     walk.goal = goal;
     walk.isOver = false;
+    walk.turn = null;
   }
 
   /** Those who are out for the same thing as before go on. */
@@ -514,7 +407,7 @@ export class Traffic {
 
   /** Other figures on the same ways take over the errands of the day. */
   private handOver(waiting: Set<Wanted>, free: Set<Walk>, seconds: number, fast: boolean): void {
-    const stages = new Map([...free].map((walk) => [walk, this.stageOf(walk, seconds)]));
+    const stages = new Map([...free].map((walk) => [walk, stageOf(walk, seconds)]));
     for (const one of waiting) {
       if (free.size === 0) break;
       const { errand, home, goal, ages } = one;
@@ -525,6 +418,8 @@ export class Traffic {
         const stage = stages.get(walk)!;
         let fits = 0;
         if (stage === 'waiting') continue;
+        // At a door, each of them has a turn, and nobody becomes somebody else.
+        if (stage === 'door' && walk.figures.length > 1) continue;
         if (walk.to.key === goal.key) fits = 4;
         else if (walk.to.key === home.key) fits = 3;
         // Nobody is sent this way and that while the years fly by.
@@ -553,7 +448,32 @@ export class Traffic {
   private redirect(walk: Walk, from: Place, to: Place, seconds: number): void {
     const { atMeters, pace } = momentOf(walk.trip, seconds - walk.began);
     const [x, , z] = pointAt(walk.line, atMeters);
-    this.setOut(walk, from, to, seconds, { rest: restOf(from.path, x, z), moving: pace > 0.5 });
+    const cornersFrom = (atX: number, atZ: number): number[] =>
+      this.places.between(restOf(from.path, atX, atZ), to.path, this.stands);
+    if (pace * walk.pace < MOVES) {
+      this.setOut(walk, from, to, seconds, { corners: cornersFrom(x, z), moving: false });
+      return;
+    }
+    // Whoever walks goes on for a step, and then takes the bend.
+    const [ax, , az] = pointAt(walk.line, Math.max(0, atMeters - BEND));
+    const [bx, , bz] = pointAt(walk.line, Math.min(lengthOf(walk.line), atMeters + BEND));
+    const step = BEND / Math.max(0.1, Math.hypot(bx - ax, bz - az));
+    const [dx, dz] = [(bx - ax) * step, (bz - az) * step];
+    const corners = cornersFrom(x + dx, z + dz);
+    const [cx = x, cz = z] = corners.slice(2);
+    const isBack = (cx - x - dx) * dx + (cz - z - dz) * dz < 0;
+    if (isBack && walk.figures.length > 1) walk.turn = { from, to };
+    else this.setOut(walk, from, to, seconds, { corners: [x, z, ...corners], moving: true });
+  }
+
+  /** Lets a group that has stopped turn around, each on their spot. */
+  private turnBack(walk: Walk, { from, to }: { from: Place; to: Place }, seconds: number): void {
+    this.smoothly(walk, seconds, () => {
+      const stood = spotsOf(walk, seconds);
+      walk.pace = 0;
+      this.redirect(walk, from, to, seconds);
+      regroup(walk, stood);
+    });
   }
 
   /**
@@ -596,7 +516,7 @@ export class Traffic {
     };
     this.walks = this.walks.filter((walk) => {
       if (!isFree(walk)) return true;
-      const stage = this.stageOf(walk, seconds);
+      const stage = stageOf(walk, seconds);
       if (stage === 'waiting' || stage === 'inside') return false;
       const house = structureOf(walk.to);
       const people = house === null || !isUsed(house) ? null : peopleOf(walk, house);
@@ -620,28 +540,6 @@ export class Traffic {
     });
   }
 
-  private planRovers(living: number, seconds: number, anew: boolean): void {
-    const wanted = Math.min(MOST_ROVERS, Math.ceil(living / PEOPLE_PER_ROVER), this.tracks.length);
-    // While a town shrinks, a rover finishes its lap. When nobody is left, nobody drives it.
-    if (anew || living === 0) this.rovers = [];
-    this.rovers.forEach((rover, i) => {
-      const lap = (2 * lengthOf(rover.line)) / rover.speed;
-      if (i < wanted) rover.until = null;
-      else rover.until ??= rover.began + Math.ceil((seconds - rover.began) / lap) * lap;
-    });
-    for (let i = this.rovers.length; i < wanted; i += 1) {
-      const luck = new RandomStream('rover', i);
-      const track = [...this.tracks[(i * 7) % this.tracks.length]!];
-      const rover = {
-        line: lineOf(track, this.height),
-        speed: luck.between(2.6, 3.6),
-        began: seconds - (anew ? luck.between(0, 900) : 0),
-        until: null,
-      };
-      if (lengthOf(rover.line) > 12) this.rovers.push(rover);
-    }
-  }
-
   // -------------------------------------------------------------------------
   // Moments
 
@@ -653,27 +551,106 @@ export class Traffic {
       const isHome = walk.to.key === walk.home.key;
       if (walk.isOver && (isHome || walk.to.passage)) return false;
       this.smoothly(walk, at, () => {
-        this.setOut(walk, walk.to, isHome ? walk.goal : walk.home, at);
+        const { to } = walk;
+        const stood = to.passage ? null : spotsOf(walk, at);
+        this.setOut(walk, to, isHome ? walk.goal : walk.home, at);
+        if (stood) regroup(walk, stood);
       });
     }
     return true;
   }
 
+  /** Whether somebody is where others are already, or at a door that others use or wait for. */
+  private isInTheWay(walk: Walk, seconds: number): boolean {
+    if (this.doorways.isBusy(walk, this.walks, seconds)) return true;
+    const spots = spotsOf(walk, seconds);
+    return this.walks.some((other) =>
+      spotsOf(other, seconds).some(([x, z]) =>
+        spots.some(([a, b]) => Math.hypot(a - x, b - z) < STAND_APART),
+      ),
+    );
+  }
+
+  /** Lets nobody come out of a door that somebody else needs, and those inside for good be gone. */
+  private keepDoors(seconds: number): void {
+    this.walks = this.walks.filter((walk) => !walk.isOver || stageOf(walk, seconds) !== 'inside');
+    for (const walk of this.walks) {
+      const isAboutTo = walk.trip.outMeters > 0 && Math.abs(seconds - walk.began) < LONGEST_STEP;
+      if (!isAboutTo || walk.began < this.roomMade) continue;
+      if (!this.doorways.maySetOut(walk, this.walks, seconds)) walk.began = seconds + ASKS_AGAIN;
+    }
+    this.doorways.lineUp(this.walks, seconds);
+  }
+
+  /** Lets everybody make room for everybody else since the last moment. */
+  private makeRoom(seconds: number): void {
+    const passed = seconds - this.roomMade;
+    if (passed <= 0 || passed > LONGEST_STEP) {
+      // Nobody has seen how they got here.
+      if (passed !== 0)
+        for (const walk of this.walks) {
+          if (walk.turn) this.turnBack(walk, walk.turn, seconds);
+          Object.assign(walk, { pace: 1, stood: 0, waits: null, file: 0 });
+          for (const figure of walk.figures) Object.assign(figure, { aside: 0, drift: 0 });
+        }
+      this.roomMade = seconds;
+      return;
+    }
+    this.keepDoors(seconds);
+    this.roomMade = seconds;
+    const bodies: (Body & { walk: Walk; figure: Figure; right: number })[] = [];
+    for (const walk of this.walks) {
+      const { trip, began, figures, waits, to } = walk;
+      const isWalking = isOnWay(walk, seconds);
+      const line = { line: waits && to.key, ticket: waits?.ticket ?? 0 };
+      figures.forEach((figure, i) => {
+        const { x, z, ahead, heading, pace, hidden, right } = drawn(walk, i, seconds);
+        if (hidden) return;
+        const { atMeters, pace: usual } = momentOf(trip, seconds - began, i);
+        const isFree = isWalking && doorAway(trip, atMeters) > ROOM_FROM;
+        bodies.push({
+          ...{ group: walk, x, z, heading: isFree ? ahead : heading },
+          ...{ speed: pace * trip.speed, usual: usual * trip.speed, isFree },
+          ...{ ...line, walk, figure, right },
+        });
+      });
+    }
+    const advice = makeRoom(bodies);
+    const byWalk = new Map<Walk, Advice[]>();
+    bodies.forEach(({ walk, figure, right, speed }, i) => {
+      byWalk.set(walk, [...(byWalk.get(walk) ?? []), advice[i]!]);
+      stepAside(figure, advice[i]!, { right, speed, passed });
+    });
+    for (const walk of this.walks) {
+      const hasStopped = walk.pace < 0.05 || !isOnWay(walk, seconds);
+      if (walk.turn && hasStopped) this.turnBack(walk, walk.turn, seconds);
+      else slowDown(walk, byWalk.get(walk) ?? [], seconds, passed);
+    }
+    this.rovers.makeRoom(bodies, seconds, passed);
+  }
+
   /** Where everybody is who can be seen after some seconds. Time only runs forward. */
   at(seconds: number): Outsider[] {
     this.walks = this.walks.filter((walk) => this.advance(walk, seconds));
-    this.rovers = this.rovers.filter(({ until }) => until === null || seconds < until);
+    this.makeRoom(seconds);
+    const passed = seconds - this.seenAt;
+    this.seenAt = seconds;
     const seen: Outsider[] = [];
-    const thing = { variant: 0, structure: null };
     for (const walk of this.walks)
-      walk.figures.forEach(({ id, person, scale }, i) => {
-        const { x, y, z, heading, pace, walked, hidden } = drawn(walk, i, seconds);
+      walk.figures.forEach((figure, i) => {
+        const { id, person, scale } = figure;
+        const { x, y, z, heading: wanted, pace, walked, hidden } = drawn(walk, i, seconds);
+        const { facing } = figure;
+        const isNew = facing === null || passed < 0 || passed > LONGEST_STEP;
+        const most = TURNS * passed;
+        const heading = isNew ? wanted : facing + clamp(turnTo(facing, wanted), -most, most);
+        figure.facing = hidden ? null : heading;
         if (hidden) return;
         // A child has a figure of its own, with a large head and short legs.
         const { stature, size } = outlineFor(scale);
         seen.push({
           ...{ structure: null, variant: stature.version },
-          ...{ kind: 'walker', x, y, z, heading, scale: size },
+          ...{ kind: 'walker', x, y: y ?? this.height(x, z), z, heading, scale: size },
           // Nobody walks in step.
           motion: gait(walked / size + id * STRIDE_APART, pace, stature.version),
           figure: id,
@@ -682,45 +659,32 @@ export class Traffic {
           homeward: walk.to.key === walk.home.key,
         });
       });
-    for (const { line, speed, began } of this.rovers) {
-      // Whoever reaches the end of a track turns back.
-      const length = lengthOf(line);
-      const lap = ((seconds - began) * speed) % (2 * length);
-      const homeward = lap > length;
-      const at = homeward ? 2 * length - lap : lap;
-      const [x, y, z] = pointAt(line, at);
-      const direction = directionAt(line, at);
-      const heading = direction.heading + (homeward ? Math.PI : 0);
-      // Rovers keep to the right as well.
-      const aside = 1.6 * direction.straight;
-      seen.push({
-        ...thing,
-        ...{ kind: 'rover', x: x - Math.cos(heading) * aside, y, z: z + Math.sin(heading) * aside },
-        ...{ heading, scale: 1, figure: -1, person: -1, errand: null, homeward },
-      });
-    }
+    for (const rover of this.rovers.at(seconds))
+      seen.push({ ...rover, figure: -1, person: -1, errand: null, homeward: false });
     return seen;
   }
 
   /** How far each door is open for those who walk through it, by the row of its building. */
   doorsAt(seconds: number): Map<number, Movement> {
-    const doors = new Map<number, number>();
-    const open = (row: number, share: number): void => {
-      doors.set(row, Math.max(doors.get(row) ?? 0, share));
+    const doors = new Map<string, number>();
+    const inner = new Map<string, number>();
+    const open = (which: Map<string, number>, { key }: Place, share: number): void => {
+      which.set(key, Math.max(which.get(key) ?? 0, share));
     };
     for (const { trip, from, to, began } of this.walks) {
-      const { outOpen, inOpen } = momentOf(trip, seconds - began);
-      if (trip.outOpens > 0) open(from.passage!.row, outOpen);
-      if (trip.inOpens > 0) open(to.passage!.row, inOpen);
+      const { outOpen, inOpen, innerOpen } = momentOf(trip, seconds - began);
+      if (trip.outOpens > 0) open(doors, from, outOpen);
+      if (trip.inOpens > 0) open(doors, to, inOpen);
+      if (innerOpen > 0) open(inner, to, innerOpen);
     }
     const moves = new Map<number, Movement>();
-    for (const [row, share] of doors) moves.set(row, { name: 'door', share });
-    // One motion plays in a building at a time, so an inner door waits for an outer one that is open.
-    for (const { trip, to, began } of this.walks) {
-      const row = to.passage?.row;
-      const share = trip.innerOpens ? momentOf(trip, seconds - began).innerOpen : 0;
-      if (row !== undefined && share > 0 && !doors.get(row))
-        moves.set(row, { name: INNER_DOOR, share });
+    for (const [key, share] of doors) {
+      // Somebody may have stepped in, and then a house may never have been built.
+      const row = this.rowOf.get(structureOf({ key })!);
+      if (row === undefined) continue;
+      // One motion plays in a building at a time, so the inner door waits for the outer one to shut.
+      const within = share > 0 ? undefined : inner.get(key);
+      moves.set(row, within ? { name: INNER_DOOR, share: within } : { name: 'door', share });
     }
     return moves;
   }
@@ -739,7 +703,7 @@ interface Wanted {
 const keyOf = ({ kind, people, to }: Errand): string =>
   `${people.join('+')} ${kind} ${JSON.stringify(to)}`;
 
-const structureOf = ({ key }: Place): number | null => {
+const structureOf = ({ key }: Pick<Place, 'key'>): number | null => {
   const found = /^structure (\d+)$/.exec(key);
   return found ? Number(found[1]) : null;
 };
@@ -749,17 +713,6 @@ function sameShape({ figures }: Walk, ages: readonly number[]): boolean {
   if (figures.length !== ages.length) return false;
   const children = figures.filter(({ scale }) => isChild(scale)).length;
   return children === ages.filter((age) => age < GROWN).length;
-}
-
-function nearnessTo(path: ArrayLike<number>, x: number, z: number): number {
-  let least = Infinity;
-  for (let i = 0; i + 3 < path.length; i += 2) {
-    const [ax, az] = [path[i]!, path[i + 1]!];
-    const [bx, bz] = [path[i + 2]! - ax, path[i + 3]! - az];
-    const t = clamp(((x - ax) * bx + (z - az) * bz) / Math.max(1e-6, bx * bx + bz * bz), 0, 1);
-    least = Math.min(least, Math.hypot(ax + bx * t - x, az + bz * t - z));
-  }
-  return least;
 }
 
 const farFrom = (near: { x: number; z: number }, path: ArrayLike<number>): number =>

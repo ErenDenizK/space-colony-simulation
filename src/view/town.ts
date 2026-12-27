@@ -52,6 +52,7 @@ import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
+import { ownerOrSpot } from './names.ts';
 import { troddenBy, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
@@ -558,8 +559,8 @@ export class Town {
       const share = clamp(this.grown[row]!, 0.02, 1);
       const { tall, built, lean } = standing(p.kind, share);
       // What is built onto a house leans, cracks, and fades like that house.
-      const lot = p.structure ?? (p.on === undefined ? null : this.placements[p.on]!.structure);
-      const random = new RandomStream('tone', lot ?? row);
+      const owner = p.on === undefined ? p : this.placements[p.on]!;
+      const random = new RandomStream('tone', ownerOrSpot(owner));
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),

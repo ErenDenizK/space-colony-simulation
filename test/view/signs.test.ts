@@ -82,7 +82,7 @@ describe('lamps that go out in an order', () => {
 
   it('burn in the lanterns on a deck only once the work is done', () => {
     const { state, signs } = real(0);
-    const lantern = { kind: 'deck-lamp', structure: null } as Placement;
+    const lantern = { kind: 'deck-lamp', structure: null, x: 0, z: 0 } as Placement;
     const at = (clock: number | null): number =>
       windowLights({
         placements: [lantern],

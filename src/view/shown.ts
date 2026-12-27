@@ -3,21 +3,15 @@
 import { Vector3, Vector4 } from 'three';
 import { lerp, smoothstep } from '../core/math.ts';
 import { tradeOn } from '../core/colony/colony.ts';
-import { stonesOf, type Stone } from '../core/colony/stones.ts';
-import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
-import type { Planet } from '../core/planet/parameters.ts';
-import type { PlanetFacts } from '../core/planet/physics.ts';
-import { additionsTo, homesOf } from './homes.ts';
+import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
-import { fitPattern, highestReach } from './look.ts';
-import { Leaning, standAmong } from './graves.ts';
+import { standAmong } from './graves.ts';
 import { risenAt, SINKING_DAYS } from './afloat.ts';
 import type { Answering, Asked } from './asking.ts';
 import { shipAt } from './berth.ts';
 import { deckAt } from './deck-ways.ts';
-import { ErrandRecord } from './errands.ts';
 import type { Wall } from './camera/camera.ts';
 import {
   benchAfloat,
@@ -32,27 +26,17 @@ import {
 } from './bench.ts';
 import { BenchVisit } from './bench-visit.ts';
 import type { TownNow } from './heard.ts';
-import { heapAt, heapGrowth, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
-import { Flotilla } from './flotilla.ts';
-import { MarkRecord } from './marks.ts';
-import { NeglectRecord, leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
+import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
+import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
-import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
+import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
-import { rotorOf, turned, type Rotor } from './rotors.ts';
-import {
-  footprint,
-  planSettlement,
-  rackStep,
-  ROOM,
-  type GroundProbe,
-  type Placement,
-  type SettlementPlan,
-  versionOf,
-} from './settlement.ts';
-import { Sites, type Hall, type Turn } from './sites.ts';
-import { giantBearing, starDirection } from './sky.ts';
+import { atOnce, Reading, type Grounds, type Place } from './reading.ts';
+import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
+import { rackStep, type Placement, type SettlementPlan } from './settlement.ts';
+import type { Hall, Turn } from './sites.ts';
+import { starDirection } from './sky.ts';
 import {
   bankOf,
   driftAfter,
@@ -63,41 +47,35 @@ import {
   stoneInWind,
   tracesAfter,
   treadOf,
-  type Pad,
 } from './settling.ts';
-import { SHIP_DAYS, shipAwayOn, shipHeightAt, touchdownsOf } from './pad.ts';
-import type { OpenGround } from './sills.ts';
-import { SignRecord, outdoorsOn } from './signs.ts';
-import { directionFromSite, type Terrain } from './terrain.ts';
+import { SHIP_DAYS, shipAwayOn, shipHeightAt } from './pad.ts';
+import { outdoorsOn } from './signs.ts';
 import type { TargetWindow, Town } from './town.ts';
-import { TraceRecord } from './traces.ts';
 import { scaleAt, Traffic, type Outsider } from './traffic.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
-import { WarmthRecord } from './warmth.ts';
-import { drawnGround } from './drawn-ground.ts';
-import { NearStones } from './near-stones.ts';
-import { FARTHEST_BLOCK } from './scree.ts';
 import { isExact } from './contact.ts';
-import { Places } from './places.ts';
 import { Rooms, type Inside } from './rooms.ts';
-import { stretchesOf, waysOf } from './ways.ts';
 import {
   AT_ONCE,
   BUILDING_SECONDS,
   FALLING_SECONDS,
   HEAP_SECONDS,
+  LITTLE_SOIL,
   Following,
   LAMP_SECONDS,
   leftBefore,
+  ONLY,
   Pace,
+  QUIET_HEAP_SECONDS,
   risenBy,
   secondsFor,
+  STEEPEST,
   Steady,
   STORES_SECONDS,
   STORES_SPAN,
 } from './unfolding.ts';
 import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
-import { groundAt, shoreAt, type WorldData } from './world.ts';
+import { groundAt } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
 const RISE_DAYS = 40;
@@ -112,8 +90,6 @@ const SITE_LAMP = { dark: 0.36, day: 0.08 };
 const RISING_STEPS = 60;
 /** The shelves waver by so much without anybody taking notice, as a share of what they hold. */
 const WAVERS = 0.08;
-/** Hour at which the last light stands beside the town, as a share of the day. */
-const EVENING = 0.77;
 /**
  * What went farther than this between two pictures has other people around it, in meters, or as a
  * share of how far it reaches.
@@ -145,28 +121,11 @@ const COMPANY_SIGHT = 45;
 const STORY = 10;
 /** Days before the end after which a last resident counts only about a third as much. */
 const STORY_DAYS = 500;
-/** Share of the ground under frost below which nobody would see where it is gone. */
-const LEAST_FROST = 0.02;
-
 /** Days after which the ground around things is shaped anew. */
 const SETTLING_DAYS = 90;
 
 /** Height of a roof over the ground of its house, in meters. */
 const ROOF = 4;
-/** Children get smaller stones. */
-function sizeOfStone({ bornDay, end }: Person): number {
-  const ageYears = ((end?.day ?? bornDay) - bornDay) / DAYS_PER_YEAR;
-  return 0.55 + 0.45 * smoothstep(2, 16, ageYears);
-}
-
-/** The planet that a colony stands on, as the picture knows it. */
-export interface Place {
-  planet: Planet;
-  facts: PlanetFacts;
-  world: WorldData;
-  terrain: Terrain;
-}
-
 /** Height of what people leave of a building that they take apart, in meters. */
 const FLOOR_HEIGHT = 1;
 
@@ -206,64 +165,24 @@ const OLD_RAFT_YEARS = 40;
 /** After so many broken joints, mended places are all over it. */
 const MENDED_ALL_OVER = 10;
 
-/** How far above the highest waves people put their floors, in meters (invented). */
-const FREEBOARD_METERS = 0.5;
-
-/** What people find out about a place before they build there. */
-export function probeOf(world: WorldData, terrain: Terrain): GroundProbe {
-  const { look, frame } = world;
-  const dry =
-    look.sea.kind === 'none' ? -Infinity : highestReach(look, frame.up[1]) + FREEBOARD_METERS;
-  return (x, z) => {
-    const y = groundAt(world, terrain, x, z);
-    const lean = Math.max(
-      Math.abs(groundAt(world, terrain, x + 14, z) - y),
-      Math.abs(groundAt(world, terrain, x, z + 14) - y),
-    );
-    const { wet, aboveSea } = shoreAt(world, terrain, x, z);
-    // People build between the holes, not in them.
-    const hollow = [-7, 0, 7].some((step) =>
-      terrain.craters.isHollow(directionFromSite(frame, x + step, 0, z + step * 0.6)),
-    );
-    return {
-      y,
-      steep: lean > 5 || aboveSea < 0.75 || hollow,
-      wet,
-      aboveSea,
-      flooded: aboveSea < dry,
-      blocks: () => terrain.blocksAt(directionFromSite(frame, x, 0, z)),
-    };
-  };
-}
-
-/** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
-const EXACT_WITHIN = 240;
-
 export class ShownColony {
-  readonly state: ColonyState;
-  readonly plan: SettlementPlan;
+  private readonly place: Place;
+  readonly town: Town;
+  /**
+   * Everything that follows from the state of the colony. `grow` puts another one here, and all that
+   * stands below goes on. So a field that somebody adds to this class is remembered from one state
+   * to the next, and what follows from the state belongs to `Reading`.
+   */
+  private reading: Reading;
   /** The window that the descent ends at. */
   target: TargetWindow | null = null;
   /** The place that a free eye looks at. People are drawn around it, and not around the target. */
   near: { x: number; z: number } | null = null;
   /** Homes with a lit front window at this moment. */
   litHomes = 0;
-  private readonly place: Place;
-  readonly town: Town;
   private stays: Stay[];
-  /** The last day on which it is known who lives where. */
-  private readonly lastDay: number;
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
-  private readonly neglect: NeglectRecord;
-  private readonly marks: MarkRecord;
-  /** Null where there is no ground. */
-  private readonly traces: TraceRecord | null;
-  private readonly leaning: Leaning;
-  private readonly signs: SignRecord;
-  /** Null where no air lies frozen on the ground. */
-  private readonly warmth: WarmthRecord | null;
-  private readonly touchdowns: readonly number[];
   private readonly pace = new Pace();
   /** For each placement, how much of it stands and how far it has fallen in, and how each lamp burns. */
   private readonly risen = new Following();
@@ -274,8 +193,7 @@ export class ShownColony {
   private readonly heaped = new Following();
   /** How far the ship is away from its pad. */
   private readonly away = new Following();
-  private readonly stones: readonly Stone[];
-  private readonly errands: ErrandRecord;
+  private readonly spinning = new Spinning();
   private readonly traffic: Traffic;
   /** The bodies of whoever is near the eye. */
   private readonly walkers: Walkers;
@@ -295,7 +213,6 @@ export class ShownColony {
   /** Whether a tool draws single pictures. Then nobody waits for a body of their own. */
   isExact = false;
   private rotors: Rotor[] = [];
-  private readonly sites: Sites;
   /** The halls of cloth over building sites, as last drawn. */
   private halls: readonly Hall[] = [];
   /** Who comes to the bench on the heap in these evenings. */
@@ -306,140 +223,70 @@ export class ShownColony {
   /** Those who sit there just now, as last drawn. */
   private seated: Placement[] = [];
   /** Where the wind comes from, as an angle around y. */
-  /** Ways from the watch to houses that were looked for already. */
-  private readonly bends = new Map<number, Bend | null>();
-  /** What stood on the day that was asked about last. */
-  private stood: { day: number; things: readonly Answering[] } = { day: NaN, things: [] };
   private readonly windward: number;
-  /** Size of the heap of soil on any day. */
-  private readonly growth: (day: number) => number;
   /** How bright each lamp is, and how bright it should be on this day. */
   private lights: Float32Array = new Float32Array(0);
   private due: Float32Array = new Float32Array(0);
   private readonly rooms = new Rooms();
   /** Seconds for which somebody has been looking. */
   private passed = 0;
-  private shownKey = '';
-  private readonly slopes = new Map<Placement, readonly [number, number]>();
-  /** Height of the open ground as its mesh has it, which rounds small humps off. */
-  private openGround: OpenGround = (x, z) => groundAt(this.place.world, this.place.terrain, x, z);
-  private pads: readonly Pad[] = [];
-  /** Null where no ground is. */
-  private readonly nearStones: NearStones | null = null;
-  private settledKey = '';
-  /** How many meshes had arrived when the foot of something was only a guess, or null. */
-  private guessedAt: number | null = null;
-  /** Whether the foot of something is only a guess, and models that are not known exactly yet. */
-  private isGuessed = false;
-  private vague: readonly ObjectModel[] = [];
   private day = 0;
   private clock = 0.8;
-  private lastStand: Stand | null | undefined;
-  /** The rafts of a town at sea. */
-  private readonly flotilla: Flotilla | null;
 
   /** With `growing`, later states of this colony will follow, and nothing may move until then. */
   constructor(place: Place, town: Town, state: ColonyState, growing = false) {
     this.place = place;
     this.town = town;
-    this.state = state;
-    const { planet, facts, world, terrain } = place;
-    const homes = homesOf(state, facts);
-    const growth = heapGrowth(state, (structure) => {
-      const { width, depth } = footprint(structure.kind, versionOf(structure, homes));
-      return width * depth;
-    });
-    this.growth = growing ? (day) => Math.min(growth(day), ROOM.scale) : growth;
-    const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
-    const stones = stonesOf(state);
-    this.stones = stones;
-    /** Whether there is ground that wind, frost, and feet can shape. */
-    const firm = !world.look.cloudWorld && !world.look.landless;
-    this.plan = planSettlement(
-      state.structures,
-      probeOf(world, terrain),
-      world.look.landless
-        ? 'sea'
-        : world.look.cloudWorld
-          ? null
-          : fitPattern(world.look.pattern, world.against),
-      world.front,
-      planet.id,
-      {
-        glow: evening && Math.atan2(evening.x, evening.z),
-        giant: giantBearing(planet.parameters, facts),
-        bySea: world.look.sea.kind !== 'none',
-        scale: this.growth(state.clock.day),
-        stones: stones.map(({ person, day }) => ({
-          day,
-          size: sizeOfStone(state.people[person]!),
-        })),
-        growing,
-      },
-      world.surface.wind + Math.PI,
-      homes,
+    this.reading = atOnce(Reading.of(place, state, growing, this.grounds));
+    this.stays = assignWindows(state.people, this.reading.lastDay);
+    this.windward = place.world.surface.wind + Math.PI;
+    this.walkers = new Walkers(state, place.facts, place.world.surface.wind);
+    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.floor, (person) =>
+      this.walkers.speedOf(person),
     );
-    // Rafts sway, and only what carries the number of a structure sways with them.
-    if (!this.plan.fleet)
-      this.plan.placements.push(...additionsTo(this.plan.placements, state, facts));
-    this.sites = new Sites(this.plan.placements);
-    this.windward = world.surface.wind + Math.PI;
-    this.flotilla = this.plan.fleet ? new Flotilla(this.plan.fleet, world) : null;
-    const { footing } = world.surface;
-    this.traces = firm ? new TraceRecord(state, this.plan.placements, footing, planet.id) : null;
-    for (const block of this.traces?.blocks ?? [])
-      this.plan.placements.push({ ...block, y: groundAt(world, terrain, block.x, block.z) });
-    this.leaning = new Leaning(
-      this.plan.placements.filter(({ kind }) => kind === 'stone'),
-      state.log.filter(({ kind, weight }) => kind === 'quake' && weight > 0),
-      facts.gravity,
-      planet.id,
-    );
-    // Its days go on until the next state is there, and people stay at home until then.
-    this.lastDay = growing && !state.outcome ? Infinity : state.clock.day;
-    this.stays = assignWindows(state.people, this.lastDay);
-    this.neglect = new NeglectRecord(state);
-    this.marks = new MarkRecord(state, (structure) => versionOf(structure, homes));
-    this.signs = new SignRecord(state, this.plan.placements);
-    this.errands = new ErrandRecord(state, stones);
-    this.walkers = new Walkers(state, facts, world.surface.wind);
-    this.traffic = new Traffic(
-      this.plan,
-      new Places(this.plan, stones, this.floor),
-      this.floor,
-      (person) => this.walkers.speedOf(person),
-    );
-    if (firm) {
-      const drawn = drawnGround(world.mesh, FARTHEST_BLOCK);
-      this.openGround = drawn;
-      for (const block of this.plan.placements)
-        if (block.kind === 'boulder' && Math.hypot(block.x, block.z) > EXACT_WITHIN)
-          block.y += drawn(block.x, block.z) - groundAt(world, terrain, block.x, block.z);
-      this.nearStones = new NearStones({
-        heightAt: (x, z) => drawn(x, z) + padLift(this.pads, x, z),
-        aboveSea: (x, z) => shoreAt(world, terrain, x, z).aboveSea,
-        footing: world.surface.footing,
-        wind: world.surface.wind,
-        blocks: world.mesh.blocks,
-        key: planet.id,
-      });
-      const { placements, paths } = this.plan;
-      this.nearStones.avoid(
-        placements,
-        stretchesOf(waysOf(placements, paths), () => 1),
-        this.traces?.holes,
-      );
+  }
+
+  /** The colony as far as it is known. */
+  get state(): ColonyState {
+    return this.reading.state;
+  }
+
+  /** Where everything stands. */
+  get plan(): SettlementPlan {
+    return this.reading.plan;
+  }
+
+  /** Reads a later state of this colony step by step, while the picture goes on. See `grow`. */
+  read(state: ColonyState): Generator<void, Reading> {
+    const isThere = (row: number): boolean => this.growthOf(row) > 0;
+    return Reading.of(this.place, state, true, this.grounds, { reading: this.reading, isThere });
+  }
+
+  /**
+   * Goes on with a later state of this colony. Everybody goes on walking, and everything goes on
+   * from where it was. What is new begins at nothing.
+   */
+  grow(reading: Reading): void {
+    const { target, house, reading: before } = this;
+    this.reading = reading;
+    const { state, plan, layout } = reading;
+    this.follow(this.followed);
+    const row = plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
+    this.target = target && row >= 0 ? { placement: row, slot: target.slot } : null;
+    this.walkers.take(state);
+    if (layout !== before.layout) {
+      this.traffic.resettle(plan, layout.places);
+      // The last plan knows only the old rows, so the next one must not wait.
+      if (this.planned) Object.assign(this.planned, { key: '', seconds: -Infinity });
     }
-    this.warmth =
-      !firm || world.look.ground.frost < LEAST_FROST || facts.frostBar <= 0
-        ? null
-        : new WarmthRecord(state, facts, this.plan.placements, this.neglect, this.signs);
-    this.touchdowns = touchdownsOf(state);
+    // Until the next moment, everything is what it was, under its new row.
+    this.moveTo(this.day, this.clock, this.passed);
   }
 
   /** Everything about this moment that gives something to hear. */
   heard(walked: number): TownNow {
-    const { state, plan, day, hour, stays, signs, lights, rotors } = this;
+    const { state, plan, day, hour, stays, lights, rotors } = this;
+    const { signs, neglect } = this.reading;
     return {
       state,
       placements: plan.placements,
@@ -449,7 +296,7 @@ export class ShownColony {
       signs,
       lights,
       rotors,
-      populated: day < this.neglect.endedDay,
+      populated: day < neglect.endedDay,
       walked,
       doors: this.traffic.doorsAt(walked),
       stands: (placement) => this.wantedOf(placement) >= 1,
@@ -481,7 +328,7 @@ export class ShownColony {
     const structure = this.state.structures[placement.structure]!;
     let risen = structure.builtDay <= 0 ? 1 : risenBy(structure.builtDay, this.day, rising);
     // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
-    const end = this.marks.endOf(structure.id, this.day);
+    const end = this.reading.marks.endOf(structure.id, this.day);
     if (end?.ending === 'cut loose') risen *= smoothstep(RISE_DAYS, 0, this.day - end.day);
     risen *= leftOfWreck(structure, this.day);
     if (placement.until === undefined) return risen;
@@ -536,31 +383,38 @@ export class ShownColony {
     const structure = this.ownerOf(placement);
     if (this.day >= until - this.pace.days(2 * BUILDING_SECONDS, 2 * RISE_DAYS)) return true;
     if (structure === null) return false;
-    const { ending } = this.marks.endOf(structure, this.day) ?? {};
+    const { ending } = this.reading.marks.endOf(structure, this.day) ?? {};
     return ending !== undefined;
   }
 
   /** Lets everything that stands come nearer to the day by some seconds, or be there at once. */
   private unfold(seconds: number | null): void {
     const { placements } = this.plan;
+    const { names, touchdowns, heapOn, neglect } = this.reading;
     const flight = this.pace.days(BUILDING_SECONDS, SHIP_DAYS);
-    const away = shipAwayOn(this.touchdowns, this.day, flight);
-    this.away.follow([away], seconds, () => BUILDING_SECONDS);
+    const away = shipAwayOn(touchdowns, this.day, flight);
+    this.away.follow(ONLY, [away], seconds, () => BUILDING_SECONDS);
     this.risen.follow(
+      names,
       placements.map((p) => this.wantedOf(p)),
       seconds,
       (row) => {
         const { kind, replaces, isReplaced, until = Infinity } = placements[row]!;
         // One thing in the place of another: nobody may see the gap between them.
         const isSwap = this.day >= until ? isReplaced : replaces;
-        return isSwap ? AT_ONCE : secondsFor(kind);
+        // While the years stand still, a thing is due at once, and rises evenly in its time.
+        return isSwap ? AT_ONCE : secondsFor(kind) * (this.watched.playing ? 1 : STEEPEST);
       },
       (row) => !this.isGoing(placements[row]!),
     );
-    this.stores.follow([this.storesNow(seconds)], seconds, () => STORES_SECONDS);
-    this.heaped.follow([this.growth(this.day)], seconds, () => HEAP_SECONDS);
+    this.stores.follow(ONLY, [this.storesNow(seconds)], seconds, () => STORES_SECONDS);
+    const soil = heapOn(this.day);
+    const isQuiet = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
+    const heaping = isQuiet ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
+    this.heaped.follow(ONLY, [soil], seconds, () => heaping);
     this.fallen.follow(
-      placements.map((p) => this.neglect.at(this.ownerOf(p), this.day).wreck),
+      names,
+      placements.map((p) => neglect.at(this.ownerOf(p), this.day).wreck),
       seconds,
       () => FALLING_SECONDS,
     );
@@ -568,8 +422,8 @@ export class ShownColony {
 
   /** How full the shelves are. While years fly, that is a mean over what somebody can follow. */
   private storesNow(seconds: number | null): number {
-    if (seconds === null) return this.signs.stores(this.day);
-    const mean = this.signs.stores(this.day, this.pace.days(STORES_SPAN, 0));
+    if (seconds === null) return this.reading.signs.stores(this.day);
+    const mean = this.reading.signs.stores(this.day, this.pace.days(STORES_SPAN, 0));
     return this.shelves.near(mean, WAVERS);
   }
 
@@ -593,7 +447,7 @@ export class ShownColony {
 
   /** Whether people have taken something apart, or begun to carry its wreck away. */
   private isTakenApart(structure: number | null): boolean {
-    if (this.marks.endOf(structure, this.day)?.ending === 'taken apart') return true;
+    if (this.reading.marks.endOf(structure, this.day)?.ending === 'taken apart') return true;
     // Two futures ask each other, and one of them may never build what stands in the other.
     const own = structure === null ? undefined : this.state.structures[structure];
     return own !== undefined && leftOfWreck(own, this.day) < 1;
@@ -611,7 +465,7 @@ export class ShownColony {
   bendTo(row: number): Bend | null {
     const { aloft: watch, placements } = this.plan;
     if (!watch) return null;
-    const known = this.bends.get(row);
+    const known = this.reading.layout.bends.get(row);
     if (known !== undefined) return known;
     const { x, y, z, heading } = placements[row]!;
     const glass = inFrame(heading, 0, 5);
@@ -627,7 +481,7 @@ export class ShownColony {
       stand: { eye: new Vector3(...watch.eye), target: new Vector3(...watch.target) },
     };
     const bend = bendAround(path, blockedBy(watch, { x, z }));
-    this.bends.set(row, bend);
+    this.reading.layout.bends.set(row, bend);
     return bend;
   }
 
@@ -640,12 +494,21 @@ export class ShownColony {
     return row < 0 ? null : row;
   }
 
-  /** Middle of all homes that this colony ever builds. */
+  /**
+   * Middle of all homes that this colony ever builds. As long as it lives on, nobody knows them all,
+   * and the middle moves over to a new one as that one rises.
+   */
   get middle(): Vector3 {
-    const homes = this.plan.placements.filter((p) => p.kind === 'house');
+    const { isGrowing } = this.reading;
     const middle = new Vector3();
-    for (const { x, y, z } of homes) middle.add(new Vector3(x, y, z));
-    return middle.divideScalar(Math.max(1, homes.length));
+    let all = 0;
+    this.plan.placements.forEach(({ kind, x, y, z }, row) => {
+      if (kind !== 'house') return;
+      const share = isGrowing ? this.growthOf(row) : 1;
+      middle.addScaledVector(new Vector3(x, y, z), share);
+      all += share;
+    });
+    return middle.divideScalar(Math.max(1, all));
   }
 
   /** Where people live and work on the shown day. Fields, wells, and power stand outside of it. */
@@ -655,18 +518,10 @@ export class ShownColony {
       .map(({ x, y, z }) => new Vector3(x, y, z));
   }
 
-  /** Takes over the window and whoever is followed from an earlier state of the same colony. */
-  succeed(before: ShownColony): void {
-    if (before.followed !== null) this.follow(before.followed);
-    const { target, house } = before;
-    const row = this.plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
-    if (target && row >= 0) this.target = { placement: row, slot: target.slot };
-  }
-
   /** Gives someone the front window of every home that they ever live in. */
   follow(person: number | null): void {
     this.followed = person;
-    this.stays = assignWindows(this.state.people, this.lastDay, person);
+    this.stays = assignWindows(this.state.people, this.reading.lastDay, person);
   }
 
   get isFollowing(): boolean {
@@ -712,14 +567,14 @@ export class ShownColony {
     const seconds = this.isExact || (moved === 0 && !playing && passed === 0) ? null : moved;
     if (seconds === null) this.isNewPicture = true;
     this.unfold(seconds);
-    const areUpToIt = feelLikeSitting(this.signs.morale(day), this.outdoors);
+    const areUpToIt = feelLikeSitting(this.reading.signs.morale(day), this.outdoors);
     this.sitters = areUpToIt ? sittersOn(state, day) : [];
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
       stays: this.stays,
-      signs: this.signs,
-      populated: this.day < this.neglect.endedDay,
+      signs: this.reading.signs,
+      populated: this.day < this.reading.neglect.endedDay,
       day: this.day,
       clock: this.hour,
     });
@@ -732,26 +587,35 @@ export class ShownColony {
     );
     this.due = lights;
     const wanted = lights.slice();
-    plan.placements.forEach((_, row) => {
-      if (this.rooms.isWaiting(row)) wanted.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
+    plan.placements.forEach(({ kind, structure }, row) => {
+      if (kind === 'house' && this.rooms.isWaiting(structure))
+        wanted.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
     });
-    this.lights = Float32Array.from(this.burning.follow(wanted, seconds, () => LAMP_SECONDS));
+    this.lights = Float32Array.from(
+      this.burning.follow(this.reading.names, wanted, seconds, () => LAMP_SECONDS),
+    );
   }
 
   /** Puts everything into the picture. With `closeUp`, people stand in the rooms near the target. */
   appear(closeUp: boolean, watch: Watch): void {
     const { state, plan, lights, day } = this;
-    const inside = this.rooms.fit(
-      closeUp ? this.households() : [],
-      this.passed,
-      (house) => (this.isInSight(house) ? lights[house * MAX_LAMPS]! : null),
-      { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
-    );
+    const homes = this.homeRows();
+    const inside = this.rooms
+      .fit(
+        closeUp ? this.households() : [],
+        this.passed,
+        (house) => {
+          const row = homes.get(house);
+          return row !== undefined && this.isInSight(row) ? lights[row * MAX_LAMPS]! : null;
+        },
+        { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
+      )
+      .map((one) => ({ ...one, row: homes.get(one.house)! }));
     const flying = this.shipHeight();
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
     const stores = this.stores.at(0);
-    const { shown, halls } = this.sites.on(
+    const { shown, halls } = this.reading.layout.sites.on(
       plan.placements.map((_, row) => this.growthOf(row)),
       (row) => this.turnOf(row),
       closeUp && this.target ? this.target.placement : null,
@@ -764,7 +628,7 @@ export class ShownColony {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
         if (p.kind === 'stores-rack') return { ...p, variant: rackStep(p.variant, stores) };
         if (p.kind === 'stone') {
-          const lean = this.leaning.at((stones += 1) - 1, this.day);
+          const lean = this.reading.leaning.at((stones += 1) - 1, this.day);
           return lean === 0 ? p : { ...p, roll: (p.roll ?? 0) + lean };
         }
         if (p.kind === 'electronics-works' && atWork(this.hour) && lights[row * MAX_LAMPS]! > 0)
@@ -774,12 +638,12 @@ export class ShownColony {
         return p;
       }),
       ...this.halls.map(({ placement }) => placement),
-      ...inside.map((p) => p.placement),
+      ...inside.map(({ placement, row }) => ({ ...placement, host: row })),
     ];
     const allLights = new Float32Array(placements.length * MAX_LAMPS);
     allLights.set(lights);
     const isAtWork =
-      day < this.neglect.endedDay &&
+      day < this.reading.neglect.endedDay &&
       (this.hour === null || (this.hour > SITE_HOURS[0] && this.hour < SITE_HOURS[1]));
     const [from, to] = DAYLIGHT;
     const daylight =
@@ -798,26 +662,28 @@ export class ShownColony {
     });
     inside.forEach((p, i) => {
       // Things in a room stand in the light of its house.
-      const house = lights.subarray(p.house * MAX_LAMPS, (p.house + 1) * MAX_LAMPS);
+      const house = lights.subarray(p.row * MAX_LAMPS, (p.row + 1) * MAX_LAMPS);
       allLights.set(house, (firstInside + i) * MAX_LAMPS);
     });
 
     // Neglect moves in small steps, so that the settlement is not rebuilt for every day.
     const wear = placements.map((p, row) => this.wearOf(p, row));
-    const marks = placements.map((p) => this.marks.at(this.ownerOf(p), this.day));
-    const beds = this.signs.beds(this.day);
-    const hoar = this.warmth?.hoar(this.day);
+    const marks = placements.map((p) => this.reading.marks.at(this.ownerOf(p), this.day));
+    const beds = this.reading.signs.beds(this.day);
+    const hoar = this.reading.warmth?.hoar(this.day);
     const key = [
       placements
         .flatMap(({ kind, variant }) => (kind === 'stores-rack' ? [variant] : []))
         .join('/'),
       ...plan.placements.map((p, row) => {
-        if (p.structure === null && p.from === undefined) return '';
-        return `${Math.round(this.growthOf(row) * RISING_STEPS)}`;
+        const share = this.growthOf(row);
+        // Most of all things have been here since long before, and always will be.
+        if (p.structure === null && p.from === undefined && share >= 1) return '';
+        return `${Math.round(share * RISING_STEPS)}`;
       }),
       ...halls.map(({ over, cover }) => `${over}/${Math.round(cover * RISING_STEPS)}`),
       flying,
-      this.leaning.shaken(this.day).toFixed(1),
+      this.reading.leaning.shaken(this.day).toFixed(1),
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
       ...wear,
       ...marks,
@@ -825,8 +691,8 @@ export class ShownColony {
         ({ key, placement }) => `${key}/${placement.variant}/${placement.scale.toFixed(2)}`,
       ),
     ].join();
-    if (key !== this.shownKey) {
-      this.shownKey = key;
+    if (key !== this.reading.layout.shownKey) {
+      this.reading.layout.shownKey = key;
       this.town.setSettlement(
         placements,
         plan.paths,
@@ -835,9 +701,10 @@ export class ShownColony {
         (row) => marks[row]!,
       );
     }
-    if (this.flotilla !== this.town.flotilla) this.town.setFlotilla(this.flotilla);
-    this.flotilla?.moveTo(this.day);
-    this.town.setWarmth(this.warmth?.rings(this.day) ?? []);
+    if (this.reading.layout.flotilla !== this.town.flotilla)
+      this.town.setFlotilla(this.reading.layout.flotilla);
+    this.reading.layout.flotilla?.moveTo(this.day);
+    this.town.setWarmth(this.reading.warmth?.rings(this.day) ?? []);
     this.settleGround();
     // A disease changes the color of leaves and throws no other shadow, so nothing is built anew.
     this.town.setWear(
@@ -858,6 +725,15 @@ export class ShownColony {
   private get middleOfInterest(): { x: number; z: number } {
     const { near, target } = this;
     return near ?? (target ? this.plan.placements[target.placement]! : { x: 0, z: 0 });
+  }
+
+  /** The row of every house, by the number of its structure. */
+  private homeRows(): Map<number, number> {
+    return new Map(
+      this.plan.placements.flatMap(({ kind, structure }, row): [number, number][] =>
+        kind === 'house' && structure !== null ? [[structure, row]] : [],
+      ),
+    );
   }
 
   /** Whether people are drawn in the rooms of a house. */
@@ -910,7 +786,7 @@ export class ShownColony {
       for (const stay of this.stays)
         if (stay.house === this.house && stay.from <= day && day < stay.to) stayIn.add(stay.person);
     this.walkers.live(day, hour);
-    const outings = this.errands.on(day, hour, this.outdoors, stayIn);
+    const outings = this.reading.errands.on(day, hour, this.outdoors, stayIn);
     // Where nobody walks, people could only appear and vanish while the years pass.
     const isEmpty = calm && playing;
     this.traffic.plan(
@@ -932,7 +808,9 @@ export class ShownColony {
           const isThere =
             structure === null || statusAt(state.structures[structure]!, day) === 'working';
           // Whoever is cut off by a gap stays where they are.
-          const isCutOff = plan.crossed?.get(row)?.some((cell) => !this.flotilla!.hasRaft(cell));
+          const isCutOff = plan.crossed
+            ?.get(row)
+            ?.some((cell) => !this.reading.layout.flotilla!.hasRaft(cell));
           return isThere && !isCutOff && (until === undefined || until > day);
         },
       },
@@ -944,7 +822,8 @@ export class ShownColony {
 
   /** Lets wind, rain, and feet shape the ground around everything that stands. */
   private settleGround(): void {
-    const { plan, state, day, place, neglect } = this;
+    const { plan, state, day, place } = this;
+    const { neglect, traces, openGround, layout } = this.reading;
     if (place.world.look.cloudWorld || place.world.look.landless) return;
     const { footing } = place.world.surface;
     // A drift grows over years, so a few steps in each of them are enough.
@@ -953,10 +832,9 @@ export class ShownColony {
       step,
       ...plan.placements.map((_, row) => (this.growthOf(row) >= SETTLES_FROM ? 1 : 0)),
       this.deserted,
-      this.traces?.keyOn(day),
+      traces?.keyOn(day),
     ].join('');
-    if (key === this.settledKey) return;
-    this.settledKey = key;
+    if (key === layout.settled.key) return;
     const settling = settlingOf(
       plan.placements,
       (row) => {
@@ -969,28 +847,29 @@ export class ShownColony {
           years:
             p.kind === 'boulder' && p.from === undefined ? Infinity : (day - since) / DAYS_PER_YEAR,
           neglect: p.kind === 'boulder' ? 0 : neglect.at(this.ownerOf(p), day).neglect,
-          slope: p.structure === null ? [0, 0] : this.slopeAt(p),
+          slope: p.structure === null ? [0, 0] : this.slopeAt(row),
         };
       },
       footing,
-      this.traces?.on(day),
-      this.openGround,
+      traces?.on(day),
+      openGround,
     );
     const { way } = tracesAfter((day - neglect.endedDay) / DAYS_PER_YEAR, footing);
     const treading = treadOf(footing);
     const { depth, rim } = treading;
     const tread = new Vector4(depth, rim, way, driftAfter(Infinity, footing));
     this.town.setSettling(settling, rainOf(footing), tread, bankOf(footing), treading);
-    this.pads = settling.pads;
-    this.vague = settling.vague;
-    this.guessedAt = settling.isRough || this.vague.length > 0 ? meshesArrived() : null;
-    this.isGuessed = settling.isRough;
+    const { pads, vague, isRough: isGuessed } = settling;
+    const guessedAt = isGuessed || vague.length > 0 ? meshesArrived() : null;
+    layout.settled = { key, pads, vague, isGuessed, guessedAt };
   }
 
   /** How steeply the open ground rises below a thing along x and z. */
-  private slopeAt(p: Placement): readonly [number, number] {
-    let slope = this.slopes.get(p);
+  private slopeAt(row: number): readonly [number, number] {
+    const { names, plan, layout } = this.reading;
+    let slope = layout.slopes.get(names[row]!);
     if (!slope) {
+      const p = plan.placements[row]!;
       const { world, terrain } = this.place;
       const { width, depth } = objectModel(p.kind, p.variant);
       const half = 0.25 * (width + depth) * p.scale;
@@ -999,18 +878,19 @@ export class ShownColony {
           groundAt(world, terrain, p.x - dx, p.z - dz)) /
         (2 * half);
       slope = [rise(half, 0), rise(0, half)];
-      this.slopes.set(p, slope);
+      layout.slopes.set(names[row]!, slope);
     }
     return slope;
   }
 
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
-    if (this.guessedAt === null || this.guessedAt === meshesArrived()) return;
-    this.guessedAt = meshesArrived();
+    const { settled } = this.reading.layout;
+    if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
+    settled.guessedAt = meshesArrived();
     // What is far away never needs a finer mesh, so only an arrival that says more counts.
-    if (!this.isGuessed && !this.vague.some(isExact)) return;
-    this.settledKey = '';
+    if (!settled.isGuessed && !settled.vague.some(isExact)) return;
+    settled.key = '';
     this.settleGround();
   }
 
@@ -1033,8 +913,7 @@ export class ShownColony {
 
   /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
   strew({ x, y, z }: Vector3): void {
-    if (!this.nearStones) return;
-    const near = this.nearStones.around(x, z, y - this.ground(x, z));
+    const near = this.reading.layout.nearStones?.around(x, z, y - this.ground(x, z));
     if (!near) return;
     const { footing } = this.place.world.surface;
     this.town.setStones(
@@ -1048,7 +927,7 @@ export class ShownColony {
   /** Turns only the rotors, for an eye from which people are too small to be seen. */
   spin(walked: number): boolean {
     if (this.rotors.length === 0) return false;
-    this.town.act(new Map(turned(this.rotors, walked)), false);
+    this.town.act(new Map(turned(this.spinning.at(this.rotors, walked), walked)), false);
     return true;
   }
 
@@ -1065,19 +944,25 @@ export class ShownColony {
   }
 
   private readonly ground = (x: number, z: number): number =>
-    groundAt(this.place.world, this.place.terrain, x, z) + padLift(this.pads, x, z);
+    groundAt(this.place.world, this.place.terrain, x, z) +
+    padLift(this.reading.layout.settled.pads, x, z);
 
   /**
    * Where a live body stands before anything has changed the ground. The shader adds all that has,
    * also the leveled ground around a building, which would count twice otherwise.
    */
   private openAt({ x, y, z }: { x: number; y: number; z: number }): number {
-    return y - padLift(this.pads, x, z);
+    return y - padLift(this.reading.layout.settled.pads, x, z);
   }
 
   /** What people walk on: the ground, or the decks of a town at sea. */
   private readonly floor = (x: number, z: number): number =>
     this.plan.fleet ? deckAt(x, z, this.plan.front, this.ground) : this.ground(x, z);
+
+  private readonly grounds: Grounds = {
+    lift: (x, z) => padLift(this.reading.layout.settled.pads, x, z),
+    floor: this.floor,
+  };
 
   /** Height of whatever one stands on at a place: the ground, a deck, or the heap. */
   floorAt(x: number, z: number): number {
@@ -1180,16 +1065,16 @@ export class ShownColony {
 
   /** Nobody sets another stone once all are gone, so the place is looked for only once. */
   private amongStones(heap: number): Stand | null {
-    if (this.lastStand === undefined) {
+    if (this.reading.lastStand === undefined) {
       const { lookout, placements } = this.plan;
       const stands = placements.filter(({ from = 0 }) => from <= this.day);
       const homes = stands
         .filter(({ kind }) => kind === 'house')
         .map(({ x, y, z }) => ({ x, y: y + ROOF, z }));
       const stones = stands.filter(({ kind }) => kind === 'stone');
-      this.lastStand = standAmong(stones, homes, lookout!, heap, this.ground);
+      this.reading.lastStand = standAmong(stones, homes, lookout!, heap, this.ground);
     }
-    return this.lastStand;
+    return this.reading.lastStand;
   }
 
   /** Moves everything outside to a moment. With `anew`, that may be far from the last one. */
@@ -1197,7 +1082,10 @@ export class ShownColony {
     this.walkedTo = walked;
     const { lookout, aloft } = this.plan;
     this.town.act(
-      new Map([...this.traffic.doorsAt(walked), ...turned(this.rotors, walked)]),
+      new Map([
+        ...this.traffic.doorsAt(walked),
+        ...turned(this.spinning.at(this.rotors, walked), walked),
+      ]),
       shadows,
     );
     const { heap } = this;
@@ -1230,7 +1118,7 @@ export class ShownColony {
     this.seated = [];
     const isByDay = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
     const isBenchLit = this.visit.seated.length > 0 && !isByDay;
-    const neglect = packNeglect(this.neglect.at(null, this.day));
+    const neglect = packNeglect(this.reading.neglect.at(null, this.day));
     // The bench goes down with its raft, and nobody sits on it then.
     const raft = this.plan.fleet?.benches.find(
       ({ from, until }) => from <= this.day && this.day < until + SINKING_DAYS,
@@ -1293,7 +1181,7 @@ export class ShownColony {
 
   /** What is left of the ship that brought everyone, on a world without land. */
   private ship(): Placement | null {
-    const berth = this.flotilla?.berth;
+    const berth = this.reading.layout.flotilla?.berth;
     if (!berth) return null;
     const left = this.state.history.findLast(({ day }) => day <= this.day)?.metalShare ?? 1;
     return shipAt(berth, left, this.ground(berth.x, berth.z));
@@ -1341,12 +1229,12 @@ export class ShownColony {
    */
   private get standing(): readonly Answering[] {
     const { plan, day } = this;
-    if (this.stood.day === day) return this.stood.things;
+    if (this.reading.stood.day === day) return this.reading.stood.things;
     const things: Answering[] = [];
     let stones = 0;
     for (const [row, placement] of plan.placements.entries()) {
       const isStone = placement.kind === 'stone' || placement.kind === 'name-plate';
-      const stone = isStone ? this.stones[(stones += 1) - 1] : undefined;
+      const stone = isStone ? this.reading.stones[(stones += 1) - 1] : undefined;
       const structure = this.ownerOf(placement);
       if ((structure === null && !stone) || this.growthOf(row) < 1) continue;
       if (placement.until !== undefined && placement.until <= day) continue;
@@ -1358,8 +1246,9 @@ export class ShownColony {
       things.push({ ...placeOf(placement), asked, size });
     }
     // Soot and craters answer for the building that was hit. A crack runs too crooked for a box.
-    for (const { kind, structure, x, z, heading, halfWidth, halfDepth } of this.traces?.on(day) ??
-      []) {
+    for (const { kind, structure, x, z, heading, halfWidth, halfDepth } of this.reading.traces?.on(
+      day,
+    ) ?? []) {
       if (kind === 'crack') continue;
       const ahead = kind === 'soot' ? halfDepth / 2 : 0;
       things.push({
@@ -1371,19 +1260,19 @@ export class ShownColony {
         size: [2 * halfWidth, 0.2, kind === 'soot' ? halfDepth : 2 * halfDepth],
       });
     }
-    this.stood = { day, things };
+    this.reading.stood = { day, things };
     return things;
   }
 
   /** How neglected a thing looks, packed into one number. Rocks and people never do. */
   private wearOf(placement: Placement, row: number, beds?: Beds, hoar?: number): number {
     if (placement.kind === 'boulder' || placement.kind === 'person') return 0;
-    const { neglect } = this.neglect.at(this.ownerOf(placement), this.day);
+    const { neglect } = this.reading.neglect.at(this.ownerOf(placement), this.day);
     const isInPlan = row < this.plan.placements.length;
     const aged = { neglect, wreck: isInPlan ? this.fallen.at(row) : 0 };
     // What the sea takes goes down whole.
     const isSunk =
-      this.plan.fleet && this.marks.endOf(placement.structure, this.day)?.ending === 'sunk';
+      this.plan.fleet && this.reading.marks.endOf(placement.structure, this.day)?.ending === 'sunk';
     const worn = isSunk ? { ...aged, wreck: 0 } : aged;
     if (placement.kind !== 'raft') return packNeglect(worn, beds, hoar);
     const { builtDay, timeline } = this.state.structures[placement.structure!]!;
@@ -1398,7 +1287,8 @@ export class ShownColony {
 
   /** How much a house has to do with the end of the colony. 0 while people still live here. */
   private storyOf(placement: Placement): number {
-    const { neglect, day } = this;
+    const { day } = this;
+    const { neglect } = this.reading;
     if (placement.structure === null || day < neglect.endedDay) return 0;
     const last = neglect.lastResidentDay(placement.structure, day);
     const story = last === null ? 0 : STORY * Math.exp((last - neglect.endedDay) / STORY_DAYS);
@@ -1470,7 +1360,7 @@ export class ShownColony {
         const [dx, dy, dz] = stand.at;
         found.push({
           key: `person ${id}`,
-          house: row,
+          house: home.structure!,
           placement: {
             kind: 'person',
             variant: figure.variant,
@@ -1480,7 +1370,6 @@ export class ShownColony {
             z: home.z - sin * dx + cos * dz,
             heading: home.heading + stand.heading,
             scale: figure.scale,
-            host: row,
             dyes: figure.dyes,
           },
         });

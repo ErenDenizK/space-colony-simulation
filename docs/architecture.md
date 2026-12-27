@@ -62,7 +62,7 @@ One colony lives by the real calendar and is the same for everybody. `src/core/s
 
 `test/core/shared.test.ts` fails if somebody forgets. It compares the fingerprint of a rehearsal, and it lives on with a stored colony of every earlier version.
 
-`src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is.
+`src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is and everybody goes on walking. `ColonyView.prepare` reads that state before, in pieces, so that the picture does not stop. See [what goes on and what is read](#what-goes-on-and-what-is-read).
 
 `src/app/watching.ts` says what a visitor is looking at: the colony as it is now, one day of it, its years, or something told apart from the town. Only the first of these is today, although a life or an old day can end on the same date. Four things ask it: whether the next step is shown, on which day the picture stands, what the button beside the years says and does, and whether the visit is remembered. A step that is over while the visitor looks at something else waits, and counts as news until the page has shown it.
 
@@ -222,6 +222,15 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 A `Town` holds everything about one settlement that the graphics card needs: objects, lights, paths, shadows. The `Stage` owns the ground, the air, and the star, which two futures share. With a `Split`, it draws the scene and the air twice, each on its side of the border, and then the glow and the tone curve once over both. `ShownColony` does the same for the record: it knows who is at home, what is lit, and what has been built on a day. The way down ends at a window that stands in both futures.
 
+### What goes on and what is read
+
+A colony that lives by the calendar hands over a later state every few hours, and nobody may see when (decision [0069](decisions/0069-a-step-that-nobody-sees.md)). So two things are kept apart:
+
+- **`ShownColony` holds what goes on:** walks, doors, how far a thing has risen, how bright a lamp is. It lives as long as the picture of its colony. A new field is remembered by itself.
+- **`Reading` holds what follows from one state:** where things stand, records, errands. `ShownColony.grow` replaces it as a whole. Put a field there if a later state could make it wrong.
+
+Rows change when a town is laid out anew. Whatever is remembered about a thing goes by its name (`names.ts`). A later layout keeps the streets of the one before (`kept-ways.ts`). The guard is `test/view/calendar.test.ts`. If the picture tells the town something new, add it to `FIELDS` in `test/view/living.ts`.
+
 ### Windows and people
 
 `household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. It chooses by person, so the same person always does the same.
@@ -242,7 +251,9 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **When the years stand still,** everybody gets an errand of that day, and new groups set out within 25 seconds.
 - **For readers who asked for less motion,** nobody walks. While the years pass, nobody is drawn outside, because people could only appear and vanish. Once the years stand still, everybody stands somewhere on their errand of that day.
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
-- **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side, and in front of a door they fall in behind each other.
+- **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side. A lock holds one suit, so they go through a door one after the other, and wait for each other in front of it.
+- **Room for each other.** A walk is a line and a time (`walk-line.ts`, `doors.ts`), so any moment of it can be drawn again. What people do because of others comes on top (`walk.ts` keeps it): a step to the right and a slower pace (`crowd.ts`), and a place in the line before a busy door (`doorways.ts`). It follows from the last picture, so it only happens while pictures follow each other closely.
+- **Rovers** (`rovers.ts`) drive along the tracks, turn in a loop at both ends, and keep their distance from people.
 
 `outdoorsOn` holds back all errands that can wait, and where the rays of a giant leave less than 30% of the usual time outside, it holds them back on every day. A stone, a ship, a repair, and a newborn cannot.
 

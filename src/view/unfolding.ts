@@ -6,6 +6,7 @@
  * than somebody can follow, however the speed of the years changes on the way.
  */
 
+import { STEP_DAYS } from '../core/colony/types.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 
@@ -24,6 +25,12 @@ export const STORES_SECONDS = 12;
 export const STORES_SPAN = 2;
 /** Seconds in which the heap of soil would grow by the size that it is designed in. */
 export const HEAP_SECONDS = 60;
+/**
+ * The same while the years stand still and only a little soil comes, as a share of the whole heap.
+ * It lifts the bench and the eye beside it, so nobody may notice.
+ */
+export const QUIET_HEAP_SECONDS = 1800;
+export const LITTLE_SOIL = 0.03;
 /** What one person sets up, or a few carry there. Everything else is built. */
 const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
@@ -67,12 +74,19 @@ export const AT_ONCE = 1e-6;
 /** Seconds of the visitor that a thing takes to rise. */
 export const secondsFor = (kind: ObjectKind): number =>
   isCovered(kind) ? COVERED_SECONDS : SMALL.has(kind) ? SMALL_SECONDS : BUILDING_SECONDS;
-/** After a longer pause, nobody remembers what the picture looked like. */
-const FORGOTTEN_SECONDS = 1;
+/** While the years stand still, what changes is drawn again so soon, in seconds. */
+const FIRST_STEP = 0.1;
+/**
+ * While the years stand still, the picture goes on as long as the day is as close as this to the
+ * last one. A colony that lives by the calendar may tell of one step before or after its clock.
+ */
+const SAME_TIME_DAYS = STEP_DAYS;
+/** After a longer pause, the years have stood still, in seconds. */
+const PAUSE_SECONDS = 1;
 /** Time over which the speed of the years is averaged, in seconds. */
 const PACE_SECONDS = 0.35;
 /** So much faster than on average `smoothstep` rises in its middle. */
-const STEEPEST = 1.5;
+export const STEEPEST = 1.5;
 
 /** How fast the days pass for whoever looks. */
 export class Pace {
@@ -87,14 +101,15 @@ export class Pace {
    */
   moveTo(day: number, passed: number, isPlaying: boolean): number | null {
     const { day: before } = this;
-    const seconds = passed - this.passed;
+    const waited = passed - this.passed;
+    // Minutes may pass without a moment while nothing changes. What changes next begins only now.
+    const seconds = isPlaying && waited <= PAUSE_SECONDS ? waited : Math.min(waited, FIRST_STEP);
     this.day = day;
     this.passed = passed;
     const isNew =
       before === null ||
-      seconds < 0 ||
-      seconds > FORGOTTEN_SECONDS ||
-      (isPlaying ? day < before : Math.abs(day - before) > 1);
+      waited < 0 ||
+      (isPlaying ? day < before : Math.abs(day - before) > SAME_TIME_DAYS);
     if (isNew) {
       this.speed = 0;
       return null;
@@ -121,10 +136,19 @@ export class Steady {
   }
 }
 
-/** Shares that follow what they should be, each no faster than somebody can see. */
+/** The only name of something that there is once. */
+export const ONLY: readonly string[] = ['it'];
+
+/**
+ * Shares that follow what they should be, each no faster than somebody can see.
+ *
+ * Every share belongs to a name. A town that grows hands over a new list of names, and then each
+ * share goes on from where it was, and what was not there before begins at 0.
+ */
 export class Following {
   /** Whether everything is where it should be. */
   isSettled = true;
+  private names: readonly string[] = [];
   private values = new Float64Array(0);
 
   at(row: number): number {
@@ -132,20 +156,24 @@ export class Following {
   }
 
   /**
-   * Goes toward `wanted` for some seconds, or there at once with null. `secondsOf` tells how long
-   * the whole way takes from 0 to 1. What only `holds` waits where it is, instead of going back.
+   * Goes toward `wanted` for some seconds, or there at once with null. A name may have several
+   * shares, one after the other. `secondsOf` tells how long the whole way takes from 0 to 1. What
+   * only `holds` waits where it is, instead of going back.
    */
   follow(
+    names: readonly string[],
     wanted: ArrayLike<number>,
     seconds: number | null,
     secondsOf: (row: number) => number,
     holds: (row: number) => boolean = () => false,
   ): Float64Array {
     this.isSettled = true;
-    if (seconds === null || wanted.length !== this.values.length) {
+    if (seconds === null || this.names.length === 0) {
+      this.names = names;
       this.values = Float64Array.from(wanted);
       return this.values;
     }
+    if (names !== this.names) this.rename(names, wanted.length / names.length);
     for (let row = 0; row < wanted.length; row += 1) {
       const now = this.values[row]!;
       const way = wanted[row]! - now;
@@ -155,6 +183,18 @@ export class Following {
       if (Math.abs(way) > most) this.isSettled = false;
     }
     return this.values;
+  }
+
+  private rename(names: readonly string[], shares: number): void {
+    const { names: before, values } = this;
+    const rows = new Map(before.map((name, row) => [name, row]));
+    this.names = names;
+    this.values = new Float64Array(names.length * shares);
+    names.forEach((name, row) => {
+      const old = rows.get(name);
+      if (old === undefined) return;
+      this.values.set(values.subarray(old * shares, (old + 1) * shares), row * shares);
+    });
   }
 }
 
