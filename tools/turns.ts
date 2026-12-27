@@ -10,6 +10,8 @@
  * this ends with `NOT_YET` before that, while the command goes on by itself, and the session can do
  * something else meanwhile.
  *
+ * Tools that draw call `takeTurn`, and so go through the queue even if nobody thinks of it.
+ *
  * All worktrees share one queue. It lies in the common folder of git, where nobody commits it.
  */
 
@@ -49,14 +51,15 @@ interface Ticket {
   code?: number;
 }
 
-const queue =
+/** The folder with the tickets. */
+const queue = (): string =>
   process.env.TURNS_FOLDER ??
   join(
     resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim()),
     'turns',
   );
-const place = (id: string): string => join(queue, `${id}.json`);
-const spoken = (id: string): string => join(queue, `${id}.txt`);
+const place = (id: string): string => join(queue(), `${id}.json`);
+const spoken = (id: string): string => join(queue(), `${id}.txt`);
 const read = (id: string): Ticket => JSON.parse(readFileSync(place(id), 'utf8')) as Ticket;
 /** Writes beside it first, so that nobody ever reads half of a ticket. */
 const write = (ticket: Ticket): void => {
@@ -77,8 +80,8 @@ function isAlive(pid: number): boolean {
 
 /** What nobody has finished yet, the oldest first. Names begin with the time, so they sort by it. */
 function unfinished(): Ticket[] {
-  if (!existsSync(queue)) return [];
-  return readdirSync(queue)
+  if (!existsSync(queue())) return [];
+  return readdirSync(queue())
     .filter((name) => name.endsWith('.json'))
     .sort()
     .map((name) => read(name.slice(0, -'.json'.length)))
@@ -93,7 +96,11 @@ async function keep(id: string): Promise<void> {
   write(ticket);
   const [program, ...rest] = ticket.command;
   const log = openSync(spoken(id), 'a');
-  const child = spawn(program!, rest, { cwd: ticket.folder, stdio: ['ignore', log, log] });
+  const child = spawn(program!, rest, {
+    cwd: ticket.folder,
+    env: { ...process.env, TURNS_TICKET: id },
+    stdio: ['ignore', log, log],
+  });
   const code = await new Promise<number>((done) => {
     child.on('error', (error) => {
       writeFileSync(log, `${error.message}\n`);
@@ -106,8 +113,8 @@ async function keep(id: string): Promise<void> {
 
 /** Throws away what is finished and older than a day. */
 function tidy(): void {
-  for (const name of readdirSync(queue)) {
-    const path = join(queue, name);
+  for (const name of readdirSync(queue())) {
+    const path = join(queue(), name);
     if (Date.now() - statSync(path).mtimeMs > 86_400_000) rmSync(path);
   }
 }
@@ -139,35 +146,46 @@ async function waitFor(id: string): Promise<number> {
   return NOT_YET;
 }
 
-const [first, ...others] = process.argv.slice(2);
-if (first === undefined)
-  throw new Error('Usage: node tools/turns.ts <command> | wait <ticket> | list');
-if (first === 'keep') await keep(others[0]!);
-else if (first === 'wait') process.exitCode = await waitFor(others[0]!);
-else if (first === 'list')
-  for (const { id, begun, asked, command, folder } of unfinished())
-    console.log(
-      begun === undefined ? `waits ${minutes(asked)}` : `runs ${minutes(begun)}`,
-      id,
-      folder,
-      command.join(' ').slice(0, 120),
-    );
-else {
-  mkdirSync(queue, { recursive: true });
+/** Puts a command into the queue, and waits for it as long as patience lasts. */
+function ask(command: string[]): Promise<number> {
+  mkdirSync(queue(), { recursive: true });
   tidy();
   const id = `${Date.now()}-${process.pid}`;
   const keeper = spawn(process.execPath, [fileURLToPath(import.meta.url), 'keep', id], {
     detached: true,
     stdio: 'ignore',
-    env: { ...process.env, TURNS_FOLDER: queue },
+    env: { ...process.env, TURNS_FOLDER: queue() },
   });
-  write({
-    id,
-    command: [first, ...others],
-    folder: process.cwd(),
-    keeper: keeper.pid!,
-    asked: Date.now(),
-  });
+  write({ id, command, folder: process.cwd(), keeper: keeper.pid!, asked: Date.now() });
   keeper.unref();
-  process.exitCode = await waitFor(id);
+  return waitFor(id);
 }
+
+/**
+ * For slow tools: sends the running command through the queue, unless it comes from there. Only
+ * Claude Code needs this. Somebody at a keyboard, or a check on GitHub, simply waits.
+ */
+export async function takeTurn(): Promise<void> {
+  if (process.env.CLAUDECODE && !process.env.TURNS_TICKET)
+    process.exit(await ask([process.execPath, ...process.argv.slice(1)]));
+}
+
+async function main([first, ...others]: string[]): Promise<number> {
+  if (first === undefined)
+    throw new Error('Usage: node tools/turns.ts <command> | wait <ticket> | list');
+  if (first === 'wait') return waitFor(others[0]!);
+  if (first === 'keep') await keep(others[0]!);
+  else if (first === 'list')
+    for (const { id, begun, asked, command, folder } of unfinished())
+      console.log(
+        begun === undefined ? `waits ${minutes(asked)}` : `runs ${minutes(begun)}`,
+        id,
+        folder,
+        command.join(' ').slice(0, 120),
+      );
+  else return ask([first, ...others]);
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url))
+  process.exitCode = await main(process.argv.slice(2));

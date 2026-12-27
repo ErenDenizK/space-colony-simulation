@@ -14,6 +14,9 @@ import { createServer } from 'vite';
 import { derivePlanet } from '../src/core/planet/physics.ts';
 import { createLook } from '../src/view/look.ts';
 import { planetNamed } from './look/from-orbit.ts';
+import { takeTurn } from './turns.ts';
+
+await takeTurn();
 
 const USUAL = 'maren,undine,trappist-1e,r11,r18,r19,r244';
 const MOST_OFF = 0.01;

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -71,6 +71,24 @@ describe('slow work that takes turns', () => {
     expect((await ask(folder, ['list'])).said).toContain(id);
     const second = await ask(folder, ['wait', id]);
     expect(second).toEqual({ code: 0, said: 'long\n' });
+  }, 30_000);
+
+  it('takes a slow tool in, if a session of Claude Code starts it', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'turns-'));
+    const tool = join(folder, 'slow.ts');
+    writeFileSync(
+      tool,
+      `import { takeTurn } from ${JSON.stringify(TOOL)};
+      await takeTurn();
+      console.log(process.env.TURNS_TICKET ? 'in turn' : 'at once', process.argv[2]);`,
+    );
+    const run = (env: Record<string, string | undefined>): string =>
+      spawnSync(process.execPath, [tool, 'x'], {
+        encoding: 'utf8',
+        env: { ...process.env, TURNS_FOLDER: folder, TURNS_TICKET: undefined, ...env },
+      }).stdout;
+    expect(run({ CLAUDECODE: '1' })).toBe('in turn x\n');
+    expect(run({ CLAUDECODE: undefined })).toBe('at once x\n');
   }, 30_000);
 
   it('does not wait for somebody who is gone', async () => {

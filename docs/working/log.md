@@ -4,6 +4,14 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: Looking back at the way of working
+
+- **A lesson that was only written down changed nothing.** On 26 December the lead had found that long-lived helpers lose most while they wait, and had written it into the guide. The next day's records showed the same loss, to the percent. Tools that draw now join a queue by themselves, and the queue answers within four minutes.
+- **The lead's own cure would have cost more.** He wanted a fresh helper for every step, so that none grows old. A doubter counted: a helper's calls cost the same at every age, and a fresh one first has to read itself in. What costs is the wait of more than five minutes, whoever does it.
+- **Good doubters came too late.** They found a real fault every time, but after 6 to 12 hours of building. Within two hours, the same look would have saved the rebuild.
+- **Seven new pieces began after the lead had promised to finish five first.** Each had a reason, and most came from a wish of Eren's. Together they stood in one line for the same machine.
+- **Two programs that fit alone do not fit together.** Each side of a merge kept to the 224 values that browsers promise to a shader, and the two together needed 225. Only compiling showed it. Two pairs of single numbers now share one place each.
+
 ## 2026-12-27: Views of our own
 
 - **A finished town had only single people in it.** The plan for the founding wants couples and families together in the cabins of the ship. The rules land nobody but single people between 23 and 41 years, and nobody had compared the two. A model that was asked what nobody had opened yet found it by counting words: "dead" stands eleven times as often as "born" in our pages, although more than two children are born on Maren for each death.

@@ -24,6 +24,9 @@ import type { Look } from '../src/app/lab-places.ts';
 import { RandomStream } from '../src/core/random.ts';
 import { PRESETS } from '../src/core/planet/presets.ts';
 import { drawSheet } from './look/compare.ts';
+import { takeTurn } from './turns.ts';
+
+await takeTurn();
 
 const YEARS = 100;
 /** Share of the draws that take a known world. The others are imagined. */

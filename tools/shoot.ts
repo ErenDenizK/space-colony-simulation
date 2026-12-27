@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { makeObjects } from './objects/make.ts';
+import { takeTurn } from './turns.ts';
 
 interface Job {
   load: Record<string, unknown> & { width?: number; height?: number };
@@ -23,6 +24,7 @@ const [folder, json] = process.argv.slice(2);
 if (!folder || !json) throw new Error('Usage: node tools/shoot.ts <folder> <json>');
 const text = json.endsWith('.json') ? readFileSync(json, 'utf8') : json;
 const jobs = JSON.parse(text) as Job | Job[];
+await takeTurn();
 mkdirSync(folder, { recursive: true });
 
 const server = await createServer({
