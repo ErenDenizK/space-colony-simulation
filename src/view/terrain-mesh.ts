@@ -11,7 +11,7 @@
  * out of view can be left out, and no seam can open between two of them.
  */
 
-import { clamp, lerp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { LIE_STEPS, lieOf } from './afar.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
@@ -67,6 +67,9 @@ export const GROUND_PATCHES = PATCH_BANDS * PATCH_SECTORS;
 
 /** Distance between corners from which a cliff at the sea would show teeth, in meters. */
 const COARSE = 7;
+
+/** Land whose foot lies so many meters deep in the sea is wholly an island. */
+const ISLAND = 80;
 
 /** Distance of the first ring from the focus, in meters. */
 const FIRST_RING = 1.2;
@@ -128,7 +131,15 @@ export function buildTerrainMesh(
     smooth[index * 3 + 2] = (z / length) * (distance - s.crater);
     heights[index] = s.height - s.crater;
     holes[index] = s.crater;
-    lands[index] = s.height - s.crater - s.raised;
+    // An island that is nothing but a volcano has no land around it. Without this, it would count as the
+    // floor of the sea up to its summit, the lowest of all. So the more of it stands in the sea, the more
+    // its own height counts.
+    const around = s.height - s.crater - s.raised;
+    const above = terrain.seaLevel - around;
+    lands[index] =
+      s.aboveSea > 0 && above > 0
+        ? terrain.seaLevel + 0.5 * s.aboveSea * smoothstep(0, ISLAND, above)
+        : around;
     ground[index * 4] = Math.round(s.rock * 255);
     ground[index * 4 + 1] = Math.round(s.dune * 255);
     ground[index * 4 + 2] = Math.round(s.patch * 255);
@@ -235,6 +246,10 @@ export function buildTerrainMesh(
     const isLand = (index: number): boolean => sea[index]! > 0;
     const lie = lieOf({ radii, segments, planet: R, heights: lands, isLand });
     for (const [index, low] of lie.entries()) cover[index * 4 + 3] = Math.round(low * LIE_STEPS);
+    // The far end of the planet is a corner of its own, which lies as low as the ring around it.
+    let around = 0;
+    for (let j = 1; j <= segments; j += 1) around += lie[last - j]! / segments;
+    cover[last * 4 + 3] = Math.round(around * LIE_STEPS);
   }
 
   const indices = new Uint32Array(

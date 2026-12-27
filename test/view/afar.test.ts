@@ -138,6 +138,38 @@ describe('the land from far above', () => {
     expect(sum / count).toBeGreaterThan(0.25);
   });
 
+  it('keeps islands that rise from the sea out of the wet', () => {
+    const { mesh, look, frame } = worlds.get('maren')!;
+    const terrain = new Terrain(look);
+    let [sum, count] = [0, 0];
+    for (let i = 0; i < mesh.cover.length / 4; i += 1) {
+      const low = mesh.cover[i * 4 + 3]!;
+      if (low === 255 || mesh.sea[i]! < 100) continue;
+      const [x, y, z] = mesh.positions.subarray(i * 3, i * 3 + 3);
+      const place = terrain.sample(directionFromSite(frame, x!, y!, z!), 40);
+      if (place.height - terrain.seaLevel < 200) continue;
+      if (place.height - place.raised > terrain.seaLevel - 20) continue;
+      sum += low / LIE_STEPS;
+      count += 1;
+    }
+    expect(count).toBeGreaterThan(10);
+    // Without the cone, there would be no land but the floor of a sea, the lowest of all.
+    expect(sum / count).toBeLessThan(0.6);
+  });
+
+  it.each(WORLDS)('has no spot at the far end of %s', (name) => {
+    const { mesh } = worlds.get(name)!;
+    const { segments } = mesh;
+    // Behind it come only fallen blocks.
+    const last =
+      mesh.positions.length / 3 -
+      mesh.cover.filter((low, i) => i % 4 === 3 && low === 255).length -
+      1;
+    const ring = Array.from({ length: segments }, (_, j) => mesh.cover[(last - 1 - j) * 4 + 3]!);
+    const mean = ring.reduce((all, one) => all + one, 0) / segments;
+    expect(Math.abs(mesh.cover[last * 4 + 3]! - mean)).toBeLessThan(1);
+  });
+
   it('gives each part of the ground a program that has what its places need', () => {
     const met = new Set<string>();
     for (const share of [0, 0.02, 0.2, 0.5, 0.8, 0.98, 1])

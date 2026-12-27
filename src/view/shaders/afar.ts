@@ -114,7 +114,9 @@ Afar landAfar(vec3 planet, vec3 up, vec3 n, vec4 ground, float low, float pixel,
     // Harder and softer rock bends them, and lets some end early.
     vec3 bends = (small.rga - 0.5) * 0.24 + (tiny.rga - 0.5) * 0.07;
     vec2 large = gulliesAt(planet / 840.0 + bends, turned(aside)) * smoothstep(75.0, 38.0, pixel) * (0.5 + small.g);
-    vec3 bent = normalize(aside + 0.8 * large.y * climbs / max(length(climbs), 1e-4));
+    // Dead level ground has no way down, and a direction of no length would be no number.
+    vec3 bent = aside + 0.8 * large.y * climbs / max(length(climbs), 1e-4);
+    bent /= max(length(bent), 1e-4);
     vec2 fine = gulliesAt(planet / 340.0 + 7.0 + 1.6 * bends, turned(bent)) * smoothstep(30.0, 15.0, pixel) * smoothstep(0.2, 0.9, tiny.a);
     tilt = (aside * large.y * 0.2 + bent * fine.y * 0.14) * cut;
     carved = (0.65 * large.x + 0.35 * fine.x) * min(cut, 1.0);
