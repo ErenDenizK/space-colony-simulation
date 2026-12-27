@@ -104,6 +104,14 @@ Each step ends with one pair of pictures, before and after. After each step, dra
 - **Step 3.** The layer was shallow only because the rim of thin air had been made thin for the view from space, and dust followed it. Dust now keeps the real height of the air, which doubles the layer on Mars and leaves thick air as it was. The wall stands 13 to 21 steps below the sky, and 7 at the left edge.
 - **The light has a side, but this eye sees the other one.** From the west the same homes stand in bright light at this hour. With the star 45° ahead, only a narrow strip at the left of each home can catch it, so homes stay flat until their shade and their surfaces differ.
 
+**What the second try taught (27 December).**
+
+- **The light had no side because the sky had none.** Surfaces got nearly the same light from every part of the sky. At 8° under this dust, an upright face toward the star gets 1.9 times the skylight of level ground, one beside it 0.57, and one that looks away 0.32 (integrated from the drawn sky). The program gave 0.65, 0.5, and 0.35. The glow within 20° of the star now travels with the beam and is shut out by the same shadows.
+- **Step 2 was wrong about patches.** Dark sand laid out along the wind reads as smudges that nothing casts, because the eye takes every dark place on open sand for a shadow. Ground tells its form only where its color is even. Dark stays with gravel and rock.
+- **Clean, pale homes hid the light as well.** Dust now lies on everything outside, more on some homes than on others, and most where walls are level, sheltered, or windward.
+- **A farther ridge in the dip is not possible:** it would have to be over 500 m high at 5 km. Buttes stand before the wall instead, so three distances overlap.
+- **Stones are missing in front because the town will grow there.** Lots of later years keep them away.
+
 **Cheap, at any time:** lamps without the X. Let `FINISH_FRAGMENT` leave a lone bright spot alone. These are a few lines, and they touch every picture with lamps, so look at the night frames as well.
 
 **First gate, after step 3.** Three strangers judge the picture as [below](#how-it-is-judged) before anybody spends time on steps 5 to 8. Steps 1 to 3 should take away the flatness, which is the largest part. If a stranger cannot tell the new picture from E, the design is wrong, and it comes back to the lead.

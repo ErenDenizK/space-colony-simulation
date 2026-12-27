@@ -409,3 +409,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Browsers disagree on basic math.** Chrome's and Safari's engines returned slightly different values for sine, exponential, and logarithm. In a toy colony, stocks differed in 94 of 100 seeds after 100 colony years. Found by measuring, before any core existed.
 - **Style sketches were stopped halfway and still settled the direction.** Three of five planned styles were enough to choose from (Opus 5.6).
 - **A long planning phase left few results that run.** The throwaway simulation test ended without an answer. The next batch therefore builds, and keeps its plan to one page.
+
+## 2026-12-27: The view of Mars, second round
+
+- **One circle around each stretch of a way swept away the stones beside it.** Adding more stones changed nothing in the picture until a count of what `avoid` had removed showed why. Count what is left before adding more.
+- **A person appears outside at once in the told century of TRAPPIST-1e, depending on the ground.** With walls 0.42 of their height wide, `unbroken.test.ts` found somebody who comes at 27 pixels, and with 0.34 or 0.48 nobody. The width stayed at 0.34. The cause is not in the walls, and nobody has looked for it yet.
