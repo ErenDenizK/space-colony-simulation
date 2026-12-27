@@ -30,3 +30,5 @@ loved frame that changes. The code of `b` is on `claude/mac-noon`. The sheet its
 - `more/`: Titan from 2,500 m at clock 0.95, Mars from 390 m and from 16 m, and a flight over r70 from x 2 to 18 km at size 5,000
   and clock 0.95, 362 pictures, slower around 7.6 and 13 km. The mean light of a picture never moves by more than 0.2 of 255 codes
   between two neighbors. `jobs.json` holds the jobs of the stills, and those of other hours over r70 that are not kept here.
+- `after-3949129/`: four of the 48 views again, once low ground has its day back.
+- `land-and-rim/`: `3949129` on the left, and on the right the same with land and rim from `claude/mac-planet`, by day and by night.
