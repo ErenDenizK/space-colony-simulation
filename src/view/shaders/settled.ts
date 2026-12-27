@@ -463,12 +463,15 @@ void main() {
   vec2 q = vAt - vSpot.xy;
 #if defined(PAD)
   // Level ground below a thing, with a bank around it. See padLift in settling.ts.
-  vec2 near = max(abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy, 0.0);
+  vec2 off = abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy;
+  vec2 near = max(off, 0.0);
   float level = vLife.z - dot(q, vLife.xy);
   float bank = length(near) * (1.0 + 0.5 * wavy(vAt, 17.0)) / (1.2 + 2.0 * abs(level));
   float held = 1.0 - smoothstep(0.0, 1.0, bank);
-  // Twice as much as counts, so that no gravel in the wind brings a puddle back.
-  outColor = vec4(level * held, 0.0, -2.0 * vLife.w * held, 0.0);
+  // Whoever clears a place stops here and there, a little beyond it, and never along a line. Twice as
+  // much as counts, so that no gravel in the wind brings a puddle back.
+  float beyond = length(near) + min(max(off.x, off.y), 0.0) - 2.0 + 7.0 * wavy(vAt, 19.0) + 3.0 * wavy(vAt, 7.0);
+  outColor = vec4(level * held, 0.0, -2.0 * vLife.w * (1.0 - smoothstep(-1.5, 1.5, beyond)), 0.0);
 #elif defined(WAYS)
   vec2 to = vSpot.zw - vSpot.xy;
   float long_ = max(length(to), 1e-3);
