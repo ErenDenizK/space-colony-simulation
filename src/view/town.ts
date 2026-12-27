@@ -700,8 +700,8 @@ export class Town {
     this.own.uBodies.set(x, z, within);
     this.stones = stones;
     this.stonesStale = true;
-    this.settled.setStones(obstacles.slice(0, 0));
-    this.floor.setStones([...stones, ...this.placements.filter(({ kind }) => kind === 'boulder')]);
+    this.settled.setStones(obstacles);
+    this.floor.setStones([...this.placements.filter(({ kind }) => kind === 'boulder')]);
   }
 
   private arrangeStones(): void {
