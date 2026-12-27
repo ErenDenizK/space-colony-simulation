@@ -293,9 +293,9 @@ const HOT_STEAM: Rgb = [1, 0.16, 0.025];
  * How bright molten rock is at most, against the light that the eye is used to. The town that people
  * found themselves has one picture that shows for years, and by night the ship is what counts in it.
  */
-const MOLTEN_SHOWS = { usual: 3.2, surveyed: 1.2 };
+const MOLTEN_SHOWS = { usual: 3.2, surveyed: 0.8 };
 /** How strongly molten rock shines on the sea before that town, against the rock itself. */
-const MOLTEN_ON_SEA = 0.14;
+const MOLTEN_ON_SEA = 0.5;
 /**
  * The picture shows the night far brighter than it is against a lamp, so that people can see
  * something. The lamps get a part of that back on the water, or their paths would drown in it.

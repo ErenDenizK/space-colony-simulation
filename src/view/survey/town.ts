@@ -48,8 +48,8 @@ import { lotsOf, stonesOf, type Lot, type OtherWay, type Survey } from './survey
 const APPEARING = 40;
 /** From one stack of panels to the next in the yard, in meters, and the aisle for a cart. */
 const STACKS = { across: RACK.width + 0.3, along: RACK.depth + 0.5, aisle: 1.5 };
-/** Where a lantern stands before the yard and the shelves, beside the way there, in meters. */
-const LANTERN = { aside: 2.6, ahead: 0.7 };
+/** Where lanterns stand, in meters: from the end of the yard, and beside the way to the shelves. */
+const LANTERN = { beside: 0.4, aside: 2.6, ahead: 0.7 };
 /** What lies on the racks of one row in the yard, from left to right. */
 const IN_YARD: readonly Load[] = ['gables', 'openings', 'walls', 'frames', 'gables', 'walls'];
 /** What lies beside a building with a roof on a frame, rack after rack. */
@@ -114,14 +114,14 @@ export function planOnSurvey(
     const row = put({ kind: 'stores-rack', variant: i, ...at });
     if (i === 0) lead(row, drawnFrom('shelves'));
   }
-  // By night, somebody still fetches something, so a lantern stands beside the way to each of both.
-  for (const box of [{ ...yard, heading: yard.heading + Math.PI }, shelves]) {
-    const [x, z] = beside(
-      [box.x, box.z],
-      box.heading,
-      LANTERN.aside,
-      box.depth / 2 + LANTERN.ahead,
-    );
+  // By night, somebody still fetches something. One lantern stands at the end of the yard where racks
+  // are left when it empties, and one beside the way to the shelves.
+  const lanterns = [
+    { box: yard, right: yard.width / 2 - LANTERN.beside, ahead: 0 },
+    { box: shelves, right: LANTERN.aside, ahead: shelves.depth / 2 + LANTERN.ahead },
+  ];
+  for (const { box, right, ahead } of lanterns) {
+    const [x, z] = beside([box.x, box.z], box.heading, right, ahead);
     put({ kind: 'deck-lamp', variant: 0, x, z, heading: box.heading });
   }
   // Nobody needs a pad before the first ship comes that will leave again.
@@ -203,6 +203,8 @@ export function planOnSurvey(
     leveledAt({ ...ship, width: 2 * SHIP_LEVEL, depth: 2 * SHIP_LEVEL }, heightAt),
     leveledAt(yard, heightAt),
     leveledAt(shelves, heightAt),
+    // Machines turn around the yard, so its surroundings are bare as well.
+    clearedAt({ ...yard, width: yard.width + YARD_TURNS, depth: yard.depth + YARD_TURNS }),
     // Whatever comes down the ramp turns there, and nobody carries it over slabs and through water.
     clearedAt({ ...spotAhead(ship, SHIP_CLEAR.ahead), ...SHIP_CLEAR }),
     // The robots marked every lot before anybody came, and filled its hollows.
@@ -214,7 +216,9 @@ export function planOnSurvey(
 /** Half of the ground that robots leveled for the ship, in meters. Its legs stand 8 m out. */
 const SHIP_LEVEL = 10.5;
 /** Ground without slabs and puddles around it, whose middle lies ahead of the ship, in meters. */
-const SHIP_CLEAR = { ahead: 5, width: 28, depth: 36 };
+const SHIP_CLEAR = { ahead: 9, width: 34, depth: 46 };
+/** How much wider than the yard the bare ground around it is, in meters. */
+const YARD_TURNS = 10;
 
 /** Ground that is as high everywhere as in its middle. */
 function leveledAt(
