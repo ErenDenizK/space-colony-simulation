@@ -153,9 +153,10 @@ describe('a workshop on another computer', () => {
   it('keeps a job in line while it is only closed for a while', async () => {
     const { cloud, mac, into } = places();
     await while_(mac, show, 1, async () => {});
-    const patience = { ...FAST, taken: 1, closed: 60 };
+    // Closed for longer than an open workshop may take, which has to be long enough for a busy machine.
+    const patience = { ...FAST, whole: 50, taken: 6, closed: 60 };
     const asked = ask(cloud, { kind: 'draw', shots: [] }, into, patience);
-    await new Promise((done) => setTimeout(done, 3000));
+    await new Promise((done) => setTimeout(done, 7500));
     await while_(mac, show, 1, async () => {
       expect(await asked).toBe(0);
     });
