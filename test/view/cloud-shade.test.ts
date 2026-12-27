@@ -1,0 +1,42 @@
+import { Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { describe, expect, it } from 'vitest';
+import { CloudShade } from '../../src/view/cloud-shade.ts';
+
+/** Meters by which the oldest strip of the map is behind the clouds, at worst over 60 pictures. */
+function worstLag(metersEach: number): { lag: number; strips: number } {
+  const shade = new CloudShade();
+  const drift = new Vector3();
+  const shared: Record<string, IUniform> = {
+    uCloud: { value: new Vector4(0.5, 0, 0, 0) },
+    uCloudMap: { value: null },
+    uDrift: { value: drift },
+    uFairClouds: { value: 1 },
+    uVeil: { value: new Vector2() },
+  };
+  const { height } = shade.target;
+  const drawnAt = Array.from({ length: 8 }, () => 0);
+  let strips = 0;
+  let lag = 0;
+  for (let picture = 0; picture < 60; picture += 1) {
+    drift.x -= metersEach;
+    shade.update(shared, ({ scissor }) => {
+      const first = Math.round((scissor.y / height) * 8);
+      const count = Math.round((scissor.w / height) * 8);
+      if (picture > 0) strips += count;
+      drawnAt.fill(drift.x, first, first + count);
+    });
+    lag = Math.max(lag, ...drawnAt.map((x) => Math.abs(x - drift.x)));
+  }
+  return { lag, strips: strips / 59 };
+}
+
+describe('the shade of the clouds', () => {
+  it('draws one strip in each of 60 pictures a second', () => {
+    expect(worstLag(0.9)).toEqual({ lag: expect.closeTo(6.3, 5) as number, strips: 1 });
+  });
+
+  it('keeps up with the wind where few pictures are drawn', () => {
+    // The small window draws 12 pictures in a second, and this wind carries clouds by 54 m.
+    expect(worstLag(4.5).lag).toBeLessThan(10);
+  });
+});
