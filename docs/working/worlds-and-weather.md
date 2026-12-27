@@ -92,6 +92,8 @@ One more sentence says what was assumed, and that the rest follows from it.
 
 ## The order that we propose
 
+**Replaced on 27 December** by the order in [an experiment on any planet](any-planet.md#the-order-that-we-propose). It stays here for its reasons.
+
 What stands under [Now](../plan.md#now) is finished first, and Mars goes on to its first gate. Each step ends with something to look at, and stops after two rounds without a gain.
 
 | | Step | What one can look at |
