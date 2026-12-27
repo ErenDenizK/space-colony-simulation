@@ -146,9 +146,10 @@ What turned out different:
 - The formula for sheets of haze was fitted again, for a sheet whose density is a Gaussian. It also covers rays that begin or end inside. The sheets are 0.8 scale heights wide instead of 0.1 to 0.16. Their bands fade where a ray grazes them from above, because the one place where the pattern is read runs along the edge there and drew torn wedges.
 - Titan's haze is still 2 % as thick as at the ground where the air ends in the picture. That was its hard outer edge. For an eye outside it now thins out to nothing from 45 % of that height on.
 - The band of clouds covers only the last strip before the edge. When it began farther in, it looked like the rim of a coin. It follows the weather, smoothed over 2.5 km.
-- From the town and from the free camera above it, pictures of eight worlds differ by a few codes at most, and nearly all of their pixels by none or one. Undine is the exception: at the edges of its floating decks, about 0.1 % of the values differ by up to 40. In the view where that was tested, the cause is how the card rounds in a program that was changed. Adding a zero does the same there.
+- One hundredth of the land rises out of the sunken clouds. A summit lost their gray light at one height and got a line around it, so it now leaves them bit by bit (`weatherAt`).
+- From the town and from the free camera above it, 108 pictures of eight worlds differ by none or one code in nearly every pixel, and by 15 at most. The same code drawn twice comes out as different on Venus. High above Mars, a third of all values differ by one, because its sheets of haze have another shape.
 - The clouds of Maren sink by up to 1.4 pixels per picture (computed for a film of 240 pictures) and not by less than 1. In the film it does not show.
-- **Cost:** none that could be measured at 1440 x 900 on Maren, Titan, Undine, and r18.
+- **Cost:** within the noise at 1440 x 900 on Maren, Titan, Undine, and r18, and never more than 0.8 ms.
 
 Not done: the globe of the interface (`globe-air.ts`) works out its own air and still has the wide rim.
 
