@@ -2388,7 +2388,8 @@ export class Stage {
     const outlook = {
       position: eye.position.clone().sub(center),
       toward: eye.target.clone().sub(eye.position).normalize(),
-      half: Math.atan((height / 2 / perRadian) * Math.hypot(1, camera.aspect)),
+      up: eye.up,
+      half: { wide: width / 2 / perRadian, high: height / 2 / perRadian },
     };
     const day = dayInSight(outlook, look.star && this.starDirection, look.radius);
     this.lightNight(eye.hand?.up ?? new Vector3(0, 1, 0));

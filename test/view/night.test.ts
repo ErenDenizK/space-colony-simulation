@@ -8,13 +8,14 @@ const RADIUS = 40_000;
 const degrees = (angle: number): number => (angle * Math.PI) / 180;
 
 /** What an eye sees of the day so many meters above the ground, where the star stands so high. */
-function above(height: number, star: number, look = -90, half = 25): number {
+function above(height: number, star: number, look = -90, half = 20): number {
   return dayInSight(
     {
       position: new Vector3(0, RADIUS + height, 0),
       // Toward the star, and so many degrees up from level.
       toward: new Vector3(Math.cos(degrees(look)), Math.sin(degrees(look)), 0),
-      half: degrees(half),
+      up: new Vector3(-Math.sin(degrees(look)), Math.cos(degrees(look)), 0),
+      half: { wide: 1.6 * Math.tan(degrees(half)), high: Math.tan(degrees(half)) },
     },
     new Vector3(Math.cos(degrees(star)), Math.sin(degrees(star)), 0),
     RADIUS,
@@ -56,6 +57,25 @@ describe('the day that an eye above a planet has in sight', () => {
     expect(above(6600, -19, -150)).toBe(0);
   });
 
+  it('counts lit land from where it stands in the picture, and not beside it', () => {
+    // The eye looks along the edge of the day, which lies to one side of its picture.
+    const [from, height] = [new Vector3(0, 1, 0), 6600];
+    const star = new Vector3(0, Math.sin(degrees(-19)), Math.cos(degrees(-19)));
+    const turned = (aside: number): number => {
+      const toward = new Vector3(0, -Math.sin(degrees(40)), Math.cos(degrees(40)));
+      toward.applyAxisAngle(from, degrees(aside));
+      const right = new Vector3().crossVectors(toward, from).normalize();
+      const up = new Vector3().crossVectors(right, toward);
+      const position = from.clone().multiplyScalar(RADIUS + height);
+      return dayInSight({ position, toward, up, half: { wide: 0.6, high: 0.4 } }, star, RADIUS);
+    };
+    expect(turned(0)).toBe(1);
+    expect(turned(20)).toBe(1);
+    expect(turned(100)).toBe(0);
+    expect(turned(-60)).toBeCloseTo(turned(60), 9);
+    expect(turned(60)).toBeLessThan(1);
+  });
+
   it('changes without a step while the eye turns, flies, or waits for the morning', () => {
     const never = (values: Iterable<number>, most: number): void => {
       let last: number | null = null;
@@ -87,7 +107,11 @@ describe('the day that an eye above a planet has in sight', () => {
   });
 
   it('is nothing on a world without a star, and a number even below the ground', () => {
-    const at = { toward: new Vector3(0, -1, 0), half: 0.4 };
+    const at = {
+      toward: new Vector3(0, -1, 0),
+      up: new Vector3(1, 0, 0),
+      half: { wide: 0.6, high: 0.4 },
+    };
     expect(dayInSight({ ...at, position: new Vector3(0, RADIUS * 3, 0) }, null, RADIUS)).toBe(0);
     const deep = { ...at, position: new Vector3(0, RADIUS - 50, 0) };
     expect(dayInSight(deep, new Vector3(0, 1, 0), RADIUS)).toBe(1);

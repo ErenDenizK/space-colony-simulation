@@ -13,8 +13,13 @@ import { phaseLight } from './system.ts';
 
 /** Sine of the star's height over a piece of land, from below which it is night to above which it is day. */
 const DAY_SHOWS = { from: -0.1, to: 0.1 };
-/** So far outside the frame, or behind the horizon, lit land no longer counts. In radians. */
-const BESIDE = { frame: 0.21, horizon: 0.05 };
+/**
+ * Where lit land counts as in the picture, as shares of the way from its middle to its edge: all of it up to
+ * the first, and none from the second on. So the eye closes while the day comes in, as a camera does.
+ */
+const FRAMED = { from: 0.7, to: 1.1 };
+/** So far behind the horizon, lit land no longer counts. In radians. */
+const BEHIND = 0.05;
 const STEPS = 60;
 
 /** An eye above a planet, as far as its view of the ground goes. */
@@ -23,8 +28,10 @@ export interface Outlook {
   position: Vector3;
   /** Where it looks. */
   toward: Vector3;
-  /** Angle between the middle and the corner of its picture, in radians. */
-  half: number;
+  /** What is up in its picture. */
+  up: Vector3;
+  /** Tangents of half the angle that its picture is wide, and high. */
+  half: { wide: number; high: number };
 }
 
 /**
@@ -32,12 +39,12 @@ export interface Outlook {
  *
  * By day it always has. By night, the walk goes over the ground from the place that the eye looks at
  * toward the star, and the best lit place that is within the horizon and in the picture counts. So an
- * eye that looks down on the night settles for the night, and it closes before the day comes into view.
+ * eye that looks down on the night settles for the night, and it closes as the day comes into view.
  *
  * @param star Direction to the star. Null where there is none, so that no side is ever lit.
  */
 export function dayInSight(
-  { position, toward, half }: Outlook,
+  { position, toward, up, half }: Outlook,
   star: Vector3 | null,
   radius: number,
 ): number {
@@ -59,6 +66,15 @@ export function dayInSight(
           .setLength(Math.sin(horizon))
           .addScaledVector(below, Math.cos(horizon));
   start.normalize();
+  const right = new Vector3().crossVectors(toward, up).normalize();
+  const over = new Vector3().crossVectors(right, toward);
+  /** Where a place lies between the middle of the picture, at 0, and its edge, at 1. */
+  const framed = (sight: Vector3): number => {
+    const ahead = sight.dot(toward);
+    if (ahead <= 0) return Infinity;
+    const across = Math.abs(sight.dot(right)) / (ahead * half.wide);
+    return Math.max(across, Math.abs(sight.dot(over)) / (ahead * half.high));
+  };
   const way = start.angleTo(star);
   let best = lit(below);
   for (let i = 0; i <= STEPS && best < 1; i += 1) {
@@ -70,9 +86,9 @@ export function dayInSight(
         .multiplyScalar(Math.sin(way - on))
         .addScaledVector(star, Math.sin(on))
         .normalize();
-    const hidden = smoothstep(horizon, horizon + BESIDE.horizon, place.angleTo(below));
-    const beside = place.clone().multiplyScalar(radius).sub(eye).angleTo(toward);
-    const seen = (1 - hidden) * (1 - smoothstep(half, half + BESIDE.frame, beside));
+    const hidden = smoothstep(horizon, horizon + BEHIND, place.angleTo(below));
+    const edge = framed(place.clone().multiplyScalar(radius).sub(eye));
+    const seen = (1 - hidden) * (1 - smoothstep(FRAMED.from, FRAMED.to, edge));
     best = Math.max(best, lit(place) * seen);
   }
   return best;
