@@ -115,6 +115,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **The cause was written down before it was found.** A dark plain had lost more than half of its brightness, and the decision already blamed its black soil. A script that works out the brightness of land without drawing said that the soil could not explain it. The old formula had counted a giant 2.4 times, so the new one had taken that away. When a number is off, compute what it should be before you explain it.
 - **A repair of plains took the blue from the snow in front of the homes.** The limit that kept snow from looking like a dull day was set on two weak views, and the loved ones stood under the same limit. Each limit has to be looked at in the frames that must not change.
+- **A picture from high above depends on the one before it.** The map of the ground's skin is not drawn from more than 420 m up, but the last one is still read. After a picture from close by, dark grains lie on the land for more than a kilometer around the town. The code before this branch does the same. Draw each view from high above on a page of its own, or before the close ones, until `src/view/floor.ts` forgets its maps up there.
 
 ## 2026-12-26: Where people tread
 
