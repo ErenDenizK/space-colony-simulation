@@ -1,0 +1,262 @@
+{
+  "wind-home": {
+    "ms": 93,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 4167814,
+    "calls": 590,
+    "textures": 15
+  },
+  "wind-low-sun": {
+    "ms": 117,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 879225,
+    "calls": 143,
+    "textures": 15
+  },
+  "wind-hill": {
+    "ms": 117,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 3238822,
+    "calls": 480,
+    "textures": 15
+  },
+  "shore-bench": {
+    "ms": 81,
+    "eye": [
+      12,
+      12,
+      226
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 3110253,
+    "calls": 614,
+    "textures": 15
+  },
+  "shore-walk": {
+    "ms": 131,
+    "eye": [
+      27703,
+      33928,
+      5091
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 4454621,
+    "calls": 638,
+    "textures": 15
+  },
+  "home-mars": {
+    "ms": 204,
+    "eye": [
+      13751,
+      25865,
+      16750
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 6036535,
+    "calls": 649,
+    "textures": 15
+  },
+  "home-trappist-1e": {
+    "ms": 111,
+    "eye": [
+      27738,
+      33929,
+      5043
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 3401454,
+    "calls": 542,
+    "textures": 15
+  },
+  "home-titan": {
+    "ms": 99,
+    "eye": [
+      -55464,
+      9485,
+      -34702
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 4998392,
+    "calls": 575,
+    "textures": 15
+  },
+  "home-maren": {
+    "ms": 95,
+    "eye": [
+      -84408,
+      12220,
+      1650
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 3903400,
+    "calls": 570,
+    "textures": 15
+  },
+  "home-starless": {
+    "ms": 73,
+    "eye": [
+      32790,
+      39860,
+      2866
+    ],
+    "star": 1,
+    "error": 0,
+    "triangles": 3987597,
+    "calls": 445,
+    "textures": 15
+  },
+  "night-round-window": {
+    "ms": 79,
+    "eye": [
+      32790,
+      39860,
+      2866
+    ],
+    "star": 1,
+    "error": 0,
+    "triangles": 3922403,
+    "calls": 422,
+    "textures": 15
+  },
+  "home-venus": {
+    "ms": 25,
+    "eye": [
+      8121,
+      33961,
+      28095
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 2561084,
+    "calls": 202,
+    "textures": 15
+  },
+  "neral-window-night": {
+    "ms": 92,
+    "eye": [
+      24718,
+      38752,
+      -20293
+    ],
+    "star": -0.6,
+    "error": 0,
+    "triangles": 4990316,
+    "calls": 479,
+    "textures": 15
+  },
+  "trappist-1e-town-dusk": {
+    "ms": 89,
+    "eye": [
+      27714,
+      33928,
+      5076
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 3579428,
+    "calls": 519,
+    "textures": 15
+  },
+  "volcano-morning": {
+    "ms": 114,
+    "eye": [
+      -224,
+      7,
+      -90
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 3699649,
+    "calls": 653,
+    "textures": 15
+  },
+  "volcano-noon": {
+    "ms": 130,
+    "eye": [
+      -224,
+      7,
+      -90
+    ],
+    "star": 0.93,
+    "error": 0,
+    "triangles": 2879315,
+    "calls": 578,
+    "textures": 15
+  },
+  "volcano-evening": {
+    "ms": 79,
+    "eye": [
+      -224,
+      7,
+      -90
+    ],
+    "star": -0.15,
+    "error": 0,
+    "triangles": 3539611,
+    "calls": 657,
+    "textures": 15
+  },
+  "volcano-night": {
+    "ms": 45,
+    "eye": [
+      -224,
+      7,
+      -90
+    ],
+    "star": -0.98,
+    "error": 0,
+    "triangles": 3354881,
+    "calls": 613,
+    "textures": 15
+  },
+  "mars-space": {
+    "ms": 66,
+    "eye": [
+      5731,
+      25594,
+      20593
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 4148522,
+    "calls": 602,
+    "textures": 13
+  },
+  "mars-above": {
+    "ms": 131,
+    "eye": [
+      1175,
+      1844,
+      2449
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 1199080,
+    "calls": 206,
+    "textures": 13
+  }
+}
