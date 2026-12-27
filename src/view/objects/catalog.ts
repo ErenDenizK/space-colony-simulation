@@ -25,7 +25,6 @@ import { scaffoldCloth } from './site-cloth.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
-import { LOAD_VARIANTS, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
@@ -70,9 +69,7 @@ export type SceneryKind =
   | 'ship-hull'
   | 'name-plate'
   | 'scaffold'
-  | 'site-cloth'
-  | 'panels'
-  | 'stakes';
+  | 'site-cloth';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -193,15 +190,6 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each shape that a site has asked for. `src/view/sites.ts` chooses.
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
-  // Its version is what lies there, and how many pieces of it. See `loadVariant`.
-  panels: { variants: LOAD_VARIANTS, create: panelStack },
-  // One for each piece of ground that people have staked out. `src/view/survey/town.ts` chooses.
-  stakes: {
-    get variants() {
-      return stakedPlots();
-    },
-    create: stakes,
-  },
   // On soil, on ice, and on a deck.
   bench: designed('lookout-bench', 'lookout-bench-ice', 'lookout-bench-deck'),
   // Leaning back, resting on the knees, turned to somebody, and a child.

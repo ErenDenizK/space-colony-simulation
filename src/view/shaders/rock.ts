@@ -36,7 +36,7 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
   vec3 whole = n;
   // Each piece comes from one layer, and its own thin layers lie as they came to rest.
   float bed = texture(uNoise, vec3(chance * 9.0, 0.4, 0.7)).r;
-  vec3 layer = rockAt(0.05 + 0.9 * fract(chance * 7.7)).rgb;
+  vec3 layer = texture(uStrata, vec2(0.05 + 0.9 * fract(chance * 7.7), 0.5)).rgb;
   vec3 color = mix(layer, uRubble, 0.4) * mix(0.62, 0.9, bed);
   vec3 axis = normalize(vec3(chance - 0.5, 1.4, fract(chance * 5.3) - 0.5));
   float along = dot(on, axis);
