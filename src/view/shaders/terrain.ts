@@ -13,6 +13,7 @@ import { FIND_KEY } from './night-light.ts';
 import { ROCK } from './rock.ts';
 import { ON_SKETCH } from './pages.ts';
 import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
+import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 
@@ -375,6 +376,9 @@ struct Skin {
   float lamp; // the same for the lamp behind the window
   float day; // whether the slope as a whole faces the star
   float foot; // width of a pixel on the ground, in meters
+  float relief; // what the map of the floor adds to the height, in meters
+  float bed; // share of this place that the tide has bared
+  float stone; // share of this place that is stone
 };
 
 /** Single grains show where they are coarse, and only close by. */
@@ -409,6 +413,8 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   vec2 slope = (LEFT * floorAt(at + LEFT * e, dx, dy).x + RIGHT * floorAt(at + RIGHT * e, dx, dy).x
     + vec2(0.0, 1.0) * floorAt(at + vec2(0.0, e), dx, dy).x) / (1.5 * e);
   float covered = floorShare(at) * flat_;
+  skin.relief = here.x * covered;
+  skin.bed = 0.0;
   float beyond;
   vec4 shades = mapAt(at, dx, dy, 3.0, beyond);
   if (beyond > 0.02) shades += meanShades(at) * beyond;
@@ -429,6 +435,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float pressed = mix(worn, here.y, covered);
   float lying = here.z * covered;
   float stone = max(here.w, 0.0) * covered * (1.0 - heaped);
+  skin.stone = stone;
   // Below its widest part a stone lets no light in, so the ground is dark where the two meet.
   float shaded = max(-here.w, 0.0) * covered * (1.0 - heaped);
   open *= 1.0 - 0.75 * shaded;
@@ -569,7 +576,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
     float graze = pow(clamp(1.0 - dot(eye, n), 0.0, 1.0), 4.0);
     result += skin.crust * (light.beam * skin.lit * shine * 0.34 + skyOnWet(reflect(-eye, n), up, light.sky) * graze * 0.35);
   }
-  float damp = uFeel.z * (1.0 - skin.snow) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
+  float damp = uFeel.z * (1.0 - skin.snow) * (1.0 - skin.bed) * 0.28 * smoothstep(0.0, 0.3, uFeel.z);
   float film = max(skin.film, damp);
   if (film > 0.01) {
     // The share of a pixel that is water is already flat.
@@ -811,6 +818,8 @@ ${WATER}
 ${BEACH}
 ${WASH}
 ${ICE_LOOK}
+${BED}
+${BED_LOOK}
 in float vLift;
 #else
 uniform float uPixelsPerRadian;
@@ -935,11 +944,29 @@ void main() {
   float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
   // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
+#ifndef PAGE
+  // What the tide has bared has bars, channels, and pools of its own.
+  Bed bared = Bed(block ? 0.0 : bedShare(vPosition.xz), 0.0, 0.0, 0.0, 0.0);
+  vec4 bed = vec4(0.0);
+  // Height above the last high water, and how far its waves climbed. The beach up there stays as they left it.
+  vec4 stood = vec4(100.0, 0.0, 1.0, 0.0);
+  if (bared.share > 0.0) {
+    bed = bedAt(vPosition.xz, dFdx(vPosition.xz), dFdy(vPosition.xz));
+    if (uBed.w > 0.5) stood.x = mix(100.0, aboveHighAt(bed), step(0.999, bared.share));
+    bared.share *= everWet(bed);
+    bared.mud = max(bed.w, 0.0);
+    n = normalize(mix(n, normalize(vec3(-bed.y, 1.0, -bed.z)), bared.share));
+  }
+#endif
   vec4 coast = coastAt(vPosition.xz, vSea);
   float sea = coast.x;
   float edge = max(fwidth(sea), 0.02);
   // The same holds for the light on the last steps down to the water.
-  n = normalize(mix(n, up, 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away)));
+  float levels = 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away);
+#ifndef PAGE
+  levels *= 1.0 - bared.share;
+#endif
+  n = normalize(mix(n, up, levels));
   level = dot(n, up);
   // The border of the ice breaks up into floes.
   float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
@@ -978,6 +1005,7 @@ void main() {
   skin.film = skin.snow = skin.powder = skin.crust = 0.0;
   skin.lit = skin.lamp = skin.day = 1.0;
   skin.foot = pixel;
+  skin.relief = skin.bed = skin.stone = 0.0;
 #if defined(SEA) && !defined(PAGE)
   // Stones on the ground shade the ground and not the water above them.
   float openSea = open;
@@ -999,6 +1027,9 @@ void main() {
     vec4 lies = vCover;
 #ifdef SEA
     lies.y *= unburied(coast);
+#ifndef PAGE
+    lies.y *= unburied(stood);
+#endif
 #endif
     vec3 even = n;
     if (block) cover.deep = 9.0;
@@ -1008,6 +1039,10 @@ void main() {
     if (!block) settle(settled, even, n, cover, land, color);
 #ifdef SEA
     float rinsed = washed(coast) * (1.0 - ice);
+#ifndef PAGE
+    // The bed itself has a skin of its own.
+    rinsed = max(rinsed, washed(stood) * (1.0 - bared.share) * (1.0 - ice));
+#endif
     color = mix(color, uPlain * 0.92, rinsed * snowAt(color));
 #endif
     vec3 smoothColor = color;
@@ -1030,12 +1065,63 @@ void main() {
     skin.lamp = mix(skin.lamp, 1.0, own);
 #ifdef SEA
     if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
+#ifndef PAGE
+    if (bared.share < 1.0 && stood.x < 4.0 && ice < 1.0) {
+      Shore last = Shore(stood.x, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+      float damp = cover.damp;
+      wash(vPosition, stood, bed.yz, foot, away, last, n, open, cover, land);
+      cover.damp = damp;
+    }
+#endif
 #endif
     color = coverColor(cover, land, planet, altitude, foot, color);
     // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
     if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
     color = blackened(color, settled.dark);
     skin.powder *= 1.0 - settled.dark;
+#if defined(SEA) && !defined(PAGE)
+    if (bared.share > 0.0) {
+      float footLong = widthOf(away, eye, up) * widthOf(away, eye, up) / max(pixel, 1e-4);
+      // Ripples that this pixel cannot show still reach out of the water, or into it.
+      float hidden = 0.35 * RIPPLE_HEIGHT * rippled(vPosition.xz, bared.mud) * smoothstep(0.25, 0.6, footLong / uBedSand.x) + 0.02 * smoothstep(0.3, 6.0, footLong);
+      float deep = bed.x - skin.relief;
+      float soft = 0.0015 + hidden + 0.6 * min(fwidth(deep), 0.05);
+      bared.under = smoothstep(-soft, soft, deep);
+      bared.depth = max(deep, 0.0) + 0.3 * soft;
+      float above = max(-deep, 0.0);
+      // Sand full of water shines. A few millimeters higher the water has sunk between the grains, and
+      // a hand's width higher only the lowest places between them still hold some.
+      bared.gloss = (0.62 * exp(-above / (0.006 + hidden)) + 0.38 * exp(-above / (0.03 + 0.12 * bared.mud))) * mix(0.8, 0.95, bared.mud);
+      // Higher up it holds less and less (van Genuchten 1980, with numbers for fine sand).
+      float ratio = above / uBedSand.y;
+      float moist = pow(1.0 + pow(ratio, 2.7), -0.63);
+      // Mud is so fine that it stays full of water until the sea comes back.
+      moist = mix(moist, 1.0, 0.9 * smoothstep(0.05, 0.5, bared.mud));
+      // What the waves of now have just left is wet as well.
+      moist = max(moist, cover.damp);
+      vec3 own = moistened(bedColor(vPosition.xz, bared.mud, skin.foot), moist);
+      // Stones keep the color that the map of the floor has given them.
+      float stony = clamp(skin.stone, 0.0, 1.0);
+      own = mix(own, color, stony);
+      // From afar the line of what the water has left is a dark thread, with a pale one of salt above it.
+      float line = strandAt(vPosition.xz, bed);
+      if (line > 0.0) {
+        // Close by it is made of crumbs that lie beside and on each other, and from afar of its share.
+        float crumbs = 0.6 * texture(uNoise, cutAt(vPosition.xz / 0.47 + 5.0)).a + 0.4 * texture(uNoise, cutAt(vPosition.xz / 0.13)).g;
+        float lies_ = mix(smoothstep(0.86 - 0.62 * line, 1.0 - 0.62 * line, crumbs), 0.62 * line * line, smoothstep(0.02, 0.09, skin.foot));
+        own = mix(own, layerAt(vPosition) * 0.4, 0.8 * lies_ * (1.0 - stony));
+      }
+      float salt = smoothstep(0.25, 0.42, aboveHighAt(bed)) * smoothstep(0.72, 0.5, aboveHighAt(bed)) * smoothstep(0.5, 0.8, texture(uNoise, cutAt(vPosition.xz / 7.7 + 2.0)).a);
+      own = mix(own, vec3(0.62, 0.6, 0.55), 0.2 * salt * (1.0 - stony));
+      color = mix(color, own, bared.share);
+      cover.damp *= 1.0 - bared.share;
+      shore.salt *= 1.0 - 0.6 * bared.share;
+      skin.film *= 1.0 - bared.share;
+      skin.powder *= 1.0 - bared.share;
+      skin.bed = bared.share;
+      bared.share *= (1.0 - wet) * (1.0 - ice);
+    }
+#endif
   }
 #ifndef PAGE
   if (!floats && afar > 0.0) {
@@ -1049,6 +1135,7 @@ void main() {
 
 #ifdef SEA
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
+  float mirrors = 0.0;
   vec3 dry = color;
   // Methane turns the ground to a dark mud, and what was dissolved in it stays behind as a pale crust.
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
@@ -1131,6 +1218,9 @@ void main() {
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+#if defined(SEA) && !defined(PAGE)
+  light.star *= mix(1.0, starFree(), step(1e-3, uBed.z));
+#endif
   if (settledShare(uSettledNear, vPosition.xz) > 0.0 && key.wide < WIDE_LAMP)
     light.star *= settledShade(vPosition.xz, key.to, settled.lift, dot(up, key.to), foot);
 #ifdef CRATERS
@@ -1174,6 +1264,19 @@ void main() {
     result += sent;
     imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }
+#ifndef PAGE
+  if (bared.share > 0.0 && max(bared.under, bared.gloss) > 0.01) {
+    Light level_ = lightAt(vPosition, up, openSea, uPlain);
+    float film = bared.gloss * (1.0 - bared.under);
+    // What the water and the wet sand mirror is added later, out of the picture itself.
+    float shine;
+    vec3 glare = wetGlare(vPosition, up, n, eye, mix(0.13, 0.06, bared.gloss), level_, shine);
+    vec3 pool = poolLight(vPosition, up, eye, away, bared.depth, result, vPosition.xz, level_);
+    vec3 sheen = result * (1.0 - film * shine) + film * glare;
+    result = mix(result, mix(sheen, pool, bared.under), bared.share);
+    mirrors = bared.share * (bared.under + film);
+  }
+#endif
   // A film of water is left on the beach for a moment and shines.
   if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
   if (wet * (1.0 - ice) > 0.0) {
@@ -1181,10 +1284,14 @@ void main() {
     vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), above, shore);
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
+    mirrors *= 1.0 - wet * (1.0 - ice);
   }
 #endif
 #ifdef SEA
   if (imaged < 0.004) imaged = SEA_MARK * wet * (1.0 - ice);
+#ifndef PAGE
+  if (mirrors > 0.01) imaged = BED_MARK + min(mirrors, 1.0);
+#endif
 #endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);

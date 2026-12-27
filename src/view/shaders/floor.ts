@@ -7,6 +7,7 @@
 import { LAY } from './air.ts';
 import { CUT } from './cut.ts';
 import { MIDDLE, MIDDLE_SHADES } from './middle.ts';
+import { BED, BED_RELIEF } from './sea-bed.ts';
 import { SETTLED_MAP } from './settled.ts';
 
 /** Uniforms that tell what the ground feels like. Matches `Footing` in the core. */
@@ -99,6 +100,7 @@ ${LAY}
 ${RUNNELS}
 ${LAND}
 ${MIDDLE}
+${BED}
 in vec2 vAt;
 layout(location = 0) out vec4 outColor;
 
@@ -201,6 +203,7 @@ float craters(vec2 at, float cell, float share) {
   return sum;
 }
 
+${BED_RELIEF}
 ${SOLE}
 /**
  * Ground on which many have walked: soles over soles, in every direction, until no print is whole
@@ -383,6 +386,18 @@ void main() {
     // Toward its rim it grows thin, so the crests look through before it ends.
     float own = ripples(vAt + 3.0, 1.7 * uWindFeel.y, ahead) * 0.05 * uWindFeel.y + (middle.g - 0.5) * 0.012;
     height += 1.1 * dug * there + lying * (0.016 + max(fill, 0.0) + own);
+  }
+  float bared = bedShare(vAt);
+  if (bared > 0.0) {
+    // What every tide covers has nothing left of the wind, of feet, or of puddles
+    // in the soil. Its own water stands where the map of the bed has it.
+    vec4 bed = bedAt(vAt, vec2(uTexel, 0.0), vec2(0.0, uTexel));
+    bared *= everWet(bed);
+    vec2 own = bedSkin(vAt, bed);
+    height = mix(height, own.x, bared);
+    worn *= 1.0 - bared;
+    lying *= 1.0 - bared;
+    stone = mix(stone, own.y, bared);
   }
   outColor = vec4(height, worn, lying, stone);
 }

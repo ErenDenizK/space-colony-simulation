@@ -147,6 +147,7 @@ import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { sandOf } from './sea-bed.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
@@ -504,6 +505,19 @@ function layTexture(lay: WorldData['lay']): DataTexture {
   return texture;
 }
 
+function bedTexture(bed: WorldData['bed']): DataTexture {
+  const { values, size } = bed ?? { values: new Float32Array(4), size: 1 };
+  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** The texture of short waves, half a megabyte. All seas share it. */
 function chopTexture(): DataTexture {
   const levels = buildChop().map(({ size, data }) => ({
@@ -657,6 +671,8 @@ export class Stage {
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
   private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** How many times whoever takes a picture doubles its light. Below zero, it is halved. */
+  stops = 0;
   private company: Company | null = null;
   /** What throws the shadows of the night where the eye looks, and the direction that they are drawn for. */
   private nightLamp: NightLamp | null = null;
@@ -880,7 +896,7 @@ export class Stage {
       uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
       uDuneShade: value(0),
-      uSoil: value(new Vector3()),
+      uSoil: value(new Vector4()),
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
@@ -888,6 +904,10 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
+      uBedMap: value<Texture | null>(null),
+      uBed: value(new Vector4()),
+      uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
+      uStarFree: value(1),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -1305,10 +1325,23 @@ export class Stage {
     );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
-    set('uSoil', new Vector3(...world.soil));
+    set('uSoil', new Vector4(...world.soil, world.bed?.ebb ?? 0));
     this.layTexture = layTexture(world.lay);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
+    (this.shared.uBedMap!.value as Texture | null)?.dispose();
+    set('uBedMap', bedTexture(world.bed));
+    const { bed } = world;
+    this.hideStar();
+    set('uBed', bed ? new Vector4(...bed.middle, bed.half, bed.ebb) : new Vector4());
+    set(
+      'uBedSand',
+      new Vector4(
+        ...sandOf(footing.grainMillimeters, world.sea?.gravity ?? 9.81),
+        -Math.sin(world.front),
+        -Math.cos(world.front),
+      ),
+    );
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
@@ -1874,6 +1907,7 @@ export class Stage {
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
+    this.hideStar();
     if (shadows) this.shadesFrom.copy(now);
   }
 
@@ -1914,6 +1948,21 @@ export class Stage {
       beam.w = smoothstep(from, from - NIGHT_MAPS.over, sine);
     }
     for (const town of this.towns) town.setStar(beam.w > 0 ? this.nightWay : this.shadesFrom);
+  }
+
+  /** How much of the star the land leaves free, for the flat that the tide has bared. */
+  private hideStar(): void {
+    const { x, y, z } = this.starDirection;
+    const { bed, look } = this.world ?? {};
+    let free = 1;
+    if (bed && look?.star) {
+      const turn = ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
+      const at = Math.floor(turn);
+      const ridge = lerp(bed.skyline[at % 360]!, bed.skyline[(at + 1) % 360]!, turn - at);
+      const wide = look.star.angularRadius;
+      free = smoothstep(-wide, wide, Math.asin(clamp(y, -1, 1)) - ridge);
+    }
+    this.shared.uStarFree!.value = free;
   }
 
   /** Sets what stands in the sky. */
@@ -2246,7 +2295,8 @@ export class Stage {
       (1 - smoothstep(0.55, 0.95, height));
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
-      Math.exp(-2.6 * veil - 0.9 * smogged);
+      Math.exp(-2.6 * veil - 0.9 * smogged) *
+      2 ** this.stops;
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.

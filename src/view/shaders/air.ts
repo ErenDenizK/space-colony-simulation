@@ -62,6 +62,8 @@ const float PI = 3.14159265;
  * says how much of the light is a mirror image.
  */
 const float SEA_MARK = 4.0 / 1024.0;
+// Above 1 plus this, the rest tells how much of a pixel is a mirror whose image is not drawn yet.
+const float BED_MARK = 2.0;
 
 /** A direction of the picture along the planet's own axes. */
 vec3 turned(vec3 q) {
