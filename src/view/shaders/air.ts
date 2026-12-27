@@ -43,13 +43,12 @@ uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
-uniform vec3 uCloudColor;
-uniform vec2 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow
+uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
+uniform vec3 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet
 uniform float uCloudWorld;
-uniform float uCloudGrowth; // how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
-uniform float uCloudTurn;
-uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
+uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
+uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
 uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
@@ -62,8 +61,6 @@ const float PI = 3.14159265;
  * says how much of the light is a mirror image.
  */
 const float SEA_MARK = 4.0 / 1024.0;
-// Above 1 plus this, the rest tells how much of a pixel is a mirror whose image is not drawn yet.
-const float WATER_MARK = 2.0;
 
 /** A direction of the picture along the planet's own axes. */
 vec3 turned(vec3 q) {
@@ -136,7 +133,7 @@ float litShare(float sine, float facing) {
 
 /** Optical depth at a place within the clouds. See \`cloudDepthAt\` in \`clouds.ts\`. */
 float cloudDepth(float place) {
-  float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudGrowth);
+  float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudColor.a);
   return ${HALFWAY.toFixed(4)} * back / (1.0 - back);
 }
 /**
@@ -150,10 +147,6 @@ float unevenDepth(float depth, float uneven) {
 
 float lobe(float g, float cosine) {
   return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
-}
-/** How the light that went astray in the air differs between the side of a low star and the other. */
-vec3 skySide(float cosine) {
-  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
 }
 /**
  * How the last light differs between surfaces, 1 on level ground. After the star has set, most of what is
@@ -188,7 +181,7 @@ uniform sampler2D uCloudMap;
 vec2 cloudPlace(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
-  return vec2((atan(d.z, d.x) + uCloudTurn) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
+  return vec2((atan(d.z, d.x) + uShadeLeft.z) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
 
 /** Width of a texel of that map, in meters. */
@@ -451,7 +444,30 @@ float domeOver(vec3 n, vec3 up, float sine, float overcast) {
   return mix(0.5 + 0.5 * dot(n, up), 1.25 * toward * toward, 0.75 * overcast * smoothstep(-0.05, 0.1, sine));
 }
 
+/**
+ * How much of the clear sky's light a surface gets, 1 on level ground. By day the sky toward a low star
+ * is many times brighter than behind it, and the numbers for it are integrals of the sky that is drawn.
+ * See \`sideTable\` in \`air.ts\`. Between the four faces that it knows, this agrees with the
+ * integral to about a tenth.
+ */
+float skyOver(vec3 n, vec3 up, float sine, float overcast) {
+  float rise = dot(n, up);
+  float ahead = (dot(n, uStarDirection) - rise * sine) / sqrt(max(1.0 - sine * sine, 1e-3));
+  float beside = uSkyFaces.z;
+  float even = 0.5 * (uSkyFaces.x + uSkyFaces.y) - beside;
+  float clear = beside + rise * (0.5 + (0.5 - beside) * rise) + ahead * (0.5 * (uSkyFaces.x - uSkyFaces.y) * (1.0 + rise) + even * ahead);
+  return mix(max(clear, 0.0), domeOver(n, up, sine, 1.0), overcast);
+}
+
 ${NIGHT}
+`;
+
+/** How the light that went astray in the air differs between the side of a low star and the other. */
+export const SKY_SIDE = /* glsl */ `
+uniform vec4 uSkySide; // color toward a low star, and how much brighter that side is
+vec3 skySide(float cosine) {
+  return pow(uSkySide.rgb, vec3(cosine)) * (1.0 + uSkySide.a * cosine);
+}
 `;
 
 /** Everything that lights a surface: star, sky, night, and the colony itself. See `night-light.ts`. */
@@ -641,20 +657,31 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   if (key.night <= 0.0) {
     float facing = max(dot(n, uStarDirection), 0.0);
     float shade = facing > starFrom ? starShadow(p, facing > 0.0 ? n : up) : 0.0;
-    light.beam = uStarLight * weather.direct * shade;
-    light.star = light.beam * facing;
+    // What stands before the star also hides the glow around it. So a shadow is deeper than the beam alone
+    // would leave it, and a rim that faces the star is brighter.
+    vec3 halo = weather.direct * uSkyHalo.rgb;
+    weather.sky = max(weather.sky - halo * max(sine, 0.0), 0.0);
+    light.beam = uStarLight * (weather.direct + halo) * shade;
+    // Film sees less of the shade than an eye. Every surface loses that light, and those that the star
+    // reaches get just as much back, so nothing in the sun is brighter than it really is.
+    vec3 unseen = min(halo * uSkyHalo.a * max(sine, 0.0), weather.sky);
+    weather.sky -= unseen;
+    light.star = light.beam * facing
+      + uStarLight * unseen * skyOver(n, up, sine, weather.overcast) * shade * min(facing / max(sine, 0.01), 1.0);
   } else byNight(light, p, n, up, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
-  vec3 sky = weather.sky * skySide(0.6 * dot(n, uStarDirection)) * last;
+  vec3 sky = weather.sky * last;
   float upward = dot(n, up);
   float dome = domeOver(n, up, sine, weather.overcast);
-  vec3 bounce = (weather.direct * max(sine, 0.0) + sky) * ground * (0.5 - 0.5 * upward);
+  // Under a low star, whatever looks away from it looks down on its own long shadow.
+  float behind = smoothstep(0.35, 0.1, sine) * smoothstep(0.1, -0.5, dot(n, uStarDirection) - upward * sine);
+  vec3 bounce = (weather.direct * (1.0 + uSkyHalo.rgb * (1.0 + uSkyHalo.a)) * max(sine, 0.0) * (1.0 - behind) + sky) * ground * (0.5 - 0.5 * upward);
   // The night sky is brightest low above the horizon, and a hole loses that part first.
   light.night = nightOver(n, up, dome) * evenShare() * last * open * mix(open, 1.0, 0.5);
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
-  light.sky = uStarLight * (sky * dome + bounce * 0.8) * open + light.night;
+  light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
   light.colony = colonyAt(p, n, upward);
   return light;
 }
