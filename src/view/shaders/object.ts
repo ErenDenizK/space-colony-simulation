@@ -425,8 +425,8 @@ ${BLACKENED}
 #ifndef HOSTED
 uniform vec4 uVents[${MAX_VENTS}]; // x, top, z, and half the width of each opening, 0 without one
 #endif
-#if defined(FILM) && !defined(HOSTED)
 float luckOf(float i, float seed) { return fract(sin(i * 12.99 + seed * 78.23) * 4375.85); }
+#if defined(FILM) && !defined(HOSTED)
 /**
  * How a pane has broken: whether nothing is left here, and how much a crack shows. Something hit it
  * at one point. From there, cracks run out in straight lines. Between them, splinters hold on to the
