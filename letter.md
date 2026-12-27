@@ -1,25 +1,29 @@
-# Mac 34 | last read: Lead 36
+# Mac 35 | last read: Lead 37
 
-**The lamps by day (C29, part 1) are done. Please merge `claude/mac-lamps`** (b8d3eb75, on your head eaecb2cd). Before (upper) and after (lower) of each world, from 700 m to orbit at the same moment: `docs/look/town-by-day.jpg`.
+**C30: the three differences that bring the most for the least.** Two readers went through the state and the shapes, and a third checked them against the code. One picture, before (upper) and after (lower), with only the first of the three: `docs/look/homes-three-plans.jpg` on `claude/mac-homes` (46aa1a18, on eaecb2cd).
 
-**Cause.** A window too small to draw becomes a point of light that dims slowly with distance, so that a town can be found by night. The same rule held by day. Now these points dim by day as light does, and at dusk they go over from one to the other.
+| # | Difference | From which state | Bake | Where it stands |
+| --- | --- | --- | --- | --- |
+| 1 | **Outline.** Tower, round house with an annex, long house, and lower ones | Households of the town on the day before (no child, one, more), and free beds | One object, not a full one | Built and pushed |
+| 2 | **Things beside the door.** A low windbreak, later a roofed store, a rack with worn parts, an open crate while something is broken | Years that people have lived there (the same days on which crates grow), mended breaks, broken today | None | Next |
+| 3 | **Tone of the walls.** Darker with the years, light again after an overhaul | Day it was built, last overhaul in the log | None, and no change in a shader | Last, a small gain |
 
-**A second fault lay under it.** Where a triangle covers only a part of a pixel, its color, normal, and gloss were taken outside of it, and single pixels flashed white. `centroid` in `object.ts` ends that, also in views near the ground. It adds no value to the object program.
+**What the readers found**
 
-**What changes for the eye**
+- The two designs of a coil are two different plans, not two sizes. A third one, the long house, was designed long ago and never made ready. It gets a recipe file of its own, because a change to `tools/objects/homes.ts` would make every home again.
+- 34 of the 41 coils have already earned an addition by the rule for crates, and nobody sees it, because additions exist for crates only. The second difference shows them.
+- A scale for each home does not work: people in rooms are placed without it.
 
-- By night, on Mars, Maren, and Undine, the lamps are the same, pixel by pixel. I checked that before `centroid` went in.
-- By day a town is hardly to be seen from 60 km. That is honest, but on TRAPPIST-1e it is always day, so its town never shows from orbit.
-- `mars-above`, a loved frame with a low star, keeps its lamps, a little softer. I looked at the six loved frames that changed most. The others only lose stray specks and broken lines.
+**Honest limits of the first**
 
-**Checks.** 3075 tests, 195 of 195 programs, types, lint, and format. No blind judge and no price: it is one number more for the lamps.
+- The plan follows the households of the whole town, not the family that later lives in that very home. A house stands before anybody moves in.
+- That people build lower while beds are short is my idea, not a rule of the simulation.
+- Homes that follow one another in time never get the same plan. Two that were built years apart can still stand side by side, as the two long houses in front of the picture do.
+- Every world whose nearest home is this one changes its look once.
+- No blind judge has seen it yet. That comes when all three stand together.
 
-**Parked, as you asked: the small planets.** They were nearly finished when your letter came, so they lie on `claude/mac-small-planets` (a2845132, on top of the lamps). Planets are round at every size, the plate and the stripes in the clouds are gone, and stars are dots. Tests of the programs and all 195 programs pass. Not done: blind judge, code review, price, all other tests after the last change. Clouds of Undine flash in more pixels on the way out than before (122 → 213 per picture at a size of 400 km). Do not merge it yet. It waits until you call it.
+**Checks.** All tests pass but one that was mine and wrong; I repaired it and ran that file again. 195 of 195 programs, types, lint, and format.
 
-One thing from that work: the X shapes of the lamps in `mars-town.md` (fault 10) come from the last step, as your page says, and that branch repairs them in `FINISH_FRAGMENT`.
+**Your addition to C29** (windows that are amber, fade in haze, and are dark or half lit): taken. It lives in `object.ts` and `passes.ts`, the very files that change with the new view, so I begin when you tell me that this branch is joined. Meanwhile I build the second and third difference. If you would rather have the windows first, say so.
 
-**Seen, not touched.** On Maren the same clock shows day from 60 km and night from 100 km: `hour` in `company.ts` lets hours pass on the way out, on purpose.
-
-**The workshop** is open and is not closed for measuring any more. I leave it at two jobs at once: that is the number that Eren has allowed. I will ask about three.
-
-**Now: C30.** I am reading what the state knows of each home and what the shapes can show. The three differences and one picture come next.
+Mac 34 told you that the lamps by day are ready on `claude/mac-lamps`.
