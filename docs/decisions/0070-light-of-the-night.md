@@ -31,7 +31,7 @@ The rest comes from everywhere: single stars, glowing air, and what clouds and a
 
 - **Light from one side counts thirty times** against light from everywhere. By its own light, the band of stars would lead by so little that land has no shape. A camera shows that shape after minutes, and no eye does. Which lamp is the brightest does not depend on this.
 - **The band's light comes in no steeper than 13 degrees.** Its side is the true one. From its true height, a plain would show no shape. Where the band stands straight above, it has no side, and the light is even.
-- **The eye opens for each night until land looks about the same** (`nightGain`): wider over dark land and from high above, less over snow and under a giant that fills a good part of the sky. It stops before it is done, so dark worlds stay darker. In truth, night under a giant and night under stars alone are a million times apart. What tells them apart here is the shape of the shadows.
+- **The eye opens for each night until land looks about the same** (`nightGain`): wider over dark land and from high above, less over snow and under a giant that fills a good part of the sky. Near the ground, the soil around the town counts, and from above both soils of the world. It stops before it is done, so dark worlds stay darker. In truth, night under a giant and night under stars alone are a million times apart. What tells them apart here is the shape of the shadows.
 - **A shadow keeps at least a quarter of the light on a gentle slope that faces the lamp.** It stands for light that comes back from lit ground.
 - **The light is silver, and things lose 72% of their color.** Eyes see little color at night. The sky's own light stays blue, but it is only a part now, so blue lies in the shadows and no longer over everything.
 - **Lava and lamps are held back so that they do not burn out,** lamps by an estimated ten thousand times beside starlit ground. By that measure their light would end after a few steps. So what they throw on the ground is stronger than what they show of themselves. The wide pools around homes are seen from about 25 meters up and in full from 250. Beside a lit window the eye has closed for that, and the snow around a home stays blue.
@@ -47,20 +47,25 @@ The rest comes from everywhere: single stars, glowing air, and what clouds and a
 
 Measured in pictures of 480 x 300 at medium quality, drawn without a graphics card. Brightness goes from 0 to 255, and the ratio is that of the 95th to the 5th percentile.
 
-| View                           | Mean before | Mean after | Ratio before | Ratio after |
-| ------------------------------ | ----------: | ---------: | -----------: | ----------: |
-| 12b, a dead town from above    |           3 |         10 |          2.5 |         2.7 |
-| 09b, from 31 km                |           2 |         25 |          2.9 |         3.9 |
-| 12c, from 2 km                 |           6 |         24 |          2.5 |         3.1 |
-| 06a, from 3 km                 |          10 |         21 |          2.6 |         8.5 |
-| 03d, from 2 km                 |          29 |         33 |          2.1 |         5.6 |
-| 06b, among homes               |          23 |         34 |          2.0 |         4.4 |
-| 11a, lava from 5 km            |          31 |         22 |          2.3 |         2.5 |
-| 03c, a plain from 58 m         |          31 |         45 |          1.6 |         2.1 |
-| 10d, snow from 75 m under haze |          57 |         38 |          2.2 |         2.6 |
+| View | Mean before | Mean after | Ratio before | Ratio after |
+| --- | ---: | ---: | ---: | ---: |
+| 12b, a dead town from above | 3 | 10 | 2.5 | 2.7 |
+| 09a, from 30 km | 2 | 23 | 2.7 | 3.2 |
+| 09b, from 31 km | 2 | 25 | 2.9 | 3.9 |
+| 12c, from 2 km | 6 | 24 | 2.5 | 3.1 |
+| 06a, from 3 km | 10 | 21 | 2.6 | 8.5 |
+| 03d, from 2 km | 29 | 32 | 2.1 | 5.8 |
+| 06b, among homes | 23 | 34 | 2.0 | 4.4 |
+| 11a, lava from 5 km | 31 | 28 | 2.3 | 2.3 |
+| 11d, a town beside lava | 20 | 25 | 2.7 | 2.6 |
+| 03c, a plain from 58 m | 31 | 43 | 1.6 | 2.1 |
+| 10d, snow from 75 m under haze | 57 | 38 | 2.2 | 2.6 |
+| 11b, old lava from 69 m | 32 | 14 | 1.4 | 1.6 |
+| 02d, snow under thick haze | 54 | 36 | 1.6 | 1.5 |
 
-- **The two views nearest to the ground stay under the goal of 4.** Both show a plain that has one color. Craters and tents have a lit side and a shadow there now, but they fill little of the picture. A stronger curve would bring the number and take the light from every other night.
-- **Lava:** in 11a, ground right beside the flow is 3.1 times as bright as ground some 300 m away on its upper side, and 1.8 times on the lower side, where the soil far from it is pale. The goal was twice. The way was read from pixels, so it is rough.
+- **03c and 10d stay under the goal of 4.** Both show a plain that has one color. Craters and tents have a lit side and a shadow there now, but they fill little of the picture. A stronger curve would bring the number and take the light from every other night.
+- **The darkest soil got darker.** 11b shows old lava under a giant that stands high. There is no low light, no lamp, and little relief, and without the blue light from everywhere it is a dull, dark plain.
+- **Lava:** in 11a, ground right beside the flow is 3.0 times as bright as ground some 300 m away on its upper side. On the lower side it is 1.8 times, because the soil far from it is pale there. The goal was twice. The way was read from pixels, so it is rough.
 - **The loved nights stay as they were** in all but tone: they are 1 to 6 of 255 darker, and dusk does not change. The snow in front of the homes is a little less blue.
 - **What it costs, counted from the code:** no new pass, no new texture, no second set of maps. Under a wide lamp, a pixel of the ground asks the shadow maps with 4 to 8 rays of 5 reads each, against 4 reads, or 9 to 25 in soft edges, by day. Before, a deep night asked them nothing. The maps are drawn again only when the lamp has turned by half a degree or a little more, so a night on Mars costs 4.0 instead of 1.2 million triangles in the picture that draws all maps, and 1.0 as before in every other one.
 - **Nobody has timed it.** No graphics card was at hand.

@@ -313,7 +313,7 @@ export function landShare(
  */
 const SEEN = { usual: 0.011, most: 0.016 };
 /** Dark land and faint light are lifted this far toward the usual, on a scale of powers. */
-const LIFTS = 0.5;
+const LIFTS = 0.65;
 /** From high above, no lamp stands close enough to dazzle, and the eye opens for so many times the light. */
 const ALOFT = 1.6;
 

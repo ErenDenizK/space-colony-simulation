@@ -581,7 +581,7 @@ const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
 float besideFlow = 0.0;
 vec3 toFlow = vec3(0.0);
 /** A flow is drawn darker than it is, or it would burn out. Its light on the ground makes up for some of that. */
-const float EMBER_LIGHTS = 2.2;
+const float EMBER_LIGHTS = 3.4;
 
 /**
  * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
