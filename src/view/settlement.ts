@@ -606,7 +606,7 @@ const away = ({ x, z, heading }: Lookout, far: number): { x: number; z: number }
 });
 
 /** Days that people need to clear a wreck away before they build in its place. */
-const CLEARING_DAYS = 100;
+export const CLEARING_DAYS = 100;
 
 interface Circle {
   x: number;
