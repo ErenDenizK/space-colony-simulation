@@ -300,6 +300,23 @@ vec4 cracksAt(vec2 at, float foot) {
 }
 
 /**
+ * Slope of the hollows that wind and dry air eat into bare ice. Each is a bowl around its middle, and
+ * where two of them meet, a worn rim is left.
+ */
+vec2 hollowsAt(vec2 at) {
+  vec2 q = at / 0.19;
+  vec2 home = floor(q);
+  vec3 sum = vec3(0.0, 0.0, 1e-6);
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = home + vec2(x, y);
+      vec2 to = cell + 0.1 + 0.8 * hash3(cell).xy - q;
+      sum += vec3(to, 1.0) * exp(-16.0 * dot(to, to));
+    }
+  return -0.6 * sum.xy / sum.z;
+}
+
+/**
  * Relief of the snow in meters, at a place along the wind and across it. Where the wind can lift
  * grains, it cuts sastrugi: crests along the wind, some meters long and half a meter apart, up to
  * 20 cm high where the number worn is 1, and none where it is 0. Where it cannot, snow lies as it
@@ -318,6 +335,7 @@ float snowTop(vec2 lee, float foot, float blown, float worn) {
     height += (1.0 - blown) * 0.07 * (noiseAt(cutAt(lee / 11.0), foot / 11.0).r - 0.5);
     // Frost that nothing disturbs grows in tufts as wide as a hand.
     if (foot < 0.16) height += (1.0 - blown) * 0.016 * smoothstep(0.16, 0.05, foot) * (noiseAt(cutAt(lee / 2.3 + 9.0), foot / 2.3).b - 0.5);
+    if (foot < 0.05) height += (1.0 - blown) * 0.01 * smoothstep(0.05, 0.015, foot) * (noiseAt(cutAt(lee / 0.9 + 2.0), foot / 0.9).a - 0.5);
   }
   return height;
 }
@@ -419,6 +437,8 @@ struct IceTop {
   float dust; // share under the same dust as the land
   float lit; // share of the star's light that no block and no crest holds back
   float snow; // share that is snow
+  float bare; // share that is clean, even ice, which mirrors
+  float rough; // mean square slope of that ice, where it is too small to see
 };
 
 /**
@@ -426,7 +446,7 @@ struct IceTop {
  * houses, feet, and wheels have done to the snow lies in \`settled\`, and \`leans\` is how steeply it rises.
  */
 IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Settled settled, vec2 leans, inout vec3 n, inout float open) {
-  IceTop seen = IceTop(vec3(0.0), 0.0, 0.0, 1.0, 0.0);
+  IceTop seen = IceTop(vec3(0.0), 0.0, 0.0, 1.0, 0.0, 0.0, 0.0);
   float foot = max(length(dFdx(p)), length(dFdy(p)));
   // From straight above, one sees the tops of blocks and not their sides. From farther away, a side is
   // thinner than a pixel, and a line around each block would look like scribble.
@@ -589,6 +609,11 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   bare = mix(bare, mix(uIceColor, uFrostColor, 0.45), 0.8 * ice.heap);
   // What has soaked the snow is a pale, dull crust. Next to the crack, the ice is new and thin.
   bare = mix(bare, mix(uIceColor, uFrostColor, 0.55) * 0.82, min(1.4 * soaked, 1.0) * smoothstep(0.0, 0.7, from));
+  // Wind eats hollows into bare ice, as wide as a hand, with sharp rims between them.
+  float eaten = mix(0.25, 1.0, blown) * (1.0 - inside) * (1.0 - 0.6 * uShell.x);
+  float close = smoothstep(0.1, 0.02, foot);
+  vec2 cups = vec2(0.0);
+  if (close > 0.0 && snow < 0.98) cups = hollowsAt(at + 0.3 * (crumbs.rg - 0.5)) * eaten * close * (0.5 + crumbs.b);
   if (foot < 0.16 && snow < 0.98) {
     // One looks into it. Old cracks stand in the clear ice as pale sheets, and the deeper ones move
     // against the upper ones when the eye moves.
@@ -599,11 +624,12 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
       float k = float(i);
       vec2 q = at + into * (0.12 + 0.55 * k) + 40.0 * k;
       vec4 veins = noiseAt(cutAt(q / 5.0), foot / 5.0);
-      float sheet = net((q + 2.4 * (veins.rg - 0.5)) / 5.3) * 5.3;
-      float there = smoothstep(0.42, 0.66, veins.b);
-      bare = mix(bare, uFrostColor * 0.85, clear * there * (0.42 - 0.2 * k) * smoothstep(0.03 + 0.3 * veins.a * veins.a + foot + 0.1 * k, 0.0, sheet));
+      float sheet = net((q + 1.6 * (drift.ba - 0.5)) / mix(3.1, 5.3, k)) * mix(3.1, 5.3, k);
+      float there = smoothstep(0.3, 0.6, mix(crumbs.g, drift.r, k));
+      float wide = 0.02 + 0.1 * veins.a * veins.a + 0.05 * k;
+      bare = mix(bare, uFrostColor, clear * there * (0.75 - 0.4 * k) * smoothstep(wide + foot, 0.0, sheet) * min(wide / foot, 1.0));
       float bubble = noiseAt(cutAt(q / 0.5), foot / 0.5).a;
-      bare = mix(bare, uFrostColor * 0.8, clear * (0.5 - 0.25 * k) * smoothstep(0.68, 0.8, bubble) * smoothstep(0.35, 0.65, veins.a));
+      bare = mix(bare, uFrostColor * 0.8, clear * (0.3 - 0.12 * k) * smoothstep(0.55, 0.95, bubble) * smoothstep(0.35, 0.65, veins.a));
     }
   }
   // The foot is spray that froze where it fell: lumpy, gray, and full of the sand of the beach.
@@ -629,7 +655,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   // The step between two plates. Snow evens it out.
   float along = clamp(plate.d / 0.35, 0.0, 1.0);
   float steps = 0.05 * (plate.own - plate.other) * 6.0 * along * (1.0 - along) / 0.35;
-  vec2 bends = ice.fall - plate.way * steps * (1.0 - ice.ledge) * (1.0 - snow) * smoothstep(0.5, 0.1, foot) + (rises * lying + swells + sinks) * (1.0 - ice.heap);
+  vec2 bends = ice.fall - plate.way * steps * (1.0 - ice.ledge) * (1.0 - snow) * smoothstep(0.5, 0.1, foot) + (rises * lying + cups * (1.0 - lying) + swells + sinks) * (1.0 - ice.heap);
   bends += leans + torn.rises;
   vec3 bentUp = up - vec3(bends.x, 0.0, bends.y) - vec3(landward.x, 0.0, landward.y) * 1.3 * face;
   n = normalize(bentUp);
@@ -661,6 +687,8 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   seen.water = max(seen.water, line * (1.0 - ice.heap * 0.6));
   seen.lit *= mix(1.0, lit, 1.0 - ice.heap);
   seen.snow = snow;
+  seen.bare = (1.0 - snow) * (1.0 - ice.heap) * (1.0 - ice.ledge) * (1.0 - 0.7 * torn.wall) * (1.0 - 0.8 * min(soaked, 1.0)) * (1.0 - seen.water);
+  seen.rough = 0.0015 + 0.02 * eaten * eaten * (1.0 - close * close);
   // From orbit, ice has the color that the look of the world gives it.
   seen.color = mix(color, uIceColor * snowed * mix(0.8, 1.06, snow), smoothstep(4000.0, 40000.0, away));
   return seen;

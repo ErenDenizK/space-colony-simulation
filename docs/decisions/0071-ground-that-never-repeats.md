@@ -17,6 +17,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 - **Every world draws its own lots.** Its name decides where it begins in the endless field of cracks and drifts. Before, all frozen worlds had the same leads at the same meters from the town.
 - **What lies there ends where a pixel hides it, and not at a distance.** Drifts, bare ice, and swells fade one size after the other, and each gives way to its mean. Before, all of them ended between 500 and 1400 m from the eye, whatever a picture could still show. From 4 to 40 km, the ice goes over to the color that the look of the world gives it, so a planet looks from space as before.
 - **Wind sweeps level ice bare.** Little holds the snow there, so in wind a fifth of the ice lies bare, in streaks that follow the wind from some meters to some kilometers. Old ice is blue and sends back about seven tenths of what snow does, so the streaks are no longer dark blots.
+- **Bare ice is a mirror, and snow is not.** Both sent the same faint, even shine to the eye. Where the wind has swept the ice, it now mirrors the sky, the star, and the lamps of the town as water does, by the same laws, only rougher. Toward a low star it burns in a long path. Wind and dry air eat hollows into such ice, as wide as a hand, and close by each of them holds a glint of its own. Where a pixel hides them, their slopes make the mirror rougher instead.
 - **Ice that floats takes nothing from the land below it.** It had the normals, the grain, and the skin of the sea floor, and from a kilometer up that showed as a square of dark dots and as broad worms. Now it starts from level water. That also saves the work on a ground that nobody sees.
 - **What houses, feet, and wheels do to snow, they do on ice as well.** Drifts lie behind houses, and ways are trodden and gray.
 - **The mesh below the ice is level.** It had ridges of its own, 7 m high. The shader no longer drew them, but they still threw shadows: short, dark strokes from 4 km up. Without air they stay, because there the sheet is land under dust.
@@ -37,6 +38,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 - That height is lost with time over the square of the radius is theoretical (diffusion of slopes). How strongly small craters gather is invented. On the Moon, craters 20 to 50 m in radius are [about 0.13 as deep as they are wide](https://meetingorganizer.copernicus.org/EPSC2026/EPSC2026-726.html), new ones up to 0.2. Here, half of the small ones keep less than 0.31 of the height of a new one, so more of them are shallow than there.
 - Ice conducts [567 W/m over its temperature](https://arxiv.org/pdf/2101.04211) (Klinger 1980). Currents bring 10 W/m² below ice that floats on an open sea. Measured are [2 in a strait of the Arctic](https://resolve.cambridge.org/core/journals/annals-of-glaciology/article/oceanic-heat-flux-as-a-component-of-the-heat-budget-of-sea-ice/E9C4B7388BE7D9407C7D2815287C139D) and 8 to 20 at places around Antarctica. That cracks end some 30 m down follows glaciers on Earth, from memory.
 - [Blue ice](https://en.wikipedia.org/wiki/Blue-ice_area) sends back 0.56 of the light, and the snow around it 0.8 (from excerpts, like the next three sources). Charon's canyons are read as [an ocean that froze and swelled](https://science.nasa.gov/photojournal/plutos-hulk-like-moon-charon-a-possible-ancient-ocean/), and [that reading is debated](https://arxiv.org/pdf/1603.00875). Ridges of sand on Mars stand [30 to 60 m apart](https://hirise.lpl.arizona.edu/ESP_038227_2020) and are [about 1.5 m high](https://pubs.usgs.gov/publication/70198079).
+- Hollows in blue ice are 10 to 20 cm wide and some centimeters deep on Earth (from memory). Their slopes follow from that, and with them how wide the path of light is.
 - Invented are how far fractures lie apart, how wide and how deep they are, how much ice lies bare, and how far water spreads beside a crack.
 
 ## Measured
@@ -50,8 +52,9 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 | Length of a dark line on the ice, seen from 3 and 4.5 km up, and its free ends on each 100 pixels | 392 pixels, 0.63 | 814 pixels, 0.21 |
 | Spread of brightness over its mean, from above, at 0.2, 1.6, and 12.8 m for each pixel, with wind | 0.25, 0.17, 0.12 | 0.18, 0.17, 0.12 (0.15, 0.07, 0.06 in the first repair) |
 | Likeness of Mars to itself 100 m farther along the wind and across it, at 2 m for each pixel | 0.07, 0.01 | 0.11, 0.04 (0.28, 0.00 in the first repair) |
-| Reads of the noise for a pixel of ice, from 4 to 300 m up | 39 to 51 | 21 to 27 |
-| The same, from 1.2 to 10 km up | 26 to 29 | 18 to 20 |
+| Reads of the noise for a pixel of ice, from 2 to 300 m up | 37 to 52 | 20 to 32 |
+| The same, from 1.2 to 10 km up | 26 to 27 | 19 to 20 |
+| Reads that the mirror adds where ice lies bare, in the sky and its clouds | 0 | 1 to 4 |
 | Reads for a pixel of land, Mars and no air | 18.6 to 25.6 | the same |
 | Spread of craters per square, where chance gives 1 | 0.1 (no air), 0.6 to 0.8 (Mars) | 1.4 to 4.8, 1.8 to 5.4 |
 | Small craters that have kept two thirds of their height | 3 in 10 | 1 in 7 |
@@ -78,4 +81,5 @@ The pictures for these numbers came from the real fragment shader, translated to
 - **Hard borders around flooded ice.** They were what looked like camouflage.
 - **Noise that bends a pattern.** Where it turns faster than the pattern is wide, the pattern folds.
 - **Small craters worn down to a twentieth.** The ground looked like wax.
+- **Noise on coasts far from the town.** There the triangles are 50 m long and more, and an island has eight corners. Raising and lowering the ground at the water by a meter left the corners on a steep island and frayed a flat coast into crumbs. It needs a finer mesh.
 - **Tongues on worn walls.** Around a crater that had nearly gone, they drew a wheel. Now the slope that is there decides, and not the slope that was.

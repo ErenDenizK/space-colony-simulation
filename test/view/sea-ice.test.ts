@@ -12,6 +12,7 @@ import {
   type SeaIce,
 } from '../../src/view/sea-ice.ts';
 import { ICE, ICE_LOOK } from '../../src/view/shaders/ice.ts';
+import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
 import { shaderFunctions } from './glsl.ts';
 
 const factsOf = (planet: string | number): PlanetFacts => {
@@ -115,5 +116,20 @@ describe('the ice on a frozen sea', () => {
       widest = Math.max(widest, Math.hypot(right - left, bottom - top));
     }
     expect(widest * 8).toBeGreaterThan(900);
+  });
+
+  it('has hollows in bare ice whose rims are worn, and that lean to no side', () => {
+    const { hollowsAt } = shaderFunctions(`${TERRAIN_FRAGMENT}`, ['hash3', 'hollowsAt']);
+    const slopes = Array.from(
+      { length: 8000 },
+      (_, i) => hollowsAt!([0.031 * (i % 100) - 40, 0.029 * Math.floor(i / 100) + 7]) as number[],
+    );
+    for (const k of [0, 1])
+      expect(Math.abs(mean(slopes.map((slope) => slope[k]!)))).toBeLessThan(0.02);
+    const steep = slopes.map(([x, z]) => Math.hypot(x!, z!));
+    expect(Math.max(...steep)).toBeLessThan(0.6);
+    // As much as `rough` counts where a pixel hides them.
+    expect(mean(steep.map((one) => one * one)) / 2).toBeGreaterThan(0.01);
+    expect(mean(steep.map((one) => one * one)) / 2).toBeLessThan(0.04);
   });
 });

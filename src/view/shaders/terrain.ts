@@ -925,6 +925,8 @@ void main() {
   color *= mix(1.0, mix(0.4, 0.58, uCaps.z), cover.damp * (1.0 - ice)) * mix(1.0, 0.7, soaked);
   color = mix(color, max(color * 1.3, mix(vec3(0.46, 0.38, 0.27), vec3(0.62, 0.61, 0.58), uCaps.z)), shore.salt * (1.0 - ice) * (1.0 - wet));
   float dust = 0.0;
+  float bare = 0.0;
+  float rough = 0.0;
 #ifndef PAGE
   if (ice * wet > 0.0) {
     // It lies level, and has neither the hills of the land nor its skin. Only under the dust of an
@@ -935,6 +937,8 @@ void main() {
     float openIce = mix(openSea, open, uSheet.y);
     IceTop top = iceLook(vPosition, planet, landward, frozen, away, up, settled, rises, bent, openIce);
     dust = top.dust;
+    bare = strange * top.bare;
+    rough = top.rough;
     n = normalize(mix(n, bent, share));
     open = mix(open, openIce, share);
     skin.lit = mix(skin.lit, top.lit, share);
@@ -1006,6 +1010,22 @@ void main() {
     vec3 sky = uStarLight * skyAt(altitude, sine) / PI * (1.0 + 0.7 * low + 1.5 * pow(max(dot(mirrored, uStarDirection), 0.0), 4.0)) + uNight;
     float shine = pow(max(dot(normalize(eye + uStarDirection), up), 0.0), 60.0);
     vec3 sent = wet * ice * (1.0 - dust) * 0.22 * fresnel * (sky + uStarLight * starlightAt(altitude, sine) * shine * 0.6);
+    if (bare > 0.01) {
+      // Where the wind has swept it clean, it is a mirror as good as water, only a little rough. The
+      // sky, the star, and the lamps of a town stand in it.
+      float ahead = clamp(dot(n, eye), 0.02, 1.0);
+      float spread = sqrt(rough);
+      float share = mirrorShare(ahead, spread);
+      vec3 ray = reflect(-eye, n);
+      float climb = dot(ray, up);
+      ray = normalize(ray + up * (max(climb, 0.0) + 0.02 - climb));
+      float side = 0.5 + 0.5 * dot(ray, uNightSide);
+      vec3 image = share * open * (skyMirrored(vPosition - uCenter, up, ray, spread) + uNight * (0.05 + 0.4 * side * side * side));
+      if (sine > 0.002) image += light.beam * skin.lit * glitter(n, eye, uStarDirection, rough, ahead);
+      image += lampsOnWater(vPosition, n, eye, ahead, rough);
+      sent = mix(sent, image, bare);
+      result *= 1.0 - share * bare;
+    }
     result += sent;
     imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
   }
