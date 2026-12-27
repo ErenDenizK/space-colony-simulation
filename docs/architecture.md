@@ -226,6 +226,8 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 `settlement.ts` gives every building a place that it keeps for the whole run. While nobody knows how a colony goes on, room is kept for the heap and the stones to come (`ROOM`). Homes stand in lanes, a ring, a strand along the water, rows, yards, or a street. The wind, the cold, the air, and what the town lies against decide which. On a cloud planet they stand on decks, and new decks join at the sides and behind, so that the way down to the first homes stays free.
 
+A town whose people build it themselves is planned before anybody lands. `src/view/survey/lay.ts` draws streets and a lot for each building that may ever come, and `node tools/survey.ts` writes the sheet for the trial into `shared/founding-trial.json`. `places.ts` says which building stands on which lot. The page does not use it yet. See [decision 0073](decisions/0073-a-town-planned-before-the-landing.md).
+
 `homes.ts` says how each house was built. It asks `objects/src/homes/plan.ts` with the facts of the world and with the first people of the house, so the answer never changes.
 
 ### Two futures in one picture

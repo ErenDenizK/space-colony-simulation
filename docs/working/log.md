@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: A town drawn before anybody lands
+
+- **What was placed by hand was wrong.** The first check of the whole sheet named 37 faults. 28 of them came from four things that had been put there by eye: a yard and a foundry at the edge of a street, a clinic on the square, and shelves across two streets. The other nine came from one wrong size for the pile of a heat well. The 103 lots that a program had chosen had none. Give what is chosen by hand to the same test.
+- **The pad would have hung in the air.** It had moved to a free place that looked empty from above. The ground there falls 1.4 m within 13 m, and a pad is stiff. A plan from above does not show a slope of ten percent. Print the numbers of the ground beside it.
+- **The level ground was full, and nobody had asked.** The first sheet had a lot for everything. Only the test of a second one, with two reactors and six houses, showed that hardly anything more had a place, and that a workshop would have stood beside the dead. If something has to be able to grow, let it grow once in the test.
+- **A rule that never happens.** A new building may take the place of a wreck. In 24 rehearsals of 40 years on Maren, no building ever fell, so a test on the trial alone would have passed without the rule. The test now also lives through 40 years on Mars, where some do.
+
 ## 2026-12-27: Noon is chosen, and depth is designed
 
 - **Two branches moved the same spot for different reasons.** One let people stand 0.4 m beside the middle of a lock, where the leaf of the door does not reach. The other took that very spot for the middle of the door and cut the gate of a scaffold there. Each branch was green. Together, whoever left such a house walked into a pole, and git had seen no conflict. A test that puts everybody outside against every scaffold found it. When one place means two things, give each a name.
