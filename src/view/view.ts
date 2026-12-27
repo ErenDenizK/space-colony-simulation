@@ -41,7 +41,6 @@ import type { Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
-import { Rains } from './rains.ts';
 import { stormDepthOn, type StormAir } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -148,17 +147,6 @@ export class ColonyView {
   private closeUp = true;
   /** Depth of the storm over each of the futures, as it is shown. */
   private storms: number[] = [];
-  /** The showers of those storms. */
-  private readonly rains = new Rains();
-  /**
-   * The day of this very moment, for a colony that lives on while somebody looks at it. `setMoment`
-   * comes only now and then, and a shower goes on in between. Null for a moment that stands still.
-   */
-  livesAt: (() => number) | null = null;
-  /** Seed of the experiment, from which the showers of its storms are drawn. */
-  seed = 0;
-  /** Whether days pass so fast that nobody could follow a shower. */
-  skims = false;
   /** Seconds that the sea has been moving. */
   seaSeconds = 0;
   /** Way that the wind has carried the air, in meters. */
@@ -721,11 +709,9 @@ export class ColonyView {
       if (walking) this.walked = walked;
     }
     // The eye has to be low to see waves move, and ice lies still.
-    const raining = this.letRain(seconds);
-    const heaving =
-      !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
+    const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving || raining || unfolding;
+    if (this.turned >= 1) return walking || changing || heaving || unfolding;
     this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
     if (this.turned >= 1) this.oldPath = null;
     return true;
@@ -748,28 +734,6 @@ export class ColonyView {
       changed = true;
     });
     return changed;
-  }
-
-  /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
-  private letRain(seconds: number): boolean {
-    this.rains.isMoving = false;
-    if (!this.place || !this.stage.mayRain) return false;
-    let changed = false;
-    this.colonies.forEach((colony, i) => {
-      const shower = this.rains.pass(colony, this.place!, {
-        day: this.livesAt?.() ?? this.day,
-        seed: this.seed,
-        storm: this.storms[i] ?? 0,
-        seconds,
-        // Whoever wants a picture that rests sees what the rain leaves, and no drops.
-        skims: this.skims || this.playing || this.calm,
-      });
-      if (shower === undefined) return;
-      this.stage.setRain(colony.town, shower);
-      changed = true;
-    });
-    // From far above, nobody sees it fall, and the next moment of the page is soon enough.
-    return changed && this.position > SEA_MOVES_FROM;
   }
 
   /** Proportions of the part of the canvas that nothing covers. */
@@ -1085,7 +1049,6 @@ export class ColonyView {
       eye: { x: position.x, y: position.y, z: position.z },
       facing: Math.atan2(ahead.x, ahead.z),
       storm: this.storms[lead ? this.colonies.indexOf(lead) : 0] ?? 0,
-      rains: this.stage.rainOver(lead?.town ?? this.stage.town),
       seaSeconds: seconds ?? this.seaSeconds,
       playing: this.playing,
     });
