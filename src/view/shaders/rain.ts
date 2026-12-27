@@ -186,7 +186,7 @@ void main() {
   float up = 4.0 * vBeat * (1.0 - vBeat);
   // Seen from afar, a splash is a soft spot that stands on the ground.
   vec2 to = vec2(vAt.x * 2.4, (vAt.y - 0.3 * up) / (0.12 + 0.3 * up));
-  float spot = 0.12 * exp(-dot(to, to));
+  float spot = 0.085 * exp(-dot(to, to));
   // Close by, the crown opens and sinks, and droplets fly on from its rim.
   float close = smoothstep(7.0, 16.0, vSize.y);
   if (close > 0.0) {
