@@ -10,6 +10,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The lead's own cure would have cost more.** He wanted a fresh helper for every step, so that none grows old. A doubter counted: a helper's calls cost the same at every age, and a fresh one first has to read itself in. What costs is the wait of more than five minutes, whoever does it.
 - **Good doubters came too late.** They found a real fault every time, but after 6 to 12 hours of building. Within two hours, the same look would have saved the rebuild.
 - **Seven new pieces began after the lead had promised to finish five first.** Each had a reason, and most came from a wish of Eren's. Together they stood in one line for the same machine.
+- **Holes looked like domes, and the light was right.** After the merge of the night, one view showed craters as bumps. The same ground from four sides, drawn in half a minute, showed holes in three of them. Light from behind the camera fools the eye, because people expect it from above. Turn the camera before you change the light.
 - **Two programs that fit alone do not fit together.** Each side of a merge kept to the 224 values that browsers promise to a shader, and the two together needed 225. Only compiling showed it. Two pairs of single numbers now share one place each.
 
 ## 2026-12-27: Views of our own
