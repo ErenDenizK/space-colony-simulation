@@ -11,7 +11,6 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { Craters } from './craters.ts';
 import { climateAt, highestReach, safeHeight, type Look } from './look.ts';
 import { Noise } from './noise.ts';
-import { bedAt, type SeaBed } from './sea-bed.ts';
 
 export type Vector = readonly [number, number, number];
 
@@ -89,6 +88,33 @@ const GRADE_CUT = 25;
 const GRADE_FILL = 60;
 /** Height above the sea from which on all of that change counts, in meters (invented). */
 const COAST_RISE = 12;
+
+/**
+ * A piece of the high ground that was left standing when its wall wore back. Hard rock on top has
+ * kept the weather off what lies below it.
+ */
+interface Butte {
+  /** Where it stands, in meters east and south of a town. */
+  x: number;
+  z: number;
+  /** Half its width, and how much longer it is than wide, along a direction. */
+  radius: number;
+  long: number;
+  along: readonly [number, number];
+  rise: number;
+}
+/** From one place where a butte may stand to the next, in meters. */
+const BUTTE_APART = 560;
+/** None stands nearer to the middle of a town, nor farther away, in meters. */
+const BUTTE_FROM = 800;
+const BUTTE_TO = 4400;
+/** How far before their wall the last ones stand, and the share of places that have one (invented). */
+const BUTTE_REACH = 1500;
+const BUTTE_SHARE = 0.55;
+/** Within this distance of a town, walls keep the form that its plan was made for, in meters. */
+const SPARED = 600;
+/** Height of a layer of rock that holds as one ledge, in meters. */
+const LEDGE = 38;
 
 interface Step {
   threshold: number;
@@ -199,8 +225,11 @@ export class Terrain {
 
   private grade: Grade | null = null;
   private frame: SiteFrame | null = null;
-  /** What the tide bares in front of the town, and how far it has fallen now. */
-  bed: { map: SeaBed; frame: SiteFrame } | null = null;
+  private buttes: readonly Butte[] = [];
+  /** Meters from the lowest wall to the last place that was asked for, below 0 before its foot. */
+  private outside = -Infinity;
+  /** From 0 near a town to 1 far from it, for the last place that was asked for. */
+  private apart = 1;
 
   constructor(look: Look) {
     this.look = look;
@@ -363,6 +392,14 @@ export class Terrain {
     v += base * 0.22;
     const slope = Math.max(Math.sqrt(gx * gx + gy * gy + gz * gz), 0.00006);
 
+    const { frame } = this;
+    this.apart = frame
+      ? smoothstep(
+          SPARED,
+          2 * SPARED,
+          Math.hypot(d[0] - frame.up[0], d[1] - frame.up[1], d[2] - frame.up[2]) * look.radius,
+        )
+      : 1;
     this.rock = 0;
     this.raised = 0;
     this.seam = 0;
@@ -372,6 +409,7 @@ export class Terrain {
     let foot = 0;
     const beyond = v - this.steps[0]!.threshold;
     const reach = APRON_REACH * span;
+    this.outside = mesas > 0.01 ? beyond / Math.max(slope, APRON_SLOPE / span) : -Infinity;
     // Far from a wall, the slope of the field may vanish, and with it every notion of distance.
     const outside = Math.min(0, beyond / Math.max(slope, APRON_SLOPE / span));
     if (mesas > 0.01 && outside > -reach) {
@@ -381,7 +419,13 @@ export class Terrain {
       const bays = broad.value(x / 520 + 2.3, y / 520, z / 520);
       const ribs = rough ? 0 : visible(80, spacing * 1.8);
       const rib = ribs === 0 ? 0 : Math.abs(broad.value(x / 80, y / 80 + 8.8, z / 80));
-      const cut = (Math.abs(flutes) - 0.25) * 62 * flute + bays * 75 + rib * 24 * ribs;
+      // The search for a site knows only shallow ones, and so does the ground near a town, where
+      // deeper ones would move its streets.
+      const [wide, narrow] = rough ? [62, 0] : [lerp(62, 96, this.apart), lerp(24, 44, this.apart)];
+      const cut =
+        (Math.abs(flutes) - 0.25) * wide * flute +
+        bays * 75 +
+        (rib - 0.1 * this.apart) * narrow * ribs;
       const lowest = this.steps[0]!.rise * mesas;
       let all = 0;
       for (const step of this.steps) all += step.rise * mesas;
@@ -673,6 +717,15 @@ export class Terrain {
       const u = Math.min(distance / width, 1);
       level = low + (open - low - 0.05) * u * (1.6 - 0.6 * u);
       level += 0.05 * smoothstep(width * 0.8, width + 60, distance);
+      // Hard layers stand upright, and what is soft between them has worn back to a narrow shelf.
+      const ledges = Math.max(1, Math.round((rise * (open - low)) / LEDGE));
+      const shown = visible((2.4 * width) / ledges, spacing);
+      if (shown > 0 && u < 1) {
+        const t = ((level - low) / (open - low)) * ledges;
+        const part = t - Math.floor(t);
+        const stepped = Math.floor(t) + 0.12 * part + 0.88 * smoothstep(0.42, 0.95, part);
+        level += ((stepped - t) / ledges) * (open - low) * 0.85 * shown * this.apart;
+      }
       const rock = 1 - smoothstep(width, width + 22, distance);
       this.rock = Math.max(this.rock, rock);
       // The rubble at the foot reaches up the wall as far as the rock is rough.
@@ -787,7 +840,8 @@ export class Terrain {
    * because raised ground would turn water into land.
    */
   private gradedHeight(d: Vector, spacing: number, rough = false): number {
-    const height = this.landHeight(d, spacing, rough);
+    let height = this.landHeight(d, spacing, rough);
+    if (!rough && this.buttes.length > 0) height += this.butteHeight(d, spacing, height);
     const change = this.gradeAt(d);
     if (change === 0 || this.look.sea.kind === 'none') return height + change;
     return height + change * smoothstep(this.seaLevel, this.seaLevel + COAST_RISE, height);
@@ -815,10 +869,95 @@ export class Terrain {
     );
   }
 
+  /**
+   * Finds where buttes stand around a town. A wall wears back, and pieces of it stay behind: high ones
+   * close to it, and low ones farther out. It takes weather to do that, so without air there are none.
+   */
+  private leaveButtes(frame: SiteFrame): readonly Butte[] {
+    const { look } = this;
+    const { mesas, span } = look.landforms;
+    const worn = smoothstep(0.0005, 0.004, look.surfaceBar) * mesas;
+    if (worn < 0.05) return [];
+    const random = new RandomStream(look.key, 'buttes1');
+    const found: Butte[] = [];
+    const cells = Math.ceil(BUTTE_TO / BUTTE_APART);
+    for (let row = -cells; row <= cells; row += 1)
+      for (let column = -cells; column <= cells; column += 1) {
+        // Every place takes the same number of lots, or one butte less would move all others.
+        const x = (column + random.between(-0.4, 0.4)) * BUTTE_APART;
+        const z = (row + random.between(-0.4, 0.4)) * BUTTE_APART;
+        const [luck, tall, wide, long, turn] = Array.from({ length: 5 }, () => random.uniform());
+        const away = Math.hypot(x, z);
+        if (away < BUTTE_FROM || away > BUTTE_TO || luck! > BUTTE_SHARE * worn) continue;
+        const height = this.landHeight(directionFromSite(frame, x, 0, z), 60);
+        if (height - this.seaLevel < 30) continue;
+        const before = -this.outside / (BUTTE_REACH * span);
+        if (before < 0.04 || before > 1) continue;
+        const wall = this.steps[0]!.rise + 0.5 * this.steps[1]!.rise;
+        const rise = wall * mesas * lerp(1, 0.35, before) * lerp(0.5, 1, tall!);
+        const angle = turn! * Math.PI;
+        found.push({
+          x,
+          z,
+          radius: rise * lerp(0.3, 1.1, wide! ** 2),
+          long: lerp(1, 2.6, long! ** 2),
+          along: [Math.sin(angle), Math.cos(angle)],
+          rise,
+        });
+      }
+    return found;
+  }
+
+  /** What the buttes around a town add to the ground at a place. */
+  private butteHeight(d: Vector, spacing: number, ground: number): number {
+    const frame = this.frame!;
+    const R = this.look.radius;
+    const dot = (a: Vector): number => (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * R;
+    if (dot(frame.up) < 0) return 0;
+    const [x, z] = [dot(frame.east), dot(frame.south)];
+    // On the high ground and in its walls, they would only be lumps.
+    const open = smoothstep(0, -120, this.outside) * smoothstep(2, 30, ground - this.seaLevel);
+    if (open === 0) return 0;
+    const { rock, deep, coarse } = this;
+    let height = 0;
+    for (const { x: atX, z: atZ, radius, long, along, rise } of this.buttes) {
+      const [dx, dz] = [x - atX, z - atZ];
+      const most = radius * long + 2.4 * rise;
+      if (dx * dx + dz * dz > most * most) continue;
+      const lengthwise = (dx * along[0] + dz * along[1]) / long;
+      const across = dx * along[1] - dz * along[0];
+      const bays = this.broad.value(x / 130, atX, z / 130) * 0.5 * radius;
+      // Gullies run down from the top on all sides, and below each of them lies a cone of rubble.
+      const out = Math.max(Math.hypot(lengthwise, across), 1);
+      const [aroundX, aroundZ] = [(lengthwise / out) * radius, (across / out) * radius];
+      const gully = Math.abs(this.fine.value(aroundX / 62, atX + out / 420, aroundZ / 62));
+      const small = Math.abs(this.fine.value(aroundX / 27, atZ + out / 260, aroundZ / 27));
+      const ribs =
+        (gully - 0.2) * 0.6 * radius * visible(62, spacing) +
+        (small - 0.2) * 0.24 * radius * visible(27, spacing);
+      const edge = radius - out + bays + ribs * smoothstep(0, 0.4 * radius, out);
+      // One side has broken off not long ago and stands upright, and another has been wearing down since.
+      const side = this.broad.value(aroundX / (1.3 * radius), atZ, aroundZ / (1.3 * radius));
+      const distance = edge > 0 ? edge * clamp(1 + 1.3 * side, 0.5, 2) : edge;
+      const piled = clamp(1.7 - 1.8 * gully, 0.9, 1.7);
+      // Rubble hides the lowest third, and a low skirt of finer stuff runs out from there.
+      const skirt = Math.max(0, 1 + distance / (2 * rise));
+      const own =
+        rise * (this.wall(distance, rise, spacing, 0, piled) + 0.1 * Math.min(1, skirt * skirt));
+      height = Math.max(height, own);
+    }
+    // Where only a part of the butte stands, the ground is only so far what a butte is made of.
+    this.rock = lerp(rock, this.rock, open);
+    this.deep = lerp(deep, this.deep, open);
+    this.coarse = lerp(coarse, this.coarse, open);
+    return height * open;
+  }
+
   /** Levels the ground for a settlement around one direction. */
   prepare(direction: Vector, inner: number, outer: number): void {
     this.pad = null;
     this.grade = null;
+    this.buttes = [];
     if (this.look.cloudWorld || this.look.landless) return;
     this.frame = frameAt(direction, this.look.radius);
     const { height, crater } = this.sample(direction, 1);
@@ -826,6 +965,7 @@ export class Terrain {
     // People who know the storms of their sea stand above them, and close to the water.
     const safe = shore ? this.seaLevel + safeHeight(this.look, direction[1]) : Infinity;
     this.grade = this.gradeAround(direction);
+    this.buttes = this.leaveButtes(this.frame);
     const coast = shore ? this.coastAround(this.frame, outer) : null;
     this.pad = { direction, height: Math.min(height - crater, safe), inner, outer, coast };
     this.craters.settle(direction);
@@ -1010,14 +1150,6 @@ export class Terrain {
       const bed = -SAND_SHARE * Math.pow(out, 2 / 3) - 0.05;
       aboveSea = lerp(aboveSea, Math.max(aboveSea, bed), sand);
     }
-    const ebb = this.bed?.map.ebb ?? 0;
-    if (this.bed && aboveSea < 0) {
-      const { map, frame } = this.bed;
-      const along = (axis: Vector): number =>
-        (d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]) * frame.distance;
-      if (along(frame.up) > 0)
-        aboveSea = bedAt(map, along(frame.east), along(frame.south)) ?? aboveSea;
-    }
     const patchNoise = this.broad.value(
       (d[0] * R) / 1700,
       (d[1] * R) / 1700,
@@ -1028,7 +1160,7 @@ export class Terrain {
     if (sea !== 'none' && aboveSea < 0) {
       // Water is level, and so is ice. Below air, the shader draws its ridges. Others in the triangles
       // would throw shadows without a cause. Without air, the sheet lies under dust like the land.
-      let surface = this.seaLevel + Math.max(aboveSea, -ebb);
+      let surface = this.seaLevel;
       const dusty = climateAt(this.look.climate.ice, d[1]) * this.look.grain.pits;
       if (dusty > 0) surface += this.iceRidges(d, spacing) * smoothstep(0, -25, aboveSea) * dusty;
       height = surface;
@@ -1049,7 +1181,7 @@ export class Terrain {
       raised,
       rock,
       dune,
-      aboveSea: sea === 'none' ? 1e4 : aboveSea + ebb,
+      aboveSea: sea === 'none' ? 1e4 : aboveSea,
       deep,
       coarse,
       fall,
@@ -1070,7 +1202,7 @@ export class Terrain {
    */
   blocksAt(d: Vector): Blocks {
     const { coarse, deep, rock, aboveSea, fall } = this.sample(d, 4);
-    if (aboveSea < (this.bed?.map.ebb ?? 0)) return { likely: 0, meters: 0, from: 'rock' };
+    if (aboveSea < 0) return { likely: 0, meters: 0, from: 'rock' };
     const thrown = this.craters.blocksAt(d);
     if (thrown.likely > Math.max(coarse, 0.02)) return { ...thrown, from: 'rock' };
     if (coarse > 0.08) {
