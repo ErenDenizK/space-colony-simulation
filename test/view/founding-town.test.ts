@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import {
+  FOUNDING_REHEARSAL,
   FOUNDING_TRIAL,
   SharedLife,
   sharedExperiment,
@@ -34,8 +35,8 @@ beforeAll(() => {
 const flat = { lift: () => 0, floor: () => 0 };
 const read = (state: ColonyState, at: Place = place, earlier?: Reading): Reading =>
   atOnce(Reading.of(at, state, true, flat, earlier && { reading: earlier, isThere: () => false }));
-/** The state that the page shows on a day. */
-const life = new SharedLife(FOUNDING_TRIAL);
+/** The state that the page shows on a day, in a rehearsal of the trial. */
+const life = new SharedLife(FOUNDING_REHEARSAL);
 const stateOn = (day: number): ColonyState => structuredClone(withWorkUnderWay(life.on(day)));
 const evening = 0.8;
 /** The town on some day, in the evening, as the small window shows it. */
@@ -118,7 +119,7 @@ describe('a town that people build on its survey', () => {
   });
 
   it('shows a site up to its closed cloth, and no walls before people have finished them', () => {
-    const living = townOn(40);
+    const living = townOn(80);
     const { projects } = living.colony.state;
     const open = projects.filter(({ begunDay }) => begunDay !== null);
     expect(open.length).toBeGreaterThan(1);
@@ -217,10 +218,11 @@ describe('a town that people build on its survey', () => {
   });
 
   it('puts up the tunnels of a greenhouse one after the other', () => {
+    // People work on the first greenhouse from day 210 to day 265.
     for (const [day, least, most] of [
-      [10, 1, 2],
-      [30, 2, 4],
-      [50, 5, 6],
+      [220, 1, 2],
+      [240, 3, 4],
+      [260, 5, 6],
     ] as const) {
       const living = townOn(day);
       const { covers } = living.colony;

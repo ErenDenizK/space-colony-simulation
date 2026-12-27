@@ -8,11 +8,13 @@
 
 [Decision 0073](0073-a-survey-before-the-landing.md) gave every building a lot before anybody lands. The page still drew the trial with the layout of a finished town: the ship was missing, a small one stood on a pad, and the eye of the small window looked past all of it.
 
+[![Day 0 in the morning](../look/founding/day-0-morning.jpg)](../look/founding/day-0-morning.jpg)
+
 [![Day 0 in the late afternoon](../look/founding/day-0.jpg)](../look/founding/day-0.jpg)
 
-[![Day 40 at night, with two sites behind cloth](../look/founding/day-40-night.jpg)](../look/founding/day-40-night.jpg)
+[![Day 40 at night, with the first house behind its cloth](../look/founding/day-40-night.jpg)](../look/founding/day-40-night.jpg)
 
-[![Day 1,500 in the late afternoon, with twenty houses](../look/founding/day-1500.jpg)](../look/founding/day-1500.jpg)
+[![Day 1,500 in the late afternoon, with fifteen houses](../look/founding/day-1500.jpg)](../look/founding/day-1500.jpg)
 
 ## Decision
 
@@ -45,7 +47,8 @@
 ## What it costs, and where it ends
 
 - **On day 1,500, the window hardly shows anybody.** Between 8 and 24 people are outside at the hours that were counted, but at the houses each is 5 pixels tall, and shelves, wells, and roofs hide the square.
+- **With families, the town grows more slowly.** They have fewer hands than a crew of the same size. The first house is finished by day 60 in all of eight rehearsals, the first greenhouse is staked between day 140 and day 210, and 14 to 17 houses stand on day 1,500, where the crew had twenty. Until day 60 there is one site, or two.
 - **People walk, and they do not act yet.** Whoever carries has empty hands, and whoever builds stands at the stakes or the cloth. Panels, crates, and the load still change without somebody beside them (step 6). Poles and cloth follow the labor in many small steps instead of acts (step 4). Heat wells and other things that nobody builds behind cloth show stakes until they are done.
 - In a film of days gone by, the yard shows the panels of the present state, because nobody writes them down day by day.
-- Pictures were drawn without a graphics card. How fast it runs on a real one was not measured. At noon, the day of the landing has 555 draw calls and 3.7 million triangles, and day 1,500 has 706 and 4.1 million. In the morning, when shade is long, day 1,500 has 825 and 5.0 million.
+- The pictures on this page come from the graphics card of a Mac. How many frames a second it reaches was not measured. At noon, the day of the landing has 555 draw calls and 3.7 million triangles, and day 1,500 has 706 and 4.1 million. In the morning, when shade is long, day 1,500 has 825 and 5.0 million.
 - **A step of the calendar costs as much as in the present trial.** On day 1,500, planning the town took 317 ms, nearly all of it to find free ground for rocks. It takes 93 ms since rocks ask only the streets near them, and the plans stayed the same to the last byte. That is time on a shared computer and only good for comparing.

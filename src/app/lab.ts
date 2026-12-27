@@ -3,7 +3,7 @@
 import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
-import { FOUNDING_TRIAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
+import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
@@ -217,7 +217,7 @@ export const lab = {
     // For three.js, a single one is an image that is never mixed, which it calls 0.
     const quality: Quality = { ...known, samples: samples === 1 ? 0 : samples };
     founded = request.founding ?? null;
-    const life = founded === null ? null : new SharedLife(FOUNDING_TRIAL).on(founded);
+    const life = founded === null ? null : new SharedLife(FOUNDING_REHEARSAL).on(founded);
     const drawn = life && (request.survey ?? (sheet as unknown as Survey));
     const base = request.custom ?? planetByName(request.planet);
     planet = life

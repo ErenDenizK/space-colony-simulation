@@ -5,7 +5,7 @@ import { stonesOf } from '../../src/core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { FOUNDING_TRIAL, SharedLife, withWorkUnderWay } from '../../src/core/shared.ts';
+import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../../src/core/shared.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
 
 const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));
@@ -114,7 +114,7 @@ describe('answers', () => {
   });
 
   it('say what people carry and build in a town that they found', () => {
-    const life = new SharedLife(FOUNDING_TRIAL);
+    const life = new SharedLife(FOUNDING_REHEARSAL);
     const said = (day: number): string[] => {
       const town = structuredClone(withWorkUnderWay(life.on(day)));
       const { errands } = new ErrandRecord(town, stonesOf(town)).on(day, 0.5);
