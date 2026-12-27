@@ -318,6 +318,13 @@ const HOT_STEAM: Rgb = [1, 0.16, 0.025];
  */
 const NIGHT_LAMP_GAIN = 28;
 
+/**
+ * When the ground is drawn. A pixel of it costs more than one of anything else, so it comes after all that
+ * is whole and stands on it, and what those hide costs nothing. The fine mesh below the eye hides the
+ * coarse one, so it comes first of the two. What has holes comes after both, at 1. See `copies.ts`.
+ */
+const GROUND_ORDER = { near: 0.4, wide: 0.5 };
+
 /** The band above a star that has set is a little warmer than its light, for the eye has the night's blue beside it. */
 const DUSK_WARMTH: Rgb = [1.14, 1, 0.8];
 /** Light of a clear night without a moon, in the same unit as starlight on the ground. */
@@ -935,8 +942,7 @@ export class Stage {
     this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
 
-    // Drawn first, it hides the coarse mesh below it, which then costs nothing.
-    this.nearGround.mesh.renderOrder = -1;
+    this.nearGround.mesh.renderOrder = GROUND_ORDER.near;
 
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
@@ -1329,6 +1335,7 @@ export class Stage {
         const part = new Mesh(geometry, material);
         part.matrixAutoUpdate = false;
         part.name = name;
+        part.renderOrder = GROUND_ORDER.wide;
         part.userData.own = material;
         to.add(part);
       };
