@@ -4,7 +4,7 @@ import { findLives, lifeOf, whatRemains } from '../../src/app/lives.ts';
 import { foundColony, runColony } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR, type Person } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
-import { FOUNDING_REHEARSAL, SharedLife } from '../../src/core/shared.ts';
+import { SharedLife, FOUNDING_TRIAL } from '../../src/core/shared.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 
 const runs = PRESETS.map((planet) => runColony(createExperiment(planet, 3)).state);
@@ -113,7 +113,7 @@ describe('lives worth following', () => {
   });
 
   it('tell what somebody built, and when they left the ship', () => {
-    const { state } = new SharedLife({ ...FOUNDING_REHEARSAL, party: 'crew' }).on(1500);
+    const { state } = new SharedLife({ ...FOUNDING_TRIAL, party: 'crew' }).on(1500);
     const founders = state.people.filter(({ bornHere, end }) => !bornHere && !end);
     const told = founders.map((person) => lifeOf(state, person).moments);
     const count = (words: RegExp): number =>
