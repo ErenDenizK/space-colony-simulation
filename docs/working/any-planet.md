@@ -85,6 +85,26 @@ The doubter would leave out step 3 and give rain and wall a stand each. The lead
 - After steps 4 and 5, the planet has to explain more of what becomes of a colony than today.
 - Each step names its price in milliseconds from a real card before it is merged.
 
+## Where each of Eren's points went
+
+| Point | Our answer |
+|---|---|
+| Imagined worlds under true laws | Decided. It only holds if bad values are answered truly, so that comes first (step 1) |
+| Rain that pauses and changes, for a reason | Decided. The reason is still open ([below](#where-this-may-be-wrong)) |
+| Is one scene for all planets a flaw? | It began as a help and is a flaw by now. Step 3 |
+| A whole of bound systems, by logic, choice, and chance | Shared quantities where causes meet. Chance decides when and whom, never what. Steps 4 and 5 |
+| More impressive worlds, built systematically | TRAPPIST-1e under its star, then the wall |
+| Far corners serve every world | Half right. Two drawn worlds are judged beside each corner |
+| Bad values kill everybody | Right, and not true today. Stricter means honest at the edges, not lower chances everywhere: 37% of the colonies on drawn worlds are already gone after 60 years |
+| Safe ranges that depend on each other | Right, and possible. As an edge with its reason, never as a green zone, which would lead everybody to the same planet. Step 2 |
+| Unfamiliar conditions by parameters | Land, matter, and moons are the three widest gaps. Land in step 5, one of the others after the halt |
+| Cause and effect, with variables under control | Every step ends in a pair with the same luck |
+| A settlement whose culture comes from its land | Neither plan had it. The lead's answer is houses that remember: a town builds differently after its own flood or quake, and keeps or forgets the rule. It enters with steps 4 and 5 |
+| Care in small interactions | Step 2 is mostly this: the dial in the hand, the guess, the twenty dots |
+| Not to know the end | [0074](../decisions/0074-nobody-knows-the-end.md). It is also why twenty colonies are asked only on request |
+| Water answers to what it touches, and things get wet and dry | One account of water in step 4 for the land, C25 on the [board](board.md) for the sea |
+| What lies under the ground | Ore at a place, with a way to it, in step 5 ([more](../opportunities.md#views-of-our-own)) |
+
 ## Not now
 
 The hurricane, the sea that moves (with the tide in place of the tsunami), and Titan's lakes come after the halt. We do not plan a score, a green zone of safe values, a dial for the color of the sky, or more presets for their own sake.
