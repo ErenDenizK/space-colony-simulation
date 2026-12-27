@@ -44,6 +44,7 @@ import type { Flotilla } from './flotilla.ts';
 import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
+import { landShare } from './night.ts';
 import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
@@ -86,6 +87,13 @@ const BEACON_POOL = 0.0035;
 /** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
 const DECK_LAMP_POOL = 4.6;
 const DECK_LAMP_REACH = 16;
+/**
+ * What the walls and the ground around a building with light in it send on, how far that goes in meters, and
+ * how far it counts for the size of the map. The eye sees all of it from as high as `high`, and nothing below
+ * `low`: beside a lit window it has closed for that, and the dark begins a few steps away. From above it opens
+ * for the land, and a town stands in its own light. Pale ground sends more of it back, so it needs less.
+ */
+const AROUND = { light: 0.016, most: 0.2, reach: 75, counts: 45, low: 25, high: 250, soil: 0.2 };
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -298,6 +306,9 @@ export class Town {
   /** Something small has moved close to the settlement. */
   private hasStepped = false;
   private poolsStale = true;
+  /** Whether the map of the pools shows them as they are, and how much light around homes it has. */
+  private poolsDrawn = false;
+  private around = 0;
   private lampStale = true;
   /** The windows are at other places than those that the lights were last set for. */
   private windowsStale = true;
@@ -468,7 +479,16 @@ export class Town {
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
     this.keepShadows(world, eye.hand, this.chooseLamp(eye));
+    const above = Math.max(eye.position.y - ground, 1);
+    const around =
+      smoothstep(Math.log(AROUND.low), Math.log(AROUND.high), Math.log(above)) *
+      Math.min(1, AROUND.soil / landShare(world.look.ground));
     if (this.poolsStale) this.buildPools();
+    if (Math.abs(around - this.around) > 0.02 || (around === 0 && this.around > 0)) {
+      this.around = around;
+      this.poolsDrawn = false;
+    }
+    if (!this.poolsDrawn) this.drawPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 
@@ -1018,9 +1038,16 @@ export class Town {
   private buildPools(): void {
     const spots: number[] = [];
     const lights: number[] = [];
+    const around = new Map<number, Rgb>();
     let reach = 60;
     for (const w of this.litWindows()) {
       if (w.height > 12 || w.height < 0) continue;
+      const shares = w.level * Math.min(w.area, 5);
+      if (this.placements[w.row]!.kind !== 'deck-lamp')
+        around.set(
+          w.row,
+          w.color.map((c, i) => c * shares + (around.get(w.row)?.[i] ?? 0)) as unknown as Rgb,
+        );
       // The real lamp behind the window that is looked at lights the ground there.
       if (w.row === this.lamp?.row && w.window === this.lamp.window) continue;
       // A whole greenhouse glows, not only its windows.
@@ -1045,6 +1072,15 @@ export class Town {
         w.height + 0.4,
       );
       reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
+    }
+    for (const [row, sum] of around) {
+      const { x, z, kind } = this.placements[row]!;
+      const strongest = Math.max(...sum, 1e-6);
+      const strength = AROUND.light * (kind === 'greenhouse' ? 2 : 1);
+      const held = Math.min(strength, AROUND.most / strongest);
+      spots.push(x, z, 0, AROUND.reach);
+      lights.push(...sum.map((c) => c * held), -2.5);
+      reach = Math.max(reach, Math.abs(x) + AROUND.counts, Math.abs(z) + AROUND.counts);
     }
     // The last light of a dead town catches the roofs around the mast.
     for (const at of lights.length > 0 ? [] : this.beacons()) {
@@ -1080,11 +1116,17 @@ export class Town {
     this.poolMesh = new Mesh(geometry, this.tools.materials.pools);
     this.poolMesh.frustumCulled = false;
     this.poolScene.add(this.poolMesh);
+    this.poolsStale = false;
+    this.poolsDrawn = false;
+  }
+
+  private drawPools(): void {
+    this.tools.materials.pools.uniforms.uAround!.value = this.around;
     this.tools.renderer.setRenderTarget(this.poolTarget);
     this.tools.renderer.setClearColor(0x000000, 0);
     this.tools.renderer.clear(true, false, false);
     this.tools.renderer.render(this.poolScene, FLAT);
-    this.poolsStale = false;
+    this.poolsDrawn = true;
   }
 
   /**

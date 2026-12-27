@@ -1692,7 +1692,7 @@ export class Stage {
         glslVersion,
         vertexShader: POOL_VERTEX,
         fragmentShader: POOL_FRAGMENT,
-        uniforms: { uPoolArea: this.shared.uPoolArea! },
+        uniforms: { uPoolArea: this.shared.uPoolArea!, uAround: { value: 0 } },
         depthTest: false,
         depthWrite: false,
         transparent: true,

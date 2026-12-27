@@ -577,6 +577,11 @@ uniform int uVents;
 uniform vec4 uVent[14]; // direction from the middle of the planet, and radius of the cone
 uniform float uEmber; // its light
 const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
+/** Light that a flow throws on the ground beside it, where 1 is that of the flow, and the way to it. */
+float besideFlow = 0.0;
+vec3 toFlow = vec3(0.0);
+/** A flow is drawn darker than it is, or it would burn out. Its light on the ground makes up for some of that. */
+const float EMBER_LIGHTS = 2.2;
 
 /**
  * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
@@ -611,6 +616,9 @@ vec2 molten(vec3 planet, float away) {
       float rim = smoothstep(0.086, 0.1, shore);
       black = max(black, lake);
       heat = max(heat, lake * clamp(0.1 + 0.9 * glowing + 0.8 * rim * middle.g, 0.0, 1.0));
+    } else {
+      // The wall around the lake sees all of it. From outside, the edge hides it.
+      besideFlow = max(besideFlow, 0.3 * smoothstep(0.15, 0.1, shore));
     }
 
     // Flows leave the edge, bend with the ground, and grow wide and cold on their way.
@@ -627,9 +635,18 @@ vec2 molten(vec3 planet, float away) {
       // Where a path runs across the slope, the way to its middle is shorter than the arc.
       float across = r * down * (1.5 * cos(r * 9.0 + swing.x) + 1.6 * cos(r * 23.0 + swing.y) + 1.8 * cos(r * 61.0 + swing.z));
       float side = abs(sin(turn)) * d / sqrt(1.0 + across * across);
-      float along = (r - 0.09) / (mix(0.3, 0.9, luck.z * luck.z) - 0.09);
-      if (along < 0.0 || along > 1.1) continue;
-      float reach = radius * mix(0.01, 0.034, along) * (0.8 + 0.5 * middle.b);
+      float long_ = mix(0.3, 0.9, luck.z * luck.z) - 0.09;
+      float along = (r - 0.09) / long_;
+      if (along < 0.0 || along > 1.5) continue;
+      float reach = radius * mix(0.01, 0.034, min(along, 1.1)) * (0.8 + 0.5 * middle.b);
+      // A flow is a band of light that lies on the ground. Its cracks are close together, so a few widths
+      // away they are one. Most of what reaches the ground there comes back from its smoke.
+      float wide = length(vec2(side, max(along - 1.0, 0.0) * long_ * radius)) / (1.7 * reach);
+      float thrown = mix(1.0, 0.45, min(along, 1.0)) * smoothstep(0.0, 0.06, along) / pow(1.0 + wide * wide, 1.6);
+      if (thrown > besideFlow) {
+        besideFlow = thrown;
+        toFlow = cross(axis, to / max(d, 1.0)) * (turn > 0.0 ? -1.0 : 1.0) * smoothstep(0.0, reach, side);
+      }
       float body = smoothstep(reach + foot, reach * 0.8, side) * smoothstep(1.06, 0.98, along + (side * side) / (reach * reach) * 0.05);
       // Older flows lie to both sides of the young one. Dust has made them pale, and their edge is ragged.
       float ragged = reach * (1.35 + 2.2 * (middle.g - 0.5) + 1.2 * (small.b - 0.5));
@@ -640,17 +657,30 @@ vec2 molten(vec3 planet, float away) {
       float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
       float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);
       float torn = smoothstep(0.3, 0.72, small.r * 0.6 + small.g * 0.4 + 0.3 * (1.0 - along));
-      float front = smoothstep(0.86, 1.0, along) * smoothstep(0.55, 0.8, small.b);
+      // It glows softly between the blocks there. Hard edges would break it into crumbs.
+      float front = smoothstep(0.82, 1.0, along) * smoothstep(0.38, 0.86, small.b) * smoothstep(reach, 0.2 * reach, side);
       heat = max(heat, body * (run * torn * mix(1.0, 0.35, along) + 0.5 * front));
     }
   }
   // Nobody would have landed beside a flow.
-  return vec2(black, heat) * smoothstep(900.0, 2600.0, length(vPosition));
+  float shown = smoothstep(900.0, 2600.0, length(vPosition));
+  besideFlow *= shown;
+  return vec2(black, heat) * shown;
 }
 
 /** Hot rock is orange, and what has begun to cool is red. */
 vec3 ember(float heat) {
   return uEmber * heat * mix(vec3(1.0, 0.075, 0.008), vec3(1.0, 0.27, 0.04), clamp(heat, 0.0, 1.0));
+}
+
+/**
+ * Light of a flow that the ground beside it sends back. Even the blackest crust is glassy and sends some.
+ * The normal n is along the axes of the picture.
+ */
+vec3 emberLit(vec3 color, vec3 n, float open) {
+  if (besideFlow <= 0.0) return vec3(0.0);
+  float faces = 0.3 + 1.1 * max(dot(turned(n), toFlow), 0.0);
+  return max(color, vec3(0.07)) * ember(0.55) * EMBER_LIGHTS * besideFlow * faces * open;
 }
 `;
 
@@ -957,7 +987,7 @@ void main() {
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
-  result += ember(fresh.y);
+  result += ember(fresh.y) + emberLit(color, n, open);
 #endif
 
 #ifdef SEA

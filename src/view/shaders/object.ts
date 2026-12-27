@@ -1019,7 +1019,7 @@ precision highp float;
 uniform vec4 uPoolArea;
 in vec2 corner;
 in vec4 spot; // x, z, heading, reach
-in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon, or below -3 by its height for a lamp that shines down
+in vec4 light; // color, height of the window; or width, depth, share of open sky, -1 for shade; or color, -2 for a beacon and -2.5 for what is around a home, or below -3 by its height for a lamp that shines down
 out vec2 vAt;
 flat out vec4 vLight;
 flat out float vReach;
@@ -1037,6 +1037,7 @@ void main() {
 `;
 export const POOL_FRAGMENT = /* glsl */ `
 precision highp float;
+uniform float uAround; // how much of the light around homes the eye sees
 in vec2 vAt;
 flat in vec4 vLight;
 flat in float vReach;
@@ -1052,7 +1053,8 @@ void main() {
     // A beacon shines to all sides. Its light is softened, so that no hard spot lies under it.
     float all = dot(vAt, vAt);
     float rim = 1.0 - smoothstep(0.6, 1.0, sqrt(all) / vReach);
-    outColor = vec4(vLight.rgb * rim / pow(1.0 + all / 500.0, 1.5), 0.0);
+    float seen = vLight.a < -2.2 ? uAround : 1.0;
+    outColor = vec4(vLight.rgb * seen * rim / pow(1.0 + all / 500.0, 1.5), 0.0);
     return;
   }
   if (vLight.a < 0.0) {

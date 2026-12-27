@@ -98,7 +98,7 @@ void main() {
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
-  result += ember(fresh.y);
+  result += ember(fresh.y) + emberLit(color, n, page.open);
 #endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);
