@@ -1,1 +1,1 @@
-{"kind":"shaders","files":[],"id":"shaders-my65ofdk-8qd"}
+{"kind":"draw","shots":[{"load":{"planet":"mars","seed":1,"years":5,"quality":"medium","width":960,"height":600},"shots":[{"name":"try-mars","year":3,"clock":0.45,"space":{"radii":2.4,"height":35,"fromStar":70,"toMiddle":0.9,"fov":48,"shift":[0,0]}}]}],"pictures":"jpg","id":"draw-my65ovuh-910"}
