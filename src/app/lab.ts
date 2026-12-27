@@ -18,6 +18,7 @@ import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
+import type { RainMoment } from '../view/rain.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
@@ -60,6 +61,8 @@ interface LabRequest {
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
   height: number;
+  /** Tells where buildings stand, for a script that looks for a place. */
+  tells?: boolean;
 }
 
 export interface LabShot {
@@ -73,6 +76,8 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** Rain that falls, or that has fallen. A trial. */
+  rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
   /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
@@ -268,6 +273,9 @@ export const lab = {
       runMs: Math.round(t2 - t1),
       outcome: state.outcome,
       structures: state.structures.length,
+      ...(request.tells && {
+        stands: view.site?.standing.map((one) => JSON.stringify(one).slice(0, 220)),
+      }),
     };
   },
   /**
@@ -374,6 +382,12 @@ export const lab = {
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    view.stage.setRain(shot.rain ?? null, {
+      gravity: facts.gravity,
+      airDensity: facts.site.airDensity,
+      windMetersPerSecond: facts.site.windMetersPerSecond,
+      light: facts.site.panelLight,
+    });
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
