@@ -96,6 +96,7 @@ uniform vec3 uLowColor;
 uniform float uAirFoot; // width of a pixel of this picture at a distance of one meter
 uniform float uBrightBelow; // share of the planet that is not open sea
 uniform sampler2D uScene; // see SEA_MARK
+uniform float uWellMixed; // how much of the haze is dust that never settles, from 0 to 1
 uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
@@ -149,7 +150,8 @@ float hazePattern(vec3 p, float height, float share) {
     float layers = texture(uNoise, (p + uDrift * 2.0) / vec3(2300.0, 390.0, 2300.0)).r;
     bank = mix(bank, smoothstep(0.28, 0.72, layers), 0.75 * uFogBanks);
   }
-  return mix(1.0, 0.35 + 1.3 * bank, low);
+  // Dust has hung there for months, and wind has long since mixed it.
+  return mix(1.0, mix(0.35 + 1.3 * bank, 0.85 + 0.3 * bank, uWellMixed), low);
 }
 
 float farShadow(vec3 p) {
