@@ -12,8 +12,9 @@ import {
   structuresOf,
 } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
-import { EVENT_TYPES } from './events.ts';
+import { EVENT_TYPES, firstLike } from './events.ts';
 import { RULE_KINDS, describeLapse, lapsedRule } from './rules.ts';
+import { cameBackWorse } from './systems/farm.ts';
 import { generatorOutput } from './systems/power.ts';
 import { stonesOf } from './stones.ts';
 import {
@@ -172,7 +173,10 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
     visited.add(event.id).add(worst.id);
     if (!sameKind && !told) steps.push({ day: worst.day, text: blow.text, event: worst.id });
     const root = worst.causes[0];
-    const fact = worst.causes.find((cause) => 'fact' in cause);
+    // Why the world does this is told with the first blow of its kind, and later ones only count.
+    const { fromTheWorld } = EVENT_TYPES[worst.kind];
+    const { causes } = fromTheWorld ? firstLike(state, worst) : worst;
+    const fact = causes.find((cause) => 'fact' in cause);
     const events = causeEvents(state, worst).filter(
       // A ship makes it possible to leave. It is never the reason.
       (candidate) => !visited.has(candidate.id) && candidate.kind !== 'ship-arrived',
@@ -425,7 +429,8 @@ const SHORTAGE_WORDS: Record<ShortageKind, string> = {
 /** "68 storms", when a trouble is of a kind that a colony had often come through, or null. */
 function usualTrouble(state: ColonyState, root: ColonyEvent): string | null {
   // The heaviest kind is unlike anything that came before.
-  const name = root.weight === 3 ? undefined : EVENT_TYPES[root.kind].counted?.[1];
+  const isHeaviest = root.weight === 3 || (root.kind === 'blight' && cameBackWorse(state, root));
+  const name = isHeaviest ? undefined : EVENT_TYPES[root.kind].counted?.[1];
   if (!name) return null;
   const earlier = eventsOf(state, root.kind).filter((event) => event.id < root.id).length;
   return earlier < 3 ? null : `${earlier} ${name}`;

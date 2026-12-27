@@ -97,7 +97,7 @@ describe('the record for the picture', () => {
       const { state } = lived(i);
       // A great one has several stretches, and a stretch that is better has no weight.
       const told = state.log.filter(
-        ({ kind, text }) => kind === 'blight' && !text.startsWith('The new beds'),
+        ({ kind, text }) => kind === 'blight' && !text.endsWith('The new beds are healthy.'),
       );
       expect(state.farm.past.map(({ event }) => event)).toEqual(told.map(({ id }) => id));
       for (const { source, event, startDay, endDay, share } of state.farm.past) {

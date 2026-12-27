@@ -8,6 +8,7 @@
 import { isAfloat, moor } from './afloat.ts';
 import {
   addStructure,
+  ageYears,
   countOf,
   listOf,
   materialFor,
@@ -18,6 +19,7 @@ import {
 } from './colony.ts';
 import { FOUNDRY_OUTPUT, GENERATORS, STRUCTURE_TYPES } from './content.ts';
 import { landedShip } from './home-ship.ts';
+import { WORKING_AGE } from './systems/labor.ts';
 import { measurePowerDemand, measurePowerSupply, usablePower } from './systems/power.ts';
 import type {
   ColonyContext,
@@ -144,12 +146,20 @@ export function robotsFoundry({ state }: Pick<ColonyContext, 'state'>): Structur
   );
 }
 
+/** "80 people land at Harbor", and how many of them are children, if any are. */
+export function whoLands({ experiment, state }: ColonyContext, what: string): string {
+  const children = state.people.filter((person) => ageYears(state, person) < WORKING_AGE).length;
+  const who = countOf(experiment.colony.crew, 'person', 'people');
+  return `${who} ${what}${children === 0 ? '' : `, ${children} of them ${children === 1 ? 'a child' : 'children'}`}`;
+}
+
 /** The first line of a gradual founding, and what people find where they land. */
-export function describeLanding({ experiment, facts, state }: ColonyContext): {
+export function describeLanding(context: ColonyContext): {
   text: string;
   causes: EventCause[];
 } {
-  const { crew, name } = experiment.colony;
+  const { experiment, facts, state } = context;
+  const { name } = experiment.colony;
   const kinds = [...new Set(state.structures.map(({ kind }) => kind))].flatMap((kind) => {
     const count = structuresOf(state, kind).length;
     const label = STRUCTURE_TYPES[kind].label.toLowerCase();
@@ -160,7 +170,7 @@ export function describeLanding({ experiment, facts, state }: ColonyContext): {
   const brought = tonnes(state.ship?.panels);
   const where = facts.site.kind === 'sea' ? 'tie their ship to the first raft of' : 'land at';
   return {
-    text: `${countOf(crew, 'person', 'people')} ${where} ${name}. They will live in their ship until they have built houses.`,
+    text: `${whoLands(context, `${where} ${name}`)}. They will live in their ship until they have built houses.`,
     causes: [
       {
         fact: `Robots worked here for two years. They set up ${listOf(kinds)}, and cast ${panels} tonnes of wall panels.`,

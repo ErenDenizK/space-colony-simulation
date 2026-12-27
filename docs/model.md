@@ -22,7 +22,7 @@ Every rule carries one of the four labels that the project uses:
 - Every event records at least one cause: an earlier event or a plain fact. The final report follows these causes back to a root.
 - Stocks change only through `move`, which books each kilogram under a reason. The books always balance, but they are not a closed mass balance. Harvested food, for example, appears without using up carbon or an equal mass of water, and buildings that are taken apart can return more electronics than simple controls had used.
 - Random numbers are looked up by seed, planet, purpose, step, and entity. A changed decision therefore doesn't reshuffle unrelated luck, and one seed gives each planet its own people. Editing a parameter keeps the planet's name in the key, so the people stay the same. The core uses its own `sin`, `exp`, and `log`, so that every browser can give the same result.
-- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, how warm it was outside on the day of each sample, and since when somebody has had their trade. No rule reads them.
+- Some things are written down only for the picture: the mean share of power that reached the homes, the farms, and the industry between two samples, every crop disease with its first and last day, the day on which work on a broken machine began, how each building ended, how warm it was outside on the day of each sample, since when somebody has had their trade, how strong each storm, quake, and flare was, and where each new field of water lies. No rule reads them, with one exception: a council that has seen a storm of more than 110 days wants power without sun.
 - Who walks outside is read from the record, too: whose stone is new, who came by ship, what is broken, who goes to school, who is close to whom. The hours, and how many of those with a usual reason are on their way at one moment, are invented: 42% of builders, miners, and engineers, 12% of all others, and a third of those who are out in the evening and have somebody close in another house. No rule reads any of it.
 
 ### Interventions
@@ -324,7 +324,21 @@ Systems are in `src/core/colony/systems`. What can be built, and its masses, lab
 | | 4.5% of landings fail; strong gravity cuts the landed share by exp(−(g − 3.7)/20). A moon without air loses more, because the ship has to brake in the pull of the giant: 0.47 is left at Europa and 0.56 at Callisto | Invented. The direction is physical. The brake follows from the rocket equation with 5 km/s of arrival and 8.8 km/s of exhaust |
 | | Support at home drifts with morale. A cut skips whole windows, beginning with the first whose ship has not left, and 22% of cuts end the ships for good | Invented |
 
-The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. Reactors come along where the sun is weak, the night lasts more than 60 hours, or nothing else gives 25 kW a piece: 11 kW per person, or 17 where nothing else will ever make power. The crew is 23 to 41 years old, with skills that vary around its training. An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
+The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130 kg of water and 70 days of oxygen per person, 3 tonnes of parts plus 110 kg per person, and 420 kg of electronics plus 26 kg per person. All are invented. Reactors come along where the sun is weak, the night lasts more than 60 hours, or nothing else gives 25 kW a piece: 11 kW per person, or 17 where nothing else will ever make power. Who lands is [a setting](#who-lands). An overloaded ship carries less of each. Robots are said to have worked for two years, so the first buildings cost their machines plus only 8% of their local material, even on a floating site.
+
+### Who lands
+
+`ColonyParameters.party` in `settlers.ts` is a work crew or families. An experiment that says nothing means a crew. A new one gets families where no ship can ever come, and a crew elsewhere. [Decision 0075](decisions/0075-who-lands.md) has the reasons and the numbers.
+
+| Party | Rule | Label and source |
+|---|---|---|
+| Work crew | 23 to 41 years old, without partners, children, or parents, with skills that vary around their training | Invented |
+| Families | A third are children from 2 to under 16. There are 0.183 couples for each person, one person in 25 is 56 to 72 years old, and the rest are single and 20 to 45. Of 80 people, 27 are children and 3 are old | The shares follow the [Mimosa of 1865](https://en.wikipedia.org/wiki/Y_Wladfa), the [Mayflower of 1620](https://www.pilgrimhall.org/women-girls-on-the-mayflower/) (both excerpts only), and the [Donner party of 1846](https://pmc.ncbi.nlm.nih.gov/articles/PMC1022425). The Donner party had more children (46%) and more old people (6% over 54). We stay lower, because only grown-ups work and there is a town to build. The ages are invented |
+| Households | At most three children, because a house has five beds, two to four years apart. One child in twelve has one parent aboard. An old person is the parent of a grown-up aboard | Invented |
+| Trades | They go round among the grown-ups, so seven of them hold every one. People over 56 teach, heal, or grow | Invented |
+| Small parties | Fewer than 12 people land as a work crew, whatever was wished | Measured with our rules: of 24 small parties in slow foundings on Maren, none of 6 people lived for five years, 4 to 7 of 8, 23 or 24 of 9, and all from 10 people on, in two sets of lucks. Two more leave room for other worlds, and that is invented |
+
+**Families change three rules, and only for themselves.** A household moves out of the ship together, and whole households get a place before single people do, when the beds aboard are gone and on the first day in a finished town. A child goes with its parents, also into a house that is full. And the council wants its first clinic the more, the less time the ship's sick bay has left, up to twice as much. A work crew keeps the course that it always had.
 
 ### A founding that takes time
 
@@ -347,7 +361,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | | No more oxygen plants than planned while there is air for 30 days | Invented |
 | Nitrogen, `air.ts` | The plants also win what the next hall needs, within 60 days | Invented. A town with hardly any rooms loses hardly any air, so it would never win enough for the first ones |
 | Beds, `homes.ts` | Five to a house while the ship has beds. Whoever worked longest on a house goes first, with partner and children, also from another house. When nobody aboard has worked there, it is whoever finds life in the ship hardest | Invented |
-| | When the beds aboard are gone, five become up to eight, and then people sleep on the floor of the house with the fewest. Where no house has room for a couple, somebody without a family changes places with one of them | Invented |
+| | When the beds aboard are gone, five become up to eight, and then people sleep on the floor of the house with the fewest. Where no house has room for a couple, or for a family that is spread over houses, people without a family change places with them. Nobody is taken away from a partner or a parent beside them | Invented |
 | Mood, `society.ts` | A bunk costs 0.06 of morale, and no home at all 0.12. A place on the floor costs 0.12 times the share of a house that has no bed | Invented |
 | Leads, `roster.ts` | The builder who has led the fewest sites so far leads the next one, and stays there to the end | Invented |
 | Couples, `population.ts` | A friend is 12 times as likely to be chosen as a stranger, and a housemate or somebody with whom one worked on a site for ten days 4 times. As many couples form as elsewhere | Invented |
@@ -355,6 +369,8 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Names, `population.ts` | Two living people never have the same full name. A newcomer gets a family name that few have | Invented |
 
 **What comes of it in the trial,** 80 people on Maren without other ships, 24 rehearsals: 7 buildings after 90 days, 12 after half a year, 20 after 340 days, 30 after two years, and 39 after three, in the middle. Of these, 1, 4, 8, 12, and 16 are houses. The last night aboard is around day 450, because the filters are used up then, and 24 to 32 people move in with others. Up to 9 live in a house for 5, and everybody has a good bed again around day 1200. People run out of wall panels two or three times, and on about 29 of the first 1100 days there is no site at all.
+
+**These numbers belong to work crews.** They and the table below were measured under rules 19, before families landed in the trial. [Decision 0075](decisions/0075-who-lands.md) has the numbers for families.
 
 **What comes of it elsewhere.** `node tools/gate.ts --seeds 24 --century 8` counts the colonies that are alive, in a town that stood finished and in one that people build. Eight of the 24 were followed for a century. That shows large differences only, so read the last column as a hint.
 
@@ -420,7 +436,7 @@ The first ship is part of `foundColony`. Its stores aim at 640 days of food, 130
 | Hunger, thirst, bad air, `life-support.ts` | A body goes without 40% of its food for a long time, growing thin and weak. Below that it starves, and the loss of strength goes with the square of what is missing: without any food at all, about two months; on two thirds of a ration, years. Each person has a fixed frailty, and the old and the small lose 1.4 times as fast. Thirst and bad air kill by chance, in proportion to what is missing | Invented in detail, but fitted to the [Minnesota experiment][starvation], where men lived 24 weeks on 1,570 kcal instead of 3,468 and their basal rate fell by about 40% (excerpt only) |
 | Cold and heat, `life-support.ts` | Below 80% of life-support power, people share a few warm rooms and slowly weaken. Below 45%, they start to die. A mild climate softens both | Invented |
 | Birth, `population.ts` | Partnered women from 20 to 43; more with ambition, morale, and room; less with hunger. Weak gravity, strong gravity, and radiation make pregnancies fail: 78% end well on Mars, 88% on the starless planet | Invented. Nobody knows the effect of weak gravity. The radiation is the 24% that reaches people behind their walls |
-| Homes, `homes.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household. People move to marry, to take an empty house from 21, out of a crowded one, or out of one that is gone or has been broken for 60 days, and go back when it works. A grown child without a house of its own gets a parent's | Invented |
+| Homes, `homes.ts` | Five beds a house, eight at worst. Partners and their children under 18 move as one household, and an old parent who landed with them does as well, while there are no more than five. People move to marry, to take an empty house from 21, out of a crowded one, or out of one that is gone or has been broken for 60 days, and go back when it works. A grown child without a house of its own gets a parent's | Invented |
 | Friends, `ties.ts` | Everybody has room for one to five friends for life, on top of the family. They come from the same ship, the same house, the same work, childhood, or the one who taught the trade. Whoever has room finds one with a chance of 20% a quarter | Measured that people have [about five close ones][layers], and that adults in Honduran villages name [about 4.3 ties and 0.67 bad ones][villages]; that is our division of the totals. The chances are invented |
 | Grief, `ties.ts` | A death takes 2.2 from the morale of all others together. A partner carries up to 0.55 of it, a child, parent, sibling, or friend 0.1 to 0.5, and everybody shares the rest. Somebody who goes home is missed half as much, by those who were close only. It fades to a third in 420 days | Measured that a friend's death is felt for [at least four years][friend]; the numbers are invented |
 | Death after a loss, `ties.ts` | Natural death is 41% more likely for half a year after a partner's death, and 14% more after that. Whoever has nobody dies half as often again | Measured: [widows and widowers][widows], and [people with few ties][ties]. The second is a ratio of odds over many kinds of ties, used here as a ratio of risks |
@@ -523,6 +539,8 @@ This changes no run. It decides only which cause the log names first, and what t
 
 - `burden.ts` names the heaviest burden behind a shortage of parts or electronics, such as weak generators, strong gravity, or fast growth. Where a quarter of the people died or left within eight years, that comes first. Ships that no longer come count for twelve years, until one lands that left after the cut.
 - Where the belts of a giant keep people inside, a shortage of parts or power names them. The log tells of the rays on the first day.
+- The first storm, flare, or quake says what in nature brings it, and so do the first that does harm and the first great one. After that, the log says what the town has counted: "It is the third quake in a year." It never names a rate, because nobody there knows one ([decision 0074](decisions/0074-nobody-knows-the-end.md)).
+- A storm is called great for its strength, from 1.4 on, and a quake violent from 2 on. How long a storm lasted is told when it is over. What a disease took of the crops is told when the new beds are planted.
 - A quake names the giant, or the star, where more than half of the heat below comes from its tides.
 - A parts shortage weighs its reasons in kilograms: the spares that the ships would have brought since they stopped, those that empty workshops did not make, and those that a power cut cost. The largest comes first. A power cut counts only after 90 days.
 - A shortage that takes a fifth more of the need than on the day it began is told again, with the later blow as its reason, and whatever follows points to that line instead of the first one. When the blow passes, the trail goes back to the first line.
@@ -601,6 +619,8 @@ We checked each item against the code.
 - **Air outside is all or nothing.** A planet either has air that people can breathe or it does not; nothing lies between. Carbon dioxide buildup is missing, and so are fires in ordinary air. All rooms share one mix. The weight of nitrogen doesn't pull on a floating site, and nobody bakes nitrogen out of rock.
 - **Friends and grudges end no colony.** They decide who mourns, who goes home, and who stays. They don't slow work or repairs: that was [tried and left out](decisions/0024-friends-and-grief.md). Nobody becomes a friend by character, and nobody quarrels over anything but a death.
 - **Disease isn't an epidemic model.** During an outbreak, everyone has the same chance in each step. Nobody infects anyone, and nobody becomes immune.
+- **Children eat like adults.** Only their trades and their hours differ. That is hard on a small party with families.
+- **Nobody mourns a grandparent more than a neighbor.** A grandchild and a grandparent have no tie of their own.
 - **No genetics.** Parents, children, and siblings don't become couples, but inbreeding has no cost. This hides a known limit on small populations.
 - **Hardly any politics.** Elections change two numbers, caution and ambition, and a council can drop a rule. There are no parties, laws, money, crime, or war in the colony. A war at home is only a reason for fewer ships.
 - **No mental illness, disability, or maternal death.** Morale stands in for the mind.
@@ -617,7 +637,7 @@ We checked each item against the code.
 2. **Change it.** Name the source in a comment, or say that the number is invented. A machine in the cloud may reach no web pages. Then say that a number comes from an excerpt or from memory, and never write a link that you have not seen. Use the functions in `src/core/math.ts`; a lint rule bans the engine's own. Change stocks with `move`, and give every event a cause.
 3. **Test it.** Run `npm test`. Add the case that showed the problem to `rules.test.ts`, or a file of its own for a new subject.
 4. **Compare many runs** before and after, with the same seeds.
-5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 19, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
+5. **Update this document.** Raise `RULES_VERSION` in `engine.ts`, now 20, if old experiments no longer replay. Then the shared colony needs a way over: add an entry to `UPGRADES` in `upgrade.ts` that gives new parts of the state a value, commit that, and then run `node tools/shared.ts fixture`. It stores a colony of the new rules under the name of the commit that made it. Never make an old one again with newer code.
 
 | Test in `test/core` | What it guards |
 |---|---|
@@ -638,6 +658,8 @@ We checked each item against the code.
 | `metal.test.ts` | Where rock is out of reach, that metal never grows without ships, that no wreck lies there for long, and that people are told before parts run out |
 | `afloat.test.ts` | Waves at the joints; that everything has its place on a raft for as long as it floats; that a storm takes only what was broken; that the end of a dead town leads to a raft or to the metal |
 | `honeycomb.test.ts` | Rows, neighbors, and free places among the rafts |
+| `settlers.test.ts` | Who lands: shares, ages, ties that hold in both directions, trades, links, and parties of 4 and 300 |
+| `what-the-log-knows.test.ts`, `blow-record.test.ts` | That no line tells what nobody can know yet, and that the record keeps what the log leaves out |
 | `homes.test.ts` | Who moves, who inherits a house, and who waits for one |
 | `ties.test.ts` | Whom a death falls on, who is left alone, who goes along on a ship, and that ties hold in both directions on every past day |
 | `partners.test.ts` | That a partnership stays on record after a death |

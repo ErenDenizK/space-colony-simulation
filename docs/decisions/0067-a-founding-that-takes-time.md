@@ -11,7 +11,9 @@ The colony in the small window lives by the real clock. Of the 57 buildings of i
 
 An experiment says how it begins. `founding: 'gradual'` means that people land beside a few machines, sleep in their ship, and build the town themselves. `'finished'`, or nothing, means what it always meant, so every old link and every stored colony keeps its story. Only one trial colony is gradual for now (`FOUNDING_TRIAL` in `src/core/shared.ts`). A preset follows when it has passed the gate (`tools/gate.ts`).
 
-**The small window still shows the finished trial (`TRIAL`).** Nothing draws the ship or the first weeks yet, and 80 people would live in a ship that nobody can see. The gradual trial takes its place, with a new date, when the [fifth step of the picture](../working/founding-picture.md) is in. Until then, `?shared=founding` opens it.
+**The small window still shows the finished trial (`TRIAL`).** Nothing draws the ship or the first weeks yet, and 80 people would live in a ship that nobody can see. The gradual trial takes its place, with a new date, when the [fifth step of the picture](../working/founding-picture.md) is in. Until then, `?shared=founding` waits beside it.
+
+**Its date is only a placeholder:** June 1, 2027. The first date, December 28, 2026, would have passed before the picture is ready, and the colony would have lived its first days unseen. So `?shared=founding` says now when the ship lands, and nothing else. Do not look ahead with `now=`: that opens the trial with its own luck, and then somebody knows its future. To read the first days of a colony like it, run `node tools/first-days.ts --luck 7`. `?shared=rehearsal` shows a town that stood finished.
 
 **Nothing is added.** The ship brings the same cargo as before. The town that used to stand there becomes the plan, and its machines lie in crates.
 

@@ -24,9 +24,11 @@ import {
   FOUNDING_TRIAL,
 } from '../../src/core/shared.ts';
 
-const life = new SharedLife(FOUNDING_TRIAL);
+/** A work crew. Families of the trial lead other lives, and nobody is to read them here. */
+const TRIAL_CREW = { ...FOUNDING_TRIAL, party: 'crew' } as const;
+const life = new SharedLife(TRIAL_CREW);
 const HOUR = 3_600_000;
-const begins = landingMillis(FOUNDING_TRIAL);
+const begins = landingMillis(TRIAL_CREW);
 
 describe('words for a town that people build themselves', () => {
   it('say who led the work, and what robots left', () => {
@@ -95,9 +97,9 @@ describe('the greeting while people still sleep in the ship', () => {
     const now = begins + hours * HOUR;
     const { state } = life.on(hours * 7);
     const visit =
-      before === null ? null : { begins: FOUNDING_TRIAL.begins, day: before * 7, person: null };
+      before === null ? null : { begins: TRIAL_CREW.begins, day: before * 7, person: null };
     const { opening, lines } = greet({
-      ...FOUNDING_TRIAL,
+      ...TRIAL_CREW,
       state,
       world: 'Maren',
       now,
@@ -138,17 +140,17 @@ describe('the greeting while people still sleep in the ship', () => {
   });
 
   it('does not say the same about somebody at every visit', () => {
-    const daily = new SharedLife(FOUNDING_TRIAL);
+    const daily = new SharedLife(TRIAL_CREW);
     const said: string[] = [];
     for (let day = 168; day <= 16 * 168; day += 168) {
       const { state } = daily.on(day);
       const person = state.people.find(({ name }) => name === 'Efua Oz')!;
       const { lines } = greet({
-        ...FOUNDING_TRIAL,
+        ...TRIAL_CREW,
         state,
         world: 'Maren',
         now: begins + (day / 7) * HOUR,
-        before: { begins: FOUNDING_TRIAL.begins, day: day - 168, person: person.id },
+        before: { begins: TRIAL_CREW.begins, day: day - 168, person: person.id },
       });
       said.push(lines[0]!);
     }
@@ -178,8 +180,8 @@ describe('the greeting while people still sleep in the ship', () => {
       people: [person!.id, medic!.id],
     });
     const now = begins + 100 * HOUR;
-    const visit = { begins: FOUNDING_TRIAL.begins, day: 90 * 7, person: person!.id };
-    const { lines } = greet({ ...FOUNDING_TRIAL, state: sick, world: 'Maren', now, before: visit });
+    const visit = { begins: TRIAL_CREW.begins, day: 90 * 7, person: person!.id };
+    const { lines } = greet({ ...TRIAL_CREW, state: sick, world: 'Maren', now, before: visit });
     expect(lines[0]).toContain('is seriously ill.');
     expect(lines[0]).toContain(medic!.name);
   });
@@ -206,5 +208,5 @@ describe('the greeting while people still sleep in the ship', () => {
 });
 
 it('asks for the gradual founding by its plan alone', () => {
-  expect(sharedExperiment(FOUNDING_TRIAL).founding).toBe('gradual');
+  expect(sharedExperiment(TRIAL_CREW).founding).toBe('gradual');
 });

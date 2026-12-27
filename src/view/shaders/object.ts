@@ -783,7 +783,7 @@ vec3 shaded() {
     if (deck) weathered(vPosition, n.y, away, age, aging.w, color, gloss);
     // A raft at rest is level, while the sea bends away with the planet.
     vec2 middle = cellAt(vPlace[3].xz).zw;
-    float still = sqrt(uSpray.w * uSpray.w - dot(middle, middle)) + uCenter.y;
+    float still = sqrt(max(uSpray.w * uSpray.w - dot(middle, middle), 0.0)) + uCenter.y;
     float stands = vPosition.y - still;
     // The top of a deck has its own salt, in \`weathered\`.
     if (!deck || (n.y < 0.75 && !isInside(vPosition, stands))) {

@@ -46,6 +46,42 @@ describe('changes in a link', () => {
     );
   });
 
+  it('say who lands, and read it back', () => {
+    const lonely = choices(findPreset('maren'));
+    const served = choices();
+    expect(lonely.colony.party).toBe('families');
+    expect(served.colony.party).toBe('crew');
+    for (const [before, party] of [
+      [lonely, 'crew'],
+      [served, 'families'],
+    ] as const) {
+      const now: Choices = { ...before, colony: { ...before.colony, party } };
+      expect(writeChanges(before, now)).toBe(`party_${party}`);
+      expect(readChanges(`party_${party}`, before)).toEqual(now);
+      expect(readChanges(`caution_0.4*party_${party}`, before).colony).toMatchObject({
+        party,
+        caution: 0.4,
+      });
+    }
+    for (const text of ['party_robots', 'party', 'party_crew_1', 'party_1'])
+      expect(readChanges(text, lonely)).toEqual(lonely);
+    // An experiment from before there was a choice compares like one with a crew.
+    const old = { ...served.colony };
+    delete old.party;
+    expect(writeChanges({ ...served, colony: old }, served)).toBe('');
+  });
+
+  it('land a work crew where the rules of their day knew nobody else', () => {
+    const maren = choices(findPreset('maren'));
+    const partyIn = (rules: number, text: string): string | undefined =>
+      readChanges(changesUnder(rules, 'maren', text), maren).colony.party;
+    expect(partyIn(19, '')).toBe('crew');
+    expect(partyIn(13, 'crew_50')).toBe('crew');
+    expect(partyIn(20, '')).toBe('families');
+    expect(partyIn(20, 'party_crew')).toBe('crew');
+    expect(partyIn(Number.NaN, '')).toBe('families');
+  });
+
   it('keep the crew of their day when a preset sends another one since', () => {
     const maren = choices(findPreset('maren'));
     expect(maren.colony.crew).toBe(36);
@@ -57,6 +93,7 @@ describe('changes in a link', () => {
     expect(crewIn(18, 'crew_50')).toBe(50);
     expect(crewIn(19, '')).toBe(36);
     expect(crewIn(Number.NaN, '')).toBe(36);
-    expect(changesUnder(18, 'mars', 'caution_0.4')).toBe('caution_0.4');
+    // It does not know who lands on Mars now, so it says who landed then.
+    expect(changesUnder(18, 'mars', 'caution_0.4')).toBe('caution_0.4*party_crew');
   });
 });

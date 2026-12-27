@@ -10,7 +10,7 @@
 
 import { countOf, spokenDays } from '../core/colony/colony.ts';
 import { hasTwin } from '../core/colony/compare.ts';
-import { EVENT_TYPES, isYours } from '../core/colony/events.ts';
+import { EVENT_TYPES, firstLike, isYours } from '../core/colony/events.ts';
 import type { Question } from '../core/colony/questions.ts';
 import { HOW_THEY_DIE, traceCauses } from '../core/colony/report.ts';
 import {
@@ -201,7 +201,8 @@ function explain(record: Reading, event: ColonyEvent, toll: Toll, told: Set<stri
   // The first of each kind that is told says what in this world does it.
   const { fromTheWorld } = EVENT_TYPES[event.kind];
   const isFirst = fromTheWorld && !told.has(event.kind);
-  if (isFirst) tell(reasonOf(event, told));
+  // That one may have been too small to be told here.
+  if (isFirst) tell(reasonOf(firstLike(state, event), told));
   if (fromTheWorld) told.add(event.kind);
   const alone = event.people.length === 1 && (event.kind === 'death' || event.kind === 'birth');
   if (event.kind === 'death' && !alone) {

@@ -22,18 +22,21 @@ import {
   ordered,
   record,
   recordDeaths,
+  spokenDays,
   structureName,
   typeOf,
   eventsOf,
 } from '../colony.ts';
 import { stormWind, waveMeters } from '../afloat.ts';
-import { YOURS } from '../events.ts';
+import { townsCount } from '../counted.ts';
+import { YOURS, isYours } from '../events.ts';
 import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type EventCause,
   type Person,
@@ -68,7 +71,7 @@ function driftClimate(context: ColonyContext): void {
       text: first
         ? 'The air has grown dusty. Every clear day brings less light than it used to.'
         : 'Dusty years begin again.',
-      causes: [{ fact: 'Dust on this world comes and goes over a decade or so.' }],
+      causes: [{ fact: whyDust(context) }],
     });
   } else if (after < 1.25 && state.environment.dusty !== null) {
     record(state, {
@@ -79,6 +82,14 @@ function driftClimate(context: ColonyContext): void {
     });
     state.environment.dusty = null;
   }
+}
+
+/** What is known of the dust: when it was last like this, and at first nothing. */
+function whyDust({ state }: ColonyContext): string {
+  const last = eventsOf(state, 'climate').findLast(({ causes }) => 'event' in causes[0]!);
+  return last
+    ? `The air had been clear for ${spokenDays(state.clock.day - last.day)}.`
+    : 'The wind carries up more dust than comes down. Nobody here knows how long that lasts.';
 }
 
 /** Follows the year. Returns the starlight relative to its yearly mean. */
@@ -151,7 +162,7 @@ function runStorms(context: ColonyContext): void {
     record(state, {
       kind: 'storm-ended',
       weight: 0,
-      text: 'The storm is over.',
+      text: `The storm is over after ${spokenDays(state.clock.day - environment.storm.startDay)}.`,
       causes: [{ event: environment.storm.event }],
     });
     environment.storm = null;
@@ -177,11 +188,15 @@ function runStorms(context: ColonyContext): void {
   const force = floating ? 0 : strength * gustForce(facts);
   const lit = isLit(facts);
   const matters = stormsMatter(facts, strength);
-  const heavy = matters && (strength > 1.4 || days > 110);
+  // How long it will last is written in the record, and nobody there knows it. So nothing that the
+  // log says today may follow from it.
+  const heavy = matters && strength > GREAT_STORM;
   const waves = atSea ? describeWaves(context, strength) : null;
+  const ordinary = matters && strength > STRONG_STORM ? 1 : 0;
+  const weight = yours ? 2 : waves ? waves.weight : heavy ? 2 : ordinary;
   const event = record(state, {
     kind: 'storm',
-    weight: yours ? 2 : waves ? waves.weight : heavy ? 2 : matters && days > 30 ? 1 : 0,
+    weight,
     text: floating
       ? 'The platform is carried into a belt of violent updrafts.'
       : waves
@@ -195,11 +210,22 @@ function runStorms(context: ColonyContext): void {
           : force > 0.5
             ? 'A storm rises, and nobody goes outside without a rope.'
             : 'A storm rises.',
-    causes: [
-      {
-        fact: yours ? YOURS : `Storms come about ${describeRate(facts.stormsPerYear)} here.`,
-      },
-    ],
+    causes: yours
+      ? [{ fact: YOURS }]
+      : [
+          ...sayWhy(state, 'storm', weight, whyStorms(context), {
+            name: floating ? 'belt of updrafts' : 'storm',
+            great: heavy && !floating && !atSea ? 'great' : '',
+          }),
+          // A fact and not the event, or every trail back from a storm would end in some dust.
+          ...(isDusty(context) && environment.dusty !== null
+            ? [
+                {
+                  fact: `The air has been dusty for ${spokenDays(state.clock.day - state.log[environment.dusty]!.day)}.`,
+                },
+              ]
+            : []),
+        ],
   });
   environment.storm = {
     event,
@@ -207,6 +233,7 @@ function runStorms(context: ColonyContext): void {
     endDay: state.clock.day + days,
     opticalDepth: depth,
     force,
+    strength,
   };
   environment.storms.push({ ...environment.storm });
 
@@ -246,10 +273,46 @@ function describeWaves(
   return { text: `${text} The outer rafts take them.`, weight: first ? 1 : 0 };
 }
 
-export function describeRate(perYear: number): string {
-  if (perYear >= 1.5) return `${Math.round(perYear)} times a year`;
-  if (perYear >= 0.7) return 'once a year';
-  return `once in ${Math.max(2, Math.round(1 / Math.max(perYear, 1e-3)))} years`;
+/** What makes the wind here, as far as anybody can see. */
+function whyStorms(context: ColonyContext): string {
+  const { site, star } = context.facts;
+  if (site.kind === 'floating')
+    return 'Warm air wells up from the depth and carries the platform with it.';
+  if (site.kind === 'sea') return 'Nothing on an open sea stands in the way of the wind.';
+  if (!star) return 'No sun warms the air here. Heat from below stirs it.';
+  return isDusty(context)
+    ? 'The sun warms the dry ground, and the rising air takes the dust with it.'
+    : 'The sun warms one place more than another, and the air flows between them.';
+}
+
+/** Strength from which a storm is a great one, a quake violent, and a storm worth a line. */
+const GREAT_STORM = 1.4;
+const VIOLENT_QUAKE = 2;
+const STRONG_STORM = 0.8;
+
+/**
+ * Why a blow comes. Its cause in nature is told with the first one, and once more with the first
+ * that does harm and the first that is `great`, for those who only read the heavier lines. After
+ * that, people say what they have counted, and they count the great ones apart from the others.
+ */
+function sayWhy(
+  state: ColonyState,
+  kind: 'storm' | 'flare' | 'quake',
+  weight: number,
+  nature: string,
+  { name = kind, great = '' }: { name?: string; great?: string } = {},
+): EventCause[] {
+  const before = eventsOf(state, kind);
+  const like = before.filter(({ text }) => text.includes(great));
+  // Behind what a visitor has sent, there is no cause in nature.
+  const isTold = like.some((event) => !isYours(event) && (weight === 0 || event.weight > 0));
+  const days = like.map(({ day }) => day);
+  return [
+    ...(isTold ? [] : [{ fact: nature }]),
+    ...(before.length === 0
+      ? []
+      : [townsCount(great ? `${great} ${name}` : name, days, state.clock.day)]),
+  ];
 }
 
 /** What a flare does here: the dose inside and outside in millisieverts, and to cables. */
@@ -318,15 +381,11 @@ function runFlares(context: ColonyContext): void {
     if (luck(context, 'flare-death', person.id).chance(smoothstep(1500, 6500, received)))
       irradiated.push(person);
   }
+  const harm = outside > 8 || burnedOut.length > 0 ? 1 : 0;
+  const weight = yours || outside > 500 || burnedOut.length > 3 ? 2 : harm;
   const event = record(state, {
     kind: 'flare',
-    weight: yours
-      ? 2
-      : outside > 500 || burnedOut.length > 3
-        ? 2
-        : outside > 8 || burnedOut.length > 0
-          ? 1
-          : 0,
+    weight,
     text:
       irradiated.length > 0
         ? GREAT_FLARE
@@ -339,14 +398,16 @@ function runFlares(context: ColonyContext): void {
               : outside > 8
                 ? FLARE_OUTSIDE
                 : 'The star flares. Lights dim, and machines behave strangely.',
-    causes: [
-      {
-        fact: yours
-          ? YOURS
-          : `This star throws off a strong flare ${describeRate(facts.star.strongFlaresPerYear)}.`,
-      },
-    ],
+    causes: yours
+      ? [{ fact: YOURS }]
+      : sayWhy(
+          state,
+          'flare',
+          weight,
+          'The magnetic field of the star tears, and throws hot gas and rays into space.',
+        ),
   });
+  state.environment.flares.push({ event, day: state.clock.day, strength });
   if (irradiated.length > 0) {
     recordDeaths(context, irradiated, 'radiation', [{ event }], 'of radiation sickness');
   }
@@ -366,25 +427,25 @@ export const GREAT_FLARE =
   'A great flare. Everyone hurries below, but not everyone is fast enough.';
 const FLARE_ILL = 'A great flare. Those who were outside come back ill.';
 const FLARE_IN_TIME = 'A great flare. Everyone hurries below in time.';
-export const FLARE_OUTSIDE = 'The star flares. People stay under cover for days.';
+export const FLARE_OUTSIDE = 'The star flares. People stay under cover.';
+/** The same line up to rules 19, which are still in the log of old colonies. */
+const FLARE_OUTSIDE_BEFORE = 'The star flares. People stay under cover for days.';
 /** Every line about a flare that keeps people indoors. */
 export const FLARES_THAT_KEEP_IN: readonly string[] = [
   GREAT_FLARE,
   FLARE_ILL,
   FLARE_IN_TIME,
   FLARE_OUTSIDE,
+  FLARE_OUTSIDE_BEFORE,
 ];
 
-/** The body that shakes the ground, where most of the heat below comes from tides. */
-function kneading({ giant, tidalHeat, heatFromBelow }: PlanetFacts): EventCause[] {
-  if (tidalHeat <= 0.5 * heatFromBelow) return [];
-  return [
-    {
-      fact: giant
-        ? 'The giant pulls at this moon as it circles, and kneads it. That warms the ground, and it shakes the ground.'
-        : 'The star pulls at this planet on its oval way, and kneads it. That warms the ground, and it shakes the ground.',
-    },
-  ];
+/** What shakes the ground: the body that kneads it where most heat comes from tides, or the heat. */
+function whyQuakes({ giant, tidalHeat, heatFromBelow }: PlanetFacts): string {
+  if (tidalHeat <= 0.5 * heatFromBelow)
+    return 'Heat from below pushes at the crust until it breaks and slips.';
+  return giant
+    ? 'The giant pulls at this moon as it circles, and kneads it. That warms the ground, and it shakes the ground.'
+    : 'The star pulls at this planet on its oval way, and kneads it. That warms the ground, and it shakes the ground.';
 }
 
 function runQuakes(context: ColonyContext): void {
@@ -404,21 +465,20 @@ function runQuakes(context: ColonyContext): void {
     const chance = clamp(0.03 * strength * weakness, 0, 0.5);
     return luck(context, 'quake-damage', structure.id).chance(chance);
   });
+  const isViolent = strength > VIOLENT_QUAKE;
+  const harm = cracked.length > 0 ? 1 : 0;
+  const weight = yours || (isViolent && cracked.length > 2) ? 2 : harm;
   const event = record(state, {
     kind: 'quake',
-    weight: yours ? 2 : strength > 2 && cracked.length > 2 ? 2 : cracked.length > 0 ? 1 : 0,
-    text: `${strength > 2 ? 'A violent quake shakes the settlement' : 'The ground shakes'}${
+    weight,
+    text: `${isViolent ? 'A violent quake shakes the settlement' : 'The ground shakes'}${
       cracked.length > 0 ? `, and ${countOf(cracked.length, 'building')} crack` : ''
     }${cracked.length === 1 ? 's' : ''}.`,
     causes: yours
       ? [{ fact: YOURS }]
-      : [
-          ...kneading(facts),
-          {
-            fact: `The ground is restless: a strong quake comes ${describeRate(facts.quakesPerYear * 0.39)}.`,
-          },
-        ],
+      : sayWhy(state, 'quake', weight, whyQuakes(facts), { great: isViolent ? 'violent' : '' }),
   });
+  state.environment.quakes.push({ event, day: state.clock.day, strength });
   for (const structure of cracked) {
     const text = `The quake cracks ${structureName(structure)}.`;
     breakStructure(context, structure, [{ event }], text, 0);

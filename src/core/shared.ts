@@ -22,6 +22,7 @@ import {
   type ColonyState,
   type Experiment,
   type Founding,
+  type Party,
   type Project,
 } from './colony/types.ts';
 import { UPGRADES, upgradeColony, type Saved } from './colony/upgrade.ts';
@@ -50,6 +51,8 @@ export interface SharedPlan extends Landing {
   cargoTonnes: number;
   /** Whether people build the town themselves. Without it, robots have done so. */
   founding?: Founding;
+  /** Who lands. Without it, a work crew. */
+  party?: Party;
   /** Set for a colony that only tries things out. It gets a luck of its own. */
   rehearsal?: number;
   /** Days of the colony in one real day. Without it, `COLONY_DAYS_PER_DAY`. */
@@ -81,15 +84,17 @@ export const TRIAL: SharedPlan = {
 };
 
 /**
- * The trial that takes its place once the picture can show it. Its people arrive with a ship and
+ * The trial that takes its place once the picture can show it. Families arrive with a ship and
  * build their town themselves, and they land in the morning, so that whoever works beside it sees
- * the first houses rise on the first day. The date is set when that picture is there.
+ * the first houses rise on the first day. The date only holds a place, far enough ahead that nobody
+ * lands unseen, and is set when that picture is there.
  */
 export const FOUNDING_TRIAL: SharedPlan = {
   ...TRIAL,
-  begins: '2026-12-28',
+  begins: '2027-06-01',
   landsAtHour: 6,
   founding: 'gradual',
+  party: 'families',
 };
 
 /** Days from January 1, 1970 to a date in the Gregorian calendar. */
@@ -148,9 +153,9 @@ export function sharedExperiment(plan: SharedPlan): Experiment {
     plan.rehearsal === undefined
       ? hashKey('shared', plan.begins)
       : hashKey('shared', 'rehearsal', plan.rehearsal);
-  const { crew, cargoTonnes, founding } = plan;
+  const { crew, cargoTonnes, founding, party = 'crew' } = plan;
   const planet = findPreset(plan.world);
-  const experiment = createExperiment(planet, seed, { crew, cargoTonnes }, ENDLESS_YEARS);
+  const experiment = createExperiment(planet, seed, { crew, cargoTonnes, party }, ENDLESS_YEARS);
   // A plan that says nothing leaves nothing in the experiment, or old ones would not be the same.
   return founding ? { ...experiment, founding } : experiment;
 }

@@ -12,9 +12,11 @@ import type {
   HomeShip,
   AfloatState,
   Blight,
+  Blow,
   ColonyEvent,
   ColonyState,
   Experiment,
+  Field,
   Friendship,
   MetalState,
   Outbreak,
@@ -43,13 +45,23 @@ const SHORTAGE: Shortage = {
   first: 0,
   calmSteps: 0,
 };
-const STORM: Storm = { event: 0, startDay: 0, endDay: 0, opticalDepth: 0, force: 0 };
+const STORM: Storm = {
+  event: 0,
+  startDay: 0,
+  endDay: 0,
+  opticalDepth: 0,
+  force: 0,
+  strength: 0,
+};
+const BLOW: Blow = { event: 0, day: 0, strength: 0 };
+const FIELD: Field = { day: 0, meters: 0, degrees: 0 };
 const BLIGHT: Blight = {
   event: 0,
   startedDay: 0,
   endDay: 0,
   share: 0,
   disease: '',
+  great: false,
   turns: [{ day: 0, share: 0 }],
 };
 const PAST_BLIGHT: PastBlight = { source: 0, event: 0, startDay: 0, endDay: 0, share: 0 };
@@ -133,10 +145,11 @@ function bookLike<T>(book: object, entry: T): Record<string, T> {
  */
 export function exampleFor(experiment: Experiment, state: ColonyState): ColonyState {
   const example = runColonyUntil(experiment, EXAMPLE_DAYS).state;
-  const { environment, farm, people, society, stocks, structures, ties } = example;
+  const { environment, farm, people, site, society, stocks, structures, ties } = example;
   return {
     ...example,
-    environment: { ...environment, storm: STORM, storms: [STORM] },
+    environment: { ...environment, storm: STORM, storms: [STORM], quakes: [BLOW], flares: [BLOW] },
+    site: { ...site, fields: [FIELD] },
     farm: { ...farm, blight: BLIGHT, lastBlight: BLIGHT, spores: SPORES, past: [PAST_BLIGHT] },
     people: [
       {
@@ -144,7 +157,7 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
         partners: [BOND],
         alone: [{ since: 0, until: null }],
         end: END,
-        parents: [0, 0],
+        parents: [0],
       },
     ],
     flows: bookLike(state.flows, stocks),

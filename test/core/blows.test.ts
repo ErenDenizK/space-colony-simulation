@@ -232,6 +232,7 @@ describe('the same blow', () => {
         startedDay: state.clock.day,
         endDay: state.clock.day + 330,
         disease: 'blight',
+        great: false,
         turns: [],
       };
       for (let step = 0; step < 40; step += 1) stepColony(fork);

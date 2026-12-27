@@ -4,6 +4,7 @@ import { clamp } from '../math.ts';
 import { deriveSupply } from '../planet/orbits.ts';
 import { structureName, typeOf } from './colony.ts';
 import { EVENT_TYPES, isYours } from './events.ts';
+import { beginningOf } from './systems/farm.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -162,6 +163,11 @@ export function questionAbout(state: ColonyState, event: ColonyEvent): Question 
     return ask(state, before, { day: before + STEP_DAYS, kind: 'renew', structure });
   }
   if (!EVENT_TYPES[event.kind].without || event.weight === 0) return null;
+  if (event.kind === 'blight') {
+    // Its loss is told later than its beginning, and only the beginning can be spared.
+    const first = beginningOf(state, event);
+    if (first !== event) return questionAbout(state, first);
+  }
   return ask(state, day, { day: event.day, kind: 'spare' });
 }
 

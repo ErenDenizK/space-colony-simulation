@@ -160,6 +160,13 @@ describe('programs for the graphics card', () => {
     for (const [call] of source.matchAll(/pow\(1\.0 - (?!phase\b).*/g)) expect(call).toBe('');
   });
 
+  it.each(programs)('%s never takes a root of what is left between two squares', (_, source) => {
+    // Where both are the same, a card that multiplies and subtracts in one step can end below 0. The
+    // software that draws in tests does not, so nobody sees it before it stands on a real card.
+    for (const [call] of source.matchAll(/sqrt\((?!max\()[^()]*?([\w.]+) \* \1 - .*/g))
+      expect(call).toBe('');
+  });
+
   it.each(programs)('%s never takes a root of what a cosine leaves below 0', (_, source) => {
     for (const { 1: name, index } of source.matchAll(/sqrt\(1\.0 - (\w+) \* \1\)/g)) {
       const before = source.slice(0, index);

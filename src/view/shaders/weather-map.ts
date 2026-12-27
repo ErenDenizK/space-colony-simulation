@@ -144,7 +144,7 @@ float normalOf(float rank) {
   float x = clamp(2.0 * rank - 1.0, -0.9995, 0.9995);
   float l = log(1.0 - x * x);
   float t = ${(2 / (Math.PI * MAPPED.winitzki)).toFixed(5)} + 0.5 * l;
-  return sign(x) * sqrt(2.0 * (sqrt(t * t - l / ${MAPPED.winitzki}) - t));
+  return sign(x) * sqrt(2.0 * max(sqrt(max(t * t - l / ${MAPPED.winitzki}, 0.0)) - t, 0.0));
 }
 float rankOf(float normal) {
   float x = 0.5 * normal * normal;

@@ -19,7 +19,16 @@ export interface ColonyParameters {
   ambition: number;
   /** How well trained the first crew is, from 0 to 1. */
   training: number;
+  /** Who lands. Missing means a work crew, as in every experiment from before rules 20. */
+  party?: Party;
 }
+
+/**
+ * Who comes down the ramp: grown-ups without ties who came to work, or families with children and
+ * a few old parents. `partyOf` in `settlers.ts` says who really lands, because very few people
+ * always come as a crew.
+ */
+export type Party = 'crew' | 'families';
 
 /** Something that a visitor does to an experiment on a given day. */
 export type Intervention = { day: number } & (
@@ -275,7 +284,8 @@ export interface Person {
   /** Day of landing, or the day of birth for people born here. */
   arrivedDay: number;
   bornHere: boolean;
-  parents: readonly [number, number] | null;
+  /** One or two of them. Null for whoever has none here. Somebody who landed may have some too. */
+  parents: readonly number[] | null;
   /** The partner now. Whoever dies or leaves keeps the last one. */
   partner: number | null;
   /** Every partnership, the oldest first, so that the past of a person can be told. */
@@ -416,12 +426,33 @@ export interface Storm {
   opticalDepth: number;
   /** How hard its gusts push on what stands outside. 1 is an ordinary hurricane on Earth. */
   force: number;
+  /** Relative to an ordinary storm of this place. Null in the years before rules 20 kept it. */
+  strength: number | null;
+}
+
+/**
+ * A quake or a flare that the log tells of. Its strength is relative to an ordinary one of its kind,
+ * and null in the years before rules 20 kept it.
+ *
+ * What a strength means outside of these rules is an assumption. For a quake, 1 stands for a peak
+ * of 1.5 m/s², so that a violent one, from 2 on, is about intensity VII on the scale of Mercalli,
+ * where good houses crack a little and poor ones badly (Wald and others 1999,
+ * https://pubs.usgs.gov/publication/70021541, excerpt only). For a flare, 1 is the median of the
+ * strong ones of its star.
+ */
+export interface Blow {
+  event: number;
+  day: number;
+  strength: number | null;
 }
 
 export interface EnvironmentState {
   storm: Storm | null;
   /** Every storm so far, the first one first, so that the weather of any day can be shown. */
   storms: Storm[];
+  /** Every quake and every flare that the log tells of, the first one first. */
+  quakes: Blow[];
+  flares: Blow[];
   /** Slow change of the dust load over decades. 1 is normal. */
   dustFactor: number;
   /** The event that began this dusty spell, or null while the air is as clear as usual. */
@@ -436,6 +467,15 @@ export interface EnvironmentState {
   winter: number | null;
 }
 
+/** A place where miners dig for water, seen from the edge of the town. */
+export interface Field {
+  /** The day on which they opened it. */
+  day: number;
+  meters: number;
+  /** Direction, clockwise from north. */
+  degrees: number;
+}
+
 export interface SiteState {
   /** Water that has been taken from the nearby deposit, in kilograms. */
   waterTaken: number;
@@ -445,6 +485,8 @@ export interface SiteState {
   waterLuck: number;
   /** How many times the colony had to open a new deposit. */
   depositsOpened: number;
+  /** Where each new deposit lies. Those from before rules 20 are missing. */
+  fields: Field[];
   /** Rooms are sealed off, so that less air leaks away. */
   sealed: boolean;
 }
@@ -476,6 +518,8 @@ export interface Blight {
   /** Share of the harvest that is lost now. */
   share: number;
   disease: string;
+  /** Whether it is one of the rare ones that come back worse. Nobody there knows it at first. */
+  great: boolean;
   /** How a great failure goes on from sowing to sowing, the next turn first. */
   turns: { day: number; share: number }[];
 }
@@ -501,6 +545,8 @@ export interface Spores {
 
 export interface FarmState {
   blight: Blight | null;
+  /** The day on which the last great failure began, or null. New seeds keep the next one away. */
+  lastGreat: number | null;
   /** The last one that is over. */
   lastBlight: Blight | null;
   spores: Spores | null;
