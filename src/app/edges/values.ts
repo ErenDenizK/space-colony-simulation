@@ -1,6 +1,7 @@
 /** Everything about a world and its first ship that can be changed, in the groups of its panel. */
 
-import type { ColonyParameters } from '../../core/colony/types.ts';
+import { partyOf } from '../../core/colony/settlers.ts';
+import type { ColonyParameters, Party } from '../../core/colony/types.ts';
 import { defaultColony } from '../../core/experiment.ts';
 import { whyIdle } from '../../core/planet/idle.ts';
 import { settle } from '../../core/planet/neighbors.ts';
@@ -9,12 +10,14 @@ import {
   type AirMix,
   type Basis,
   type NumericParameterKey,
+  type Planet,
   type PlanetParameters,
 } from '../../core/planet/parameters.ts';
 import { GAS_NAMES } from '../../core/planet/physics.ts';
-import { CREW_ROWS, GASES, LUCK_ROW } from '../controls.ts';
+import { CREW_ROWS, FAMILIES_ROW, GASES, LUCK_ROW } from '../controls.ts';
 import { make } from '../dom.ts';
 import type { Visit } from '../visit.ts';
+import type { Answer } from './choice.ts';
 import { Dial, type Value } from './dial.ts';
 
 export interface Group {
@@ -247,4 +250,25 @@ function crew(visit: Visit): Value[] {
     }),
     { ...luck, source: () => undefined },
   ];
+}
+
+/** Whether families land, as a line of the same group. What is said to hold is what will land. */
+export function familiesOf(
+  visit: Pick<Visit, 'colony' | 'seed' | 'base' | 'planet' | 'changeColony'>,
+): Answer {
+  const usualOn = (planet: Planet): Party => defaultColony(planet, visit.seed).party ?? 'crew';
+  const first = (): Party => usualOn(visit.base);
+  return {
+    label: FAMILIES_ROW.label,
+    effect: FAMILIES_ROW.effect,
+    now: () => partyOf(visit.colony) === 'families',
+    first: () => partyOf({ ...visit.colony, party: first() }) === 'families',
+    idle: () => FAMILIES_ROW.idle(visit.colony),
+    source: (place) => {
+      // Whoever has moved the world to where ships can fly, or away from there, knows better.
+      if (usualOn(visit.planet) === first()) place.textContent = FAMILIES_ROW.why[first()];
+    },
+    change: (isWith) =>
+      visit.changeColony({ ...visit.colony, party: isWith ? 'families' : 'crew' }, visit.seed),
+  };
 }

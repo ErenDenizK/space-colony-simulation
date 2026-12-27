@@ -42,6 +42,11 @@ const STEPS = 1000;
 export const FAMILIES_ROW = {
   label: 'Families come along',
   effect: 'They bring children: fewer hands at first, and new ones when the first grow old.',
+  /** Why it is so on a world where nobody has chosen yet. */
+  why: {
+    families: 'No ship ever comes here, so people bring their families.',
+    crew: 'Ships fly here, so a work crew goes first.',
+  },
   idle: ({ crew }: ColonyParameters): string | null =>
     crew < FEWEST_WITH_FAMILIES
       ? `Fewer than ${FEWEST_WITH_FAMILIES} people always land as a work crew.`
