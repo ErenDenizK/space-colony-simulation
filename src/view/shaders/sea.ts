@@ -262,6 +262,9 @@ float bellAbove(float border, float middle, float width) {
   return 1.0 / (1.0 + exp(1.7 * x));
 }
 
+/** How much the places where a crest breaks count beside its height, for an eye far above. */
+const float SPLIT = 1.6;
+
 /** Slope of the water, how much of it is too small to see, and how high the crests stand. */
 struct Waves {
   vec2 slope;
@@ -472,7 +475,22 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
 
   // Whitecaps stand on the highest crests. What is too small to see counts as a share.
   float foam = 0.0;
-  float blur = sqrt(waves.blind * waves.blind + 0.02);
+  // From above, the texture knows only whole crests, and each would be one white scrap as large as a
+  // block of houses. But a crest breaks in a few places on its front. So a finer pattern joins in, by a
+  // sum of deviations that keeps the share of foam. Where a pixel is wider than it, it is only blur.
+  float tornApart = SPLIT * smoothstep(400.0, 2500.0, away * uFree.x);
+  float blind = waves.blind * waves.blind;
+  if (tornApart > 0.0 && uCaps.y > 1e-5) {
+    float crests = 1.0 / (7.0 * length(uChopPlace[CHOPS].xy));
+    vec2 patch_ = crests * vec2(0.09, 0.3);
+    float wide = middle / patch_.x;
+    float some = noiseAt(cutAt(lee / patch_ + 9.0) + vec3(0.0, uCaps.w * 2.0, 0.0), wide).g;
+    float norm = 1.0 / sqrt(1.0 + tornApart * tornApart);
+    waves.crest = (waves.crest + tornApart * (some - 0.5) / 0.16) * norm;
+    float gone = smoothstep(0.15, 1.0, wide);
+    blind = (blind + tornApart * tornApart * gone) * norm * norm;
+  }
+  float blur = sqrt(blind + 0.02);
   if (uCaps.y > 1e-5 && bellAbove(uCaps.x, waves.crest + 0.57, blur) > 0.002) {
     vec4 fine = noiseAt(cutAt(lee / vec2(2.3, 3.1)) + vec3(0.0, uCaps.w * 4.0, 0.0), middle / 2.3);
     float torn = noiseAt(cutAt(lee / vec2(9.0, 21.0) + 5.0) + vec3(0.0, uCaps.w * 2.0, 0.0), middle / 9.0).r * 0.55 + fine.g * 0.45;
