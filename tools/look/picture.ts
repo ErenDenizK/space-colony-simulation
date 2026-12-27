@@ -79,6 +79,9 @@ export type Kind = 'sea' | 'land' | 'cloud';
 /** What is darker than this is night or space. */
 const LEAST_CODE = 24;
 
+/** Wet lowland is nearly gray, but darker than a cloud and a little redder. */
+const WET = { red: 1.13, light: 180 };
+
 /**
  * Tells sea, land, and cloud apart by color. It holds for yellow land and white clouds under a
  * yellow star. Other worlds need areas that somebody has marked by hand.
@@ -88,6 +91,7 @@ export function kindOf(red: number, green: number, blue: number): Kind | null {
   if (most < LEAST_CODE) return null;
   if (blue > 1.35 * red) return 'sea';
   if (red > 1.28 * blue) return 'land';
+  if (red > WET.red * blue && brightnessOf(red, green, blue) < WET.light) return 'land';
   const isPale = most - Math.min(red, green, blue) < 0.14 * most;
   return isPale && brightnessOf(red, green, blue) > 150 ? 'cloud' : null;
 }
