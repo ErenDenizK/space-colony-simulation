@@ -47,7 +47,16 @@ vec4 coastAt(vec2 at, float otherwise) {
   float squeezed = clamp(map.x, -2.92, 2.92);
   float ends = smoothstep(0.8, 0.97, rim);
   vec4 here = vec4(squeezed / (1.0 - abs(squeezed) / 3.0), map.y + dot(at, uPlane.xy), map.z, 0.0);
-  return mix(here, vec4(otherwise, late, uBeyond.w, 1.0), ends);
+  // Where the two disagree by several waves, all of those would be squeezed into the band between them,
+  // as a sheaf of thin lines along a straight border. There one takes over from the other along a
+  // crooked line, on which the water lies calm.
+  float apart = smoothstep(0.6, 2.5, abs(late - here.y));
+  float bent = sin(at.x * 0.037 + 2.0 * sin(at.y * 0.023)) * sin(at.y * 0.041 + 2.0 * sin(at.x * 0.019));
+  float turns = smoothstep(0.46, 0.54, ends + 1.4 * bent * ends * (1.0 - ends));
+  vec4 coast = mix(here, vec4(otherwise, late, uBeyond.w, 1.0), ends);
+  coast.y = mix(coast.y, mix(here.y, late, turns), apart);
+  coast.z *= 1.0 - 4.0 * apart * turns * (1.0 - turns);
+  return coast;
 }
 
 /** Change of the time at which waves arrive, per meter. \`fall\` is the change of the height of the ground. */
@@ -478,7 +487,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   // From above, the texture knows only whole crests, and each would be one white scrap as large as a
   // block of houses. But a crest breaks in a few places on its front. So a finer pattern joins in, by a
   // sum of deviations that keeps the share of foam. Where a pixel is wider than it, it is only blur.
-  float tornApart = SPLIT * smoothstep(400.0, 2500.0, away * uFree.x);
+  float tornApart = SPLIT * smoothstep(250.0, 1200.0, away * uFree.x);
   float blind = waves.blind * waves.blind;
   if (tornApart > 0.0 && uCaps.y > 1e-5) {
     float crests = 1.0 / (7.0 * length(uChopPlace[CHOPS].xy));
@@ -567,6 +576,16 @@ vec2 aroundStones(vec2 at, vec2 ahead, float since, float tall) {
   return sum;
 }
 
+/** Where one wave of the count breaks along its crest, from 0 to 1, for an eye above. */
+float breaksAt(float n, vec2 at, float shallow, float middle) {
+  float along = dot(at, vec2(-uPlane.y, uPlane.x)) / max(length(uPlane.xy), 1e-6);
+  float number = mod(n, 64.0);
+  float parts = noiseAt(cutAt(vec2(along / 330.0, number * 0.37)), middle / 330.0).r * 0.7
+    + noiseAt(cutAt(vec2(along / 90.0, number * 0.53 + 5.0)), middle / 90.0).g * 0.3;
+  // Right at the beach, all of it breaks.
+  return smoothstep(0.38, 0.68, parts + 0.3 * shallow * shallow);
+}
+
 /** The sea at its edge: waves arrive, break, climb the beach, and leave it wet. */
 Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away, vec3 eye) {
   float sea = coast.x;
@@ -594,6 +613,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   // Its front line is never as even as its way.
   float torn = noiseAt(cutAt(at / 3.1) + vec3(0.0, uCaps.w * 8.0 + lift / 2.6, 0.0), middle / 3.1).a * 0.6 + noiseAt(cutAt(at / 0.9 + 5.0) + vec3(0.0, lift / 0.8 - uCaps.w * 12.0, 0.0), middle / 0.9).r * 0.4;
   coast.y += (noiseAt(cutAt(at / 23.0) + vec3(0.0, uCaps.w, 0.0), middle / 23.0).r - 0.5) * 0.05 + (torn - 0.5) * 0.02;
+  // On foot one sees one or two waves at a time. From above, all of them lie side by side, and as whole
+  // lines at even distances they would look like a comb. There, each breaks in parts of its crest only.
+  float over = smoothstep(80.0, 400.0, away * uFree.x) * smoothstep(0.12, 0.4, eye.y);
+  if (over > 0.0) coast.y += over * 0.5 * (noiseAt(cutAt(at / 210.0 + 7.0), middle / 210.0).g - 0.5);
   float pushed = pushedUp(depth, reach);
   Roll roll = rollAt(at, depth + pushed, coast.y, reach, narrow);
   // Waves that come in at a slant break in short pieces, one like the other. From far away, a row of
@@ -607,12 +630,22 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   float n = floor(momentAt(depth + pushed, coast.y));
   float earlier = pow(tallOf(n - 1.0, at) * uTrain.y * reach * uTrain.z, 0.8) + 0.02;
   float before = smoothstep(1.02, 0.8, (depth + pushed) / earlier);
+  if (over > 0.0) {
+    float shallow = 1.0 - clamp(depth / (1.1 * uTrain.w), 0.0, 1.0);
+    roll.broken *= mix(1.0, breaksAt(n, at, shallow, middle), over);
+    before *= mix(1.0, breaksAt(n - 1.0, at, shallow, middle), over);
+  }
   float lasts = 0.8 + 2.2 * sqrt(max(roll.tall, 0.0));
   float carpet = max(past > 0.0 ? roll.broken * exp(-past / lasts) : 0.0, before * exp(-(past + seconds) / lasts));
   // It rides on with each wave and slides back behind it.
   float swing = roll.past < roll.front + 0.25 ? smoothstep(0.0, roll.front + 0.25, roll.past) : 1.0 - smoothstep(roll.front + 0.25, 1.0, roll.past);
   vec2 rides = at - ahead * swing * min(0.07 / number, 3.0) * smoothstep(0.2, -0.8, sea);
   float foam = 0.8 * netOf(rides, carpet * 0.9, 1.0, 0.17, middle);
+  if (over > 0.0) {
+    // The net is finer than a pixel there. What is left are patches that fade, thinner the older they are.
+    float patches = noiseAt(cutAt(at / 37.0) + vec3(0.0, uCaps.w, 0.0), middle / 37.0).g * 0.5 + noiseAt(cutAt(at / 13.0 + 5.0) - vec3(0.0, uCaps.w * 2.0, 0.0), middle / 13.0).a * 0.5;
+    foam = mix(foam, 0.7 * carpet * smoothstep(0.62 - 0.5 * carpet, 1.02 - 0.5 * carpet, patches + 0.2), over);
+  }
   // The wall itself: thick at the top, torn at its foot.
   float up = clamp(roll.past / max(roll.front, 1e-3), 0.0, 1.0);
   float wall = roll.past < roll.front ? smoothstep(0.15, 0.75, up + (torn - 0.5) * 0.7 - 0.5 * (1.0 - roll.broken)) : smoothstep(0.09, 0.0, roll.past - roll.front + (torn - 0.5) * 0.06);
