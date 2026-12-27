@@ -4,8 +4,16 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: One house, act by act
+
+- **The picture was right before it was drawn.** A test that looked at every picture of ten minutes found people who cut a corner of the cloth, and others who walked from the yard to a site straight through everything. No single picture would have shown either.
+- **A drawing that waits in line says nothing.** Its log stays empty until it begins, which looked like a crash. Look at the processes, and not only at the log.
+- **An act that does not fit into the 63 steps of a copy needed a copy of its own,** and not a new number in the program for objects.
+
 ## 2026-12-27: Looking back at the way of working
 
+- **The pictures of the founding told the end of the story.** Nine pictures of the trial, and most tests of its town, had lived the very colony that everybody will watch, up to day 1,500. The core had a rule against that since the morning, and the picture had been built beside it. The luck of the trial is now its date, and whatever looks ahead takes a rehearsal. When two pieces come together, ask which promise of the one the other does not know.
+- **The same frames twice, before and after a merge, on one machine, say what the merge did.** Against the kept frames, all twenty had moved, because rules 20 let towns grow differently. Against the state one commit before, eighteen were the same but for the grain of the JPG, and the two from orbit had changed as they should. With the workshop that costs three minutes.
 - **The Mac's card saw black holes that no machine in the cloud can see.** By day, all ground below the middle height of a planet stood in the night: black shapes with razor edges on r9322, a dull plain in haze on r73798, a crescent with pieces cut out. The light of the night asks for the root of the difference between two squares. Where both are the same, the card of the Mac multiplies and subtracts in one step and ends a last digit below 0, and the software that draws in the cloud does not. 24 views of the day had been drawn only to be sure, and judges who did not know which side was new found it. So look at real cards after every change of the shaders, also at what it was not meant to touch. A test now refuses such roots.
 - **A picture that is black in one place of four is easy to miss.** The new light of the night asked for the root of a number a last digit below 0 when the eye stood in a hollow, below the middle height of the planet, and the whole picture turned black. None of the many views of the night was drawn from such a place. The check on GitHub that draws a few views found it, and so did the Mac, each without the other. The lead had pushed and not read the result of that check. Read it after every push.
 - **A lesson that was only written down changed nothing.** On 26 December the lead had found that long-lived helpers lose most while they wait, and had written it into the guide. The next day's records showed the same loss, to the percent. Tools that draw now join a queue by themselves, and the queue answers within four minutes.
@@ -26,6 +34,29 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Calm and storm were the same picture, and both were a storm.** The lead sent Eren two pictures of Maren, one as a calm day and one as a great storm. The day that he called calm lay in the middle of a storm of 160 days, by the log of that very colony. Nobody had noticed, because the picture hides a wet storm behind white fog. Ask the state what a picture shows before you write a caption.
 - **A number for a whole world is not the number at the town.** Maren's tide of 18.7 m went through five reports. It is the largest anywhere on that moon. The doubter asked where the town stands and got 10.6 m from the same law.
 - **Every world had the same rocks.** Plates, blocks, and ridges drew their lots from the meters beside the town, as the leads in the ice once had. The session on the Mac laid two worlds side by side and found it. The repair of the ice had named the rule, and nobody had asked what else breaks it. When a rule is found, look for its other cases the same day.
+
+## 2026-12-27: The second round of that picture
+
+- **One wrong list threw a shadow over the first day.** Four stakes and a cord darkened the ground like a house, because the list of what throws shade names what does *not*. Whatever is new throws one until somebody remembers to add it. An art director who had not built the picture saw it at once.
+- **A price that grows from nothing forgives a corner.** Three buildings leaned on the ship. The price for that grew with the ground they filled beside the hull, so a corner that looked out by a few meters cost next to nothing, and a corner is what spoils an outline. Now even the smallest one costs 130 m of way.
+- **What was moved by hand was wrong again.** The shelves had a better place in the window, and stood in the road. The test of the sheet named it, as it had the first time. A free place in the picture is not a free place on the ground.
+- **Each repair brings a fault of its own.** Clearing the ground of slabs drew a rectangle on the shore, which only the next picture showed. And people aboard climbed half a meter of air before the stair of the ship, from the first day on which anybody used it, until a test watched them at every step. Look again after a repair, at the whole picture and not at the place that you repaired.
+- **Everybody was there, and still nobody.** Once people aboard had errands, 9 to 18 of them were outside at any hour of the first day. In a picture of 960 pixels, each is 13 pixels tall. Count what an eye can find, not what the state holds.
+
+## 2026-12-27: The first picture of a founding
+
+- **What everybody calls a wall looked like timber.** The yard had the right number of panels, each of the right size and weight, lying flat with boards in between. In the first real picture they were bundles of planks. Precast panels are stored standing, and that also shows what they are for. Numbers can be right and tell the wrong story, so look before you count further.
+- **The foundry that had worked itself to death looked new.** Neglect was counted from the day of the landing, and nobody had thought of the two years before it. Ask of everything that stands on the first day what happened to it earlier.
+- **A town without anybody in it.** The people were counted, lit, and housed aboard, and four pictures in a row showed nobody outside. Errands only know people with a house. The brief had said so. It took a picture to feel how much it matters.
+- **A check that stood on the wrong thing.** The commit that freed the sea in front of the dead guarded a distance and claimed a view. Now a test looks from every stone along five directions. And while it was rewritten, the distance itself had gone from 10 m to 7 without anybody deciding that. When you rewrite a test, compare its numbers with those of the old one.
+- **Room for more than anybody needs is not free.** Lots for a few more buildings than the greediest rehearsal used pushed houses out of the town and behind each other.
+
+## 2026-12-27: A town drawn before anybody lands
+
+- **What was placed by hand was wrong.** The first check of the whole sheet named 37 faults. 28 of them came from four things that had been put there by eye: a yard and a foundry at the edge of a street, a clinic on the square, and shelves across two streets. The other nine came from one wrong size for the pile of a heat well. The 103 lots that a program had chosen had none. Give what is chosen by hand to the same test.
+- **The pad would have hung in the air.** It had moved to a free place that looked empty from above. The ground there falls 1.4 m within 13 m, and a pad is stiff. A plan from above does not show a slope of ten percent. Print the numbers of the ground beside it.
+- **The level ground was full, and nobody had asked.** The first sheet had a lot for everything. Only the test of a second one, with two reactors and six houses, showed that hardly anything more had a place, and that a workshop would have stood beside the dead. If something has to be able to grow, let it grow once in the test.
+- **A rule that never happens.** A new building may take the place of a wreck. In 24 rehearsals of 40 years on Maren, no building ever fell, so a test on the trial alone would have passed without the rule. The test now also lives through 40 years on Mars, where some do.
 
 ## 2026-12-27: Noon is chosen, and depth is designed
 
@@ -409,8 +440,3 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Browsers disagree on basic math.** Chrome's and Safari's engines returned slightly different values for sine, exponential, and logarithm. In a toy colony, stocks differed in 94 of 100 seeds after 100 colony years. Found by measuring, before any core existed.
 - **Style sketches were stopped halfway and still settled the direction.** Three of five planned styles were enough to choose from (Opus 5.6).
 - **A long planning phase left few results that run.** The throwaway simulation test ended without an answer. The next batch therefore builds, and keeps its plan to one page.
-
-## 2026-12-27: The view of Mars, second round
-
-- **One circle around each stretch of a way swept away the stones beside it.** Adding more stones changed nothing in the picture until a count of what `avoid` had removed showed why. Count what is left before adding more.
-- **A person appears outside at once in the told century of TRAPPIST-1e, depending on the ground.** With walls 0.42 of their height wide, `unbroken.test.ts` found somebody who comes at 27 pixels, and with 0.34 or 0.48 nobody. The width stayed at 0.34. The cause is not in the walls, and nobody has looked for it yet.

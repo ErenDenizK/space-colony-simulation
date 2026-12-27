@@ -15,7 +15,7 @@ import {
   type Structure,
 } from '../core/colony/types.ts';
 import type { Asked } from '../view/asking.ts';
-import { GROWN, type Errand } from '../view/errands.ts';
+import { ABOARD, GROWN, type Errand, type Goal } from '../view/errands.ts';
 import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
 import { howItBegan, sleepsAboard } from './building-words.ts';
@@ -110,11 +110,31 @@ class Words {
   }
 
   private place(structure: number): string {
-    return structureName(this.state.structures[structure]!);
+    return structure === ABOARD ? 'the ship' : structureName(this.state.structures[structure]!);
+  }
+
+  /** The building that stands on a plot, or that people build there. */
+  private onPlot(plot: number): string {
+    const { projects, structures } = this.state;
+    const site = [...projects, ...structures].find((one) => one.plot === plot);
+    return site ? structureName(site) : 'a building';
+  }
+
+  /** What somebody carries, from where, and to where. */
+  private load(from: Goal | undefined, to: Goal): string {
+    const what = 'place' in to && to.place === 'shelves' ? 'supplies' : 'wall panels';
+    const source =
+      from && 'place' in from && from.place === 'hold' ? 'the hold of the ship' : 'the yard';
+    const goal = 'site' in to ? this.onPlot(to.site) : 'place' in to ? `the ${to.place}` : 'there';
+    return `${what} from ${source} to ${goal}`;
   }
 
   /** Why one of the people on an errand is outside. */
-  walker(id: number, { kind, people, to, about, home }: Errand, homeward: boolean): string {
+  walker(
+    id: number,
+    { kind, people, to, from: source, about, home }: Errand,
+    homeward: boolean,
+  ): string {
     const { day } = this;
     const person = this.person(id);
     const name = `${person.name}, ${ageOn(person, day)},`;
@@ -138,6 +158,8 @@ class Words {
         return `${name} ${homeward ? 'comes' : 'goes'}${company} ${homeward ? 'from' : 'to'} the stone of ${this.relative(person, target!)}. ${firstName(target!)} died ${ago(day - target!.end!.day)}.`;
       case 'from the ship':
         return `${name} came by ship ${ago(day - person.arrivedDay)}${company}.${lives}`;
+      case 'move in':
+        return `${name} moves from the ship into ${this.place(home)}${company}.`;
       case 'to the ship':
         return `${name} goes home by ship in ${span(person.end!.day - day)}${company}, after ${span(day - Math.max(0, person.bornHere ? person.bornDay : person.arrivedDay))} here.`;
       case 'repair': {
@@ -149,6 +171,14 @@ class Words {
         const where = this.place((to as { structure: number }).structure);
         return `${person.name}, medic, ${goes} ${where}. ${firstName(target!)}, who lives there, was born ${ago(day - target!.bornDay)}.`;
       }
+      case 'build': {
+        const { site: plot } = to as { site: number };
+        const begunDay = this.state.projects.find((one) => one.plot === plot)?.begunDay ?? day;
+        const does = begunDay > day ? 'measures the ground for' : 'builds';
+        return `${name} ${homeward ? 'comes from the site of' : does} ${this.onPlot(plot)}${company}.${lives}`;
+      }
+      case 'carry':
+        return `${name} ${homeward ? 'has carried' : 'carries'} ${this.load(source, to)}${company}.${lives}`;
       case 'school': {
         if (ageOn(person, day) < GROWN)
           return `${name} ${homeward ? 'comes home from' : 'goes to'} school${company}.`;

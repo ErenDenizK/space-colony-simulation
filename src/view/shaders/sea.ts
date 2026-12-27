@@ -238,6 +238,7 @@ uniform int uSeaLamps;
 uniform float uSeaLampGain;
 uniform float uPixelsPerRadian;
 uniform vec4 uFree; // see RAY
+uniform vec3 uEmberPath; // x and z of the way to molten rock behind the sea, y how bright it shines on it
 
 
 /** Share of light mirrored by water whose waves lean by \`spread\` (after Bruneton et al. 2010). */
@@ -491,6 +492,10 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   // The night sky is brighter on one side, as it is for the ground.
   float side = 0.5 + 0.5 * dot(mirrored, uNightSide);
   sky += uNight * (0.05 + 0.4 * side * side * side);
+  // Flows of molten rock lie low behind the sea, over a wide part of the shore.
+  vec2 far = mirrored.xz / max(length(mirrored.xz), 1e-4);
+  float before = max(dot(far, uEmberPath.xz), 0.0);
+  sky += uEmberPath.y * pow(before, 18.0) * exp(-7.0 * max(climb, 0.0)) * vec3(1.0, 0.13, 0.018);
   vec3 light = sky * share;
 
   // The star. Its light arrives as the ground gets it, so clouds and hills hold it back here too.
