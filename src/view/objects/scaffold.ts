@@ -280,7 +280,7 @@ class Builder {
           raising.shape.use(this.wood);
           const turn = raising.bar(begins, half[step]!, to, 0.038, this.isFine ? 5 : 3);
           // The next one is tied to its end.
-          begins = reached(turn, 0.9);
+          begins = reached(turn, 1);
         });
       });
     }
