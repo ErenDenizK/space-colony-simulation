@@ -96,13 +96,11 @@ describe('a home', () => {
   const street = (plan: Home): string[] =>
     Array.from({ length: 12 }, (_, i) => HOUSES[homeVariant(plan, i)]!);
 
-  it('looks like its neighbors in height only now and then', () => {
+  it('keeps to its plan as long as no town wishes for another', () => {
     const names = street({
       ...{ way: 'coil', matter: 'soil', hands: 'landed', weight: 'light', frigid: true },
     });
-    const asPlanned = names.filter((name) => name.includes('frozen-light'));
-    expect(asPlanned).toHaveLength(8);
-    expect(new Set(names).size).toBeGreaterThan(3);
+    expect(names.filter((name) => name.includes('frozen-light'))).toHaveLength(12);
   });
 
   it('never forgets the ground below it or what it is made of', () => {

@@ -13,7 +13,7 @@ The owner saw an old town on Mars and found the light flat, the ground painted, 
 - **Dust lies on whatever stands outside,** as thick as the rust and frost of the world make it. It does not lie on people, and it lies thinly on painted things, so that their color stays.
 - **Form comes before color.** Buttes, ledges, broken slabs, and stones are bodies. The pale patches and dark stains on the plain are gone.
 - **It holds for every world and follows from its numbers.** Nothing asks whether a world is Mars. Slabs need bare rock without snow, mud, or traveling sand over it, and buttes need weather.
-- **A look never moves a town.** The search for a site and the ground near it know only walls as they were before. Homes vary only where a street would show two like shapes, by one step of weight, and never against the ground or the cold.
+- **A look never moves a town.** The search for a site and the ground near it know only walls as they were before. Homes vary by the households that the town lacks room for, and never against the ground or the cold.
 
 ## Reasons
 
