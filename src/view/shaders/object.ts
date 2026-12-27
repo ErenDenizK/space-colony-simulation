@@ -447,12 +447,17 @@ vec3 cracked(vec3 color, float crack, float pixel) {
   // It wanders on its way up the wall, and begins where the ground has torn.
   float climbs = 2.4 * (textureLod(uNoise, vec3(vLocal.y / 9.0, 0.4, vState.z), 0.0).r
     - textureLod(uNoise, vec3(0.0, 0.4, vState.z), 0.0).r);
-  float off = abs(on.x - crackLine(on.y, vState.z) - climbs);
+  // The crack is a sheet through the house, and shows where it cuts a wall. A wall that lies along the
+  // sheet does not tear: there the cut would spread out into rings and blots.
+  vec3 out_ = normalize(cross(dFdx(vLocal), dFdy(vLocal)));
+  float cuts = sqrt(max(1.0 - pow(crack > 2.5 ? out_.z : out_.x, 2.0), 0.0));
+  float off = abs(on.x - crackLine(on.y, vState.z) - climbs) / max(cuts, 0.2);
   bool closed = mod(crack, 2.0) < 0.5;
   float uneven = textureLod(uNoise, vLocal / 1.9, 0.0).g;
   float half_ = closed ? 0.11 + 0.1 * uneven : 0.015 + 0.1 * uneven;
   float edge = max(pixel, 0.02);
-  float line = (1.0 - smoothstep(half_ - edge, half_ + edge, off)) * min(1.0, half_ / edge + 0.25);
+  float line = (1.0 - smoothstep(half_ - edge, half_ + edge, off)) * min(1.0, half_ / edge + 0.25)
+    * smoothstep(0.45, 0.7, cuts);
   return mix(color, closed ? vec3(0.085, 0.08, 0.075) : vec3(0.008), line);
 }
 #endif
