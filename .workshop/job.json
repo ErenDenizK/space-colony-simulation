@@ -1,1 +1,1 @@
-{"kind":"draw","shots":[{"load":{"planet":"maren","seed":1,"years":41,"quality":"medium","width":1200,"height":750},"shots":[{"name":"05-maren-after","year":27.5,"seconds":20,"clock":0.4,"rain":{"rate":40,"minutes":15,"since":10},"eye":{"from":[-15.5,1.6,14.5],"to":[11,2.2,20.5],"fov":46}}]}],"pictures":"jpg","id":"draw-my6dq94k-13s"}
+{"kind":"test","files":["test/view/ground-table.test.ts"],"id":"test-my6dr3yl-1fz"}
