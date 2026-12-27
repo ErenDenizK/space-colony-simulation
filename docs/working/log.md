@@ -111,6 +111,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A pattern that repeats turns into wallpaper from above.** Drifts of snow on the ice repeated every 90 m, and from above the ice looked like cloth.
 - **A guess about contrast was half right.** Less of it at a low star lets the ground of Mars be seen, but the sky stays burnt out. The trial was taken back, because nobody had seen what it does to TRAPPIST-1e.
 
+## 2026-12-27: Light of the night
+
+- **The cause was written down before it was found.** A dark plain had lost more than half of its brightness, and the decision already blamed its black soil. A script that works out the brightness of land without drawing said that the soil could not explain it. The old formula had counted a giant 2.4 times, so the new one had taken that away. When a number is off, compute what it should be before you explain it.
+- **A repair of plains took the blue from the snow in front of the homes.** The limit that kept snow from looking like a dull day was set on two weak views, and the loved ones stood under the same limit. Each limit has to be looked at in the frames that must not change.
+
 ## 2026-12-26: Where people tread
 
 - **A page hung because of one rounded sum.** A loop ran up to a height that a sum had passed by the last digit, divided by zero, and never ended. The tests used simple boxes, and only the real meshes had such heights. Rules about homes now run over all homes.
