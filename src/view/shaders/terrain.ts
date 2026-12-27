@@ -1379,6 +1379,8 @@ void main() {
 #ifdef SEA
   if (imaged < 0.004) imaged = SEA_MARK * wet * (1.0 - ice);
 #endif
+  result = vec3(max(wetness.under, 0.0), step(0.01, mirrors), max(own, 0.0)) * 0.3 + 0.02;
+  mirrors = 0.0;
   if (mirrors > 0.01) imaged = WATER_MARK + min(mirrors, 1.0);
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);
