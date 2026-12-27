@@ -48,13 +48,16 @@ import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { isCabins } from './objects/home-ship.ts';
 import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
+import { shipWays } from './landing.ts';
 import type { WornPath } from './paths.ts';
 import { troddenBy, stretchesOf, waysOf, type Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
+import { raisedRow } from './raised.ts';
 import type { Placement } from './settlement.ts';
 import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
@@ -125,6 +128,24 @@ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** A free eye sees the lamps on the water from one of so many sides, in steps of this angle. */
 const SEA_LAMP_TURN = Math.PI / 6;
+/** A window with light behind it. Lengths are in meters. */
+interface LitWindow {
+  row: number;
+  window: Opening;
+  level: number;
+  center: Vector3;
+  /** Direction that it faces in the world. */
+  heading: number;
+  /** As much of it as light comes out of. */
+  area: number;
+  /** Above the ground. */
+  height: number;
+  /** Share of it that light comes out of. */
+  share: number;
+  color: Rgb;
+}
+/** From far away, a cabin with so much open window is half as bright as the window of a house. */
+const CABIN_AREA = 0.6;
 /** Width of a point of light that stands for a window, in pixels. See `SPARK_VERTEX`. */
 const SPARK_WIDTH = 2.6;
 
@@ -273,6 +294,8 @@ export class Town {
   private lampPlaces: DataTexture | null = null;
   private paths: readonly WornPath[] = [];
   private ways: readonly Way[] = [];
+  /** Where the ways of the first ship begin. */
+  private beatenKey = '';
   /** Whether anybody goes there by now, for each of them. */
   private trodden: readonly number[] = [];
   /** The ground around all that stands here, for whoever draws finer things on it. */
@@ -529,9 +552,13 @@ export class Town {
 
   /** Presses the ways into the ground on which people go by now. Most days bring no other. */
   private layWays(paths: readonly WornPath[]): void {
-    const isNew = paths !== this.paths;
-    if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
+    // The people of the first ship tread their own ways, which no plan of a town knows.
+    const beaten = shipWays(this.placements);
+    const key = beaten.map(({ ends, points }) => [...ends, ...points[0]!].join()).join('/');
+    const isNew = paths !== this.paths || key !== this.beatenKey;
+    if (isNew) this.ways = [...(paths.length > 0 ? waysOf(this.placements, paths) : []), ...beaten];
     this.paths = paths;
+    this.beatenKey = key;
     const growth = (row: number): number => this.grown[row]!;
     const used = this.ways.map((way) => troddenBy(way, growth));
     if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
@@ -565,7 +592,7 @@ export class Town {
         model: objectModel(p.kind, p.variant),
         matrix: p.kind === 'site-tent' ? drawnOut(p, turn, share) : placed(p, turn, tall, lean),
         state: [
-          row,
+          raisedRow(row, p.up),
           this.worn[row]!,
           random.uniform(),
           p.dyes ?? random.between(0.9, 1.06) + TONE_ROOM * withBuilt(this.marks[row]!, built),
@@ -609,7 +636,12 @@ export class Town {
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
       matrix: placed(p, turn),
-      state: [this.placements.length + (p.dark ? 1 : 0), p.neglect ?? 0, luckOf(p), p.dug ? 2 : 1],
+      state: [
+        raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
+        p.neglect ?? 0,
+        luckOf(p),
+        p.dug ? 2 : 1,
+      ],
       scale: p.scale,
       motion: p.motion,
     }));
@@ -797,16 +829,7 @@ export class Town {
     );
   }
 
-  private *litWindows(): Generator<{
-    row: number;
-    window: Opening;
-    level: number;
-    center: Vector3;
-    heading: number;
-    area: number;
-    height: number;
-    color: Rgb;
-  }> {
+  private *litWindows(): Generator<LitWindow> {
     for (let row = 0; row < this.placements.length; row += 1) {
       const p = this.placements[row]!;
       const model = objectModel(p.kind, p.variant);
@@ -814,14 +837,17 @@ export class Town {
         const w = model.windows[slot]!;
         const level = this.roomLevel(row, model, w.room);
         if (level <= 0) continue;
+        // A curtain keeps some of the light in.
+        const share = isCabins(model) ? model.through[slot]! : 1;
         yield {
           row,
           window: w,
           level,
           center: this.toWorld(p, w.center),
           heading: p.heading + w.heading,
-          area: w.width * w.height * p.scale * p.scale,
-          height: w.center[1] * p.scale,
+          area: w.width * w.height * p.scale * p.scale * share,
+          height: w.center[1] * p.scale + (p.up ?? 0),
+          share,
           color: p.kind === 'greenhouse' ? [0.95, 1, 0.8] : [1, 1, 1],
         };
       }
@@ -837,6 +863,26 @@ export class Town {
     );
   }
 
+  /**
+   * The lights that one sees from far away, with how bright each of them is. A cabin of the ship is
+   * one of them, at its clearest window: a point for every window would make a block of flats of it.
+   */
+  private *litPoints(): Generator<LitWindow & { strength: number }> {
+    const cabins = new Map<string, LitWindow & { sum: number }>();
+    for (const w of this.litWindows()) {
+      const { kind, variant } = this.placements[w.row]!;
+      if (!isCabins(objectModel(kind, variant))) {
+        yield { ...w, strength: w.area < 1 ? 0.75 : 1 };
+        continue;
+      }
+      const cabin = `${w.row}/${w.window.room}`;
+      const before = cabins.get(cabin);
+      const sum = (before?.sum ?? 0) + w.area;
+      cabins.set(cabin, { ...(before && before.area >= w.area ? before : w), sum });
+    }
+    for (const { sum, ...w } of cabins.values()) yield { ...w, strength: sum / (sum + CABIN_AREA) };
+  }
+
   private buildSparks(): void {
     this.sparks?.geometry.dispose();
     this.sparks?.removeFromParent();
@@ -849,12 +895,12 @@ export class Town {
       facings.push(0, 0, 0, 6);
       tints.push(0.8, 0.17, 0.11);
     }
-    for (const w of this.litWindows()) {
+    for (const w of this.litPoints()) {
       const n = new Vector3(Math.sin(w.heading), 0, Math.cos(w.heading));
       const at = w.center.clone().addScaledVector(n, 0.4);
       positions.push(at.x, at.y + 0.1, at.z);
-      facings.push(n.x, n.y, n.z, Math.min(w.area, 6));
-      const strength = Math.min(1.3, 0.55 + 0.45 * w.level) * (w.area < 1 ? 0.75 : 1);
+      facings.push(n.x, n.y, n.z, Math.min(w.area / w.share, 6));
+      const strength = Math.min(1.3, 0.55 + 0.45 * w.level) * w.strength;
       tints.push(w.color[0] * strength, w.color[1] * strength, w.color[2] * strength);
     }
     const geometry = new BufferGeometry();
@@ -1049,7 +1095,8 @@ export class Town {
     }
     for (const [row, p] of this.placements.entries()) {
       if ((this.grown[row] ?? 0) <= 0.3) continue;
-      if (!CASTS_SHADE.has(p.kind)) continue;
+      // What stands on another piece takes no sky from the ground that the lowest one leaves.
+      if (!CASTS_SHADE.has(p.kind) || (p.up ?? 0) > 0) continue;
       const model = objectModel(p.kind, p.variant);
       const banked = p.kind === 'house' && p.variant < CRATES ? 0.62 : 0.94;
       spots.push(p.x, p.z, p.heading, Math.hypot(model.width, model.depth) * 0.5 + 6);

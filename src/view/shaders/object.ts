@@ -6,6 +6,7 @@ import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
 import { BAR_MOST, SOILED_MOST, SPILL_MOST } from '../objects/corners.ts';
 import { BROWN_LOAM, FINISH } from '../objects/model.ts';
 import { DYE_STEP, DYES } from '../objects/people.ts';
+import { RAISED_ROW } from '../raised.ts';
 import { MAX_VENTS } from '../vents.ts';
 import { DECK_FINISH } from '../objects/shape.ts';
 import { AIR, LAY, LIGHT } from './air.ts';
@@ -148,7 +149,7 @@ in vec4 normal; // direction, share of the light around that arrives
 in vec4 paint; // square roots of the color, finish
 in vec4 trait; // gloss, room, height up to which soil clings, square root of the radius of a bar
 in mat4 instanceMatrix;
-in vec4 state; // row of the light table, packed neglect, dust, tone (2 on a heap) with the marks of the past above it, or the colors of a person
+in vec4 state; // row of the light table and how high the copy stands above the ground, packed neglect, dust, tone (2 on a heap) with the marks of the past above it, or the colors of a person
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vLocal;
@@ -354,6 +355,9 @@ vec4 aging; // neglect, wreckage, straw, cut plants
 float hoar; // frost on the walls
 
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
+
+/** How high the foot of this copy stands above the ground, in meters. See raised.ts. */
+float standsAt() { return (vState.x - floor(vState.x + 0.5)) * ${RAISED_ROW.toFixed(1)}; }
 
 /** Whether people have carried this part of a building away. The walls go sheet by sheet. */
 bool isCarriedOff() {
@@ -585,7 +589,7 @@ vec3 shaded() {
   float level = dot(n, up);
   float gloss = finish == 4 ? 0.1 : finish == 1 ? 0.0 : vTrait.x;
   vec3 color = vColor;
-  float base = vLocal.y;
+  float base = vLocal.y + standsAt();
   float soilOpen = 1.0;
 #ifndef BAR
   Skin skin;

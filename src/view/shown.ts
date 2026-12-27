@@ -185,12 +185,23 @@ const placeOf = ({
 /**
  * A thing that a tool puts on the ground. With `walks`, it is somebody with a body of their own. What
  * is part of something larger stands `up` meters above the ground below that thing, `over` there.
+ *
+ * What moves has neither lamps nor marks on the ground. A thing that is `fixed` belongs to the town
+ * as if it were built there: it settles, its lamps burn, and it throws its shadow with all others.
  */
 export type Staged = Omit<Placement, 'y'> & {
   walks?: Rehearsal;
-  up?: number;
   over?: { x: number; z: number };
+  fixed?: boolean;
+  /** The lamps of a fixed thing that burn, as bits. All of them do without it. */
+  lit?: number;
 };
+
+/** A thing of a tool that stands in the town, and which of its lamps burn. */
+interface Fixture {
+  readonly placement: Placement;
+  readonly lit: number;
+}
 
 /** How a visitor sees the people outside just now. */
 export interface Watch {
@@ -299,6 +310,8 @@ export class ShownColony {
   private isOutdated = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Staged[] = [];
+  /** Those of them that stand in the town, and the list that they come from. */
+  private fixed: { from: readonly Staged[]; all: readonly Fixture[] } = { from: [], all: [] };
   /** Whether a tool draws single pictures. Then nobody waits for a body of their own. */
   isExact = false;
   private rotors: Rotor[] = [];
@@ -764,7 +777,9 @@ export class ShownColony {
       closeUp && this.target ? this.target.placement : null,
     );
     this.halls = halls;
-    const firstInside = plan.placements.length + halls.length;
+    const fixtures = this.fixtures();
+    const firstFixture = plan.placements.length + halls.length;
+    const firstInside = firstFixture + fixtures.length;
     let stones = 0;
     const placements = [
       ...plan.placements.map((p, row) => {
@@ -781,6 +796,7 @@ export class ShownColony {
         return p;
       }),
       ...this.halls.map(({ placement }) => placement),
+      ...fixtures.map(({ placement }) => placement),
       ...inside.map((p) => p.placement),
     ];
     const allLights = new Float32Array(placements.length * MAX_LAMPS);
@@ -803,6 +819,12 @@ export class ShownColony {
       const first = (plan.placements.length + i) * MAX_LAMPS;
       allLights.fill(level, first, first + lamps.length);
     });
+    fixtures.forEach(({ placement, lit }, i) => {
+      const first = (firstFixture + i) * MAX_LAMPS;
+      objectModel(placement.kind, placement.variant).lamps.forEach((_, lamp) => {
+        allLights[first + lamp] = (lit >> lamp) & 1;
+      });
+    });
     inside.forEach((p, i) => {
       // Things in a room stand in the light of its house.
       const house = lights.subarray(p.house * MAX_LAMPS, (p.house + 1) * MAX_LAMPS);
@@ -823,6 +845,7 @@ export class ShownColony {
         return `${Math.round(this.growthOf(row) * RISING_STEPS)}`;
       }),
       ...halls.map(({ over, cover }) => `${over}/${Math.round(cover * RISING_STEPS)}`),
+      ...fixtures.map(({ placement }) => JSON.stringify(placement)),
       flying,
       this.leaning.shaken(this.day).toFixed(1),
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
@@ -949,6 +972,21 @@ export class ShownColony {
     this.isOutdated = false;
   }
 
+  /** The things of a tool that stand in the town as if they were built there. */
+  private fixtures(): readonly Fixture[] {
+    if (this.fixed.from === this.beside) return this.fixed.all;
+    const { world, terrain } = this.place;
+    const all = this.beside.flatMap(({ fixed, over, lit = 255, ...thing }) => {
+      if (!fixed) return [];
+      const { x, z } = over ?? thing;
+      // The leveled ground is below it already, as below everything that stands here.
+      const ground = this.plan.fleet ? this.floor(x, z) : groundAt(world, terrain, x, z);
+      return [{ placement: { ...thing, y: ground + (thing.up ?? 0) }, lit }];
+    });
+    this.fixed = { from: this.beside, all };
+    return all;
+  }
+
   /** Lets wind, rain, and feet shape the ground around everything that stands. */
   private settleGround(): void {
     const { plan, state, day, place, neglect } = this;
@@ -956,8 +994,11 @@ export class ShownColony {
     const { footing } = place.world.surface;
     // A drift grows over years, so a few steps in each of them are enough.
     const step = Math.floor(day / SETTLING_DAYS);
+    const fixtures = this.fixtures().map(({ placement }) => placement);
+    const standing = [...plan.placements, ...fixtures];
     const key = [
       step,
+      JSON.stringify(fixtures),
       ...plan.placements.map((_, row) => (this.growthOf(row) >= SETTLES_FROM ? 1 : 0)),
       this.deserted,
       this.traces?.keyOn(day),
@@ -965,9 +1006,11 @@ export class ShownColony {
     if (key === this.settledKey) return;
     this.settledKey = key;
     const settling = settlingOf(
-      plan.placements,
+      standing,
       (row) => {
-        const p = plan.placements[row]!;
+        const p = standing[row]!;
+        if (row >= plan.placements.length)
+          return { risen: 1, years: day / DAYS_PER_YEAR, neglect: 0, slope: this.slopeAt(p) };
         const since =
           p.structure === null ? (p.from ?? 0) : state.structures[p.structure]!.builtDay;
         return {
@@ -1221,7 +1264,9 @@ export class ShownColony {
     const ship = this.ship();
     if (ship) moving.push(ship);
     this.walkers.rehearseAnew();
-    for (const { walks, up = 0, over, ...thing } of this.beside) {
+    for (const { walks, over, fixed, ...thing } of this.beside) {
+      if (fixed) continue;
+      const { up = 0 } = thing;
       const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
       const ground = over ?? thing;
       const y = this.floor(ground.x, ground.z) + up;

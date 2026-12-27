@@ -78,10 +78,16 @@ export interface LabShot {
   /**
    * Things to look at that the town does not have there: x and z in meters, or beside what `near`
    * names, in its space. Each can hold a motion at any moment, and with `walks`, a `walker` walks as
-   * that person would on this world, and arrives there at the moment of the picture.
+   * that person would on this world, and arrives there at the moment of the picture. What is `fixed`
+   * stands in the town as if it were built there, and the bits of `lit` say which lamps burn.
    */
   stand?: (Pick<Placement, 'kind'> &
-    Partial<Pick<Staged, 'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark'>> & {
+    Partial<
+      Pick<
+        Staged,
+        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
+      >
+    > & {
       at: [x: number, z: number];
       /** What it is a part of. It stands as high as the ground is there, not below itself. */
       over?: [x: number, z: number];

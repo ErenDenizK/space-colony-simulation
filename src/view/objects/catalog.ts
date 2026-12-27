@@ -14,7 +14,7 @@ import {
   weedRack,
   wreckBuoy,
 } from './deck-things.ts';
-import { SHIP_OBJECTS, type ShipKind } from './home-ship.ts';
+import { type CabinModel, lightOut, SHIP_OBJECTS, type ShipKind } from './home-ship.ts';
 import { GROWN_IDS, HOUSES } from './homes.ts';
 import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
@@ -96,6 +96,14 @@ const suited = (...ids: string[]): CatalogEntry => ({
   variants: ids.length,
   create: (variant): SuitedModel => ({ ...designedModel(ids[variant]!), suited: true }),
 });
+/** Pieces of the first ship with cabins. */
+const cabins = (ids: readonly string[]): CatalogEntry => ({
+  variants: ids.length,
+  create: (variant): CabinModel => ({
+    ...designedModel(ids[variant]!),
+    through: lightOut(variant),
+  }),
+});
 /** A design once it is made, called `name` and a number, and until then a plain version. */
 const designedOr = (name: string, plainly: CatalogEntry): CatalogEntry => {
   const ids = versionsOf(name);
@@ -142,7 +150,7 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'landing-ship': designed('ship'),
   // The ship that people live in until their houses stand, in pieces. See `home-ship.ts`.
   'home-ship': designed(...SHIP_OBJECTS['home-ship']),
-  'home-ship-cabins': designed(...SHIP_OBJECTS['home-ship-cabins']),
+  'home-ship-cabins': cabins(SHIP_OBJECTS['home-ship-cabins']),
   'home-ship-load': designed(...SHIP_OBJECTS['home-ship-load']),
   person: {
     variants: RESIDENTS.length,
