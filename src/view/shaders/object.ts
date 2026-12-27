@@ -381,7 +381,7 @@ uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
 uniform vec4 uRun;
 uniform vec4 uSpray;
 uniform vec4 uIce;
-uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
+uniform vec4 uSoil; // share of the second soil at the settlement, and its slope per meter; meters that the sea has fallen
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vLocal;
@@ -799,6 +799,16 @@ vec3 shaded() {
       float wet = 0.9 * smoothstep(1.25, 0.8, stands / reaches + 0.5 * splashed) * (1.0 - uIce.x);
       color *= 1.0 - 0.52 * wet;
       gloss = max(gloss, 0.5 * wet);
+    }
+    float below = uSoil.w - stands;
+    if (uSoil.w > 0.0 && below > -1.6) {
+      // What every tide covers keeps a dark coat of the finest mud and of rust, up to one line. Above
+      // it, spray has dried to salt (both invented, as strong as on the piers of a harbor).
+      float uneven = 0.22 * (texture(uNoise, vPosition / 1.7).g - 0.5) + 0.1 * (texture(uNoise, vPosition / 0.31).r - 0.5);
+      float coat = smoothstep(-0.05, 0.12, below + uneven);
+      color = mix(color, color * vec3(0.5, 0.44, 0.36), coat);
+      float salt = smoothstep(-0.55, -0.12, below + 1.5 * uneven) * (1.0 - coat) * smoothstep(0.35, 0.7, texture(uNoise, vPosition / 0.9).b);
+      color = mix(color, vec3(0.5, 0.48, 0.45), 0.55 * salt);
     }
   }
 
