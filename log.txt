@@ -1,41 +1,28 @@
-{"name":"Mars","worldMs":4590,"runMs":951,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
-stand-0 {"ms":206,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":6430394,"calls":882,"textures":16}
-stand-1 {"ms":81,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-2 {"ms":80,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-3 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-4 {"ms":79,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-5 {"ms":82,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-6 {"ms":82,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-7 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-8 {"ms":80,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-9 {"ms":80,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-10 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-11 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-12 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-13 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-14 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-15 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-16 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-17 {"ms":79,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-18 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-19 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-20 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-21 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-22 {"ms":79,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-23 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-24 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-25 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-26 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-27 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-28 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-29 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-30 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-31 {"ms":80,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-32 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-33 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-34 {"ms":80,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-35 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-36 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-37 {"ms":81,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-38 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
-stand-39 {"ms":77,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":1870352,"calls":347,"textures":16}
+
+ RUN  v5.1.2 .
+
+ ❯ test/view/shaders.test.ts (268 tests | 1 failed) 1148ms
+   ❯ programs for the graphics card (268)
+     × are all looked at 5ms
+(node:89517) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/view/shaders.test.ts > programs for the graphics card > are all looked at
+AssertionError: LAND_FRAGMENT has a switch that this test does not try: expected [ 'BAR', 'FILM', 'TORN', …(35) ] to include 'METHANE'
+ ❯ test/view/shaders.test.ts:98:77
+     96|       for (const [, condition] of source.matchAll(/^\s*#\s*(?:if|ifdef…
+     97|         for (const [word] of condition!.matchAll(/\b[A-Za-z_]\w*/g))
+     98|           expect(known, `${name} has a switch that this test does not …
+       |                                                                             ^
+     99|   });
+    100|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 180 passed (181)
+      Tests  1 failed | 3121 passed | 140 skipped (3262)
+   Start at  02:34:32
+   Duration  340.75s (tests 82%, import 17%)
