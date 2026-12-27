@@ -219,7 +219,7 @@ export function outlineOf(land: Land, ship: SurveyedShip): Outline {
 
   return {
     ship: { ...circle(-54, -42, SHIP_GROUND[ship].radius), heading: land.front },
-    eye: { at: at(-160, -56), compass: 111 - turn / DEGREES },
+    eye: { at: at(-160, -56), compass: 112 - turn / DEGREES },
     heap,
     yard: box(-88, -31.5, 240, 18, 11),
     // Between the hold and the square, for whoever fetches something.

@@ -103,7 +103,7 @@ function faultsOf(drawn: Survey, { probe }: Site = site): string[] {
     for (const [round, { x, z, radius }] of Object.entries({ ship, square, pad }))
       if (awayFromBox(box, [x, z]) < radius) faults.push(`${name} stands in the ${round}`);
     if (gapBetween(box, heapBox(drawn)) < 0) faults.push(`the heap will bury ${name}`);
-    if (field.some((stone) => awayFromBox(box, stone) < 7))
+    if (field.some((stone) => awayFromBox(box, stone) < 10))
       faults.push(`${name} is among the dead`);
     if (overBox(box, 0).some((spot) => isBeforeEye(drawn, spot)))
       faults.push(`${name} stands before the eye`);

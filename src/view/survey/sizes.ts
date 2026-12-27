@@ -100,7 +100,7 @@ const AWAY: Partial<Record<StructureKind, number>> = {
 };
 export const awayFor = (kind: StructureKind): number => AWAY[kind] ?? 0;
 /** Whoever stands among the dead hears nothing of them either. From wall to stone, in meters. */
-const QUIET = { usual: 7, away: 85 };
+const QUIET = { usual: 10, away: 85 };
 export const quietFor = (kind: StructureKind): number =>
   awayFor(kind) > 0 ? QUIET.away : QUIET.usual;
 

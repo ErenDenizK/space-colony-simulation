@@ -103,7 +103,7 @@ const HEAP = { width: 140, ahead: 72, behind: 178 };
 /** Nobody builds nearer to the water of the highest storm than the strand. */
 const LEAST_FROM_WATER = 19;
 /** The quiet window. See `docs/working/founding-picture.md`. */
-const EYE = { up: 21, down: 4, lens: 31, free: 60, around: 30 };
+const EYE = { up: 21, down: 3.3, lens: 29, free: 60, around: 30 };
 /**
  * What people build in their first years should stand in the picture and not behind something else.
  * For that, they go up to so many meters farther. A house that hides another one costs as much.
