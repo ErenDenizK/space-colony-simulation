@@ -219,13 +219,13 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   // Streaks lie along the wind, long and thin, and bend around hills.
   if (uGrain.x > 0.0) {
     // A bend that turns faster than a streak is wide would fold it, like the lines in marbled paper.
-    vec2 bent = at + 150.0 * vec2(sin(at.y / 640.0 + 1.3 * sin(at.x / 970.0)), sin(at.x / 710.0 + 1.7 * sin(at.y / 1130.0))) + 50.0 * (wide.rg - 0.5);
+    vec2 bent = at + 80.0 * vec2(sin(at.y / 640.0 + 1.3 * sin(at.x / 970.0)), sin(at.x / 710.0 + 1.7 * sin(at.y / 1130.0))) + 12.0 * (wide.rg - 0.5);
     vec2 along = vec2(dot(bent, uWind), dot(bent, vec2(-uWind.y, uWind.x)));
-    float long_ = texture(uNoise, cutAt(along / vec2(2600.0, 430.0))).r;
+    float long_ = texture(uNoise, cutAt(along / vec2(3100.0, 560.0))).r;
     float thin = texture(uNoise, cutAt(along / vec2(1700.0, 260.0) + 5.0)).g;
     // They gather where one gust after the other has passed, and are missing beside it.
-    float gust = smoothstep(0.42, 0.62, long_ + 0.35 * (middle.b - 0.5));
-    float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.35, 0.8, thin) * mix(0.12, 0.62, gust);
+    float gust = smoothstep(0.52, 0.8, long_ + 0.35 * (middle.b - 0.5));
+    float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.35, 0.8, thin) * mix(0.04, 0.6, gust);
     tone += near * uGrain.x * (streak - 0.42) * 0.24;
     soft += uGrain.x * (streak - 0.42) * 0.8;
   }

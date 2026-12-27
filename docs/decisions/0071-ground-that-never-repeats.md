@@ -21,7 +21,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 - **Only high walls slide.** From 40 to 120 m of radius on, loose ground slides where it lies steeper than about 20 degrees, in tongues some 25 m wide, on a wall of any size. Each tongue lies alone and ends after a part of the wall. Bare rock below a rim has edges that follow the relief of the ground, and not the tongues.
 - **The small clouds over a town end for an eye above 4 to 22 km.** Their shade ends with them.
 - **Clouds that open before a free eye take their shade with them.** Only a closed deck keeps four tenths of it, because it shades all of the ground alike. The light of the sky below them follows: it is the same everywhere there, or it would leave stains without a cloud.
-- **Slow waves bend a pattern, and noise does not.** Streaks of dust, and the number that says how deep loose ground lies, were pushed about by noise with details finer than themselves. That folds a pattern like marbled paper. Now sines bend them, and they turn slower than a pattern is wide. On Mars, streaks run with the wind and gather where gusts have passed.
+- **Slow waves bend a pattern, and noise does not.** Streaks of dust, and the number that says how deep loose ground lies, were pushed about by noise with details finer than themselves. That folds a pattern like marbled paper. Now sines bend them, and they turn slower than a pattern is wide. On Mars, streaks run nearly straight along the wind, gather where gusts have passed, and leave other ground plain. The mean color of the land stays within 2%.
 - **From some kilometers up, patches of rock give way to their mean.** There, each is a crumb of a few pixels, and thousands of them look like camouflage. The mean follows from the shares of rock, gravel, and sand, so no tone changes.
 
 ## What the numbers come from
@@ -38,7 +38,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 | Return of the snow at its old period of 3.4 by 2.8 m, on a world with wind and a calm one | 0.97, 0.97 | 0.05, 0.25 |
 | Strongest return of the sea ice from above, for periods up to 15, 60, and 200 m, with wind | 0.97, 0.45, 0.21 | 0.04, 0.09, 0.19 |
 | The same on the calm world | 0.98, 0.24, 0.19 | 0.14, 0.12, 0.11 |
-| Strongest return of land, on Mars and on a world without air | 0.12, 0.10 | 0.10, 0.15 |
+| Strongest return of land, on Mars and on a world without air | 0.12, 0.10 | 0.14, 0.15 |
 | Reads of the noise for a pixel of ice, from 1.7 m to 330 m away | 46 to 56 | 26 to 28 |
 | The same, from 3 to 30 km | 26 to 28 | 15 to 17 |
 | Reads for a pixel of land, Mars and no air | 18.6 to 25.6 | 18.6 to 25.6 |
