@@ -8,7 +8,8 @@
  * a frame has moved further than two runs of the same code do. The numbers only say where to look:
  * whether a frame got worse is for somebody who sees `sheet.jpg`.
  *
- * `--drawn` takes the frames that lie in the folder already and draws nothing.
+ * `--drawn` takes the frames that lie in the folder already and draws nothing. Use it after the workshop has
+ * said that it was not done yet, and then was.
  * `--keep` replaces the kept frames. Only do that after the owner or a judge has seen the pair.
  */
 
@@ -18,8 +19,8 @@ import { chromium } from 'playwright';
 import { compareFrames, drawSheet, type Pair } from './compare.ts';
 import { LOVED, type LovedFrame } from './loved-frames.ts';
 import { takeTurn } from '../turns.ts';
-
-await takeTurn();
+import { drawAway, NOT_YET } from '../workshop/send.ts';
+import { drawnAt, typeOf } from './drawn.ts';
 
 const KEPT = 'tools/look/loved';
 const SIZE = { width: 640, height: 400, quality: 'medium' };
@@ -41,7 +42,7 @@ const frames = LOVED.filter(({ name }) => names.some((part) => name.startsWith(p
 if (frames.length === 0) throw new Error(`No loved frame is called ${wanted}.`);
 
 /** Frames of one run share a page, because building a planet takes seconds. */
-function draw(into: string): void {
+async function draw(into: string): Promise<void> {
   const groups = new Map<string, LovedFrame[]>();
   for (const frame of frames) {
     const key = JSON.stringify(frame.load);
@@ -53,21 +54,27 @@ function draw(into: string): void {
   }));
   mkdirSync(into, { recursive: true });
   writeFileSync(`${into}/jobs.json`, JSON.stringify(jobs, null, 2));
+  const away = await drawAway(into, jobs);
+  if (away === NOT_YET) console.log('And then run this again with --drawn.');
+  if (away === 0) return;
+  if (away !== null) process.exit(away);
+  await takeTurn();
   const { status } = spawnSync('node', ['tools/shoot.ts', into, `${into}/jobs.json`], {
     stdio: 'inherit',
   });
   if (status !== 0) process.exit(status ?? 1);
 }
-if (!isDrawn) draw(folder);
+if (!isDrawn) await draw(folder);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const picture = (path: string, type: string): string =>
-  `data:image/${type};base64,${readFileSync(path).toString('base64')}`;
+const picture = (path: string): string =>
+  `data:image/${typeOf(path)};base64,${readFileSync(path).toString('base64')}`;
+const drawn = (name: string): string => picture(drawnAt(folder, name)!);
 if (keep) {
   mkdirSync(KEPT, { recursive: true });
   for (const { name } of frames) {
-    const sheet = await drawSheet(page, [[picture(`${folder}/${name}.png`, 'png')]], 640, 0.86);
+    const sheet = await drawSheet(page, [[drawn(name)]], 640, 0.86);
     writeFileSync(`${KEPT}/${name}.jpg`, sheet);
   }
   console.log(`Kept ${frames.length} frames in ${KEPT}.`);
@@ -76,8 +83,8 @@ if (keep) {
     .filter(({ name }) => existsSync(`${KEPT}/${name}.jpg`))
     .map(({ name }) => ({
       name,
-      before: picture(`${KEPT}/${name}.jpg`, 'jpeg'),
-      now: picture(`${folder}/${name}.png`, 'png'),
+      before: picture(`${KEPT}/${name}.jpg`),
+      now: drawn(name),
     }));
   console.log(['Frame'.padEnd(24), 'likeness', '   light', '  detail'].join(''));
   for (const pair of pairs) {

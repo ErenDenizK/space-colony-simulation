@@ -200,3 +200,4 @@ These hold now. The [guide](guide.md) has the rest.
 - **Find the weakest place** in the picture without being told, and go on from there.
 - **References explain why something works.** They are not copied.
 - **One session leads.** The Mac session draws pictures, films, and measurements under it, and the two write to each other directly. It pushes to `claude/mac` only. Any other branch needs a yes from Eren. One exists, `claude/mac-lots`: the lead asked for it, so that 96 pictures for the judges stay out of the history. It is never merged.
+- **The MacBook works up to the load at which it does the most for this project** (Eren's idea of 27 December, raised step by step, with two cores left for him). A program there takes drawings and tests by itself. For that, unfinished work goes to two branches of its own, which he allowed on the same day ([0077](../decisions/0077-a-workshop-on-the-mac.md)).
