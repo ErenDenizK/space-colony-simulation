@@ -2,7 +2,7 @@
 
 For whoever builds C21 of [the board](../working/board.md#work-for-the-mac), on a computer with a graphics card. Eren saw an old town on Mars (`tools/look/not-loved/mars-town.jpg`) and named the far distance, the ground, the depth, the light, the missing contrast, and the sand that is one shape copied. He said that these are only what he noticed first. His measure: as if he stood there, or had gone there and filmed it.
 
-This page takes one frame and says what is wrong, what it should show, and in which order to get there. Steps 1 to 3 have been tried once, roughly. Somebody who did not write it has checked it against the pictures, the plan, and the code, and has corrected it.
+This page takes one frame and says what is wrong, what it should show, and in which order to get there. Nothing on it has been drawn yet. Somebody who did not write it has checked it against the pictures, the plan, and the code, and has corrected it.
 
 ![Five pictures of today](mars-today.jpg)
 
@@ -29,18 +29,16 @@ Tones are L\*, from 0 for black to 100 for white. "Measured" means on these pict
 
 **The light is about to leave the town.** West of the town stands a wall of rock, 7 to 9° high as seen from the homes. The star goes behind it long before sunset. The picture shows the last ten minutes in which it still reaches the town.
 
-**The hour.** Year 25. These numbers are for clock 0.7175, and the hour that was chosen in the end follows below. The star stands 8.9° high, 45° to the left of the view, so 18° outside the left edge. It leaves the first home 7 minutes later and the last one after 10, always softly, never as a line. Sunset comes after 48 minutes. (Computed from the land.) Lower than about 7.4° the star no longer reaches the town, so a picture with the star at 4° is not possible here.
+**The hour.** Year 25, clock 0.7175. The star stands 8.9° high, 45° to the left of the view, so 18° outside the left edge. It leaves the first home 7 minutes later and the last one after 10, always softly, never as a line. Sunset comes after 48 minutes. (Computed from the land.) Lower than about 7.4° the star no longer reaches the town, so a picture with the star at 4° is not possible here.
 
 The hour also works on the wall. Its own shadow falls on the dust in front of it, and dust in shade does not glow. The program already does this (`farShadow`). At clock 0.7205 the star is 8.1° high, all homes are still in the light, and the shadow of the wall ends right behind the town. So draw 0.7075, 0.7175, and 0.7205, and choose. That costs nothing.
-
-**Chosen on 27 December, from the three pictures: 0.7205.** All of the first twelve homes are still in the light, and before anything was changed the wall stood 7 to 10 steps below the sky instead of 5 to 8. The frame held after the town was laid out by rules 20: the first homes are 93, 95, and 99 m away and 10 to 13% high.
 
 **The eye.** The place of E, 13 m above the ground instead of 20, turned 3.5° to the right, 55° wide. From 13 m, about half of each later row shows above the one before it. From 9 m the rows melt into one band, and from 20 m they stand apart like pieces on a board.
 
 **Who sees it.** Nobody yet, except with the free camera. The way down (`src/view/descent.ts`) passes this spot 20 m above the ground, on its way to the home at 41, and the whole way from orbit to a window takes 19 seconds. And after a landing the evening ends with the star 6° below the horizon (`src/app/visit.ts:70`). So the frame needs a place on the way, lower and with a rest, and an hour. This changes the film, so Eren decides, and `clearOf` still has to keep the eye above the roofs. Until then this is a picture for judging, not a scene.
 
 ```sh
-node tools/shoot.ts output/mars-town '{"load":{"planet":"mars","seed":3,"years":60,"width":1440,"height":900,"quality":"high"},"shots":[{"name":"town","year":25,"clock":0.7205,"seconds":20,"eye":{"from":[168,11.9,147],"to":[89.2,9.3,85.4],"fov":35.5}}]}'
+node tools/shoot.ts output/mars-town '{"load":{"planet":"mars","seed":3,"years":60,"width":1440,"height":900,"quality":"high"},"shots":[{"name":"town","year":25,"clock":0.7175,"seconds":20,"eye":{"from":[168,11.9,147],"to":[89.2,9.3,85.4],"fov":35.5}}]}'
 ```
 
 Places are in percent of the frame, from the left and from the top.
@@ -96,21 +94,6 @@ Each step ends with one pair of pictures, before and after. After each step, dra
 | **6. Sand that the wind has laid** | `settling.ts:272, 471` and `settled.ts`: scoured in front, two unequal tails behind, longer than the home is high. Height and reach follow from wind, age, loose sand, and neighbors. Trodden flat at the door. Each heap has its own size | Homes that sit in the ground, and one can tell where the wind comes from | Turn the sand around ten homes into the wind and lay it over each other: likeness under 0.6. Measure today's value first | about 0 | `wind-home`, `home-mars`, ways and doors, nothing on roofs |
 | **7. Homes with a life of their own** | Within the two designs: age, dust on the windward side, patches, tint, and additions follow from each home's own record. More designs only with the next bake | No pair that one can match | No two neighbors with the same design, tint, and additions. Middle tone of the walls in the first row differs by 5 steps or more | about 0 | Homes keep their look on every day of the record |
 | **8. Life in the light** | People and a rover on ways that lead to a door. Dust behind wheels and feet, as much as the ground is loose, carried by the wind of that day. The puffs of `spray.ts` may serve. Windows come on when the star has left | The glow that he loves, with a cause | At least five people, the largest 3% high or more, all on ways of the plan. Without traffic, no dust at all | under 1 ms | Worlds without air: grains fly in arcs and nothing hangs. No dust from wet ground or crust |
-
-**What the first try taught (27 December).** Steps 1 to 3 were built roughly and drawn on the processor.
-
-- **Step 2, numbers.** The bright tenth over the dark tenth was 3.4 before anything changed, because this layout has pale plates in front, so that number no longer says whether the step worked. Look at whether the ground between the plates has two materials.
-- **Step 2, shape.** Dark sand with an even border reads as puddles or camouflage, most of all from the hill at noon. It has to be drawn out along the wind and to thin out in crumbs.
-- **Step 3.** The layer was shallow only because the rim of thin air had been made thin for the view from space, and dust followed it. Dust now keeps the real height of the air, which doubles the layer on Mars and leaves thick air as it was. The wall stands 13 to 21 steps below the sky, and 7 at the left edge.
-- **The light has a side, but this eye sees the other one.** From the west the same homes stand in bright light at this hour. With the star 45° ahead, only a narrow strip at the left of each home can catch it, so homes stay flat until their shade and their surfaces differ.
-
-**What the second try taught (27 December).**
-
-- **The light had no side because the sky had none.** Surfaces got nearly the same light from every part of the sky. At 8° under this dust, an upright face toward the star gets 1.9 times the skylight of level ground, one beside it 0.57, and one that looks away 0.32 (integrated from the drawn sky). The program gave 0.65, 0.5, and 0.35. The glow within 20° of the star now travels with the beam and is shut out by the same shadows.
-- **Step 2 was wrong about patches.** Dark sand laid out along the wind reads as smudges that nothing casts, because the eye takes every dark place on open sand for a shadow. Ground tells its form only where its color is even. Dark stays with gravel and rock.
-- **Clean, pale homes hid the light as well.** Dust now lies on everything outside, more on some homes than on others, and most where walls are level, sheltered, or windward.
-- **A farther ridge in the dip is not possible:** it would have to be over 500 m high at 5 km. Buttes stand before the wall instead, so three distances overlap.
-- **Stones are missing in front because the town will grow there.** Lots of later years keep them away.
 
 **Cheap, at any time:** lamps without the X. Let `FINISH_FRAGMENT` leave a lone bright spot alone. These are a few lines, and they touch every picture with lamps, so look at the night frames as well.
 

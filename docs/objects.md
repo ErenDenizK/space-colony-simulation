@@ -210,6 +210,20 @@ Nobody sees half a building. `src/view/sites.ts` puts a scaffold with cloth arou
 
 A part goes up by itself if it is added with `Raising.part`: say when it begins, from which plane it grows, and in which direction. Times are in meters of work, so a part of three meters takes three times as long as one of one meter. `reached` tells when a part has come far enough to carry the next one. A part must reach the ground, a pole, or a bar at its plane.
 
+## Ground that is staked out
+
+A town that people build on its survey ([decision 0073](decisions/0073-a-survey-before-the-landing.md)) needs two things that no other town has. `src/view/objects/plots.ts` holds both. They are built when the page asks for them, as scaffolds are, and not baked by the tool.
+
+| Kind | Variants | Measures |
+|---|---|---|
+| `panels` | what a rack holds (`LOADS`: flat walls, walls with openings for doors and windows, halves of gables, or timber and rolls of canvas), times how many pieces lean on it, 0 to 10, half of them on each side. `loadVariant` gives the number of a version. With 0 pieces, the rack waits. The yard keeps as many rows of racks as its panels need (`racksInYard`) | A panel is 2.2 by 2.3 m, 0.12 m thick, and weighs 1.7 t (invented). A rack takes 2.3 by 1.8 m, and timber on it is 3.5 m tall |
+| `stakes` | one for each ground that somebody has asked for with `stakesAround` | A stake every 6 m at most, 0.75 m tall, 1.15 m at the corners, with a cord at 0.6 m |
+
+- **Panels are a number in the state.** `src/view/survey/panels.ts` turns tonnes into panels. `panelsInYard` counts what lies outside and was not carried away, and `panelsAt` what lies at a site and is not built in. Both count for the hour that is shown, and the ship's hold is never among them.
+- **They stand on edge, as they will stand in a wall.** Flat stacks looked like bundles of boards from the window. The last panel at the back has the hole for a window, closed with foil.
+- **Stakes stand on the ground as it is.** `stakesAround` takes how high the ground is at each stake against the middle, to a centimeter, and the cord follows. So each slope has a variant of its own, and `y` is the ground in the middle.
+- **They go when the scaffold comes.** `STAKES_UNTIL` in `src/view/shown.ts` says at which share of the labor.
+
 ## The ship that people live in
 
 A colony lives in its ship until its houses stand ([decision 0068](decisions/0068-a-ship-that-is-a-home.md)). It is too much for one object: it has more windows than an object has lamps, its load goes down step by step, and its cloth gets old. So it comes in pieces that stand on each other. `shipPieces` in `src/view/objects/home-ship.ts` lists them, and nothing else has to know their names:
@@ -252,7 +266,7 @@ Two hulls differ. In the ship for 12, there is no ramp, and lamps 3 to 5 hang in
 
 ## Who uses the paths
 
-`traffic.ts` moves two kinds of objects. A `walker` plays its walk as fast as it moves, and stands still while it waits for a door or turns around. A `rover` drives on the wide tracks. Both face +z and stand on y = 0. The `landing-pad` always lies there. The `landing-ship` stands on it only for a while after a landing.
+`traffic.ts` moves two kinds of objects. A `walker` plays its walk as fast as it moves, and stands still while it waits for a door or turns around. A `rover` drives on the wide tracks. Both face +z and stand on y = 0. The `landing-pad` always lies there, except in a town on its survey before the first ship after the founding. The `landing-ship` stands on it only for a while after a landing.
 
 ## What an object cannot do yet
 
