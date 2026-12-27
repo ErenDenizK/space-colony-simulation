@@ -1,0 +1,6 @@
+{"page":"ui=window&quality=high"}
+maren-01.0 {"ms":302,"day":2387.669,"clock":0.535,"rain":0.6,"programs":75,"foreseen":0}
+maren-12.0 {"ms":2488,"day":2387.69,"clock":0.543,"rain":5.3,"programs":75,"foreseen":0}
+maren-20.0 {"ms":1455,"day":2387.706,"clock":0.55,"rain":21.7,"programs":75,"foreseen":0}
+maren-30.0 {"ms":1866,"day":2387.725,"clock":0.557,"rain":29.4,"programs":75,"foreseen":0}
+maren-54.0 {"ms":4930,"day":2387.772,"clock":0.576,"rain":0,"programs":75,"foreseen":0}
