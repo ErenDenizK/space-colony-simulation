@@ -35,7 +35,6 @@ import {
   Points,
   RawShaderMaterial,
   RedFormat,
-  RGFormat,
   RepeatWrapping,
   RGBAFormat,
   Scene,
@@ -150,6 +149,7 @@ import { showerOf, type RainFacts, type RainMoment } from './rain.ts';
 import { Rainfall } from './rainfall.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
+import { groundTable, TABLE_SIZE } from './ground-table.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
@@ -495,19 +495,17 @@ function isBrokenHalf(bits: number): boolean {
   return (bits & 0x7c00) === 0x7c00 || bits > 0x9400;
 }
 
-function climateTexture(climate: ClimateLook): DataTexture {
-  const width = climate.snow.length;
-  const data = new Uint8Array(width * 2);
-  for (let i = 0; i < width; i += 1) {
-    data[i * 2] = Math.round(climate.snow[i]! * 255);
-    data[i * 2 + 1] = Math.round(climate.ice[i]! * 255);
+/** Snow and ice from pole to pole, for the ground's table. */
+function climateRow({ snow, ice }: ClimateLook): Uint8Array<ArrayBuffer> {
+  const row = new Uint8Array(TABLE_SIZE * 4);
+  const last = snow.length - 1;
+  for (let i = 0; i < TABLE_SIZE; i += 1) {
+    const at = clamp(((i + 0.5) / TABLE_SIZE) * snow.length - 0.5, 0, last);
+    const low = Math.min(Math.floor(at), last - 1);
+    for (const [c, band] of [snow, ice].entries())
+      row[i * 4 + c] = Math.round(255 * lerp(band[low]!, band[low + 1]!, at - low));
   }
-  const texture = new DataTexture(data, width, 1, RGFormat, UnsignedByteType);
-  texture.minFilter = LinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  return texture;
+  return row;
 }
 
 function layTexture(lay: WorldData['lay']): DataTexture {
@@ -562,9 +560,9 @@ function rubbleColor(look: Look): Rgb {
   return [mean(0), mean(1), mean(2)];
 }
 
-/** Builds the bands of rock as one repeating strip. The fourth value is how well a band holds. */
-function strataTexture(look: Look): DataTexture {
-  const size = 512;
+/** The bands of rock as one repeating strip. The fourth value is how well a band holds. */
+function rockRow(look: Look): Uint8Array<ArrayBuffer> {
+  const size = TABLE_SIZE;
   const random = new RandomStream(look.key, 'strata');
   const bands: { color: Rgb; end: number; hard: number }[] = [];
   let total = 0;
@@ -592,15 +590,7 @@ function strataTexture(look: Look): DataTexture {
   // Stored as linear light, because the shader mixes colors.
   for (let i = 0; i < size * 4; i += 1)
     if (i % 4 !== 3) data[i] = Math.round((data[i]! / 255) ** 2 * 255);
-  const texture = new DataTexture(data, size, 1, RGBAFormat, UnsignedByteType);
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
+  return data;
 }
 
 /** So many strips of the map of the weather are drawn before the page gets its turn. */
@@ -895,7 +885,6 @@ export class Stage {
       uSeaLamps: value(0),
       uSeaLampGain: value(1),
       uIceColor: value(new Vector3()),
-      uClimate: value<Texture | null>(null),
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
@@ -1098,9 +1087,9 @@ export class Stage {
 
   /** The most textures that one program really reads. Sixteen is all that every browser allows. */
   mostTextures(): number {
-    const gl = this.renderer.getContext();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const kinds: number[] = [gl.INT, gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
-    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4);
+    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4, gl.UNSIGNED_INT_VEC4);
     const counts = (this.renderer.info.programs ?? []).map(({ program }) => {
       const uniforms = gl.getProgramParameter(
         program as WebGLProgram,
@@ -1302,7 +1291,7 @@ export class Stage {
     );
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
-    set('uStrata', strataTexture(look));
+    set('uStrata', groundTable(rockRow(look), climateRow(look.climate)));
     set('uRubble', vector(rubbleColor(look)));
     set('uDamp', world.surface.footing.wet);
     set('uStrataHeight', 240);
@@ -1369,8 +1358,6 @@ export class Stage {
     );
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
-    (this.shared.uClimate!.value as Texture | null)?.dispose();
-    set('uClimate', climateTexture(look.climate));
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -2055,10 +2042,15 @@ export class Stage {
   setRain(moment: RainMoment | null, facts: RainFacts): void {
     const { surface, look } = this.world!;
     const { liquid } = surface.footing;
+    const hadCloud = (this.rainfall.shower?.rate ?? 0) > 0;
     this.rainfall.shower = moment && liquid ? showerOf(moment, liquid, facts) : null;
-    this.airs.delete(this.town);
-    const shown = this.airOver(this.town);
     const { shower } = this.rainfall;
+    const shown = this.airOver(this.town);
+    // The weather of the day stays, and only its clouds give way.
+    if (hadCloud) {
+      shown.clouds = cloudsIn(look, shown.depth);
+      shown.growth = cloudGrowth(shown.clouds);
+    }
     if (!shower || shower.rate <= 0) return;
     shown.clouds = { ...look.cloud, fair: 0, coverage: 1, opticalDepth: shower.cloudDepth };
     shown.growth = cloudGrowth(shown.clouds);
@@ -2649,10 +2641,9 @@ export class Stage {
     const veil = this.shared.uRainVeil!.value as Vector4;
     const isFalling = shower !== null && shower.rate > 0;
     this.shared.uUnderRain!.value = isFalling ? RAIN_SHADES : 1;
-    if (shower) {
-      const { x, y, z } = this.skyNow();
-      veil.set(x, y, z, isFalling ? shower.extinction : 0);
-    } else veil.set(0, 0, 0, 0);
+    // Only water that somebody has brought asks for this light.
+    const { x, y, z } = shower || this.world!.bed ? this.skyNow() : new Vector3();
+    veil.set(x, y, z, isFalling ? shower.extinction : 0);
   }
 
   /** Tells the shaders around which stones the surf foams. */

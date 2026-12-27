@@ -127,23 +127,11 @@ vec2 bedSkin(vec2 at, vec4 bed) {
 }
 `;
 
-/** Its look. Needs \`BED\`, \`WATER\`, and the skin of the ground. */
+/** Its look before any water lies on it. Needs `BED` and the skin of the ground. */
 export const BED_LOOK = /* glsl */ `
 uniform float uStarFree; // share of the star that the land around the flat does not hide
 /** The same for whatever lights the place. The lamp of the night has its own maps for what stands in its way. */
 float starFree() { return key.night > 0.0 ? 1.0 : uStarFree; }
-/** Image of the star, or of the lamp of the night, on calm water. */
-vec3 keyOnWater(vec3 n, vec3 up, vec3 eye, float variance, float ahead, Light level) {
-  if (dot(up, key.to) <= 0.002) return vec3(0.0);
-  return starFree() * level.beam * nightSharp() * glitter(n, eye, key.to, variance + 0.25 * key.wide * key.wide, ahead);
-}
-struct Bed {
-  float share; // of this place that is bed, and not land or sea
-  float under; // share of the pixel that lies under water
-  float depth; // of that water, in meters
-  float gloss; // how much of the sand holds water up to its very top
-  float mud;
-};
 /** The sand before any water: pale and even where waves have washed and sorted it, gray where mud has settled. */
 vec3 bedColor(vec2 at, float mud, float foot) {
   float mean = dot(uPlain, vec3(0.3, 0.5, 0.2));
@@ -165,43 +153,20 @@ vec3 bedColor(vec2 at, float mud, float foot) {
     color *= 1.0 - 0.38 * grit * many * (1.0 - mud) * smoothstep(0.88, 0.97, coarse.a);
     color *= 1.0 + 0.3 * grit * many * (1.0 - mud) * smoothstep(0.92, 0.98, coarse.g);
   }
-  return color;
+  return 1.1 * color;
 }
-/** How dark wet sand is. Water between the grains sends light back in (Lekner and Dorf 1988), and strengthens its color. */
-vec3 moistened(vec3 color, float moist) {
-  float mean = max(dot(color, vec3(0.3, 0.5, 0.2)), 1e-3);
-  vec3 wet = color * mix(vec3(1.0), color / mean, 0.35) * 0.46;
-  return mix(color * 1.1, wet, moist);
-}
-/**
- * Light from a pool without the image in it, which \`bedMirror\` adds. \`ground\` is its floor as it
- * would shine in the open, with all of its ripples.
- */
-vec3 poolLight(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 ground, vec2 at, Light level) {
-  float foot = away / uPixelsPerRadian;
-  // The wind only gets hold of water that is deep enough, and leaves some of it alone.
-  float gust = smoothstep(0.42, 0.7, texture(uNoise, cutAt(at / 47.0 + 17.0)).r) * smoothstep(0.02, 0.12, depth);
-  vec2 lean = (texture(uNoise, vec3(at / vec2(0.55, 0.9), 0.3)).rg - 0.5) * 0.035 + (texture(uNoise, vec3(at / vec2(0.17, 0.26), 0.7)).gb - 0.5) * 0.03;
-  float shown = 1.0 - smoothstep(0.04, 0.3, foot / sqrt(max(dot(eye, up), 0.03)));
-  float strength = gust * clamp(length(uRipple.xx) * 40.0, 0.35, 1.0);
-  vec3 n = normalize(up + vec3(lean.x, 0.0, lean.y) * strength * shown);
-  float spread = 0.004 + 0.03 * strength * (1.0 - shown);
-  float ahead = clamp(dot(n, eye), 0.02, 1.0);
-  float share = mirrorShare(ahead, spread);
-  // The light crosses the water on its way down, and again on its way to the eye.
-  float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / 1.78);
-  vec3 clear = exp(-(uSwallow * 1.3 + 0.35) * depth * (1.0 + 1.0 / cosine));
-  vec3 light = mix(reflected(uSeaColor * 1.2, level), ground, clear) * (1.0 - share);
-  light += keyOnWater(n, up, eye, spread * spread + 6e-5, ahead, level);
-  return light + lampsOnWater(p, n, eye, ahead, spread * spread + 1e-5);
-}
-/** What the star and lamps send back from the film on wet sand, and how much light it mirrors at all. */
-vec3 wetGlare(vec3 p, vec3 up, vec3 n, vec3 eye, float rough, Light level, out float share) {
-  vec3 calm = normalize(mix(up, n, 0.4));
-  float ahead = clamp(dot(calm, eye), 0.02, 1.0);
-  share = mirrorShare(ahead, rough);
-  vec3 light = lampsOnWater(p, calm, eye, ahead, rough * rough);
-  light += keyOnWater(calm, up, eye, rough * rough, ahead, level);
-  return light;
+/** The bed with all that lies on it. Stones keep the color that the map of the floor has given them. */
+vec3 bedGround(vec3 p, vec4 bed, float mud, float foot, vec3 stones, float stony) {
+  vec3 own = mix(bedColor(p.xz, mud, foot), stones, stony);
+  // From afar the line of what the water has left is a dark thread, with a pale one of salt above it.
+  float line = strandAt(p.xz, bed);
+  if (line > 0.0) {
+    // Close by it is made of crumbs that lie beside and on each other, and from afar of its share.
+    float crumbs = 0.6 * texture(uNoise, cutAt(p.xz / 0.47 + 5.0)).a + 0.4 * texture(uNoise, cutAt(p.xz / 0.13)).g;
+    float lies_ = mix(smoothstep(0.86 - 0.62 * line, 1.0 - 0.62 * line, crumbs), 0.62 * line * line, smoothstep(0.02, 0.09, foot));
+    own = mix(own, layerAt(p) * 0.4, 0.8 * lies_ * (1.0 - stony));
+  }
+  float salt = smoothstep(0.25, 0.42, aboveHighAt(bed)) * smoothstep(0.72, 0.5, aboveHighAt(bed)) * smoothstep(0.5, 0.8, texture(uNoise, cutAt(p.xz / 7.7 + 2.0)).a);
+  return mix(own, vec3(0.62, 0.6, 0.55), 0.2 * salt * (1.0 - stony));
 }
 `;

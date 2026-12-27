@@ -678,7 +678,11 @@ vec3 shaded() {
       float heaped = smoothstep(0.05, 0.5, aboveGround(vPosition));
       told = mod(uRainUp.w, 1000.0) * smoothstep(0.25, 0.65, standingShade(vPosition));
       closed = step(1000.0, uRainUp.w);
+      ruled = step(1e-4, uRainUp.w);
       skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, heaped, color, n, soilOpen);
+      // Nothing stands on a heap, and no pass adds an image to it.
+      wetness.under = wetness.gloss = 0.0;
+      color = mix(color, min(color, moistened(color / max(skin.dark, 0.05), wetness.moist, 0.0)), ruled);
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
@@ -823,11 +827,12 @@ vec3 shaded() {
     vec4 spots = texture(uNoise, vPosition / 1.7);
     // Rain wets what looks toward it.
     float wet = 1.0 - exp(-6.0 * left * max(dot(n, uRainUp.xyz), 0.0) * smoothstep(0.42, 0.75, vTrait.z));
-    // On a wall it runs down in streaks, most of all where the wind drives it on.
+    // On a wall it runs down in streaks, most of all where the wind drives it on. They join as more comes.
+    float full = smoothstep(1.0, 8.0, mod(uRainUp.w, 1000.0));
     float upright = 1.0 - smoothstep(0.2, 0.6, abs(level));
-    float driven = 0.45 + 0.55 * smoothstep(-0.2, 0.5, dot(n.xz, uRainUp.xz) * 3.0);
+    float driven = 0.65 + 0.35 * smoothstep(-0.2, 0.5, dot(n.xz, uRainUp.xz) * 3.0);
     float runs = texture(uNoise, vPosition * vec3(0.83, 0.045, 0.83)).r * 0.6 + texture(uNoise, vPosition * vec3(2.9, 0.11, 2.9)).g * 0.4;
-    wet = max(wet, upright * driven * left * smoothstep(0.62, 0.4, runs) * smoothstep(0.25, 0.6, vTrait.z));
+    wet = max(wet, upright * driven * left * smoothstep(0.62 + 0.3 * full, 0.4 + 0.3 * full, runs) * smoothstep(0.25, 0.6, vTrait.z));
     // Drops that hit the ground throw water about half a meter up at whatever stands there.
     wet = max(wet, left * smoothstep(0.5, 0.12, base + 0.5 * (spots.r - 0.5)) * smoothstep(0.1, 0.35, vTrait.z));
     // It dries in patches.
