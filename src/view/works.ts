@@ -14,7 +14,7 @@ import { RandomStream } from '../core/random.ts';
 import type { Goal } from './errands.ts';
 import { CART, CART_HOLDS, CART_SLOT } from './objects/haulage.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { loadOf, loadVariant, PANELS_IN_STACK, RACK, slotOf, withPieces } from './objects/plots.ts';
+import { loadOf, loadVariant, PANELS_IN_STACK, RACK, slotOf } from './objects/plots.ts';
 import { PORCH } from './objects/porch.ts';
 import { afterActs, type RaisedModel, type TimedAct } from './objects/raising.ts';
 import { actVariant } from './objects/scaffold.ts';
@@ -57,8 +57,6 @@ const CARTS = 2;
 const BAYS = 1.7;
 /** From the end of a way to where people turn off it, in meters. */
 const TURNS_OFF = 4.4;
-/** Most panels that a cart brings in one go. */
-const MOST_ON_CART = CART_HOLDS;
 
 /** A piece on its way: where its foot is, how high above the ground, and where its face looks. */
 interface Pose {
@@ -640,7 +638,7 @@ export class Works {
   /** Brings pieces from the yard on a cart, sets them down one by one, and takes the cart back. */
   private haul(site: Site, job: Job, cart: Cart, here: Spot, yard: YardNow): void {
     const { person } = job;
-    const load = Math.min(MOST_ON_CART, site.brought - site.asked);
+    const load = Math.min(CART_HOLDS, site.brought - site.asked);
     const first = site.asked;
     // Nobody else takes the same pieces.
     cart.user = person;
@@ -879,13 +877,6 @@ export class Works {
         });
     }
     return moving;
-  }
-
-  /** The racks as they look now, by how many pieces lie on all of them. */
-  static loaded(racks: readonly Placement[], pieces: number): number[] {
-    return stacked(pieces, racks.length, PANELS_IN_STACK).map((count, i) =>
-      withPieces(racks[i]!.variant, count),
-    );
   }
 }
 
