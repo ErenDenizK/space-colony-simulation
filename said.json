@@ -1,0 +1,93 @@
+{
+  "02-t1e-shower": {
+    "ms": 109,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 3371979,
+    "calls": 437,
+    "textures": 15
+  },
+  "03-t1e-after": {
+    "ms": 51,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 2403450,
+    "calls": 403,
+    "textures": 15
+  },
+  "04-maren-shower": {
+    "ms": 128,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3760636,
+    "calls": 420,
+    "textures": 15
+  },
+  "05-maren-after": {
+    "ms": 64,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3060103,
+    "calls": 384,
+    "textures": 15
+  },
+  "06-titan-shower": {
+    "ms": 169,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 5093223,
+    "calls": 622,
+    "textures": 14
+  },
+  "10-maren-eclipse": {
+    "ms": 134,
+    "eye": [
+      -84386,
+      12220,
+      1679
+    ],
+    "star": 0.26,
+    "error": 0,
+    "triangles": 4487016,
+    "calls": 666,
+    "textures": 15
+  },
+  "12-maren-bed-shower": {
+    "ms": 157,
+    "eye": [
+      -84386,
+      12220,
+      1679
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 4292072,
+    "calls": 527,
+    "textures": 15
+  }
+}
