@@ -1120,8 +1120,8 @@ export class Stage {
       vertexShader: STAR_VERTEX,
       fragmentShader: STAR_FRAGMENT,
       uniforms: {
+        ...this.shared,
         uRotation: { value: new Matrix4() },
-        uPixelRatio: this.shared.uPixelRatio!,
         uStars: { value: 1 },
       },
       blending: CustomBlending,

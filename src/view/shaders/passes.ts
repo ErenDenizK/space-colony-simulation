@@ -1019,6 +1019,17 @@ void main() {
     bright = mix(1.0, mix(uBrightBelow, 1.0 - sea, steep * first.kept * second.kept), uFar);
   }
 
+  // Behind the horizon, thick haze hides everything. If only rays that miss the ground went on there,
+  // their steps would be twice as long, and that would draw the horizon as a line through the haze.
+  if (uFar > 0.0 && smog > 0.0) {
+    float turning = max(-dot(from, ray), 0.0);
+    float lowest = airHeight(length(from + ray * turning) - uRadius);
+    float half_ = sqrt(0.5 * PI * uRadius * uThin.x);
+    vec3 way = uGas * exp(-lowest / uGasHeight) * sqrt(uGasHeight) + uHaze * exp(-lowest / uHazeHeight) * sqrt(uHazeHeight);
+    float hidden = uFar * smoothstep(3.0, 6.0, half_ * min(way.r, min(way.g, way.b)));
+    t1 = min(t1, mix(t1, max(turning, t0), hidden));
+  }
+
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
@@ -1108,6 +1119,9 @@ void main() {
     float height = max(length(uGlow[g].xyz - uCenter) - uRadius, 0.0);
     // A halo is as wide as the town and not as the air is deep, so it stays as it was.
     height = airHeight(height);
+    // Seen from space, a ray can pass high above the town, where hardly any air is left to be lit.
+    float over = airHeight(length(from + ray * clamp(b, t0, t1)) - uRadius) - height;
+    sum *= mix(1.0, exp(-max(over, 0.0) / max(uGasHeight, uHazeHeight)), uFar);
     vec3 scatter = uGas * exp(-height / uGasHeight) + uHaze * uHazeAlbedo * exp(-height / uHazeHeight);
     // Even clear air gets a trace, so that a settlement never looks cut out.
     scatter = max(scatter, vec3(2.5e-5) * smoothstep(0.0, 6e-6, dot(scatter, vec3(0.333))));

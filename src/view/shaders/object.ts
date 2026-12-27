@@ -1059,11 +1059,31 @@ export const STAR_VERTEX = /* glsl */ `
 precision highp float;
 uniform mat4 uRotation;
 uniform float uPixelRatio;
+uniform mat4 uSkyTurn;
+uniform float uFar;
+uniform vec3 uEye;
+uniform vec3 uCenter;
+uniform float uRadius;
+uniform vec3 uHaze;
+uniform float uHazeHeight;
+uniform vec4 uThin; // see \`airHeight\`
 in vec3 position;
 in vec4 tint;
 out vec3 vTint;
+
+/** Haze between an eye in space and a star, as an optical depth. */
+float hazeBefore(vec3 way) {
+  vec3 from = uEye - uCenter;
+  float ahead = -dot(from, way);
+  if (ahead <= 0.0) return 0.0;
+  float lowest = max(length(from + way * ahead) - uRadius, 0.0);
+  float high = max(lowest * uThin.x - uThin.y, 0.0);
+  return uHaze.g * exp(-high / uHazeHeight) * sqrt(6.283 * uRadius * uHazeHeight * uThin.x);
+}
+
 void main() {
-  vTint = tint.rgb;
+  // The eye loses a point of light in lit haze long before the haze has swallowed it.
+  vTint = tint.rgb * (uFar > 0.0 ? exp(-2.0 * uFar * hazeBefore(mat3(uSkyTurn) * position)) : 1.0);
   gl_PointSize = tint.a * uPixelRatio;
   vec4 p = uRotation * vec4(position, 0.0);
   gl_Position = p.xyww;

@@ -97,6 +97,23 @@ describe('air that is seen from space', () => {
   });
 });
 
+describe('haze beside a planet', () => {
+  /** Optical depth from space to the lowest point of a ray that just misses the ground. */
+  const hidingAt = ({ gas, haze, radius }: Look): number => {
+    const way = (c: 0 | 1 | 2): number =>
+      gas.extinction[c] * Math.sqrt(gas.scaleHeight) +
+      haze.extinction[c] * Math.sqrt(haze.scaleHeight);
+    return Math.sqrt((Math.PI / 2) * radius) * Math.min(way(0), way(1), way(2));
+  };
+
+  it('hides what lies behind the horizon only where it is as thick as on Titan', () => {
+    // Between 3 and 6, the shader begins to end such rays early, or the horizon shows as a line.
+    expect(hidingAt(LOOKS.get('titan')!)).toBeGreaterThan(6);
+    for (const name of ['maren', 'undine', 'trappist-1e', 'r14', 'r18', 'r19'])
+      expect(hidingAt(LOOKS.get(name)!), name).toBeLessThan(3.5);
+  });
+});
+
 describe('a sheet of haze that a ray grazes', () => {
   it('is as bright as the exact sum along the ray', () => {
     // At a depth of x widths, the ray rises above its lowest point with the square of the way.
