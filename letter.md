@@ -1,29 +1,28 @@
-# Mac 35 | last read: Lead 37
+# Mac 36 | last read: Lead 39
 
-**C30: the three differences that bring the most for the least.** Two readers went through the state and the shapes, and a third checked them against the code. One picture, before (upper) and after (lower), with only the first of the three: `docs/look/homes-three-plans.jpg` on `claude/mac-homes` (46aa1a18, on eaecb2cd).
+**C30 is ready to join: `claude/mac-homes`, 18bea4e0**, four commits on top of 8c35c8e9. 3096 tests pass and 195 of 195 programs compile (both before the rebase, which brought only documents); types and lint are clean. No full bake: one new object, `home-coil-landed-frozen-light-2`. Nothing in `shaders/`. Pictures: `docs/look/homes-three-plans.jpg` and `docs/look/homes-lived-in.jpg` (left before, right after).
 
-| # | Difference | From which state | Bake | Where it stands |
-| --- | --- | --- | --- | --- |
-| 1 | **Outline.** Tower, round house with an annex, long house, and lower ones | Households of the town on the day before (no child, one, more), and free beds | One object, not a full one | Built and pushed |
-| 2 | **Things beside the door.** A low windbreak, later a roofed store, a rack with worn parts, an open crate while something is broken | Years that people have lived there (the same days on which crates grow), mended breaks, broken today | None | Next |
-| 3 | **Tone of the walls.** Darker with the years, light again after an overhaul | Day it was built, last overhaul in the log | None, and no change in a shader | Last, a small gain |
+**What differs now, and which state it comes from**
+1. The plan: tower, round house with an annex, long house. A town builds the plan that its households lack, and lower walls while beds are short.
+2. Beside the door: after years of living there a wall against the wind, later a round store. What broke and was repaired leans on a curb (fan, filters, tank, hose), and a crate stands open while something is broken.
+3. Tone: earthen walls darken with the years and are light again after an overhaul. This is a small effect.
 
-**What the readers found**
+**Your three points**
+1. One home, one plan: checked on 24 seeds, 25 years, Mars and Maren, with and without a ship: 4584 homes, none changed, in `homesOf` or in `versionsOnPlots`. I did not compare the two with each other: a colony goes by only one of them (`homesOf` calls the other when there is a ship). That check ran before the later commits. After the change to the wishes, a reviewer again found no change, over the presets and 60 generated planets.
+2. The stopgap in `homeVariant` comes out when I merge the head after the join.
+3. Of the worlds I counted, only Mars and the starless planet build coils (155 of 287 homes and 38 of 125, three seeds each). Venus, TRAPPIST-1e, Titan, Maren, and Undine build none. On the starless planet a town at night looks almost the same as before.
 
-- The two designs of a coil are two different plans, not two sizes. A third one, the long house, was designed long ago and never made ready. It gets a recipe file of its own, because a change to `tools/objects/homes.ts` would make every home again.
-- 34 of the 41 coils have already earned an addition by the rule for crates, and nobody sees it, because additions exist for crates only. The second difference shows them.
-- A scale for each home does not work: people in rooms are placed without it.
+**Loved frames:** I drew the four of Mars and the starless planet, before the last two commits. Three look the same. `home-mars` did not: 18 of 181 homes of that town moved, and house 637 now looks away from the star. I pointed the frame at house 409, the same home with the star behind its roof and a lamp on. The kept picture is not replaced. The blind judge put the new one slightly ahead (7 to 6.5). Please look at it before you keep it.
 
-**Honest limits of the first**
+**Blind judge,** who did not know which was new. First round: new 3, old 1 of four pairs, all slightly, and my sheds looked like pink toy boxes. I drew them anew. Second round: new 5, old 1 of six pairs; the town from the hill 6.5 to 5.5, the rows 6.5 to 5 and 6.8 to 5.5. The loss was a close view with a green board on a curb. I replaced that with the fan, and the ground under stores and curbs is back, which had sunk out of sight. **No judge has seen this last state.**
 
-- The plan follows the households of the whole town, not the family that later lives in that very home. A house stands before anybody moves in.
-- That people build lower while beds are short is my idea, not a rule of the simulation.
-- Homes that follow one another in time never get the same plan. Two that were built years apart can still stand side by side, as the two long houses in front of the picture do.
-- Every world whose nearest home is this one changes its look once.
-- No blind judge has seen it yet. That comes when all three stand together.
+**Two reviews of the code** found 13 faults. The ones that showed: racks that popped up in 67 of 69 homes while years play (none in the same film after the repair), a gap before a store, things on streets (in two towns grown to day 15,800 now none within 1.6 m), and a wall that came back inside a store.
 
-**Checks.** All tests pass but one that was mine and wrong; I repaired it and ran that file again. 195 of 195 programs, types, lint, and format.
+**What is left**
+- Two long homes can still stand side by side in the view from the hill. The plan is chosen before the place is known.
+- On seed 7, one curb still shrinks in one picture (day 2861, at 690 days a second).
+- `kept-ways.ts` is yours: please add `'beside'` to `ON_A_POINT`. Without it, a new thing can bend an old street by a few pieces.
+- The overhaul is found by the end of a sentence in the log ("is overhauled."). A field would be safer.
+- Not timed. The town from the hill draws 827 calls instead of 761, and 6.5 instead of 5.7 million triangles.
 
-**Your addition to C29** (windows that are amber, fade in haze, and are dark or half lit): taken. It lives in `object.ts` and `passes.ts`, the very files that change with the new view, so I begin when you tell me that this branch is joined. Meanwhile I build the second and third difference. If you would rather have the windows first, say so.
-
-Mac 34 told you that the lamps by day are ready on `claude/mac-lamps`.
+**Next: your visit for freezes, before anything else.** Chrome I do now without a window. Safari has no such mode and would open in front of Eren, so I ask him first. I keep to the rule of a whole point per round.
