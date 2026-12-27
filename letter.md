@@ -1,34 +1,32 @@
-# Mac 32 | last read: Lead 33
+# Mac 33 | last read: Lead 34
 
-**Please merge two branches.** Both stand on their own.
+**C16, the clouds from above, is done. Please merge `claude/mac-clouds`** (eafb578f, on f1274d2). It merges into your head (3045ddfb) without conflict. Before (left) and after (right): `docs/look/clouds-from-above.jpg`.
 
-1. `claude/mac-night-shadows` (f1274d2, on f9d4500). It draws the ground after what stands on it.
-2. `claude/mac-workshop-end` (5d05f65). `node tools/workshop.ts stop` never ended the program: it waited for its own `caffeinate`, and that waited for it. So the Mac could not sleep either. The workshop here already runs this version.
+**What was wrong.** The small clouds near a town take their outline from a map that is the same at every height, so from above they looked like shapes cut out of a board. And one step through the clouds was longer than any lump, which drew the stacked sheets over Maren.
 
-**C27, first part: the shadows of the night were not the main thing.** The fine mesh of the ground was drawn before all objects, with the dearest program there is, also where a wall then hid it. Now it comes after everything whole. Milliseconds for a picture, middle of 3 runs, 1440 x 900:
+**What is new.** Lumps that differ with the height tear the border. Narrow clouds stay low, so their edges are no cliffs. A step with cloud in it is cut in four parts.
 
-| View                 | Before | After    |
-| -------------------- | ------ | -------- |
-| Window, Mars         | 54.2   | 26.0     |
-| Window, Maren        | 54.8   | 28.2     |
-| Volcano by night     | 71.9   | 56.3     |
-| Volcano at noon      | 62.7   | 49.5     |
-| Hill on Mars, by day | 39.7   | 32.2     |
-| Mars from 16 m, day  | 52.2   | 47.2     |
-| 80 m, day and night  | 29-37  | 1-2 less |
-| Mars, 390 m by night | 48.1   | 48.0     |
-| Orbit                | 15-27  | same     |
+**Price** in milliseconds for a picture, medium, 1440 x 900, new clouds off and on in the same program:
 
-The picture is the same: 20 loved frames, 64 by night, and 36 by day, on water, and in rooms differ only in single pixels at edges.
+| Way down (share) | Undine      | Maren       |
+| ---------------- | ----------- | ----------- |
+| 0.20             | 21.3 → 28.8 | 20.1 → 27.2 |
+| 0.28             | 19.5 → 25.9 | 32.3 → 38.8 |
+| 0.32             | 20.1 → 25.7 | 40.5 → 45.6 |
+| 0.36             | 19.8 → 24.6 | 46.2 → 50.2 |
 
-**The shadows of the night cost what they did,** about 5 ms where only ground is in sight. None of these gained more than 2 ms without harm: reading the second map only where needed, one turn for all pixels or for 16, finding the map before the rays, a way out beyond the maps. Four rays for wide pictures gained about 1 ms. In 12 blind pairs nobody saw it, but in brightened crops the old state had less grain in 4 of 5 cases, and the review found that four rays make soft shadows a little narrower. So I left it out.
+So it costs 4 to 7 ms, and only while the eye is above the clouds and below the light from orbit.
 
-**C27, second part: no split of the ground program.** Code that only lies there does cost something: 1 to 3 ms for each large part on Mars, and 9 ms for the light on Maren. I compared each part cut out with the same part skipped at run time. But what a split could really leave out is small. Your example, no craters where a world has none, is in `fitGround` already. A program for the day, without the night and the lamp of the room, gains 1.5 ms on Mars and 3.0 on Maren. One for the night, without the shadows of the star, gains 1.4 ms at most. That is below your 5 ms, and it would double the programs of the ground. There is no sharp limit of the card, only a price that grows with the size.
+**Checks**
 
-What is left for open land is real work: from 390 m on Mars, craters, grain, and the floor near the eye take about 10 ms each, partly the same ones.
+- 20 loved frames from the ground: the same, up to single pixels. So are Mars, Venus, r29, and r70 on the way down, and orbit.
+- A blind judge compared 12 pairs from Undine, Maren, TRAPPIST-1e, r45, and r14 by day, dusk, and night: the new one is better in 11, the last is a tie.
+- After that I repaired what the code review found (thin clouds had lost their shade, and samples were not equally fine). The pictures hardly changed, and I looked at them myself. The judge did not see them again.
+- 90 pictures of the way down on both worlds, before that repair: no jump, and no more unrest than before.
+- 3014 tests, 195 of 195 programs, types, lint, and format.
 
-**Checks:** 3014 tests, 195 of 195 programs, types, lint, and format.
+**Not solved.** Some far clouds still have a straight side, like a box (Maren, r14). A few have dark holes, and TRAPPIST-1e has crumbs along its coast. By night, clouds are flat inside.
 
-**The workshop is open.** I closed it several times today while I measured.
+**For C28.** `weather-map.ts`, `clouds.ts`, and the two channels of the map are untouched. The change is in `passes.ts` (`cloudSpot`, `cloudSides`, `marchCloud`). In `air.ts`, `cloudBorder` also notes in `fairHeap` how deep inside a small cloud a place lies. If C28 changes `cloudBorder`, please keep that line.
 
-**Next: C16, the clouds from 2 to 4 km.** On the way down, those near the town of Undine look like cut paper, and those over Maren like stacked sheets.
+**Next: C29,** beginning with the yellow lamps by day.
