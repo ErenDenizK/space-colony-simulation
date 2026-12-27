@@ -1,40 +1,40 @@
 {
-  "maren-01.0": {
-    "ms": 302,
-    "day": 2387.669,
-    "clock": 0.535,
-    "rain": 0.6,
+  "t1e-01.0": {
+    "ms": 246,
+    "day": 9541.108,
+    "clock": 0.5,
+    "rain": 0,
     "programs": 75,
     "foreseen": 0
   },
-  "maren-12.0": {
-    "ms": 2488,
-    "day": 2387.69,
-    "clock": 0.543,
-    "rain": 5.3,
+  "t1e-12.0": {
+    "ms": 7696,
+    "day": 9541.13,
+    "clock": 0.5,
+    "rain": 4.5,
     "programs": 75,
     "foreseen": 0
   },
-  "maren-20.0": {
-    "ms": 1455,
-    "day": 2387.706,
-    "clock": 0.55,
-    "rain": 21.7,
+  "t1e-20.0": {
+    "ms": 2113,
+    "day": 9541.145,
+    "clock": 0.5,
+    "rain": 26.2,
     "programs": 75,
     "foreseen": 0
   },
-  "maren-30.0": {
-    "ms": 1866,
-    "day": 2387.725,
-    "clock": 0.557,
-    "rain": 29.4,
+  "t1e-30.0": {
+    "ms": 1911,
+    "day": 9541.165,
+    "clock": 0.5,
+    "rain": 0,
     "programs": 75,
     "foreseen": 0
   },
-  "maren-54.0": {
-    "ms": 4930,
-    "day": 2387.772,
-    "clock": 0.576,
+  "t1e-54.0": {
+    "ms": 5564,
+    "day": 9541.212,
+    "clock": 0.5,
     "rain": 0,
     "programs": 75,
     "foreseen": 0
