@@ -7,10 +7,13 @@ import { generatePlanet } from '../src/core/planet/generate.ts';
 import { derivePlanet } from '../src/core/planet/physics.ts';
 import { PRESETS } from '../src/core/planet/presets.ts';
 import { hashKey } from '../src/core/random.ts';
-import { rehearsalOf, SharedLife, writeCheckpoint } from '../src/core/shared.ts';
+import { rehearsalOf, SharedLife, writeCheckpoint, type SharedPlan } from '../src/core/shared.ts';
 
 /** The colony that stands for the shared one wherever rules are compared. */
 export const REHEARSAL = rehearsalOf({ world: 'maren', crew: 80, cargoTonnes: 900 });
+
+/** The same place, where people build their town themselves. */
+export const GRADUAL_REHEARSAL: SharedPlan = { ...REHEARSAL, founding: 'gradual' };
 
 /** Changes with every digit of a state. */
 export function fingerprintOf(state: ColonyState): string {

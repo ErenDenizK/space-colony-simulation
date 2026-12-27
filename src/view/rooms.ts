@@ -15,7 +15,7 @@ const DARK = 0.05;
 /** Somebody who stands in a lit or dark room. */
 export interface Inside {
   key: string;
-  /** Row of the house. */
+  /** Number of the house. Its row may change when the town grows. */
   house: number;
   placement: Placement;
 }
@@ -36,8 +36,8 @@ export class Rooms {
   private readonly waiting = new Set<number>();
 
   /** Whether the lamps of a house have to go out, because somebody waits to change places. */
-  isWaiting(house: number): boolean {
-    return this.waiting.has(house);
+  isWaiting(house: number | null): boolean {
+    return house !== null && this.waiting.has(house);
   }
 
   get isSettled(): boolean {

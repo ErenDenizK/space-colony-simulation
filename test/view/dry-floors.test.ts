@@ -6,7 +6,7 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { fitPattern, highestReach } from '../../src/view/look.ts';
 import { footprint, planSettlement, type GroundProbe } from '../../src/view/settlement.ts';
-import { probeOf } from '../../src/view/shown.ts';
+import { probeOf } from '../../src/view/ground-probe.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 
 /** About what a large town has after 40 years. */
@@ -35,7 +35,15 @@ function townOf(counts: Partial<Record<StructureKind, number>>): Structure[] {
     id,
     kind,
     number,
+    plot: id,
+    decision: null,
+    begunDay: null,
+    lead: null,
+    crew: 0,
+    spells: [],
+    growth: [],
     builtDay: 0,
+    doneDay: 0,
     status: 'working' as const,
     condition: 1,
     durability: 1,

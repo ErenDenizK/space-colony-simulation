@@ -20,12 +20,13 @@ import { isTakenApart } from '../../src/view/marks.ts';
 import { wreckIn } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
+import type { RaisedModel } from '../../src/view/objects/raising.ts';
 import type { WornPath } from '../../src/view/paths.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { passageOf } from '../../src/view/doors.ts';
 import { doorOf, type Pad, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
-import { FOLDED, type Town } from '../../src/view/town.ts';
+import type { Town } from '../../src/view/town.ts';
 import { RACK_STEPS } from '../../src/view/objects/racks.ts';
 import { troddenBy, waysOf, type Way } from '../../src/view/ways.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
@@ -60,8 +61,10 @@ interface Thing {
   lamps: readonly number[];
   /** Whether somebody is where a door hides them, or lets them out. */
   isAtDoor?: boolean;
-  /** Whether a closed hall of cloth stands over it, so that nobody sees it. */
+  /** Whether cloth hangs all around it, so that nobody sees it. */
   isHidden?: boolean;
+  /** For what goes up part by part: how much of it stands, from 0 to 1. */
+  raised?: { model: RaisedModel; share: number };
 }
 
 /** Something that did not pass smoothly from one moment to the next. */
@@ -80,6 +83,7 @@ class NotingTown {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: readonly number[] = [];
+  private aprons: number[] = [];
   private marks: number[] = [];
   private lights: Float32Array = new Float32Array(0);
   private moving: readonly Placement[] = [];
@@ -93,13 +97,20 @@ class NotingTown {
     growth: (row: number) => number,
     wear: (row: number) => number,
     marks: (row: number) => number,
+    apron: (row: number) => number,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
+    this.aprons = placements.map((_, row) => apron(row));
     if (paths !== this.paths) this.ways = paths.length > 0 ? waysOf(placements, paths) : [];
     this.paths = paths;
+  }
+
+  /** While years fly, a street is as worn as those who use it have made it, which `ways` tells. */
+  tread(): boolean {
+    return false;
   }
 
   setWear(wear: readonly number[]): void {
@@ -153,30 +164,32 @@ class NotingTown {
     const placeOf = ({ x, z }: Placement): string => `${x.toFixed(1)}/${z.toFixed(1)}`;
     const closed = new Set(
       this.placements.flatMap((p, row) =>
-        p.kind === 'site-tent' && this.grown[row] === 1 ? [placeOf(p)] : [],
+        p.kind === 'site-cloth' && this.grown[row] === 1 ? [placeOf(p)] : [],
       ),
     );
     this.placements.forEach((p, row) => {
-      const isHall = p.kind === 'site-tent';
-      // A hall stands up first, and then opens over the site.
-      const grown = isHall ? Math.min(1, this.grown[row]! / FOLDED.standing) : this.grown[row]!;
+      const isAround = p.kind === 'scaffold' || p.kind === 'site-cloth';
+      const grown = this.grown[row]!;
       if (grown <= 0) return;
-      const { height, lamps } = objectModel(p.kind, p.variant);
+      const model = objectModel(p.kind, p.variant);
+      const { height, lamps } = model;
+      const raised = isAround ? { model: model as RaisedModel, share: grown } : null;
       const wreck = wreckIn(this.worn[row]!);
       const left = isTakenApart(this.marks[row]!) ? Math.min(1, height) / height : 0.8;
       // One thing in the place of another is still the same thing for whoever looks.
       const isSwapped = p.replaces || p.isReplaced;
-      const which = isSwapped || isHall ? placeOf(p) : row;
+      const which = isSwapped || isAround ? placeOf(p) : row;
       things.set(`${p.kind}#${which}`, {
         name: p.kind,
         x: p.x,
         y: p.y,
         z: p.z,
-        height: height * p.scale * grown,
+        height: raised ? raised.model.stirs(0, grown) : height * p.scale * grown,
+        ...(raised && { raised }),
         shape: `${p.kind}/${p.variant}`,
         wreck: wreck * (1 - left),
         lamps: [...this.lights.subarray(row * MAX_LAMPS, row * MAX_LAMPS + lamps.length)],
-        isHidden: !isHall && closed.has(placeOf(p)),
+        isHidden: !isAround && closed.has(placeOf(p)),
       });
     });
     const count = new Map<string, number>();
@@ -228,7 +241,7 @@ class NotingTown {
         height: Math.hypot(pad.slope[0] * pad.halfWidth, pad.slope[1] * pad.halfDepth) + pad.sunk,
       });
     this.ways.forEach((way, row) => {
-      const share = troddenBy(way, (end) => this.grown[end]!);
+      const share = troddenBy(way, (end) => this.grown[end]! * Math.min(1, 2 * this.aprons[end]!));
       if (share === 0) return;
       const [x, z] = way.points[Math.floor(way.points.length / 2)]!;
       things.set(`way#${row}`, { ...flat, name: 'way', x, y: 0, z, height: WAY * share });
@@ -284,7 +297,12 @@ function compare(
     const part = one.name === 'stores-rack' ? 1 / RACK_STEPS : 1;
     if (old.shape !== one.shape)
       note(one.name, 'turns into another', part * one.height * seen.scale);
-    else note(one.name, 'grows', Math.abs(one.height - old.height) * seen.scale);
+    else {
+      const [from, to] = [old.raised, one.raised];
+      const meters =
+        from && to ? to.model.stirs(from.share, to.share) : Math.abs(one.height - old.height);
+      note(one.name, 'grows', meters * seen.scale);
+    }
     const ago = was(old);
     // Whatever stays while the eye moves passes as smoothly as the eye.
     const meters = Math.hypot(one.x - old.x, one.y - old.y, one.z - old.z);

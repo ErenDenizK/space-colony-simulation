@@ -14,11 +14,17 @@ import {
   type IUniform,
   type Texture,
 } from 'three';
+import { clamp } from '../core/math.ts';
 
 /** Texels along each side. Around the town, one is about 25 m wide. */
 const SIDE = 1024;
 /** While the weather changes slowly, each picture draws one of so many strips. */
 const STRIPS = 8;
+/**
+ * All strips are new again before the clouds have drifted so far, in meters. A page that draws few
+ * pictures in a second draws more strips in each, or the edge of a shade would jump over a street.
+ */
+const ROUND = 8;
 /** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
 const JUMP = { cover: 0.004, meters: 25 };
 
@@ -42,6 +48,8 @@ export class CloudShade {
   /** What each strip shows. */
   private readonly strips: (Weather | null)[] = Array.from({ length: STRIPS }, () => null);
   private next = 0;
+  /** Where the clouds were in the last picture. */
+  private last: Vector3 | null = null;
 
   constructor() {
     this.target.texture.name = 'cloud shade';
@@ -64,7 +72,10 @@ export class CloudShade {
       fair: shared.uFairClouds!.value as number,
       veil: (shared.uVeil!.value as Vector2).x,
     };
-    const { target, strips } = this;
+    const { target, strips, last } = this;
+    const moved = now.fair > 0 && last ? now.drift.distanceTo(last) : 0;
+    this.last = now.drift;
+    let left = clamp(Math.ceil((moved / ROUND) * STRIPS), 1, STRIPS);
     const width = target.height / STRIPS;
     target.scissorTest = true;
     if (strips.some((strip) => !strip || hasJumped(strip, now))) {
@@ -73,14 +84,16 @@ export class CloudShade {
       strips.fill(now);
       return;
     }
+    const first = this.next;
     for (let i = 0; i < STRIPS; i += 1) {
-      const at = (this.next + i) % STRIPS;
+      const at = (first + i) % STRIPS;
       if (isSame(strips[at]!, now)) continue;
       target.scissor.set(0, at * width, target.width, width);
       draw(target);
       strips[at] = now;
       this.next = at + 1;
-      return;
+      left -= 1;
+      if (left === 0) return;
     }
   }
 }

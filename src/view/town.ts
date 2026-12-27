@@ -36,7 +36,7 @@ import {
   type WebGLRenderer,
   Euler,
 } from 'three';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { Copies, type Casters, type Copy, type ModelMaterials } from './copies.ts';
 import { Floor } from './floor.ts';
@@ -52,7 +52,9 @@ import { CRATES } from './objects/homes.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
-import { troddenBy, stretchesOf, waysOf, type Way } from './ways.ts';
+import { ownerOrSpot } from './names.ts';
+import { Streets } from './streets.ts';
+import type { Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -221,20 +223,6 @@ function placed(
   );
 }
 
-/** Share of its length that a folded hall of cloth takes, and when its hoops stand. */
-export const FOLDED = { long: 0.07, standing: 0.66 };
-
-/** A hall of cloth comes as a bundle of hoops. They stand up, and people draw them out. */
-function drawnOut(p: Placement, turn: Quaternion, cover: number): Matrix4 {
-  const { long: least, standing: stands } = FOLDED;
-  const long = least + (1 - least) * smoothstep(stands, 1, cover);
-  const { width } = objectModel(p.kind, p.variant);
-  const matrix = placed(p, turn, Math.min(1, cover / stands));
-  return matrix
-    .multiply(new Matrix4().makeTranslation(((long - 1) * width) / 2, 0, 0))
-    .multiply(new Matrix4().makeScale(long, 1, 1));
-}
-
 export class Town {
   /** What the eye sees, what throws shadows, and thin lines that come after the air. */
   readonly solids = new Group();
@@ -255,6 +243,7 @@ export class Town {
   private worn: number[] = [];
   /** What the past has left on each building, packed. */
   private marks: number[] = [];
+  private aprons: number[] = [];
   /** How buildings move, by their row. */
   private acts: ReadonlyMap<number, Movement> = new Map();
   /** The number of each row among the copies. */
@@ -271,10 +260,7 @@ export class Town {
   private lampSeen: { focus: Vector3; position: Vector3 } | null = null;
   private litTexture: DataTexture | null = null;
   private lampPlaces: DataTexture | null = null;
-  private paths: readonly WornPath[] = [];
-  private ways: readonly Way[] = [];
-  /** Whether anybody goes there by now, for each of them. */
-  private trodden: readonly number[] = [];
+  private readonly streets = new Streets();
   /** The ground around all that stands here, for whoever draws finer things on it. */
   readonly settled: GroundMap;
   private sparks: Points | null = null;
@@ -386,6 +372,7 @@ export class Town {
       () => 0,
       () => 0,
     );
+    this.tread(null);
     this.setLights(new Float32Array(0), null);
     this.settled.setWarmth([]);
     this.setSettling(
@@ -471,9 +458,7 @@ export class Town {
     const { fresh } = this.settled;
     const usedAt = (row: number): number => fresh[row] ?? 1;
     return [
-      this.ways.flatMap((what, i) =>
-        this.trodden[i] ? [{ what, used: Math.min(...what.ends.map(usedAt)) }] : [],
-      ),
+      this.streets.inUse(usedAt),
       this.placements.flatMap((what, row) =>
         (this.grown[row] ?? 0) > 0.6 ? [{ what, used: usedAt(row) }] : [],
       ),
@@ -496,18 +481,23 @@ export class Town {
     return this.stonesInSurf;
   }
 
-  /** Places the objects. Rows of `growth`, `wear`, and `marks` match `placements`. */
+  /**
+   * Places the objects. Rows of `growth`, `wear`, `marks`, and `apron` match `placements`. The last
+   * one is that of `Shown` in `sites.ts`. The ways on the ground change with the next `tread`.
+   */
   setSettlement(
     placements: readonly Placement[],
     paths: readonly WornPath[],
     growth: (row: number) => number,
     wear: (row: number) => number,
     marks: (row: number) => number = () => 0,
+    apron: (row: number) => number = () => 1,
   ): void {
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
+    this.aprons = placements.map((_, row) => apron(row));
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -518,7 +508,12 @@ export class Town {
         this.town = Math.max(this.town, away);
     });
     this.areas.setTown(this.town);
-    this.layWays(paths);
+    // Feet wear a new way while people heap soil against the walls, and not all at once.
+    this.streets.lay(
+      placements,
+      paths,
+      (row) => this.grown[row]! * Math.min(1, 2 * (this.aprons[row] ?? 1)),
+    );
     this.walksStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
@@ -527,16 +522,16 @@ export class Town {
     this.windowsStale = true;
   }
 
-  /** Presses the ways into the ground on which people go by now. Most days bring no other. */
-  private layWays(paths: readonly WornPath[]): void {
-    const isNew = paths !== this.paths;
-    if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
-    this.paths = paths;
-    const growth = (row: number): number => this.grown[row]!;
-    const used = this.ways.map((way) => troddenBy(way, growth));
-    if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
-    this.trodden = used;
-    this.settled.setWays(stretchesOf(this.ways, growth));
+  /**
+   * Presses the ways into the ground on which people go by now, as far as they have worn it after
+   * some seconds, or at once without seconds. Returns whether that has changed anything.
+   */
+  tread(seconds: number | null): boolean {
+    const stretches = this.streets.at(seconds);
+    if (!stretches) return false;
+    this.settled.setWays(stretches);
+    this.walksStale = true;
+    return true;
   }
 
   /** Changes how things look, but not their shape: their colors, and the plants in the beds. */
@@ -558,17 +553,23 @@ export class Town {
       const share = clamp(this.grown[row]!, 0.02, 1);
       const { tall, built, lean } = standing(p.kind, share);
       // What is built onto a house leans, cracks, and fades like that house.
-      const lot = p.structure ?? (p.on === undefined ? null : this.placements[p.on]!.structure);
-      const random = new RandomStream('tone', lot ?? row);
+      const owner = p.on === undefined ? p : this.placements[p.on]!;
+      // Those of a scaffold and its cloth follow from its shape, which stays as long as it stands.
+      const isAround = p.kind === 'scaffold' || p.kind === 'site-cloth';
+      const random = isAround
+        ? new RandomStream('tone', 'site', p.variant)
+        : new RandomStream('tone', ownerOrSpot(owner));
       this.copyOf.set(row, copies.length);
       copies.push({
         model: objectModel(p.kind, p.variant),
-        matrix: p.kind === 'site-tent' ? drawnOut(p, turn, share) : placed(p, turn, tall, lean),
+        matrix: placed(p, turn, tall, lean),
         state: [
           row,
           this.worn[row]!,
           random.uniform(),
-          p.dyes ?? random.between(0.9, 1.06) + TONE_ROOM * withBuilt(this.marks[row]!, built),
+          p.dyes ??
+            random.between(0.9, 1.06) +
+              TONE_ROOM * withBuilt(this.marks[row]!, built, this.aprons[row]!),
         ],
         scale: p.scale,
         motion: this.acts.get(row) ?? p.motion,
@@ -748,8 +749,8 @@ export class Town {
     let least = Infinity;
     for (const { row, window, center, heading } of this.litWindows()) {
       const { kind, variant } = this.placements[row]!;
-      // The whole of a greenhouse glows, and not one lamp in it.
-      if (kind === 'greenhouse' || kind === 'site-tent') continue;
+      // The whole of a greenhouse or of a site glows, and not one lamp in it.
+      if (kind === 'greenhouse' || kind === 'site-cloth') continue;
       const [dx, dz] = [eye.x - center.x, eye.z - center.z];
       const isFacing = Math.sin(heading) * dx + Math.cos(heading) * dz > 0;
       const isKept = this.lamp !== null && center.distanceTo(this.lamp.center) < 0.3;

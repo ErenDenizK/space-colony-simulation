@@ -364,8 +364,8 @@ function roomsOf({ placements, stays, lights, day, hour }: TownNow): Room[] {
 
 const doorsOf = ({ placements, doors }: TownNow): (Spot & { key: number; open: number })[] =>
   [...doors].map(([row, moved]) => {
-    const { x, y, z } = placements[row]!;
-    return { key: row, open: 'share' in moved ? moved.share : 0, x, y: y + 1, z };
+    const { structure, x, y, z } = placements[row]!;
+    return { key: structure ?? -1 - row, open: 'share' in moved ? moved.share : 0, x, y: y + 1, z };
   });
 
 /** Entries of the log between two days that somebody could have heard. */

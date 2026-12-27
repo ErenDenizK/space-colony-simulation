@@ -6,7 +6,7 @@
 import { Vector3 } from 'three';
 import { clamp, lerp } from '../core/math.ts';
 import type { Answering } from '../view/asking.ts';
-import type { Place } from '../view/shown.ts';
+import type { Place } from '../view/reading.ts';
 import type { EyePose } from '../view/stage.ts';
 import { groundAt, shoreAt } from '../view/world.ts';
 

@@ -33,7 +33,7 @@ Two consequences matter most:
 
 ## The simulation
 
-`runColony` founds a colony and steps it ten days at a time. In every step, 23 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
+`runColony` founds a colony and steps it ten days at a time. In every step, 25 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
@@ -43,6 +43,16 @@ Two consequences matter most:
 - **Math is our own.** `src/core/math.ts` builds sine, exponential, and logarithm from basic arithmetic, because browsers disagree in the last digits, and a colony amplifies them.
 
 To add a world, a structure, a system, or an event, see [Adding something](#adding-something).
+
+### Building sites
+
+A site has a life of its own, from the stake in the ground to the finished building. `Site` in `types.ts` is what both have in common: the plot, which never changes, the number of its name, the decision behind it, its first day, who leads, how many came, what each of them did (`spells`), and how the work grew (`growth`). `Project` is a site that is still open, and `Structure` is one that is finished on `doneDay`.
+
+- **`src/core/colony/sites.ts` answers what a picture asks:** `openSites(state, day)`, `crewOn(site, day)`, and `shareDone(site, day, labor)`.
+- **The rules think in steps of ten days, and the page does not.** `withWorkUnderWay` in `src/core/shared.ts` lives the next step on a copy and takes only its open sites. So the page can show who works there at this hour, and nothing else that is dated after now.
+- **A founding that takes time** is packed in `src/core/colony/founding.ts`. `home-ship.ts` holds what the ship gives, `waiting.ts` what can wait and why, `moving.ts` how the log tells of a move, and `systems/ship.ts` writes down every step aboard in `state.ship.days`. Times without wall panels are in `state.ship.halts`, and whoever is seriously ill is in `state.ship.sick`. `src/app/building-words.ts` has the words for all of it.
+- **An event can have happened before the end of its step.** `trueDay` gives the day with its fraction, for the first crates, the first crew, and each finished building of a gradual founding. Everything else has only `day`.
+- **`node tools/first-days.ts`** prints the first days of the trial hour by hour. **`node tools/gate.ts`** compares both foundings on every world. **`node tools/same.ts <folder>`** shows whether another version of the core still gives the same colonies.
 
 ### Forks
 
@@ -62,7 +72,7 @@ One colony lives by the real calendar and is the same for everybody. `src/core/s
 
 `test/core/shared.test.ts` fails if somebody forgets. It compares the fingerprint of a rehearsal, and it lives on with a stored colony of every earlier version.
 
-`src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is.
+`src/app/shared.ts` holds what the page needs during a visit, and `visit-words.ts` the sentences for somebody who comes back. A town that still grows keeps every house in its place, so `ColonyView.grow` takes in a later state while the eye stays where it is and everybody goes on walking. `ColonyView.prepare` reads that state before, in pieces, so that the picture does not stop. See [what goes on and what is read](#what-goes-on-and-what-is-read).
 
 `src/app/watching.ts` says what a visitor is looking at: the colony as it is now, one day of it, its years, or something told apart from the town. Only the first of these is today, although a life or an old day can end on the same date. Four things ask it: whether the next step is shown, on which day the picture stands, what the button beside the years says and does, and whether the visit is remembered. A step that is over while the visitor looks at something else waits, and counts as news until the page has shown it.
 
@@ -226,6 +236,15 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 A `Town` holds everything about one settlement that the graphics card needs: objects, lights, paths, shadows. The `Stage` owns the ground, the air, and the star, which two futures share. With a `Split`, it draws the scene and the air twice, each on its side of the border, and then the glow and the tone curve once over both. `ShownColony` does the same for the record: it knows who is at home, what is lit, and what has been built on a day. The way down ends at a window that stands in both futures.
 
+### What goes on and what is read
+
+A colony that lives by the calendar hands over a later state every few hours, and nobody may see when (decision [0069](decisions/0069-a-step-that-nobody-sees.md)). So two things are kept apart:
+
+- **`ShownColony` holds what goes on:** walks, doors, how far a thing has risen, how bright a lamp is. It lives as long as the picture of its colony. A new field is remembered by itself.
+- **`Reading` holds what follows from one state:** where things stand, records, errands. `ShownColony.grow` replaces it as a whole. Put a field there if a later state could make it wrong.
+
+Rows change when a town is laid out anew. Whatever is remembered about a thing goes by its name (`names.ts`). A later layout keeps the streets of the one before (`kept-ways.ts`). The guard is `test/view/calendar.test.ts`. If the picture tells the town something new, add it to `FIELDS` in `test/view/living.ts`.
+
 ### Windows and people
 
 `household.ts` furnishes the rooms around the window that the descent ends at. The work of the resident decides the things, the family sits beside them, and the food and power of the colony decide what is on the shelf. It chooses by person, so the same person always does the same.
@@ -246,7 +265,9 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **When the years stand still,** everybody gets an errand of that day, and new groups set out within 25 seconds.
 - **For readers who asked for less motion,** nobody walks. While the years pass, nobody is drawn outside, because people could only appear and vanish. Once the years stand still, everybody stands somewhere on their errand of that day.
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
-- **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side, and in front of a door they fall in behind each other.
+- **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side. A lock holds one suit, so they go through a door one after the other, and wait for each other in front of it.
+- **Room for each other.** A walk is a line and a time (`walk-line.ts`, `doors.ts`), so any moment of it can be drawn again. What people do because of others comes on top (`walk.ts` keeps it): a step to the right and a slower pace (`crowd.ts`), and a place in the line before a busy door (`doorways.ts`). It follows from the last picture, so it only happens while pictures follow each other closely.
+- **Rovers** (`rovers.ts`) drive along the tracks, turn in a loop at both ends, and keep their distance from people.
 
 `outdoorsOn` holds back all errands that can wait, and where the rays of a giant leave less than 30% of the usual time outside, it holds them back on every day. A stone, a ship, a repair, and a newborn cannot.
 

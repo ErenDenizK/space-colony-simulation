@@ -49,6 +49,7 @@ For a batch, or for one helper:
 - Give a reason with a rule, so that the reader can judge cases the rule did not foresee.
 - Fewer rules work better. Before adding one, look for one to remove. (**opinion**, and **ours**)
 - Tell a helper what to return and how short. Ask it to separate what it ran from what it assumes.
+- For anything that stands or moves in the town, answer five questions before it is built: what is next to it, who walks there, what happens halfway, how it looks from afar and from close by, and what it costs. The first hall over building sites was looked at alone and closed. A count over a century then found that it cut into a neighbor at 16 of 53 sites and closed the door of a lived-in house at all 10 additions. That count takes half a minute and draws nothing. (**ours**)
 
 Habits of Opus 5.6 worth knowing, all **official** ([source](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)):
 
@@ -70,11 +71,13 @@ From Anthropic's own multi-hour experiments ([1](https://www.anthropic.com/engin
 
 Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
 
+- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The rule in `.claude/settings.json` did not stop the question in a cloud session that was already running. So the lead writes [work for the Mac](board.md#work-for-the-mac) on the board and pushes, the Mac session watches the branch, and it answers with messages. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
 - **One worktree, one branch, one builder.** Nobody writes into the folder of another, and one session merges, one branch at a time, with all tests after each. Give every worktree its own cache. Two that shared one deleted each other's results.
 - **Compile what was merged.** Run `npm run shaders` after every merge that touches `src/view/shaders` or `src/view/eyes`, and before every push. Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
 - **Let somebody look for what is missing.** Whoever merges sees what came in, and not what stayed behind. After a gathering, one helper searches only for losses: commits without files, imports of an older version, titles of tests that are gone, and requests in handover pages that nobody answered. A second one tries to refute each find. It cost less than any of the features that it brought back. (2026-12-26)
 - **Freeze what a slow tool reads.** A picture taken from a folder in which somebody types shows half of an idea. `tools/shoot.ts` does not reload, but it does read the files once at the start.
 - **Design, doubt, then build.** One designer for each question writes a specification with sources and small trials. Then two skeptics get the specification, not the discussion: one checks the physics, one plays the visitor. Only then does somebody build it.
+- **Nobody waits for a picture.** On 26 December, about half of the lead's time went into drawings, tests, and waiting, one after another. Drawing belongs to the session with a graphics card, long checks run in the background, and the lead goes on with something that does not need them.
 - **The processor is the limit, not the helpers.** Four cores carry about six builders. With twelve, tests failed only because they took too long. Let one lock guard everything that draws, pass `--maxWorkers=2` to the tests, and ask with 6 seeds before asking with 24.
 - **Tell each one what the others change right now,** and which files to touch only in single lines.
 - **Tests stand in one line.** Seven runs at once took forty minutes each, and some never began. The same runs one after another, with three workers and a high priority, took two. The full suite belongs to GitHub.

@@ -72,6 +72,13 @@ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 /** Smallest x and z, and largest x and z, in meters. */
 export type Area = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
 const EVERYWHERE: Area = [-Infinity, -Infinity, Infinity, Infinity];
+/** Whether an area reaches into a square around a place. */
+export const touches = (
+  [minX, minZ, maxX, maxZ]: Area,
+  x: number,
+  z: number,
+  half: number,
+): boolean => minX < x + half && maxX > x - half && minZ < z + half && maxZ > z - half;
 
 /** A finely drawn square of the ground, for `uSettled`, `uSettledTown`, and `uSettledNear`. */
 export interface Square {
@@ -124,7 +131,9 @@ export class GroundMap {
     drawn: number;
   })[] = [];
   /** The last changes, the newest one last. */
-  private changes: { version: number; area: Area }[] = [{ version: 1, area: EVERYWHERE }];
+  private changes: { version: number; areas: readonly Area[] }[] = [
+    { version: 1, areas: [EVERYWHERE] },
+  ];
   private townStale = true;
   private nearStale = true;
 
@@ -255,7 +264,7 @@ export class GroundMap {
     const now = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
       one.toArray(),
     );
-    if (this.rain.value !== rain || !isSame(before.flat(), now.flat())) this.change(EVERYWHERE);
+    if (this.rain.value !== rain || !isSame(before.flat(), now.flat())) this.change([EVERYWHERE]);
     this.rain.value = rain;
     this.lay(
       [this.pads],
@@ -386,32 +395,16 @@ export class GroundMap {
     reach: ((row: readonly number[]) => number) | null,
     rows: readonly (readonly number[])[],
   ): void {
-    const before = this.rows.get(layers[0]!) ?? [];
-    let area: Area | null = null;
-    for (let i = 0; i < Math.max(before.length, rows.length); i += 1) {
-      const [old, now] = [before[i], rows[i]];
-      if (old && now && isSame(old, now)) continue;
-      for (const row of [old, now]) {
-        if (!row) continue;
-        const [x, z] = [row[0]!, row[1]!];
-        // A way holds its other end next, and half its width after that.
-        const [toX, toZ] = reach ? [x, z] : [row[2]!, row[3]!];
-        const far = reach ? reach(row) : 6 * row[4]! + 8;
-        area = joined(area, [
-          ...[Math.min(x, toX) - far, Math.min(z, toZ) - far],
-          ...[Math.max(x, toX) + far, Math.max(z, toZ) + far],
-        ] as unknown as Area);
-      }
-    }
-    if (!area) return;
+    const areas = changedBetween(this.rows.get(layers[0]!) ?? [], rows, reach);
+    if (areas.length === 0) return;
     this.rows.set(layers[0]!, rows);
     fill(layers, rows);
-    this.change(area);
+    this.change(areas);
   }
 
-  private change(area: Area): void {
+  private change(areas: readonly Area[]): void {
     this.townStale = this.nearStale = true;
-    this.changes.push({ version: this.version + 1, area });
+    this.changes.push({ version: this.version + 1, areas });
     if (this.changes.length > KNOWN_CHANGES) this.changes.shift();
   }
 
@@ -420,12 +413,10 @@ export class GroundMap {
     return this.changes.at(-1)!.version;
   }
 
-  /** Where the map has changed since it had a version, or null if it has not. */
-  changedSince(version: number): Area | null {
-    if (version < this.changes[0]!.version - 1) return EVERYWHERE;
-    return this.changes
-      .filter((change) => change.version > version)
-      .reduce<Area | null>((all, { area }) => joined(all, area), null);
+  /** All places where the map has changed since it had a version. */
+  changedSince(version: number): readonly Area[] {
+    if (version < this.changes[0]!.version - 1) return [EVERYWHERE];
+    return this.changes.filter((change) => change.version > version).flatMap(({ areas }) => areas);
   }
 
   /** Makes the map of the town as wide as it has to be. */
@@ -453,7 +444,7 @@ export class GroundMap {
 
   /** The next frame draws the map anew. */
   forget(): void {
-    this.change(EVERYWHERE);
+    this.change([EVERYWHERE]);
   }
 
   /** Brings the map up to date for an eye that needs a part of the ground in more detail. */
@@ -498,13 +489,7 @@ export class GroundMap {
     const tile = square.right === 1 ? square.near : square.town;
     const isKept = tile.x === x && tile.y === z && tile.z === half;
     tile.set(x, z, half, uniforms.uSettledTown.w);
-    const changed = this.changedSince(square.drawn);
-    const isTouched =
-      changed !== null &&
-      changed[0] < x + half &&
-      changed[2] > x - half &&
-      changed[1] < z + half &&
-      changed[3] > z - half;
+    const isTouched = this.changedSince(square.drawn).some((area) => touches(area, x, z, half));
     if (tile.w > 0 && (!isKept || isTouched))
       this.drawTile(square.target, tile, square.right, false);
     square.drawn = this.version;
@@ -589,8 +574,39 @@ const imageOf = (size: number): WebGLRenderTarget =>
 const isSame = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((value, i) => value === b[i]);
 
-const joined = (a: Area | null, b: Area): Area =>
-  a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b;
+/**
+ * Where the ground changes if a layer gets other rows. `reach` is that of `lay`. A street that bends
+ * must not count for the whole town, so each row that is new or gone has an area of its own.
+ */
+export function changedBetween(
+  before: readonly (readonly number[])[],
+  after: readonly (readonly number[])[],
+  reach: ((row: readonly number[]) => number) | null,
+): Area[] {
+  const areaOf = (row: readonly number[]): Area => {
+    const [x, z] = [row[0]!, row[1]!];
+    // A way holds its other end next, and half its width after that.
+    const [toX, toZ] = reach ? [x, z] : [row[2]!, row[3]!];
+    const far = reach ? reach(row) : 6 * row[4]! + 8;
+    return [
+      ...([Math.min(x, toX) - far, Math.min(z, toZ) - far] as const),
+      ...([Math.max(x, toX) + far, Math.max(z, toZ) + far] as const),
+    ];
+  };
+  const others: (readonly number[])[] = [];
+  for (let i = 0; i < Math.max(before.length, after.length); i += 1) {
+    const [old, now] = [before[i], after[i]];
+    if (old && now && isSame(old, now)) continue;
+    if (old) others.push(old);
+    if (now) others.push(now);
+  }
+  if (reach) return others.map(areaOf);
+  // In which order ways are drawn makes no difference. So one that has only moved up in the list is
+  // here twice, and has not changed.
+  const times = new Map<string, number>();
+  for (const row of others) times.set(row.join(), (times.get(row.join()) ?? 0) + 1);
+  return others.filter((row) => times.get(row.join()) === 1).map(areaOf);
+}
 
 // How far from its place a row changes the ground, never less than `SETTLING_VERTEX` has it.
 const widthOf = (row: readonly number[]): number => Math.hypot(row[4]!, row[5]!);

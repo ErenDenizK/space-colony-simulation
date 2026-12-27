@@ -5,6 +5,7 @@ import { chanceWithin, happensWithin } from '../../random.ts';
 import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
 import {
   ageYears,
+  countOf,
   eventsOf,
   isSpared,
   living,
@@ -15,19 +16,24 @@ import {
   recordDeaths,
   shortageCause,
   standing,
+  structureName,
   structuresOf,
 } from '../colony.ts';
 import { HOUSE_CAPACITY } from '../content.ts';
 import { YOURS } from '../events.ts';
+import { shipBeds, sickBay } from '../home-ship.ts';
 import { DISTANCE_SPREAD, WATCHED_ACCIDENTS, blameLapse, praiseRule, ruleOf } from '../rules.ts';
 import { safetyFromKnowledge } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type EventCause,
+  type Occupation,
   type Person,
+  type Site,
 } from '../types.ts';
 import { lonelyRisk, lossOf } from './ties.ts';
 import { OUTSIDE, WORKING_AGE, worksOutside } from './labor.ts';
@@ -67,15 +73,105 @@ export function medicalCare(context: ColonyContext): number {
   const { state } = context;
   const clinics = structuresOf(state, 'clinic').length;
   const people = living(state).length;
-  const room = clamp((clinics * 160) / Math.max(1, people), 0, 1);
+  const room = clamp((clinics * 160) / Math.max(1, people) + sickBay(state), 0, 1);
   return clamp((0.35 + 0.65 * room) * state.labor.coverage.medic, 0, 1);
+}
+
+/**
+ * In a town that builds itself, nobody dies of an illness out of nowhere. So many times more
+ * people fall seriously ill than die of it (invented), and it takes some weeks until it is known.
+ */
+const SERIOUS = 2.5;
+const SICK_DAYS = [20, 50] as const;
+
+/** What each trade does all day, for an accident that happened nowhere else than at work. */
+const DAILY_WORK: Readonly<Record<Occupation, string>> = {
+  engineer: 'Engineers repair machines that cannot all be stopped.',
+  grower: 'Growers work between pumps, tanks, and hot lamps.',
+  medic: 'Medics go out to everybody who is hurt.',
+  builder: 'Builders lift walls that weigh more than a car.',
+  miner: 'Miners work under rock that can fall.',
+  teacher: 'Teachers help with the heavy work too.',
+};
+
+/** Tells that somebody is seriously ill, and who looks after them. */
+function fallIll(context: ColonyContext, person: Person, causes: EventCause[], days: number): void {
+  const { state } = context;
+  const medic = living(state)
+    .filter(({ id, occupation }) => occupation === 'medic' && id !== person.id)
+    .sort((a, b) => b.skill - a.skill)[0];
+  const age = Math.floor(ageYears(state, person));
+  const event = record(state, {
+    kind: 'illness',
+    weight: 1,
+    text: `${person.name}, ${age === 0 ? 'a baby' : age}, is seriously ill.${medic ? ` ${medic.name}, a medic, looks after ${person.female ? 'her' : 'him'}.` : ''}`,
+    causes: [...causes, { fact: 'Far from Earth, the body fights illnesses less well.' }],
+    people: medic ? [person.id, medic.id] : [person.id],
+  });
+  state.ship!.sick.push({ person: person.id, event, until: state.clock.day + days });
+}
+
+/** Those who were seriously ill long enough live or die now. */
+function settleIllnesses(context: ColonyContext, care: number): void {
+  const { state } = context;
+  const { ship } = state;
+  if (!ship || ship.sick.length === 0) return;
+  const { day } = state.clock;
+  for (const { person: id, event, until } of ship.sick) {
+    const person = state.people[id]!;
+    if (person.end || until > day) continue;
+    if (luck(context, 'illness', id).chance(1 / SERIOUS)) {
+      const known = state.log[event]!.causes.filter((cause) => 'event' in cause);
+      const why = explainDeath(context, person, 'illness', care, 0);
+      recordDeaths(context, [person], 'illness', [{ event }, ...known, ...why], 'after an illness');
+    } else {
+      record(state, {
+        kind: 'illness-ended',
+        weight: 0,
+        text: `${person.name} is well again.`,
+        causes: [{ event }],
+        people: [id],
+      });
+    }
+  }
+  ship.sick = ship.sick.filter(({ person, until }) => until > day && !state.people[person]!.end);
+}
+
+/** The site where somebody worked in this step, as long as it is remembered who came. */
+function siteOf({ projects, structures, clock }: ColonyState, person: number): Site | undefined {
+  const start = clock.day - STEP_DAYS;
+  const isThere = ({ spells }: Site): boolean =>
+    spells.some((spell) => spell.person === person && spell.until > start);
+  return projects.find(isThere) ?? structures.findLast(isThere);
+}
+
+/** Where somebody had an accident, and what they did there, in a town that builds itself. */
+function placeOfAccident(
+  state: ColonyState,
+  person: Person,
+): { detail: string; causes: EventCause[] } {
+  const detail = 'in an accident at work';
+  const site = state.ship ? siteOf(state, person.id) : undefined;
+  if (!site) {
+    const { occupation } = person;
+    return { detail, causes: state.ship && occupation ? [{ fact: DAILY_WORK[occupation] }] : [] };
+  }
+  let days = 0;
+  for (const spell of site.spells) if (spell.person === person.id) days += spell.days;
+  const who = person.female ? 'She' : 'He';
+  const name = structureName(site);
+  const did =
+    site.lead === person.id
+      ? `${who} led the work on ${name}.`
+      : `${who} had worked on ${name} for ${countOf(Math.max(1, Math.round(days)), 'day')}.`;
+  return { detail: `in an accident at ${name}`, causes: [{ fact: did }] };
 }
 
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
-  reads: ['clock', 'structures', 'labor', 'shortages', 'rules', 'ties', 'environment'],
-  writes: ['people', 'society', 'log'],
+  reads: ['clock', 'structures', 'projects', 'labor', 'shortages', 'rules', 'ties', 'environment'],
+  writes: ['people', 'society', 'ship', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
     const people = living(state);
@@ -102,11 +198,14 @@ export const healthSystem: ColonySystem = {
     const watched = ruleOf(state, 'never-alone') ? WATCHED_ACCIDENTS : 1;
     const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
+    settleIllnesses(context, care);
+    const sick = new Set(state.ship?.sick.map(({ person }) => person));
 
     const chances = luckOfEach(context, 'life');
     const accidents: Person[] = [];
     const taken: Person[] = [];
     for (const person of people) {
+      if (person.end) continue;
       const age = ageYears(state, person);
       const random = chances(person.id);
       const fate = random.uniform();
@@ -143,8 +242,15 @@ export const healthSystem: ColonySystem = {
       const cancer = age > 28 ? ((person.doseMilliSievert / 1000) * 0.05) / 50 : 0;
       const lonely = lonelyRisk(state, person);
       const yearly = natural * (1 + lonely) + infant + weakness + cancer;
-      if (happensWithin(fate, yearly, STEP_DAYS)) {
-        const cause = cancer > natural + weakness ? 'cancer' : age > 66 ? 'old age' : 'illness';
+      const cause = cancer > natural + weakness ? 'cancer' : age > 66 ? 'old age' : 'illness';
+      const isTold = state.ship !== null && cause === 'illness';
+      if (isTold && !sick.has(person.id) && happensWithin(fate, yearly * SERIOUS, STEP_DAYS)) {
+        const why = weakness > 0 ? explainDeath(context, person, cause, care, weakness) : [];
+        const known = why.filter((one) => 'event' in one);
+        fallIll(context, person, known, Math.round(random.between(...SICK_DAYS)));
+        continue;
+      }
+      if (!isTold && happensWithin(fate, yearly, STEP_DAYS)) {
         const why = [
           // Would they have lived with somebody beside them?
           ...(happensWithin(fate, yearly - natural * lonely, STEP_DAYS)
@@ -161,7 +267,7 @@ export const healthSystem: ColonySystem = {
         recordDeaths(context, [person], cause, why, detail);
         continue;
       }
-      if (age >= WORKING_AGE && age < 70 && person.occupation) {
+      if (age >= WORKING_AGE && age < 70 && person.occupation && !sick.has(person.id)) {
         const risky = OUTSIDE.includes(person.occupation) ? 1.5 : 0.4;
         const rate =
           0.0011 *
@@ -182,21 +288,20 @@ export const healthSystem: ColonySystem = {
     }
     for (const person of accidents) {
       if (person.end) continue;
-      const causes: EventCause[] = [
-        {
-          fact:
-            experiment.planet.parameters.siteAltitudeKilometers > 0
-              ? 'Work on the platform happens above a very long fall.'
-              : facts.site.pressureBar < 0.3
-                ? 'Every job outside depends on one suit.'
-                : 'Heavy work far from help is dangerous.',
-        },
-      ];
+      const { detail, causes } = placeOfAccident(state, person);
+      causes.push({
+        fact:
+          experiment.planet.parameters.siteAltitudeKilometers > 0
+            ? 'Work on the platform happens above a very long fall.'
+            : facts.site.pressureBar < 0.3
+              ? 'Every job outside depends on one suit.'
+              : 'Heavy work far from help is dangerous.',
+      });
       const { storm } = state.environment;
       if (storm && force > 0.2) causes.unshift({ event: storm.event });
       if (fatigue > 1.3) causes.unshift({ fact: 'Too few engineers do too much work.' });
       causes.unshift(...blameLapse(state, 'never-alone', []));
-      recordDeaths(context, [person], 'accident', causes, 'in an accident at work');
+      recordDeaths(context, [person], 'accident', causes, detail);
     }
   },
 };
@@ -244,7 +349,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   }
   if (society.outbreak) return society.outbreak;
 
-  const beds = standing(state, 'house').length * HOUSE_CAPACITY;
+  const beds = standing(state, 'house').length * HOUSE_CAPACITY + shipBeds(state);
   const crowding = clamp(people.length / Math.max(1, beds), 0.5, 2);
   const lastShip = eventsOf(state, 'ship-arrived').at(-1);
   const fresh = lastShip && state.clock.day - lastShip.day < 60 ? 3 : 1;

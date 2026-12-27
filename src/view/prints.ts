@@ -13,7 +13,7 @@ import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { treadOf, WALKS_A_DAY } from './settling.ts';
-import type { Way } from './ways.ts';
+import { wayNameOf, type Way } from './ways.ts';
 
 /** Length of a step, half the distance between both feet, and half the length of a boot, in meters. */
 const STEP = 0.66;
@@ -84,8 +84,8 @@ export function walksOf(
 
   const walks: Walk[] = [];
   for (const { what, used } of ways) {
-    const { ends, points, used: load, half, loads, gate } = what;
-    const key = ends.join(' ');
+    const { points, used: load, half, loads, gate } = what;
+    const key = wayNameOf(what);
     const random = new RandomStream('walkers', key);
     const faded = fadedOf(used);
     walks.push({

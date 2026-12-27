@@ -29,7 +29,7 @@ Open the address that it prints. `?planet=starless&seed=7` opens a certain plane
 
 ## What is not known yet
 
-- **Whether it runs smoothly.** It was built without a graphics card. Every picture comes from a software renderer, and nobody has measured the frame time on a real one.
+- **Whether it runs smoothly.** Not yet at full size. On a MacBook with an M1 Pro, one picture takes between 33 and 73 ms, and 60 pictures a second need 17. Other computers have not been measured.
 - **Whether every source holds.** The [model](docs/model.md) marks each value as measured, derived, theoretical, or invented. Several measured values were read in search excerpts and need a check in the original.
 - **Whether the balance is right.** The numbers behind people, repairs, and politics are invented and tuned with many runs, not with real colonies.
 

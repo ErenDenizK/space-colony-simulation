@@ -6,7 +6,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { Hearing, type Hearer, type TownNow } from '../../src/view/heard.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
-import { probeOf } from '../../src/view/shown.ts';
+import { probeOf } from '../../src/view/ground-probe.ts';
 import { SignRecord } from '../../src/view/signs.ts';
 import { assignWindows, windowLights } from '../../src/view/windows.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';

@@ -1,6 +1,6 @@
 # 0047: The edges carry the interface
 
-- **Status:** proposed. The choice is the owner's, and all three layouts open for him to compare.
+- **Status:** accepted. The owner saw pictures of all three on 26 December, called the edges the best, and wants to go on from there. He has not yet used any of them.
 - **Date:** 2026-12-26
 
 ## Context
@@ -17,9 +17,9 @@ Three layouts were built from the same material. Three judges saw stills and fil
 
 - **The edges are finished first,** although two of three judges put the island first. What they held against the edges could be mended: gray stand-ins for the planets, signs without words, words that were cut while glass grew, tools that did not say what they do. What was held against the island lies in its structure. Everything opens in the lower middle, and that is where the town lies. The owner had refused a sketch for hiding what is behind it.
 - **What the others did better was taken over:** planets drawn as themselves, a word on each tool, one line that says what a deed will do, and a past that bends into the next one.
-- **`island/` and `near/` stay as they were judged,** with panes and cards of their own (`compared/cards.ts`), so that work on the edges cannot change them. They go once the owner has chosen.
+- **`island/` and `near/` stayed as they were judged,** with panes and cards of their own, until the owner had chosen. They were deleted on 27 December. The last commit that holds them is `62e36c8`.
 
 ## Consequences
 
 - The scores are older than the finished edges. Nobody who judged has seen them since.
-- If the owner chooses the island, its panels need another place to open in, and most of the parts of the edges can stand in it: the card, the readings, the strip of lights, and the story know nothing of the corner that they stand in.
+- One thing could only be done in the island: find a person, a building, or a told moment by a few letters. Its logic is kept in `play/find.ts`, and it has no place in the edges yet.

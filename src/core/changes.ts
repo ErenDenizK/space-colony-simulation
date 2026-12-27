@@ -80,3 +80,19 @@ export function readChanges(text: string, before: Choices): Choices {
   }
   return { parameters: settle(parameters), colony };
 }
+
+/** Presets that sent another crew under earlier rules, up to and with the version that is named. */
+const EARLIER_CREWS: Readonly<Record<string, { until: number; crew: number }>> = {
+  maren: { until: 18, crew: 24 },
+};
+
+/**
+ * Reads the changes of a link as the rules of its day meant them. Such a text leaves out whatever
+ * was as usual then, so when a preset has got another crew since, the old one is added.
+ */
+export function changesUnder(rules: number, planet: string, text: string): string {
+  const before = EARLIER_CREWS[planet];
+  const names = text.split('*').some((part) => part.startsWith('crew_'));
+  if (!before || names || !(rules >= 1 && rules <= before.until)) return text;
+  return [...(text ? [text] : []), `crew_${before.crew}`].join('*');
+}

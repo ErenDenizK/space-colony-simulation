@@ -131,7 +131,7 @@ const LOVED: readonly { most: number; day: readonly string[]; night: readonly st
   },
   {
     most: 5000,
-    day: ['trappist-1e-town-dusk', 'wind-hill', 'volcano-noon', 'mars-town', 'shore-bench'],
+    day: ['trappist-1e-town-dusk', 'wind-hill', 'volcano-noon', 'shore-bench'],
     night: ['volcano-night', 'volcano-evening'],
   },
   { most: 25000, day: ['mars-above'], night: ['volcano-night'] },

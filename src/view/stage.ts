@@ -82,6 +82,7 @@ import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
+import { wallsAround } from './objects/frame.ts';
 import { onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
@@ -904,7 +905,7 @@ export class Stage {
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
     this.barScene.add(this.lines, this.point.mesh);
-    this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) });
+    this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) }, { value: new Vector4() });
     this.samples = [true, false].flatMap((hosted) => {
       const { solid, torn, bars, lines, films } = this.objectMaterials({
         ...{ hosted, width: 1, height: 1, depth: 1 },
@@ -932,7 +933,8 @@ export class Stage {
     this.downMaterial = this.pass(DOWN_FRAGMENT, {
       uImage: value<Texture | null>(null),
       uTexel: value(new Vector2()),
-      uLimit: value(1e6),
+      // Very bright spots are capped, so that a single pixel cannot flood the picture.
+      uLimit: value(24),
       uLamps: value(new Vector2()),
     });
     this.upMaterial = this.pass(UP_FRAGMENT, {
@@ -1497,7 +1499,7 @@ export class Stage {
   }
 
   /** What an object writes into the shadow maps. `uSize` is its size. */
-  private objectDepth(uSize: IUniform<Vector3>): RawShaderMaterial {
+  private objectDepth(uSize: IUniform<Vector3>, uWalls: IUniform<Vector4>): RawShaderMaterial {
     const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
       .shared as Record<string, IUniform>;
     return still(
@@ -1506,7 +1508,14 @@ export class Stage {
         vertexShader: OBJECT_DEPTH_VERTEX,
         // What lies on the ground follows it in the shadow maps too.
         uniforms: {
-          ...{ uSize, uLay: uLay!, uLayHalf: uLayHalf!, uAfloat: uAfloat!, uMotions: uMotions! },
+          ...{
+            uSize,
+            uWalls,
+            uLay: uLay!,
+            uLayHalf: uLayHalf!,
+            uAfloat: uAfloat!,
+            uMotions: uMotions!,
+          },
           ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
           uTread: uTread!,
         },
@@ -1521,9 +1530,10 @@ export class Stage {
     model: Pick<ObjectModel, 'hosted' | 'width' | 'height' | 'depth'> | ObjectModel | SuitedModel,
   ): ModelMaterials {
     const uSize = { value: new Vector3(model.width, model.height, model.depth) };
+    const uWalls = { value: new Vector4(...('levels' in model ? wallsAround(model) : [])) };
     const uniforms = {
       ...this.shared,
-      uSize,
+      ...{ uSize, uWalls },
       uSuited: { value: 'suited' in model ? 1 : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
       ...(!model.hosted && 'levels' in model && lampUniforms(model)),
@@ -1556,7 +1566,7 @@ export class Stage {
       bars: material({ BAR: 'NEAR', TORN: 1 }),
       lines: material({ BAR: 'FAR', TORN: 1 }, { ...over, depthWrite: true }),
       films: material({ FILM: 1, TORN: 1 }, over),
-      depth: this.objectDepth(uSize),
+      depth: this.objectDepth(uSize, uWalls),
       hidden: this.materials.hidden,
     };
   }
@@ -2540,8 +2550,6 @@ export class Stage {
       image = other;
     }
 
-    // Very bright spots are capped, so that a single pixel cannot flood the picture.
-    this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
     let source = image;
     for (const down of this.downs) {
       const u = this.downMaterial.uniforms;
@@ -2549,7 +2557,6 @@ export class Stage {
       const lamps = u.uLamps!.value as Vector2;
       if (source === image) lamps.set(lerp(0.22, 1.1, this.daylight), 1.5);
       else lamps.set(0, 0);
-      lamps.divideScalar(this.exposureNow);
       u.uImage!.value = source.texture;
       (u.uTexel!.value as Vector2).set(1 / source.width, 1 / source.height);
       this.draw(this.downMaterial, down);

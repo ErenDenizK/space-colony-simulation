@@ -10,7 +10,8 @@ import { smoothstep } from '../core/math.ts';
 import type { Sitter } from './bench.ts';
 import type { Placement } from './settlement.ts';
 import { outlineFor } from '../../objects/src/body/stature.ts';
-import { gait, type Outsider } from './traffic.ts';
+import type { Outsider } from './traffic.ts';
+import { gait } from './walk.ts';
 
 /** How far somebody goes aside until they are out of the picture, and back toward the eye, in meters. */
 const ASIDE = 4.2;
@@ -76,10 +77,18 @@ export class BenchVisit {
   ): Outsider[] {
     if (this.doing === 'sit') return [];
     const isComing = this.doing === 'come';
+    // Whoever sits nearest to the way out leaves first and comes last, so nobody has to pass.
+    const outward = this.company.map(({ look }) => {
+      const { x = 0, z = 0, heading = 0 } = seatOf(look) ?? {};
+      return Math.cos(heading) * x - Math.sin(heading) * z;
+    });
+    const turnOf = (i: number): number =>
+      outward.filter((one) => (isComing ? one < outward[i]! : one > outward[i]!)).length;
     return this.company.flatMap(({ person, look }, i): Outsider[] => {
       const seat = seatOf(look);
       if (!seat) return [];
-      const gone = Math.min(WAY, Math.max(0, seconds - this.since - i * LATER) * SPEED);
+      const waited = seconds - this.since - turnOf(i) * LATER;
+      const gone = Math.min(WAY, Math.max(0, waited) * SPEED);
       const away = isComing ? WAY - gone : gone;
       if (away >= WAY) return [];
       const [sin, cos] = [Math.sin(seat.heading), Math.cos(seat.heading)];

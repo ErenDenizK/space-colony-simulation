@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { find } from '../../src/app/island/find.ts';
+import { find } from '../../src/app/play/find.ts';
 import { isHere } from '../../src/app/known.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';

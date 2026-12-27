@@ -325,6 +325,7 @@ export const nitrogenSystem: ColonySystem = {
     'supply',
     'site',
     'projects',
+    'ship',
   ],
   writes: ['air', 'stocks', 'flows', 'structures', 'shortages', 'log'],
   step(context) {

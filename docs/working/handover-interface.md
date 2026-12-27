@@ -4,7 +4,7 @@ Branch `claude/interface`. The old interface, the sheet, is the default. Others 
 
 ## How to open it
 
-Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. `?ui=island` and `?ui=near` are the other two layouts. Without `ui`, the old page opens.
+Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. Without `ui`, the old page opens.
 
 **What the owner should try first:** the row of small planets before the landing; "Settle here"; a click on a house, and then on a name in its card; the line of the years, with the mouse resting on it; "Step in", then "Quake" or "Tear open", and "If you had not" to see both lives; the key with three bars, where everything is measured; C for the film.
 
@@ -15,7 +15,7 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 - **The logic is shared.** `visit.ts` holds one visit and knows no element of the page. `sheet.ts` is the old face. Three moments of the old page are the same to the last pixel before and after the split.
 - **Stepping in.** `visit.stepIn` lives a colony again from a day on with one thing changed, and that becomes its life. It can be seen beside the life without it, and be taken back. The address holds what was done (`did=`). Tried in the browser on Mars with two deeds in a row. The log before the day stays the same, and the link brings back the same people.
 - **Towns keep their places** when somebody steps in, because the new faces build them with `view.grow`. With `view.setRun`, a greenhouse jumped 60 meters.
-- **Three layouts of the same material,** so that the owner can compare. `?ui=edges`: small pieces at the edges. `?ui=island`: one row in the middle that turns into whatever is asked for. `?ui=near`: a corner that says what is, and a ring at the hand that holds what can be done. Three judges who knew nothing compared them. Two put the island first, and the one who judged with the owner's words put the edges first, because what opens there never covers the town. All three saw the edges with gray stand-ins for the planets. `island/` and `near/` are frozen, with panes of their own, and go when the owner has chosen.
+- **Three layouts of the same material** were built so that the owner could compare them: small pieces at the edges, one row in the middle that turns into whatever is asked for, and a ring at the hand. He chose the edges ([0047](../decisions/0047-the-edges-carry-the-interface.md)), and the other two are deleted.
 - **What a visitor can do comes from the core.** `play/tools.ts` gives each command of `commandsAt` a short name, a sign, and a sentence, and `play/commands.ts` puts them on the card of a thing. What kills has to be held. Burning the stores, sending half of the people home, and keeping all ships stay questions of "What if", because its people decide about them.
 - **What every playable face shares:** `play/`, `frost/`, and `studio/`, as listed in [interface.md](../interface.md).
 - **The five pieces of `?ui=edges`,** each built by one helper, doubted by fresh eyes that saw only pictures, and mended: the readings, the time, what appears beside a thing, the worlds and the story, and the eye with the motion of all glass. [interface.md](../interface.md) says why each of them is there, and decisions 0044 to 0047 give the reasons.
@@ -23,7 +23,8 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 ## Not there yet in `?ui=edges`
 
 - **Three things that the old page can do:** choose the hour of the day or the day in the sky, go to an eclipse, and copy the link to a colony. The address in the browser is right all the time, so it can be copied by hand.
-- **The shared colony** was not opened in any of the new layouts.
+- **The shared colony** was not opened in the edges.
+- **Finding by a few letters:** a person, a building, or a told moment. The logic is ready in `play/find.ts`, and it needs a place.
 - **On a phone** nothing ends the page, but before a landing the row of worlds and the column of distances touch, and a card can lie over an open window.
 
 ## Known faults
@@ -40,7 +41,7 @@ A real graphics card, pictures a second, what the blur costs, Safari, Firefox, a
 
 ## Next
 
-1. The owner opens the three layouts and chooses. Then the other two go, with `compared/`.
+1. Join the edges with a colony of one's own. Until then, their words speak of 100 years that pass, because that is what happens.
 2. Measure on a real graphics card: pictures a second with and without `?glass=off`.
 3. The three things of the old page above.
 4. `heat:iron` and `heat:loss`, two more looks of the eye for warmth, have no key yet.

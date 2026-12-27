@@ -6,6 +6,7 @@
 
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../../core/colony/types.ts';
 import { wordOn } from '../answers.ts';
+import { howItStarted } from '../building-words.ts';
 import { spokenDays } from '../../core/colony/colony.ts';
 import type { Thing } from './things.ts';
 
@@ -64,7 +65,7 @@ function pastOfStructure(state: ColonyState, id: number, day: number): ThingPast
     from: Math.max(0, builtDay),
     until: end?.day ?? day,
     isOver: end !== undefined,
-    start: builtDay < 1 ? 'Came with the first ship' : `Built ${inYear(builtDay)}`,
+    start: howItStarted(state, state.structures[id]!),
     marks,
   };
 }

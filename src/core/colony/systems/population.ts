@@ -3,28 +3,34 @@
 import { clamp, smoothstep } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
 import { HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
-import { happensWithin } from '../../random.ts';
+import { happensWithin, type RandomStream } from '../../random.ts';
 import {
   ageYears,
+  currentHome,
   fate,
   living,
   luckOfEach,
   recentEvents,
   record,
   standing,
+  structureName,
   structuresOf,
   takeUpTrade,
 } from '../colony.ts';
 import { FIRST_NAMES_FEMALE, FIRST_NAMES_MALE, HOUSE_CAPACITY, LAST_NAMES } from '../content.ts';
+import { peopleAboard, shipBeds } from '../home-ship.ts';
+import { daysOnSite } from '../moving.ts';
 import { updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   OCCUPATIONS,
   STEP_DAYS,
   type ColonyContext,
+  type ColonyState,
   type ColonySystem,
   type Occupation,
   type Person,
+  type Site,
 } from '../types.ts';
 import { assignHomes } from './homes.ts';
 import { WORKING_AGE } from './labor.ts';
@@ -37,6 +43,41 @@ export interface NewPerson {
   skill: number;
 }
 
+/** One of the names that the fewest people here have, because the log calls people by them. */
+function rarest(random: RandomStream, names: readonly string[], taken: readonly string[]): string {
+  const uses = new Map<string, number>();
+  for (const name of taken) uses.set(name, (uses.get(name) ?? 0) + 1);
+  const least = Math.min(...names.map((name) => uses.get(name) ?? 0));
+  return random.pick(names.filter((name) => (uses.get(name) ?? 0) === least));
+}
+
+/** A name for a town that builds itself. Two people who live there never have the same one. */
+function nameApart(
+  state: ColonyState,
+  random: RandomStream,
+  female: boolean,
+  parents: NewPerson['parents'],
+): string {
+  const names = living(state).map((person) => person.name.split(' '));
+  const inherited = parents?.[random.integer(0, 1)]?.name.split(' ').at(-1);
+  const family =
+    inherited ??
+    rarest(
+      random,
+      LAST_NAMES,
+      names.map((name) => name.at(-1)!),
+    );
+  const used = names.filter((name) => name.at(-1) === family).map((name) => name[0]);
+  const all = female ? FIRST_NAMES_FEMALE : FIRST_NAMES_MALE;
+  const left = all.filter((name) => !used.includes(name));
+  const first = rarest(
+    random,
+    left.length > 0 ? left : all,
+    names.map((name) => name[0]!),
+  );
+  return `${first} ${family}`;
+}
+
 export function addPerson(context: ColonyContext, draft: NewPerson): Person {
   const { state } = context;
   const id = state.counters.person;
@@ -44,12 +85,19 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
   // Traits depend only on the seed and the number, not on the day of arrival.
   const random = fate(context.experiment, 'person', id);
   const female = random.chance(0.5);
-  const familyName =
-    draft.parents?.[random.integer(0, 1)]?.name.split(' ').at(-1) ?? random.pick(LAST_NAMES);
+  const nameByChance = (): string => {
+    const familyName =
+      draft.parents?.[random.integer(0, 1)]?.name.split(' ').at(-1) ?? random.pick(LAST_NAMES);
+    return `${random.pick(female ? FIRST_NAMES_FEMALE : FIRST_NAMES_MALE)} ${familyName}`;
+  };
+  const name =
+    context.experiment.founding === 'gradual'
+      ? nameApart(state, random, female, draft.parents)
+      : nameByChance();
   const bornDay = Math.round(state.clock.day - draft.ageYears * DAYS_PER_YEAR);
   const person: Person = {
     id,
-    name: `${random.pick(female ? FIRST_NAMES_FEMALE : FIRST_NAMES_MALE)} ${familyName}`,
+    name,
     female,
     bornDay,
     arrivedDay: state.clock.day,
@@ -106,6 +154,69 @@ function areKin(a: Person, b: Person): boolean {
 const MOURNING_DAYS = 1.5 * DAYS_PER_YEAR;
 const COURTING_HEALTH = 0.5;
 
+/** How much more often friends and neighbors find each other than strangers do (invented). */
+const FRIENDS_FIRST = 12;
+const NEIGHBORS_FIRST = 4;
+/** Days of work on one site after which two people know each other (invented). */
+const WORKED_TOGETHER = 10;
+/** In a place with fewer people, everybody hears of a new couple. */
+const SMALL_PLACE = 150;
+
+/** How two people know each other, or null if they have only met. */
+function howTheyKnow(
+  state: ColonyState,
+  person: Person,
+  other: Person,
+  sites: readonly Site[],
+): { weight: number; how: string } | null {
+  const home = currentHome(person);
+  const house =
+    home !== null && home === currentHome(other) ? structureName(state.structures[home]!) : null;
+  const friendship = person.friends
+    .map((id) => state.ties.friendships[id]!)
+    .find(({ a, b, until }) => until === null && (a === other.id || b === other.id));
+  if (friendship) {
+    const how = {
+      ship: 'They were friends before they landed.',
+      house: `They became friends in ${house ?? 'the same house'}.`,
+      work: 'They became friends at work.',
+      childhood: 'They have been friends since they were children.',
+      teaching: 'One of them taught the other a trade.',
+    }[friendship.ground];
+    return { weight: FRIENDS_FIRST, how };
+  }
+  if (house) return { weight: NEIGHBORS_FIRST, how: `They both live in ${house}.` };
+  const site = sites.find((one) => (daysOnSite(one).get(other.id) ?? 0) >= WORKED_TOGETHER);
+  return site
+    ? { weight: NEIGHBORS_FIRST, how: `They worked on ${structureName(site)} together.` }
+    : null;
+}
+
+/** Somebody for a person in a town that builds itself. The log tells of it if it knows how. */
+function matchFor(
+  { state }: ColonyContext,
+  person: Person,
+  matches: readonly Person[],
+  random: RandomStream,
+): Person {
+  const sites = [...state.projects, ...state.structures].filter(
+    (site) => (daysOnSite(site).get(person.id) ?? 0) >= WORKED_TOGETHER,
+  );
+  const ways = matches.map((other) => howTheyKnow(state, person, other, sites));
+  const index = random.weighted(ways.map((way) => way?.weight ?? 1));
+  const match = matches[index]!;
+  const way = ways[index];
+  if (way && living(state).length < SMALL_PLACE)
+    record(state, {
+      kind: 'tie',
+      weight: 0,
+      text: `${person.name} and ${match.name} are a couple now.`,
+      causes: [{ fact: way.how }],
+      people: [person.id, match.id],
+    });
+  return match;
+}
+
 function matchCouples(context: ColonyContext, people: readonly Person[]): void {
   const { state } = context;
   const singles = people.filter((person) => {
@@ -130,7 +241,7 @@ function matchCouples(context: ColonyContext, people: readonly Person[]): void {
         !areKin(person, other),
     );
     if (matches.length === 0) continue;
-    const match = random.pick(matches);
+    const match = state.ship ? matchFor(context, person, matches, random) : random.pick(matches);
     person.partner = match.id;
     match.partner = person.id;
     person.partners.push({ id: match.id, from: state.clock.day, until: null, end: null });
@@ -217,6 +328,9 @@ function runBirths(context: ColonyContext, people: readonly Person[]): void {
     });
     mother.children.push(child.id);
     father.children.push(child.id);
+    // Where a night without a house is a night in the ship, a newborn has its parents' place.
+    if (state.ship)
+      child.homes.push({ day: state.clock.day, house: currentHome(mother) ?? currentHome(father) });
     const first = !state.people.some((person) => person.bornHere && person.id !== child.id);
     record(state, {
       kind: 'birth',
@@ -282,7 +396,18 @@ function retrain(context: ColonyContext, people: readonly Person[]): void {
 export const populationSystem: ColonySystem = {
   id: 'population',
   purpose: 'Gives people homes, partners, children, and a trade.',
-  reads: ['clock', 'structures', 'labor', 'society', 'shortages', 'air', 'metal'],
+  reads: [
+    'clock',
+    'structures',
+    'labor',
+    'society',
+    'shortages',
+    'air',
+    'metal',
+    'ship',
+    'ties',
+    'projects',
+  ],
   writes: ['people', 'counters', 'shortages', 'log'],
   step(context) {
     const { state } = context;
@@ -294,16 +419,20 @@ export const populationSystem: ColonySystem = {
     noticeSilence(context, people);
     growUp(context, people);
 
-    const beds = structuresOf(state, 'house').length * HOUSE_CAPACITY;
+    const beds = structuresOf(state, 'house').length * HOUSE_CAPACITY + shipBeds(state);
     updateShortage(context, {
       kind: 'housing',
       depth: clamp(1 - beds / people.length, 0, 1),
       threshold: 0.18,
-      begins: 'There are not enough homes. Families share rooms.',
+      begins:
+        state.ship && peopleAboard(state).length > shipBeds(state)
+          ? 'There are more people than beds. They sleep in turns aboard the ship.'
+          : 'There are not enough homes. Families share rooms.',
       ends: 'Everyone has a home again.',
       causes: () =>
         state.air.noNewRooms === null
           ? [
+              ...(state.ship?.ended == null ? [] : [{ event: state.ship.ended }]),
               ...(state.metal?.halted ? [{ event: state.metal.halted }] : []),
               ...recentEvents(state, ['abandoned', 'worn-out', 'impact', 'ship-arrived'], 700, 2),
             ]

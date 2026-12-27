@@ -44,6 +44,16 @@ A, by far, and he called B ugly and cheap. The question was put wrongly: A had b
 Windows were brighter in B (144 and 146 against 132 and 130 of 255), but in A they stood 2.2 and 2.0
 times above their walls, and in B 1.9 and 1.2.
 
+## Noon, on 27 December
+
+He saw nine places in five versions under letters, without knowing what they meant ([the trial](noon.md)).
+
+- He chose the version that joins eye, shade, and air: the most balanced in brightness, shade, contrast, and depth.
+- The air alone was too bright at first. Once his eye was used to it, he found that it sets things apart and makes them feel solid.
+- The shade seemed of better quality, and in one version everything shone too much. Which one he meant is not certain.
+- In some places he liked today's picture for its mood. He put a part of that down to being used to it, asked himself which was really better, and then chose the joined one.
+- He could hardly tell most of them apart. He calls this fine tuning, in which nothing simply wins.
+
 ## The frames he loves
 
 On the night of 26 December the owner chose fifteen pictures from those he had seen, and he set the measure: "Her açıdan, her uzaklıktan, her mesafeden her şey inanılmaz kaliteli gözükecek." These frames are the floor, not the goal. Nine of ten views drawn by lot have to reach them.
@@ -61,13 +71,14 @@ His choice reached us as descriptions, so each frame was looked for among our ow
 | `neral-window-night` | Snow with footprints before a lit window. "Zaten geceler ayrı. Işık şovu olduğu anda güzelleşiyor" | Likely | Neral, 3, 18, night |
 | `night-round-window`, `home-starless` | Round and oval lit windows in the dark | Likely | Starless, 1, years 12 and 40 |
 | `volcano-morning`, `volcano-noon`, `volcano-evening`, `volcano-night` | A town at a shore with a volcano: a hazy day, evening, and night | Certain, except which of the two by day | Maren, 1, 30; 0.27, 0.5, 0.76, 0.95 |
-| `mars-space`, `mars-above`, `mars-town` | Mars from space, and towns on Mars | Likely | Mars, 3, 60, low sun |
+| `mars-space`, `mars-above` | Mars from space, and a town on Mars from above | Likely | Mars, 3, 60, low sun |
+| `mars-town` | **Not loved.** He saw it again on the evening of 26 December and named it poor in far distance, ground, depth, and light, with no contrast that an artist would have set. It had stood here by mistake, as likely. `tools/look/not-loved/` keeps it for the judges | Certain | Mars, 3, 60, low sun |
 | `trappist-1e-town-dusk` | Not among the fifteen. He chose it on 25 December, and the light from the left is what he loved | Certain | TRAPPIST-1e, 3, 18, always dusk |
 
 - For `shore-walk` we looked through every sheet of that day and found nobody walking before a wooden porch. Our frame has three moments of a walk before an inflatable home, on ripples with patches of snow. If the owner can point to the picture, it takes the place of this one. What he could not read, sand or water, is a fault to repair and not to keep.
 - Drawn again on today's code, `wind-home`, `wind-hill`, `shore-bench`, and the homes show the same place in the same light. Details differ, because towns, footprints, tracks, and snow have changed since. The sky over `home-titan` is lighter than in the picture that he saw.
 - Two eyes had to be set anew. The boulder that `wind-low-sun` was aimed at has moved, so its old place is written down in numbers. No house on TRAPPIST-1e stands straight before the star any more, so `home-trappist-1e` looks at another house of the same kind from its corner.
-- `mars-space`, `mars-above`, and `mars-town` use the numbers of `docs/images/descent-mars.jpg`, and that picture is what he saw. The site is another one today, and two of the frames have become worse: from above, the town lies on ground without craters or canyons, and from the town the eye looks into a sky that is burnt out. Their kept frames serve to notice change. The floor is what he saw, in `tools/look/loved/as-seen/`, and views by lot are judged beside that.
+- `mars-space` and `mars-above` use the numbers of `docs/images/descent-mars.jpg`, and that picture is what he saw. The site is another one today, and one of the frames has become worse: from above, the town lies on ground without craters or canyons. Their kept frames serve to notice change. The floor is what he saw, in `tools/look/loved/as-seen/`, and views by lot are judged beside that.
 - `neral-window-night` shows a home that came folded in a ship, as he saw it, but not the same one. The clear footprints before it, which belong to what he loved, are only a faint path in front of this one. `tools/look/loved/as-seen/` holds the old picture, too.
 
 Draw them, and compare them with the kept ones in `tools/look/loved/`:

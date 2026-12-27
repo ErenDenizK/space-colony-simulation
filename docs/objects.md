@@ -196,7 +196,18 @@ People outside wear suits: `walker`, who walks and stands, and `sitter` for thos
 
 ## Building sites
 
-Nobody sees half a building. `src/view/sites.ts` puts a hall of cloth over the site, changes what stands below it, and takes the hall away again. `src/view/objects/site-tent.ts` makes the hall in the size that the building needs ([decision 0065](decisions/0065-a-hall-over-every-site.md)).
+Nobody sees half a building. `src/view/sites.ts` puts a scaffold with cloth around the site, changes what stands behind it, and takes it down again ([decision 0065](decisions/0065-a-scaffold-around-every-site.md)). A new object needs nothing for that. Its bulk, the heights that `tools/objects/bulk.ts` measures over each square meter, gives the scaffold its shape.
+
+| File                            | What it knows                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `src/view/site-room.ts`         | which ground around a site is free                                                    |
+| `src/view/objects/frame.ts`     | lines of poles, heights of the cloth, gates, and the room in front of each field      |
+| `src/view/objects/scaffold.ts`  | poles, bars, boards, ladder, hoist, and supplies                                      |
+| `src/view/objects/site-cloth.ts`| cloth and the light behind it                                                         |
+| `src/view/objects/raising.ts`   | the turn in which each part goes up                                                   |
+| `src/view/yards.ts`             | the ground around each building that every way leads around                           |
+
+A part goes up by itself if it is added with `Raising.part`: say when it begins, from which plane it grows, and in which direction. Times are in meters of work, so a part of three meters takes three times as long as one of one meter. `reached` tells when a part has come far enough to carry the next one. A part must reach the ground, a pole, or a bar at its plane.
 
 ## Who uses the paths
 

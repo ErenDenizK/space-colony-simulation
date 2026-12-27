@@ -32,7 +32,7 @@ import {
 } from 'three';
 import { drawnGround } from './drawn-ground.ts';
 import { SKETCHED_PRINTS } from './floor.ts';
-import type { GroundMap } from './ground-map.ts';
+import { touches, type GroundMap } from './ground-map.ts';
 import {
   PageBook,
   onMap,
@@ -297,11 +297,11 @@ export class GroundPages {
   /** Marks what has changed. Returns whether anything may have. */
   private wear({ floor, settled }: Skin): boolean {
     const isOther = this.town?.settled !== settled;
-    const area = isOther ? null : settled.changedSince(this.town!.version);
+    const areas = isOther ? [] : settled.changedSince(this.town!.version);
     const isTouched = floor.takeChanges();
     this.town = { settled, version: settled.version };
     if (isOther) this.forgetPages();
-    if (!area && !isTouched) return isOther;
+    if (areas.length === 0 && !isTouched) return isOther;
     const place = new Vector3();
     for (const page of this.book.pages.values()) {
       const width = widthOf(page.level);
@@ -309,16 +309,12 @@ export class GroundPages {
       const [x, z] = middleOf(page);
       // Its relief reaches beyond its edges.
       const half = 0.6 * width;
-      if (area) {
+      page.isStale ||= areas.some((area) => {
         const [minX, minZ, maxX, maxZ] = area;
         // What is far smaller than a texel changes nothing.
-        page.isStale ||=
-          Math.max(maxX - minX, maxZ - minZ) > 4 * texel &&
-          minX < x + half &&
-          maxX > x - half &&
-          minZ < z + half &&
-          maxZ > z - half;
-      }
+        const isSeen = Math.max(maxX - minX, maxZ - minZ) > 4 * texel;
+        return isSeen && touches(area, x, z, half);
+      });
       if (texel <= SKETCHED_PRINTS) page.isStale ||= isTouched?.(place.set(x, z, half)) ?? false;
     }
     return true;

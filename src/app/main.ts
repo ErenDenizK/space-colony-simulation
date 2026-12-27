@@ -16,18 +16,6 @@ const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
         (made) =>
           new Edges(made),
     ),
-  island: () =>
-    import('./island/face.ts').then(
-      ({ Island }) =>
-        (made) =>
-          new Island(made),
-    ),
-  near: () =>
-    import('./near/face.ts').then(
-      ({ Near }) =>
-        (made) =>
-          new Near(made),
-    ),
   window: () =>
     import('./window/face.ts').then(
       ({ SmallWindow }) =>

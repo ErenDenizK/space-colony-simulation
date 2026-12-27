@@ -10,6 +10,7 @@ import { clamp } from '../math.ts';
 import { derivePlanet } from '../planet/physics.ts';
 import { RandomStream } from '../random.ts';
 import { hasOre, metalInStore } from './metal.ts';
+import { addGrowth, stakeOut } from './sites.ts';
 import { WORKING_AGE } from './systems/labor.ts';
 import {
   DAYS_PER_YEAR,
@@ -41,6 +42,7 @@ export const UPGRADES: Ways = {
   15: countMetal,
   16: takeToSea,
   17: noteTrades,
+  18: stakeSites,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -180,6 +182,34 @@ function noteTrades({ state }: Saved): void {
   }
   // Nor did anybody write down how warm it had been outside.
   for (const sample of state.history) sample.outsideKelvin = null;
+}
+
+/**
+ * Rules 19 know who builds what, and give a site its place and its number on its first day. Nobody
+ * wrote down who built what stands already. A site that was open keeps its work, and whoever comes
+ * to it next is the first who is named.
+ */
+function stakeSites({ state }: Saved): void {
+  const { counters, labor, projects, structures } = state;
+  labor.free = { engineer: 0, grower: 0, medic: 0, builder: 0, miner: 0, teacher: 0 };
+  labor.idle = 0;
+  state.ship = null;
+  counters.plot = 0;
+  for (const structure of structures) {
+    const { builtDay, id } = structure;
+    const log = state.log.find((event) => event.kind === 'built' && event.structures.includes(id));
+    const reason = log?.causes.find((cause) => 'event' in cause);
+    const decision = reason && 'event' in reason ? reason.event : null;
+    const nobody = { begunDay: null, doneDay: builtDay, lead: null, crew: 0 };
+    Object.assign(structure, { plot: counters.plot, decision, ...nobody, spells: [], growth: [] });
+    counters.plot += 1;
+  }
+  const open = projects.splice(0);
+  for (const { id, kind, laborDone, decision } of open) {
+    const site = stakeOut(state, kind, decision);
+    if (laborDone > 0) addGrowth(site, state.clock.day, state.clock.day, laborDone);
+    projects.push({ ...site, id, laborDone, haul: 0, decision });
+  }
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

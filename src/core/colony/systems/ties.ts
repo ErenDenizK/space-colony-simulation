@@ -238,7 +238,19 @@ function findBlamed(
       return person ? { person, why: `who was beside ${firstName(dead)} that day` } : null;
     }
     case 'illness': {
-      const person = oneOf('medic');
+      // The log may have named who looks after the dead since the day they fell ill.
+      const named = event.causes
+        .map((cause) => ('event' in cause ? state.log[cause.event]! : null))
+        .find((cause) => cause?.kind === 'illness')?.people[1];
+      const isNear = tiesOf(state, griever.id).some(
+        ({ person: id, relation }) => id === named && relation !== 'friend',
+      );
+      const nurse = named === undefined ? null : state.people[named]!;
+      const person = !nurse
+        ? oneOf('medic')
+        : nurse.end || nurse.id === griever.id || isNear
+          ? null
+          : nurse;
       return person ? { person, why: `who had cared for ${firstName(dead)}` } : null;
     }
     case 'decompression':

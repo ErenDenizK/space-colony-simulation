@@ -29,6 +29,7 @@ const EXPERIMENTS: Experiment[] = [
   createExperiment(findPreset('undine'), 3, {}, 40),
   createExperiment(generatePlanet(2), 5, {}, 40),
   createExperiment(generatePlanet(11), 6, {}, 40),
+  { ...createExperiment(findPreset('maren'), 7, {}, 40), founding: 'gradual' },
 ];
 
 const RUNS: ColonyContext[] = EXPERIMENTS.map(runColony);
@@ -152,11 +153,16 @@ describe('a colony run', () => {
 });
 
 describe('the contract of the systems', () => {
+  /** Colonies to look at, and the step from which on: a gradual founding is busiest at first. */
+  const looks: [Experiment, number][] = EXPERIMENTS.filter(
+    ({ founding }, index) => index < 5 || founding === 'gradual',
+  ).map((experiment) => [experiment, experiment.founding === 'gradual' ? 0 : 400]);
+
   it('lets each system change only what it declares', () => {
     const parts = Object.keys(RUNS[0]?.state ?? {}) as StatePart[];
-    for (const experiment of EXPERIMENTS.slice(0, 5)) {
+    for (const [experiment, first] of looks) {
       const context = foundColony(experiment);
-      for (let step = 0; step < 500 && !context.state.outcome; step += 1) stepColony(context);
+      for (let step = 0; step < first && !context.state.outcome; step += 1) stepColony(context);
       const { state } = context;
       const write = (): string[] => parts.map((part) => JSON.stringify(state[part]));
       for (let step = 0; step < 72 && !state.outcome; step += 1) {
@@ -179,9 +185,9 @@ describe('the contract of the systems', () => {
 
   it('reads only the parts of the state that it declares', () => {
     const read = new Map<string, Set<StatePart>>();
-    for (const experiment of EXPERIMENTS.slice(0, 5)) {
+    for (const [experiment, first] of looks) {
       const context = foundColony(experiment);
-      for (let step = 0; step < 400 && !context.state.outcome; step += 1) stepColony(context);
+      for (let step = 0; step < first && !context.state.outcome; step += 1) stepColony(context);
       const { state } = context;
       let current: Set<StatePart> | null = null;
       const watched = new Proxy(state, {

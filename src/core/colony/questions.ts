@@ -53,6 +53,11 @@ export function peopleOn({ people }: ColonyState, day: number): number {
     .length;
 }
 
+/** Whether what the town will be built of still lay in the hold of the ship on a day. */
+function hasCrates({ ship }: ColonyState, day: number): boolean {
+  return (ship?.days.findLast((one) => one.day <= day)?.holdTonnes ?? 0) > 0;
+}
+
 /** The last step that ends before or on a day. */
 export function stepOf(day: number): number {
   return Math.max(0, Math.floor(day / STEP_DAYS) * STEP_DAYS);
@@ -97,7 +102,12 @@ export function ask(state: ColonyState, day: number, intervention: Intervention)
     case 'send-home':
       return say('half of the people had gone home?', 'With half of them');
     case 'burn-stores':
-      return say('a fire had burned all their spare parts?', 'After the fire');
+      return say(
+        hasCrates(state, day)
+          ? 'a fire had burned the machines and the spare parts in their ship?'
+          : 'a fire had burned all their spare parts?',
+        'After the fire',
+      );
     case 'other-luck':
       return say('only luck had been different?', 'With other luck');
     case 'lose-ship':

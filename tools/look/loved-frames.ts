@@ -142,5 +142,4 @@ export const LOVED: readonly LovedFrame[] = [
   { name: 'volcano-night', load: MAREN, shot: { year: 30, clock: 0.95, rest: true } },
   { name: 'mars-space', load: MARS, shot: { year: 60, sine: 0.1, s: 0.03 } },
   { name: 'mars-above', load: MARS, shot: { year: 60, sine: 0.1, s: 0.3 } },
-  { name: 'mars-town', load: MARS, shot: { year: 60, sine: 0.1, s: 0.62 } },
 ];
