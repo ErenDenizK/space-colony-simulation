@@ -21,11 +21,11 @@ import {
   rehearsalOf,
   sharedExperiment,
   SharedLife,
-  FOUNDING_REHEARSAL,
+  FOUNDING_TRIAL,
 } from '../../src/core/shared.ts';
 
 /** A work crew. Families of the trial lead other lives, and nobody is to read them here. */
-const TRIAL_CREW = { ...FOUNDING_REHEARSAL, party: 'crew' } as const;
+const TRIAL_CREW = { ...FOUNDING_TRIAL, party: 'crew' } as const;
 const life = new SharedLife(TRIAL_CREW);
 const HOUR = 3_600_000;
 const begins = landingMillis(TRIAL_CREW);
