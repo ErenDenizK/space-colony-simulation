@@ -17,7 +17,7 @@ import {
   WEATHER_MAP_FRAGMENT,
 } from '../../src/view/shaders/weather-map.ts';
 import { frameAt } from '../../src/view/terrain.ts';
-import { evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-map.ts';
+import { evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-ranks.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
 

@@ -201,6 +201,7 @@ const float NOISE_FLAT = 5.0;
  * pattern of the clouds. Short ones would fold it over itself, and thin clouds would look like marbled paper.
  */
 const float SMOOTH_BEND = 3.5;
+const float VEIL_BEND = 2.0; // the same for the sheet of ice crystals, near the ground
 /** Noise at a level of detail. Where nothing is left of the pattern, nothing is read. */
 vec4 noiseLevel(vec3 at, float level) {
   return level >= NOISE_FLAT ? vec4(0.5) : textureLod(uNoise, at, max(level, 0.0));
@@ -270,8 +271,11 @@ vec2 cloudField(vec3 onSphere, float grain) {
 }
 vec2 cloudField(vec3 onSphere) { return cloudField(onSphere, 0.0); }
 
-/** Optical depth, straight up, of the sheet of ice crystals high above all other clouds. */
-float veilAt(vec3 onSphere) {
+/**
+ * Optical depth, straight up, of the sheet of ice crystals high above all other clouds. \`level\` is
+ * that of the noise in its sheets.
+ */
+float veilAt(vec3 onSphere, float level) {
   if (uVeil.x <= 0.0) return 0.0;
   vec3 d = normalize(onSphere);
   vec2 uv = cloudPlace(d);
@@ -280,7 +284,7 @@ float veilAt(vec3 onSphere) {
   float ahead = cloudSmooth(vec2(uv.x + 0.06, uv.y - 0.03), 2100.0);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
   vec3 q = d * uRadius + vec3(ahead, weather * 0.35, -ahead) * 6000.0;
-  vec4 wide = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), mix(2.0, SMOOTH_BEND, uFar));
+  vec4 wide = textureLod(uNoise, q / vec3(31000.0, 15000.0, 31000.0), level);
   float sheets = wide.r;
   // Falling crystals draw out into fibers. They are short and bend a little, for long straight ones
   // would all run to one point in the sky, like a picture of something fast.
@@ -290,6 +294,7 @@ float veilAt(vec3 onSphere) {
   float there = smoothstep(1.02 - uVeil.x, 1.5 - uVeil.x, weather * 0.5 + sheets * 0.55);
   return there * (0.35 + 0.95 * fibers) * 0.55;
 }
+float veilAt(vec3 onSphere) { return veilAt(onSphere, mix(VEIL_BEND, SMOOTH_BEND, uFar)); }
 `;
 
 /** The lay of the land around the settlement, for things that have to follow it. */

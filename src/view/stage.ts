@@ -2331,7 +2331,14 @@ export class Stage {
     if (!this.world || !this.sceneTarget) return;
     // Until the first picture can be drawn, the last one stays.
     if (!this.firstPrograms(this.world).every((one) => this.canDraw(one))) return;
-    if (!this.weatherMap.isDrawn) this.drawWeather();
+    if (!this.weatherMap.isDrawn) {
+      this.drawWeather(this.foresees ? WEATHER_STRIPS : undefined);
+      if (!this.weatherMap.isDrawn) {
+        // Again the last picture stays. Whoever draws only on demand has to come back for the rest.
+        this.onChange();
+        return;
+      }
+    }
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
     const { look, frame } = this.world;

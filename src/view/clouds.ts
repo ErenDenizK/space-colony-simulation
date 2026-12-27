@@ -13,6 +13,7 @@ import { clamp, smoothstep } from '../core/math.ts';
 import type { Look } from './look.ts';
 import { Noise } from './noise.ts';
 import type { SiteFrame } from './terrain.ts';
+import { evenness, normalOf } from './weather-ranks.ts';
 
 export interface CloudMap {
   width: number;
@@ -26,6 +27,8 @@ export interface CloudMap {
    * in radii of the planet. Smaller weather that is asked for there goes along with the large one.
    */
   origins: Float32Array<ArrayBuffer>;
+  /** What keeps ranks even once smaller weather is added. See `evenness`. */
+  even: Float32Array<ArrayBuffer>;
 }
 
 /** Share of the light that the thickest cloud of every sky sends back. */
@@ -238,7 +241,8 @@ export function buildCloudMap(
   }
   const data = spreadEvenly(raw);
   const turn = chooseTurn(data, look, frame, parameters.tidallyLocked);
-  return { width: WIDTH, height: HEIGHT, data, turn, origins };
+  const even = evenness(normalOf(1 - look.cloud.coverage));
+  return { width: WIDTH, height: HEIGHT, data, turn, origins, even };
 }
 
 /** Replaces values by their rank over the sphere, so that a threshold is a share of the sky. */
