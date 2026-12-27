@@ -148,7 +148,7 @@ import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
-import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
+import { FINE_SEGMENTS, noiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -295,6 +295,13 @@ export interface Split {
 /** Half the width of the finer mesh against that of the finer map, so its steps fit a fixed grid. */
 const NEAR_MESH = 25 / 32;
 const WARM: Rgb = [1, 0.62, 0.27];
+/**
+ * How much more of the light under a low star counts as its beam than the glow around it explains, in
+ * dusty air. Taken as it is, shade on level ground keeps more than half of the light, and a picture of
+ * that is true and flat. Film sees less of it than the eye. The sum of both lights stays the same.
+ */
+const GLOW_ON_FILM = 3.2;
+
 /**
  * Heights of the eye between which the small clouds over a town end, in meters. From above them, they
  * would lie as a round patch in the gap that the weather leaves there.
@@ -731,7 +738,7 @@ export class Stage {
       if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
     });
 
-    const noise = new Data3DTexture(buildNoiseBlock(64), 64, 64, 64);
+    const noise = new Data3DTexture(noiseBlock(), 64, 64, 64);
     noise.format = RGBAFormat;
     noise.type = UnsignedByteType;
     noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
@@ -2316,11 +2323,12 @@ export class Stage {
       [0, 1, 2].map((c) =>
         lerp(even, sides.reduce((sum, one) => sum + one[of][c]!, 0) / sides.length, share),
       ) as unknown as Rgb;
-    (this.shared.uSkyHalo!.value as Vector3).copy(vector(mean('halo', 0)));
+    const { coat } = this.world!.look.ground;
+    const film = 1 + GLOW_ON_FILM * smoothstep(0, 0.5, coat) * (1 - smoothstep(0.1, 0.32, sine));
+    (this.shared.uSkyHalo!.value as Vector3).copy(vector(mean('halo', 0))).multiplyScalar(film);
     const [toward, away, beside] = (['toward', 'away', 'beside'] as const).map((of) =>
       luminance(mean(of, 0.5)),
     );
-    const { coat } = this.world!.look.ground;
     (this.shared.uSkyFaces!.value as Vector4).set(toward!, away!, beside!, coat);
   }
 

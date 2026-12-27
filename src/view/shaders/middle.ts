@@ -89,7 +89,8 @@ float yardAt(vec2 at) {
 vec2 unbent(vec2 to) { return vec2(0.83, 0.56) * to.x + vec2(-0.56, 0.83) * to.y / 1.5; }
 /** How high a plate stands, in meters, where the cover is thin by some depth. It lies in sheets: where the upper one is gone, the one below shows, a step lower. */
 float plateTop(float thin, vec2 to, vec3 lot, float soft) {
-  return min(thin, 0.3) * 0.6 + 0.22 * smoothstep(0.3 - soft, 0.3 + soft, thin + (lot.z - 0.5) * 0.22) + (lot.z - 0.62) * 0.26 + dot(to, lot.yz - 0.5) * 0.05;
+  // A lone plate that hardly looks out would be an outline in the sand with nothing in it.
+  return min(thin, 0.3) * 0.6 + min(thin, 0.0) * 0.9 + 0.22 * smoothstep(0.3 - soft, 0.3 + soft, thin + (lot.z - 0.5) * 0.22) + (lot.z - 0.62) * 0.26 + dot(to, lot.yz - 0.5) * 0.05;
 }
 
 struct Middle {
@@ -216,7 +217,9 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, float yard) {
     // Both sides of a crack agree about it.
     vec3 both = 0.5 * (plate.lot + plate.other);
     float wideAt = mix(0.03, 0.16, smoothstep(0.35, 0.9, rough.a) * both.y);
-    float gap = max(smoothstep(wideAt + 0.1 + texel, wideAt, plate.edge + ragged), broken * 0.8 * smoothstep(0.09 + texel, 0.02, piece.edge + ragged) * smoothstep(0.0, 2.0 * round_, plate.edge));
+    // One that is narrower than the map can show would come out as a row of beads.
+    float shown = max(wideAt, 0.8 * texel);
+    float gap = max(mix(0.5, 1.0, wideAt / shown) * smoothstep(shown + 0.1 + 1.6 * texel, 0.5 * shown, plate.edge + ragged), broken * 0.8 * smoothstep(0.09 + 2.0 * texel, 0.02, piece.edge + ragged) * smoothstep(0.0, 2.0 * round_, plate.edge));
     // Most are full to the brim. Seen from above, a net of open ones looks like a drawing of rock.
     gap *= smoothstep(0.5, 0.85, rough.r + 0.35 * both.x);
     float soft = 0.03 + 0.2 * texel;

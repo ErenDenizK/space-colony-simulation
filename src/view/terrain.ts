@@ -924,9 +924,12 @@ export class Terrain {
       const gully = Math.abs(this.fine.value(aroundX / 62, atX + out / 420, aroundZ / 62));
       const small = Math.abs(this.fine.value(aroundX / 27, atZ + out / 260, aroundZ / 27));
       const ribs =
-        (gully - 0.2) * 0.42 * radius * visible(62, spacing) +
-        (small - 0.2) * 0.16 * radius * visible(27, spacing);
-      const distance = radius - out + bays + ribs * smoothstep(0, 0.4 * radius, out);
+        (gully - 0.2) * 0.6 * radius * visible(62, spacing) +
+        (small - 0.2) * 0.24 * radius * visible(27, spacing);
+      const edge = radius - out + bays + ribs * smoothstep(0, 0.4 * radius, out);
+      // One side has broken off not long ago and stands upright, and another has been wearing down since.
+      const side = this.broad.value(aroundX / (1.3 * radius), atZ, aroundZ / (1.3 * radius));
+      const distance = edge > 0 ? edge * clamp(1 + 1.3 * side, 0.5, 2) : edge;
       const piled = clamp(1.7 - 1.8 * gully, 0.9, 1.7);
       // Rubble hides the lowest third, and a low skirt of finer stuff runs out from there.
       const skirt = Math.max(0, 1 + distance / (2 * rise));

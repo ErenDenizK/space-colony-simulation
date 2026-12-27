@@ -339,15 +339,15 @@ float shadedFrom(vec2 at, float height, vec3 to, float reach, float foot) {
   float climb = to.y / flat_;
   float lit = 1.0;
   float texel = floorTexel(at);
-  // Between two texels the map is flat, and must not shade itself.
-  float spare = texel * 0.12;
+  // Between two texels the map is flat, and must not shade itself. Neither must a pixel that holds many.
+  float spare = max(texel * 0.12, foot * 0.1);
   // More steps than the map has texels on the way would read the same ones again.
   float steps = clamp(ceil(1.6 * reach / max(texel, foot)), 2.0, 9.0);
   for (float i = 0.7; i < steps; i++) {
     float along = reach * pow(i / steps, 1.8);
     float over = floorHeight(at + way * along, foot) - height - along * climb - spare;
     // The light has a size, so shade softens on its way.
-    lit = min(lit, 1.0 - smoothstep(-0.15, 0.85, over / (0.0035 + along * 0.06)));
+    lit = min(lit, 1.0 - smoothstep(-0.15, 0.85, over / (0.0035 + 0.12 * foot + along * 0.06)));
     if (lit <= 0.0) break;
   }
   return lit;
@@ -402,7 +402,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float flat_ = smoothstep(0.75, 0.93, dot(n, up));
   vec4 here = floorAt(at, dx, dy);
   // Narrower than a pixel, the lit edge of a plate would break up into dots.
-  float e = max(floorTexel(at) * 0.75, max(skin.foot * 0.8, wide * 0.3 * uSand.a));
+  float e = max(floorTexel(at) * mix(0.75, 1.5, uSand.a), max(skin.foot * 0.8, wide * 0.55 * uSand.a));
   // Three places around this one tell the slope as well as four.
   const vec2 LEFT = vec2(-0.8660254, -0.5);
   const vec2 RIGHT = vec2(0.8660254, -0.5);
@@ -453,6 +453,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float shown = (1.0 - stone) * (1.0 - 0.35 * smoothstep(0.03, 0.16, skin.foot)) * (1.0 - smooth_);
   color = mix(color, below, pressed * mix(0.85, 0.95, cover) * shown);
   color *= 1.0 - 0.24 * smoothstep(0.3, 0.95, mix(worn, pressed, 0.55)) * shown;
+  // Where dust has settled on everything, whoever goes by stirs up the dark sand below it. From above, the
+  // tracks of a rover on Mars are the darkest thing on the plain, whether or not anybody sees a print.
+  color *= 1.0 - 0.5 * uSand.a * smoothstep(0.08, 0.6, worn) * (1.0 - cover) * (1.0 - stone);
   skin.snow *= 1.0 - pressed * (1.0 - deep) * 0.7;
   // Damp soil is dark, and darkest where water stands.
   color *= mix(1.0, 0.52, wet * (1.0 - cover) * (1.0 - 0.7 * smoothstep(900.0, 6000.0, length(at))));
@@ -507,7 +510,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     // What faces away from the star has no light to lose.
     if (keyIsSharp() && sine > 0.0 && sine < 0.85 && dot(n, key.to) > 0.0) {
       float reach = max(clamp(0.085 / max(sine, 0.05), 0.1, 1.1), min(0.3 / max(sine, 0.1), 3.5 * skin.foot));
-      skin.lit = mix(1.0, shadedFrom(at, here.x, key.to, reach, broad), thrown);
+      skin.lit = mix(1.0, shadedFrom(at, floorHeight(at, broad), key.to, reach, broad), thrown);
     }
     if (sharp > 0.0) {
       vec3 to = uLampPosition.xyz - p;

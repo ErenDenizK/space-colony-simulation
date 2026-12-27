@@ -708,7 +708,7 @@ export class Town {
     this.strewn.set(
       this.stones.map((p) => ({
         model: objectModel(p.kind, p.variant),
-        matrix: placed(p, turn),
+        matrix: placed(p, turn, p.flat),
         state: [this.placements.length, 0, p.chance, 1],
         scale: p.scale,
         motion: undefined,
