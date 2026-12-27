@@ -11,6 +11,9 @@ import { noiseBlock } from './world.ts';
 const FULL = 64;
 const HALF = FULL / 2;
 
+/** With less bare rock than this in the open ground, no plate is large enough to break apart. */
+const LEAST_SHARE = 0.02;
+
 /** That copy, with two of the four numbers of each texel, from 0 to 1. */
 let copy: Float32Array | null = null;
 function smaller(): Float32Array {
@@ -57,7 +60,7 @@ export function outcropAt(
   lots: readonly [number, number, number],
   share: number,
 ): (x: number, z: number) => number {
-  if (share <= 0) return () => -9;
+  if (share < LEAST_SHARE) return () => -9;
   const most = (share - 0.5) * 1.15 - 0.1 * (0.5 - share);
   const noise = (x: number, z: number, channel: 0 | 1): number =>
     read(

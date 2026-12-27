@@ -25,7 +25,16 @@ export interface NearStone extends Placement {
   flat?: number;
   /** Day until which it is left lying. Somebody builds or walks there from then on. */
   until?: number;
+  /** Rows of the plan that need its place, and that rise while somebody looks. See `Start`. */
+  room?: readonly number[];
 }
+
+/**
+ * When something needs its ground: from a day on, or while the thing in this row of the plan rises in
+ * the picture. A colony that lives on shows a building only once it is finished, long after the
+ * day on which its work began.
+ */
+export type Start = number | { row: number };
 
 /** Fallen blocks this close to the eye are bodies, in meters. */
 export const BODIES_WITHIN = 120;
@@ -50,6 +59,19 @@ const SLAB_FLAT = [0.28, 0.52] as const;
 const SLAB_LEANS = 0.16;
 /** People take the stones off a lot in so many days before they build there. */
 const CLEARING_DAYS = 60;
+/**
+ * The same as a share of a rise that somebody looks at: until all poles of the scaffold stand. Its
+ * cloth closes soon after, and the house comes behind that. See `sites.ts`.
+ */
+const CLEARED_AT = 0.38;
+/** The stones there are chosen anew so many times in between. */
+const CLEARING_STEPS = 16;
+/** Stones are worked out in squares of so many cells on each side. */
+const TILE = 4;
+/** Squares farther from the eye than this many times their reach are forgotten. */
+const FORGOTTEN = 1.6;
+/** While the picture goes on, so many squares are worked out in one piece. A few milliseconds. */
+const TILES_AT_ONCE = 90;
 /**
  * How deep the ground holds them, as shares of their size. Between a third and two thirds of a
  * piece stand out: it is about 0.8 high, and its lowest point is 0.3 below its middle.
@@ -96,23 +118,27 @@ function stoniness({ wet, frozen, windReach, loose, snow }: Footing): number {
   );
 }
 
+/** Share of what lies low that no traveling sand goes over. */
+const unburied = (windReach: number, loose: number): number =>
+  1 - smoothstep(0.45, 1.2, windReach) * smoothstep(0.4, 0.7, loose);
+
 /**
  * How evenly single stones lie on the whole land. What impacts have thrown out comes down anywhere,
  * and where water never flowed and little sand travels, it still lies there. Without wind, dust that
  * impacts have ground hides them again.
  */
-function strayStones({ wet, windReach, snow }: Footing): number {
-  return windReach === 0 ? 0 : 1.1 * (1 - smoothstep(0.02, 0.15, wet)) * (1 - snow);
+function strayStones({ wet, windReach, loose, snow }: Footing): number {
+  if (windReach === 0) return 0;
+  return 1.1 * (1 - smoothstep(0.02, 0.15, wet)) * (1 - snow) * unburied(windReach, loose);
 }
 
 /**
  * Share of the pieces of a plate that still lie loose beside it. Where water flows, mud has filled the
  * gaps between them, and what looks out is worn round. Where much sand travels, it goes over them, for
- * they are flat.
+ * they are flat. Snow hides them with their plate.
  */
-const looseSlabs = ({ wet, windReach, loose }: Footing): number =>
-  (1 - smoothstep(0.02, 0.15, wet)) *
-  (1 - smoothstep(0.45, 1.2, windReach) * smoothstep(0.4, 0.7, loose));
+const looseSlabs = ({ wet, windReach, loose, snow }: Footing): number =>
+  (1 - snow) * (1 - smoothstep(0.02, 0.15, wet)) * unburied(windReach, loose);
 
 /** Width of the cells that say what stands near a place. */
 const LOT = 12;
@@ -120,9 +146,18 @@ interface Circle {
   x: number;
   z: number;
   r: number;
-  /** Day on which nothing may lie there any more. */
-  from?: number | undefined;
+  /** When nothing may lie there any more. Without it, nothing ever did. */
+  from?: Start | undefined;
 }
+/** A square of cells, by their row and column, and all stones in it. */
+interface Tile {
+  cells: readonly (NearStone | null)[];
+  stones: readonly NearStone[];
+}
+/** The number of a square, for places up to thousands of kilometers away. */
+const tileKey = (a: number, b: number): number => (a + 2 ** 20) * 2 ** 21 + b + 2 ** 20;
+const inTile = (cell: number): number => cell - TILE * Math.floor(cell / TILE);
+
 type Lots = Map<string, Circle[]>;
 
 const lotOf = (value: number): number => Math.floor(value / LOT);
@@ -140,6 +175,22 @@ function note(lots: Lots, circle: Circle, reach: number): void {
 const noted = (lots: Lots, x: number, z: number): readonly Circle[] =>
   lots.get(`${lotOf(x)} ${lotOf(z)}`) ?? [];
 
+/** The eye goes this far before squares are forgotten again, in meters. */
+const FORGETS_EVERY = 12;
+
+/** Stones of one size: what `TIERS` and `SLABS` say about where they lie. */
+type Layer = Pick<(typeof TIERS)[number] | typeof SLABS, 'cell' | 'reach'>;
+
+/** The squares of a layer that touch the circle around an eye, as their row and column. */
+function* tilesWithin({ cell, reach }: Layer, x: number, z: number): Generator<[number, number]> {
+  const side = TILE * cell;
+  // Half a diagonal, and as far as a stone may lie outside of its own square.
+  const far = reach + 0.71 * side + cell;
+  for (let a = Math.floor((x - far) / side); a <= Math.floor((x + far) / side); a += 1)
+    for (let b = Math.floor((z - far) / side); b <= Math.floor((z + far) / side); b += 1)
+      if (Math.hypot((a + 0.5) * side - x, (b + 0.5) * side - z) < far) yield [a, b];
+}
+
 /** How far around a block its pieces lie, from its foot, in meters. */
 const crumbsReach = (r: number): number => 1 + 2.6 * r;
 
@@ -149,8 +200,13 @@ export class NearStones {
   private readonly many: number;
   private readonly stray: number;
   private readonly slabs: number;
-  /** What lies in each cell that the eye has come close to. */
-  private lying = new Map<string, NearStone | null>();
+  private readonly layers: readonly Layer[];
+  /** What lies in the squares that the eye has come close to, for each layer. */
+  private lying: Map<number, Tile>[] = [];
+  /** Where the eye was last. Null until it has been low enough for stones. */
+  spot: readonly [x: number, z: number] | null = null;
+  /** Where the eye was when far squares were forgotten the last time. */
+  private kept: readonly [x: number, z: number] | null = null;
   private readonly fallen = new Map<FallenBlock, NearStone>();
   private taken: Lots = new Map();
   /** Rock that falls apart: the blocks below the slopes, and those of the town. */
@@ -161,6 +217,8 @@ export class NearStones {
   private last = '';
   /** Days between which the stones of the last call stay as they are. */
   private holds: readonly [from: number, until: number] = [-Infinity, Infinity];
+  /** How far the rows had come that need room, in steps of clearing. */
+  private rooms = new Map<number, number>();
 
   constructor(ground: StonyGround) {
     this.ground = ground;
@@ -168,26 +226,27 @@ export class NearStones {
     this.many = stoniness(ground.footing);
     this.stray = strayStones(ground.footing);
     this.slabs = ground.outcrop ? looseSlabs(ground.footing) : 0;
+    this.layers = this.slabs > 0 ? [...TIERS, SLABS] : TIERS;
     this.carries = smoothstep(0.2, 1, ground.footing.windReach);
+    this.forgetAll();
     for (const { x, z, size } of ground.blocks)
       if (size > CRUMBLES) note(this.fallenRock, { x, z, r: size / 2 }, 2 * crumbsReach(size / 2));
   }
 
   /**
    * Keeps stones out of the way of what stands in the town and of those who walk there, and out of
-   * holes that were dug after the ground was made. `begins` says on which day each of them is begun.
-   * Until then the ground there is as open as any other.
+   * holes that were dug after the ground was made. `begins` says when each of them needs its ground.
+   * Until then it is as open as any other.
    */
   avoid(
     placements: readonly Placement[],
     ways: readonly Stretch[],
     holes: readonly Circle[] = [],
-    begins?: { placement: (row: number) => number; way: (row: number) => number },
+    begins?: { placement: (row: number) => Start; way: (row: number) => Start },
   ): void {
     this.taken = new Map();
     this.standingRock = new Map();
-    this.lying = new Map();
-    this.last = '';
+    this.forgetAll();
     const add = (circle: Circle): void => note(this.taken, circle, circle.r);
     holes.forEach(add);
     placements.forEach(({ kind, variant, x, z, scale }, row) => {
@@ -213,60 +272,113 @@ export class NearStones {
   }
 
   /**
+   * Works out what lies around a place, piece by piece, so that pictures fit in between. The next
+   * call of `around` near it then finds nearly everything done.
+   */
+  *gather(x: number, z: number): Generator<void> {
+    let made = 0;
+    for (const [tier, layer] of this.layers.entries())
+      for (const [a, b] of tilesWithin(layer, x, z)) {
+        if (this.lying[tier]!.has(tileKey(a, b))) continue;
+        this.tileAt(tier, a, b);
+        made += 1;
+        if (made % TILES_AT_ONCE === 0) yield;
+      }
+    for (const block of this.blocksNear(x, z)) this.bodyOf(block);
+  }
+
+  /**
    * The stones around an eye that is some meters above the ground, or null if they are the same as
    * at the last call. `within` is how far from the eye the blocks of the slopes are among them. On
-   * `day`, those lie there that nobody has taken away yet.
+   * `day`, those lie there that nobody has taken away yet, and `risen` says how far, from 0 to 1, the
+   * things have come that rise while somebody looks.
    */
   around(
     eyeX: number,
     eyeZ: number,
     high: number,
     day = Infinity,
+    risen: (row: number) => number = () => 1,
   ): { x: number; z: number; within: number; stones: NearStone[] } | null {
     const x = Math.round(eyeX / STEP) * STEP;
     const z = Math.round(eyeZ / STEP) * STEP;
     const isLow = high < BELOW;
     const place = isLow ? `${x} ${z}` : 'high';
     const [from, to] = this.holds;
-    const isSame = day >= from && (day < to || to === Infinity);
+    const steps = (row: number): number =>
+      Math.round(CLEARING_STEPS * Math.min(risen(row) / CLEARED_AT, 1));
+    const isSame =
+      day >= from &&
+      (day < to || to === Infinity) &&
+      [...this.rooms].every(([row, step]) => steps(row) === step);
     if (place === this.last && isSame) return null;
     this.last = place;
     this.holds = [-Infinity, Infinity];
+    this.rooms = new Map();
     if (!isLow) return { x, z, within: 0, stones: [] };
-    const stones: NearStone[] = [];
-    for (const block of this.ground.blocks)
-      if (Math.hypot(block.x - x, block.z - z) < BODIES_WITHIN + 0.8 * block.size)
-        stones.push(this.bodyOf(block));
-    let [since, until] = [-Infinity, Infinity];
-    const all = [...TIERS, ...(this.slabs > 0 ? [SLABS] : [])];
-    all.forEach(({ cell, reach }, tier) => {
-      const span = Math.ceil(reach / cell);
-      const [homeX, homeZ] = [Math.round(x / cell), Math.round(z / cell)];
-      for (let i = homeX - span; i <= homeX + span; i += 1)
-        for (let k = homeZ - span; k <= homeZ + span; k += 1) {
-          if (Math.hypot(i - homeX, k - homeZ) > span + 1) continue;
-          const stone = this.stoneIn(tier, i, k);
-          if (!stone) continue;
-          // They come out of the ground bit by bit, so none appears at once.
+    this.spot = [x, z];
+    this.forgetFar(x, z);
+    const stones = this.blocksNear(x, z).map((block) => this.bodyOf(block));
+    this.layers.forEach((layer, tier) => {
+      const { reach } = layer;
+      for (const [a, b] of tilesWithin(layer, x, z))
+        for (const stone of this.tileAt(tier, a, b).stones) {
           const far = Math.hypot(stone.x - x, stone.z - z) / reach;
+          if (far >= 1) continue;
+          // They come out of the ground bit by bit, so none appears at once.
           let scale = stone.scale * (1 - smoothstep(0.72, 1, far));
-          if (stone.until !== undefined) {
-            const begins = stone.until - CLEARING_DAYS;
-            if (day < begins) until = Math.min(until, begins);
-            else if (day >= stone.until) {
-              since = Math.max(since, stone.until);
-              continue;
-            } else {
-              // It goes bit by bit. A new picture of all of them every few days is enough for that.
-              [since, until] = [Math.max(since, day - 4), Math.min(until, day + 4)];
-              scale *= 1 - smoothstep(begins, stone.until, day);
-            }
+          if (stone.until !== undefined) scale *= this.leftOn(day, stone.until);
+          for (const row of stone.room ?? []) {
+            const step = this.rooms.get(row) ?? steps(row);
+            this.rooms.set(row, step);
+            scale *= 1 - step / CLEARING_STEPS;
           }
-          if (scale > 0.05) stones.push({ ...stone, scale });
+          if (scale > 0.05) stones.push(scale === stone.scale ? stone : { ...stone, scale });
         }
     });
-    this.holds = [since, until];
     return { x, z, within: BODIES_WITHIN, stones };
+  }
+
+  /**
+   * How much of a stone is left on a day, when it has to be gone on another one. Notes for which days
+   * that holds.
+   */
+  private leftOn(day: number, until: number): number {
+    const begins = until - CLEARING_DAYS;
+    const [from, to] = this.holds;
+    if (day < begins) this.holds = [from, Math.min(to, begins)];
+    else if (day >= until) this.holds = [Math.max(from, until), to];
+    // It goes bit by bit. A new picture of all of them every few days is enough for that.
+    else this.holds = [Math.max(from, day - 4), Math.min(to, day + 4)];
+    return 1 - smoothstep(begins, until, day);
+  }
+
+  private forgetAll(): void {
+    this.lying = this.layers.map(() => new Map<number, Tile>());
+    this.last = '';
+    this.kept = null;
+  }
+
+  /** Lets go of what lies far behind, or a long way would fill the memory. */
+  private forgetFar(x: number, z: number): void {
+    const [farX, farZ] = [x - (this.kept?.[0] ?? x), z - (this.kept?.[1] ?? z)];
+    if (this.kept && Math.hypot(farX, farZ) < FORGETS_EVERY) return;
+    this.kept = [x, z];
+    this.lying.forEach((tiles, tier) => {
+      const { cell, reach } = this.layers[tier]!;
+      const side = TILE * cell;
+      for (const key of tiles.keys()) {
+        const [a, b] = [Math.floor(key / 2 ** 21) - 2 ** 20, (key % 2 ** 21) - 2 ** 20];
+        if (Math.hypot((a + 0.5) * side - x, (b + 0.5) * side - z) > FORGOTTEN * reach + side)
+          tiles.delete(key);
+      }
+    });
+  }
+
+  private blocksNear(x: number, z: number): FallenBlock[] {
+    return this.ground.blocks.filter(
+      (block) => Math.hypot(block.x - x, block.z - z) < BODIES_WITHIN + 0.8 * block.size,
+    );
   }
 
   private bodyOf(block: FallenBlock): NearStone {
@@ -279,13 +391,23 @@ export class NearStones {
     return body;
   }
 
+  private tileAt(tier: number, a: number, b: number): Tile {
+    const tiles = this.lying[tier]!;
+    const key = tileKey(a, b);
+    const known = tiles.get(key);
+    if (known) return known;
+    const cells: (NearStone | null)[] = [];
+    for (let i = a * TILE; i < (a + 1) * TILE; i += 1)
+      for (let k = b * TILE; k < (b + 1) * TILE; k += 1)
+        cells.push(tier < TIERS.length ? this.stoneAt(tier, i, k) : this.slabAt(i, k));
+    const tile = { cells, stones: cells.filter((stone) => stone !== null) };
+    tiles.set(key, tile);
+    return tile;
+  }
+
   private stoneIn(tier: number, i: number, k: number): NearStone | null {
-    const at = `${tier} ${i} ${k}`;
-    const known = this.lying.get(at);
-    if (known !== undefined) return known;
-    const stone = tier < TIERS.length ? this.stoneAt(tier, i, k) : this.slabAt(i, k);
-    this.lying.set(at, stone);
-    return stone;
+    const { cells } = this.tileAt(tier, Math.floor(i / TILE), Math.floor(k / TILE));
+    return cells[inTile(i) * TILE + inTile(k)]!;
   }
 
   /** How many pieces of a rock lie at a place, from 0 to 1. Behind it, no wind buries them. */
@@ -343,8 +465,8 @@ export class NearStones {
       from *
       Math.pow(1 - random.uniform() * rest, -1 / RARER) *
       lerp(0.65, 1, smoothstep(0.1, 0.6, gathered));
-    const until = this.openUntil(x, z, 0.5 * scale);
-    if (until === null) return null;
+    const open = this.openUntil(x, z, 0.5 * scale);
+    if (!open) return null;
     // Waves would carry it away.
     if (ground.aboveSea(x, z) < 0.4) return null;
     const y = ground.heightAt(x, z);
@@ -358,17 +480,31 @@ export class NearStones {
     const { deep, heading, roll } = lies;
     const variant = random.integer(0, BOULDER_VARIANTS - 1);
     const chance = random.uniform();
-    const stone = { ...SCENERY, variant, x, y: y - deep * scale, z, heading, roll, scale, chance };
-    return until === Infinity ? stone : { ...stone, until };
+    return {
+      ...SCENERY,
+      variant,
+      x,
+      y: y - deep * scale,
+      z,
+      heading,
+      roll,
+      scale,
+      chance,
+      ...open,
+    };
   }
 
-  /** Day on which people take away what lies there, or null where nothing has ever been left lying. */
-  private openUntil(x: number, z: number, r: number): number | null {
+  /** When people take away what lies there, or null where nothing has ever been left lying. */
+  private openUntil(x: number, z: number, r: number): Pick<NearStone, 'until' | 'room'> | null {
     let until = Infinity;
-    for (const other of noted(this.taken, x, z))
-      if (Math.hypot(other.x - x, other.z - z) < other.r + r)
-        until = Math.min(until, other.from ?? -Infinity);
-    return until <= CLEARING_DAYS ? null : until;
+    const room = new Set<number>();
+    for (const { from = -Infinity, ...other } of noted(this.taken, x, z)) {
+      if (Math.hypot(other.x - x, other.z - z) >= other.r + r) continue;
+      if (typeof from === 'number') until = Math.min(until, from);
+      else room.add(from.row);
+    }
+    if (until <= CLEARING_DAYS) return null;
+    return { ...(until < Infinity && { until }), ...(room.size > 0 && { room: [...room] }) };
   }
 
   /**
@@ -388,17 +524,24 @@ export class NearStones {
     if (luck > 0.8 * edge * this.slabs) return null;
     const rest = 1 - Math.pow(from / to, RARER);
     const scale = from * Math.pow(1 - random.uniform() * rest, -1 / RARER) * lerp(0.6, 1, edge);
-    const until = this.openUntil(x, z, 0.5 * scale);
-    if (until === null || ground.aboveSea(x, z) < 0.4) return null;
+    const open = this.openUntil(x, z, 0.5 * scale);
+    if (!open || ground.aboveSea(x, z) < 0.4) return null;
     const flat = random.between(...SLAB_FLAT) * Math.pow(scale, -0.35);
-    const slab = {
-      ...{ ...SCENERY, variant: random.integer(0, BOULDER_VARIANTS - 1), x, z, scale, flat },
+    return {
+      ...{
+        ...SCENERY,
+        ...open,
+        variant: random.integer(0, BOULDER_VARIANTS - 1),
+        x,
+        z,
+        scale,
+        flat,
+      },
       y: ground.heightAt(x, z) - 0.1 * scale * flat,
       heading: random.between(0, 2 * Math.PI),
       roll: random.between(-SLAB_LEANS, SLAB_LEANS),
       chance: random.uniform(),
     };
-    return until === Infinity ? slab : { ...slab, until };
   }
 }
 

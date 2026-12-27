@@ -1152,7 +1152,10 @@ export class ShownColony {
 
   /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
   strew({ x, y, z }: Vector3): void {
-    const near = this.reading.layout.nearStones?.around(x, z, y - this.ground(x, z), this.day);
+    const near = this.reading.layout.nearStones?.around(
+      ...([x, z, y - this.ground(x, z), this.day] as const),
+      (row) => this.growthOf(row),
+    );
     if (!near) return;
     const { footing } = this.place.world.surface;
     this.town.setStones(

@@ -27,7 +27,7 @@ import { keepStreets } from './kept-ways.ts';
 import { fitPattern } from './look.ts';
 import { MarkRecord } from './marks.ts';
 import { namesOf } from './names.ts';
-import { NearStones } from './near-stones.ts';
+import { NearStones, type Start } from './near-stones.ts';
 import { NeglectRecord } from './neglect.ts';
 import type { ObjectModel } from './objects/model.ts';
 import { touchdownsOf } from './pad.ts';
@@ -293,17 +293,27 @@ function* layOut(
       outcrop: outcropAt(lotsOf(world.look.key), surface.middle.rock),
     });
     for (const stretch of stretchesOf(ways, () => 1)) cleared.set(nameOf(stretch), stretch);
-    const begun = placements.map(({ kind, structure, from }) => {
+    const known = new Set(before?.names);
+    const begun = placements.map(({ kind, structure, from }, row): Start => {
+      // It rises before somebody's eyes, however long ago the work on it began. Until then, stones have
+      // been lying there in every picture.
+      if (before && (structure !== null || from !== undefined) && !known.has(names[row]!))
+        return { row };
       if (structure === null) return kind === 'boulder' ? -Infinity : (from ?? -Infinity);
       const { begunDay, builtDay } = state.structures[structure]!;
       return begunDay ?? builtDay - UNTOLD_WORK_DAYS;
     });
-    const trodden = new Map<string, number>();
+    const trodden = new Map<string, Start>();
     for (const { ends, points } of ways) {
-      const day = Math.max(-Infinity, ...ends.map((row) => begun[row]!));
+      const starts = ends.map((row) => begun[row]!);
+      const days = starts.filter((start) => typeof start === 'number');
+      const start = starts.find((one) => typeof one !== 'number') ?? Math.max(-Infinity, ...days);
       points.slice(1).forEach((to, i) => {
         const name = nameOf({ from: points[i]!, to });
-        trodden.set(name, Math.min(day, trodden.get(name) ?? Infinity));
+        const other = trodden.get(name);
+        // Whoever goes there first decides, and what rises only now comes last.
+        if (other === undefined || typeof other !== 'number') trodden.set(name, start);
+        else if (typeof start === 'number') trodden.set(name, Math.min(start, other));
       });
     }
     const named = [...cleared.keys()];
@@ -312,6 +322,8 @@ function* layOut(
       way: (row) => trodden.get(named[row]!) ?? -Infinity,
     });
     yield;
+    const spot = before?.nearStones?.spot;
+    if (spot) yield* nearStones.gather(...spot);
   }
   const layout: Layout = {
     ...{ key, planned, added, plan, names, places, nearStones, cleared },
