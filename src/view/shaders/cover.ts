@@ -75,8 +75,8 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec4 lies, vec3 thrown, float walls,
     // slopes, and there lies what has fallen from above.
     float bend = (texture(uNoise, planet / 2300.0).g - 0.5) * 26.0;
     float height = altitude + bend;
-    vec4 layer = texture(uStrata, vec2(height / uStrataHeight, 0.5));
-    float above = texture(uStrata, vec2((height + 6.0) / uStrataHeight, 0.5)).a;
+    vec4 layer = rockAt(height / uStrataHeight);
+    float above = rockAt((height + 6.0) / uStrataHeight).a;
     // Straight up and down, the wall has the same ribs and gullies in all layers.
     vec3 below = normalize(planet) * uRadius;
     vec4 ribs = texture(uNoise, cutThrough(below / 420.0));
@@ -155,7 +155,7 @@ vec3 coverColor(Cover cover, Land land, vec3 planet, float altitude, float foot,
   color = mix(color, uRubble * mix(0.6, 1.02, land.shade), land.stone);
   if (bare > 0.0) {
     float bend = (texture(uNoise, planet / 2300.0).g - 0.5) * 26.0;
-    vec3 rock = texture(uStrata, vec2((altitude + bend) / uStrataHeight, 0.5)).rgb;
+    vec3 rock = rockAt((altitude + bend) / uStrataHeight).rgb;
     // Soft layers lie under what has fallen from all others, so only hard ones show their own color. From
     // far away, single layers would flicker along the walls like stitches.
     float own = seen(16.0, foot) * mix(0.35, 0.85, smoothstep(0.2, 0.55, land.hard));
