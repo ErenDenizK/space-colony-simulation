@@ -27,7 +27,7 @@ import type { CloudMap } from './clouds.ts';
 import { SCREEN_VERTEX } from './shaders/passes.ts';
 import { WEATHER_MAP_FRAGMENT } from './shaders/weather-map.ts';
 import type { Vector } from './terrain.ts';
-import { normalOf } from './weather-ranks.ts';
+import { deckOf, normalOf } from './weather-ranks.ts';
 
 /** The map is drawn in so many strips, so that a slow card never works on one task for long. */
 export const STRIPS = 32;
@@ -57,6 +57,7 @@ export class WeatherMap {
         uTownOnMap: { value: new Vector3() },
         uEven: { value: null },
         uEdge: { value: 0 },
+        uDeck: { value: 0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -104,6 +105,7 @@ export class WeatherMap {
     uniforms.uSource!.value = this.source;
     uniforms.uEven!.value = this.even;
     uniforms.uEdge!.value = edge;
+    uniforms.uDeck!.value = deckOf(edge);
     uniforms.uRadius!.value = radius;
     (uniforms.uTownOnMap!.value as Vector3).set(
       flat * Math.cos(longitude),

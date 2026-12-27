@@ -29,10 +29,34 @@ export const MAPPED = {
    */
   border: { width: 0.4, beyond: 0.12 },
   /**
-   * Weather squeezed together more than this carries fewer heaps along. Up to eight times happens, and
-   * heaps drawn out like that would make tight storms look like corduroy.
+   * Broad waves in how deep clouds are. They take the place of heaps where those would stand side by
+   * side at one size: in a sky that is nearly closed, and where a storm has drawn the weather out.
    */
-  squeezed: 2.2,
+  swells: [
+    { meters: 6500, depth: 0.75 },
+    { meters: 3100, depth: 0.55 },
+  ],
+  /**
+   * Storms squeeze weather together and draw it out the other way, up to eight times. Over the
+   * squeeze `along`, all small weather comes to lie along the large one: heaps that rose anew would
+   * cross those that were carried along, and both together look like a basket. Over `strands`, heaps
+   * end, because drawn out further they look like corduroy. It takes long, or arms that are wound
+   * only a little would look like wax. `depth` is how much of the swells such a storm has.
+   */
+  drawn: { along: [1.2, 1.65], strands: [1.8, 3.4], depth: 0.67 },
+  /**
+   * A sky that is nearly closed is a deck: large soft bodies with gaps between them. The heaps of a
+   * broken sky would stand on all of it, like curdled milk. The nearer the edge of the clouds comes
+   * to the second of these normal values, the more of a deck a sky is. `heaps` is what is left of
+   * each small size in how deep clouds are, and `torn` in how far they move borders. Those are torn
+   * over fewer normal values, so that small bits lie only around gaps.
+   */
+  deck: {
+    edge: { from: -0.08, to: -0.38 },
+    heaps: [0.4, 0.25, 0.25, 0.4],
+    torn: [0.35, 0.5, 0.6, 0.6],
+    width: 0.25,
+  },
   /** Constant of the approximation of the error function in `normalOf` and `rankOf`. */
   winitzki: 0.147,
 } as const;
@@ -49,6 +73,10 @@ export const SPREAD = [0.905, 0.769, 0.673, 0.495, 0.376, 0.234] as const;
 /** Between these levels, a size gets too small for the map and ends. */
 export const ENDING = { from: 1.5, to: 2.5 } as const;
 
+const range = (values: readonly number[]): string =>
+  values.map((value) => value.toFixed(2)).join(', ');
+const swell = (turn: string, { meters, depth }: { meters: number; depth: number }): string =>
+  `${depth} * wave(${turn}, at, ${(meters * MAPPED.period).toFixed(1)}, grain)`;
 const list = (values: readonly number[]): string =>
   `vec4(${values.map((value) => value.toFixed(4)).join(', ')})`;
 
@@ -60,6 +88,7 @@ uniform highp sampler3D uNoise;
 uniform float uRadius;
 uniform vec3 uTownOnMap; // direction of the town, along the axes of the map
 uniform float uEdge; // normal value at which clouds begin
+uniform float uDeck; // see \`deckOf\`
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -68,6 +97,8 @@ const vec4 PERIODS = ${list(SIZES.map(({ meters }) => meters * MAPPED.period))};
 const vec4 STRENGTHS = ${list(SIZES.map(({ strength }) => strength))};
 const vec4 CARRIED = ${list(SIZES.map(({ carried }) => carried))};
 const vec4 DEPTHS = ${list(SIZES.map(({ depth }) => depth))};
+const vec4 DECK_HEAPS = ${list(MAPPED.deck.heaps)};
+const vec4 DECK_TORN = ${list(MAPPED.deck.torn)};
 const float SPREAD[${SPREAD.length}] = float[](${SPREAD.join(', ')});
 
 /**
@@ -148,22 +179,34 @@ void main() {
   float free = smoothstep(${MAPPED.gap.from}.0, ${MAPPED.gap.to}.0, distance(way, uTownOnMap) * uRadius);
   vec4 from = source(vUv);
   // Small weather lies along the large one: along the arms of a storm, and finer where it is wound tight.
+  // How much the weather is squeezed there, whichever way that goes, is the larger singular value.
   vec3 at = from.yzw * uRadius;
   vec3 here = way.zxy * uRadius;
-  float squeezed = max(length(dFdx(at)) / max(length(dFdx(here)), 1e-3), length(dFdy(at)) / length(dFdy(here)));
-  vec4 carried = CARRIED * min(${MAPPED.squeezed.toFixed(1)} / max(squeezed, 1e-3), 1.0);
+  vec3 across = dFdx(at) / max(length(dFdx(here)), 1e-3);
+  vec3 up = dFdy(at) / length(dFdy(here));
+  vec2 differ = vec2(dot(across, across) - dot(up, up), 2.0 * dot(across, up));
+  float squeezed = sqrt(0.5 * (dot(across, across) + dot(up, up) + length(differ)));
+  vec4 carried = mix(CARRIED, vec4(1.0), smoothstep(${range(MAPPED.drawn.along)}, squeezed));
+  float drawn = smoothstep(${range(MAPPED.drawn.strands)}, squeezed);
   // Two independent patterns keep their spread of 1 like this.
   vec4 waves = sqrt(carried) * wavesAt(at) + sqrt(1.0 - carried) * wavesAt(here);
   float broken = textureLod(uNoise, TURN_B * at / 31000.0, 1.0).g;
   float rank = clamp(from.x, 0.0, 1.0);
   float large = normalOf(rank);
-  float beside = (large - uEdge) / ${MAPPED.border.width};
-  vec4 share = STRENGTHS * free * mix(${MAPPED.broken.from}, ${MAPPED.broken.to}, broken)
+  float beside = (large - uEdge) / mix(${MAPPED.border.width}, ${MAPPED.deck.width}, uDeck);
+  vec4 share = STRENGTHS * mix(vec4(1.0), DECK_TORN, uDeck) * free
+    * mix(${MAPPED.broken.from}, ${MAPPED.broken.to}, broken)
     * mix(${MAPPED.border.beyond}, 1.0, exp(-0.5 * beside * beside));
   // The small sizes move ranks about, and more of them near the edge. \`uEven\` knows what rank the
   // sum has among all sums, so a threshold is still a share of the sky.
   float normal = large + dot(share, waves);
   float even = rankOf(normal) + texture(uEven, vec2(normal / ${2 * EVEN_REACH}.0 + 0.5, 0.5)).r;
-  outColor = vec4(mix(rank, even, free), dot(DEPTHS, waves) * mix(0.5, 1.5, broken), 0.0, 1.0);
+  float deep = (1.0 - drawn) * mix(0.5, 1.5, broken) * dot(DEPTHS * mix(vec4(1.0), DECK_HEAPS, uDeck), waves);
+  // The square root keeps the spread of 1 halfway to a deck as well.
+  // Over the town there are none: a thick one is as wide as the gap and would close it.
+  float swells = free * max(sqrt(uDeck), ${MAPPED.drawn.depth} * sqrt(drawn));
+  float grain = max(length(dFdx(at)), length(dFdy(at)));
+  if (swells > 0.0) deep += swells * (${swell('TURN_C', MAPPED.swells[0])} + ${swell('TURN_D', MAPPED.swells[1])});
+  outColor = vec4(mix(rank, even, free), deep, 0.0, 1.0);
 }
 `;

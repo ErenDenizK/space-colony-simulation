@@ -12,12 +12,13 @@ import {
 import { createLook, type Look } from '../../src/view/look.ts';
 import {
   EVEN_REACH,
+  MAPPED,
   SIZES,
   SPREAD,
   WEATHER_MAP_FRAGMENT,
 } from '../../src/view/shaders/weather-map.ts';
 import { frameAt } from '../../src/view/terrain.ts';
-import { evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-ranks.ts';
+import { deckOf, evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-ranks.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
 
@@ -114,8 +115,25 @@ describe('the weather of a planet in every size', () => {
     expect(Math.hypot(...SIZES.map(({ depth }) => depth))).toBeCloseTo(1, 2);
   });
 
+  it('gives the wide swells of a deck and what is left of its heaps the same spread', () => {
+    const { swells, deck } = MAPPED;
+    const all = [
+      ...swells.map(({ depth }) => depth),
+      ...SIZES.map((s, i) => s.depth * deck.heaps[i]!),
+    ];
+    expect(Math.abs(Math.hypot(...all) - 1)).toBeLessThan(0.03);
+  });
+
+  it('knows a deck from a broken sky', () => {
+    const deckAt = (cover: number): number => deckOf(normalOf(1 - cover));
+    expect([0.05, 0.3, 0.5].map(deckAt)).toEqual([0, 0, 0]);
+    expect([0.65, 0.8, 0.97].map(deckAt)).toEqual([1, 1, 1]);
+    expect(deckAt(0.57)).toBeGreaterThan(0.1);
+    expect(deckAt(0.57)).toBeLessThan(0.9);
+  });
+
   it('keeps ranks even, though the small sizes only tear borders', () => {
-    for (const cover of [0.05, 0.3, 0.49, 0.8, 0.97]) {
+    for (const cover of [0.05, 0.3, 0.49, 0.57, 0.65, 0.8, 0.97]) {
       const edge = normalOf(1 - cover);
       const lacks = evenness(edge);
       const random = new RandomStream('even', `${cover}`);

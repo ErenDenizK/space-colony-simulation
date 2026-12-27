@@ -4,7 +4,7 @@
  * planet, so nothing here may need the graphics card.
  */
 
-import { clamp, lerp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { EVEN_REACH, MAPPED, SIZES } from './shaders/weather-map.ts';
 
 /** A normal value with the same rank. See `normalOf` in `shaders/weather-map.ts`. */
@@ -23,12 +23,19 @@ export function rankOf(normal: number): number {
   );
 }
 
+/** How much of a closed deck a sky is, from 0 to 1, whose clouds begin at a normal value. */
+export function deckOf(edge: number): number {
+  const { from, to } = MAPPED.deck.edge;
+  return smoothstep(-from, -to, -edge);
+}
+
 /** How far the small sizes move a place, as the spread of a normal value. `broken` is from 0 to 1. */
 export function shareAt(large: number, edge: number, broken: number): number {
-  const { border } = MAPPED;
-  const beside = (large - edge) / border.width;
+  const { border, deck } = MAPPED;
+  const closed = deckOf(edge);
+  const beside = (large - edge) / lerp(border.width, deck.width, closed);
   return (
-    Math.hypot(...SIZES.map(({ strength }) => strength)) *
+    Math.hypot(...SIZES.map(({ strength }, i) => strength * lerp(1, deck.torn[i]!, closed))) *
     lerp(MAPPED.broken.from, MAPPED.broken.to, broken) *
     lerp(border.beyond, 1, Math.exp(-0.5 * beside * beside))
   );

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
-import { cloudFieldOf } from '../../src/view/clouds.ts';
+import { buildCloudMap, cloudFieldOf } from '../../src/view/clouds.ts';
 import { createLook } from '../../src/view/look.ts';
+import { frameAt } from '../../src/view/terrain.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
 
 describe('the weather of a whole planet', () => {
@@ -50,6 +51,31 @@ describe('the weather of a whole planet', () => {
       const squeezed = steepest(3e-4);
       expect(squeezed, name).toBeGreaterThan(1.5);
       expect(steepest(3e-5) / squeezed, name).toBeLessThan(1.1);
+    }
+  });
+
+  it('has no beads along the arms of a storm', () => {
+    for (const name of ['undine', 'r18', 'r244']) {
+      const planet = planetNamed(name);
+      const look = createLook(planet, derivePlanet(planet.parameters));
+      const frame = frameAt([1, 0, 0], look.radius);
+      const { width, height, data } = buildCloudMap(look, planet.parameters, frame)!;
+      let places = 0;
+      let beads = 0;
+      // Near the poles, texels are narrower than anywhere else.
+      for (let row = 100; row < height - 100; row += 1) {
+        for (let column = 1; column < width - 1; column += 1) {
+          const here = data[row * width + column]!;
+          const around = [-1, 0, 1].flatMap((y) =>
+            [-1, 0, 1].map((x) => data[(row + y) * width + column + x]!),
+          );
+          places += 1;
+          if (here === Math.max(...around) || here === Math.min(...around)) beads += 1;
+        }
+      }
+      // A bead is a texel that is higher or lower than all eight around it. With swirls narrower than
+      // a texel, one in 20 is.
+      expect(beads / places, name).toBeLessThan(0.03);
     }
   });
 });
