@@ -914,7 +914,8 @@ export class Stage {
     this.downMaterial = this.pass(DOWN_FRAGMENT, {
       uImage: value<Texture | null>(null),
       uTexel: value(new Vector2()),
-      uLimit: value(1e6),
+      // Very bright spots are capped, so that a single pixel cannot flood the picture.
+      uLimit: value(24),
       uLamps: value(new Vector2()),
     });
     this.upMaterial = this.pass(UP_FRAGMENT, {
@@ -2504,8 +2505,6 @@ export class Stage {
       image = other;
     }
 
-    // Very bright spots are capped, so that a single pixel cannot flood the picture.
-    this.downMaterial.uniforms.uLimit!.value = 24 / this.exposureNow;
     let source = image;
     for (const down of this.downs) {
       const u = this.downMaterial.uniforms;
@@ -2513,7 +2512,6 @@ export class Stage {
       const lamps = u.uLamps!.value as Vector2;
       if (source === image) lamps.set(lerp(0.22, 1.1, this.daylight), 1.5);
       else lamps.set(0, 0);
-      lamps.divideScalar(this.exposureNow);
       u.uImage!.value = source.texture;
       (u.uTexel!.value as Vector2).set(1 / source.width, 1 / source.height);
       this.draw(this.downMaterial, down);

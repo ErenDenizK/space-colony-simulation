@@ -1123,21 +1123,26 @@ void main() {
 /**
  * Halves an image with a wide, stable filter. The fourth value carries only what far outshines all
  * that the eye has adapted to: lamps, fire, and the star. Fog draws halos around that.
+ *
+ * All that spreads is kept as bright as the eye sees it. By night, light itself is so faint that a
+ * number of 16 bits has only a few steps for it, and a soft halo would be a handful of disks.
  */
 export const DOWN_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform sampler2D uImage;
 uniform vec2 uTexel;
-uniform float uLimit;
-uniform vec2 uLamps; // brightness from which on something is a lamp, and the most that a pixel of it counts
+uniform float uExposure;
+uniform float uLimit; // brightest that a pixel may be
+uniform vec2 uLamps; // brightness from which on something is a lamp, and the most that a pixel of it counts. Zero after the first pass
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 vec4 at(float x, float y) {
   vec4 here = texture(uImage, vUv + vec2(x, y) * uTexel);
-  here.rgb = min(here.rgb, vec3(uLimit));
+  if (uLamps.y == 0.0) return here;
   // Only the first of these passes has the picture before it, and there the fourth value tells how
   // clearly the eye sees the place. So the lamps of a town count, and the night sky does not.
-  if (uLamps.y > 0.0) here.a = max(here.a, 0.0) * max(here.a, 0.0) * clamp(dot(here.rgb, vec3(0.25, 0.6, 0.15)) - uLamps.x, 0.0, uLamps.y);
+  here.rgb = min(here.rgb * uExposure, vec3(uLimit));
+  here.a = max(here.a, 0.0) * max(here.a, 0.0) * clamp(dot(here.rgb, vec3(0.25, 0.6, 0.15)) - uLamps.x, 0.0, uLamps.y);
   return here;
 }
 void main() {
@@ -1202,10 +1207,9 @@ void main() {
   vec4 image = texture(uImage, vUv);
   image.a = abs(image.a);
   vec4 spread = texture(uGlowImage, vUv);
-  vec3 color = mix(image.rgb, spread.rgb, mix(GLOW_IN_FOG, uGlowShare, image.a));
+  vec3 color = mix(image.rgb * uExposure, spread.rgb, mix(GLOW_IN_FOG, uGlowShare, image.a));
   // A lamp shines in all directions, and fog sends some of that light here as well.
   color += uHalo * (spread.a * (1.0 - image.a));
-  color *= uExposure;
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
