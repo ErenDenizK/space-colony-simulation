@@ -126,6 +126,7 @@ import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import { Programs } from './programs.ts';
+import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { buildChop, SWELL_WAVES } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
@@ -389,16 +390,8 @@ function fillTables(texture: DataTexture, tables: AirTables): void {
   texture.needsUpdate = true;
 }
 
-/**
- * How much of the air lies below an eye: 0 on the ground and 1 in the first picture. It counts from
- * where the way through the air begins, as `airEye` in the shaders does.
- */
-function farShare(altitude: number, { airTop }: Look): number {
-  return smoothstep(Math.log(0.6 * airTop), Math.log(3 * airTop), Math.log(altitude));
-}
-
-/** Height at which the way through the air begins, above the mean ground, in meters. */
-function heightOf(
+/** Height at which the way through the air begins, as with `airEye` in the shaders. */
+function altitudeOf(
   { position, target }: EyePose,
   skipped: number,
   { radius }: Look,
@@ -406,6 +399,11 @@ function heightOf(
 ): number {
   const from = target.clone().sub(position).setLength(skipped).add(position);
   return Math.max(from.distanceTo(center) - radius, 1);
+}
+
+/** How much of the air lies below an eye at a height: 0 on the ground and 1 in the first picture. */
+function farShare(altitude: number, { airTop }: Look): number {
+  return smoothstep(Math.log(0.6 * airTop), Math.log(3 * airTop), Math.log(altitude));
 }
 
 /** Way up at the place in the middle of a picture, or where the line of sight comes nearest to it. */
@@ -578,6 +576,10 @@ export class Stage {
   private readonly afar: ReadonlyMap<Material, Readonly<Record<'some' | 'all', RawShaderMaterial>>>;
   private readonly terrain = new Group();
   private readonly mirroredSky: MirroredSky;
+  /** How far the air has sunk for the eye of this picture. */
+  private thinning: Thinning = NOT_THINNED;
+  /** `uCloud` as if it had not. */
+  private readonly cloudsFromGround: IUniform<Vector4> = { value: new Vector4() };
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
   private craters: Craters | null = null;
@@ -724,6 +726,7 @@ export class Stage {
     this.shared = {
       uCenter: value(new Vector3(0, -1, 0)),
       uRadius: value(1),
+      uThin: value(new Vector4(1, 0, 0, 0)),
       uAirTop: value(1),
       uGasHeight: value(1),
       uHazeHeight: value(1),
@@ -893,7 +896,13 @@ export class Stage {
     this.materials = this.createMaterials();
     this.afar = this.createAfar();
     this.weatherMap = new WeatherMap(this.shared.uNoise!, quality.weatherSize);
-    this.mirroredSky = new MirroredSky(this.shared);
+    // Whoever stands on the sea sees the same sky wherever the eye of the picture is. So its table is
+    // not worked out anew while the air sinks.
+    this.mirroredSky = new MirroredSky({
+      ...this.shared,
+      uCloud: this.cloudsFromGround,
+      uThin: value(new Vector4(...NOT_THINNED, 0)),
+    });
     this.eyes = new Eyes(this.renderer, this.shared, this.modelMaterials, quality.samples);
     this.nearGround = new NearGround(NEAR_HALF * NEAR_MESH, quality.nearStep);
 
@@ -1170,14 +1179,8 @@ export class Stage {
     this.seaIce = climateAt(look.climate.ice, frame.up[1]);
     const { cloud, low } = look;
     set('uLowColor', vector(low.color));
-    set(
-      'uShells',
-      [0, 1].map((i) => {
-        const shell = look.shells[i];
-        return new Vector3(shell?.height ?? 0, shell?.thickness ?? 1, shell?.depth ?? 0);
-      }),
-    );
-    set('uVeil', new Vector2(look.veil, cloud.top + 1.5 * look.gas.scaleHeight));
+    const shells = this.shared.uShells!.value as Vector3[];
+    for (const shell of shells) shell.set(0, 1, 0);
     set('uCloudColor', vector(cloud.color));
     set('uCloudWorld', look.cloudWorld ? 1 : 0);
     set('uBrightBelow', 1 - openSeaShare(look));
@@ -2229,9 +2232,10 @@ export class Stage {
     const air = freeAir(eye, starDirection, look, media, frame.distance, usual);
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
-    const height = heightOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
-    shared.uFar!.value = farShare(height, look);
-    shared.uAfar!.value = afarShare(height);
+    const altitude = altitudeOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
+    shared.uFar!.value = farShare(altitude, look);
+    shared.uAfar!.value = afarShare(altitude);
+    this.sinkAir(altitude);
     shared.uShadeKept!.value = air.shade;
     shared.uFairLeft!.value =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);
@@ -2239,6 +2243,30 @@ export class Stage {
     if (eye.hand) opening.set(...eye.hand.focus.toArray(), air.opening);
     else opening.w = 0;
     return air;
+  }
+
+  /** For an eye outside of it, the air is thinner, and all that hangs in it comes down. See `rim.ts`. */
+  private sinkAir(altitude: number): void {
+    const { shared } = this;
+    const { look, heights } = this.world!;
+    const { gas, shells, veil } = look;
+    const thinning = thinningAt(altitude, look, heights);
+    this.thinning = thinning;
+    (shared.uThin!.value as Vector4).set(...thinning, heights.mean);
+    const sheet = 1.5 * gas.scaleHeight;
+    const clouds = sunkClouds(look.cloud, thinning, heights);
+    // The sheet of ice keeps its distance to the clouds that it has come from.
+    (shared.uVeil!.value as Vector2).set(
+      veil,
+      Math.max(sunk(look.cloud.top + sheet, thinning), clouds.top + (0.6 * sheet) / thinning[0]),
+    );
+    shells.forEach(({ height, thickness, depth }, i) =>
+      (shared.uShells!.value as Vector3[])[i]!.set(
+        sunk(height, thinning),
+        thickness / thinning[0],
+        depth,
+      ),
+    );
   }
 
   /**
@@ -2305,12 +2333,18 @@ export class Stage {
         ? 0
         : -this.shared.uCenter!.value.y - this.shared.uRadius!.value;
     const lift = Math.max(0, ground - 0.25 * cloud.base);
-    (this.shared.uCloud!.value as Vector4).set(
-      clouds.coverage,
-      clouds.opticalDepth / Math.max((cloud.top - cloud.base) * 0.62, 1),
-      cloud.base + lift,
-      cloud.top + lift,
-    );
+    const layer = { base: cloud.base + lift, top: cloud.top + lift };
+    const spread = (to: IUniform, { base, top }: typeof layer): void => {
+      const { coverage, opticalDepth } = clouds;
+      (to.value as Vector4).set(
+        coverage,
+        opticalDepth / Math.max((top - base) * 0.62, 1),
+        base,
+        top,
+      );
+    };
+    spread(this.shared.uCloud!, sunkClouds(layer, this.thinning, this.world!.heights));
+    spread(this.cloudsFromGround, layer);
     this.shared.uCloudGrowth!.value = growth;
     this.shared.uFairClouds!.value = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(

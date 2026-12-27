@@ -25,6 +25,7 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform float uAirTop;
 uniform float uGasHeight;
+uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
 uniform float uHazeHeight;
 uniform vec3 uGas;
 uniform vec3 uHaze;
@@ -66,6 +67,15 @@ vec3 turned(vec3 q) {
 }
 const float LOWEST_SINE = -0.5;
 
+/**
+ * Height in the air of the ground for a height in the picture. For an eye in space, all air has sunk
+ * closer to the ground, see \`rim.ts\`. The tables and the scale heights belong to the air as it is
+ * from the ground, so everybody who asks them goes through this.
+ */
+float airHeight(float height) { return max(height * uThin.x - uThin.y, 0.0); }
+/** The way back. */
+float shownHeight(float height) { return (height + uThin.y) / uThin.x; }
+
 /** Reads one of the tables. Its texels never mix with those of its neighbors. */
 vec3 airTable(vec2 uv, vec4 table) {
   uv = clamp(uv, 0.0, 1.0) * (table.xy - 1.0) + 0.5;
@@ -74,7 +84,7 @@ vec3 airTable(vec2 uv, vec4 table) {
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
 vec3 starlightAt(float height, float sine) {
-  float r = uRadius + clamp(height, 0.0, uAirTop - 1.0);
+  float r = uRadius + min(airHeight(height), uAirTop - 1.0);
   float top = uRadius + uAirTop;
   float horizon = sqrt(top * top - uRadius * uRadius);
   float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
@@ -93,7 +103,7 @@ vec3 starlightAt(float height, float sine) {
  * the surface below is land and not open sea, because a good part of this light has come from there.
  */
 vec3 scatteredAt(float height, float sine, float bright) {
-  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(clamp(height / uAirTop, 0.0, 1.0)));
+  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirTop, 1.0)));
   vec3 overLand = airTable(uv, ${place('scatter')});
   return bright >= 1.0 ? overLand : mix(airTable(uv, ${place('scatterOverDark')}), overLand, bright);
 }
@@ -102,7 +112,7 @@ vec3 scatteredAt(float height, float sine, float bright) {
 vec3 skyAt(float height, float sine) {
   vec2 uv = vec2(
     (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
-    sqrt(clamp(height / (uAirTop * 0.6), 0.0, 1.0))
+    sqrt(min(airHeight(height) / (uAirTop * 0.6), 1.0))
   );
   return airTable(uv, ${place('sky')});
 }
