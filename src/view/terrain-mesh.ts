@@ -102,6 +102,9 @@ export function buildTerrainMesh(
   const cover = new Uint8Array(count * 4);
   const sea = new Float32Array(count);
   const holes = new Float32Array(count);
+  // The same without mesas and volcanoes too. What lies on those lies around them as well. Otherwise each
+  // top would be a sheet of dust with the cliff for a border, as on a map.
+  const lands = new Float32Array(count);
 
   const place = (
     index: number,
@@ -125,6 +128,7 @@ export function buildTerrainMesh(
     smooth[index * 3 + 2] = (z / length) * (distance - s.crater);
     heights[index] = s.height - s.crater;
     holes[index] = s.crater;
+    lands[index] = s.height - s.crater - s.raised;
     ground[index * 4] = Math.round(s.rock * 255);
     ground[index * 4 + 1] = Math.round(s.dune * 255);
     ground[index * 4 + 2] = Math.round(s.patch * 255);
@@ -229,7 +233,7 @@ export function buildTerrainMesh(
 
   if (!terrain.look.cloudWorld) {
     const isLand = (index: number): boolean => sea[index]! > 0;
-    const lie = lieOf({ radii, segments, planet: R, heights, isLand });
+    const lie = lieOf({ radii, segments, planet: R, heights: lands, isLand });
     for (const [index, low] of lie.entries()) cover[index * 4 + 3] = Math.round(low * LIE_STEPS);
   }
 
