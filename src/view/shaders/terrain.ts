@@ -202,6 +202,8 @@ float net(vec2 p) {
   return (second - first) / max(length(toSecond - toFirst), 1e-4);
 }
 
+float windPasses = 1.0; // less in craters and on their walls, where no streak goes on
+
 /**
  * Open ground between 10 and 300 meters: too small for the mesh and too large for ripples.
  * Changes the normal and the shade, and returns how much of the second ground color shows.
@@ -216,18 +218,28 @@ float grain(vec2 at, vec3 planet, float bare, inout vec3 n, inout float open, in
   float soft = (wide.a - 0.5) * 0.9 + (middle.r - 0.5) * 0.7;
   tone += near * ((middle.a - 0.5) * 0.13 + (wide.g - 0.5) * 0.1);
 
-  // Streaks lie along the wind, long and thin, and bend around hills.
+  // Streaks lie along the wind, on level ground alone. What stands or gapes there breaks them off.
   if (uGrain.x > 0.0) {
     // A bend that turns faster than a streak is wide would fold it, like the lines in marbled paper.
     vec2 bent = at + 80.0 * vec2(sin(at.y / 640.0 + 1.3 * sin(at.x / 970.0)), sin(at.x / 710.0 + 1.7 * sin(at.y / 1130.0))) + 12.0 * (wide.rg - 0.5);
     vec2 along = vec2(dot(bent, uWind), dot(bent, vec2(-uWind.y, uWind.x)));
-    float long_ = texture(uNoise, cutAt(along / vec2(3100.0, 560.0))).r;
-    float thin = texture(uNoise, cutAt(along / vec2(1700.0, 260.0) + 5.0)).g;
+    float long_ = texture(uNoise, cutAt(along / vec2(2600.0, 760.0))).r;
+    float thin = texture(uNoise, cutAt(along / vec2(780.0, 240.0) + 5.0)).g;
     // They gather where one gust after the other has passed, and are missing beside it.
-    float gust = smoothstep(0.52, 0.8, long_ + 0.35 * (middle.b - 0.5));
-    float streak = smoothstep(0.35, 0.95, long_) * 0.6 + smoothstep(0.35, 0.8, thin) * mix(0.04, 0.6, gust);
-    tone += near * uGrain.x * (streak - 0.42) * 0.24;
-    soft += uGrain.x * (streak - 0.42) * 0.8;
+    float gust = smoothstep(0.5, 0.85, long_ + 0.5 * (middle.b - 0.5));
+    float streak = smoothstep(0.3, 0.95, long_) * 0.6 + smoothstep(0.35, 0.8, thin) * mix(0.04, 0.45, gust);
+    streak = mix(0.42, streak, windPasses);
+    tone += near * uGrain.x * (streak - 0.42) * 0.2;
+    soft += uGrain.x * (streak - 0.42) * 0.7;
+    // Where sand has gathered, it lies in ridges across the wind, some 30 meters from one to the next.
+    float gathered = smoothstep(0.55, 0.75, 0.6 * wide.b + 0.4 * middle.g) * windPasses * (1.0 - smoothstep(2.5, 8.0, foot)) * smoothstep(0.05, 0.4, foot);
+    if (gathered > 0.0) {
+      float wave = along.x / 31.0 + 0.5 * middle.r + 1.5 * wide.r + 0.3 * sin(along.y / 43.0 + 1.6 * sin(along.x / 59.0));
+      float top = 0.5 + 0.5 * cos(2.0 * PI * wave);
+      float rises = -sin(2.0 * PI * wave) * top * 0.2 * gathered * near * uGrain.x;
+      n = normalize(n - vec3(uWind.x, 0.0, uWind.y) * rises);
+      tone += near * uGrain.x * gathered * (top * top - 0.375) * 0.07;
+    }
   }
   if (uGrain.z > 0.0) {
     // Large nets split into smaller ones. What is narrower than a pixel is drawn wider and paler, or
@@ -871,6 +883,7 @@ void main() {
     vec3 even = n;
     if (block) cover.deep = 9.0;
     else cover = coverAt(vPosition, planet, up, lies, thrown, walls, altitude, foot, n, open, land);
+    windPasses = smoothstep(0.7, 1.0, craters.open) * smoothstep(0.16, 0.03, length(craters.slope));
     color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
     if (!block) settle(settled, even, n, cover, land, color);
 #ifdef SEA

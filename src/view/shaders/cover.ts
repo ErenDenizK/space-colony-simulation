@@ -122,6 +122,19 @@ Cover coverAt(vec3 p, vec3 planet, vec3 up, vec4 lies, vec3 thrown, float walls,
   float apart = (1.0 - walls) * wide;
   cover.coarse = max(tongues(cover.coarse, lies.z, along, front, apart), tongues(thrown.y, thrown.z, along, front, apart));
   cover.deep -= stand;
+  // Where rock looks out, it stands a step higher than the loose ground around it, and light falls on
+  // the side of that step. Closer by, the map of the floor has ledges of its own.
+  float steps = smoothstep(0.15, 0.6, foot) * wide * (1.0 - walls);
+  if (steps > 0.0) {
+    float high = 1.3 * smoothstep(0.5, -1.2, cover.deep);
+    vec3 dx = dFdx(p);
+    vec3 dy = dFdy(p);
+    vec3 beside = cross(dy, up);
+    vec3 before = cross(up, dx);
+    float area = dot(dx, beside);
+    vec3 rises = (dFdx(high) * beside + dFdy(high) * before) / (abs(area) < 1e-9 ? 1e-9 : area);
+    n = normalize(n - rises * steps * min(1.0, 0.5 / max(length(rises), 1e-4)));
+  }
   // Water sinks into hollows and stays below a slope, where fine soil holds it.
   cover.damp = uDamp * (1.0 - walls) * smoothstep(0.5, 4.5, cover.deep) * smoothstep(0.62, 0.3, broad.g * 0.7 + small.g * 0.3);
   // Where the cover is thin, wind and frost bring up the stones below it.
