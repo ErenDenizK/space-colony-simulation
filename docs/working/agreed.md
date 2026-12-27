@@ -102,9 +102,9 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 
 | What | State | Where it is, or what comes next |
 |---|---|---|
-| As cared for as the simulation itself: small and plain, like frosted glass, with a clear order, motion where it helps, the same on every planet | Partly | [Rules](../interface.md). Eren leans to the edges and wants to go on from there ([0047](../decisions/0047-the-edges-carry-the-interface.md)). It has not run on a real graphics card |
+| As cared for as the simulation itself: small and plain, like frosted glass, with a clear order, motion where it helps, the same on every planet | Partly | [Rules](../interface.md). Eren has chosen the edges ([0047](../decisions/0047-the-edges-carry-the-interface.md)), and the other two layouts are gone. It has not run on a real graphics card |
 | Like the operating system of a world that lives by itself | Partly | [0042](../decisions/0042-the-operating-system-of-the-simulation.md). Not joined with the colony of one's own |
-| The old page stays until the new one is approved, and nothing it can do gets lost | Partly | The [handover](handover-interface.md) lists it. Still missing: hour of the day, eclipse, a key that copies the link, shared colony, phone |
+| The old page stays until the new one is approved, and nothing it can do gets lost | Partly | The [handover](handover-interface.md) lists it. Still missing: finding by letters, hour of the day, eclipse, a key that copies the link, shared colony, phone |
 
 **Built:** a free camera without a break, from the system to a window ([camera](../camera.md)), and the film with its fixed way beside it; eyes for warmth, stores, and ground, with keys in the new layouts only. The eye for magnetism is shelved.
 

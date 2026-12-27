@@ -6,7 +6,7 @@ import { statusAt } from '../../view/windows.ts';
 import type { Beat } from '../beats.ts';
 import { yearOf } from '../entries.ts';
 import { isHere } from '../known.ts';
-import type { Thing } from '../play/things.ts';
+import type { Thing } from './things.ts';
 
 export interface Found {
   readonly title: string;

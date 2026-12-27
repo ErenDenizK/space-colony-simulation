@@ -11,7 +11,7 @@ As of 26 December 2026.
 - **What is still missing:** nobody can found a colony and come back to it yet. The new interface has a layout, the edges, and does not know the colony of one's own yet. None of the [five scenes](scenes.md) has passed its measure.
 - **How good the picture is:** strangers gave 7 of 10 or more to [10 of 48 views by lot](look/lots-1226.md). The goal is nine of ten. Most of the loss is night, and far views are weak.
 - **How fast it is:** the small window is light on the computer. While the eye moves in the full page, one picture takes four to six times too long.
-- **Now:** a founding that takes time, building sites, night, depth, and noon. All of it is begun and none of it is merged ([now](#now), [next](#next), [later](#later)).
+- **Now:** a founding that takes time, night, depth, and noon. All of it is begun and none of it is merged. Building sites and the quiet step of the calendar are merged and wait for their films ([now](#now), [next](#next), [later](#later)).
 - **Only Eren can decide:** [this list](working/agreed.md#waits-for-eren).
 
 ## What stands
@@ -30,7 +30,7 @@ As of 26 December 2026.
 - **Many runs** (`tools/sweep.ts`): under rules 18, 63% of the colonies on the known worlds live for a hundred years, from 90% on TRAPPIST-1e to 27% on the starless planet, and 39% on 40 drawn worlds. [The balance](working/balance-18.md) names ten rules to change.
 - **A free camera** ([how to use it](camera.md)), and three more ways of seeing: a thermal camera, what the town has left, and what the ground is made of. The eyes have keys only in the new layouts.
 - **Stepping in:** a visitor can send a ship or strike the town, and the log names what came of it. It is played in the new interface (`?ui=edges`).
-- **Nothing pops** while years pass: houses rise, lamps fade, and people change rooms in the dark. A test fails when anything but a few named things, such as somebody who sits down, jumps by more than 25 pixels. When the calendar of a colony that lives by the clock steps on, some things still jump.
+- **Nothing pops** while years pass: houses rise, lamps fade, and people change rooms in the dark. A test fails when anything but a few named things, such as somebody who sits down, jumps by more than 25 pixels. When the calendar of a colony that lives by the clock steps on, nothing jumps but the loose stones on a new street.
 - **A small window beside the work** (`?ui=window`): one trial colony lives a week in every real hour, and one key shows its last two days as a film. Its town stands nearly finished on the day of the landing.
 - **Sound** from the numbers of the world (`src/sound`) is built and silent. It has no button, and nobody has listened to it yet.
 
@@ -40,12 +40,12 @@ The direction is a colony of one's own that lives on while its owner is away ([d
 
 ### Now
 
-Begun, and not merged yet. Finish these before anything new begins.
+Begun, and not finished yet. Finish these before anything new begins.
 
 | Work | It is done when |
 |---|---|
-| **Building sites** with a scaffold in the shape of the building (`work/found`) | A test over a century finds no site that blocks a way or a lived-in door, and Eren has seen the same moment before and after |
-| **A calendar that steps on without a jump,** and nobody who walks through anybody (`work/step`) | In a film across a step, people walk on and lamps stay lit, and tests guard it |
+| **Building sites** with a scaffold in the shape of the building (merged) | A test over a century finds no site that blocks a way or a lived-in door, and Eren has seen the same moment before and after |
+| **A calendar that steps on without a jump,** and nobody who walks through anybody (merged) | In a film across a step, people walk on and lamps stay lit, and tests guard it |
 | **Night, ice, craters, and the cloud over the town** (`work/night`, `work/relief`) | Repairs 1 to 6 and 8 of the [48 views](look/lots-1226.md) are in or put off with a reason, every program compiles, and no loved frame has become worse |
 | **A founding that takes time** (`work/founding`, `work/ship`, then the picture that joins them) | In the small window one can watch people live in their ship and move into one home after another, each built by people with names |
 | **Depth of the ground, and far views** (`work/depth`) | The design names the causes and the share of the test settings, answers [Eren's two ideas](working/agreed.md#almost-lost), and shows before and after, or says that it failed |
@@ -65,7 +65,7 @@ The rules and the picture of the founding belong together. If only the rules are
 | **Rules that tell the truth:** water plants, then wrong reasons ([balance](working/balance-18.md)), then every setting at both ends | The founding, because both change the rules | Towns no longer starve beside full stores, the story names the real cause, and whatever can be set changes something in a direction that makes sense |
 | **Coming back:** found a colony of one's own, keep it, and read on return what happened | The founding | After a day away, one reads the outcome and its chain in a few lines, and can see one moment again |
 | **Daily life:** names for repairs and nursing, and steps of days while a colony is small | The founding, and the reason why a century of daily steps ended every colony on Maren | An unfinished matter that somebody in the colony has to solve gives a reason to come back, and it matters who can solve it |
-| **One interface:** the edges, which Eren has chosen | Nothing | The other two are gone, and the words speak of a colony that one comes back to instead of a century that passes |
+| **One interface:** the edges, which Eren has chosen. The other two are gone | Coming back, because the words have to be true | The words speak of a colony that one comes back to instead of a century that passes |
 | **The code on `main`** | A quiet moment, and Eren's approval | `main` holds what runs, and branches start from it again |
 
 ### Later
