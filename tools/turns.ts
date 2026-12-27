@@ -1,0 +1,173 @@
+/**
+ * Lets slow work on this machine take turns, and never keeps whoever asked for it waiting for long.
+ *
+ *   node tools/turns.ts <command> [arguments]   joins the queue, and waits for a few minutes at most
+ *   node tools/turns.ts wait <ticket>           waits on for a ticket that was not done by then
+ *   node tools/turns.ts list                    shows whose turn it is
+ *
+ * A session that waits for longer than five minutes in one go loses its fresh memory of the
+ * conversation and has to read all of it again, which costs more than the work it waited for. So
+ * this ends with `NOT_YET` before that, while the command goes on by itself, and the session can do
+ * something else meanwhile.
+ *
+ * All worktrees share one queue. It lies in the common folder of git, where nobody commits it.
+ */
+
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Commands that run at the same time. One drawing keeps one to three of four cores busy. */
+const AT_ONCE = Number(process.env.TURNS_AT_ONCE ?? 2);
+/** Seconds after which whoever waits gets an answer in any case. */
+const PATIENCE = Number(process.env.TURNS_PATIENCE ?? 240);
+/** Exit code for a command that is still waiting or running. */
+const NOT_YET = 75;
+/** Lines of its output that are shown at the end. */
+const SHOWN = 40;
+
+interface Ticket {
+  id: string;
+  command: string[];
+  folder: string;
+  /** The process that waits for its turn and then runs the command. */
+  keeper: number;
+  asked: number;
+  begun?: number;
+  ended?: number;
+  code?: number;
+}
+
+const queue =
+  process.env.TURNS_FOLDER ??
+  join(
+    resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim()),
+    'turns',
+  );
+const place = (id: string): string => join(queue, `${id}.json`);
+const spoken = (id: string): string => join(queue, `${id}.txt`);
+const read = (id: string): Ticket => JSON.parse(readFileSync(place(id), 'utf8')) as Ticket;
+/** Writes beside it first, so that nobody ever reads half of a ticket. */
+const write = (ticket: Ticket): void => {
+  writeFileSync(`${place(ticket.id)}.new`, JSON.stringify(ticket));
+  renameSync(`${place(ticket.id)}.new`, place(ticket.id));
+};
+const pause = (seconds: number): Promise<void> =>
+  new Promise((done) => setTimeout(done, seconds * 1000));
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What nobody has finished yet, the oldest first. Names begin with the time, so they sort by it. */
+function unfinished(): Ticket[] {
+  if (!existsSync(queue)) return [];
+  return readdirSync(queue)
+    .filter((name) => name.endsWith('.json'))
+    .sort()
+    .map((name) => read(name.slice(0, -'.json'.length)))
+    .filter(({ ended, keeper }) => ended === undefined && isAlive(keeper));
+}
+
+/** Waits for the turn of a ticket, and runs its command. Each keeper sees the same order, so none needs a lock. */
+async function keep(id: string): Promise<void> {
+  while (!existsSync(place(id))) await pause(0.05);
+  while (unfinished().findIndex((one) => one.id === id) >= AT_ONCE) await pause(0.5);
+  const ticket = { ...read(id), begun: Date.now() };
+  write(ticket);
+  const [program, ...rest] = ticket.command;
+  const log = openSync(spoken(id), 'a');
+  const child = spawn(program!, rest, { cwd: ticket.folder, stdio: ['ignore', log, log] });
+  const code = await new Promise<number>((done) => {
+    child.on('error', (error) => {
+      writeFileSync(log, `${error.message}\n`);
+      done(127);
+    });
+    child.on('exit', (exit) => done(exit ?? 1));
+  });
+  write({ ...ticket, ended: Date.now(), code });
+}
+
+/** Throws away what is finished and older than a day. */
+function tidy(): void {
+  for (const name of readdirSync(queue)) {
+    const path = join(queue, name);
+    if (Date.now() - statSync(path).mtimeMs > 86_400_000) rmSync(path);
+  }
+}
+
+const minutes = (from: number): string => `${((Date.now() - from) / 60_000).toFixed(1)} min`;
+
+/** Waits until a command is done, or until patience ends. Returns the exit code for the caller. */
+async function waitFor(id: string): Promise<number> {
+  const until = Date.now() + PATIENCE * 1000;
+  while (Date.now() < until) {
+    const { ended, code, keeper } = read(id);
+    if (ended !== undefined || !isAlive(keeper)) {
+      const said = existsSync(spoken(id)) ? readFileSync(spoken(id), 'utf8').trimEnd() : '';
+      console.log(said.split('\n').slice(-SHOWN).join('\n'));
+      if (ended === undefined) console.log('It was stopped before its end.');
+      return code ?? 1;
+    }
+    await pause(0.5);
+  }
+  const { begun, asked } = read(id);
+  const before = unfinished().findIndex((one) => one.id === id);
+  console.log(
+    begun === undefined
+      ? `Not begun after ${minutes(asked)}: ${before} before it.`
+      : `It has run for ${minutes(begun)}.`,
+  );
+  console.log('Go on with something that does not need it. Then ask again:');
+  console.log(`  node tools/turns.ts wait ${id}`);
+  return NOT_YET;
+}
+
+const [first, ...others] = process.argv.slice(2);
+if (first === undefined)
+  throw new Error('Usage: node tools/turns.ts <command> | wait <ticket> | list');
+if (first === 'keep') await keep(others[0]!);
+else if (first === 'wait') process.exitCode = await waitFor(others[0]!);
+else if (first === 'list')
+  for (const { id, begun, asked, command, folder } of unfinished())
+    console.log(
+      begun === undefined ? `waits ${minutes(asked)}` : `runs ${minutes(begun)}`,
+      id,
+      folder,
+      command.join(' ').slice(0, 120),
+    );
+else {
+  mkdirSync(queue, { recursive: true });
+  tidy();
+  const id = `${Date.now()}-${process.pid}`;
+  const keeper = spawn(process.execPath, [fileURLToPath(import.meta.url), 'keep', id], {
+    detached: true,
+    stdio: 'ignore',
+    env: { ...process.env, TURNS_FOLDER: queue },
+  });
+  write({
+    id,
+    command: [first, ...others],
+    folder: process.cwd(),
+    keeper: keeper.pid!,
+    asked: Date.now(),
+  });
+  keeper.unref();
+  process.exitCode = await waitFor(id);
+}

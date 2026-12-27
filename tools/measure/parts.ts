@@ -78,7 +78,7 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
   'without the floor near the eye': {
     pixels: [
       [
-        '  skin.day = smoothstep(-0.02, 0.14, dot(n, uStarDirection));',
+        '  skin.day = smoothstep(-0.02, 0.14, dot(n, key.to));',
         'skin.film = skin.powder = skin.crust = 0.0; skin.snow = cover; skin.lit = skin.lamp = skin.foot = 1.0; return skin;',
       ],
     ],
