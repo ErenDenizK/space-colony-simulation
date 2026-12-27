@@ -104,16 +104,6 @@ export function variantsOf(source: string): Defines[] {
   const planets: Defines[] = asks('CRATERS')
     ? [{}, { CRATERS: '1' }, { VENTS: '1' }, { CRATERS: '1', VENTS: '1' }]
     : [{}];
-  // Blocks and pages are never drawn as from orbit, and neither is what an eye sees.
-  if (asks('AFAR') && !BORROWED.some(([, text]) => text === source))
-    shapes.push(
-      ...shapes
-        .filter((shape) => !('BLOCK' in shape) && !('PAGE' in shape))
-        .flatMap((shape) => [
-          { ...shape, AFAR: '1' },
-          { ...shape, AFAR: '1', ALL_AFAR: '1' },
-        ]),
-    );
   const hosts = asks('HOSTED') ? [{}, { HOSTED: '1' }] : [{}];
   return shapes.flatMap((shape) =>
     planets.flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
