@@ -20,7 +20,7 @@ import type {
   StructureKind,
 } from '../core/colony/types.ts';
 import type { Beds } from './neglect.ts';
-import { isSite, type Placement } from './settlement.ts';
+import type { Placement } from './settlement.ts';
 import { stormDepthOn } from './weather.ts';
 
 /**
@@ -202,9 +202,7 @@ export class SignRecord {
     this.shelves = mean(({ partsKilograms, structures }) =>
       Math.min(1, partsKilograms / Math.max(1, structures) / FULL_SHELVES),
     );
-    const houses = placements.filter((p) => p.kind === 'house' && !isSite(p));
-    const homes =
-      houses.length > 0 ? houses : placements.filter(({ kind }) => kind === 'home-ship');
+    const homes = placements.filter(({ kind }) => kind === 'house');
     const middle = { x: 0, z: 0 };
     for (const { x, z } of homes) {
       middle.x += x / homes.length;

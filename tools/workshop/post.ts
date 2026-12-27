@@ -172,10 +172,12 @@ function commitsAfter(
     });
 }
 
-/** Whether a workshop has opened and not said goodbye. It may still be asleep, or without a net. */
-export async function isOpen(folder: string): Promise<boolean> {
+/** Whether a workshop is open, and for how many seconds it has said nothing since. Null if there never was one. */
+export async function doorOf(folder: string): Promise<{ open: boolean; since: number } | null> {
   const tip = await tipOf(folder, RESULTS);
-  return tip !== null && local(folder, ['log', '-1', '--format=%s', tip]) !== CLOSED;
+  if (tip === null) return null;
+  const [at, ...title] = local(folder, ['log', '-1', '--format=%ct %s', tip]).split(' ');
+  return { open: title.join(' ') !== CLOSED, since: Date.now() / 1000 - Number(at) };
 }
 
 /** What the workshop has said since a commit of its branch. */
