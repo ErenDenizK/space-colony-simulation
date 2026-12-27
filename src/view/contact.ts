@@ -16,6 +16,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { layerOf, lineAround, TALLEST, type ContactLine } from './contact-line.ts';
 import type { ObjectModel } from './objects/model.ts';
 import type { Indoors } from './sills.ts';
 
@@ -39,6 +40,8 @@ export interface Contact {
    * ground, and what lies below its belly is still outside. So is the soil below a slope of earth.
    */
   awayInside: Float32Array;
+  /** The dark line around whatever small stands there, or null if nothing does. */
+  line: ContactLine | null;
 }
 
 /** What stands on the ground, and how that ground is used. */
@@ -52,6 +55,8 @@ export interface Touching {
   grown: number;
   /** How often somebody walks around it, against the ways of one house to the square. */
   visited: number;
+  /** How far the ground there rises for each meter along x and z. */
+  slope: readonly [number, number];
   /** How high the ground may come inside its walls, or null if it has no floor of its own. */
   indoors: Indoors | null;
 }
@@ -191,10 +196,16 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   const walls = new Uint8Array(nx * nz);
   const higher = new Uint8Array(nx * nz);
   const tops = new Float32Array(nx * nz).fill(-1);
-  eachBelow(floor + HIP, geometry, 0.7 * cell, (x, y, z) => {
+  const bottoms = new Float32Array(nx * nz).fill(Infinity);
+  const layers = new Uint32Array(nx * nz);
+  const hip = floor + HIP;
+  eachBelow(Math.max(hip, TALLEST), geometry, 0.7 * cell, (x, y, z) => {
     const i = Math.floor((x - middle[0] + half[0]) / cell);
     const k = Math.floor((z - middle[1] + half[1]) / cell);
     if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    layers[k * nx + i]! |= layerOf(y);
+    bottoms[k * nx + i] = Math.min(bottoms[k * nx + i]!, y);
+    if (y > hip) return;
     tops[k * nx + i] = Math.max(tops[k * nx + i]!, y);
     if (y > floor + KNEE) higher[k * nx + i] = 1;
     if (y > floor) return;
@@ -217,7 +228,16 @@ function measure(geometry: BufferGeometry, floor: number): Contact | null {
   const above = insideOf(higher, nx, nz);
   const inside = insideOf(walls, nx, nz).map((is, i) => is & above[i]!);
   const awayInside = awayFrom(inside, nearestOf(inside, nx, nz, 1), nx, nz, cell);
-  return { middle, half, away, wide, awayLow, wideLow, awayInside };
+  const line = lineAround(
+    { nx, nz, cell, bottoms, layers, origin: [middle[0] - half[0], middle[1] - half[1]] },
+    (values, meters) => highestBeside(values, nx, nz, Math.round(meters / cell)),
+    (marked) =>
+      new Float32Array(nearestOf(marked, nx, nz, 0)).map((open, at) =>
+        // The mesh never fills the border of the grid, so there is always an open cell.
+        marked[at] ? cell * (cellsBetween(at, open, nx) - 0.5) : 0,
+      ),
+  );
+  return { middle, half, away, wide, awayLow, wideLow, awayInside, line };
 }
 
 /** Marks the walls and all that nobody reaches from the edge without going through one. */
@@ -255,6 +275,10 @@ function imageOf(nx: number, nz: number, of: (cell: number) => number): Float32A
   return image;
 }
 
+/** How far two cells are from each other, in cells. */
+const cellsBetween = (from: number, to: number, nx: number): number =>
+  Math.hypot((from % nx) - (to % nx), Math.floor(from / nx) - Math.floor(to / nx));
+
 /** For each texel, how far the nearest marked cell is, below 0 under it. */
 function awayFrom(
   marked: Uint8Array,
@@ -265,9 +289,7 @@ function awayFrom(
 ): Float32Array {
   const toOpen = nearestOf(marked, nx, nz, 0);
   const meters = (from: number, to: number): number =>
-    to < 0
-      ? 9
-      : cell * Math.hypot((from % nx) - (to % nx), Math.floor(from / nx) - Math.floor(to / nx));
+    to < 0 ? 9 : cell * cellsBetween(from, to, nx);
   // The edge runs between two cells, half a cell from the middle of each.
   return imageOf(nx, nz, (from) =>
     marked[from]
@@ -284,13 +306,15 @@ function highestBeside(tops: Float32Array, nx: number, nz: number, reach: number
     [nx, nz],
   ] as const) {
     const before = now;
-    now = before.map((_, cell) => {
+    now = new Float32Array(before.length);
+    for (let cell = 0; cell < now.length; cell += 1) {
       const at = Math.floor(cell / next) % count;
-      let most = -Infinity;
-      for (let k = Math.max(-reach, -at); k <= Math.min(reach, count - 1 - at); k += 1)
-        most = Math.max(most, before[cell + k * next]!);
-      return most;
-    });
+      const last = cell + Math.min(reach, count - 1 - at) * next;
+      let most = before[cell]!;
+      for (let one = cell - Math.min(reach, at) * next; one <= last; one += next)
+        if (before[one]! > most) most = before[one]!;
+      now[cell] = most;
+    }
   }
   return now;
 }

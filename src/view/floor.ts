@@ -35,6 +35,8 @@ import {
 } from 'three';
 import { clamp } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import type { Touching } from './contact.ts';
+import { LineImages } from './contact-line.ts';
 import { lookedAt } from './ground-map.ts';
 import {
   changedWalks,
@@ -51,6 +53,8 @@ import {
   CONTACT_VERTEX,
   FLOOR_FRAGMENT,
   FLOOR_VERTEX,
+  LINE_FRAGMENT,
+  LINE_VERTEX,
   PRINT_FRAGMENT,
   PRINT_VERTEX,
   SHADES_FRAGMENT,
@@ -117,6 +121,13 @@ export class Floor {
   private readonly material: RawShaderMaterial;
   private readonly printMaterial: RawShaderMaterial;
   private readonly contacts: Mesh<InstancedBufferGeometry>;
+  /** The dark lines at the feet of small things. See contact-line.ts. */
+  private readonly lineScene = new Scene();
+  private readonly lines: Mesh<InstancedBufferGeometry>;
+  private readonly lineImages = new LineImages();
+  private readonly lineTexture: IUniform<LineImages['texture']> = {
+    value: this.lineImages.texture,
+  };
   /** All programs that draw the maps. */
   readonly programs: readonly RawShaderMaterial[];
   private readonly own: Record<string, IUniform> = {
@@ -173,24 +184,34 @@ export class Floor {
       blendSrcAlpha: ZeroFactor,
       blendDstAlpha: OneMinusSrcAlphaFactor,
     });
+    // Only the last channel changes, and there the darkest value counts.
+    const darkens = {
+      ...{ glslVersion: GLSL3, depthTest: false, depthWrite: false, transparent: true },
+      ...{ blending: CustomBlending, blendSrc: ZeroFactor, blendDst: OneFactor },
+      ...{ blendEquation: AddEquation, blendEquationAlpha: MinEquation },
+    } as const;
     const contactMaterial = new RawShaderMaterial({
-      glslVersion: GLSL3,
+      ...darkens,
       vertexShader: CONTACT_VERTEX,
       fragmentShader: CONTACT_FRAGMENT,
       uniforms,
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-      blending: CustomBlending,
-      blendSrc: ZeroFactor,
-      blendDst: OneFactor,
-      blendEquation: AddEquation,
-      blendEquationAlpha: MinEquation,
+    });
+    const lineMaterial = new RawShaderMaterial({
+      ...darkens,
+      vertexShader: LINE_VERTEX,
+      fragmentShader: LINE_FRAGMENT,
+      uniforms: { ...uniforms, uLines: this.lineTexture },
     });
     this.contacts = new Mesh(squares(), contactMaterial);
-    this.contacts.frustumCulled = false;
-    this.contacts.visible = false;
-    this.contactScene.add(this.contacts);
+    this.lines = new Mesh(squares(), lineMaterial);
+    for (const [mesh, scene] of [
+      [this.contacts, this.contactScene],
+      [this.lines, this.lineScene],
+    ] as const) {
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      scene.add(mesh);
+    }
     const triangle = new BufferGeometry();
     triangle.setAttribute(
       'position',
@@ -204,7 +225,7 @@ export class Floor {
       depthTest: false,
       depthWrite: false,
     });
-    this.programs = [this.material, this.printMaterial, contactMaterial, shades];
+    this.programs = [this.material, this.printMaterial, contactMaterial, lineMaterial, shades];
     for (const [scene, material] of [
       [this.scene, this.material],
       [this.shadesScene, shades],
@@ -264,6 +285,32 @@ export class Floor {
     this.stones = new Set(stones.map(({ x, z }) => `${x} ${z}`));
     for (const { x, z, scale } of stones)
       if (!before.has(`${x} ${z}`)) this.newStones.push(new Vector3(x, z, scale));
+  }
+
+  /** Takes what touches the ground in the town. Each small thing gets a dark line at its foot. */
+  setTouching(touching: readonly Touching[]): void {
+    const lined = touching.flatMap(({ contact: { line }, ...thing }) =>
+      line ? [{ ...thing, line }] : [],
+    );
+    const images = this.lineImages.numbers(lined.map(({ line }) => line));
+    this.lineTexture.value = this.lineImages.texture;
+    const { geometry } = this.lines;
+    // Or the graphics card would keep the old ones.
+    geometry.dispose();
+    const fill = (name: string, rows: readonly number[][], size: number): void => {
+      const values = new Float32Array(rows.flat());
+      geometry.setAttribute(name, new InstancedBufferAttribute(values, size));
+    };
+    const spots = lined.map(({ x, z, heading }) => [x, z, Math.sin(heading), Math.cos(heading)]);
+    fill('spot', spots, 4);
+    const areas = lined.map(({ line, scale }) =>
+      [...line.middle, ...line.half].map((side) => side * scale),
+    );
+    fill('area', areas, 4);
+    const lies = lined.map(({ slope, scale }, i) => [...slope, images[i]!, scale]);
+    fill('lies', lies, 4);
+    geometry.instanceCount = lined.length;
+    this.lines.visible = lined.length > 0;
   }
 
   /**
@@ -334,6 +381,8 @@ export class Floor {
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
     if (mesh) steps.push(this.printScene);
+    // After the prints, because no boot gets that close.
+    if (this.lines.visible) steps.push(this.lineScene);
     const { texture } = this.target;
     texture.generateMipmaps = false;
     renderer.setRenderTarget(this.target, layer);
@@ -366,6 +415,7 @@ export class Floor {
       this.printScene.clear();
       if (mesh) steps.push(this.printScene.add(mesh));
     }
+    if (this.lines.visible) steps.push(this.lineScene);
     target.texture.generateMipmaps = false;
     renderer.setRenderTarget(target, layer);
     for (const step of steps) renderer.render(step, FLAT);

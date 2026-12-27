@@ -79,7 +79,7 @@ void main() {
   skin.powder = (1.0 - uFeel.z) * (1.0 - page.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y)
     * smoothstep(0.66, 0.9, dot(n, up));
   skin.crust = page.snow * uSnowFeel.x;
-  skin.lit = skin.lamp = 1.0;
+  skin.lit = skin.lamp = skin.reached = 1.0;
   if (uShadeFrom.w > 0.5) skin.lamp = unshaded(page.horizon, uShadeFrom.xyz - vPosition);
   else skin.lit = unshaded(page.horizon, leveled(uStarDirection, up));
 

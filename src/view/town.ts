@@ -479,6 +479,7 @@ export class Town {
     treading: Treading,
   ): void {
     this.settled.set(settling, rain, tread, bank, treading);
+    this.floor.setTouching(settling.touching);
     this.walksStale = true;
     this.shadowsStale = true;
   }

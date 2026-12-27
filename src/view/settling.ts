@@ -366,7 +366,7 @@ export function settlingOf(
       const { x, z, heading, scale } = p;
       const visited = left.way * (AROUND[p.kind] ?? SOMETIMES);
       const indoors = indoorsOf(p, contact, slope, ground);
-      touching.push({ x, z, heading, scale, contact, grown, visited, indoors });
+      touching.push({ x, z, heading, scale, contact, slope, grown, visited, indoors });
     }
     if (!isStone && !isExact(model)) vague.add(model);
     if (!foot) return;

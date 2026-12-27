@@ -353,6 +353,7 @@ struct Skin {
   float crust; // ice that shines a little
   float lit; // share of the star's light that no ridge or stone holds back
   float lamp; // the same for the lamp behind the window
+  float reached; // share of all light that gets to the foot of something small
   float day; // whether the slope as a whole faces the star
   float foot; // width of a pixel on the ground, in meters
 };
@@ -409,8 +410,13 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float lying = here.z * covered;
   float stone = max(here.w, 0.0) * covered * (1.0 - heaped);
   // Below its widest part a stone lets no light in, so the ground is dark where the two meet.
-  float shaded = max(-here.w, 0.0) * covered * (1.0 - heaped);
-  open *= 1.0 - 0.75 * shaded;
+  float shaded = clamp(-here.w, 0.0, 1.0) * covered * (1.0 - heaped);
+  // Beyond 1, something small that people have put there stands so close that the light of the star is
+  // missing as well. Soil lies steeply against it, so this line also shows on a slope.
+  float close = clamp(-1.0 - here.w, 0.0, 1.0) * floorShare(at) * (1.0 - heaped) * smoothstep(0.4, 0.65, dot(n, up));
+  skin.reached = 1.0 - 0.5 * close;
+  // Much of that is light of the sky, which would otherwise be missing twice.
+  open *= 1.0 - 0.75 * shaded + 0.15 * min(close, shaded);
   color *= 1.0 - 0.45 * shaded;
   float wet = uFeel.z;
   float deep = smoothstep(0.03, 0.15, uSnowFeel.y);
@@ -518,6 +524,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
   // whoever looks toward it sees them all, so a plain has a bright side and a dark one.
   light.star *= 1.0 + (0.3 * dot(eye, uStarDirection) + 0.12 * pow(back, 12.0)) * (1.0 - skin.powder) * (1.0 - skin.snow);
   light.colony *= skin.lamp;
+  color *= skin.reached;
   vec3 result = reflected(color, light);
   float facing = dot(n, uStarDirection);
   if (skin.snow > 0.0) {
@@ -843,7 +850,7 @@ void main() {
 #endif
   Skin skin;
   skin.film = skin.snow = skin.powder = skin.crust = 0.0;
-  skin.lit = skin.lamp = skin.day = 1.0;
+  skin.lit = skin.lamp = skin.reached = skin.day = 1.0;
   skin.foot = 1.0;
   walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
   float bare = 1.0 - walls;
@@ -925,6 +932,7 @@ void main() {
   vec3 toward = uShadeFrom.w > 0.5 ? uShadeFrom.xyz - vPosition : leveled(uStarDirection, up);
   float far = length(toward.xz);
   float horizon = far > 0.05 * abs(toward.y) ? horizonAt(vMap, toward.xz / far, settled.lift) : -0.5;
+  color *= skin.reached;
   // Eight bits show steps in a smooth plain, unless chance decides where one ends.
   float chance = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   outColor = vec4(sqrt(clamp(color, 0.0, 1.0)), 0.5 + 0.5 * (skin.snow * (1.0 - skin.film) - skin.film)) + chance / 255.0;

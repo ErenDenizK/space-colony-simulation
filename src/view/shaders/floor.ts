@@ -4,6 +4,7 @@
  * its little shadows, and its puddles from it.
  */
 
+import { TALLEST } from '../contact-line.ts';
 import { LAY } from './air.ts';
 import { MIDDLE, MIDDLE_SHADES } from './middle.ts';
 import { SETTLED_MAP } from './settled.ts';
@@ -84,7 +85,8 @@ void main() {
 
 /**
  * Height in meters, how much people have pressed it, what lies on it, and stones: from 0 to 1 how much
- * of the place is stone, and from 0 to -1 how much of the sky a stone beside it takes away.
+ * of the place is stone, and from 0 to -1 how much of the sky a stone beside it takes away. Down to -2,
+ * something that people have put there takes the light of the star as well.
  */
 export const FLOOR_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -162,8 +164,8 @@ vec2 stones(vec2 at, float cell, float share, float round_, float tail) {
       float clear = shows(radius * 2.0);
       if (ring < 1.0) {
         // The ground holds each of them, some by a third and some by two thirds.
-        float out_ = mix(0.3, 0.75, fract(h.y * 7.3));
-        float top = radius * out_ * (round_ > 0.5 ? sqrt(1.0 - ring * ring) : min(1.0, (1.0 - ring) * 2.6) * (0.85 + 0.3 * own.x));
+        float stands = mix(0.3, 0.75, fract(h.y * 7.3));
+        float top = radius * stands * (round_ > 0.5 ? sqrt(1.0 - ring * ring) : min(1.0, (1.0 - ring) * 2.6) * (0.85 + 0.3 * own.x));
         height = max(height, top * clear);
         stone = max(stone, smoothstep(1.0, 0.86, ring));
       }
@@ -430,6 +432,49 @@ void main() {
   float shows = smoothstep(0.55, 0.25, settledLift(vStone.xy) / vStone.z);
   // The darkest value counts, so two stones side by side share one shade.
   outColor = vec4(0.0, 0.0, 0.0, -shows * smoothstep(0.85, 0.42, length(vOn)));
+}
+`;
+
+/** The dark line at the foot of each small thing that people have put there. See contact-line.ts. */
+export const LINE_VERTEX = /* glsl */ `
+precision highp float;
+uniform vec3 uTile;
+in vec2 corner;
+in vec4 spot; // x, z, and the direction ahead
+in vec4 area; // middle of its image in the space of the thing, and half its width and depth
+in vec4 lies; // how the open ground rises along x and z, the number of the image, and the scale of the thing
+out vec2 vOn;
+out vec2 vAt;
+out float vRise; // how far the open ground here lies above that below the middle of the thing, in meters
+flat out vec2 vLies;
+void main() {
+  vOn = 0.5 + 0.5 * corner;
+  vec2 own = area.xy + corner * area.zw;
+  vec2 off = vec2(spot.w, -spot.z) * own.x + spot.zw * own.y;
+  vAt = spot.xy + off;
+  vRise = dot(off, lies.xy);
+  vLies = lies.zw;
+  gl_Position = vec4((vAt - uTile.xy) / uTile.z, 0.0, 1.0);
+}
+`;
+export const LINE_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform highp sampler2DArray uLines;
+${SETTLED_MAP}
+in vec2 vOn;
+in vec2 vAt;
+in float vRise;
+flat in vec2 vLies;
+layout(location = 0) out vec4 outColor;
+void main() {
+  vec2 line = texture(uLines, vec3(vOn, vLies.x)).rg;
+  if (line.r <= 0.0) discard;
+  // What lies below a drift takes no light from the ground on top.
+  float high = line.g * ${TALLEST.toFixed(2)} * vLies.y;
+  float stands = high - settledLift(vAt) - vRise;
+  float shows = smoothstep(0.1, 0.5, stands / max(high, 0.01)) * smoothstep(0.05, 0.15, stands);
+  // Twice as dark as at the foot of a stone, see skinOf.
+  outColor = vec4(0.0, 0.0, 0.0, -2.0 * shows * line.r);
 }
 `;
 

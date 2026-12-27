@@ -596,7 +596,7 @@ vec3 shaded() {
 #ifndef BAR
   Skin skin;
   skin.film = skin.snow = skin.powder = skin.crust = 0.0;
-  skin.lit = skin.lamp = skin.day = 1.0;
+  skin.lit = skin.lamp = skin.reached = skin.day = 1.0;
   skin.foot = 1.0;
 #endif
 
@@ -641,6 +641,7 @@ vec3 shaded() {
       skin.crust *= 1.0 - dug;
       skin.lit = mix(skin.lit, 1.0, dug);
       skin.lamp = mix(skin.lamp, 1.0, dug);
+      skin.reached = mix(skin.reached, 1.0, dug);
 #endif
     }
   } else if (finish == 5) {
