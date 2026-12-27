@@ -298,14 +298,17 @@ function addWayIn(
   origin: Vector3,
   x: number,
   lip: number,
-  /** Middle and radius of the cloak at its foot. */
-  { middle, radius }: { middle: Vector3; radius: number },
+  /** Middle and radius of the cloak, so far above its foot. */
+  cloakAt: (up: number) => { middle: Vector3; radius: number },
 ): { entry: Entry; solid: Solid } {
   const floor = origin.y + 0.12;
-  // The crate reaches so far into the room, from the lining at its corners on.
-  const half = GATE.width / 2 + 0.03;
-  const inRoom = Math.sqrt((radius - 0.6) ** 2 - half ** 2) + middle.z - (lip - GATE.depth);
-  addLockWalls(parts, 'common', v(x, floor, lip - GATE.depth), half, inRoom);
+  const back = lip - GATE.depth;
+  // The crate reaches so far into the room. The cloth leans over it and curves away beside it.
+  const deepAt = (aside: number, up: number): number => {
+    const { middle, radius } = cloakAt(floor - origin.y + up);
+    return Math.sqrt((radius - 0.66) ** 2 - (x + aside - middle.x) ** 2) + middle.z - back;
+  };
+  addLockWalls(parts, 'common', v(x, floor, back), deepAt);
   return {
     entry: addGate(parts, context.footing, v(x, floor, lip)),
     // The cloth ends within its walls, so that the room behind does not show around them from afar.
@@ -322,7 +325,13 @@ function addWayIn(
  * The part of that crate that stands in the room, lined like the room itself. Without this, it would
  * be a black box among the tables. `at` is the middle of its back, on the floor.
  */
-function addLockWalls(parts: PartBin, room: string, at: Vector3, half: number, deep: number): void {
+function addLockWalls(
+  parts: PartBin,
+  room: string,
+  at: Vector3,
+  /** How far its walls go forward until they meet the lining of the cloth. */
+  deepAt: (aside: number, up: number) => number,
+): void {
   const wall = shade(blend(PALETTE.lining, PALETTE.accent, 0.12), 0.93);
   const add = (
     size: [number, number, number],
@@ -331,10 +340,19 @@ function addLockWalls(parts: PartBin, room: string, at: Vector3, half: number, d
   ): void => {
     parts.add(room, softBox(size, [at.x + x, at.y + y, at.z + z], 0), color);
   };
-  const high = GATE.above + 0.02;
+  const [half, high] = [GATE.width / 2 + 0.03, GATE.above + 0.02];
   add([half * 2, high, 0.03], [0, high / 2, -0.03]);
-  add([half * 2, 0.03, deep], [0, high, deep / 2 - 0.03]);
-  for (const side of [-1, 1]) add([0.03, high, deep], [side * half, high / 2, deep / 2 - 0.03]);
+  const forward = (size: [number, number, number], x: number, y: number): void => {
+    const geometry = softBox(size, [x, y, 0.5], 0);
+    const position = geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i += 1) {
+      const [px, py, share] = [position.getX(i), position.getY(i), position.getZ(i)];
+      position.setXYZ(i, at.x + px, at.y + py, at.z - 0.03 + share * deepAt(px, py));
+    }
+    parts.add(room, geometry, wall);
+  };
+  forward([half * 2, 0.03, 1], 0, high);
+  for (const side of [-1, 1]) forward([0.03, high, 1], side * half, high / 2);
   // The door that people come through, and the hooks beside it.
   add([1, 2.06, 0.05], [0.2, 1.03, -0.05], PALETTE.shellDark);
   add([0.84, 1.96, 0.05], [0.2, 1, -0.07], blend(PALETTE.shell, PALETTE.shellInside, 0.15));
@@ -352,8 +370,9 @@ function addBeside(crew: Crew): Piece {
   const { hold, towers } = SHIPS[36];
   const [place] = towers;
   const origin = v(place.x, place.ring, place.z);
-  const foot = girth(place, COMMONS.small.from, place.ring);
-  const gate = addWayIn(crew, origin, foot.middle.x + 0.4, foot.middle.z + 5.75, foot);
+  const cloakAt = (up: number) => girth(place, COMMONS.small.from + up, place.ring + up);
+  const foot = cloakAt(0);
+  const gate = addWayIn(crew, origin, foot.middle.x + 0.4, foot.middle.z + 5.75, cloakAt);
   const { room } = addTower(crew, place, {
     room: 'common',
     veil: 'pendants',
@@ -411,8 +430,9 @@ function addParasol(crew: Crew): Piece {
   const { footing, random } = context;
   const [place] = SHIPS[12].towers;
   const origin = v(place.x, place.ring, place.z);
-  const foot = girth(place, TENT.from, place.ring);
-  const gate = addWayIn(crew, origin, foot.middle.x + 0.3, foot.middle.z + 4.85, foot);
+  const cloakAt = (up: number) => girth(place, TENT.from + up, place.ring + up);
+  const foot = cloakAt(0);
+  const gate = addWayIn(crew, origin, foot.middle.x + 0.3, foot.middle.z + 4.85, cloakAt);
   const berths = addBerths(
     new MovedBin(parts, origin),
     veils,
@@ -516,9 +536,10 @@ function addWings(crew: Crew): Piece {
   const { parts, context, wear } = crew;
   const { footing, random } = context;
   const [, second, third] = SHIPS[200].towers;
-  const foot = girth(second, COMMONS.large.from, second.ring);
+  const cloakAt = (up: number) => girth(second, COMMONS.large.from + up, second.ring + up);
+  const foot = cloakAt(0);
   const at = v(second.x, second.ring, second.z);
-  const gate = addWayIn(crew, at, foot.middle.x + 0.2, foot.middle.z + 7.1, foot);
+  const gate = addWayIn(crew, at, foot.middle.x + 0.2, foot.middle.z + 7.1, cloakAt);
   const rooms = [
     addTower(crew, second, {
       room: 'common',
