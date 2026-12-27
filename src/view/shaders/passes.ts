@@ -821,7 +821,9 @@ void main() {
   if (uFar > 0.0) {
     float mark = open ? 0.0 : texture(uScene, vUv).a - 1.0;
     float sea = mark > 0.004 ? 0.0 : clamp(mark / SEA_MARK, 0.0, 1.0);
-    bright = mix(1.0, mix(uBrightBelow, 1.0 - sea, open ? 0.0 : first.kept * second.kept), uFar);
+    // A flat ray crosses the air above many kilometers of ground, and its end says little about them.
+    float steep = open ? 0.0 : smoothstep(0.05, 0.45, abs(dot(ray, normalize(from + ray * reach))));
+    bright = mix(1.0, mix(uBrightBelow, 1.0 - sea, steep * first.kept * second.kept), uFar);
   }
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
