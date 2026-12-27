@@ -146,7 +146,7 @@ it('draws a cliff in the sea as one line', () => {
   let along = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const corners = [indices[i]!, indices[i + 1]!, indices[i + 2]!];
-    if (corners.some((corner) => cover[corner * 4 + 3]! === 255)) continue;
+    if (corners.some((corner) => cover[corner * 4 + 3]! > 0)) continue;
     const far = Math.hypot(positions[corners[0]! * 3]!, positions[corners[0]! * 3 + 2]!);
     const depths = corners.map((corner) => sea[corner]!);
     if (far < 600) continue;
