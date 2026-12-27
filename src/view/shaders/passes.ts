@@ -1572,7 +1572,9 @@ void main() {
   if (scene.a > WATER_MARK + 0.002 && depth < 1.0) {
     // Between water and something before it, a pixel holds both. Then the number says less.
     float share = scene.a < WATER_MARK + 1.0 ? 0.3 * (scene.a - WATER_MARK) : scene.a - WATER_MARK - 1.0;
-    if (share > 0.004) scene.rgb = waterMirror(scene.rgb, min(share, 1.0), ray, lies);
+    if (share <= 0.004) scene.rgb = vec3(1.0, 0.0, 0.0) * scene.rgb.g * 4.0;
+    else if (share < 0.8) scene.rgb = vec3(0.0, 1.0, 0.0) * share * scene.rgb.g * 8.0;
+    else scene.rgb = waterMirror(scene.rgb, min(share, 1.0), ray, lies);
   } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, lies);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);

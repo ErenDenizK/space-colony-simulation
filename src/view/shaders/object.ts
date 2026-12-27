@@ -909,33 +909,6 @@ vec3 throughAir(vec3 color, vec3 ray) {
 #endif
 
 #ifdef FILM
-/**
- * Drops that hang on a pane, and the tracks of those that have run down. Each is a small lens that
- * turns the view over, so it is dark above and bright below. Returns how much of the pane they
- * cover here, and their brightness against that of the sky.
- */
-vec2 beadsOn(vec2 at, float pixel, float many) {
-  vec2 sum = vec2(0.0);
-  for (int k = 0; k < 2; k++) {
-    float cell = k == 0 ? 0.052 : 0.029;
-    vec2 q = at / cell + float(k) * 7.3;
-    vec2 home = floor(q);
-    vec3 lot = fract(sin(vec3(dot(home, vec2(127.1, 311.7)), dot(home, vec2(269.5, 183.3)), dot(home, vec2(419.2, 371.9)))) * 437.585);
-    if (lot.z > 0.62 * many) continue;
-    float wide = cell * mix(0.09, 0.24, lot.z / 0.62);
-    vec2 to = (q - home - 0.28 - 0.44 * lot.xy) * cell;
-    // Water sags, so a drop is wider below.
-    to.y *= to.y > 0.0 ? 0.7 : 1.0;
-    float covers = smoothstep(wide + pixel, max(wide - pixel, 0.0), length(to)) * min(wide / pixel, 1.0);
-    sum = mix(sum, vec2(1.0, mix(1.1, 0.15, smoothstep(-0.6, 0.5, to.y / wide))), 0.8 * covers);
-  }
-  float lane = at.x / 0.13 + 0.35 * (texture(uNoise, vec3(at.y / 2.1, floor(at.x / 0.13) * 0.37, 0.5)).r - 0.5);
-  float own = fract(sin(floor(lane) * 91.7) * 437.585);
-  float runs = many * step(own, 0.6) * smoothstep(0.42, 0.55, texture(uNoise, vec3(at.y / 5.7 + own * 9.0, own, 0.2)).g);
-  float off = abs(fract(lane) - 0.3 - 0.4 * own) * 0.13;
-  float line = runs * smoothstep(0.004 + pixel, 0.0, off) * min(0.006 / pixel, 1.0);
-  return mix(sum, vec2(1.0, 0.75), 0.5 * line);
-}
 /** Clear film and glass: what they mirror, what dust on them scatters, and nothing else. */
 vec4 filmed() {
   vec3 n = unit(vNormal);
@@ -995,16 +968,7 @@ vec4 filmed() {
     star *= 0.1;
   }
   float share = clamp(fresnel + dust, 0.0, 1.0);
-  vec3 sent = seen * fresnel + star + lying * dust;
-  if (glass && uRainUp.w > 0.0 && !burned) {
-    // How far a pane lies in the open is all that tells here whether rain gets to it.
-    float many = smoothstep(0.1, 3.0, mod(uRainUp.w, 1000.0)) * smoothstep(0.15, 0.5, vTrait.z);
-    vec3 side = normalize(cross(up, n) + vec3(1e-4, 0.0, 0.0));
-    vec2 beads = beadsOn(vec2(dot(vPosition, side), dot(vPosition, up)), length(cameraPosition - vPosition) / uPixelsPerRadian, many);
-    sent = mix(sent, light.sky / PI * beads.y, beads.x);
-    share = mix(share, 0.85, beads.x);
-  }
-  return vec4(sent, share);
+  return vec4(seen * fresnel + star + lying * dust, share);
 }
 #endif
 
