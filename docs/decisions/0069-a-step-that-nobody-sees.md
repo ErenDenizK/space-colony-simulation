@@ -58,3 +58,12 @@ A field that somebody adds to `ShownColony` is remembered without another line o
 
 - **Fading the old picture into the new one.** Two half people are worse than one jump, and it happens every 86 minutes.
 - **Finding ways around people in the net of ways.** The faults were half a meter wide. A small step to the side is what people do.
+
+## Watched on 27 December
+
+The Mac filmed four steps in the small window, 12 pictures a second at 960 x 600 points, in the real page.
+
+- **Nobody sees the step from the usual place.** The longest gap between two pictures around it was 120 and 192 ms, and 83 is normal. The eye rose 2.8 cm in 26 seconds from a free place, and not at all from the usual one.
+- **Near the ground, one thing changes at once:** the street that bends, and with it the slabs of rock beside it, because slabs give way to streets. It is not repaired yet. The old street has to fade while the new one is trodden in.
+- **Lines before doors look like people who wait.** In seven minutes each, three towns on Mars had 0, 3, and 1 waiting groups, with at most three people at a door for nine seconds. A long line has only been seen by the tests.
+- **The light had jumped all along,** with or without a step. The star moved every 0.7 seconds, and the shade of the clouds lagged up to 27 meters. Both now follow every picture, for 0.7 ms.

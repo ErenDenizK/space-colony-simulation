@@ -6,6 +6,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-27: Noon is chosen, and depth is designed
 
+- **Whoever looked for one jump found another.** The guard for a step of the calendar compares every number that the picture is told. The star was not among them, since it moves on purpose. It moved in steps of 0.7 seconds, and an eclipse went from day to night in four jumps. Only a film of the real page showed it.
 - **The one who tried the design changed most of it.** The design of depth promised more ridges behind one another and gave the numbers for it. They came from bumps that look like crumpled leather once drawn. And nobody had asked where the views look: 16 of 22 close ones look at ground that people have leveled, where no hill can stand. Draw a sketch before a design is called finished, and give it to somebody who doubts it.
 - **A fault that was none.** The lead saw dark fields of solar panels turn pale in a trial of light and told Eren that it was a fault. The fields are seen from behind, and the back of a panel is cream cloth. So today's dark brown was wrong, and the trial nearer to the truth. Look up what a thing is made of before you say that its color is wrong.
 - **Points hid how small the difference was.** Judges gave the five versions 4.6 to 6.0. Eren looked at the same pictures and could hardly tell most of them apart. A judge who gives points should also say whether anybody would notice.
