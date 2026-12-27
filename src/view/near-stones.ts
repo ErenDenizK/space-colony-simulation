@@ -30,14 +30,10 @@ const BELOW = 60;
 /** The eye goes this far before the stones are chosen anew, in meters. */
 const STEP = 1.5;
 
-/**
- * One stone at most lies in each cell. Smaller ones are more, and are seen less far. In meters.
- * `patchy` is the share of the cells that hold one in a patch where the cover has worn thin.
- */
+/** One stone at most lies in each cell. Smaller ones are more, and are seen less far. In meters. */
 const TIERS = [
-  { cell: 7, reach: 150, from: 0.7, to: 1.7, patchy: 0.3 },
-  { cell: 2.6, reach: 78, from: 0.32, to: 1, patchy: 0.7 },
-  { cell: 0.9, reach: 30, from: 0.12, to: 0.34, patchy: 0.25 },
+  { cell: 2.6, reach: 44, from: 0.32, to: 1 },
+  { cell: 0.9, reach: 19, from: 0.12, to: 0.34 },
 ] as const;
 /**
  * How deep the ground holds them, as shares of their size. Between a third and two thirds of a
@@ -182,7 +178,6 @@ export class NearStones {
       const [homeX, homeZ] = [Math.round(x / cell), Math.round(z / cell)];
       for (let i = homeX - span; i <= homeX + span; i += 1)
         for (let k = homeZ - span; k <= homeZ + span; k += 1) {
-          if (Math.hypot(i - homeX, k - homeZ) > span + 1) continue;
           const stone = this.stoneIn(tier, i, k);
           if (!stone) continue;
           // They come out of the ground bit by bit, so none appears at once.
@@ -231,7 +226,7 @@ export class NearStones {
   private gatheredAt(tier: number, x: number, z: number): number {
     const land = this.fields.value(x / 31, 0.5, z / 31);
     const patch = this.fields.value(x / 8, 7.5, z / 8);
-    let most = TIERS[tier]!.patchy * smoothstep(0.2, 0.6, land + 0.7 * patch);
+    let most = (tier > 0 ? 0.25 : 0.7) * smoothstep(0.2, 0.6, land + 0.7 * patch);
     for (const lots of [this.fallenRock, this.standingRock])
       for (const rock of noted(lots, x, z)) most = Math.max(most, this.brokenOff(rock, x, z));
     if (tier > 0) {
