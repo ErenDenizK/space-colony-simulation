@@ -28,7 +28,6 @@ export const ERRANDS = [
   'old stone',
   'from the ship',
   'to the ship',
-  'move in',
   'repair',
   'newborn',
   'build',
@@ -47,7 +46,6 @@ export const RARE: ReadonlySet<ErrandKind> = new Set<ErrandKind>([
   'old stone',
   'from the ship',
   'to the ship',
-  'move in',
   'repair',
   'newborn',
 ]);
@@ -109,7 +107,7 @@ const NEWBORN_DAYS = 20;
 /** How much the dead have to have meant to those who come in later years. */
 const CLOSE = 0.5;
 /** Most people who walk together. */
-export const MOST_TOGETHER = 3;
+const MOST_TOGETHER = 3;
 /** Share of those who are out on an evening and would visit somebody (invented). */
 const VISITS = 0.35;
 /** They visit one of so many who are closest to them. */
@@ -123,8 +121,6 @@ const SHIFT = { from: 0.27, to: 0.8, watch: [0.2, 0.95] } as const;
 const AT_SITE = 4;
 const AT_SITES = 12;
 const AT_HOLD = 4;
-/** Those who work through the night at a house, by a lamp. */
-const BY_NIGHT = 2;
 /** Most who look at a plot before work begins there. */
 const MEASURES = 2;
 const OUTDOOR_TRADES: ReadonlySet<Occupation> = new Set<Occupation>([
@@ -481,7 +477,7 @@ export class ErrandRecord {
 
     let shown = 0;
     for (const site of openSites(this.state, day)) {
-      const { kind, plot, begunDay, spells } = site;
+      const { plot, begunDay, spells } = site;
       const isBegun = begunDay !== null && begunDay <= day;
       const turns = crewOn(site, day);
       // Before the first turn, those who will have it look at the ground between the stakes.
@@ -489,18 +485,12 @@ export class ErrandRecord {
       const next = isMeasured
         ? spells.filter(({ from }) => from > day).map(({ person }) => person)
         : turns;
-      const people = next.map((id) => here.person(id));
-      const most = isMeasured ? MEASURES : Math.min(AT_SITE, AT_SITES - shown);
-      // Families wait for a house, so work on it goes on by lamplight while the ship is their home.
-      const isUrgent = kind === 'house' && ship.aboard > 0 && !isMeasured;
-      const isByNight = isUrgent && !people.some((person) => isDay(person) && isUp(person));
-      const crew = isByNight
-        ? people
-            .filter((person) => here.isFree(person) && here.age(person) >= GROWN)
-            .slice(0, Math.min(BY_NIGHT, most))
-        : shiftOf(people, most);
+      const crew = shiftOf(
+        next.map((id) => here.person(id)),
+        isMeasured ? MEASURES : Math.min(AT_SITE, AT_SITES - shown),
+      );
       shown += crew.length;
-      const carriers = crew.length < 2 || isMeasured || isByNight ? 0 : isBegun ? 1 : crew.length;
+      const carriers = crew.length < 2 || isMeasured ? 0 : isBegun ? 1 : crew.length;
       const builders = new Map<number, Person[]>();
       crew.forEach((person, i) => {
         const home = here.homeOf(person)!;
@@ -513,10 +503,7 @@ export class ErrandRecord {
             from,
             to: { site: plot },
           });
-        } else if (kind === 'house' && ship.aboard > 0)
-          // Everybody has work of their own there. See `works.ts`.
-          errands.push({ kind: 'build', people: here.take([person]), home, to: { site: plot } });
-        else builders.set(home, [...(builders.get(home) ?? []), person]);
+        } else builders.set(home, [...(builders.get(home) ?? []), person]);
       });
       for (const [home, people] of builders)
         errands.push({ kind: 'build', people: here.take(people), home, to: { site: plot } });
