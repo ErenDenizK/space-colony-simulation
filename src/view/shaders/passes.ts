@@ -1413,15 +1413,16 @@ vec3 skyUnseen(float climb) {
  * The picture at a place, or past its edge. Nobody knows what stands there, but it is much like what
  * stands near the edge. So the picture is turned back there, and gets softer the farther it is. Only
  * what is far away goes on like that, so a roof beside the eye counts for nothing.
+ * Whoever asks for many places close together needs fewer spots for each, and begins with another one.
  */
-vec3 picturedPast(vec2 at, float climb) {
+vec3 picturedPast(vec2 at, float climb, int first, int spots) {
   vec2 over = max(abs(at - 0.5) - 0.5, 0.0);
   if (over.x + over.y <= 0.0) return pictured(at);
   vec2 spot = 0.5 + sign(at - 0.5) * (min(abs(at - 0.5), vec2(0.496)) - min(0.4 * over, vec2(0.2)));
   float wide = 0.3 * min(over.x + over.y, 0.5);
   vec3 sum = 0.05 * skyUnseen(climb);
   float all = 0.05;
-  for (int i = 0; i < 6; i++) {
+  for (int i = first; i < first + spots; i++) {
     float turn = float(i) * 1.047 + 0.4;
     vec2 one = clamp(spot + vec2(cos(turn), 0.45 * sin(turn)) * wide * (i % 2 == 0 ? 1.0 : 0.5), 0.004, 0.996);
     float depth = texture(uDepth, one).r;
@@ -1550,13 +1551,13 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
     way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
     vec2 met = metAlong(p, way, looks == 1 ? 0.16 : 0.3);
     climb = dot(way, up);
-    if (looks == 1) return light + picturedPast(met, climb) * fresnel * share;
+    if (looks == 1) return light + picturedPast(met, climb, 0, 6) * fresnel * share;
     if (i > 0)
       for (int k = 0; k < 4; k++) {
         float at = (float(k) + chance) / 4.0;
         float leans = lean - (1.0 - at) / 0.65;
         float weight = exp(-0.5 * leans * leans);
-        image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at));
+        image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2);
         sum += weight;
       }
     before = met;
