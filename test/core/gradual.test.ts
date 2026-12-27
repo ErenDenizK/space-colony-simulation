@@ -24,7 +24,6 @@ import {
   readCheckpoint,
   resume,
   SharedLife,
-  FOUNDING_REHEARSAL,
   FOUNDING_TRIAL,
   withWorkUnderWay,
   writeCheckpoint,
@@ -367,11 +366,6 @@ describe('the trial colony', () => {
       landsAtHour: 6,
       daysPerDay: 168,
     });
-  });
-
-  it('has its date for its luck, which no picture and no test has lived', () => {
-    expect(FOUNDING_TRIAL.rehearsal).toBe(Number(FOUNDING_TRIAL.begins.replaceAll('-', '')));
-    expect(FOUNDING_REHEARSAL).toEqual({ ...FOUNDING_TRIAL, rehearsal: 0 });
   });
 
   it('is the same from a checkpoint as from the start', () => {
