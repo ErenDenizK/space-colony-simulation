@@ -956,6 +956,10 @@ uniform mat4 projectionMatrix;
 uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform float uPixelRatio;
+uniform float uFar; // 1 for an eye in orbit
+uniform float uCloudWorld;
+uniform vec3 uHaze;
+uniform float uHazeHeight;
 in vec3 position;
 in vec4 facing; // direction the window looks, area in square meters
 in vec3 tint;
@@ -972,7 +976,9 @@ void main() {
   float seen = mix(smoothstep(-0.25, 0.5, ahead), 1.0, smoothstep(600.0, 9000.0, away) * 0.85);
   float size = 2.6 * uPixelRatio;
   // Far away, light spreads over a fixed spot and dims, but slowly, so that it can be found.
-  float level = pow(min(side * side / (size * size), 1.0), 0.17);
+  // Under thick smog nobody finds it from orbit, and it dims as fast as light really does.
+  float hidden = uFar * (1.0 - uCloudWorld) * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
+  float level = pow(min(side * side / (size * size), 1.0), mix(0.17, 1.0, hidden));
   vTint = tint * level * need * seen;
   gl_PointSize = size * 1.6;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(stands, 1.0);

@@ -896,6 +896,7 @@ void main() {
 
   // The colony lights the air around it. For one lamp the sum along a ray has a closed form.
   vec3 glow = vec3(0.0);
+  vec3 limited = vec3(0.0);
   for (int g = 0; g < GLOWS; g++) {
     if (dot(uGlowLight[g], vec3(1.0)) <= 0.0) continue;
     vec3 to = uGlow[g].xyz - airEye;
@@ -911,7 +912,11 @@ void main() {
     vec3 way = mix(along[min(k, steps)], along[min(k + 1, steps)], fract(place));
     // Dust and gas swallow what is thrown far, so the night beyond the town stays blue.
     float far = h / (150.0 + 0.13 * length(to));
-    glow += uGlowLight[g] * scatter * sum / (4.0 * PI) * way * uGlowBoost / (1.0 + far * far);
+    vec3 sent = uGlowLight[g] * scatter * sum / (4.0 * PI) * uGlowBoost / (1.0 + far * far);
+    glow += sent * way;
+    // From orbit, the eye gets used to the town and not to what haze and clouds leave of it, or a town
+    // under thick smog would burn through as if there were none.
+    limited += sent * mix(way, vec3(1.0), uFar);
   }
   // The eye gets used to a bright town. Without this, a large one would drown in its own haze.
   // Down in the haze, a halo as bright as from orbit would turn the whole blue night brown.
@@ -919,7 +924,7 @@ void main() {
   float above = length(airEye - uCenter) - uRadius;
   float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, above));
   limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
-  light += glow / (1.0 + dot(glow, vec3(0.333)) * uExposure / limit);
+  light += glow / (1.0 + dot(limited, vec3(0.333)) * uExposure / limit);
   vec4 veil = veilLight(from, ray, t1, cosine);
   if (height0 > uVeil.y) light = veil.rgb + light * veil.a;
   else light += kept * veil.rgb;
