@@ -135,7 +135,7 @@ d  = 0.15 * tau(u(R))                               G = d / (4/3 + d)
 
 | Maren | Venus | r244 | Undine | r14 | r18 | TRAPPIST-1e | Mars | r19 | Titan |
 |---|---|---|---|---|---|---|---|---|---|
-| 12.7 / 7.4 % | 10.0 / 6.0 % | 8.8 / 6.2 % | 8.1 / 6.2 % | 8.5 / 6.7 % | 7.9 / 5.6 % | 7.9 / 5.5 % | 6.0 / 4.9 % | 4.6 / 4.0 % | 49 / 29 % |
+| 12.7 / 7.4 % | 10.0 / 6.0 % | 8.8 / 6.2 % | 8.1 / 6.2 % | 8.5 / 6.7 % | 7.9 / 5.4 % | 7.9 / 5.5 % | 6.0 / 4.9 % | 4.6 / 3.5 % | 49 / 29 % |
 
 What turned out different:
 
@@ -145,11 +145,17 @@ What turned out different:
 - The clouds of Mars hang lower than `H99`. The base may sink but never rise, so it stays there.
 - The formula for sheets of haze was fitted again, for a sheet whose density is a Gaussian. It also covers rays that begin or end inside. The sheets are 0.8 scale heights wide instead of 0.1 to 0.16. Their bands fade where a ray grazes them from above, because the one place where the pattern is read runs along the edge there and drew torn wedges.
 - Titan's haze is still 2 % as thick as at the ground where the air ends in the picture. That was its hard outer edge. For an eye outside it now thins out to nothing from 45 % of that height on.
-- The band of clouds covers only the last strip before the edge. When it began farther in, it looked like the rim of a coin. It follows the weather, smoothed over 2.5 km.
+- An even band of clouds at the edge looked like glass: it was white all around, 5 to 6 pixels wide, and it hid the lowest and bluest air. Two things made it so wide. It was blurred by the width of a pixel before it was added up along the ray, so it was opaque far above the clouds. And weather smoothed over 2.5 km has one tone. Now a ray reads the map at six places, takes the height, depth, and cover of the clouds from it, and three heights within the pixel are averaged at the very end. The edge follows the weather, and blue air lies over it.
+- That band reaches down to the ground. The gap below the clouds is 1 to 2 % of the radius here, and it ran along inside the edge as a dark line.
+- White dots stood in a row beside the edge (Maren, Undine, r18). A pixel covers a patch there that is up to eight times longer than wide, and the clouds, their slopes, and their relief were asked for the width only.
+- The sheet of ice stood over the horizon as a shell with its own edge (r14, TRAPPIST-1e, and r18 from 5 km). For an eye above it, it now fades where a ray misses the ground. That depends on how far the eye is above the sheet, so nothing changes from below.
+- Titan had a third edge, on the way down and high above the haze: the halo of the town was added up to the top of the air, however thin the air is there. It now falls with the air on the ray. Titan's horizon showed as an arc on the night side, because rays past the ground took steps twice as long. In thick haze, they now end beside the planet as well.
+- Tried and rejected: more air along rays near the horizon, as on a planet of true size, so that bright ground (r14) dissolves there. It drew a new ring on Titan and Maren.
 - One hundredth of the land rises out of the sunken clouds. A summit lost their gray light at one height and got a line around it, so it now leaves them bit by bit (`weatherAt`).
-- From the town and from the free camera above it, 108 pictures of eight worlds differ by none or one code in nearly every pixel, and by 15 at most. The same code drawn twice comes out as different on Venus. High above Mars, a third of all values differ by one, because its sheets of haze have another shape.
+- From the town and from the free camera above it, 108 pictures of eight worlds differ by none or one code in nearly every pixel. Single pixels differ by more, at most by 35, in one on Mars. The same code drawn twice differs by up to 21. High above Mars, a third of all values differ by one, because its sheets of haze have another shape.
 - The clouds of Maren sink by up to 1.4 pixels per picture (computed for a film of 240 pictures) and not by less than 1. In the film it does not show.
-- **Cost:** within the noise at 1440 x 900 on Maren, Titan, Undine, and r18, and never more than 0.8 ms.
+- On the way down to Titan, the mean brightness of the picture changes by up to 5.8 codes between neighbors in a film of 240 pictures, and by 4.3 before. The air swells up over fewer pictures there. No single picture stands out.
+- **Cost:** at most 0.7 ms more at 1440 x 900 on Maren, Titan, Undine, and r18 (medians). One run gave 4.4 ms on Maren's edge from close by, and a repeat with more pictures gave 0.4 ms.
 
 Not done: the globe of the interface (`globe-air.ts`) works out its own air and still has the wide rim.
 
