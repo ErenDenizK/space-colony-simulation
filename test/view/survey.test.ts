@@ -86,7 +86,7 @@ function faultsOf(drawn: Survey, { probe }: Site = site): string[] {
     for (const [round, { x, z, radius }] of Object.entries({ ship, square, pad }))
       if (awayFromBox(box, [x, z]) < radius) faults.push(`${name} stands in the ${round}`);
     if (gapBetween(box, heapBox(drawn)) < 0) faults.push(`the heap will bury ${name}`);
-    if (field.some((stone) => awayFromBox(box, stone) < 5))
+    if (field.some((stone) => awayFromBox(box, stone) < 10))
       faults.push(`${name} is among the dead`);
     if (overBox(box, 0).some((spot) => isBeforeEye(drawn, spot)))
       faults.push(`${name} stands before the eye`);
@@ -180,12 +180,9 @@ describe('the survey of the founding trial', () => {
     expect(faultsOf(survey)).toEqual([]);
   });
 
-  it('is what the tool draws, and the same bytes each time', () => {
-    const draw = (): string =>
-      JSON.stringify(laySurvey(site, { key: survey.key, crew, ship: shipFor(crew) }));
-    const drawn = draw();
-    expect(drawn).toBe(JSON.stringify(survey));
-    expect(draw()).toBe(drawn);
+  it('is, to the byte, what the tool draws again', () => {
+    const drawn = laySurvey(site, { key: survey.key, crew, ship: shipFor(crew) });
+    expect(JSON.stringify(drawn)).toBe(JSON.stringify(survey));
   });
 
   it('takes a second sheet without a change to the first', () => {

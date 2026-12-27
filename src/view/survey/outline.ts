@@ -184,7 +184,6 @@ export function outlineOf(land: Land): Outline {
     row('Hill Road', 'left', [10, 160], [...halls, 'school'], 20),
     row('Hill Road', 'right', [10, 160], [...halls, 'water-plant'], 20),
     // Water comes from the sea, beside the view and not in it.
-    row('Strand', 'right', [46, 100], ['water-plant'], -100),
     row('Strand', 'left', [40, 125], ['water-plant'], -100),
   ];
 
@@ -213,7 +212,8 @@ export function outlineOf(land: Land): Outline {
       // The first greenhouse, as the eye sees it past the ship.
       ...[circle(-60, -68, 12), circle(-84, -62, 10)],
       // Whoever stands among the stones sees the water, and nobody lives beside them.
-      ...[circle(-88, -122, 13), circle(-76, -146, 13)],
+      ...[circle(-88, -122, 13), circle(-76, -146, 13), circle(-117, -104, 14)],
+      ...[circle(-106, -136, 16), circle(-84, -168, 16)],
     ],
   };
 }
