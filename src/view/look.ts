@@ -395,7 +395,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     ])[0];
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
-  const overhead = floating ? 0.45 : 0.4;
+  const overhead = floating ? 0.45 : 0.62;
   const hazeDepth = parameters.hazeOpticalDepth * overhead;
   const haze = withSmog(
     {
