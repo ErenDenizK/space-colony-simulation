@@ -85,12 +85,19 @@ vec3 driftOf(vec2 floe) {
   vec3 own = lotOf(floe + 47.0);
   return vec3(mix(lotOf(vec2(floe.x, 71.0)).xy, own.xy, 0.3), own.z);
 }
+/** Where a place lies in its floe, about -0.5 to 0.5 across the rows and along them. */
+vec2 withinFloe(vec2 q, vec2 floe) {
+  float row = dot(q, ACROSS_ROWS) / 4.3 + 0.4 * sin(q.x * 0.31 + 1.3 * sin(q.y * 0.23)) - floe.x;
+  float cut = lotOf(vec2(floe.x, 3.0)).x * 3.0 + 0.4 * sin(q.y * 0.37 + floe.x);
+  return clamp(vec2(row, dot(q, ALONG_ROWS) / 5.6 + cut - floe.y) - 0.5, -0.6, 0.6);
+}
 
 /**
  * The plate that a place belongs to, and the nearest border of each kind. Each floe has drifted some
  * way of its own. Where the border lies across the way that two of them went apart, a lead has
  * opened, and where it lies along that way, one floe slid past the other and only a crack is left.
- * So leads run in steps, wide at one and narrow at the next, as real ones do. Where two floes have come
+ * So leads run in steps, wide at one and narrow at the next, as real ones do. Each floe has turned a little
+ * as well, so most leads are wedges and run out into a crack. Where two floes have come
  * closer, they have pressed up a ridge. Ice tears along its weak places, so no border is straight.
  * The number size is the width of a plate in meters: there are small ones in the large ones.
  */
@@ -114,6 +121,7 @@ Plate platesAt(vec2 at, float size) {
   vec2 floe = floeOf(first);
   vec3 drifts = driftOf(floe);
   plate.floe = drifts.z;
+  vec2 turned = withinFloe(q - 0.5, floe) * (fract(drifts.z * 7.0) - 0.5) * 1.1;
   for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++) {
       if (x == 0 && y == 0) continue;
@@ -130,7 +138,8 @@ Plate platesAt(vec2 at, float size) {
       // The border as a whole decides more than each of its pieces, or a lead would end at every corner.
       vec2 whole = next.x != floe.x ? ACROSS_ROWS * sign(next.x - floe.x) : ALONG_ROWS * sign(next.y - floe.y);
       // Wind that pushes the whole sheet closes more than it opens.
-      float apart = 1.3 * dot(others.xy - drifts.xy, mix(whole, way, 0.3)) - 0.12 * uSheet.x;
+      float apart = 1.3 * dot(others.xy - drifts.xy, mix(whole, way, 0.3)) - 0.12 * uSheet.x
+        + (next.x != floe.x ? turned.y : turned.x);
       if (apart < -0.2) {
         if (d < plate.ridge) { plate.ridge = d; plate.toRidge = way; plate.press = min(-1.6 * apart - 0.32, 1.0); }
         continue;
@@ -141,7 +150,8 @@ Plate platesAt(vec2 at, float size) {
       if (apart > 0.12 && half_ - d > plate.half_ - plate.lead) {
         plate.lead = d;
         plate.half_ = half_;
-        plate.age = fract(drifts.z * 3.0 + others.z * 3.0);
+        // What opened together froze together, so a lead keeps its color past some floes.
+        plate.age = fract(lotOf(vec2(7.0 * min(floe.x, next.x) + floor(min(floe.y, next.y) / 3.0), 91.0)).x + 0.12 * (drifts.z + others.z));
       }
     }
   return plate;
