@@ -21,12 +21,20 @@ import { pointOf, type Description, type Recipe } from '../recipe.ts';
 /** From here on, some 25 m from a small window, one sees cloth with straps and not a quilt. */
 const PLAIN_FROM_METERS = 0.05;
 
+/**
+ * A room for everybody has a pendant over each table, and only two lamps are left for it. So each
+ * stands for three of them, spread along the front. It is the brightest window of the ship.
+ */
+const PENDANTS = { tint: [3.6, 3.6, 3.6], reach: 1.6 } as const;
+
 /** Every room has a number, and its lamps light it. The one after the last is the outside. */
 function describe({ root }: ColonyObject): Description {
   const { rooms, beams, entry } = describeShip(root);
   const outside = beams.filter(({ isLamp }) => isLamp).map(({ position }) => position);
   const out = rooms.length;
-  const inside = rooms.flatMap(({ lamps }, room) => lamps.map((at) => ({ at: pointOf(at), room })));
+  const inside = rooms.flatMap(({ mesh, lamps }, room) =>
+    lamps.map((at) => ({ at: pointOf(at), room, ...(mesh.startsWith('common') && PENDANTS) })),
+  );
   const has = (name: string): boolean => root.getObjectByName(name) !== undefined;
   const brows = rooms.flatMap(({ mesh }, room) =>
     has(browOf(mesh)) ? [[browOf(mesh), room] as const] : [],

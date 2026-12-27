@@ -45,6 +45,12 @@ const BEHIND = 0.22;
 /** The cloth ends within the frame, so that no lit wall shows between them from afar. */
 const HEM = 0.09;
 
+/**
+ * So far beyond the frame a plate behind the cloth keeps the light of the room in. Afar, the strips
+ * of cloth above and below a window are thinner than what the mesh may be off, and they tear.
+ */
+const PLATE = { cabin: 0.32, common: 0.52 } as const;
+
 /** Radius of the corners of an opening, one third of its shorter side. */
 export const cornerOf = (width: number, height: number): number => Math.min(width, height) * 0.32;
 
@@ -138,9 +144,8 @@ export function addPort(parts: PartBin, veils: Veils, port: Port, dress: PortDre
         [FRAME - 0.035, 0],
         [FRAME - 0.006, -0.012],
         [FRAME, -0.045],
-        // A plate behind the cloth keeps the light of the room in, also from afar.
         [FRAME, 0.1 - deep],
-        [FRAME + 0.18, 0.1 - deep],
+        [FRAME + PLATE[dress.isLined ? 'common' : 'cabin'], 0.1 - deep],
       ] as [number, number][],
       (x, y, z) => (z > 0.11 - deep ? space(x, y, z) : behindCloth(space(x, y, z))),
       { orient: false },

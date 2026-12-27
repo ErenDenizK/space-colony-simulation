@@ -2,6 +2,15 @@
 
 Surprises worth remembering, newest first. The [guide](../docs/working/guide.md#learning-as-we-go) explains when to write here.
 
+## 2026-12-27: The ship before an art director
+
+- **A lab that leaves something out hides the worst fault.** Things that a tool puts down had neither points of light nor soil in the page. So the maker of the ship never saw that from 300 m away it was a block of flats with even rows of yellow squares, nor that rust-colored soil lay around its cloth ten meters up in the air. Whoever judged it first built it into a town. Tools can do that now, with `fixed`. Look at a thing the way the page will use it.
+- **Relief that is made plainer and plainer looks like crumpled paper.** From the street on, a second cloth stands in for the quilt: nearly smooth, with painted cushions, and with round straps that the page draws as lines. There it looks more like cloth than the quilt does, at the same price.
+- **A small window closed again in the smooth cloth.** Holes are cut along the edges of a mesh, and no corner of the large faces lay inside the window. Rows as far apart as a window is high mended it. `glow.test.ts` found it, and no picture had shown it.
+- **Strips above and below a window tear from afar,** as soon as they are thinner than what a mesh may be off. The room then shines around its own window. A wider plate behind the cloth closes them and costs nothing.
+- **The room that should be the brightest was darker than most cabins,** by the numbers of `glow.ts`: 0.09 against 0.2 to 0.3. Two lamps had to light a room of twelve meters. Measure what is meant to stand out before you make its window larger.
+- **The dust of the page is as bright as the open ground.** It settled on every level face of a foot, so plate, ribs, and screws became one orange slice of fruit. Metal that people keep clean asks for no dust, and brings a drift of its own in its hollows, in the color of the ground right there.
+
 ## 2026-12-26: A ship to live in
 
 - **Three rough models at dusk beside a house settled the shape in an hour.** Two of them were more sensible on paper. Only one looked like something that the people of these houses would make.

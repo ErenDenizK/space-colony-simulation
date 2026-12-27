@@ -26,7 +26,7 @@ Two others were built as rough models and seen at dusk beside a house:
 | Narrow cabins | 15.1 m | 26 m | Three, three, and two cabins, and the water in the point |
 | Mast | 0 m | 28.3 m | Its jib ends at 29.6 m |
 
-A deck is 2.65 m high with its floor. Sixteen cabins for five people each give 80 beds. Between the lining and the stairs, 778 cubic meters of air are left, 9.7 for each person.
+A deck is 2.65 m high with its floor. Sixteen cabins with five bunks each give 80 beds: three above each other on one side, and two on the other. From the lock, a stair leads up to the common room behind an inner door with a pane. From the hold, a ladder leads to a hatch. Between the lining and the stairs, 778 cubic meters of air are left, 9.7 for each person.
 
 ### How it came down
 
@@ -41,11 +41,19 @@ What a larger crew needs is one more mast, not a wider room. Where the cloak sta
 | 12 | One tent, with the whole umbrella raised around it and the load on the ground below | 12.2 m³ |
 | 36 (40 beds) | The cloak stands on the ground beside its hold, as a house beside its crate | 9.7 m³ |
 | 80 | The cloak stands on the hold | 9.7 m³ |
-| 200 | The ship for 80, and two lower cloaks that step down beside it, joined by passages | 9.7 m³ |
+| 200 | The ship for 80, and two lower cloaks that step down beside it, joined by passages. The last one is turned toward the ramp, so that the three stand around a yard with a roof of cloth and a string of lamps | 9.7 m³ |
+
+### Its windows
+
+In the first form, 37 windows of one size stood in level rows, and from 300 m away the ship was a block of flats. So a cabin now has one or two windows, in two sizes, and some have a curtain or a lid. The cloth is cut along straps that run up to the masthead, so windows stand low where the cloak sweeps out and high beside the mast. Every deck has a wide gap where only bunks are. From afar, a cabin is one point of light. The common room and the hold stay the largest and brightest lights.
+
+### What the ground remembers
+
+Four engines blew at the ground for a few seconds: each left a shallow bowl of 17 cm, a rim on the side where the dust could fly away, and soot (sizes invented). Wind fills them at a quarter of its usual pace, because the ship shelters them. A way from the stair and one from the ramp are trodden from the first day on, and fade out where everybody goes another way.
 
 ### Why it comes in pieces
 
-An object of the page has at most eight lamps, and a window goes dark when its lamp does. So hull, cabins, and load are objects of their own that stand on one spot. Lamp `i` of a piece with cabins is cabin `i`. The load goes from full to empty in six steps without anything else being drawn anew. The two pieces with cabins serve every ship from 36 on.
+An object of the page has at most eight lamps, and a window goes dark when its lamp does. So hull, cabins, and load are objects of their own that stand on each other. Lamp `i` of a piece with cabins is cabin `i`. The load goes from full to empty in six steps without anything else being drawn anew. Two pieces with cabins serve every ship from 36 on. A third one, with the same cut but other windows, stands on the middle cloak of the ship for 200, so that its towers are no copies.
 
 `plan.ts` holds all sizes and imports nothing, so the page reads the same numbers as the design.
 
@@ -53,4 +61,5 @@ An object of the page has at most eight lamps, and a window goes dark when its l
 
 - At its finest, a ship for 80 has about as many triangles as two houses. `node tools/objects/make.ts` prints the numbers.
 - A ship needs one height for all its pieces: that of the ground below its middle, or its cloth comes apart on a slope.
-- The cloth of a whole ship is made in two versions, new and worn. Nothing in between exists.
+- The cloth of each piece is made in two versions, new and worn. Between them, a ship gets old piece by piece, from below.
+- A piece that stands on another one needs its height above the ground in `up`, or soil climbs up its cloth in the air.

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Solid } from '../../kit/hall/trim';
+import { type Solid, TrimmingBin } from '../../kit/hall/trim';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, type PartBin, softBox, turned } from '../../kit/shapes';
 import { addLining, addSliceWalls, depthOf, type Slice } from './cabin';
@@ -68,12 +68,29 @@ export function addCommon(parts: PartBin, veils: Veils, plan: CommonPlan): Commo
     });
   });
   addMullions(parts, ports[0]!);
+  addBacking(parts, shape, solids);
   addRing(parts, shape, 0.02, { height: 0.42, out: 0.2, clamps: lobes });
   addBuckles(parts, skin, shape, 0.42);
   addRing(parts, shape, shape.height - 0.03, { height: 0.12, out: 0.05 });
   const [{ floor, height }] = decks;
   const slice: Slice = { shape, from: 0, to: 1, floor, height, room, veil };
   return { shape, ports, ...furnish(parts, veils, slice, { ...plan, ports }, solids) };
+}
+
+/**
+ * Dark cloth behind the quilt, below the ring that carries the cabins. The strip over a door is so
+ * narrow there that a mesh for whoever is far away leaves it out, and then the room would shine.
+ */
+function addBacking(parts: PartBin, shape: Shape, solids: readonly Solid[]): void {
+  if (solids.length === 0) return;
+  const around = shape.lobes * 2;
+  const row = (y: number): Vector3[] =>
+    Array.from({ length: around }, (_, i) => shape.at(i / around, y, -0.24));
+  new TrimmingBin(parts, solids).add(
+    'hard',
+    gridSurface([row(shape.height - 0.52), row(shape.height - 0.04)], { closed: true }),
+    PALETTE.shellDark,
+  );
 }
 
 /** Two posts keep the pane of a large window from bending under the air of the room. */

@@ -143,7 +143,7 @@ export function addLining(
   const middle = shape.middle(floor + 1);
   const cut = new TrimmingBin(parts, solids);
   const spans: [from: number, to: number][] = [];
-  for (const { width, height: high, angle, space } of ports) {
+  for (const { width, height: high, angle, space, behindCloth } of ports) {
     const into = outward(angle).negate();
     const steps = high > 1 ? 5 : 3;
     const outline = (flare: number): { x: number; y: number }[] =>
@@ -161,8 +161,9 @@ export function addLining(
       return { a: nearest(lining.hit(from, into), angle), y: from.y - floor };
     });
     const inner = loop.map(({ a, y }) => lining.at(a, y));
-    const reveal = [rim, rim.map((point, i) => point.clone().lerp(inner[i]!, 0.5)), inner];
-    const sheet = gridSurface(reveal, { closed: true });
+    // It widens only behind the cloth, or a cushion beside the window would show through it.
+    const middles = outline(0.2).map(({ x, y }) => behindCloth(space(x, y, -0.205)));
+    const sheet = gridSurface([rim, middles, inner], { closed: true });
     parts.add(room, sheet, shade(PALETTE.shellInside, 1.04));
     const [a0, a1] = [Math.min(...loop.map(({ a }) => a)), Math.max(...loop.map(({ a }) => a))];
     const [y0, y1] = [Math.min(...loop.map(({ y }) => y)), Math.max(...loop.map(({ y }) => y))];

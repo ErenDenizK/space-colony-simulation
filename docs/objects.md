@@ -71,6 +71,7 @@ A structure can be many things of one kind. `UNITS` in `src/view/settlement.ts` 
 - `fine: true` is for what the eye meets from a few steps away: people, the bench. Its first mesh is finer, and every corner asks for its own shade.
 - `dyed` names the parts of a design that take the colors of each copy, by the name of their mesh.
 - `footing` is `soil`, `ice`, or `deck`.
+- `far` names what stands in for what from afar. The first ship has a quilt near the eye and a smooth cloth with painted cushions and round straps beyond some 25 m, because relief that is made plainer and plainer looks like crumpled paper.
 
 ## Objects that move
 
@@ -200,29 +201,43 @@ Nobody sees half a building. `src/view/sites.ts` puts a hall of cloth over the s
 
 ## The ship that people live in
 
-A colony lives in its ship until its houses stand ([decision 0067](decisions/0067-a-ship-that-is-a-home.md)). It is too much for one object: it has more windows than an object has lamps, its load goes down step by step, and its cloth gets old. So it comes in pieces that stand on one spot. `shipPieces` in `src/view/objects/home-ship.ts` lists them, and nothing else has to know their names:
+A colony lives in its ship until its houses stand ([decision 0067](decisions/0067-a-ship-that-is-a-home.md)). It is too much for one object: it has more windows than an object has lamps, its load goes down step by step, and its cloth gets old. So it comes in pieces that stand on each other. `shipPieces` in `src/view/objects/home-ship.ts` lists them, and nothing else has to know their names:
 
 ```ts
-for (const { kind, variant, at: [x, y, z] } of shipPieces(80, { unloaded: 0.4, worn: false }))
-  // Turn x and z with the heading of the ship. y counts from the ground below its middle.
+for (const piece of shipPieces(80, { unloaded: 0.4, worn: 0 })) {
+  const [right, up, ahead] = piece.at;
+  placements.push({
+    ...{ kind: piece.kind, variant: piece.variant, structure: null, scale: 1, up },
+    x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
+    y: ground + up,
+    z: z + Math.cos(heading) * ahead - Math.sin(heading) * right,
+    heading: heading + piece.heading,
+  });
+}
 ```
 
-Give all pieces the height of the ground below the middle of the ship. With the height below each piece, the cloth comes apart on a slope.
+`ground` is the height of the ground below the middle of the ship, and it is the same for all pieces. With the height below each piece, the cloth comes apart on a slope.
+
+`up` says how high a piece stands above the ground. Soil and dust climb from there, and not from the foot of the piece, and a piece with an `up` gets no drift, no pad, and no path of its own. Leave it out, and a rust-colored ring lies around the cloth ten meters up in the air.
 
 | Kind | Variants | Rooms and their lamps |
 |---|---|---|
-| `home-ship` | Hull for 12, 36, and 80, and the wings that make 200 of 80. Then the same four, worn | 0 and 1 hang in the common room: put 0 out when the evening ends, and leave 1 to whoever keeps the watch. 2 hangs in the lock, 3 over the small door outside, and 4 over the ramp. The front has one light, so either of 3 and 4 lights all of it, and both a little more |
-| `home-ship-cabins` | Wide, narrow, wide worn, narrow worn | Lamp `i` hangs in cabin `i`, for five people. Eight each |
+| `home-ship` | 0 to 3: hull for 12, 36, and 80, and the wings that make 200 of 80. 4 to 7: the same, worn | 0 and 1 hang in the common room: put 0 out when the evening ends, and leave 1 to whoever keeps the watch. 2 hangs in the lock, 3 over the small door outside, and 4 over the ramp. The front has one light, so either of 3 and 4 lights all of it, and both a little more |
+| `home-ship-cabins` | 0 wide, 1 narrow, 2 slim, 3 to 5 the same, worn | Lamp `i` hangs in cabin `i`, for five people. Eight each |
 | `home-ship-load` | 0 to 5: hold from full to empty. 6 to 8: load below the ship for 12 | 0 hangs in the hold. The load on the ground has none |
 
-Two hulls differ. In the ship for 12, there is no ramp, and lamps 3 to 5 hang in its three cabins of four people, and 6 over the door. In the wings, 0 and 1 belong to the common room in the middle, 2 and 3 to the last one, 4 to the lock, and 5 to the door.
+Two hulls differ. In the ship for 12, there is no ramp, and lamps 3 to 5 hang in its three cabins of four people, and 6 over the door and all around below the umbrella. In the wings, 0 and 1 belong to the common room in the middle, 2 and 3 to the last one, 4 to the lock, and 5 to the door and to the string of lamps over the yard.
 
+- **Years.** `worn` goes from 0 to 1. People mend a ship from below, so the lowest piece changes first, and each piece changes once.
+- **From afar.** A cabin is one point of light there, however many windows it has. It is as strong as its windows are large, and a drawn curtain lets a third through. `lightOut` holds that for each window.
+- **The ground.** Whoever places a hull has nothing else to do: `src/view/landing.ts` lays a bowl, blown dust, and soot below each engine, which wind and frost fill over the years, and the ways that people tread from the stair and the ramp from the first day on.
 - **Doors.** Every hull has a `door` with the motion `door`, at the top of a stair. The wide door stands open for good, because its leaf is the ramp. While lamp 0 of the load burns, light falls out of it onto the ground before the ramp.
 - **Places for people.** In a hull, the first two stand at the large window, and the next four sit at the tables and look out. A piece with cabins has one place for each cabin, at a window. In the hold there is room for one person from step 1 on, for two from step 3 on, and for a third at the bench from step 4 on.
 - **The way of the load.** `loadingOf(crew)` says where it leaves the hold, where the ramp ends, and where the first crates are put down.
 - **Other crews.** `shipFor(people)` gives the smallest ship with a bed for everybody, and `bedsOf` counts the beds.
+- **How to turn it.** Mast and sweep make the outline, so turn the ship until the usual eye has the mast at its left or right edge. From the side of the belly and from above, it looks like a beehive.
 
-`"stand"` in `tools/shoot.ts` takes `up` and `over` for a piece, its height above the ground and the spot whose ground counts, and `dark` puts its lamps out. So one can look at a ship that no town has.
+`"stand"` in `tools/shoot.ts` takes `up` and `over` for a piece, its height above the ground and the spot whose ground counts. With `"fixed": true` the thing stands in the town as if it were built there: it settles, it throws light, and `lit` says which of its lamps burn, as bits. Look at a ship only that way. Without `fixed`, things have neither points of light nor soil.
 
 ## Who uses the paths
 

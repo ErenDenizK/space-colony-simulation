@@ -208,7 +208,7 @@ function addPlain(
   const rows = seams.slice(1).flatMap((to, row) => {
     const from = seams[row]!;
     const isLast = row === seams.length - 2;
-    const count = Math.max(1, Math.round((to - from) / 1.4));
+    const count = Math.max(1, Math.round((to - from) / 0.65));
     const inner = Array.from({ length: count }, (_, i) => lerp(from, to, (i + 1) / (count + 1)));
     return [
       { y: row === 0 ? 0 : from + beside, row, tone: 0.86 },

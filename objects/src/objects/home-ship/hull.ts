@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { BuildContext } from '../../contract';
 import type { Solid } from '../../kit/hall/trim';
 import { crateSolid } from '../../kit/hall/trim';
-import { PALETTE } from '../../kit/palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import { type PartBin, softBox } from '../../kit/shapes';
 import { boxLoop, soilLip } from '../../kit/soft-parts';
 import { addBerths, type Pane, paneOf } from './berths';
@@ -298,8 +298,14 @@ function addWayIn(
   origin: Vector3,
   x: number,
   lip: number,
+  /** Middle and radius of the cloak at its foot. */
+  { middle, radius }: { middle: Vector3; radius: number },
 ): { entry: Entry; solid: Solid } {
   const floor = origin.y + 0.12;
+  // The crate reaches so far into the room, from the lining at its corners on.
+  const half = GATE.width / 2 + 0.03;
+  const inRoom = Math.sqrt((radius - 0.6) ** 2 - half ** 2) + middle.z - (lip - GATE.depth);
+  addLockWalls(parts, 'common', v(x, floor, lip - GATE.depth), half, inRoom);
   return {
     entry: addGate(parts, context.footing, v(x, floor, lip)),
     // The cloth ends within its walls, so that the room behind does not show around them from afar.
@@ -312,6 +318,33 @@ function addWayIn(
   };
 }
 
+/**
+ * The part of that crate that stands in the room, lined like the room itself. Without this, it would
+ * be a black box among the tables. `at` is the middle of its back, on the floor.
+ */
+function addLockWalls(parts: PartBin, room: string, at: Vector3, half: number, deep: number): void {
+  const wall = shade(blend(PALETTE.lining, PALETTE.accent, 0.12), 0.93);
+  const add = (
+    size: [number, number, number],
+    [x, y, z]: [number, number, number],
+    color = wall,
+  ): void => {
+    parts.add(room, softBox(size, [at.x + x, at.y + y, at.z + z], 0), color);
+  };
+  const high = GATE.above + 0.02;
+  add([half * 2, high, 0.03], [0, high / 2, -0.03]);
+  add([half * 2, 0.03, deep], [0, high, deep / 2 - 0.03]);
+  for (const side of [-1, 1]) add([0.03, high, deep], [side * half, high / 2, deep / 2 - 0.03]);
+  // The door that people come through, and the hooks beside it.
+  add([1, 2.06, 0.05], [0.2, 1.03, -0.05], PALETTE.shellDark);
+  add([0.84, 1.96, 0.05], [0.2, 1, -0.07], blend(PALETTE.shell, PALETTE.shellInside, 0.15));
+  add([0.05, 0.26, 0.05], [0.53, 1.05, -0.11], PALETTE.accent);
+  add([0.7, 0.07, 0.04], [-0.8, 1.7, -0.06], PALETTE.woodDark);
+  [PALETTE.wool, PALETTE.ink, PALETTE.leafDark].forEach((cloth, i) =>
+    add([0.17, 0.62 + 0.1 * (i % 2), 0.1], [-1.02 + i * 0.22, 1.36, -0.1], cloth),
+  );
+}
+
 /** The ship for 36: the cloak stands beside its hold on the ground, as houses do with their crate. */
 function addBeside(crew: Crew): Piece {
   const { parts, context, wear } = crew;
@@ -320,7 +353,7 @@ function addBeside(crew: Crew): Piece {
   const [place] = towers;
   const origin = v(place.x, place.ring, place.z);
   const foot = girth(place, COMMONS.small.from, place.ring);
-  const gate = addWayIn(crew, origin, foot.middle.x + 0.4, foot.middle.z + 5.75);
+  const gate = addWayIn(crew, origin, foot.middle.x + 0.4, foot.middle.z + 5.75, foot);
   const { room } = addTower(crew, place, {
     room: 'common',
     veil: 'pendants',
@@ -379,7 +412,7 @@ function addParasol(crew: Crew): Piece {
   const [place] = SHIPS[12].towers;
   const origin = v(place.x, place.ring, place.z);
   const foot = girth(place, TENT.from, place.ring);
-  const gate = addWayIn(crew, origin, foot.middle.x + 0.3, foot.middle.z + 4.85);
+  const gate = addWayIn(crew, origin, foot.middle.x + 0.3, foot.middle.z + 4.85, foot);
   const berths = addBerths(
     new MovedBin(parts, origin),
     veils,
@@ -397,11 +430,11 @@ function addParasol(crew: Crew): Piece {
         veil: 'pendants',
         // Beside the door, as in the next larger ship, so that it has a face in the evening.
         ports: [
-          { lobe: 8, angle: 0.72, y: 1.52, width: 2.1, height: 1.3, stand: 0.16 },
+          { lobe: 8, angle: 0.79, y: 1.52, width: 2.1, height: 1.3, stand: 0.16 },
           { lobe: 4, angle: -0.68, y: 1.5, width: 0.7, height: 0.9 },
           { lobe: 12, angle: 2.1, y: 1.5, width: 0.9, height: 0.9 },
         ],
-        tables: [0.72, -0.68, 2.1],
+        tables: [0.79, -0.68, 2.1],
         solids: [gate.solid],
         print: { lobe: 10, y: 1.3, text: '12' },
       },
@@ -422,7 +455,7 @@ function addParasol(crew: Crew): Piece {
     ribs: fan(from, from + Math.PI * 2 - 0.8, 12, () => [7.5, 3.75]),
     brace: bracesOn(place, height - 0.62, place.ring + height - 0.62 - TENT.from, [
       [0.08, 0.5],
-      [0.72, 0.42],
+      [0.79, 0.42],
       [-0.68, 0.2],
       [2.1, 0.24],
     ]),
@@ -483,8 +516,9 @@ function addWings(crew: Crew): Piece {
   const { parts, context, wear } = crew;
   const { footing, random } = context;
   const [, second, third] = SHIPS[200].towers;
-  const { middle } = girth(second, COMMONS.large.from, second.ring);
-  const gate = addWayIn(crew, v(second.x, second.ring, second.z), middle.x + 0.2, middle.z + 7.1);
+  const foot = girth(second, COMMONS.large.from, second.ring);
+  const at = v(second.x, second.ring, second.z);
+  const gate = addWayIn(crew, at, foot.middle.x + 0.2, foot.middle.z + 7.1, foot);
   const rooms = [
     addTower(crew, second, {
       room: 'common',
