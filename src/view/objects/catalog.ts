@@ -25,7 +25,7 @@ import { scaffoldCloth } from './site-cloth.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
-import { panelStack, PANELS_IN_STACK, stakedPlots, stakes } from './plots.ts';
+import { LOAD_VARIANTS, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
@@ -193,8 +193,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each shape that a site has asked for. `src/view/sites.ts` chooses.
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
-  // Its version is how many panels lie there.
-  panels: { variants: PANELS_IN_STACK + 1, create: panelStack },
+  // Its version is what lies there, and how many pieces of it. See `loadVariant`.
+  panels: { variants: LOAD_VARIANTS, create: panelStack },
   // One for each piece of ground that people have staked out. `src/view/survey/town.ts` chooses.
   stakes: {
     get variants() {

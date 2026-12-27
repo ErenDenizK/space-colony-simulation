@@ -35,7 +35,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
-import { PANELS_IN_STACK } from './objects/plots.ts';
+import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
 import { atOnce, Reading, type Grounds, type Place } from './reading.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
@@ -755,7 +755,7 @@ export class ShownColony {
       ...plan.placements.map((p, row) => {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
         if (p.kind === 'stores-rack') return { ...p, variant: rackStep(p.variant, stores) };
-        if (p.kind === 'panels') return { ...p, variant: panels.get(row)! };
+        if (p.kind === 'panels') return { ...p, variant: withPieces(p.variant, panels.get(row)!) };
         if (p.kind === 'home-ship-load' && ship) return { ...p, variant: loadOn(ship, day) };
         if (p.kind === 'stone') {
           const lean = this.reading.leaning.at((stones += 1) - 1, this.day);
