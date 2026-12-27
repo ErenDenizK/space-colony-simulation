@@ -1,0 +1,80 @@
+{
+  "m-none-high": {
+    "ms": 47,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 3816276,
+    "calls": 589,
+    "textures": 13
+  },
+  "m-none-orbit": {
+    "ms": 37,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": -0.6,
+    "error": 0,
+    "triangles": 3877327,
+    "calls": 687,
+    "textures": 13
+  },
+  "m-bed-high": {
+    "ms": 51,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.04,
+    "error": 0,
+    "triangles": 3892965,
+    "calls": 589,
+    "textures": 15
+  },
+  "m-bed-orbit": {
+    "ms": 39,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": -0.6,
+    "error": 0,
+    "triangles": 3991476,
+    "calls": 687,
+    "textures": 15
+  },
+  "walk-a": {
+    "ms": 113,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3721083,
+    "calls": 409,
+    "textures": 15
+  },
+  "walk-b": {
+    "ms": 56,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3429499,
+    "calls": 375,
+    "textures": 15
+  }
+}

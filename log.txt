@@ -1,0 +1,9 @@
+{"name":"Maren","worldMs":4493,"runMs":129,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+m-none-high {"ms":47,"eye":[-84313,12219,1767],"star":0.04,"error":0,"triangles":3816276,"calls":589,"textures":13}
+m-none-orbit {"ms":37,"eye":[-84313,12219,1767],"star":-0.6,"error":0,"triangles":3877327,"calls":687,"textures":13}
+{"name":"Maren","tide":10.626959496600193,"ebb":0,"worldMs":6274,"runMs":128,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+m-bed-high {"ms":51,"eye":[-84313,12219,1767],"star":0.04,"error":0,"triangles":3892965,"calls":589,"textures":15}
+m-bed-orbit {"ms":39,"eye":[-84313,12219,1767],"star":-0.6,"error":0,"triangles":3991476,"calls":687,"textures":15}
+{"name":"Maren","worldMs":4391,"runMs":159,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+walk-a {"ms":113,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3721083,"calls":409,"textures":15}
+walk-b {"ms":56,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3429499,"calls":375,"textures":15}
