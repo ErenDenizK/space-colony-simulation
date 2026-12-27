@@ -791,6 +791,7 @@ export class Stage {
       uWind: value(new Vector2()),
       uFloor: value<Texture | null>(null),
       uFloorTiles: value([new Vector3(), new Vector3(), new Vector3()]),
+      uFloorLeft: value(0),
       uGrain: value(new Vector3()),
       uBelts: value(new Vector2()),
       uDeckShade: value(new Vector4()),

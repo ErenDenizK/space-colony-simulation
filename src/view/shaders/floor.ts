@@ -542,6 +542,7 @@ ${FEEL}
 ${RUNNELS}
 uniform highp sampler2DArray uFloor;
 uniform vec3 uFloorTiles[3]; // middle in x and z, half its width; or 0 where nothing is drawn
+uniform float uFloorLeft; // how much of them an eye as high as this one still sees
 
 /**
  * Reads the finest map that covers a place, and mixes in the next one toward its border. The maps for
@@ -554,7 +555,7 @@ vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
     float half_ = uFloorTiles[i].z;
     if (half_ <= 0.0) continue;
     vec2 q = (at - uFloorTiles[i].xy) / half_;
-    float inside = 1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y)));
+    float inside = uFloorLeft * (1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y))));
     if (inside <= 0.0) continue;
     float scale = 0.5 / half_;
     sum += textureGrad(uFloor, vec3(q * 0.5 + 0.5, float(i) + first), dx * scale, dy * scale) * inside * open;

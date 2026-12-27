@@ -328,6 +328,7 @@ export class Town {
       uLampBackMatrix: new Matrix4(),
       uFloor: this.floor.target.texture,
       uFloorTiles: this.floor.tiles,
+      uFloorLeft: 0,
       uLit: null as DataTexture | null,
       uPlaces: null as DataTexture | null,
       uFirstGuest: 0,
@@ -445,6 +446,7 @@ export class Town {
       this.floor.setWalks(...this.walked(), world.surface.footing);
     }
     if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    this.own.uFloorLeft = this.floor.left;
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();

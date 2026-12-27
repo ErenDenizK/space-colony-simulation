@@ -99,7 +99,8 @@ ${ON_SKETCH}
 ${ON_FLOOR}
 float floorShare(vec2 at) {
   if (uFloorTiles[2].z <= 0.0) return 0.0;
-  return 1.0 - smoothstep(0.78, 0.97, max(abs(at.x - uFloorTiles[2].x), abs(at.y - uFloorTiles[2].y)) / uFloorTiles[2].z);
+  return uFloorLeft
+    * (1.0 - smoothstep(0.78, 0.97, max(abs(at.x - uFloorTiles[2].x), abs(at.y - uFloorTiles[2].y)) / uFloorTiles[2].z));
 }
 vec2 skinPlace(vec3 p) { return p.xz; }
 float farFrom(vec3 p) { return length(cameraPosition - p); }
@@ -320,7 +321,7 @@ float floorHeight(vec2 at, float foot) {
     float half_ = uFloorTiles[i].z;
     if (half_ <= 0.0) continue;
     vec2 q = (at - uFloorTiles[i].xy) / half_;
-    float inside = 1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y)));
+    float inside = uFloorLeft * (1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y))));
     if (inside <= 0.0) continue;
     sum += textureLod(uFloor, vec3(q * 0.5 + 0.5, float(i)), log2(foot * size / (2.0 * half_))).x * inside * open;
     open *= 1.0 - inside;

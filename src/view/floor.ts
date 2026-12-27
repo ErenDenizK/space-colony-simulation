@@ -33,7 +33,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from 'three';
-import { clamp } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { lookedAt } from './ground-map.ts';
 import {
@@ -70,8 +70,11 @@ const MOST_SQUARES = 160;
 const PRINT_TEXEL = 0.12;
 /** From more than so many texels of a map above the ground, nobody sees them any more. */
 const SHARP_FROM = 3800;
-/** Above this height nobody sees the skin of the ground. */
-const SEEN_FROM = 420;
+/**
+ * Between these heights the skin of the ground gives way to its mean, in meters. Above them nobody
+ * sees it, and the maps are still those of a place that the eye has left.
+ */
+const SEEN_FROM = [420, 260] as const;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Writes the footing of a world into the uniforms of `FEEL` in the shaders. */
@@ -109,6 +112,8 @@ export class Floor {
   readonly target: WebGLArrayRenderTarget;
   /** Middle and half the width of each map, for the shaders. */
   readonly tiles = HALVES.map(() => new Vector3());
+  /** How much of the maps an eye as high as the last one still sees, from 0 to 1. */
+  left = 0;
   private readonly size: number;
   private readonly scene = new Scene();
   private readonly shadesScene = new Scene();
@@ -290,7 +295,8 @@ export class Floor {
    */
   prepare(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
     const height = Math.max(eye.y - ground, 1);
-    if (height > SEEN_FROM) return;
+    this.left = smoothstep(...SEEN_FROM, height);
+    if (this.left === 0) return;
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
     // From high above, a pixel is wider, and the maps grow with it.
