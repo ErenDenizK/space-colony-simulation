@@ -142,6 +142,7 @@ import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
+import { AFAR } from './afar.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
@@ -392,15 +393,19 @@ function fillTables(texture: DataTexture, tables: AirTables): void {
  * How much of the air lies below an eye: 0 on the ground and 1 in the first picture. It counts from
  * where the way through the air begins, as `airEye` in the shaders does.
  */
-function farShare(
+function farShare(altitude: number, { airTop }: Look): number {
+  return smoothstep(Math.log(0.6 * airTop), Math.log(3 * airTop), Math.log(altitude));
+}
+
+/** Height at which the way through the air begins, above the mean ground, in meters. */
+function heightOf(
   { position, target }: EyePose,
   skipped: number,
-  { airTop, radius }: Look,
+  { radius }: Look,
   center: Vector3,
 ): number {
   const from = target.clone().sub(position).setLength(skipped).add(position);
-  const altitude = Math.max(from.distanceTo(center) - radius, 1);
-  return smoothstep(Math.log(0.6 * airTop), Math.log(3 * airTop), Math.log(altitude));
+  return Math.max(from.distanceTo(center) - radius, 1);
 }
 
 /** Way up at the place in the middle of a picture, or where the line of sight comes nearest to it. */
@@ -745,6 +750,8 @@ export class Stage {
       uCloudWorld: value(0),
       uCloudGrowth: value(0),
       uFar: value(0),
+      uAfar: value(0),
+      uTones: value(new Vector4()),
       uBrightBelow: value(1),
       uShadow: value<Texture | null>(null),
       uShadowMatrix: value<Matrix4[]>([]),
@@ -1195,6 +1202,8 @@ export class Stage {
     set('uRubble', vector(rubbleColor(look)));
     set('uDamp', world.surface.footing.wet);
     set('uStrataHeight', 240);
+    const { dust, wet, slope, cut } = world.tones;
+    set('uTones', new Vector4(dust, wet, slope, cut));
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
@@ -2160,7 +2169,9 @@ export class Stage {
     const air = freeAir(eye, starDirection, look, media, frame.distance, usual);
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
-    shared.uFar!.value = farShare(eye, air.skipped, look, shared.uCenter!.value as Vector3);
+    const height = heightOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
+    shared.uFar!.value = farShare(height, look);
+    shared.uAfar!.value = smoothstep(Math.log(AFAR.from), Math.log(AFAR.to), Math.log(height));
     shared.uShadeKept!.value = air.shade;
     shared.uFairLeft!.value =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);

@@ -1,6 +1,7 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
 import { RAYS } from '../craters.ts';
+import { LAND_AFAR } from './afar.ts';
 import { AIR, CLOUDS, LAY, LIGHT } from './air.ts';
 import { CUT } from './cut.ts';
 import { ON_FLOOR } from './floor.ts';
@@ -590,7 +591,7 @@ vec3 answered(Skin skin, vec3 color, vec3 p, vec3 n, vec3 up, vec3 eye, Light li
 }
 `;
 
-/** Lava. Needs `GROUND` and the place `vPosition`. */
+/** Lava. Needs `GROUND`, `LAND_AFAR`, and the place `vPosition`. */
 export const MOLTEN = /* glsl */ `
 uniform float uLava; // how lively the volcanoes are, from 0 to 1
 uniform int uVents;
@@ -599,10 +600,30 @@ uniform float uEmber; // its light
 const vec3 FRESH_ROCK = vec3(0.022, 0.02, 0.021);
 
 /**
+ * How dark old lava has left a place on the flank of a volcano, as an eye far above sees it: 1 for ground
+ * that no flow has reached. Each flow runs away from the top and grows wider on its way. Older ones are
+ * shorter and wider, and dust has made them pale. The number r is the way from the top to the foot.
+ */
+float oldFlows(vec3 planet, vec2 way, float r, float radius, vec4 middle, float lot) {
+  vec4 broad = texture(uNoise, planet / (radius * 0.9));
+  // The ground turns a flow a little here and there, and more the longer it runs.
+  vec2 q = way + ((broad.rg - 0.5) * 0.8 + (middle.rg - 0.5) * 0.3) * r;
+  float end = r + (middle.b - 0.5) * 0.08;
+  vec2 older = textureLod(uNoise, vec3(q * 0.17, lot), 0.0).rg;
+  vec2 younger = textureLod(uNoise, vec3(q * 0.33 + 0.4, lot + 0.3), 0.0).rg;
+  float first = 0.72 * smoothstep(0.2, 0.7, older.r);
+  float second = 0.95 * smoothstep(0.45, 0.85, younger.g);
+  return mix(1.0, 0.8, smoothstep(first, 0.72 * first - 0.01, end)) * mix(1.0, 0.66, smoothstep(second, 0.8 * second - 0.01, end));
+}
+
+float flowTone = 1.0; // what flows leave of the light of the ground, for an eye far above
+
+/**
  * Molten rock of a volcano: a lake where the top has fallen in, and flows down the flanks. Returns
  * how much of the ground is fresh black rock, and how hot the part is that still glows.
  */
 vec2 molten(vec3 planet, float away) {
+  float afar = uAfar > 0.0 ? afarAt(away) : 0.0;
   float foot = max(length(dFdx(planet)), length(dFdy(planet)));
   vec3 out_ = normalize(planet);
   float black = 0.0;
@@ -633,6 +654,8 @@ vec2 molten(vec3 planet, float away) {
       heat = max(heat, lake * clamp(0.1 + 0.9 * glowing + 0.8 * rim * middle.g, 0.0, 1.0));
     }
 
+    if (afar > 0.0) flowTone *= oldFlows(planet, vec2(dot(to, east), dot(to, cross(axis, east))) / max(d, 1.0), r, radius, middle, float(i) * 0.37);
+
     // Flows leave the edge, bend with the ground, and grow wide and cold on their way.
     for (int k = 0; k < 6; k++) {
       vec3 luck = hash3(vec2(float(i) * 7.0 + 3.0, float(k) * 13.0 + 1.0));
@@ -640,12 +663,14 @@ vec2 molten(vec3 planet, float away) {
       // One path for each flow, so that it never breaks into crumbs. It swings wider as it slows.
       vec3 swing = hash3(vec2(float(i) * 5.0 + 11.0, float(k) * 9.0 + 2.0)) * 2.0 * PI;
       float down = smoothstep(0.08, 0.6, r);
-      float bend = down * (0.17 * sin(r * 9.0 + swing.x) + 0.07 * sin(r * 23.0 + swing.y) + 0.03 * sin(r * 61.0 + swing.z));
+      // From far above, the short bends would make it a zigzag.
+      vec2 sharp = vec2(0.5, 1.0) * afar;
+      float bend = down * (0.17 * sin(r * 9.0 + swing.x) + 0.07 * (1.0 - sharp.x) * sin(r * 23.0 + swing.y) + 0.03 * (1.0 - sharp.y) * sin(r * 61.0 + swing.z));
       float turn = angle + bend + (small.a - 0.5) * 0.02 - (float(k) + 0.15 + 0.7 * luck.y) / 6.0 * 2.0 * PI;
       turn -= 2.0 * PI * floor(turn / (2.0 * PI) + 0.5);
       if (abs(turn) > 1.2) continue;
       // Where a path runs across the slope, the way to its middle is shorter than the arc.
-      float across = r * down * (1.5 * cos(r * 9.0 + swing.x) + 1.6 * cos(r * 23.0 + swing.y) + 1.8 * cos(r * 61.0 + swing.z));
+      float across = r * down * (1.5 * cos(r * 9.0 + swing.x) + 1.6 * (1.0 - sharp.x) * cos(r * 23.0 + swing.y) + 1.8 * (1.0 - sharp.y) * cos(r * 61.0 + swing.z));
       float side = abs(sin(turn)) * d / sqrt(1.0 + across * across);
       float along = (r - 0.09) / (mix(0.3, 0.9, luck.z * luck.z) - 0.09);
       if (along < 0.0 || along > 1.1) continue;
@@ -655,7 +680,10 @@ vec2 molten(vec3 planet, float away) {
       float ragged = reach * (1.35 + 2.2 * (middle.g - 0.5) + 1.2 * (small.b - 0.5));
       float old = smoothstep(ragged + foot, ragged * 0.45, side) * smoothstep(1.1, 0.9, along);
       float young = smoothstep(reach * 0.95, reach * 0.3, side + reach * 0.9 * (small.a - 0.5)) * body;
-      black = max(black, max(old * (0.22 + 0.4 * small.g), young));
+      black = max(black, max(old * (0.22 + 0.4 * small.g), young) * (1.0 - afar));
+      // As wide as the young flow and its older sides together, with a front in lobes.
+      float lobes = ragged * mix(0.8, 1.7, along);
+      flowTone = min(flowTone, 1.0 - 0.55 * smoothstep(lobes + foot, lobes * 0.6, side) * smoothstep(1.1, 0.9, along + 0.25 * (middle.b - 0.5)));
       // The middle still runs. Its skin breaks where the slope is steep, and at the front.
       float channel = max(reach * mix(0.5, 0.2, along), foot * 0.6);
       float run = smoothstep(channel, channel * 0.25, side) * min(1.0, reach * 0.5 / channel);
@@ -665,7 +693,9 @@ vec2 molten(vec3 planet, float away) {
     }
   }
   // Nobody would have landed beside a flow.
-  return vec2(black, heat) * smoothstep(900.0, 2600.0, length(vPosition));
+  float beyond = smoothstep(900.0, 2600.0, length(vPosition));
+  flowTone = mix(1.0, flowTone, beyond * afar);
+  return vec2(black, heat) * beyond;
 }
 
 /** Hot rock is orange, and what has begun to cool is red. */
@@ -684,6 +714,9 @@ ${COVER}
 ${ROCK}
 ${SETTLED}
 ${CRATERS}
+#ifndef PAGE
+${LAND_AFAR}
+#endif
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
@@ -712,7 +745,7 @@ in float vSea;
 centroid in float vHole; // meters that craters add to the ground, below 0 in them
 layout(location = 0) out vec4 outColor;
 
-#ifdef VENTS
+#if defined(VENTS) && !defined(PAGE)
 ${MOLTEN}
 #endif
 /**
@@ -774,7 +807,7 @@ void main() {
   float away = length(toEye);
   vec3 eye = toEye / away;
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
-  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away)));
+  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away) * (1.0 - uAfar)));
 #endif
   // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
 #ifdef BLOCK
@@ -867,7 +900,13 @@ void main() {
 #else
   const bool floats = false;
 #endif
-  if (!floats) {
+#ifdef PAGE
+  const float afar = 0.0;
+#else
+  // Blocks are too small to be seen from there.
+  float afar = block || uAfar <= 0.0 ? 0.0 : afarAt(away);
+#endif
+  if (!floats && afar < 1.0) {
     float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
 #ifdef SEA
@@ -918,6 +957,15 @@ void main() {
     color = blackened(color, settled.dark);
     skin.powder *= 1.0 - settled.dark;
   }
+#ifndef PAGE
+  if (!floats && afar > 0.0) {
+    Afar land = landAfar(planet, up, normalize(vNormal), vGround, vCover.w, pixel, afar);
+    color = mix(color, blackened(land.color, settled.dark), afar);
+    n = normalize(mix(n, land.n, afar));
+    seenAfar(skin, land, afar);
+    cover.damp *= 1.0 - afar;
+  }
+#endif
 
 #ifdef SEA
   float soaked = shore.film * (1.0 - wet) * (1.0 - ice);
@@ -976,11 +1024,16 @@ void main() {
 #else
 #ifdef VENTS
   vec2 fresh = molten(planet, away);
-  color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
+  color = mix(color * flowTone, FRESH_ROCK, 0.93 * fresh.x);
 #endif
   float dug = 1.0;
 #ifdef CRATERS
-  if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), 0.8 * raysAt(planet));
+  float strewn = 0.8;
+#ifdef VENTS
+  // Where lava still runs, it has covered most of what a crater once threw that far.
+  strewn *= 1.0 - 0.75 * uAfar * uLava;
+#endif
+  if (uRays[0].w > 0.0) color = mix(color, min(color * 1.3 + 0.1, 0.72), strewn * raysAt(planet));
 #endif
 #ifdef SEA
   // Small stones hit old ice as they hit the land.

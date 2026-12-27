@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { AFAR, AIM, LIE_STEPS, lieOf, toneAt } from '../../src/view/afar.ts';
+import { LAND_AFAR } from '../../src/view/shaders/afar.ts';
+import { buildWorld } from '../../src/view/world.ts';
+import { shaderFunctions } from './glsl.ts';
+
+/** Ten kinds of land: with a sea and without, with air and without, with lava, and with much snow. */
+const WORLDS = ['maren', 'mars', 'trappist-1e', 'r2', 'r13', 'r17', 'r18', 'r29', 'r34', 'r36'];
+
+const worlds = new Map(
+  WORLDS.map((name) => [
+    name,
+    buildWorld(PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1))), 120),
+  ]),
+);
+
+const RADIUS = 30_000;
+
+/** Rings around a town on a small planet, with a height for each place. */
+function rings(heightAt: (angle: number, turn: number) => number, segments = 180) {
+  const radii = Array.from({ length: 120 }, (_, i) => 60 * (1.0615 ** i - 0.5)).filter(
+    (r) => r < RADIUS * 3,
+  );
+  const heights = new Float32Array(1 + radii.length * segments);
+  for (const [i, r] of radii.entries())
+    for (let j = 0; j < segments; j += 1)
+      heights[1 + i * segments + j] = heightAt(
+        r / RADIUS,
+        ((j + (i % 2) * 0.5) / segments) * 2 * Math.PI,
+      );
+  return { radii, segments, planet: RADIUS, heights, isLand: () => true };
+}
+
+describe('how low a place lies', () => {
+  const waves = rings((angle, turn) => 200 * Math.sin(angle * 9) * Math.cos(turn * 3));
+  const low = lieOf(waves);
+
+  it('is spread evenly over the land', () => {
+    const { radii, segments } = waves;
+    for (const share of [0.2, 0.5, 0.8]) {
+      let [below, all] = [0, 0];
+      for (let i = 0; i < radii.length; i += 1) {
+        const area =
+          Math.sin(radii[i]! / RADIUS) *
+          (radii[Math.min(i + 1, radii.length - 1)]! - radii[Math.max(i - 1, 0)]!);
+        for (let j = 0; j < segments; j += 1) {
+          all += area;
+          if (low[1 + i * segments + j]! < share) below += area;
+        }
+      }
+      expect(below / all).toBeCloseTo(share, 1);
+    }
+  });
+
+  it('is more in a hollow than on a crest', () => {
+    const { heights } = waves;
+    const at = (value: number): number => low[heights.indexOf(value)]!;
+    expect(at(Math.max(...heights))).toBeLessThan(0.1);
+    expect(at(Math.min(...heights))).toBeGreaterThan(0.9);
+  });
+});
+
+describe('the land from far above', () => {
+  it.each(WORLDS)('sends back as much light on %s as the simulation reckons with', (name) => {
+    const { tones, look } = worlds.get(name)!;
+    const hasSea = look.sea.kind !== 'none' && look.sea.coverage > 0.2;
+    // Where both kinds of ground are pale, no share of them is dark enough. It must not be paler than that.
+    const [aim, off] = hasSea ? [AIM.sea, 0.061] : [AIM.dry, 0.055];
+    expect(Math.abs(tones.mean - aim)).toBeLessThan(off);
+  });
+
+  it('is wet only where a sea and clouds give it rain', () => {
+    expect(worlds.get('maren')!.tones.wet).toBeGreaterThan(0.9);
+    for (const name of ['mars', 'r2', 'r13', 'r29']) expect(worlds.get(name)!.tones.wet).toBe(0);
+  });
+
+  it('is darker in wet hollows than under dust, and has no edge between them', () => {
+    const { tones, look } = worlds.get('maren')!;
+    const light = (low: number): number =>
+      toneAt({ low, level: 1, wall: 0 }, tones, look.ground).reduce((sum, c) => sum + c, 0);
+    expect(light(1)).toBeLessThan(0.6 * light(0));
+    for (let i = 0; i < 100; i += 1)
+      expect(Math.abs(light((i + 1) / 100) - light(i / 100))).toBeLessThan(0.05 * light(0));
+  });
+
+  it.each(['maren', 'mars', 'r29'])('has the same colors on %s in the shader', (name) => {
+    const { tones, look } = worlds.get(name)!;
+    const { strata } = look.ground;
+    const rock = [0, 1, 2].map(
+      (c) => strata.reduce((sum, one) => sum + one[c]!, 0) / strata.length,
+    );
+    const { toneAfar } = shaderFunctions(LAND_AFAR, ['toneAfar'], {
+      uTones: ['vec4', [tones.dust, tones.wet, tones.slope, tones.cut]],
+      uPatch: ['vec3', [...look.ground.patch]],
+      uRubble: ['vec3', rock],
+    });
+    for (let i = 0; i < 200; i += 1) {
+      const place = {
+        low: (i * 0.37) % 1,
+        level: 1 - 0.12 * ((i * 0.61) % 1),
+        wall: i % 5 ? 0 : 0.6,
+      };
+      const steep = Math.sqrt(1 - place.level ** 2) / place.level;
+      const color = toneAfar!(place.low, place.level, steep, place.wall, 1, [...look.ground.plain]);
+      toneAt(place, tones, look.ground).forEach((c, k) =>
+        expect((color as number[])[k]).toBeCloseTo(c, 5),
+      );
+    }
+  });
+
+  it('leaves the views from the town and from a hill alone', () => {
+    expect(AFAR.from).toBeGreaterThanOrEqual(4_000);
+  });
+
+  it('keeps its number apart from the mark of a fallen block', () => {
+    const { mesh } = worlds.get('mars')!;
+    // The shader takes what is above one half for a block.
+    expect(LIE_STEPS / 255).toBeLessThan(0.5);
+    let blocks = 0;
+    for (let i = 3; i < mesh.cover.length; i += 4) {
+      const value = mesh.cover[i]!;
+      expect(value <= LIE_STEPS || value === 255).toBe(true);
+      if (value === 255) blocks += 1;
+    }
+    expect(blocks).toBeGreaterThan(0);
+  });
+});
