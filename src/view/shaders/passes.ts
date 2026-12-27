@@ -185,10 +185,16 @@ float highAbove() { return smoothstep(4000.0, 22000.0, length(airEye - uCenter) 
 float lookingDown = 0.0;
 /** Share of each step of this ray that goes along the ground. */
 float across = 1.0;
+/**
+ * How much longer than wide the patch of clouds is that a pixel covers from orbit. Toward the edge of
+ * the planet it is drawn out toward the eye, and what is smaller than it would turn into dots there.
+ */
+float drawnOut = 1.0;
 void lookAtClouds(vec3 ray, vec3 up) {
   float down = -dot(ray, up);
   lookingDown = max(uFar, smoothstep(0.0, 0.12, down));
   across = sqrt(max(1.0 - down * down, 0.0));
+  drawnOut = mix(1.0, pow(max(0.5 / max(abs(down), 0.06), 1.0), 1.3), uFar);
 }
 
 /** Width of a pixel at a place in the clouds, in meters. */
@@ -200,7 +206,7 @@ float pixelAt(vec3 from) { return max(length(from + uCenter - uEye) * uAirFoot, 
  * hardly moves, and what is lost with a step is all that tells a cloud from cotton.
  */
 float grainAt(vec3 from, float grain) {
-  return mix(grain, min(grain, max(pixelAt(from), 0.8 * grain * across * (1.0 - uFar))), lookingDown);
+  return mix(grain, min(grain * drawnOut, max(pixelAt(from) * drawnOut, 0.8 * grain * across * (1.0 - uFar))), lookingDown);
 }
 
 /** Level of the noise that bends the clouds. See \`SMOOTH_BEND\`. */
@@ -423,13 +429,14 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
     float sine = dot(up, uStarDirection);
     vec3 side = uStarDirection - up * sine;
     float leaning = length(side);
+    float fine = pixelAt(q) * drawnOut;
     // Beyond the edge of the day, the star still reaches the tops of the clouds for a while.
     float dusk = -sqrt(2.0 * uCloud.w / uRadius);
     float lit = smoothstep(dusk, dusk + 0.12, sine);
     if (leaning > 0.02 && (lit > 0.0 || uFar > 0.0)) {
       side /= leaning;
       // From orbit, the map of the weather knows the heaps on a cloud, and each has its own bright side.
-      float e = mix(mix(170.0, 900.0, high), max(220.0, 1.5 * pixelAt(q)), uFar);
+      float e = mix(mix(170.0, 900.0, high), max(220.0, 1.5 * fine), uFar);
       float rise = (deckTop(q + side * e, high, e * 0.5) - deckTop(q - side * e, high, e * 0.5)) / (2.0 * e);
       e = mix(mix(544.0, 2880.0, high), max(1440.0, e), uFar);
       float wide = (deckTop(q + side * e, high, e * 0.3) - deckTop(q - side * e, high, e * 0.3)) / (2.0 * e);
@@ -445,8 +452,8 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
       facing = 2.0 * tilt / (1.0 + 2.0 * abs(tilt));
     }
     // The low parts of a deck lie deeper in the air and in the shade of the rest.
-    slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high, 0.0)), over);
-    slopes *= 1.0 + over * high * clamp(cloudRelief(q) * 1.9, -0.45, 0.3);
+    slopes *= mix(1.0, 0.66 + 0.42 * smoothstep(0.2, 0.95, deckTop(q, high, uFar * fine)), over);
+    slopes *= 1.0 + over * high * clamp(cloudRelief(q, uFar * fine) * 1.9, -0.45, 0.3);
     slopes = mix(1.0, slopes, seen);
   }
   // The sheet of ice above throws its own soft shade on the deck.
@@ -841,34 +848,59 @@ vec4 veilLight(vec3 from, vec3 ray, float t1, float cosine) {
   return vec4(light * (1.0 - kept), kept);
 }
 
-/** Meters after which a ray that grazes the clouds has another chance to meet one. */
-const float CLOUD_APART = 2000.0;
+/** Reads along a ray at the edge of the planet, and rays that share them, to smooth the edge of the clouds. */
+#define LIMB_READS 6
 /**
- * The clouds beside the edge of the planet. A ray there crosses many of them one after the other, and
- * all that is left of their shapes is how much of the sky they fill.
+ * The clouds beside the edge of the planet. From orbit the whole layer is hardly thicker there than a
+ * pixel, and the march would break it into dashes. A ray crosses many clouds one after the other. So
+ * the map says at a few places how high they tower, how deep they are, and how much of the ray they
+ * fill, and three rays within the pixel share its answers.
  */
 Cloud cloudsAtLimb(vec3 from, vec3 ray, float t1) {
   Cloud band;
+  band.at = max(-dot(from, ray), 0.0);
+  band.light = vec3(0.0);
+  band.kept = 1.0;
   float layer = uCloud.w - uCloud.z;
-  float radius = uRadius + 0.5 * (uCloud.z + uCloud.w);
-  vec2 face = sphere(from, ray, radius);
-  band.at = face.x < face.y ? face.x : max(-dot(from, ray), 0.0);
-  vec3 p = from + ray * band.at;
-  vec3 up = normalize(p);
-  float path = throughSheet(from, ray, radius, max(0.5 * layer, pixelAt(p)), t1);
-  // Along the edge, the weather still goes from clear to cloudy.
-  float inside = cloudSmooth(cloudPlace(p), 2500.0) - 1.0 + uCloud.x;
-  float gap = 1.0 - 0.98 * smoothstep(-0.25, 0.25, inside);
-  float meets = 1.0 - pow(gap, min(path, 1.0) + max(path - 1.0, 0.0) * layer / CLOUD_APART);
-  float sine = dot(up, uStarDirection);
-  float height = length(p) - uRadius;
-  // The same light as everywhere on clouds, see \`marchCloud\`.
-  float deep = cloudDepth(max(inside, 0.15) / uCloud.x);
-  float falls = litShare(sine, 0.0);
-  vec3 lit = uStarLight * (starlightAt(height, sine) * falls * (1.0 - cloudThrough(deep, falls))
-    + skyAt(height, sine) * (1.0 - cloudThrough(deep, 0.6))) / PI + uNight * 0.45;
-  band.light = uCloudColor * lit * meets;
-  band.kept = 1.0 - meets * (1.0 - cloudThrough(deep, 0.6));
+  // The gap between clouds and ground is far too narrow to see from space. Here it is not, and would
+  // run along inside the edge of the planet as a dark line.
+  float base = mix(uCloud.z, min(uThin.w, uCloud.z), uThin.z);
+  float edge = 0.2 * layer;
+  float pixel = pixelAt(from + ray * band.at);
+  vec2 way = sphere(from, ray, uRadius + uCloud.w + edge + 0.4 * pixel);
+  float a0 = max(way.x, 0.0);
+  float dt = (min(way.y, t1) - a0) / float(LIMB_READS);
+  if (way.x >= way.y || dt <= 0.0) return band;
+  float grain = max(1.5 * pixel, 0.5 * dt);
+  vec3 kept = vec3(1.0);
+  float sum = 0.0;
+  float weight = 0.0;
+  for (int i = 0; i < LIMB_READS; i++) {
+    float t = a0 + (float(i) + 0.5) * dt;
+    vec3 p = from + ray * t;
+    float r = length(p);
+    float height = r - uRadius;
+    vec2 weather = cloudWeather(p, grain);
+    vec2 border = cloudBorder(p, max(grain, CURLS.y), weather.x);
+    float top = uCloud.z + layer * clamp(border.y + heaped(weather.y), 0.12, 1.0);
+    vec3 rays = height + pixel * vec3(-0.33, 0.0, 0.33);
+    vec3 fill = smoothstep(base - edge, base + edge, rays) * (1.0 - smoothstep(top - edge, top + edge, rays));
+    float deep = unevenDepth(cloudDepth((weather.x - 1.0 + uCloud.x) / uCloud.x), weather.y);
+    vec3 hides = fill * smoothstep(0.0, 1.0, border.x) * (1.0 - exp(-BEAM * deep * dt / layer));
+    float seen = dot(kept * hides, vec3(1.0 / 3.0));
+    if (seen <= 1e-5) continue;
+    // The same light as everywhere on clouds, see \`marchCloud\`.
+    float sine = dot(p, uStarDirection) / r;
+    float falls = litShare(sine, 0.0);
+    vec3 lit = uStarLight * (starlightAt(height, sine) * falls * (1.0 - cloudThrough(deep, falls))
+      + skyAt(height, sine) * (1.0 - cloudThrough(deep, 0.6))) / (PI * max(1.0 - exp(-BEAM * deep), 1e-4)) + uNight * 0.45;
+    band.light += uCloudColor * lit * seen;
+    sum += t * seen;
+    weight += seen;
+    kept *= 1.0 - hides;
+  }
+  if (weight > 0.0) band.at = sum / weight;
+  band.kept = dot(kept, vec3(1.0 / 3.0));
   return band;
 }
 

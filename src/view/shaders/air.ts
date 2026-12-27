@@ -198,11 +198,14 @@ vec2 cloudWeather(vec3 onSphere, float meters) {
   return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(meters / cloudTexel(), 1.0))).rg;
 }
 
-/** How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. */
-float cloudRelief(vec3 onSphere) {
+/**
+ * How far a place on a deck rises above the clouds around it, about -0.4 to 0.4. What is smaller than
+ * \`grain\` is left out.
+ */
+float cloudRelief(vec3 onSphere, float grain) {
   vec2 uv = cloudPlace(onSphere);
-  float here = cloudSmooth(uv, 0.0);
-  return (here - cloudSmooth(uv, 2100.0)) + 0.7 * (here - cloudSmooth(uv, 8500.0));
+  float here = cloudSmooth(uv, grain);
+  return (here - cloudSmooth(uv, max(grain, 2100.0))) + 0.7 * (here - cloudSmooth(uv, 8500.0));
 }
 
 /** From this level on, the noise is flat. Every channel has a mean of one half. */
