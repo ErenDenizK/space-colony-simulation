@@ -357,6 +357,32 @@ Waves wavesAt(vec2 at, vec2 across, vec2 along, float away, float depth, float f
   return w;
 }
 
+/**
+ * The lines into which a strong wind draws old foam, for an eye above. Each begins where a crest broke,
+ * thins out against the wind, and bends a little. They lie in loose groups, and between those is none.
+ */
+float linesAt(vec2 lee, float middle) {
+  vec4 loose = noiseAt(cutAt(lee / vec2(700.0, 260.0) + 3.0), middle / 260.0);
+  vec4 frayed = noiseAt(cutAt(lee / vec2(47.0, 4.0) + 7.0), middle / 5.0);
+  float bent = lee.y + 26.0 * (loose.r - 0.5) + 2.0 * (frayed.r - 0.5);
+  float sum = 0.0;
+  for (float i = 0.0; i < 3.0; i++) {
+    // One line at most in each long and narrow field, at a place, of a length, and of a width of its own.
+    float wide = 13.0 + 8.0 * i;
+    float row = floor(bent / wide);
+    float far = 7.0 * fract(sin(row * (12.9898 + 7.1 * i)) * 43758.5453) - lee.x / (190.0 + 60.0 * i);
+    float field = floor(far);
+    vec4 its = fract(sin(vec4(1.0, 2.3, 3.7, 5.1) * (field * 17.31 + row * 3.77 + i)) * 24634.6345);
+    float passed = fract(far) / mix(0.25, 0.95, its.x);
+    float half_ = mix(0.8, 3.2, its.y * its.y) * (1.0 - 0.6 * passed);
+    float drawn = max(half_, middle);
+    float beside = abs(fract(bent / wide) - mix(0.25, 0.75, its.z)) * wide;
+    sum += smoothstep(0.0, 0.06, passed) * smoothstep(1.0, 0.15, passed) * smoothstep(1.6 * drawn, 0.3 * drawn, beside) * half_ / drawn
+      * step(its.w, smoothstep(0.3, 0.7, loose.g));
+  }
+  return min(sum, 1.0) * smoothstep(0.25, 0.7, frayed.g) * 1.7;
+}
+
 /** Light of the lamps on the shore. Each lies on the water as a path toward the eye. */
 vec3 lampsOnWater(vec3 p, vec3 n, vec3 eye, float ahead, float variance) {
   vec3 sum = vec3(0.0);
@@ -531,10 +557,13 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   foam *= smoothstep(0.25, 0.85, shore.free);
   if (uRipple.z > 1e-4) {
     // A strong wind draws old foam out into long lines.
-    float line = noiseAt(cutAt(lee / vec2(420.0, 26.0)), middle / 26.0).r * 0.62
-      + noiseAt(cutAt(lee / vec2(90.0, 9.0) + 5.0), middle / 9.0).g * 0.38;
     float thin = smoothstep(4.0, 0.6, foot / steepness);
-    foam += uRipple.z * mix(0.06, 0.4 * smoothstep(0.6, 0.86, line), thin) * smoothstep(1.0, 6.0, depth);
+    float line = 0.0;
+    if (aged < 1.0) line = noiseAt(cutAt(lee / vec2(420.0, 26.0)), middle / 26.0).r * 0.62
+      + noiseAt(cutAt(lee / vec2(90.0, 9.0) + 5.0), middle / 9.0).g * 0.38;
+    line = smoothstep(0.6, 0.86, line);
+    if (aged > 0.0 && thin > 0.0) line = mix(line, linesAt(lee, middle), aged);
+    foam += uRipple.z * mix(0.06, 0.4 * line, thin) * smoothstep(1.0, 6.0, depth);
   }
   foam = clamp((foam * 0.8 + shore.foam) * uCaps.z, 0.0, 0.94);
   // Foam is a rough, white thing that stands in the light with the wave below it.
