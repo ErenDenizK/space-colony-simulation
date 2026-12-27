@@ -36,7 +36,11 @@ const COMPANY = [
   { left: 0.75, behind: 0.3, atDoor: 1.1 },
   { left: 0.35, behind: 1.2, atDoor: 2.2 },
 ] as const;
-/** Way in which a group closes up in front of a door, in meters. */
+/**
+ * In front of a door, a group walks in single file for so many meters, because there may be a gate
+ * in a scaffold. Before that, it closes up over as many meters.
+ */
+const SINGLE_FILE = 4;
 const DOOR_METERS = 2.5;
 /** Seconds in which a figure that takes another way gets there. */
 const EASE_SECONDS = 2.5;
@@ -216,12 +220,13 @@ function drawn(walk: Walk, index: number, seconds: number): Drawn {
   const { outMeters, wayMeters, inMeters, speed } = trip;
   const front = outMeters + wayMeters;
   const all = front + inMeters;
-  // In front of a door they fall in behind each other.
-  const inLine = Math.max(
-    outMeters > 0 ? smoothstep(outMeters + DOOR_METERS, outMeters, first.atMeters) : 0,
-    inMeters > 0 ? smoothstep(front, front + 1, first.atMeters) : 0,
-  );
-  const late = (behind + (atDoor - behind) * inLine) / speed;
+  /** In front of a door they fall in behind each other. This tells how far they are with it. */
+  const inLineAt = (at: number): number =>
+    Math.max(
+      outMeters > 0 ? smoothstep(DOOR_METERS, 0, at - outMeters - SINGLE_FILE) : 0,
+      inMeters > 0 ? smoothstep(DOOR_METERS, 0, front - SINGLE_FILE - at) : 0,
+    );
+  const late = (behind + (atDoor - behind) * inLineAt(first.atMeters)) / speed;
   const now = index === 0 ? first : momentOf(trip, t - late);
   const at = now.atMeters;
   const fromStart = trip.moving ? ASIDE_WITHIN : at - outMeters;
@@ -230,7 +235,9 @@ function drawn(walk: Walk, index: number, seconds: number): Drawn {
   const [x, y, z] = pointAt(line, at);
   const { straight, heading: ahead } = directionAt(line, at);
   // Where a way doubles back, everybody turns in the middle of it.
-  const right = (ASIDE * smoothstep(0, ASIDE_WITHIN, fromEnd) - left * (1 - inLine)) * straight;
+  const middle = Math.max(0, fromEnd - (trip.outMeters + trip.inMeters > 0 ? SINGLE_FILE : 0));
+  const right =
+    (ASIDE * smoothstep(0, ASIDE_WITHIN, middle) - left * (1 - inLineAt(at))) * straight;
   let heading = ahead;
   // Whoever has arrived turns to what they came for, and whoever sets out turned that way before.
   if (inMeters === 0) heading += turnTo(heading, to.heading) * smoothstep(front - 0.8, front, at);
@@ -614,10 +621,26 @@ export class Traffic {
           isUsed(other) && this.places.of({ structure: other }, 0) && peopleOf(walk, other);
         if (!family) continue;
         comeHome(walk, family, other, stage === 'from' ? walk.from : walk.to);
-        break;
+        return true;
       }
+      const back = this.openPlace(walk, isUsed);
+      if (back)
+        this.smoothly(walk, seconds, () => {
+          this.redirect(walk, stage === 'from' ? walk.from : walk.to, back, seconds);
+        });
       return true;
     });
+  }
+
+  /** Where somebody can go in whom nobody knows: where they come from, or any house. */
+  private openPlace({ from, to }: Walk, isUsed: (structure: number) => boolean): Place | null {
+    const house = structureOf(from);
+    if (house !== null && isUsed(house)) return from;
+    for (const other of this.rowOf.keys()) {
+      const place = isUsed(other) ? this.places.of({ structure: other }, 0) : null;
+      if (place?.passage && place.key !== to.key) return place;
+    }
+    return null;
   }
 
   private planRovers(living: number, seconds: number, anew: boolean): void {

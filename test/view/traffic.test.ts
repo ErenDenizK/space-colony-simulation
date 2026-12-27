@@ -7,7 +7,7 @@ import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/door
 import { ErrandRecord } from '../../src/view/errands.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
-import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts';
+import { MOST_WALKERS, Traffic, type Outsider, type Plan } from '../../src/view/traffic.ts';
 import { Places } from '../../src/view/places.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
@@ -128,6 +128,37 @@ describe('people outside', () => {
     );
     expect(traffic.at(2)).toEqual([]);
     expect(traffic.at(1e5)).toEqual([]);
+  });
+});
+
+describe('somebody in front of a door', () => {
+  it('turns back when it has been shut, however fast the years fly', () => {
+    const isHouse = (row: number): boolean => plan.placements[row]!.kind === 'house';
+    let bound = 0;
+    for (const day of [5000, 8000, 11_000, 14_000]) {
+      const traffic = new Traffic(plan, places, flat, () => 1.1);
+      const goOn = (seconds: number, more: Partial<Plan>): void =>
+        traffic.plan(
+          {
+            ...{ outings: record.on(day, 0.4), seconds, anew: false, fast: true },
+            ...{ near: { x: 0, z: 0 }, stands: () => true, ...more },
+          },
+          (person) => (day - state.people[person]!.bornDay) / 365,
+        );
+      goOn(0, { anew: true });
+      const away = traffic.at(1).filter(({ homeward, errand }) => !homeward && errand);
+      bound += away.length;
+      // Nobody is at home who could be one of them.
+      const outings = { ...record.on(day, 0.4), errands: [], idle: new Map() };
+      goOn(1, { outings, stands: isHouse });
+      const entered = new Set<number>();
+      // Whoever was at the door already goes in at once.
+      for (let seconds = 15; seconds < 240; seconds += 0.25)
+        for (const [row, motion] of traffic.doorsAt(seconds))
+          if ('share' in motion && motion.share > 0 && !isHouse(row)) entered.add(row);
+      expect([...entered]).toEqual([]);
+    }
+    expect(bound).toBeGreaterThan(4);
   });
 });
 
