@@ -31,7 +31,7 @@ import type {
 } from './types.ts';
 
 /** Days that the robots worked before anybody came. */
-const ROBOT_DAYS = 730;
+export const ROBOT_DAYS = 730;
 /** All the wall panels that one foundry casts in that time, in kilograms. */
 export const ROBOT_PANELS = FOUNDRY_OUTPUT * ROBOT_DAYS;
 

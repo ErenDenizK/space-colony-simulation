@@ -106,8 +106,13 @@ export class Yards {
     const byOwner = new Map<string, Yard>();
     placements.forEach((p, row) => {
       if (!isCovered(p.kind)) return;
-      const { structure } = p.on === undefined ? p : placements[p.on]!;
-      const owner = structure === null ? `row ${p.on ?? row}` : `structure ${structure}`;
+      const { structure, plot } = p.on === undefined ? p : placements[p.on]!;
+      const owner =
+        plot !== undefined
+          ? `plot ${plot}`
+          : structure === null
+            ? `row ${p.on ?? row}`
+            : `structure ${structure}`;
       let yard = byOwner.get(owner);
       if (!yard) {
         yard = {
