@@ -1,17 +1,15 @@
-{"name":"Maren","worldMs":5548,"runMs":12,"outcome":null,"structures":4}
-h00 {"ms":99,"eye":[-3,2,3],"star":0.47,"error":0,"triangles":4118233,"calls":565,"textures":15}
-h01 {"ms":42,"eye":[-3,2,3],"star":0.46,"error":0,"triangles":4119106,"calls":553,"textures":15}
-h02 {"ms":95,"eye":[-3,2,3],"star":0.43,"error":0,"triangles":4156519,"calls":573,"textures":15}
-h03 {"ms":42,"eye":[-3,2,3],"star":0.41,"error":0,"triangles":4126720,"calls":557,"textures":15}
-h04 {"ms":37,"eye":[-3,2,3],"star":0.39,"error":0,"triangles":4117579,"calls":551,"textures":15}
-h05 {"ms":39,"eye":[-3,2,3],"star":0.38,"error":0,"triangles":4113637,"calls":556,"textures":15}
-h06 {"ms":45,"eye":[-3,2,3],"star":0.34,"error":0,"triangles":4096365,"calls":556,"textures":15}
-h07 {"ms":94,"eye":[-3,2,3],"star":0.33,"error":0,"triangles":4126018,"calls":569,"textures":15}
-h08 {"ms":34,"eye":[-3,2,3],"star":0.31,"error":0,"triangles":4131049,"calls":575,"textures":15}
-h09 {"ms":43,"eye":[-3,2,3],"star":0.29,"error":0,"triangles":4118531,"calls":580,"textures":15}
-h10 {"ms":43,"eye":[-3,2,3],"star":0.26,"error":0,"triangles":4122260,"calls":584,"textures":15}
-h11 {"ms":46,"eye":[-3,2,3],"star":0.24,"error":0,"triangles":4126237,"calls":586,"textures":15}
-h12 {"ms":36,"eye":[-3,2,3],"star":0.22,"error":0,"triangles":4126071,"calls":583,"textures":15}
-h13 {"ms":42,"eye":[-3,2,3],"star":0.21,"error":0,"triangles":4135155,"calls":582,"textures":15}
-h14 {"ms":43,"eye":[-3,2,3],"star":0.17,"error":0,"triangles":4152539,"calls":585,"textures":15}
-h15 {"ms":44,"eye":[-3,2,3],"star":0.15,"error":0,"triangles":4160298,"calls":586,"textures":15}
+{"name":"Orver","worldMs":3270,"runMs":232,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+wind-home {"ms":112,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3609306,"calls":632,"textures":15}
+wind-low-sun {"ms":105,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":690561,"calls":154,"textures":15}
+wind-hill {"ms":99,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3026082,"calls":511,"textures":15}
+{"name":"TRAPPIST-1e","worldMs":4469,"runMs":181,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
+shore-bench {"ms":90,"eye":[12,12,226],"star":0.16,"error":0,"triangles":2630606,"calls":670,"textures":15}
+{"name":"TRAPPIST-1e","worldMs":4428,"runMs":132,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+shore-walk {"ms":129,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":3189948,"calls":705,"textures":15}
+{"name":"Titan","worldMs":2940,"runMs":1002,"outcome":{"kind":"alive","day":29200,"event":6355},"structures":342}
+home-titan {"ms":179,"eye":[-55464,9485,-34702],"star":0.31,"error":0,"triangles":4952888,"calls":576,"textures":15}
+{"name":"The starless planet","worldMs":5337,"runMs":466,"outcome":{"kind":"alive","day":29200,"event":3040},"structures":123}
+home-starless {"ms":93,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":4211601,"calls":632,"textures":15}
+night-round-window {"ms":88,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":3950310,"calls":561,"textures":15}
+{"name":"Neral","worldMs":4958,"runMs":150,"outcome":{"kind":"alive","day":9130,"event":471},"structures":63}
+neral-window-night {"ms":102,"eye":[-15999,38753,27853],"star":-0.6,"error":0,"triangles":3552811,"calls":683,"textures":16}
