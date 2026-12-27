@@ -272,7 +272,7 @@ export class GroundMap {
       pads.map((p) => [
         ...[p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)],
         ...[p.halfWidth, p.halfDepth, 0, Math.abs(p.x * 0.37 + p.z * 0.61) % 1],
-        ...[p.slope[0], p.slope[1], p.sunk, 0],
+        ...[p.slope[0], p.slope[1], p.sunk, p.isCleared ? 1 : 0],
       ]),
     );
     this.lay([this.laid], driftOf, [

@@ -11,7 +11,7 @@
  */
 
 import { clamp, lerp } from '../../core/math.ts';
-import { pressed, type Look, type Rgb } from '../../view/look.ts';
+import type { Look, Rgb } from '../../view/look.ts';
 
 /** Heights of the star for which light is worked out, as sines from -1 to 1. */
 export const SINES = 64;
@@ -92,8 +92,7 @@ export class GlobeAir {
   private readonly starlight = new Float32Array(SHELLS * SINES * 3);
   private readonly around = new Float32Array(SHELLS * SINES * 3);
 
-  constructor(whole: Look) {
-    const look = { ...whole, haze: pressed(whole.haze, whole.hazeInSpace) };
+  constructor(look: Look) {
     this.look = look;
     const { gas, haze, radius } = look;
     const depth = Math.max(
