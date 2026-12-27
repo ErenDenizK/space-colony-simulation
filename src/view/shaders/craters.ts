@@ -303,16 +303,19 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
     float reached = new_ * smoothstep(${number(ROCK_FROM)}, ${number(ROCK_ALL)}, radius);
     // Loose ground slides where it lies steeper than about 20 degrees, on walls that are high enough. The
     // tongues are some 25 meters wide. On a small wall, they would look like the petals of a flower.
-    float wall = smoothstep(0.2, 0.45, here.y) * smoothstep(40.0, 120.0, radius) * smoothstep(5.0, 1.2, foot);
+    float wall = smoothstep(0.2, 0.45, here.y) * smoothstep(40.0, 120.0, radius) * smoothstep(14.0, 6.0, foot);
     if (wall > 0.0 || reached > 0.0) {
       float fine = clamp(radius / 100.0, 0.8, 80.0);
-      float coarser = log2(max(64.0 * fine * near / max(away, 0.1 * radius), 1.0));
-      float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.3 * r), coarser).r - 0.5;
-      // They begin below the rim and few of them reach the floor.
-      all.runs = mix(all.runs, streams, wall * smoothstep(-0.05, 0.04, bulge) * smoothstep(0.3, 0.8, r + 0.8 * streams));
+      float coarser = log2(max(64.0 * fine * near / max(away, 0.1 * radius), 2.5));
+      float streams = textureLod(uNoise, vec3(out_.xy * fine, turn + 0.9 * r), coarser).r - 0.5;
+      // Few of them reach the floor, and there are parts of a wall without any. Each lies alone on
+      // it, for tongues side by side all around would look like the folds of a skirt.
+      float tongue = smoothstep(-0.05, 0.5, streams) - 0.3;
+      all.runs = mix(all.runs, 0.9 * tongue, wall * smoothstep(-0.05, 0.04, bulge) * smoothstep(0.3, 0.8, r + 0.8 * streams));
       // Only a deep one cuts through the dust into solid rock. In others it would be patches without
-      // a reason. Seen from farther away, rock and stones are only dust in the eye.
-      all.rocky = max(all.rocky, smoothstep(9.0, 3.0, foot) * new_ * smoothstep(120.0, 300.0, radius) * smoothstep(0.7, 0.86, r) * smoothstep(1.03, 0.97, r) * (0.8 + 1.2 * streams));
+      // a reason. Its edges follow the relief of the ground, as those of any rock do. Seen from farther
+      // away, rock and stones are only dust in the eye.
+      all.rocky = max(all.rocky, smoothstep(9.0, 3.0, foot) * new_ * smoothstep(120.0, 300.0, radius) * smoothstep(0.7, 0.86, r) * smoothstep(1.03, 0.97, r) * 0.8);
       float thrown = smoothstep(0.92, 1.04, r) * smoothstep(1.6, 1.0, r);
       all.coarse = max(all.coarse, reached * thrown * 0.45 * smoothstep(1.0, 0.25, near) * smoothstep(6.0, 2.0, foot));
     }
