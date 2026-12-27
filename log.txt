@@ -1,0 +1,15 @@
+{"name":"Maren","worldMs":5344,"runMs":10,"outcome":null,"structures":4}
+1-ship-morning {"ms":140,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.34,"error":0,"triangles":4526662,"calls":611,"textures":15}
+1-ship-noon {"ms":102,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.93,"error":0,"triangles":3744856,"calls":535,"textures":15}
+1-ship-late {"ms":104,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.29,"error":0,"triangles":4511117,"calls":583,"textures":15}
+1-ship-night {"ms":94,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":-0.88,"error":0,"triangles":4450756,"calls":566,"textures":15}
+{"name":"Maren","worldMs":5533,"runMs":3,"outcome":null,"structures":5}
+2-sites-morning {"ms":166,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.34,"error":0,"triangles":4555363,"calls":637,"textures":15}
+2-sites-noon {"ms":146,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.93,"error":0,"triangles":3774027,"calls":564,"textures":15}
+2-sites-late {"ms":100,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.29,"error":0,"triangles":4541814,"calls":610,"textures":15}
+2-sites-night {"ms":100,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":-0.88,"error":0,"triangles":4486504,"calls":588,"textures":15}
+{"name":"Maren","worldMs":5719,"runMs":3,"outcome":null,"structures":41}
+3-houses-morning {"ms":157,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.34,"error":0,"triangles":5165261,"calls":854,"textures":15}
+3-houses-noon {"ms":146,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.93,"error":0,"triangles":4325009,"calls":773,"textures":15}
+3-houses-late {"ms":151,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":0.29,"error":0,"triangles":5190942,"calls":837,"textures":15}
+3-houses-night {"ms":171,"eye":[-160,16,-56],"hand":"town, 84.5 m","star":-0.88,"error":0,"triangles":5137140,"calls":836,"textures":15}
