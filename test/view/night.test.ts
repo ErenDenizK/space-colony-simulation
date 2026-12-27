@@ -1,7 +1,14 @@
 import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ShownBody } from '../../src/view/bodies.ts';
-import { bandOver, dayInSight, heldWay, nightLamp, type NightAir } from '../../src/view/night.ts';
+import {
+  bandOver,
+  dayInSight,
+  heldWay,
+  nightGain,
+  nightLamp,
+  type NightAir,
+} from '../../src/view/night.ts';
 import { GALAXY_FRAGMENT } from '../../src/view/shaders/passes.ts';
 
 const RADIUS = 40_000;
@@ -156,9 +163,14 @@ describe('what throws the shadows of a night', () => {
 
   it('is the band of stars where nothing else is, and never something below the horizon', () => {
     const band = lampWith([]);
-    expect(band.wide).toBeGreaterThan(0.3);
+    expect(band.wide).toBeGreaterThan(0.1);
     expect(band.to.y).toBeGreaterThan(0);
-    expect(band.to.distanceTo(bandOver(TURN, UP).toward.normalize())).toBeLessThan(1e-9);
+    expect(band.to.length()).toBeCloseTo(1, 9);
+    // It comes from the side where the band is brightest, though no steeper than a plain needs.
+    const { toward } = bandOver(TURN, UP);
+    expect(band.to.y).toBeLessThanOrEqual(0.22 + 1e-9);
+    const flat = (way: Vector3): Vector3 => way.clone().setY(0).normalize();
+    expect(flat(band.to).distanceTo(flat(toward))).toBeLessThan(1e-9);
     expect(lampWith([bodyAt(-1, 0.1)])).toEqual(band);
     // The star itself has set. It lights the others and is not one of them.
     expect(lampWith([bodyAt(40, 0.01, 'star')])).toEqual(band);
@@ -176,6 +188,30 @@ describe('what throws the shadows of a night', () => {
     expect(bandOver(TURN, drawn('POLE')).sum).toBeLessThan(0.4);
   });
 
+  it('lights a land from no side where the band stands straight above', () => {
+    // Turns the sky until the middle of what is seen of the band stands in the zenith.
+    const turn = new Matrix4();
+    const lean = new Matrix4();
+    for (let i = 0; i < 60; i += 1) {
+      const toward = bandOver(turn, UP).toward.normalize();
+      const axis = new Vector3().crossVectors(toward, UP).normalize();
+      turn.premultiply(lean.makeRotationAxis(axis, 0.7 * toward.angleTo(UP)));
+    }
+    const beamAt = (angle: number): Vector3 => {
+      const { to, beam } = lampWith([], CLEAR, lean.makeRotationZ(angle).multiply(turn));
+      return to.clone().multiplyScalar(beam);
+    };
+    expect(beamAt(0).length()).toBeLessThan(0.01);
+    expect(beamAt(0.3).length()).toBeGreaterThan(1);
+    // Its side changes there, but only once no light comes from it.
+    let last = beamAt(-0.3);
+    for (let angle = -0.3; angle < 0.3; angle += 0.001) {
+      const now = beamAt(angle);
+      expect(now.distanceTo(last)).toBeLessThan(0.05);
+      last = now;
+    }
+  });
+
   it('shares out the light of level ground and adds none', () => {
     for (const height of [3, 8, 25, 60])
       for (const wide of [0.0002, 0.03, 0.15])
@@ -184,8 +220,10 @@ describe('what throws the shadows of a night', () => {
             straight: () => straight,
             glows: 1,
           });
-          expect(beam * to.y + dome).toBeLessThanOrEqual(1 + 1e-9);
-          expect(beam * Math.max(to.y, 0.35) + dome).toBeCloseTo(1, 9);
+          expect(beam * to.y + dome).toBeLessThan(2);
+          // Before a low lamp, much of the land lies in shadow, and the rest gets more.
+          const sine = Math.max(to.y, 0.08);
+          expect((beam * sine ** 2) / (sine + 0.04) + dome).toBeCloseTo(1, 9);
           // No shadow is black. Lit ground sends some light into each.
           expect(dome).toBeGreaterThan(0.1 * beam * to.y);
           if (straight === 0) expect(beam).toBe(0);
@@ -195,14 +233,19 @@ describe('what throws the shadows of a night', () => {
   it('never jumps from one lamp to another', () => {
     const giant = (height: number) => bodyAt(height, 3e-4);
     const seen = new Set<string>();
+    let most = 0;
+    let strongest = 0;
     let last: Vector3 | null = null;
-    for (let height = -5; height < 60; height += 0.02) {
+    for (let height = -5; height < 40; height += 0.001) {
       const lamp = lampWith([giant(height)]);
-      seen.add(lamp.wide > 0.3 ? 'band' : 'giant');
+      seen.add(lamp.wide > 0.1 ? 'band' : 'giant');
+      strongest = Math.max(strongest, lamp.beam);
       const now = lamp.to.clone().multiplyScalar(lamp.beam);
-      if (last) expect(now.distanceTo(last)).toBeLessThan(0.03);
+      if (last) most = Math.max(most, now.distanceTo(last));
       last = now;
     }
+    // No thousandth of a degree changes it by more than half a percent, so nobody sees a step.
+    expect(most / strongest).toBeLessThan(0.005);
     expect([...seen]).toEqual(['band', 'giant']);
   });
 
@@ -212,5 +255,34 @@ describe('what throws the shadows of a night', () => {
     expect(heldWay(UP, turned(0.01), 0.004)).not.toBe(UP);
     expect(heldWay(UP, turned(0.01), 0.5)).toBe(UP);
     expect(heldWay(UP, turned(0.04), 0.5)).not.toBe(UP);
+  });
+});
+
+describe('how wide an eye opens for a night', () => {
+  const shown = (land: number, high = 0): number => land * nightGain(land, high);
+
+  it('leaves usual land as it was, and brings dark and bright land closer to it', () => {
+    expect(nightGain(0.01, 0)).toBeGreaterThan(0.9);
+    expect(nightGain(0.01, 0)).toBeLessThan(1.1);
+    expect(shown(0.004)).toBeGreaterThan(1.4 * 0.004);
+    expect(shown(0.05)).toBeLessThan(0.6 * 0.05);
+  });
+
+  it('never makes a night as bright as a day, and keeps the order of what is brighter', () => {
+    for (const high of [0, 0.5, 1]) {
+      let last = 0;
+      for (let land = 1e-5; land < 1; land *= 1.05) {
+        const now = shown(land, high);
+        expect(now).toBeGreaterThan(last);
+        expect(now).toBeLessThan(0.03);
+        last = now;
+      }
+    }
+  });
+
+  it('opens it wider high above, and gives a number even for no light at all', () => {
+    expect(nightGain(0.005, 1)).toBeGreaterThan(nightGain(0.005, 0));
+    expect(shown(0)).toBe(0);
+    expect(Number.isFinite(nightGain(0, 1))).toBe(true);
   });
 });

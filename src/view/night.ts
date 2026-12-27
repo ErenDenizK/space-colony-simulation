@@ -5,9 +5,9 @@
  */
 
 import { Vector3, type Matrix4 } from 'three';
-import { smoothstep } from '../core/math.ts';
+import { lerp, smoothstep } from '../core/math.ts';
 
-import type { Rgb } from './look.ts';
+import type { Look, Rgb } from './look.ts';
 import type { Company } from './stage.ts';
 import { phaseLight } from './system.ts';
 
@@ -105,27 +105,44 @@ const STARS = 0.8e-9;
 /** What the whole band would send if all of it stood in one place. */
 const BAND = 0.8e-9;
 /**
- * The band counts for so many times its light. This is chosen for the picture: by its own light it
- * would throw shadows that only a camera sees after minutes, and land would lie there without a shape.
+ * What comes from one side counts for so many times its light against what comes from everywhere. This
+ * is chosen for the picture: with the band's own light, land would lie there without a shape, as
+ * it does for an eye. A camera sees that shape after minutes.
  */
-const BAND_SHOWN = 8;
+const ONE_SIDE = 30;
 /** Light of air that glows by itself, on level ground. It needs only a little air, as over Earth's highest layers. */
 const AIRGLOW = 2e-9;
 /**
- * A shadow keeps at least this share of the light around it. Lit ground sends that much back into
- * it, and an eye that is wide open sees it.
+ * A shadow keeps at least this share of the light on a slope that is as steep as `SLOPE` and faces the
+ * lamp. Lit ground sends that much back into it, and an eye that is wide open sees it.
  */
-const IN_SHADOW = 0.13;
-/** Sine of half the width of the band's light. */
-const BAND_WIDE = 0.5;
+const IN_SHADOW = 0.27;
+const SLOPE = 0.35;
+/**
+ * A lamp has to be so many times brighter than the next one before it throws all of its shadows. While two
+ * of them change places, their shadows fade out and in over about a degree of the sky.
+ */
+const ALONE = 6;
+/**
+ * Sine of half the width of the band's light: about its bright middle. The band stands in the sky like a
+ * strip that begins at the horizon, and its light comes in no steeper than `BAND_HIGH`, as a sine. That is
+ * chosen too: from higher up it would show no shape of a plain.
+ */
+const BAND_WIDE = 0.15;
+const BAND_HIGH = 0.22;
 /** A body gives no sharper shadow than this, as a sine. Stones and dust are rounder than any edge. */
 const LEAST_WIDE = 0.004;
 /** The lamp fades between these heights over the horizon, as sines. */
 const RISES = { from: 0, to: 0.13 };
-/** What stands lower than this, as a sine, lights walls no brighter than if it stood here. */
-const LOW = 0.35;
+/**
+ * What stands lower than this, as a sine, lights walls no brighter than if it stood here. The eye never
+ * adapts to level ground alone, by night as by day.
+ */
+const LOW = 0.08;
+/** How steep the land is, as a sine: half of it lies in shadow where a lamp stands so high. */
+const ROUGH = 0.04;
 /** Gray that the eye gives to the light of the stars, before the air takes its share. */
-const SILVER: Rgb = [0.94, 0.99, 1.1];
+const SILVER: Rgb = [0.79, 1.02, 1.42];
 
 /** The disc of the galaxy, along the axes of the sky. Matches `GALAXY_FRAGMENT`. */
 const POLE = new Vector3(-0.657, 0.5026, 0.5619).normalize();
@@ -201,13 +218,22 @@ export function nightLamp(
   air: NightAir,
 ): NightLamp {
   const band = bandOver(turn, up);
-  const sent = BAND * BAND_SHOWN;
+  // What comes from one side, and no steeper than allowed. Straight above, the band has no side.
+  const lift = band.toward.dot(up);
+  const aside = band.toward.clone().addScaledVector(up, -lift);
+  const side = Math.max(aside.length(), 1e-9);
+  const bandSine = Math.min(lift / Math.hypot(lift, side), BAND_HIGH);
+  const bandCosine = Math.sqrt(1 - bandSine * bandSine);
+  const bandLight = side / bandCosine;
   const found = [
     {
-      to: band.toward.clone().normalize(),
+      to: aside.multiplyScalar(bandCosine / side).addScaledVector(up, bandSine),
       wide: BAND_WIDE,
       tint: SILVER,
-      light: sent * band.toward.length(),
+      light: BAND * bandLight,
+      sine: bandSine,
+      // The air takes from it what it takes at its true height.
+      from: lift / Math.hypot(lift, side),
     },
   ];
   for (const { kind, position, radius: size, bright, light } of bodies) {
@@ -223,22 +249,32 @@ export function nightLamp(
       wide: Math.max(wide, LEAST_WIDE),
       tint: paled(bright),
       light: light * luminanceOf(bright) * (2 / 3) * wide * wide * lit * above,
+      sine: way.dot(up),
+      from: way.dot(up),
     });
   }
   found.sort((a, b) => b.light - a.light);
   const [first, second] = found;
   const { to, wide, tint } = first!;
-  const height = Math.max(to.dot(up), LOW);
-  const through = air.straight(Math.max(to.dot(up), 0));
-  const lead = first!.light - (second?.light ?? 0);
+  const sine = Math.max(first!.sine, 0);
+  const height = Math.max(sine, LOW);
+  // Before a low lamp, much of the land lies in the shadow of the rest.
+  const level = (height * height) / (height + ROUGH);
+  const through = air.straight(Math.max(first!.from, 0));
+  const more = first!.light - (second?.light ?? 0);
+  const apart = smoothstep(1, ALONE, first!.light / Math.max(second?.light ?? 0, 1e-20));
+  const lead = ONE_SIDE * apart * more;
   const even =
     STARS +
     AIRGLOW * air.glows +
-    0.5 * sent * (band.sum - band.toward.length()) +
-    found.reduce((sum, { light }) => sum + light, -lead) * height;
+    0.5 * BAND * Math.max(band.sum - bandLight, 0) +
+    found.reduce((sum, { light }) => sum + light, -more) * height;
   const beam = lead * through;
-  const dome = Math.max(even + lead * (1 - through) * height, IN_SHADOW * beam * height);
-  const all = beam * height + dome;
+  const dome = Math.max(
+    even + lead * (1 - through) * height,
+    IN_SHADOW * beam * Math.max(height, SLOPE),
+  );
+  const all = beam * level + dome;
   return { to, wide, tint, beam: beam / all, dome: dome / all };
 }
 
@@ -251,4 +287,38 @@ const STEP = { least: 0.004, wide: 0.04 };
  */
 export function heldWay(held: Vector3, now: Vector3, wide: number): Vector3 {
   return held.angleTo(now) < STEP.least + STEP.wide * wide ? held : now;
+}
+
+/**
+ * Share of the light that the land around a town sends back. Some land is mostly dark patches, such as old
+ * lava between pale dust, and an eye sees both alike.
+ */
+export function landShare({ plain, patch, frostColor, frost }: Look['ground']): number {
+  const bare = Math.sqrt(luminanceOf(plain) * luminanceOf(patch));
+  return lerp(bare, luminanceOf(frostColor), frost);
+}
+
+/**
+ * How bright level land looks to an eye that has settled for the night, where 1 is white: that of most
+ * worlds, and the most that a night may have before one would take it for a dull day.
+ */
+const SEEN = { usual: 0.011, most: 0.016 };
+/** Dark land and faint light are lifted this far toward the usual, on a scale of powers. */
+const LIFTS = 0.5;
+/** From high above, no lamp stands close enough to dazzle, and the eye opens for so many times the light. */
+const ALOFT = 1.6;
+
+/**
+ * How many times brighter the eye lets the light of a night look, against what it would be if it had settled
+ * for the light alone. All of this is chosen: an eye opens for dark land, it closes under a giant that
+ * fills a good part of the sky, and it stops at both ends before it is done.
+ *
+ * @param land How bright level land would look.
+ * @param high How far the eye stands above the night, from 0 on the ground to 1 in orbit.
+ */
+export function nightGain(land: number, high: number): number {
+  const wide = Math.max(land, 1e-9) * Math.pow(ALOFT, high);
+  const lifted = wide < SEEN.usual ? SEEN.usual * Math.pow(wide / SEEN.usual, 1 - LIFTS) : wide;
+  const held = lifted / Math.cbrt(1 + Math.pow(lifted / SEEN.most, 3));
+  return held / Math.max(land, 1e-9);
 }

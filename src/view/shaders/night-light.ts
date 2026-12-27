@@ -11,7 +11,7 @@ export const NIGHT = /* glsl */ `
 /** Share of their color that things lose at night, when eyes see little of it. */
 const float NIGHT_PALE = 0.72;
 /** Sine of half the width from which on a lamp lights a side of things and throws no shadow of small ones. */
-const float WIDE_LAMP = 0.2;
+const float WIDE_LAMP = 0.15;
 /** How far the night has its own lamp, where the star stands at a sine. */
 float nightLit(float sine) { return 1.0 - smoothstep(uNightFrom.x - 0.2, uNightFrom.x, sine); }
 /** Share of the night's light that comes from everywhere there. */

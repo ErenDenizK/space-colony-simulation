@@ -119,7 +119,7 @@ import { Programs } from './programs.ts';
 import { buildChop, SWELL_WAVES } from './sea.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
-import { dayInSight, heldWay, nightLamp, type NightLamp } from './night.ts';
+import { dayInSight, heldWay, landShare, nightGain, nightLamp, type NightLamp } from './night.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from './shaders/open-sea.ts';
 import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
@@ -2127,8 +2127,14 @@ export class Stage {
         Math.min(1, overhead.direct[i]! * 0.6 + overhead.sky[i]!) *
         (1 - 0.45 * look.cloud.coverage),
     ) as [number, number, number];
-    (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow));
-    this.shareNight(up, Math.PI * NIGHT_LEVEL * luminance(nightly) * glow);
+    const level = NIGHT_LEVEL * luminance(nightly) * glow;
+    const land = landShare(look.ground) * level * exposure;
+    // By day nothing of this counts, and at dusk only its share. Over a sea of clouds there is no land.
+    const gain = look.cloudWorld
+      ? 1
+      : Math.pow(nightGain(land / nightShare, height - toDay), 1 - this.daylight);
+    (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
+    this.shareNight(up, Math.PI * level * gain);
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
