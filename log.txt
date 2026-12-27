@@ -1,0 +1,9 @@
+{"name":"Maren","worldMs":4379,"runMs":157,"outcome":{"kind":"alive","day":14970,"event":595},"structures":48}
+05-maren-after {"ms":124,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3351580,"calls":417,"textures":15}
+x-dry {"ms":4350,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":2748585,"calls":337,"textures":15}
+{"name":"Maren","tide":10.626959496600193,"ebb":2.5504702791840463,"worldMs":6053,"runMs":124,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+08-maren-2.5m-lower {"ms":166,"eye":[-84313,12219,1767],"star":0.12,"error":0,"triangles":4143910,"calls":686,"textures":15}
+{"name":"Maren","tide":10.626959496600193,"ebb":10.626959496600193,"worldMs":5888,"runMs":121,"outcome":{"kind":"alive","day":11320,"event":394},"structures":42}
+13-maren-bed-after {"ms":141,"eye":[-84386,12220,1679],"star":0.35,"error":0,"triangles":3726873,"calls":380,"textures":15}
+{"name":"Ulri","tide":27.591858225680944,"ebb":27.591858225680944,"worldMs":6046,"runMs":346,"outcome":{"kind":"alive","day":11320,"event":1587},"structures":297}
+11-r1740-low {"ms":185,"eye":[27167,33397,5040],"star":0.74,"error":0,"triangles":3337697,"calls":372,"textures":15}

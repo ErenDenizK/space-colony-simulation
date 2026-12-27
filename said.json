@@ -1,0 +1,67 @@
+{
+  "05-maren-after": {
+    "ms": 124,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3351580,
+    "calls": 417,
+    "textures": 15
+  },
+  "x-dry": {
+    "ms": 4350,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 2748585,
+    "calls": 337,
+    "textures": 15
+  },
+  "08-maren-2.5m-lower": {
+    "ms": 166,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 4143910,
+    "calls": 686,
+    "textures": 15
+  },
+  "13-maren-bed-after": {
+    "ms": 141,
+    "eye": [
+      -84386,
+      12220,
+      1679
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 3726873,
+    "calls": 380,
+    "textures": 15
+  },
+  "11-r1740-low": {
+    "ms": 185,
+    "eye": [
+      27167,
+      33397,
+      5040
+    ],
+    "star": 0.74,
+    "error": 0,
+    "triangles": 3337697,
+    "calls": 372,
+    "textures": 15
+  }
+}
