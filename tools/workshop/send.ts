@@ -9,9 +9,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { dropTwin } from '../look/drawn.ts';
 import {
+  doorOf,
   fileIn,
   filesIn,
-  isOpen,
   local,
   sendJob,
   textAt,
@@ -35,12 +35,17 @@ export interface Patience {
   taken: number;
   /** Until a job that was taken counts as lost. */
   lost: number;
+  /**
+   * For which a workshop that has closed may only be measuring something. Jobs wait in line until then. A
+   * drawing on this machine takes as long, and it slows down everybody else here.
+   */
+  closed: number;
   /** For which nobody asks again after no answer has come. */
   away: number;
   /** Between two looks. */
   look: number;
 }
-const PATIENCE: Patience = { whole: 235, taken: 90, lost: 1800, away: 1200, look: 4 };
+const PATIENCE: Patience = { whole: 235, taken: 90, lost: 1800, closed: 900, away: 300, look: 4 };
 
 /** A job that somebody waits for. */
 interface Ticket {
@@ -64,13 +69,26 @@ function sleepAt(folder: string, seconds: number): void {
   writeFileSync(join(placeOf(folder), 'away'), String(Date.now() + seconds * 1000));
 }
 
-/** Whether it is worth asking the workshop. */
-export async function isThere(folder: string): Promise<boolean> {
+/** Whether it is worth asking the workshop: it is open, or it closed only a while ago, in seconds. */
+export async function isThere(folder: string, closed = PATIENCE.closed): Promise<boolean> {
   if (Number(textAt(join(placeOf(folder), 'away')) ?? 0) > Date.now()) return false;
   try {
-    return await isOpen(folder);
+    const door = await doorOf(folder);
+    return door !== null && (door.open || door.since < closed);
   } catch {
     return false;
+  }
+}
+
+/** Whether nobody will take a job any more that has waited for some seconds. */
+async function isLeft(folder: string, waited: number, most: Patience): Promise<boolean> {
+  try {
+    const door = await doorOf(folder);
+    if (door === null) return true;
+    // One that has just opened again needs a moment to look.
+    return door.open ? Math.min(waited, door.since) > most.taken : door.since > most.closed;
+  } catch {
+    return waited > most.closed;
   }
 }
 
@@ -111,7 +129,8 @@ export async function waitFor(
   id: string,
   patience: Partial<Patience> = {},
 ): Promise<number | null> {
-  const { whole, taken, lost, away, look } = { ...PATIENCE, ...patience };
+  const most = { ...PATIENCE, ...patience };
+  const { whole, taken, lost, away, look } = most;
   const path = join(placeOf(folder), `${id}.json`);
   const ticket = JSON.parse(readFileSync(path, 'utf8')) as Ticket;
   const until = Date.now() + whole * 1000;
@@ -129,7 +148,11 @@ export async function waitFor(
       // The server did not answer. It is asked again at the next look.
     }
     const waited = (Date.now() - (ticket.taken ?? ticket.sent)) / 1000;
-    if (waited > (ticket.taken === undefined ? taken : lost)) {
+    const isLost =
+      ticket.taken === undefined
+        ? waited > taken && (await isLeft(folder, waited, most))
+        : waited > lost;
+    if (isLost) {
       sleepAt(folder, away);
       console.log('The workshop does not answer. The next drawings stay on this machine.');
       return null;
@@ -137,7 +160,9 @@ export async function waitFor(
     if (Date.now() > until) break;
     await pause(look);
   }
-  console.log(`The workshop ${ticket.taken ? 'works on it' : 'has not seen it yet'}.`);
+  console.log(
+    `The workshop ${ticket.taken ? 'works on it' : 'has not taken it yet. It may be closed for a measurement'}.`,
+  );
   console.log('Go on with something that does not need it. Then ask again:');
   console.log(`  node tools/workshop.ts wait ${id}`);
   return NOT_YET;
@@ -151,7 +176,7 @@ export async function ask(
   patience: Partial<Patience> = {},
 ): Promise<number | null> {
   mkdirSync(placeOf(folder), { recursive: true });
-  if (!(await isThere(folder))) return null;
+  if (!(await isThere(folder, patience.closed))) return null;
   const id = `${job.kind}-${Date.now().toString(36)}-${process.pid.toString(36)}`;
   let from: string | null;
   try {
