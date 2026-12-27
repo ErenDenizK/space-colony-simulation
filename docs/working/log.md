@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: One house, act by act
+
+- **The picture was right before it was drawn.** A test that looked at every picture of ten minutes found people who cut a corner of the cloth, and others who walked from the yard to a site straight through everything. No single picture would have shown either.
+- **A drawing that waits in line says nothing.** Its log stays empty until it begins, which looked like a crash. Look at the processes, and not only at the log.
+- **An act that does not fit into the 63 steps of a copy needed a copy of its own,** and not a new number in the program for objects.
+
 ## 2026-12-27: Looking back at the way of working
 
 - **The pictures of the founding told the end of the story.** Nine pictures of the trial, and most tests of its town, had lived the very colony that everybody will watch, up to day 1,500. The core had a rule against that since the morning, and the picture had been built beside it. The luck of the trial is now its date, and whatever looks ahead takes a rehearsal. When two pieces come together, ask which promise of the one the other does not know.
