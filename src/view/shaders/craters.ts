@@ -132,9 +132,9 @@ ${CROWDS.map(
 /**
  * All craters at a place on the planet, in meters from its center. The vector eye points to the eye and
  * star to the star, both along the planet's axes, and so does land, the normal of the ground without
- * craters. A pixel is near meters wide there, and afar says how much of the land is drawn as from orbit.
+ * craters. A pixel is near meters wide there.
  */
-Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near, float afar) {
+Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near) {
   Craters all = NO_CRATERS;
   vec3 up = normalize(place);
   vec3 town = uTurn[1];
@@ -252,8 +252,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near, float 
     float r = away / real;
     float round_ = 0.03 + 0.35 * age + 0.8 * foot / radius;
     float wide_ = smoothstep(1.1, 2.4, radius / uCraterSeed.z) * young;
-    // From orbit, whole steps of a wall would look as if somebody had drawn the rim two or three times.
-    vec2 here = craterProfile(r, deep, round_, wide_, mix(1.0 + 4.0 * bulge, min(1.0 + 4.0 * bulge, 0.92), afar)) * tall;
+    vec2 here = craterProfile(r, deep, round_, wide_, 1.0 + 4.0 * bulge) * tall;
 
     // The star is hidden where its ray, on the way out, runs below the rim.
     vec3 q = v / real;

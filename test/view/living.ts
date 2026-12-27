@@ -67,16 +67,6 @@ export class Told {
     this.wear = rows.map(wear);
     this.marks = rows.map(marks);
   }
-  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
-    const growth = [...this.growth];
-    this.placements = this.placements.map((p, row) => {
-      const now = rows.get(row);
-      if (!now) return p;
-      growth[row] = now.grown;
-      return { ...p, variant: now.variant };
-    });
-    this.growth = growth;
-  }
   tread(seconds: number | null): boolean {
     const stretches = this.streets.at(seconds);
     if (stretches) this.stretches = stretches;
