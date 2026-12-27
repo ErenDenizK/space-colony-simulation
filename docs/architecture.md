@@ -182,7 +182,9 @@ Details below the size of a triangle come from the shader: ripples, cracks in fr
 
 ### The land from far above
 
-An eye above 22 km sees no ripple and no stone, only what kind of ground lies where. `afar.ts` gives each tone a cause: dust on level, open land, rock on slopes and crests, the second kind of ground of a world in its hollows, and wet land where a sea and clouds bring rain. `lieOf` ranks every corner of the mesh by how low it lies, and `tonesOf` shares the ground out so that the land as a whole sends back the light that the simulation reckons with. `shaders/afar.ts` draws it with the same formula, and `test/view/afar.test.ts` compares the two. Between 22 and 4 km (`uAfar`), the detailed ground takes over, first right below the eye and last at the horizon. Below 4 km nothing of this is drawn.
+An eye above 14 km sees no ripple and no stone, only what kind of ground lies where. `afar.ts` gives each tone a cause: dust on level, open land, rock on slopes and crests, the second kind of ground of a world in its hollows, and wet land where a sea and clouds bring rain. `lieOf` ranks every corner of the mesh by how low it lies, and `tonesOf` shares the ground out so that the land as a whole sends back the light that the simulation reckons with. `shaders/afar.ts` draws it with the same formula, and `test/view/afar.test.ts` compares the two. Between 14 and 4 km (`uAfar`), the detailed ground takes over, first right below the eye and last at the horizon. Below 4 km nothing of this is drawn.
+
+The ground has three programs for this: one without the land from far above, one that mixes both (`AFAR`), and one with nothing else (`ALL_AFAR`). For every picture, `Stage.readPages` gives each patch of the mesh the smallest one that will do (`afarPart`). A program with everything in it would be slower at every pixel, even in the town, where it draws nothing of the kind.
 
 ### Craters
 
