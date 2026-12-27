@@ -68,3 +68,4 @@ A doubter took the first version apart on 27 December, with scripts and pictures
 - **Eren's first wish is beauty.** Clouds that move are worth nothing if they look worse than the still ones. The still map took days to get right, so its look is the bar.
 - **The four loved frames of the volcano** stand in a storm of the record, so step 1 changes them. They move to a calm day first, or Eren sees both.
 - Not measured yet: what one strip costs on a real card.
+- Clouds from above ([C16](board.md)) take the side of a small cloud from `fairHeap`, which `cloudBorder` in `air.ts` notes by the way. Whoever changes `cloudBorder` keeps that line.
