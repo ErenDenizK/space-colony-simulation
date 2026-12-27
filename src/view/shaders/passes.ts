@@ -1090,8 +1090,11 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   vec3 p = uEye + ray * away;
   vec3 up = normalize(p - uCenter);
   // Wind keeps shallow water from lying quite still.
-  vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), 0.0).rg - 0.5;
-  ripple *= 0.02 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
+  // Read as wide as a pixel is long on the water, or the image would break up into grains.
+  float angle = distance(ray, rayAt(vUv + vec2(0.0, 1.0 / float(textureSize(uScene, 0).y))));
+  float long_ = away * angle / max(-dot(ray, up), 0.02);
+  vec2 ripple = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), log2(max(long_ * 64.0 * 1.4, 1.0))).rg - 0.5;
+  ripple *= 0.012 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
   vec3 n = normalize(up + vec3(ripple.x, 0.0, ripple.y));
   vec3 way = reflect(ray, n);
   float cosine = clamp(dot(-ray, n), 0.0, 1.0);
@@ -1144,8 +1147,9 @@ vec3 mirrored(vec3 light, float share, vec3 ray, float away) {
   float held = inside.x * inside.y;
   ivec2 air = ivec2(spot * uAirSize);
   vec4 behind = texelFetch(uAirLight, air, 0);
-  if (isLand) behind.rgb += texture(uScene, spot).rgb * texelFetch(uAirKept, air, 0).rgb;
-  else if (depth < 1.0 || behind.a <= 50000.0) return light;
+  // Another world in the sky is a body behind the air, and stands in the water as the land does.
+  if (!isLand && (depth < 1.0 || behind.a <= 50000.0)) return light;
+  behind.rgb += min(texture(uScene, spot).rgb, vec3(4.0 / uExposure)) * texelFetch(uAirKept, air, 0).rgb;
   return mix(light, light * (1.0 - share) + behind.rgb * fresnel * smoothstep(0.0, 0.3, share), held);
 }
 

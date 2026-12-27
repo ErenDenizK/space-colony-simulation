@@ -31,6 +31,8 @@ interface LabRequest {
   seed?: number;
   years?: number;
   crew?: number;
+  /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
+  fallen?: number;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
   land?: 'pages' | 'pixels';
@@ -204,7 +206,11 @@ export const lab = {
     const base = request.custom ?? planetByName(request.planet);
     planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(planet, quality.terrainSegments);
+    const world = buildWorld(
+      planet,
+      quality.terrainSegments,
+      request.fallen === undefined ? undefined : { fallen: request.fallen },
+    );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const context = runColony(
@@ -228,6 +234,7 @@ export const lab = {
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
+      ...(world.bed && { tide: world.bed.tide, ebb: world.bed.ebb }),
       worldMs: Math.round(t1 - t0),
       runMs: Math.round(t2 - t1),
       outcome: context.state.outcome,

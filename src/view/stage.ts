@@ -140,6 +140,7 @@ import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { sandOf } from './sea-bed.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { FINE_SEGMENTS, buildNoiseBlock, type WorldData } from './world.ts';
@@ -461,6 +462,19 @@ function layTexture(lay: WorldData['lay']): DataTexture {
   const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function bedTexture(bed: WorldData['bed']): DataTexture {
+  const { values, size } = bed ?? { values: new Float32Array(4), size: 1 };
+  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
   return texture;
@@ -821,7 +835,7 @@ export class Stage {
       uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
       uDuneShade: value(0),
-      uSoil: value(new Vector3()),
+      uSoil: value(new Vector4()),
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
@@ -829,6 +843,9 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
+      uBedMap: value<Texture | null>(null),
+      uBed: value(new Vector4()),
+      uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -1237,10 +1254,22 @@ export class Stage {
     );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
-    set('uSoil', new Vector3(...world.soil));
+    set('uSoil', new Vector4(...world.soil, world.bed?.ebb ?? 0));
     this.layTexture = layTexture(world.lay);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
+    (this.shared.uBedMap!.value as Texture | null)?.dispose();
+    set('uBedMap', bedTexture(world.bed));
+    const { bed } = world;
+    set('uBed', bed ? new Vector4(...bed.middle, bed.half, bed.ebb) : new Vector4());
+    set(
+      'uBedSand',
+      new Vector4(
+        ...sandOf(footing.grainMillimeters, world.sea?.gravity ?? 9.81),
+        -Math.sin(world.front),
+        -Math.cos(world.front),
+      ),
+    );
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
     (this.shared.uClimate!.value as Texture | null)?.dispose();
