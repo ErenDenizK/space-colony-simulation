@@ -185,7 +185,7 @@ interface Site {
 }
 
 /** With so much of the work done, the cloth is closed, and the building does not stand yet. */
-const CLOSED = 0.48;
+export const CLOSED = 0.48;
 /** Most sites on which people begin from one picture to the next. Each one is worked out first. */
 const MOST_BEGIN = 2;
 
