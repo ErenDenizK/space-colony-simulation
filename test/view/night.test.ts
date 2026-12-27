@@ -210,6 +210,15 @@ describe('the land in a picture', () => {
     const ahead = landInSight(outlook(5000, -30), RADIUS).map((place) => place.x * RADIUS);
     expect(Math.min(...ahead)).toBeGreaterThan(2000);
   });
+
+  it('is a place as well for an eye in a hollow, below the middle height of the planet', () => {
+    // Set to the radius, the length of many such eyes ends a last digit below it.
+    for (let x = 0; x < 200; x += 0.5) {
+      const eye = { ...outlook(0, -5), position: new Vector3(x, RADIUS - 3, 26) };
+      for (const place of landInSight(eye, RADIUS)) expect(place.length()).toBeCloseTo(1, 9);
+      expect(dayInSight(eye, UP, RADIUS)).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 describe('how far lit windows dazzle', () => {
