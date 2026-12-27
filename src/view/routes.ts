@@ -11,9 +11,16 @@ export interface Block {
   depth: number;
 }
 
-/** How far the middle of somebody stays away from a box, and how far around its corners they go. */
-const BODY = [0.24, 0.1, 0.02] as const;
-const CORNER = 0.42;
+/**
+ * How far the middle of somebody stays away from a box, and how far around its corners they go, in
+ * meters. They cut corners, see `curveAt`, so the second is larger.
+ */
+const ROOM = [
+  { body: 0.6, corner: 0.85 },
+  { body: 0.3, corner: 0.5 },
+  { body: 0.1, corner: 0.42 },
+  { body: 0.02, corner: 0.42 },
+] as const;
 
 /** A place in the space of a box, as meters along its width and its depth. */
 function inside({ x, z, heading }: Block, [atX, atZ]: Spot): Spot {
@@ -30,6 +37,15 @@ export function besideOf(
 ): Spot {
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
   return [x + cos * right + sin * ahead, z - sin * right + cos * ahead];
+}
+
+/** How far a place is from a box, in meters, or 0 in it. */
+function awayFrom(block: Block, at: Spot): number {
+  const [right, ahead] = inside(block, at);
+  return Math.hypot(
+    Math.max(0, Math.abs(right) - block.width / 2),
+    Math.max(0, Math.abs(ahead) - block.depth / 2),
+  );
 }
 
 /** Whether a straight way leads through a box, or closer to it than `apart`. */
@@ -55,14 +71,18 @@ export function isThrough(block: Block, from: Spot, to: Spot, apart = 0): boolea
  * too narrow for a body between them, people squeeze through.
  */
 export function routeAround(blocks: readonly Block[], from: Spot, to: Spot): Spot[] {
-  for (const apart of BODY) {
+  for (const { body: apart, corner } of ROOM) {
+    // Whoever stands close to a thing, because of what they do there, may leave it as close to it.
+    const aparts = blocks.map((block) =>
+      Math.min(apart, ...[from, to].map((end) => Math.max(0, awayFrom(block, end) - 0.02))),
+    );
     const isFree = (a: Spot, b: Spot): boolean =>
-      !blocks.some((block) => isThrough(block, a, b, apart));
+      !blocks.some((block, i) => isThrough(block, a, b, aparts[i]));
     if (isFree(from, to)) return [from, to];
     const corners = blocks.flatMap((block) =>
       [-1, 1].flatMap((right) =>
         [-1, 1].map((ahead) =>
-          besideOf(block, right * (block.width / 2 + CORNER), ahead * (block.depth / 2 + CORNER)),
+          besideOf(block, right * (block.width / 2 + corner), ahead * (block.depth / 2 + corner)),
         ),
       ),
     );

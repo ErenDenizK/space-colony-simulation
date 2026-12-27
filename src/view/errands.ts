@@ -493,14 +493,14 @@ export class ErrandRecord {
       const most = isMeasured ? MEASURES : Math.min(AT_SITE, AT_SITES - shown);
       // Families wait for a house, so work on it goes on by lamplight while the ship is their home.
       const isUrgent = kind === 'house' && ship.aboard > 0 && !isMeasured;
-      const crew =
-        isUrgent && !people.some((person) => isDay(person) && isUp(person))
-          ? people
-              .filter((person) => here.isFree(person) && here.age(person) >= GROWN)
-              .slice(0, Math.min(BY_NIGHT, most))
-          : shiftOf(people, most);
+      const isByNight = isUrgent && !people.some((person) => isDay(person) && isUp(person));
+      const crew = isByNight
+        ? people
+            .filter((person) => here.isFree(person) && here.age(person) >= GROWN)
+            .slice(0, Math.min(BY_NIGHT, most))
+        : shiftOf(people, most);
       shown += crew.length;
-      const carriers = crew.length < 2 || isMeasured ? 0 : isBegun ? 1 : crew.length;
+      const carriers = crew.length < 2 || isMeasured || isByNight ? 0 : isBegun ? 1 : crew.length;
       const builders = new Map<number, Person[]>();
       crew.forEach((person, i) => {
         const home = here.homeOf(person)!;

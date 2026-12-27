@@ -3,7 +3,7 @@
 import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
-import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
+import { FOUNDING_REHEARSAL, lastStepDay, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
@@ -327,6 +327,11 @@ export const lab = {
       const before = Math.floor(lived / MOMENT_SECONDS);
       lived += step;
       moment.day += (step * QUIET_DAYS_PER_HOUR) / 3600;
+      const today = lastStepDay(moment.day);
+      if (founded !== null && today > founded) {
+        founded = today;
+        view.grow(withWorkUnderWay(new SharedLife(FOUNDING_REHEARSAL).on(today)));
+      }
       if (Math.floor(lived / MOMENT_SECONDS) > before) {
         moment.clock = clockThere(planet, moment.day);
         view.setMoment(moment.day, moment.clock);

@@ -472,6 +472,16 @@ export class Works {
   // -------------------------------------------------------------------------
   // What people do
 
+  /** The path at whose end somebody stands who was not at work yet, or null. */
+  private road: ArrayLike<number> | null = null;
+  /** The path to which a place belongs where people work: that of the yard, or of the site. */
+  private roadAt(site: Site, spot: Spot): ArrayLike<number> {
+    const { yard } = this;
+    if (!yard) return site.way;
+    const [atYard, atSite] = [yard.way, site.way].map((way) => apart(spot, pairs(way)[0]!));
+    return atYard! < atSite! ? yard.way : site.way;
+  }
+
   /** A place on the way, with the way there from where somebody stands. */
   private go(
     site: Site,
@@ -480,28 +490,27 @@ export class Works {
     {
       task = null,
       stay = 0,
-      by = 'route' as 'route' | ArrayLike<number>,
       isInPorch = false,
     }: {
       task?: Task | null;
       stay?: number;
-      by?: 'route' | ArrayLike<number>;
       isInPorch?: boolean;
     } = {},
   ): Planned {
     const blocks = this.blocks(site, isInPorch);
+    const from = this.road ?? this.roadAt(site, here);
+    const home = this.roadAt(site, spot);
     let way: Spot[];
-    if (by === 'route') way = routeAround(blocks, here, spot);
+    if (from === home) way = routeAround(blocks, here, spot);
     else {
       // From the yard to a site or back, people keep to the way that all others take.
-      const all = pairs(by);
-      const far = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
-      const from = all.findIndex((one) => far(one, all[0]!) > TURNS_OFF);
-      const to = all.findLastIndex((one) => far(one, all.at(-1)!) > TURNS_OFF);
-      const on = all.slice(from, to + 1);
+      const all = pairs(this.wayBetween(from, home));
+      const leaves = all.findIndex((one) => apart(one, all[0]!) > TURNS_OFF);
+      const arrives = all.findLastIndex((one) => apart(one, all.at(-1)!) > TURNS_OFF);
+      const on = all.slice(leaves, arrives + 1);
       way =
-        from < 0 || to < from
-          ? [here, spot]
+        leaves < 0 || arrives < leaves
+          ? routeAround(blocks, here, spot)
           : [
               ...routeAround(blocks, here, on[0]!),
               ...on.slice(1),
@@ -509,11 +518,8 @@ export class Works {
             ];
     }
     // Whoever stays where they are has a way too, or they would have no direction.
-    if (far2(here, spot) < 0.01)
+    if (apart(here, spot) < 0.01)
       way = [[here[0] - 0.02 * Math.sin(heading), here[1] - 0.02 * Math.cos(heading)], spot];
-    const isYard =
-      this.yard && far2(spot, pairs(this.yard.way)[0]!) < far2(spot, pairs(site.way)[0]!);
-    const home = isYard ? this.yard!.way : site.way;
     const path = [...routeAround(blocks, spot, pairs(home)[0]!), ...pairs(home).slice(1)].flat();
     const seconds = task ? task.seconds + (task.hands === 'work' ? LOOKS : 0.4) : stay;
     const key = `work ${site.plot} ${(this.made += 1)}`;
@@ -539,6 +545,7 @@ export class Works {
     // A picture may come late, and what was due in between is done by then.
     if (job.step?.task) this.finish(job);
     const here: Spot = [at.path[0]!, at.path[1]!];
+    this.road = at.isExact ? null : at.path;
     if (job.next.length === 0) this.plan(site, job, here);
     job.step = job.next.shift()!();
     job.began = null;
@@ -638,10 +645,7 @@ export class Works {
     // Nobody else takes the same pieces.
     cart.user = person;
     let at = here;
-    const to = (
-      stand: { spot: Spot; heading: number },
-      more: { task?: Task; by?: ArrayLike<number> } = {},
-    ): Planned => {
+    const to = (stand: { spot: Spot; heading: number }, more: { task?: Task } = {}): Planned => {
       const step = this.go(site, at, stand, more);
       at = stand.spot;
       return step;
@@ -652,7 +656,7 @@ export class Works {
         spot: besideOf({ ...cart, heading: cart.heading + turn }, 0, PULLED),
         heading: cart.heading + turn,
       }));
-      return ends.reduce((a, b) => (far2(a.spot, from) > far2(b.spot, from) ? a : b));
+      return ends.reduce((a, b) => (apart(a.spot, from) > apart(b.spot, from) ? a : b));
     };
     const hold = (puller: number | null): Task => ({
       ...{ seconds: HOLDS, hands: 'cart' },
@@ -660,9 +664,6 @@ export class Works {
         cart.puller = puller;
       },
     });
-    const wayTo = (a: ArrayLike<number>, b: ArrayLike<number>): number[] => this.wayBetween(a, b);
-    const isAtSite =
-      far2(here, pairs(site.way)[0]!) < far2(here, pairs(yard.way)[0]!) ? site.way : null;
     site.asked += load;
     for (let i = 0; i < load; i += 1) {
       const target = this.slot(site.racks, first + i);
@@ -678,8 +679,7 @@ export class Works {
               this.stored -= 1;
             },
           );
-          const by = i === 0 && isAtSite ? wayTo(isAtSite, yard.way) : undefined;
-          return to(this.besidePose(pose), { task, ...(by && { by }) });
+          return to(this.besidePose(pose), { task });
         },
         () => {
           const slot = (): Pose => this.slotOnCart(cart, i);
@@ -693,11 +693,7 @@ export class Works {
     job.next.push(
       () => to(handle(stand), { task: hold(person) }),
       () => {
-        const by = wayTo(yard.way, site.way);
-        return to(
-          { spot: there.stand, heading: there.heading + Math.PI },
-          { task: hold(null), by },
-        );
+        return to({ spot: there.stand, heading: there.heading + Math.PI }, { task: hold(null) });
       },
     );
     for (let i = 0; i < load; i += 1)
@@ -729,7 +725,6 @@ export class Works {
         to(
           { spot: stand, heading: this.bayAt(yard.way, cart.bay).heading + Math.PI },
           {
-            by: wayTo(site.way, yard.way),
             task: {
               ...hold(null),
               done: () => {
@@ -791,7 +786,7 @@ export class Works {
         [right * 0.4, front + 3.1],
       ] as const
     ).map(([x, z]) => ({ x, z, spot: besideOf(site.at, x, z) }));
-    const free = spots.filter(({ spot }) => taken.every((one) => far2(one, spot) > 1));
+    const free = spots.filter(({ spot }) => taken.every((one) => apart(one, spot) > 1));
     const { x, z, spot } = (free.length > 0 ? free : spots)[
       this.luck.integer(0, Math.max(0, (free.length || spots.length) - 1))
     ]!;
@@ -894,5 +889,5 @@ export class Works {
   }
 }
 
-const far2 = (a: readonly [number, number], b: readonly [number, number]): number =>
+const apart = (a: readonly [number, number], b: readonly [number, number]): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1]);
