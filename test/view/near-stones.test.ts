@@ -87,4 +87,18 @@ describe('stones around the eye', () => {
     }
     expect(near.around(0, 0, 200)).toEqual({ x: 0, z: 0, within: 0, stones: [] });
   });
+
+  it('stay beside a long way, and do not leave a circle as wide as it is long', () => {
+    const near = made();
+    const beside = (): number =>
+      loose(near.around(0, 0, 1.7)!.stones).filter(
+        ({ x, z }) => Math.abs(x) < 20 && Math.abs(z) > 4 && Math.abs(z) < 16,
+      ).length;
+    const before = beside();
+    near.avoid([], [{ from: [-30, 0], to: [30, 0], half: 1, load: 1, loads: 0, meets: [0, 0] }]);
+    expect(before).toBeGreaterThan(10);
+    expect(beside()).toBeGreaterThan(0.8 * before);
+    for (const { x, z, scale } of loose(near.around(1.5, 0, 1.7)!.stones))
+      if (Math.abs(x) < 30) expect(Math.abs(z)).toBeGreaterThan(1 + 0.4 * scale);
+  });
 });
