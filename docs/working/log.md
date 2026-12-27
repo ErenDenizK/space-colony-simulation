@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-27: All worlds side by side
+
+- **Calm and storm were the same picture, and both were a storm.** The lead sent Eren two pictures of Maren, one as a calm day and one as a great storm. The day that he called calm lay in the middle of a storm of 160 days, by the log of that very colony. Nobody had noticed, because the picture hides a wet storm behind white fog. Ask the state what a picture shows before you write a caption.
+- **A number for a whole world is not the number at the town.** Maren's tide of 18.7 m went through five reports. It is the largest anywhere on that moon. The doubter asked where the town stands and got 10.6 m from the same law.
+- **Every world had the same rocks.** Plates, blocks, and ridges drew their lots from the meters beside the town, as the leads in the ice once had. The session on the Mac laid two worlds side by side and found it. The repair of the ice had named the rule, and nobody had asked what else breaks it. When a rule is found, look for its other cases the same day.
+
 ## 2026-12-27: Noon is chosen, and depth is designed
 
 - **Two branches moved the same spot for different reasons.** One let people stand 0.4 m beside the middle of a lock, where the leaf of the door does not reach. The other took that very spot for the middle of the door and cut the gate of a scaffold there. Each branch was green. Together, whoever left such a house walked into a pole, and git had seen no conflict. A test that puts everybody outside against every scaffold found it. When one place means two things, give each a name.
