@@ -177,10 +177,13 @@ vec3 dyeOf(int part, float packed) {
   return DYES[part * ${DYE_STEP} + choice];
 }
 `;
+/** The gloss by which the fragments of a wall of earth know it. Nothing else has just this one. */
+const EARTHEN = 'const float EARTHEN = 0.0305;';
 
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
+${EARTHEN}
 uniform float uCloudWorld;
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
@@ -307,7 +310,10 @@ void main() {
 #endif
 #endif
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  vNormal = mat3(instanceMatrix) * n;
+  // Some stones and rising walls are pressed flat. Their sides then face farther up, not down.
+  mat3 turned = mat3(instanceMatrix);
+  vec3 sizes = vec3(dot(turned[0], turned[0]), dot(turned[1], turned[1]), dot(turned[2], turned[2]));
+  vNormal = normalize(turned * (n / max(sizes, 1e-6)));
 #ifdef SOILED
   // Their steps know the open ground. This is what wind and feet have made of it since.
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
@@ -347,11 +353,13 @@ void main() {
   if (earth) {
     // Whoever built this wall took the soil that lay here.
     vColor *= mix(vec3(1.0), min(uPlain / vec3(${BROWN_LOAM.join()}), vec3(4.0)), trait.x);
-    vTrait.x = 0.03;
+    vTrait.x = EARTHEN;
   }
   // It stands on dug soil, and has brought some of it along.
   if (finish == 1 && toneOf(state.w) > 1.5) vTrait.x = 1.0;
   vState = state;
+  // Below 0 on people, who brush off the dust that stays on homes. Their suits tell them apart.
+  if (uSuited > 0.5) vState.z = -state.z - 0.001;
 #ifdef HOSTED
   // People bear no marks, and their colors are done.
   vState.w = 1.0;
@@ -365,6 +373,7 @@ void main() {
 export const OBJECT_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
+${EARTHEN}
 ${AIR}
 ${LIGHT}
 ${GROUND}
@@ -420,8 +429,8 @@ ${BLACKENED}
 #ifndef HOSTED
 uniform vec4 uVents[${MAX_VENTS}]; // x, top, z, and half the width of each opening, 0 without one
 #endif
-#if defined(FILM) && !defined(HOSTED)
 float luckOf(float i, float seed) { return fract(sin(i * 12.99 + seed * 78.23) * 4375.85); }
+#if defined(FILM) && !defined(HOSTED)
 /**
  * How a pane has broken: whether nothing is left here, and how much a crack shows. Something hit it
  * at one point. From there, cracks run out in straight lines. Between them, splinters hold on to the
@@ -589,6 +598,32 @@ void saltedAt(float stands, float exposed, float grown, inout vec3 color, inout 
 
 ${DECK}
 
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+/**
+ * A wall printed or rammed from the soil of its place. Each day's work came from another load, so it
+ * lies in courses of slightly different tone. Whoever built the next home dug somewhere else, and what
+ * has cracked since was filled with whatever lay at the door that year. One number tells homes apart.
+ */
+vec3 coursed(vec3 color, float pixel) {
+  float home = vState.z;
+  float bent = 0.09 * sin(vLocal.x * 0.7 + home * 40.0) + 0.07 * sin(vLocal.z * 0.9 + home * 70.0);
+  float high = (vLocal.y + bent) / 0.31;
+  float day = floor(high / 3.0 + 3.0 * home);
+  vec2 lots = vec2(luckOf(floor(high), home), luckOf(day + 17.0, home)) - 0.5;
+  float seen = 1.0 - smoothstep(0.1, 0.3, pixel);
+  // Between two courses runs a joint, where the upper one has not quite covered the lower.
+  float joint = smoothstep(0.16 + pixel / 0.31, 0.02, min(fract(high), 1.0 - fract(high)));
+  color *= 1.0 + (0.24 * lots.x - 0.2 * joint) * seen + 0.3 * lots.y;
+  float turn = atan(vLocal.z, vLocal.x) * 1.6 + 9.0 * home;
+  vec2 cell = vec2(floor(turn + 0.35 * sin(vLocal.y * 1.7 + home * 9.0)), floor(vLocal.y / 1.3 + home * 5.0));
+  float mended = luckOf(cell.x + 7.0 * cell.y, home + 0.37);
+  if (mended > 0.86) color *= mended > 0.93 ? 1.35 : 0.7;
+  float gray = dot(color, vec3(0.3, 0.6, 0.1));
+  color = mix(color, vec3(gray) * vec3(1.12, 1.0, 0.86), 0.65 * luckOf(3.0, home));
+  return color * mix(0.6, 1.4, luckOf(5.0, home));
+}
+#endif
+
 vec3 shaded() {
   int finish = int(vKind.x + 0.5);
   bool deck = finish == ${DECK_FINISH};
@@ -711,6 +746,10 @@ vec3 shaded() {
     float nook = 1.0 - vTrait.z;
     float tone = toneOf(vState.w);
     if (finish == 0) color *= cloud || tone > 1.5 ? 1.0 : tone;
+    bool earthen = finish == 0 && abs(vTrait.x - EARTHEN) < 0.0005 && vState.z >= 0.0;
+#if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
+    if (earthen) color = coursed(color, away / uPixelsPerRadian);
+#endif
 
     if (wreck > 0.0 && finish == 0 && !isTakenApart(vState.w)) {
       // The cloth gives way where it was sewn: along a strap or a frame, where a fold takes the light.
@@ -749,7 +788,7 @@ vec3 shaded() {
       vec3 dust = uAfloat.z > 0.5 ? grime : mix(uPlain, uFrostColor, uFrost * max(smoothstep(0.3, 0.8, level), neglect));
       float climb = vTrait.y + neglect * (0.7 + 1.5 * speckled.b);
       float low = climb > 0.0 ? 1.0 - smoothstep(climb * 0.6 * neglect, climb, base + (speck - 0.5) * 0.9 + (grain.g - 0.5) * 0.3) : 0.0;
-      float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * vState.z + 0.3 * uFrost);
+      float lying = smoothstep(0.35, 0.95, level) * (0.25 + 0.35 * abs(vState.z) + 0.3 * uFrost);
       // Little stays on what is as smooth as solar film, and people wipe it.
       lying *= 1.0 - 0.75 * smoothstep(0.42, 0.5, vTrait.x);
       float covered = clamp(low * mix(0.75, 0.95, neglect) + lying * (0.6 + 0.8 * speck), 0.0, 0.92);
@@ -763,6 +802,17 @@ vec3 shaded() {
       film += (grain.r - 0.5) * 1.1 * film * max(1.25 - film, 0.0);
       float aged = max(covered, clamp(neglect * film, 0.0, 0.95));
       if (finish != 0) aged *= neglect;
+      if (uSkyFaces.w > 0.0 && vState.z >= 0.0 && finish != 3 && finish != 4) {
+        // Storms leave it on every side, most on what faces up, in folds, and where the wind comes from.
+        // Wipers and hands reach a part of it, and no two homes were cleaned on the same day.
+        float clings = 0.5 + 0.5 * smoothstep(-0.1, 0.7, level) + 0.5 * nook + 0.3 * max(dot(n.xz, -uWind), 0.0)
+          + 0.5 * (speckled.r - 0.5) + 0.3 * (speck - 0.5) + 0.7 * (vState.z - 0.5);
+        float coat = clamp(uSkyFaces.w * clings * (earthen ? 0.55 : 0.85), 0.0, 0.8) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x));
+        // People painted frames, doors, and masts so that one finds them in all that dust. They wipe those,
+        // and a color unlike that of the dust shows through a thin film. Undyed cloth is not that unlike.
+        float painted = smoothstep(0.5, 0.6, distance(normalize(color + 1e-4), normalize(dust)));
+        aged = max(aged, coat * (1.0 - painted * mix(0.8, 0.45, smoothstep(0.35, 0.95, level))));
+      }
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;
       if (hoar > 0.0) {
