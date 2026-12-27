@@ -138,7 +138,8 @@ export function cloudFieldOf(look: Look, parameters: PlanetParameters): CloudFie
       const away = 2 * (1 - near); // squared distance on the unit sphere
       const size = w.radius * w.radius;
       if (away > size * 5) continue;
-      const pull = Math.exp(-away / size);
+      // It fades to nothing before it ends, or a storm would tear the clouds along its rim.
+      const pull = Math.exp(-away / size) * (1 - smoothstep(3.5, 5, away / size));
       const angle = w.twist * pull;
       const s = Math.sin(angle);
       const c = Math.cos(angle);
