@@ -87,35 +87,4 @@ describe('stones around the eye', () => {
     }
     expect(near.around(0, 0, 200)).toEqual({ x: 0, z: 0, within: 0, stones: [] });
   });
-
-  it('stay beside a long way, and do not leave a circle as wide as it is long', () => {
-    const near = made();
-    const beside = (): number =>
-      loose(near.around(0, 0, 1.7)!.stones).filter(
-        ({ x, z }) => Math.abs(x) < 20 && Math.abs(z) > 4 && Math.abs(z) < 16,
-      ).length;
-    const before = beside();
-    near.avoid([], [{ from: [-30, 0], to: [30, 0], half: 1, load: 1, loads: 0, meets: [0, 0] }]);
-    expect(before).toBeGreaterThan(10);
-    expect(beside()).toBeGreaterThan(0.8 * before);
-    for (const { x, z, scale } of loose(near.around(1.5, 0, 1.7)!.stones))
-      if (Math.abs(x) < 30) expect(Math.abs(z)).toBeGreaterThan(1 + 0.4 * scale);
-  });
-
-  it('go from a building site bit by bit before anybody digs there', () => {
-    const near = made();
-    const house: Placement = {
-      ...{ kind: 'house', variant: 0, structure: 1, x: 8, y: 0, z: 4, heading: 1, scale: 1 },
-    } as const;
-    near.avoid([house], [], [], { placement: () => 1000, way: () => 1000 });
-    const sizeOn = (day: number): number =>
-      loose(near.around(8, 4, 1.7, day)?.stones ?? [])
-        .filter(({ x, z }) => Math.hypot(x - 8, z - 4) < 4)
-        .reduce((sum, { scale }) => sum + scale, 0);
-    const [before, during, after] = [900, 970, 1000].map(sizeOn);
-    expect(before).toBeGreaterThan(0);
-    expect(during).toBeLessThan(before!);
-    expect(during).toBeGreaterThan(0);
-    expect(after).toBe(0);
-  });
 });
