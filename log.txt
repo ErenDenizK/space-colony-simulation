@@ -1,0 +1,9 @@
+{"name":"Mars","worldMs":3882,"runMs":969,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+town {"ms":192,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":5864158,"calls":739,"textures":16}
+a-hill-morning {"ms":169,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5865879,"calls":762,"textures":16}
+b-hill-noon {"ms":192,"eye":[379,15,6],"star":0.77,"error":0,"triangles":4756597,"calls":613,"textures":16}
+c-hill-evening {"ms":170,"eye":[379,15,6],"star":0.1,"error":0,"triangles":5978444,"calls":779,"textures":16}
+{"name":"TRAPPIST-1e","worldMs":4038,"runMs":161,"outcome":{"kind":"alive","day":21900,"event":636},"structures":31}
+other-air {"ms":87,"eye":[19,11,232],"star":0.16,"error":0,"triangles":3100682,"calls":625,"textures":15}
+{"name":"Molinoma","worldMs":3902,"runMs":531,"outcome":{"kind":"alive","day":21900,"event":2762},"structures":264}
+no-air {"ms":115,"eye":[366,41,-138],"star":0.16,"error":0,"triangles":3688034,"calls":640,"textures":15}
