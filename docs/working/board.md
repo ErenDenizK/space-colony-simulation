@@ -60,6 +60,10 @@ The Mac session has a graphics card, and the lead has none. It watches the branc
   - **First gate:** one front on Maren at one moment, from space, from the hill, and from the street. A stranger has to find the town's weather in the picture from space. Then Mars with dust that begins in one region, then TRAPPIST-1e.
   - It is one piece of work with the rain and the wet ground of C25 and begins when the trials that run now have ended.
   - **Beside it, one look for the whole:** the same place at the same moment from space, from the air, and from the street, on several worlds, with a list of what does not agree. The view of the whole system belongs to it: it is true to scale, and today it is almost black.
+- **C29. From near and from afar, one and the same.** The look for the whole that C28 names was done on 27 December: Mars, TRAPPIST-1e, and Maren at one moment, in six pictures each from the planet down to the street, on the Mac. Shape of coast, hills, volcano, and town agree at each step. [Two things do not](../look/near-and-far.jpg), besides the weather:
+  - **The town glows by day.** From about 9 km up to where the planet fills the picture, houses in full sunlight become yellow lamps that run into one flat patch, brighter than anything around them. From 700 m, the same houses at the same moment are small, pale, and right. The light of what gets smaller than a pixel has to stay what it is: roofs in the sun, and windows only as far as they count against the day.
+  - **A small planet is ragged.** Where it is less than some hundred pixels wide, its edge has steps, the cloud at the pole of TRAPPIST-1e ends in a flat plate, and the land is strewn with dark dots. Farther out, planets and stars are small crosses instead of points. It needs an edge that is worked out and not sampled, and maps read as coarse as the pixel is.
+  - Gate: the same eighteen pictures again (`free: { size: 9000000, 900000, 60000, 9000, 700, 60 }`, year 30, hour 0.38), and the way out filmed for ten seconds without anything that flickers.
 
 ## Measure on the Mac
 
