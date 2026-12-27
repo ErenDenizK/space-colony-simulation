@@ -1185,7 +1185,8 @@ vec3 imageAlong(vec3 p, vec3 way) {
     vec3 at = seenAt(p + way * t);
     if (at.z <= uClip.x || any(greaterThan(abs(at.xy - 0.5), vec2(0.5)))) break;
     float there = axisDistance(texture(uDepth, at.xy).r);
-    if (at.z > there + 0.02 && at.z < there + max(3.0, (t - last) * 2.0)) {
+    // Nothing says how thick a thing is. People are thin, and what stands far off are houses and hills.
+    if (at.z > there + 0.02 && at.z < there + max(0.4, (t - last) * 2.0)) {
       float a = last;
       float b = t;
       for (int k = 0; k < 6; k++) {
@@ -1194,7 +1195,12 @@ vec3 imageAlong(vec3 p, vec3 way) {
         if (half_.z > axisDistance(texture(uDepth, half_.xy).r)) b = middle;
         else a = middle;
       }
-      return pictured(seenAt(p + way * b).xy);
+      vec2 spot = seenAt(p + way * b).xy;
+      vec3 found = pictured(spot);
+      // A wet bank mirrors the sky as well, and this picture of it does not hold that yet.
+      float shines = texture(uScene, spot).a - BED_MARK - 1.0;
+      if (shines > 0.0) found += 0.35 * min(shines, 1.0) * pictured(vec2(spot.x, spot.y + 0.16));
+      return found;
     }
     last = t;
     t = t * 1.16 + 0.05;
@@ -1221,7 +1227,7 @@ vec3 bedMirror(vec3 light, float share, vec3 ray, float away) {
   float long_ = away * angle / max(-dot(ray, up), 0.02);
   vec4 chance = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), log2(max(long_ * 64.0 * 1.4, 1.0)));
   // Wind keeps shallow water from lying quite still.
-  vec2 ripple = (chance.rg - 0.5) * 0.010 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
+  vec2 ripple = (chance.rg - 0.5) * 0.0035 * (1.0 - smoothstep(20.0, 160.0, away * uFree.x));
   vec3 calm = normalize(up + vec3(ripple.x, 0.0, ripple.y));
   float still = smoothstep(0.86, 0.99, share);
   float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
@@ -1243,7 +1249,7 @@ vec3 bedMirror(vec3 light, float share, vec3 ray, float away) {
     image += imageAlong(p, way) * w;
     sum += w;
   }
-  return light + image / sum * fresnel * share;
+  return light + max(image / sum, vec3(0.0)) * fresnel * share;
 }
 
 void main() {

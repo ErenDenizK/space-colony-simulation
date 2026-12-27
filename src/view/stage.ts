@@ -846,6 +846,7 @@ export class Stage {
       uBedMap: value<Texture | null>(null),
       uBed: value(new Vector4()),
       uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
+      uStarFree: value(1),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -1261,6 +1262,7 @@ export class Stage {
     (this.shared.uBedMap!.value as Texture | null)?.dispose();
     set('uBedMap', bedTexture(world.bed));
     const { bed } = world;
+    this.hideStar();
     set('uBed', bed ? new Vector4(...bed.middle, bed.half, bed.ebb) : new Vector4());
     set(
       'uBedSand',
@@ -1777,7 +1779,23 @@ export class Stage {
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
+    this.hideStar();
     if (shadows) for (const town of this.towns) town.setStar(now);
+  }
+
+  /** How much of the star the land leaves free, for the flat that the tide has bared. */
+  private hideStar(): void {
+    const { x, y, z } = this.starDirection;
+    const { bed, look } = this.world ?? {};
+    let free = 1;
+    if (bed && look?.star) {
+      const turn = ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
+      const at = Math.floor(turn);
+      const ridge = lerp(bed.skyline[at % 360]!, bed.skyline[(at + 1) % 360]!, turn - at);
+      const wide = look.star.angularRadius;
+      free = smoothstep(-wide, wide, Math.asin(clamp(y, -1, 1)) - ridge);
+    }
+    this.shared.uStarFree!.value = free;
   }
 
   /** Sets what stands in the sky. */

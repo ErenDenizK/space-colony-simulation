@@ -1080,6 +1080,9 @@ void main() {
   n = leaned(n, up, craters.slope * dug);
   filled = -up * vHole;
   Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+#if defined(SEA) && !defined(PAGE)
+  light.star *= mix(1.0, uStarFree, step(1e-3, uBed.z));
+#endif
   if (settledShare(uSettledNear, vPosition.xz) > 0.0)
     light.star *= settledShade(vPosition.xz, settled.lift, dot(up, uStarDirection), foot);
   holeLight(craters, dug, uPlain, altitude, dot(up, uStarDirection), color, light);

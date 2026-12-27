@@ -129,6 +129,7 @@ vec2 bedSkin(vec2 at, vec4 bed) {
 
 /** Its look. Needs \`BED\`, \`WATER\`, and the skin of the ground. */
 export const BED_LOOK = /* glsl */ `
+uniform float uStarFree; // share of the star that the land around the flat does not hide
 struct Bed {
   float share; // of this place that is bed, and not land or sea
   float under; // share of the pixel that lies under water
@@ -184,7 +185,7 @@ vec3 poolLight(vec3 p, vec3 up, vec3 eye, float away, float depth, vec3 ground, 
   float cosine = sqrt(1.0 - (1.0 - ahead * ahead) / 1.78);
   vec3 clear = exp(-(uSwallow * 1.3 + 0.35) * depth * (1.0 + 1.0 / cosine));
   vec3 light = mix(reflected(uSeaColor * 1.2, level), ground, clear) * (1.0 - share);
-  if (dot(up, uStarDirection) > 0.002) light += level.beam * glitter(n, eye, uStarDirection, spread * spread + 6e-5, ahead);
+  if (dot(up, uStarDirection) > 0.002) light += uStarFree * level.beam * glitter(n, eye, uStarDirection, spread * spread + 6e-5, ahead);
   return light + lampsOnWater(p, n, eye, ahead, spread * spread + 1e-5);
 }
 /** What the star and lamps send back from the film on wet sand, and how much light it mirrors at all. */
@@ -193,7 +194,7 @@ vec3 wetGlare(vec3 p, vec3 up, vec3 n, vec3 eye, float rough, Light level, out f
   float ahead = clamp(dot(calm, eye), 0.02, 1.0);
   share = mirrorShare(ahead, rough);
   vec3 light = lampsOnWater(p, calm, eye, ahead, rough * rough);
-  if (dot(up, uStarDirection) > 0.002) light += level.beam * glitter(calm, eye, uStarDirection, rough * rough, ahead);
+  if (dot(up, uStarDirection) > 0.002) light += uStarFree * level.beam * glitter(calm, eye, uStarDirection, rough * rough, ahead);
   return light;
 }
 `;

@@ -378,11 +378,30 @@ function bareBed(
       const z = middle[1] + ((row + 0.5) / cells - 0.5) * 2 * half;
       natural[row * cells + i] = terrain.sample(directionFromSite(frame, x, 0, z), 6).aboveSea;
     }
-  return layBed(natural, cells, middle, half, {
+  const bed = layBed(natural, cells, middle, half, {
     key: planet.id,
     tide,
     waves: seaState(sea, seaScale(sea), 0).heightMeters,
   });
+  bed.skyline.set(skylineFrom(terrain, frame, 250 * Math.sin(front), 250 * Math.cos(front)));
+  return bed;
+}
+
+/** How high the land stands in each direction, seen from the level of the sea. See `SeaBed.skyline`. */
+function skylineFrom(terrain: Terrain, frame: SiteFrame, x0: number, z0: number): Float32Array {
+  const heights = new Float32Array(360);
+  const own = inFrame(terrain, frame, x0, z0, terrain.seaLevel);
+  for (let degree = 0; degree < 360; degree += 1) {
+    const [s, c] = [Math.sin((degree * Math.PI) / 180), Math.cos((degree * Math.PI) / 180)];
+    let highest = -Math.PI / 2;
+    for (let away = 120; away < 40_000; away *= 1.07) {
+      const [x, z] = [x0 + s * away, z0 + c * away];
+      const { height } = terrain.sample(directionFromSite(frame, x, 0, z), Math.max(4, away / 60));
+      highest = Math.max(highest, Math.atan2(inFrame(terrain, frame, x, z, height) - own, away));
+    }
+    heights[degree] = highest;
+  }
+  return heights;
 }
 
 /** The ground between high and low water, as the finer mesh needs it. */

@@ -59,6 +59,11 @@ export interface SeaBed {
   values: Float32Array;
   /** How far the sea stands below high water now. See `lower`. */
   ebb: number;
+  /**
+   * How high the land stands around the flat, as an angle in radians, for each degree from the south
+   * toward the east. Water cannot mirror a star that stands behind a mountain.
+   */
+  skyline: Float32Array;
   /** Whether the sea reaches a cell at this level. Hollows behind a bar hold water of their own. */
   isSea: Uint8Array;
   /** How far it falls altogether. */
@@ -102,7 +107,8 @@ export function bedAt(
   const own = between(heights, size, i, k);
   const least = 0.06 - ebb;
   if (own >= least) return own;
-  const isOpen = isSea[clamp(Math.round(k), 0, size - 1) * size + clamp(Math.round(i), 0, size - 1)];
+  const isOpen =
+    isSea[clamp(Math.round(k), 0, size - 1) * size + clamp(Math.round(i), 0, size - 1)];
   return isOpen ? own : least;
 }
 
@@ -541,7 +547,17 @@ export function layBed(
           ? -clamp(own + 0.5, 0, 1.6)
           : calm[at]! * smoothstep(-0.25, 0.35, value(x, z, 64, 31) + 0.4 * value(x, z, 17, 32));
     }
-  return { size, middle, half, heights: bed, values, ebb: 0, tide, isSea: new Uint8Array(count) };
+  return {
+    size,
+    middle,
+    half,
+    heights: bed,
+    values,
+    ebb: 0,
+    tide,
+    skyline: new Float32Array(360),
+    isSea: new Uint8Array(count),
+  };
 }
 
 /** Lets the sea fall so far, and finds out where it still is. */
