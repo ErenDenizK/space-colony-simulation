@@ -18,30 +18,20 @@ const SURF_ZONE = { from: -9, to: 1.8 };
 const ROUNDS = 4;
 
 /** Returns the mesh with small triangles in the surf around the town. */
-export function refineSurf(
-  mesh: TerrainMeshData,
-  lay: Lay,
-  /** How far the tide has fallen, how far out it bares the ground, and how high that lies. */
-  bared?: {
-    ebb: number;
-    reach: number;
-    at: (x: number, z: number) => { y: number; sea: number } | null;
-  },
-): TerrainMeshData {
+export function refineSurf(mesh: TerrainMeshData, lay: Lay): TerrainMeshData {
   const positions = Array.from(mesh.positions);
   const normals = Array.from(mesh.normals);
   const ground = Array.from(mesh.ground);
   const cover = Array.from(mesh.cover);
   const holes = Array.from(mesh.holes);
   const sea = Array.from(mesh.sea);
-  const reach = Math.max(lay.half * 0.8, bared?.reach ?? 0);
-  const to = SURF_ZONE.to + (bared?.ebb ?? 0);
+  const reach = lay.half * 0.8;
 
   const inSurf = (at: number): boolean => {
     const height = sea[at]!;
     return (
       height > SURF_ZONE.from &&
-      height < to &&
+      height < SURF_ZONE.to &&
       Math.max(Math.abs(positions[at * 3]!), Math.abs(positions[at * 3 + 2]!)) < reach
     );
   };
@@ -74,11 +64,6 @@ export function refineSurf(
     mean(sea, 1);
     const coast = coastAt(lay, positions[at * 3]!, positions[at * 3 + 2]!);
     if (coast) sea[at] = Math.min(coast.sea, 100);
-    const own = bared?.at(positions[at * 3]!, positions[at * 3 + 2]!);
-    if (own) {
-      positions[at * 3 + 1] = own.y;
-      sea[at] = own.sea;
-    }
     middles.set(key, at);
     return at;
   };
