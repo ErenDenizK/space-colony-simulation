@@ -37,7 +37,6 @@ const IRON: Rgb = [0.075, 0.08, 0.08];
 const PALE: Rgb = [0.36, 0.31, 0.25];
 /** The doors of these homes have this color, and so do those that wore out. */
 const DOOR: Rgb = [0.05, 0.13, 0.105];
-const WORN_DOOR: Rgb = [0.085, 0.125, 0.1];
 const DUSTY: Rgb = [0.3, 0.24, 0.18];
 const CLOTH: Rgb = [0.4, 0.31, 0.2];
 /** Paint that sun and dust have faded. */
@@ -47,6 +46,8 @@ const FADED: readonly Rgb[] = [
   [0.36, 0.26, 0.1],
   [0.27, 0.26, 0.24],
 ];
+/** Soil that feet have pressed down is darker than what lies loose. */
+const TRODDEN: Rgb = [BROWN_LOAM[0] * 0.5, BROWN_LOAM[1] * 0.5, BROWN_LOAM[2] * 0.55];
 /** The wall of a home is soil that something pale binds. What people cast beside it is the same. */
 const CAST: Rgb = [BROWN_LOAM[0] * 1.5, BROWN_LOAM[1] * 2.7, BROWN_LOAM[2] * 4.7];
 
@@ -68,8 +69,9 @@ function floor(shape: Shape, width: number, depth: number, middle = 0): void {
       const inset = 0.05 * steps;
       return [middle + cos * (out * (width / 2) - inset), y, sin * (out * (depth / 2) - inset)];
     });
-  // It is soil, trodden down at its edge, so its side slopes and looks like the ground.
-  shape.use({ color: BROWN_LOAM, finish: FINISH.soil, gloss: 0 });
+  // It is soil, trodden down at its edge, so its side slopes. As soil that lies
+  // on the ground, it would sink into that like the thin edge of a bank.
+  shape.use({ color: TRODDEN, finish: FINISH.earth, gloss: 1 });
   const rings = [ring(-0.6, -SUNK), ring(-1.6, 0.02), ring(4, FLOOR - 0.03), ring(6, FLOOR)];
   shape.face(rings.at(-1)!);
   rings.slice(1).forEach((upper, i) => {
@@ -131,14 +133,14 @@ function tank(shape: Shape, at: readonly [number, number, number], radius: numbe
 function windbreak(shape: Shape, random: RandomStream, look: number): ObjectModel {
   const side = look === 0 ? 1 : -1;
   floor(shape, 3.05, 1.95);
-  const [layers, thick] = [5, 0.2];
+  const [layers, thick] = [9, 0.11];
   for (let layer = 0; layer < layers; layer += 1) {
     // The wall steps down toward its end, as nobody needs it high there.
-    const reach = layer < 3 ? 1 : 1 - 0.27 * (layer - 2);
+    const reach = layer < 4 ? 1 - 0.02 * layer : 1 - 0.13 * (layer - 3);
     const points = Array.from({ length: 13 }, (_, i): [number, number, number] => {
       const along = (i / 12) * reach;
       const x = side * (-1.3 + 2.6 * along);
-      return [x, layer * 0.25 - 0.06 + thick, -0.72 + 0.55 * (2 * along - 1) ** 2];
+      return [x, layer * 0.145 + thick - 0.04, -0.72 + 0.55 * (2 * along - 1) ** 2];
     });
     cast(shape, random.between(0.94, 1.05)).cord(points, thick, 10);
     for (const end of [points[0]!, points.at(-1)!]) shape.ball(end, thick, 12);
@@ -162,7 +164,7 @@ function store(shape: Shape, random: RandomStream, look: number): ObjectModel {
   const [wide, deep, high] = look === 0 ? [1.16, 0.82, 1.95] : [1.22, 0.84, 1.72];
   const middle = side * -0.24;
   floor(shape, 3.05, 1.95);
-  const thick = 0.14;
+  const thick = 0.115;
   const within = (y: number): number => Math.sqrt(1 - (y / high) ** 2.4);
   // The rolls lie on a shell that closes the grooves between them.
   cast(shape, 0.7).ball([middle, 0, 0], [wide - 0.05, high - 0.06, deep - 0.05], 24);
@@ -203,34 +205,19 @@ function rack(shape: Shape, parts: number, isOpen: boolean): ObjectModel {
   if (parts > 0) {
     floor(shape, 1.72, 1.42, middle);
     const random = new RandomStream('curb', 0);
-    const thick = 0.15;
-    for (let layer = 0; layer < 3; layer += 1) {
-      const reach = 0.72 - 0.1 * layer;
-      const points = Array.from({ length: 9 }, (_, i): Point => {
-        const along = i / 4 - 1;
-        return [middle + along * reach, 0.1 + layer * 0.24, -0.3 + 0.12 * along ** 2];
+    const thick = 0.085;
+    for (let layer = 0; layer < 6; layer += 1) {
+      const reach = 0.78 - 0.05 * layer;
+      const points = Array.from({ length: 11 }, (_, i): Point => {
+        const along = i / 5 - 1;
+        return [middle + along * reach, 0.06 + layer * 0.12, -0.36 + 0.16 * along ** 2];
       });
-      cast(shape, random.between(0.92, 1.05)).cord(points, thick, 10);
-      for (const end of [points[0]!, points.at(-1)!]) shape.ball(end, thick, 10);
+      cast(shape, random.between(0.92, 1.05)).cord(points, thick, 8);
+      for (const end of [points[0]!, points.at(-1)!]) shape.ball(end, thick, 8);
     }
-    // A leaf of a door on its long side, with the hole where its round window was.
-    const [x, z] = [middle - 0.2, 0.2];
-    shape.use({ color: WORN_DOOR, gloss: 0.12, soiled: 0.55 });
-    lean(shape, [x, z], [1.1, 0.68], 0.06);
-    // Its ribs, and the rust where its hinges were.
-    for (const along of [-0.42, -0.14, 0.47]) lean(shape, [x + along, z], [0.045, 0.6], 0.085, 0.04);
-    painted(shape, FADED[0]!);
-    for (const along of [-0.3, 0.3]) lean(shape, [x + along, z], [0.13, 0.05], 0.08, 0.05);
-    painted(shape, IRON, 0.35);
-    for (const up of [0, 0.63]) lean(shape, [x, z + 0.015], [1.12, 0.05], 0.07, up);
-    const at = (out: number): Point => [
-      x + 0.24,
-      0.34 * Math.cos(LEANS) + out * Math.sin(LEANS),
-      z - 0.34 * Math.sin(LEANS) + out * Math.cos(LEANS),
-    ];
-    shape.bar(at(0.02), at(0.075), 0.15, 16);
+    fan(shape, [middle - 0.28, 0.02], 0.36);
   }
-  // A drum of filters, a tank, and a hose, in the order in which they broke.
+  // A fan, a drum of filters, a tank, and a hose, in the order in which they broke.
   if (parts > 1) {
     // Pleats of paper between two rims of steel, gray with dust.
     const [x, z] = [middle + 0.58, 0.2];
@@ -275,6 +262,35 @@ function rack(shape: Shape, parts: number, isOpen: boolean): ObjectModel {
     painted(shape, FADED[1]!, 0.3).bar([at + 0.02, 0.89, 0.42], [at + 0.32, 0.89, 0.56], 0.08, 10);
   }
   return modelOf({ mesh: shape.build(), ...{ width: 2.7, depth: 1.45, height: 1.1 }, windows: [] });
+}
+
+/** A fan that moved the air of a home: a ring with its blades. `foot` is where it stands: x and z. */
+function fan(shape: Shape, [x, z]: readonly [number, number], radius: number): void {
+  const [sin, cos] = [Math.sin(LEANS), Math.cos(LEANS)];
+  /** A place on it: how far to the right and up from its hub, and how far out of its plane. */
+  const at = (right: number, up: number, out: number): Point => [
+    x + right,
+    (radius + up) * cos + out * sin,
+    z - (radius + up) * sin + out * cos,
+  ];
+  painted(shape, IRON, 0.35);
+  for (const out of [0, 0.1]) {
+    const ring = Array.from({ length: 25 }, (_, i): Point => {
+      const angle = (i / 24) * 2 * Math.PI;
+      return at(radius * Math.sin(angle), radius * Math.cos(angle), out);
+    });
+    shape.cord(ring, 0.035, 8);
+  }
+  shape.bar(at(0, 0, -0.01), at(0, 0, 0.12), 0.08, 12);
+  painted(shape, PALE, 0.2);
+  for (let blade = 0; blade < 5; blade += 1) {
+    const angle = ((blade + 0.3) / 5) * 2 * Math.PI;
+    const edge = (turn: number, from: number, out: number): Point =>
+      at(from * Math.sin(angle + turn), from * Math.cos(angle + turn), out);
+    const reach = radius - 0.05;
+    const corners = [edge(-0.3, 0.07, 0.02), edge(0.3, 0.07, 0.08), edge(0.38, reach, 0.09), edge(-0.32, reach, 0.01)];
+    shape.face(corners).face(corners.toReversed());
+  }
 }
 
 /** A board that leans to the back. `foot` is where the middle of its lower edge stands: x and z. */

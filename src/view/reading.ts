@@ -52,7 +52,7 @@ import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
-import { nameOf, stretchesOf, waysOf, type Stretch } from './ways.ts';
+import { nameOf, stretchesOf, waysOf, type Stretch, type Way } from './ways.ts';
 import { pathsAround, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -111,6 +111,18 @@ interface Known {
   homes: Homes;
   /** Size of the heap of soil on any day. */
   heap: (day: number) => number;
+}
+
+const streets = new WeakMap<SettlementPlan, readonly Way[]>();
+/** The ways of a town before anybody puts anything beside a house. Each plan is worked out once. */
+function streetsOf(planned: SettlementPlan): readonly Way[] {
+  let ways = streets.get(planned);
+  if (!ways) {
+    const { placements } = planned;
+    ways = waysOf(placements, pathsAround(new Yards(placements), planned.paths));
+    streets.set(planned, ways);
+  }
+  return ways;
 }
 
 /** Whether there is ground that wind, frost, and feet can shape. */
@@ -242,7 +254,16 @@ function* layOut(
 
   // Rafts sway, and only what carries the number of a structure sways with them.
   const additions = planned.fleet ? [] : additionsTo(planned.placements, state, facts);
-  if (firm) additions.push(...thingsBeside(planned, state, (x, z) => probe(x, z).y, before?.plan));
+  if (firm)
+    additions.push(
+      ...thingsBeside(planned.placements, state, (x, z) => probe(x, z).y, {
+        ways: [
+          ...streetsOf(planned),
+          ...(before ? waysOf(before.plan.placements, before.plan.paths) : []),
+        ],
+        things: before?.plan.placements ?? [],
+      }),
+    );
   yield;
   const standing = [...planned.placements, ...additions];
   const traces = firm ? new TraceRecord(state, standing, surface.footing, planet.id) : null;

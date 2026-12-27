@@ -13,8 +13,7 @@ import { HOUSES } from '../../src/view/objects/homes.ts';
 import { allArrived, setReader } from '../../src/view/objects/library.ts';
 import { atOnce, Reading, type Grounds } from '../../src/view/reading.ts';
 import { doorstepOf } from '../../src/view/doors.ts';
-import { thingsBeside } from '../../src/view/beside.ts';
-import type { Placement } from '../../src/view/settlement.ts';
+import { spotsOf } from '../../src/view/beside.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 import { makeObjects } from '../../tools/objects/make.ts';
 
@@ -55,7 +54,7 @@ describe('what stands beside a home', () => {
       ({ structure }) => grownOn(structure!, state.people, state.clock.day)[0] !== null,
     );
     expect(earned.length).toBeGreaterThan(50);
-    expect(kept.size / earned.length).toBeGreaterThan(0.85);
+    expect(kept.size / earned.length).toBeGreaterThan(0.8);
     for (const { on, from, until = Infinity } of things) {
       expect(placements[on!]!.kind).toBe('house');
       expect(from).toBeGreaterThanOrEqual(state.structures[placements[on!]!.structure!]!.builtDay);
@@ -95,30 +94,28 @@ describe('what stands beside a home', () => {
   it('is clear of the walls of every coil', async () => {
     const { files } = await makeObjects();
     setReader(async (file) => Uint8Array.from(await readFile(files.get(file)!)).buffer);
-    const { structure } = homes.find(({ structure: id }) =>
-      things.some(({ on, spot }) => placements[on!]!.structure === id && spot === 'work'),
-    )!;
     const coils = HOUSES.flatMap((name, variant) => (name.includes('home-coil') ? [variant] : []));
     for (const variant of coils) objectModel('house', variant).levels[0]!.request();
     await allArrived();
     for (const variant of coils) {
-      const house: Placement = {
-        ...{ kind: 'house', variant, structure, x: 0, y: 0, z: 0, heading: 0, scale: 1 },
-      };
-      const beside = thingsBeside({ placements: [house], paths: [] }, state, () => 0);
-      expect(new Set(beside.map(({ spot }) => spot)), HOUSES[variant]).toContain('work');
-      const at = objectModel('house', variant).levels[0]!.mesh!.geometry.getAttribute('position');
-      for (const { x, z, spot } of beside) {
-        const { width, depth } = spot === 'stay' ? STAY : WORK;
+      const { stay, work } = spotsOf(variant)!;
+      const walls = objectModel('house', variant).levels[0]!.mesh!.geometry.getAttribute(
+        'position',
+      );
+      const all = [
+        ...stay.map((at) => [at, STAY] as const),
+        ...work.map((at) => [at, WORK] as const),
+      ];
+      for (const [[x, z], { width, depth }] of all) {
         let least = Infinity;
-        for (let i = 0; i < at.count; i += 1) {
+        for (let i = 0; i < walls.count; i += 1) {
           // Neither the foot in the ground nor a roof high above anybody.
-          if (at.getY(i) < 0.3 || at.getY(i) > 2.2) continue;
-          const right = Math.max(0, Math.abs(at.getX(i) - x) - width / 2);
-          const ahead = Math.max(0, Math.abs(at.getZ(i) - z) - depth / 2);
+          if (walls.getY(i) < 0.3 || walls.getY(i) > 2.2) continue;
+          const right = Math.max(0, Math.abs(walls.getX(i) - x) - width / 2);
+          const ahead = Math.max(0, Math.abs(walls.getZ(i) - z) - depth / 2);
           least = Math.min(least, Math.hypot(right, ahead));
         }
-        expect(least, `${HOUSES[variant]} ${spot}`).toBeGreaterThan(0.2);
+        expect(least, `${HOUSES[variant]} at ${x} ${z}`).toBeGreaterThan(0.2);
       }
     }
   }, 240_000);

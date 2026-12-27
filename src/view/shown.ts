@@ -375,7 +375,7 @@ export class ShownColony {
     if (placement.structure === null) {
       const { from = 0, until = Infinity, on, plot, kind, replaces, isReplaced } = placement;
       // A wall against the wind stays until the store that people build over it is done.
-      const stays = kind === 'beside' && !isReplaced ? rising : 0;
+      const stays = kind === 'beside' && until > 0 && !isReplaced ? rising : 0;
       if (this.day >= until + stays) return 0;
       if (plot !== undefined) return this.wantedOnSite(placement, plot);
       if (placement.kind === 'panels') return this.isOut(placement) ? 1 : 0;
@@ -560,6 +560,25 @@ export class ShownColony {
     return ending !== undefined;
   }
 
+  /**
+   * How much of a thing beside a house should stand while somebody watches. When the years go by
+   * faster, everything takes more days to rise. That neither brings back what has gone, nor lets
+   * what stands in the place of another thing be lower than that was.
+   */
+  private heldBeside(row: number, wanted: number): number {
+    const { placements } = this.plan;
+    const { on, spot, until = Infinity, from = 0 } = placements[row]!;
+    if (this.day >= until) return Math.min(wanted, this.growthOf(row));
+    let held = wanted;
+    if (this.day >= from)
+      for (let before = row; placements[before]?.replaces; before -= 1) {
+        const last = placements[before - 1];
+        if (!last || last.on !== on || last.spot !== spot) break;
+        held = Math.max(held, this.growthOf(before - 1));
+      }
+    return held;
+  }
+
   /** Lets everything that stands come nearer to the day by some seconds, or be there at once. */
   private unfold(seconds: number | null): void {
     const { placements } = this.plan;
@@ -568,6 +587,10 @@ export class ShownColony {
     const away = shipAwayOn(touchdowns, this.day, flight);
     this.away.follow(ONLY, [away], seconds, () => BUILDING_SECONDS);
     const wanted = placements.map((p) => this.wantedOf(p));
+    if (seconds !== null)
+      placements.forEach((p, row) => {
+        if (p.kind === 'beside') wanted[row] = this.heldBeside(row, wanted[row]!);
+      });
     const { sites } = this.reading.layout;
     if (seconds === null) sites.jump();
     this.risen.follow(
