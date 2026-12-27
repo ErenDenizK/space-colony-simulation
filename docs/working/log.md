@@ -4,7 +4,7 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
-## 2026-12-27: Noon is chosen
+## 2026-12-27: Noon is chosen, and depth is designed
 
 - **The one who tried the design changed most of it.** The design of depth promised more ridges behind one another and gave the numbers for it. They came from bumps that look like crumpled leather once drawn. And nobody had asked where the views look: 16 of 22 close ones look at ground that people have leveled, where no hill can stand. Draw a sketch before a design is called finished, and give it to somebody who doubts it.
 - **A fault that was none.** The lead saw dark fields of solar panels turn pale in a trial of light and told Eren that it was a fault. The fields are seen from behind, and the back of a panel is cream cloth. So today's dark brown was wrong, and the trial nearer to the truth. Look up what a thing is made of before you say that its color is wrong.
