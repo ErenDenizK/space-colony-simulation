@@ -1,7 +1,7 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
-import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
@@ -94,7 +94,6 @@ precision highp float;
 precision highp sampler2DShadow;
 ${AIR}
 ${CLOUDS}
-${SKY_SIDE}
 ${RAY}
 #define STEPS __STEPS__
 #define CLOUD_STEPS __CLOUD_STEPS__
@@ -107,7 +106,6 @@ uniform vec3 uLowColor;
 uniform float uAirFoot; // width of a pixel of this picture at a distance of one meter
 uniform float uBrightBelow; // share of the planet that is not open sea
 uniform sampler2D uScene; // see SEA_MARK
-uniform float uWellMixed; // how much of the haze is dust that never settles, from 0 to 1
 uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
@@ -161,8 +159,7 @@ float hazePattern(vec3 p, float high, float share) {
     float layers = texture(uNoise, (p + uDrift * 2.0) / vec3(2300.0, 390.0, 2300.0)).r;
     bank = mix(bank, smoothstep(0.28, 0.72, layers), 0.75 * uFogBanks);
   }
-  // Dust has hung there for months, and wind has long since mixed it.
-  return mix(1.0, mix(0.35 + 1.3 * bank, 0.85 + 0.3 * bank, uWellMixed), low);
+  return mix(1.0, 0.35 + 1.3 * bank, low);
 }
 
 float farShadow(vec3 p) {
