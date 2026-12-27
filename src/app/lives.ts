@@ -233,13 +233,16 @@ function factsOf(record: Record, person: Person): Fact[] {
     const age = ageOn(person, day);
     const both = one !== last && one!.end!.day === day;
     const when = age < 1 ? 'before the first birthday' : null;
+    const isOrphan = `${first(person)} is an orphan ${when ?? `at ${age}`}.`;
     add(
       'orphan',
       4,
       day,
-      both
-        ? `Both parents die on one day${howItEnded(cause)}. ${first(person)} is ${spokenAge(yearsOn(person, day))}.`
-        : `${first(last)}, the ${parentWord(last)}, dies${howItEnded(cause)}. ${first(person)} is an orphan ${when ?? `at ${age}`}.`,
+      day === night
+        ? isOrphan // Who died that night has just been told.
+        : both
+          ? `Both parents die on one day${howItEnded(cause)}. ${first(person)} is ${spokenAge(yearsOn(person, day))}.`
+          : `${first(last)}, the ${parentWord(last)}, dies${howItEnded(cause)}. ${isOrphan}`,
       `an orphan ${when ?? `at ${inWords(age)}`}`,
     );
   }

@@ -78,6 +78,22 @@ describe('lives worth following', () => {
     expect(told).toMatch(/is an orphan before the first birthday\.$/);
   });
 
+  it('name nobody twice who died in the night when the wall broke', () => {
+    const { state } = foundColony(createExperiment(findPreset('maren'), 4, { party: 'families' }));
+    const child = state.people.find((one) => one.parents?.length === 1)!;
+    const parent = state.people[child.parents![0]!]!;
+    child.bornDay = 100 - 9.5 * DAYS_PER_YEAR;
+    child.homes = [...parent.homes];
+    parent.end = { day: 100, kind: 'died', cause: 'decompression', event: 0 };
+    state.clock.day = 200;
+    const texts = lifeOf(state, child)
+      .moments.filter(({ day }) => day === 100)
+      .map(({ text }) => text);
+    expect(texts).toHaveLength(2);
+    expect(texts.join(' ').split(parent.name.split(' ')[0]!)).toHaveLength(2);
+    expect(texts[1]).toMatch(/^\S+ is an orphan at 9\.$/);
+  });
+
   it('tell of a silence between two people', () => {
     let told = 0;
     for (const state of runs)
