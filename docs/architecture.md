@@ -180,6 +180,10 @@ The price: a view from far to the side would look coarse. A settlement that move
 
 Details below the size of a triangle come from the shader: ripples, cracks in frozen ground, and streaks of dust. Each fades out before it gets smaller than a pixel.
 
+### The land from far above
+
+An eye above 22 km sees no ripple and no stone, only what kind of ground lies where. `afar.ts` gives each tone a cause: dust on level, open land, rock on slopes and crests, the second kind of ground of a world in its hollows, and wet land where a sea and clouds bring rain. `lieOf` ranks every corner of the mesh by how low it lies, and `tonesOf` shares the ground out so that the land as a whole sends back the light that the simulation reckons with. `shaders/afar.ts` draws it with the same formula, and `test/view/afar.test.ts` compares the two. Between 22 and 4 km (`uAfar`), the detailed ground takes over, first right below the eye and last at the horizon. Below 4 km nothing of this is drawn.
+
 ### Craters
 
 `craters.ts` defines every crater of a planet by numbers drawn from the cells of 20 grids, and stores none. `Terrain` digs those into the mesh that are large enough for its triangles. `shaders/craters.ts` finds the same ones, follows the line of sight into the rest, and works out slopes, shadows, and light for all of them. Whoever changes a formula in one file has to change it in the other; `test/view/craters.test.ts` compares them. [Decision 0022](decisions/0022-craters-are-holes.md) has the reasons.

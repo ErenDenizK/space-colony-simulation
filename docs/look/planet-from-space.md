@@ -1,6 +1,6 @@
 # The planet from space
 
-**A design, and nothing of it is built.** Four people made it on 26 December: one looked for the causes in the code, one for how good renderers and real photographs do it, one designed, and one tried the design and rejected half of it. The base is `src/view` at `0832be7`.
+**A design.** Whether a step is built stands at its head. Four people made it on 26 December: one looked for the causes in the code, one for how good renderers and real photographs do it, one designed, and one tried the design and rejected half of it. The base is `src/view` at `0832be7`.
 
 **Tried** means drawn at 480 x 300 in software, on Maren unless another world is named. **Computed** means run in Node with the project's own tables and curve. **Estimate** means neither. None of it has run on a graphics card.
 
@@ -132,6 +132,21 @@ d  = 0.15 * tau(u(R))                               G = d / (4/3 + d)
 - **Cost:** none. **Before step 6:** the rim of Maren is at most 7.5 % of R wide, and Titan's is still thick and smooth. Nothing white stands outside of the blue. The film between 34 and 9 km shows clouds sinking slower than 1 pixel per frame against the land.
 
 ### Step 6. Land with reasons
+
+**Built on 27 December** (`src/view/afar.ts`, `src/view/shaders/afar.ts`), measured on an Apple M1 Pro. The causes and the goals held. These things turned out different:
+
+- **Height, not air, says when.** `uAfar` goes from 0 at 4 km to 1 at 22 km on every world. `uFar` follows the air, and on Maren it begins to work at 4.5 km but on r19 at 2.6 km, where a picture must not change any more. The far picture starts at the horizon and reaches the ground right below last (`afarAt`), so only a band is drawn both ways.
+- **The border on Mars and the Moon** was the number `patch` of `Terrain.sample`: a steep threshold on a hollow plus noise, made steeper once more in `groundColor`, with one even tone on each side. From far above, nothing reads it any more. The mesh carries a rank instead (`lieOf`): how low each corner lies beside the land around it, spread evenly from 0 to 1 over all land. So a share of the land is a threshold, and a soft one covers a third of the land.
+- **The mean is solved, not hoped for.** `tonesOf` finds the share of dust with which the mesh of this world sends back 0.20 or 0.25. It stays between a quarter and three quarters, so some worlds with two pale kinds of ground end higher: TRAPPIST-1e 0.26, r19 and r17 0.30, the Moon 0.31.
+- **The grains of the ground added light.** The brighter look toward the star gave a plain 22 % more light than its color says, averaged over all directions. From far above that is taken away again (`seenAfar`). Without it, a mean of 0.20 still looked like 0.24.
+- **Wetness** needs a sea and clouds, not `footing.wet`, which is 0.41 on Maren and 0 on TRAPPIST-1e. Ice keeps it away.
+- **Relief** comes from one read of ridged noise that holds all three sizes, and two more beside it for the slope. A world without air gets none, and snow fills half of it. On banks in a plain, the slope alone brought rock out in bands like worms. Rock now needs land that is steep as a whole.
+- **Lava.** Old flows are fans around the vent, read from noise that is stretched away from the top. The young ones keep their paths, lose the short swing, and end in lobes. The glow by night follows the smoother path, so it differs from before where the eye is above 4 km.
+- **Rays of craters** on a world with lively volcanoes are three quarters weaker from far above, because lava has covered them.
+- **What it reached.** The land of Maren, near, went from a median of 197/180/147 to 174/164/147, and from 0.60 to 0.48 of the light of a cloud's core. Its change between neighbors went from 1.2 to 2.1 codes. The brightest channel and the share of the cloud are still a little above the goal, because dusty highland fills that view. On Mars under a high star, the change stays at 1.1, below the goal of 2.
+- **Cost.** From orbit, the detailed ground is left out: 2 to 3 ms less on Maren and 10 to 12 ms less on Mars. Between 22 and 4 km, where both are drawn, Mars takes up to 3.6 ms more, and Maren up to 0.7 ms.
+- **Below 4 km**, pictures of eight worlds and the loved frames from the town are the same as before.
+- **`from-orbit.ts`** works the land out with the same functions. `pixels.ts` counts gray, wet land as land.
 
 - **Tone by cause**, in `groundColor`, by `far`. Replace the constant 0.6 of `drift`. Bare rock (`uStrata`) where the slope is above 12 degrees and on ridges. Dust (`plain`) on level, open ground. `patch` in hollows (`ground` already knows openness and softness). On worlds with liquid water, low and hollow land is wet: color x (.5, .56, .6) x (1 - snow). No thresholds on bare noise: that is where the camouflage and the rings of decisions 0019 and 0052 came from. Noise only makes the borders of causes ragged.
 - **The mean is given by the simulation:** its ground reflects `0.17 - 0.09*w` (w = share of sea). Goal for the mean of all land: 0.20 +- 0.04 with a sea, 0.25 +- 0.05 without, frost apart. Reach it by the shares of rock, hollow, and wet land, never by a factor.
