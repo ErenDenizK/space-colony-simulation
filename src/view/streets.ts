@@ -98,8 +98,9 @@ export class Streets {
     paths: readonly WornPath[],
     grown: (row: number) => number,
   ): void {
-    // The people of the first ship tread their own ways, which no plan of a town knows.
-    const beaten = shipWays(placements);
+    // The people of the first ship tread their own ways, where no plan of a town knows them.
+    const led = new Set(paths.map(({ placement }) => placement));
+    const beaten = shipWays(placements).filter(({ ends }) => !ends.some((row) => led.has(row)));
     const key = beaten.map(({ ends, points }) => [...ends, ...points[0]!].join()).join('/');
     const isNew = paths !== this.paths || key !== this.beatenKey;
     if (isNew) this.ways = [...(paths.length > 0 ? waysOf(placements, paths) : []), ...beaten];

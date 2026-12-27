@@ -121,6 +121,14 @@ class NotingTown {
     this.lights = Float32Array.from(lights);
   }
 
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    this.placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      return now ? { ...p, variant: now.variant } : p;
+    });
+    this.grown = this.grown.map((grown, row) => rows.get(row)?.grown ?? grown);
+  }
+
   setTraffic(moving: readonly Placement[]): void {
     this.moving = moving;
   }
