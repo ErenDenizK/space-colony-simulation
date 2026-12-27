@@ -33,7 +33,7 @@ function places() {
 }
 
 const LOOKS = { busy: 0.05, quiet: 0.05, after: 60 };
-const FAST = { whole: 20, taken: 10, lost: 20, closed: 0, look: 0.05 };
+const FAST = { whole: 20, taken: 10, lost: 20, look: 0.05 };
 
 /** Runs a workshop while something happens, and closes it. */
 async function while_(home: string, work: Work, slots: number, does: () => Promise<void>) {
@@ -141,25 +141,13 @@ describe('a workshop on another computer', () => {
     // There has never been one.
     expect(await ask(cloud, { kind: 'draw', shots: [] }, into, FAST)).toBeNull();
     await while_(mac, show, 1, async () => {});
-    expect(await isThere(cloud, 0)).toBe(false);
+    expect(await isThere(cloud)).toBe(false);
     // One that fell asleep without a word.
     await append(mac, 'refs/heads/claude/workshop-results', git(mac, 'mktree'), 'workshop: open');
     expect(await isThere(cloud)).toBe(true);
-    const late = { ...FAST, taken: 1, away: 60 };
+    const late = { ...FAST, taken: 0.3, away: 60 };
     expect(await ask(cloud, { kind: 'draw', shots: [] }, into, late)).toBeNull();
     expect(await isThere(cloud)).toBe(false);
-  }, 60_000);
-
-  it('keeps a job in line while it is only closed for a while', async () => {
-    const { cloud, mac, into } = places();
-    await while_(mac, show, 1, async () => {});
-    // Closed for longer than an open workshop may take, which has to be long enough for a busy machine.
-    const patience = { ...FAST, whole: 50, taken: 6, closed: 60 };
-    const asked = ask(cloud, { kind: 'draw', shots: [] }, into, patience);
-    await new Promise((done) => setTimeout(done, 7500));
-    await while_(mac, show, 1, async () => {
-      expect(await asked).toBe(0);
-    });
   }, 60_000);
 
   it('does again what an earlier life did not finish, and refuses what it does not do', async () => {

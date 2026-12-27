@@ -132,7 +132,7 @@ Put off until noon is settled, because noon chooses the colors and this only cho
 ### Step 7. What stands behind
 
 - **Hills of 300 m to 2 km on open ground**, as height. Today steeper light pretends that they are there, and neither outline nor shadow knows of them. When they stand, the steepening goes. This should also bring the layers that step 2 does not bring. Goal: 3 or more ridges in at least 60 % of directions on Mars (computed today: 44). Not tried.
-- **Walls** have ledges and deeper gullies, and buttes with cones of rubble stand up to 1.5 km before them, where there is weather. This came with [the view of Mars](mars-town.md). The search for a site knows none of it, so no town moves.
+- **Walls** get their ledges and scree with [the view of Mars](mars-town.md).
 - **A question to the owner, with two pictures:** between 300 m and 4 km the free eye looks 36 to 48 degrees down through a lens of 22 to 28 degrees. May it look 20 to 28 down through 36 to 42, so that the horizon is in the picture? Every view of the sketch that looks filmed has a horizon.
 
 ### Step 8. Judge
