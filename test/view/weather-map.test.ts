@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
-import { clamp } from '../../src/core/math.ts';
+import { clamp, smoothstep } from '../../src/core/math.ts';
 import { RandomStream } from '../../src/core/random.ts';
 import {
   buildCloudMap,
@@ -115,13 +115,16 @@ describe('the weather of a planet in every size', () => {
     expect(Math.hypot(...SIZES.map(({ depth }) => depth))).toBeCloseTo(1, 2);
   });
 
-  it('gives the wide swells of a deck and what is left of its heaps the same spread', () => {
-    const { swells, deck } = MAPPED;
-    const all = [
-      ...swells.map(({ depth }) => depth),
-      ...SIZES.map((s, i) => s.depth * deck.heaps[i]!),
-    ];
-    expect(Math.abs(Math.hypot(...all) - 1)).toBeLessThan(0.03);
+  it('leaves a deck about half of its heaps, and most of them in patches', () => {
+    const left = Math.hypot(...SIZES.map((s, i) => s.depth * MAPPED.deck.heaps[i]!));
+    expect(left).toBeGreaterThan(0.35);
+    expect(left).toBeLessThan(0.6);
+    const { from, to } = MAPPED.deck.patches;
+    const second = coarserCopies(buildNoiseBlock(NOISE_TEXELS), 1, 2)[1]!;
+    const shares = second.map((value) => smoothstep(from, to, value));
+    const patches = shares.reduce((sum, value) => sum + value, 0) / shares.length;
+    expect(patches).toBeGreaterThan(0.3);
+    expect(patches).toBeLessThan(0.8);
   });
 
   it('knows a deck from a broken sky', () => {

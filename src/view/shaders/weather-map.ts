@@ -49,13 +49,19 @@ export const MAPPED = {
    * broken sky would stand on all of it, like curdled milk. The nearer the edge of the clouds comes
    * to the second of these normal values, the more of a deck a sky is. `heaps` is what is left of
    * each small size in how deep clouds are, and `torn` in how far they move borders. Those are torn
-   * over fewer normal values, so that small bits lie only around gaps.
+   * over fewer normal values, so that small bits lie mostly around gaps.
    */
   deck: {
     edge: { from: -0.08, to: -0.38 },
-    heaps: [0.4, 0.25, 0.25, 0.4],
-    torn: [0.35, 0.5, 0.6, 0.6],
-    width: 0.25,
+    heaps: [0.4, 0.4, 0.5, 0.7],
+    torn: [0.5, 0.7, 0.9, 1],
+    width: 0.32,
+    /**
+     * In patches, a deck keeps most of its heaps. Smooth everywhere, it looks like soft wax. The noise
+     * for the patches repeats after `period` meters, and they lie where it is above `from` and
+     * `to`. `back` is the share of the missing heaps that they get back.
+     */
+    patches: { period: 90000, from: 0.38, to: 0.54, back: 0.8 },
   },
   /** Constant of the approximation of the error function in `normalOf` and `rankOf`. */
   winitzki: 0.147,
@@ -77,6 +83,8 @@ const range = (values: readonly number[]): string =>
   values.map((value) => value.toFixed(2)).join(', ');
 const swell = (turn: string, { meters, depth }: { meters: number; depth: number }): string =>
   `${depth} * wave(${turn}, at, ${(meters * MAPPED.period).toFixed(1)}, grain)`;
+/** Spread of all swells together. */
+const SWELL_SPREAD = Math.hypot(...MAPPED.swells.map(({ depth }) => depth));
 const list = (values: readonly number[]): string =>
   `vec4(${values.map((value) => value.toFixed(4)).join(', ')})`;
 
@@ -201,12 +209,15 @@ void main() {
   // sum has among all sums, so a threshold is still a share of the sky.
   float normal = large + dot(share, waves);
   float even = rankOf(normal) + texture(uEven, vec2(normal / ${2 * EVEN_REACH}.0 + 0.5, 0.5)).r;
-  float deep = (1.0 - drawn) * mix(0.5, 1.5, broken) * dot(DEPTHS * mix(vec4(1.0), DECK_HEAPS, uDeck), waves);
-  // The square root keeps the spread of 1 halfway to a deck as well.
+  float patches = ${MAPPED.deck.patches.back} * smoothstep(${range([MAPPED.deck.patches.from, MAPPED.deck.patches.to])}, textureLod(uNoise, TURN_A * at / ${MAPPED.deck.patches.period}.0, 1.0).g);
+  vec4 heaps = DEPTHS * mix(vec4(1.0), DECK_HEAPS, uDeck * (1.0 - patches));
+  float deep = (1.0 - drawn) * mix(0.5, 1.5, broken) * dot(heaps, waves);
+  // Swells take the place of the heaps that are missing, so the spread stays 1.
   // Over the town there are none: a thick one is as wide as the gap and would close it.
-  float swells = free * max(sqrt(uDeck), ${MAPPED.drawn.depth} * sqrt(drawn));
+  float missing = sqrt(max(1.0 - dot(heaps, heaps) / dot(DEPTHS, DEPTHS), 0.0));
+  float swells = free * max(${(1 / SWELL_SPREAD).toFixed(3)} * missing, ${MAPPED.drawn.depth} * sqrt(drawn));
   float grain = max(length(dFdx(at)), length(dFdy(at)));
-  if (swells > 0.0) deep += swells * (${swell('TURN_C', MAPPED.swells[0])} + ${swell('TURN_D', MAPPED.swells[1])});
+  if (swells > 0.01) deep += swells * (${swell('TURN_C', MAPPED.swells[0])} + ${swell('TURN_D', MAPPED.swells[1])});
   outColor = vec4(mix(rank, even, free), deep, 0.0, 1.0);
 }
 `;
