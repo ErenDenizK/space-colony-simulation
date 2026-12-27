@@ -428,6 +428,9 @@ struct IceTop {
 IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Settled settled, vec2 leans, inout vec3 n, inout float open) {
   IceTop seen = IceTop(vec3(0.0), 0.0, 0.0, 1.0, 0.0);
   float foot = max(length(dFdx(p)), length(dFdy(p)));
+  // From straight above, one sees the tops of blocks and not their sides. From farther away, a side is
+  // thinner than a pixel, and a line around each block would look like scribble.
+  ice.side *= smoothstep(0.02, 0.55, 1.0 - dot(normalize(cameraPosition - p), up)) * (1.0 - 0.7 * smoothstep(0.08, 0.4, foot));
   // Each world draws other lots, so no two of them have the same ice.
   vec2 at = p.xz + uShell.zw;
   vec2 lee = vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x)));
@@ -444,9 +447,9 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   float home = length(p.xz);
   vec3 star = vec3(uStarDirection.x, max(dot(up, uStarDirection), 0.02), uStarDirection.z);
   float whole = (1.0 - smoothstep(0.35, 0.6, home / uRadius));
-  tearAt(at, aside * 0.914 + push * 0.407, 560.0, 1.0, foot, fine.g, uIce.x * smoothstep(420.0, 180.0, home), star, torn);
-  tearAt(at, aside * 0.914 - push * 0.407, 830.0, 2.0, foot, fine.r, uIce.x * smoothstep(620.0, 200.0, home), star, torn);
-  tearAt(at, aside * 0.93 + push * 0.37, 2300.0, 3.0, foot, region.b, uIce.x * smoothstep(1500.0, 300.0, home), star, torn);
+  tearAt(at, aside * 0.914 + push * 0.407, 560.0, 1.0, foot, fine.g, uIce.x * smoothstep(900.0, 200.0, home), star, torn);
+  tearAt(at, aside * 0.914 - push * 0.407, 830.0, 2.0, foot, fine.r, uIce.x * smoothstep(1200.0, 200.0, home), star, torn);
+  tearAt(at, aside * 0.93 + push * 0.37, 2300.0, 3.0, foot, region.b, uIce.x * smoothstep(1800.0, 300.0, home), star, torn);
   tearAt(at, aside * 0.88 - push * 0.475, 3700.0, 4.0, foot, region.g, uIce.x * smoothstep(2100.0, 350.0, home), star, torn);
   if (whole > 0.0) tearAt(at, aside * 0.99 + push * 0.14, 8900.0, 5.0, foot, region.r, uIce.x * smoothstep(3800.0, 500.0, home) + 1.0 - whole, star, torn);
 
@@ -642,7 +645,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   // widest one runs along the shore: ice that grows colder shrinks, and the land does not.
   float opens = 0.15 + 0.85 * uShell.y;
   float breath = 0.5 + 0.5 * sin(HALF_TURN * 2.0 * uIce.w + p.x * 0.021 + p.z * 0.017);
-  float gape = mix(0.24 + 0.3 * ragged, 0.06 + uIce.z * breath + 0.25 * max(ragged, 0.0), uShell.y);
+  float gape = mix(0.4 + 0.5 * ragged, 0.06 + uIce.z * breath + 0.25 * max(ragged, 0.0), uShell.y);
   float line = clamp((gape - ice.crack - ragged * 0.5 * uShell.y) / max(foot, 0.03) + 0.5, 0.0, 1.0) * min(gape * 2.0 / max(foot, 0.03), 1.0);
   // Those between the floes open and close as well, each in its own time. They are wide in some
   // places and narrow in others, and closed nowhere.
