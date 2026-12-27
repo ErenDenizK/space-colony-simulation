@@ -50,7 +50,8 @@ A site has a life of its own, from the stake in the ground to the finished build
 
 - **`src/core/colony/sites.ts` answers what a picture asks:** `openSites(state, day)`, `crewOn(site, day)`, and `shareDone(site, day, labor)`.
 - **The rules think in steps of ten days, and the page does not.** `withWorkUnderWay` in `src/core/shared.ts` lives the next step on a copy and takes only its open sites. So the page can show who works there at this hour, and nothing else that is dated after now.
-- **A founding that takes time** is packed in `src/core/colony/founding.ts`. `home-ship.ts` holds what the ship gives, `waiting.ts` what can wait and why, and `systems/ship.ts` writes down every step aboard in `state.ship.days`. `src/app/building-words.ts` has the words for all of it.
+- **A founding that takes time** is packed in `src/core/colony/founding.ts`. `home-ship.ts` holds what the ship gives, `waiting.ts` what can wait and why, `moving.ts` how the log tells of a move, and `systems/ship.ts` writes down every step aboard in `state.ship.days`. Times without wall panels are in `state.ship.halts`, and whoever is seriously ill is in `state.ship.sick`. `src/app/building-words.ts` has the words for all of it.
+- **An event can have happened before the end of its step.** `trueDay` gives the day with its fraction, for the first crates, the first crew, and each finished building of a gradual founding. Everything else has only `day`.
 - **`node tools/first-days.ts`** prints the first days of the trial hour by hour. **`node tools/gate.ts`** compares both foundings on every world. **`node tools/same.ts <folder>`** shows whether another version of the core still gives the same colonies.
 
 ### Forks
