@@ -79,6 +79,10 @@ export interface GroundLook {
   patch: Rgb;
   /** Bands of rock from bottom to top, repeated. */
   strata: readonly Rgb[];
+  /** Grains that the wind keeps moving, and so keeps clean of dust. */
+  sand: Rgb;
+  /** How far such grains differ from the ground around them, from 0 to 1. */
+  sandShare: number;
   /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
@@ -247,6 +251,11 @@ function blendWeighted(parts: readonly (readonly [Rgb, number])[]): Rgb {
 const RUST: Rgb = [0.53, 0.235, 0.11];
 const SAND: Rgb = [0.6, 0.44, 0.27];
 const BASALT: Rgb = [0.235, 0.215, 0.205];
+/**
+ * Sand of ground basalt with a trace of rust, as in the dunes of Mars. It is 2.3 times darker than
+ * the dust there.
+ */
+const BASALT_SAND: Rgb = [0.175, 0.115, 0.08];
 /** Bright rock with little iron, as in the highlands of the Moon. */
 const PALE_ROCK: Rgb = [0.47, 0.445, 0.415];
 /** Rock rich in iron that never rusted. */
@@ -609,6 +618,8 @@ function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
     plain: scale(mix(cloudColor, warm, 0.12), 0.86),
     patch: scale(warm, 0.68),
     strata: [cloudColor, warm],
+    sand: warm,
+    sandShare: 0,
     frost: 0,
     lava: 0,
     frostColor: SNOW,
@@ -765,6 +776,11 @@ function groundLook(
     ruling.filter(([, share]) => share < strongest * strongest).concat([[bedrock, 0.05]]),
   );
   const rock = mix(scale(plain, 0.82), BASALT, 0.18);
+  // Dust rich in iron comes from basalt. Where water stayed frozen, the grains that are too heavy to
+  // fly have kept its dark color. Warm water would have turned them into clay and left pale quartz.
+  // On the coldest worlds, the crust is ice and not basalt.
+  const sandShare =
+    clamp(rust + olive, 0, 1) * smoothstep(272, 245, kelvin) * smoothstep(120, 180, kelvin);
   // Old frozen gas turns faintly pink under radiation, as on Pluto.
   const aged = smoothstep(90, 40, kelvin);
   // Without fresh snow or air above it, ice gathers dust and darkens, as on Ganymede.
@@ -789,6 +805,8 @@ function groundLook(
       Math.max(lava * 0.94, 0.42 * smoothstep(0.0005, 0.00001, bar)),
     ),
     strata: Array.from({ length: LAYERS }, () => mix(rock, bed(), banded)),
+    sand: BASALT_SAND,
+    sandShare,
     frost,
     lava,
     seamColor: mix(scale(plain, 0.5), [0.32, 0.2, 0.13], 0.55),
