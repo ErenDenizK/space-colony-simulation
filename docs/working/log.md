@@ -8,6 +8,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **The picture was right before it was drawn.** A test that looked at every picture of ten minutes found people who cut a corner of the cloth, and others who walked from the yard to a site straight through everything. No single picture would have shown either.
 - **A drawing that waits in line says nothing.** Its log stays empty until it begins, which looked like a crash. Look at the processes, and not only at the log.
+- **A limit that has to be widened again and again is a finding.** A test said that bars move too far from people, and the limit went up twice. A look at the numbers showed bars for the roof in the air 7.5 m from anybody.
+- **A missing factor in a mark made poles appear whole.** The acts had been there all along, and the shader read them as finished.
 - **An act that does not fit into the 63 steps of a copy needed a copy of its own,** and not a new number in the program for objects.
 
 ## 2026-12-27: Looking back at the way of working

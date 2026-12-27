@@ -15,6 +15,11 @@ A real hour in front of the quiet window is a week there. A scaffold that follow
 - **A scaffold is put up in acts of one or two poles, the bars of one or two fields, one bar over the roof, or one strip of cloth.** They go around the house once for each kind of work, and come down in the reverse order. `Raising` gives each part to an act, and a copy rests at shares at which no part is on its way.
 - **What goes up just now is a copy of its own.** A copy knows 63 steps between nothing and all, because the program for objects has no room for more. For a whole scaffold, that is one step for each act. With all 63 steps for one act, a pole moves by centimeters. So only the act that somebody is at is drawn apart, among the things that move.
 - **All poles and cloth stand at a share of 0.34, and nothing comes down before 0.95.** The first panel goes from the pile into the house at 0.35, and by then the cloth has to be closed. The house stands behind it from 0.94 on.
+- **Whatever moves is in somebody's hands.** A wagon brings all bars, all cloth, a lamp, a rake, and three forks from the yard, and takes them back at the end. A bar or a roll goes from the wagon over a shoulder to its place, and the hands are where it is (`carrying.ts`, `holding.ts`). It is drawn alone until its act is over.
+- **What is higher than two arms goes up on a fork.** Its pole has three parts that slide in each other. Nobody can stand below the middle of a roof, and a pole from the edge would go through the eave. So the inner bar goes to the eave first, the outer one behind it, and both are pushed in together (`lifting.ts`).
+- **A cart follows whoever pulls it,** as something stiff on wheels does (`carts.ts`). It never turns by itself.
+- **Between two acts people rake, tie knots, and look for a moment.** Nobody waits in one pose for the next act.
+- **Whoever steps aside for somebody else stops before a scaffold,** and rovers turn before the carts that wait in the yard.
 - **Panels come on a cart.** One panel weighs 1.7 t, so nobody carries it from the yard. Two carts wait there. Somebody lifts one or two panels onto one, pulls it over, and sets each down on its rack. The number on a rack changes when a hand lifts a panel or sets it down. The cart has a bar at both ends and is never turned around.
 - **A porch of cloth stands before the door.** People carry the pieces in through it, so nobody walks through cloth, and nobody sees a panel end.
 - **Such a site has no decks, hoist, or ladder.** They would stand where people walk around the house, and nobody would climb them.
@@ -27,13 +32,18 @@ A real hour in front of the quiet window is a week there. A scaffold that follow
 - **Acts within the old scaffold alone.** A pole would have come in two steps of the 63.
 - **Corners at 0.42 m from the cloth.** People cut a corner by half a meter and walked through the cloth. They now go around 0.85 m away from it where there is room.
 
+- **A wider limit in the test for bars above people.** It hid that bars for the roof hung in the air up to 7.5 m from whoever put them there. The fork replaced it.
+- **A rake that takes the shortest way from a shoulder to the ground.** Its teeth looked to the other side in one picture. It goes around the upright now.
+
 ## What it costs, and where it ends
 
-- The cart, the porch, and a loose panel are made on the page. Nothing has to be baked for them.
+- The carts, the porch, a loose panel, the bars, the rolls, and the tools are made on the page. Nothing has to be baked for them.
 - Seven worlds after 30 years, the finished trial on days 0 and 2,000, and the founding on days 1,500 and 4,000 agree with the commit before in plan, ways, errands, growth, wear, marks, lamps, and people, by a hash.
-- **Only houses are built like this.** Greenhouses, the oxygen plant, and wells follow the labor as before.
-- **Poles and cloth come from nowhere.** They still grow out of their place while somebody works on them, and nobody fetches them.
+- **Only houses are built like this,** and only while the ship is a home. Greenhouses, the oxygen plant, the clinic, the foundry, and wells follow the labor as before. Of the later houses, no act of a roof has been watched.
+- **One person carries a panel that is wider than two doors,** and turns it close to the pile.
+- **Bars stand a little above the ground** when they are short, because a fork cannot be shorter than 1.95 m.
+- **Cloth begins to rise** while whoever pulls it takes their last step.
 - **Whoever empties the hold has empty hands.** The yard and the shelves change by themselves when these people bring something.
-- **The lantern and the two carts appear by themselves** when the work begins.
+- **The carts and wagons stand in the yard from the first picture on,** and nobody brought them there. Empty racks vanish when the house is handed over.
 - **A roll of canvas jumps when somebody lifts it.** On the ground it lies before its poles, and in a hand it stands beside them. Lying, it went through the legs of its bearer.
 - **An act may be late by a minute or more,** because somebody has to walk there first.
