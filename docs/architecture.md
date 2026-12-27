@@ -229,7 +229,7 @@ A colony that lives by the calendar hands over a later state every few hours, an
 - **`ShownColony` holds what goes on:** walks, doors, how far a thing has risen, how bright a lamp is. It lives as long as the picture of its colony. A new field is remembered by itself.
 - **`Reading` holds what follows from one state:** where things stand, records, errands. `ShownColony.grow` replaces it as a whole. Put a field there if a later state could make it wrong.
 
-Rows change when a town is laid out anew. Whatever is remembered about a thing goes by its name (`names.ts`). The guard is `test/view/calendar.test.ts`.
+Rows change when a town is laid out anew. Whatever is remembered about a thing goes by its name (`names.ts`). A later layout keeps the streets of the one before (`kept-ways.ts`). The guard is `test/view/calendar.test.ts`. If the picture tells the town something new, add it to `FIELDS` in `test/view/living.ts`.
 
 ### Windows and people
 
@@ -252,7 +252,7 @@ Nobody walks outside without a reason, and the record holds it. `errands.ts` fin
 - **For readers who asked for less motion,** nobody walks. While the years pass, nobody is drawn outside, because people could only appear and vanish. Once the years stand still, everybody stands somewhere on their errand of that day.
 - **At most 44 people** are drawn outside. Rare errands come first, then those near the place that the eye goes to.
 - **Company.** Children below nine go to school with a parent or an older child of the house, couples walk side by side. A lock holds one suit, so they go through a door one after the other, and wait for each other in front of it.
-- **Room for each other.** A walk is a line and a time (`walk-line.ts`, `doors.ts`), so any moment of it can be drawn again. What people do because of others comes on top (`crowd.ts`): a step to the right, a slower pace, a turn at the door. It follows from the last picture, so it only happens while pictures follow each other closely.
+- **Room for each other.** A walk is a line and a time (`walk-line.ts`, `doors.ts`), so any moment of it can be drawn again. What people do because of others comes on top (`walk.ts` keeps it): a step to the right and a slower pace (`crowd.ts`), and a place in the line before a busy door (`doorways.ts`). It follows from the last picture, so it only happens while pictures follow each other closely.
 - **Rovers** (`rovers.ts`) drive along the tracks, turn in a loop at both ends, and keep their distance from people.
 
 `outdoorsOn` holds back all errands that can wait, and where the rays of a giant leave less than 30% of the usual time outside, it holds them back on every day. A stone, a ship, a repair, and a newborn cannot.
