@@ -4,7 +4,7 @@ import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
-import { GLINT } from './wet.ts';
+import { GLINT, TREMBLE } from './wet.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -1097,7 +1097,7 @@ void main() {
       float thin = 0.65 * textureLod(uNoise, shaft / vec3(3100.0, 12000.0, 3100.0), 0.0).r
         + 0.35 * textureLod(uNoise, shaft / vec3(1100.0, 3600.0, 1100.0), 0.0).g;
       thin = smoothstep(0.35, 0.65, thin);
-      source = source * uUnderRain + uRainVeil.rgb * dome * falls * mix(1.0, 0.3 + 1.4 * thin, smoothstep(60.0, 500.0, t));
+      source = source * uUnderRain + uRainVeil.rgb * dome * falls * mix(1.0, 0.55 + 0.9 * thin, smoothstep(60.0, 500.0, t));
       lost += falls;
     }
     vec3 stay = exp(-lost * dt);
@@ -1231,6 +1231,8 @@ uniform float uPixelsPerRadian;
 uniform vec4 uRainVeil; // light of the sky around where water lies, and what falling rain takes per meter
 ${RAINED}
 ${GLINT}
+${TREMBLE}
+uniform vec4 uRipple; // the first one: mean square slope of the smallest waves of the sea
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
@@ -1368,20 +1370,27 @@ bool isFar(vec2 at) {
 vec2 metAlong(vec3 p, vec3 way) {
   float t = 0.15;
   float last = 0.0;
-  // The last of these steps ends 1.6 km away.
-  for (int i = 0; i < 58; i++) {
+  vec2 from = seenAt(p).xy;
+  // These steps go on for 1.6 km, and for less where things are near.
+  for (int i = 0; i < 90 && t < 1600.0; i++) {
     vec3 at = seenAt(p + way * t);
     if (at.z <= uClip.x || any(greaterThan(abs(at.xy - 0.5), vec2(0.5)))) break;
     float there = axisDistance(texture(uDepth, at.xy).r);
     // Nothing says how thick a thing is. People are thin, and what stands far off are houses and hills.
-    // What stands right at the water, though, is a deck, a house, or a rock.
-    float thick = max(t < 2.0 ? 2.5 : 0.4, (t - last) * 2.0);
+    float thick = max(0.3, (t - last) * 2.0);
+    if (t < 2.0 && at.z > there + thick && at.z < there + 2.5) {
+      // Right at the water stand decks, houses, and rocks. They are wide, so they go on to both sides.
+      vec2 wide = vec2(axisDistance(texture(uDepth, at.xy - vec2(0.05, 0.0)).r), axisDistance(texture(uDepth, at.xy + vec2(0.05, 0.0)).r));
+      if (max(wide.x, wide.y) < at.z) thick = 2.5;
+    }
     if (at.z > there + thick) {
       // A post hides what is behind it, but on one of its sides the same wall goes on.
       for (float side = -1.0; side < 2.0; side += 2.0) {
         vec2 beside = clamp(at.xy + vec2(0.016 * side, 0.0), 0.004, 0.996);
-        float past = at.z - axisDistance(texture(uDepth, beside).r);
-        if (past > 0.02 && past < thick) return beside;
+        float wall = axisDistance(texture(uDepth, beside).r);
+        float past = at.z - wall;
+        // Another part of the same thing is no wall, or people would lose their heads in the water.
+        if (past > 0.02 && past < thick && wall > there + 1.0) return beside;
       }
     } else if (at.z > there + 0.02) {
       float a = last;
@@ -1392,10 +1401,16 @@ vec2 metAlong(vec3 p, vec3 way) {
         if (half_.z > axisDistance(texture(uDepth, half_.xy).r)) b = middle;
         else a = middle;
       }
-      return seenAt(p + way * b).xy;
+      vec3 met = seenAt(p + way * b);
+      // A ray that comes in behind a thing has not met its front. Without this, a head would end square.
+      if (thick > 2.0 || met.z < axisDistance(texture(uDepth, met.xy).r) + 0.08 + 0.01 * met.z) return met.xy;
     }
+    // A long step close by would pass over a head or a lamp, so none crosses more than a fiftieth of the picture.
+    float next = 0.16 * t + 0.05;
+    next = clamp(0.02 * (t - last) / max(length(at.xy - from), 1e-5), 0.2 * next, next);
+    from = at.xy;
     last = t;
-    t = t * 1.16 + 0.05;
+    t += next;
   }
   vec3 at = seenAt(p + way * 30000.0);
   if (at.z <= 0.0) return vec2(vUv.x, 1.5);
@@ -1404,7 +1419,16 @@ vec2 metAlong(vec3 p, vec3 way) {
   // hides it all, and its own wall is the best guess.
   vec2 spot = at.xy;
   for (int i = 0; i < 20; i++) {
-    if (isFar(spot) && isFar(spot + vec2(0.0, 0.035))) return spot;
+    if (isFar(spot) && isFar(spot + vec2(0.0, 0.035))) {
+      // Halfway back a few times, or the edge of a hill would climb in steps.
+      float down = i > 0 ? 0.0035 : 0.0;
+      for (int k = 0; k < 3; k++) {
+        vec2 lower = spot - vec2(0.0, down);
+        if (isFar(lower) && isFar(lower + vec2(0.0, 0.035))) spot = lower;
+        down *= 0.5;
+      }
+      return spot;
+    }
     spot.y += 0.007;
   }
   return at.xy;
@@ -1422,10 +1446,7 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   float reached = uRain.y > 0.0 ? rainAt(p + up * 0.1) : 0.0;
   float foot = away / uPixelsPerRadian;
   float long_ = foot / max(-dot(ray, up), 0.02);
-  // Wind keeps shallow water from lying quite still. Read as wide as a pixel is long on the water, or
-  // the image would break up into grains.
-  vec2 breeze = textureLod(uNoise, vec3(p.xz * vec2(1.1, 1.7), 0.5), log2(max(long_ * 90.0, 1.0))).rg - 0.5;
-  vec2 tilt = 0.005 * breeze * (1.0 - smoothstep(20.0, 160.0, foot * 1000.0));
+  vec2 tilt = trembleAt(p.xz, long_, uRain.z) * clamp(length(uRipple.xx) * 40.0, 0.5, 1.0);
   if (reached > 0.0) {
     // Drops together keep waves of a hand's width going.
     vec2 sways = textureLod(uNoise, vec3(p.xz * 0.31, uRain.z * 0.9), log2(max(long_ * 20.0, 1.0))).ba - 0.5;
@@ -1434,7 +1455,8 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   vec3 calm = normalize(up + vec3(tilt.x, 0.0, tilt.y));
   float still = smoothstep(0.86, 0.99, share);
   float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
-  rough = max(rough, 0.02 * uRain.w * reached);
+  // Far out, a pixel holds many small waves, and shows a little of what each of them does.
+  rough = max(rough, max(0.02 * uRain.w * reached, 0.005 * smoothstep(0.06, 0.25, long_)));
   float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), 2.0 * rough);
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is

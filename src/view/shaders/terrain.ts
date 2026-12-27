@@ -520,14 +520,35 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       // What has stood there before the rain does not go away in it.
       deep = max(deep, 0.085 * (pool - 0.66));
       // Clods break the skin of water between the puddles, so only their banks shine.
+      // The same clods keep a skin of water in all that is lower than they are, and it runs off a slope
+      // in streaks. Once the rain has stopped, that skin goes first.
+      float lower = 12.0 * (round_.x - here.x) + 1.1 * (texture(uNoise, cutAt(at / 2.3 + 4.0)).g - 0.5) + 1.6 * (texture(uNoise, cutAt(at / 0.41 + 9.0)).b - 0.5);
+      float runs = smoothstep(0.03, 0.12, length(tilted)) * runnels(at * 4.0, -tilted);
+      float speckled = texture(uNoise, cutAt(at / 0.13 + 2.0)).r;
+      coats = soak * mix(1.0 - exp(-told / 3.0), 1.0, closed) * lies * min(0.06 + 0.7 * smoothstep(-0.25, 0.55, lower) + 0.6 * runs, 0.75) * mix(0.75, smoothstep(0.15, 0.6, speckled), 1.0 - smoothstep(0.004, 0.03, skin.foot));
+      float close = lies * soak * (1.0 - cover) * (1.0 - stone) * (1.0 - smoothstep(0.003, 0.018, skin.foot));
+      if (close > 0.0) {
+        // Drops beat small pits into bare soil, and wash the fines away from its pebbles.
+        const float STEP = 0.006;
+        float pit = texture(uNoise, cutAt(at / 0.21)).a;
+        vec2 beaten = vec2(texture(uNoise, cutAt((at + vec2(STEP, 0.0)) / 0.21)).a, texture(uNoise, cutAt((at + vec2(0.0, STEP)) / 0.21)).a) - pit;
+        n = normalize(n - 0.011 * close / STEP * vec3(beaten.x, 0.0, beaten.y));
+        float bare = smoothstep(0.7, 0.8, texture(uNoise, cutAt(at / 0.11 + 6.0)).g);
+        color *= 1.0 + close * (0.45 * bare + 0.6 * (pit - 0.5));
+        coats *= 1.0 - 0.6 * close * bare;
+      }
       wetness = wetAt(deep, within + 0.012 * smoothstep(0.05, 0.5, wide), 0.0, 0.03, 0.0, 0.45, soak);
-      wetness.under *= lies * (1.0 - cover) * (1.0 - stone);
+      // The height knows of the stones already, so those that lie below the water stay below it.
+      wetness.under *= lies * (1.0 - cover);
       wetness.gloss *= lies * (1.0 - cover) * (1.0 - stone);
       skin.film = wetness.under;
     }
     if (tide.share > 0.0) {
       // Rain on the bed runs down into the same pools, and fills the troughs of the ripples. High sand lets it through.
+      coats = 0.5 * soak * closed;
       float level = tide.level + 0.0025 * told * exp(min(tide.level, 0.0) / 0.1);
+      // Sand is uneven by a centimeter or two, which frays the edge of water on so gentle a slope.
+      level += 0.014 * (0.5 - texture(uNoise, cutAt(at / 3.1 + 1.0)).b) + 0.006 * (0.5 - texture(uNoise, cutAt(at / 0.8 + 3.0)).r);
       wetness = blended(wetness, wetAt(level - skin.relief, within + tide.hidden, tide.hidden, tide.climbs, tide.mud, 1.0, soak), tide.share);
       skin.film *= 1.0 - tide.share;
     }
@@ -1177,7 +1198,7 @@ void main() {
 #endif
     if (ruled > 0.0) {
       // Ground gets no darker by having been damp before.
-      color = mix(color, min(color, moistened(color / max(skin.dark, 0.05), wetness.moist, wetness.gloss)), ruled);
+      color = mix(color, min(color, moistened(color / max(skin.dark, 0.05), wetness.moist, max(wetness.full, 0.6 * wetness.gloss))), ruled);
       cover.damp *= 1.0 - ruled * max(wetness.moist, tide.share);
       skin.powder *= 1.0 - ruled * wetness.moist;
     }
@@ -1300,15 +1321,16 @@ void main() {
     // Rain on mud stirs it up, so a puddle in a street hides its own ground.
     vec3 body = uPlain * 0.3;
     vec3 swallow = vec3(45.0);
-    float windy = 0.35;
+    float windy = 0.5;
 #ifdef SEA
     level_.beam *= mix(1.0, starFree(), step(1e-3, uBed.z));
     // The sea leaves clear water behind. A shower brings some mud into it.
     body = mix(body, uSeaColor * 1.2, tide.share);
-    swallow = mix(swallow, uSwallow * 1.3 + 0.35 + 2.0 * closed, tide.share);
-    windy = clamp(length(uRipple.xx) * 40.0, 0.35, 1.0);
+    body = mix(body, uPlain * 0.35, 0.6 * closed * tide.share);
+    swallow = mix(swallow, uSwallow * 1.3 + 0.35 + 4.0 * closed, tide.share);
+    windy = clamp(length(uRipple.xx) * 40.0, 0.5, 1.0);
 #endif
-    vec3 wetted = wetLight(result, body, swallow, windy, vPosition, n, up, eye, pixel, level_, mirrors);
+    vec3 wetted = wetLight(result, body, swallow, windy, uRain.z, vPosition, n, up, eye, pixel, level_, mirrors);
     result = mix(result, wetted, ruled);
     mirrors *= ruled;
   }
