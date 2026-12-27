@@ -40,7 +40,20 @@ export const dugDepth = (variant: number): number =>
 /** How wrong a house would look that differs in one of these from what was planned. */
 const MISFIT: Readonly<Record<string, number>> = { hands: 8, matter: 6, frigid: 2, weight: 1 };
 
-/** The version of the house with this number in the order of building. */
+/** One home in so many was planned by somebody who did not do it as everybody does. */
+const OWN_WAY = 3;
+/**
+ * Ways to build whose two shapes look alike from the street, because only their walls differ by a tenth.
+ * The other ways differ in length and roof, so a street of them needs nothing more.
+ */
+const LOOKS_ALIKE: ReadonlySet<BuiltWay> = new Set(['coil', 'strata']);
+
+/**
+ * The version of the house with this number in the order of building. Most follow the plan as
+ * closely as they can. In a street that would show two shapes only, now and then one has walls as high
+ * as people build them where things weigh a little more or less. It never forgets what the ground
+ * and the cold ask for.
+ */
 export function homeVariant(plan: HomePlan & { way: BuiltWay }, number: number): number {
   const wanted = homeValues(plan);
   const misfit = (values: Readonly<Record<string, number>>): number =>
@@ -53,6 +66,16 @@ export function homeVariant(plan: HomePlan & { way: BuiltWay }, number: number):
   );
   if (fits.length === 0) return number % CRATES;
   const least = Math.min(...fits.map(({ values }) => misfit(values)));
-  const shapes = fits.filter(({ values }) => misfit(values) === least);
-  return shapes[number % shapes.length]!.variant;
+  const closest = fits.filter(({ values }) => misfit(values) === least);
+  if (number % OWN_WAY === OWN_WAY - 1 && LOOKS_ALIKE.has(plan.way)) {
+    // Every coil is made with the same closed foot, so it stands on frozen soil as on warm soil.
+    const same = plan.way === 'coil' ? ['hands', 'matter'] : ['hands', 'matter', 'frigid'];
+    const others = fits.filter(
+      ({ values }) =>
+        same.every((name) => values[name] === wanted[name]) &&
+        Math.abs(values.weight! - wanted.weight!) === 1,
+    );
+    if (others.length > 0) return others[Math.floor(number / OWN_WAY) % others.length]!.variant;
+  }
+  return closest[number % closest.length]!.variant;
 }

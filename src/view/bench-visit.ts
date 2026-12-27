@@ -103,7 +103,7 @@ export class BenchVisit {
           ...{ kind: 'walker', variant: stature.version, structure: null },
           ...{ x, y: height(x, z), z, heading: isComing ? way + Math.PI : way, scale: size },
           motion: gait(gone / size, smoothstep(0, SETS_OFF, away), stature.version),
-          ...{ figure: FIRST_FIGURE - i, person, errand: null, homeward: !isComing, there: null },
+          ...{ figure: FIRST_FIGURE - i, person, errand: null, homeward: !isComing },
         },
       ];
     });
