@@ -860,6 +860,7 @@ export class Stage {
       uSeaLampLight: value(new Float32Array(SEA_LAMPS * 4)),
       uSeaLamps: value(0),
       uSeaLampGain: value(1),
+      uDarkness: value(1),
       uIceColor: value(new Vector3()),
       uClimate: value<Texture | null>(null),
       uFeel: value(new Vector4()),
@@ -2695,6 +2696,10 @@ export class Stage {
     // By day, no eye would find these paths.
     const dark = this.world.look.star ? 1 - smoothstep(-0.06, 0.14, this.starDirection.y) : 1;
     shared.uSeaLampGain!.value = NIGHT_LAMP_GAIN * dark;
+    // At dusk, lamps still glow from afar. They fade once the star has risen by a hand's breadth.
+    shared.uDarkness!.value = this.world.look.star
+      ? 1 - smoothstep(0.04, 0.15, this.starDirection.y)
+      : 1;
     if (this.world.sea && near)
       for (const { town } of parts)
         town.mirrorLamps(dark > 0, camera.position, perRadian, pixelRatio);
