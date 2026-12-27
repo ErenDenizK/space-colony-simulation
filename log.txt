@@ -1,0 +1,10 @@
+{"name":"Mars","worldMs":4511,"runMs":910,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+stand-0 {"ms":291,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":7032970,"calls":794,"textures":16}
+stand-1 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-2 {"ms":76,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-3 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-4 {"ms":128,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-5 {"ms":75,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-6 {"ms":78,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-7 {"ms":125,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
+stand-8 {"ms":74,"eye":[6432,25866,20462],"star":0.14,"error":0,"triangles":2438506,"calls":290,"textures":16}
