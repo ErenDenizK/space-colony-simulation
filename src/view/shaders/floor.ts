@@ -537,6 +537,7 @@ ${FEEL}
 ${RUNNELS}
 uniform highp sampler2DArray uFloor;
 uniform vec3 uFloorTiles[3]; // middle in x and z, half its width; or 0 where nothing is drawn
+uniform float uSoft; // trial: 1 lets a map lose its detail before it ends, so no line is left
 
 /**
  * Reads the finest map that covers a place, and mixes in the next one toward its border. The maps for
@@ -549,9 +550,11 @@ vec4 mapAt(vec2 at, vec2 dx, vec2 dy, float first, out float open) {
     float half_ = uFloorTiles[i].z;
     if (half_ <= 0.0) continue;
     vec2 q = (at - uFloorTiles[i].xy) / half_;
-    float inside = 1.0 - smoothstep(0.78, 0.97, max(abs(q.x), abs(q.y)));
+    float aside = max(abs(q.x), abs(q.y));
+    float inside = 1.0 - smoothstep(0.78, 0.97, aside);
     if (inside <= 0.0) continue;
     float scale = 0.5 / half_;
+    if (i < 2) scale *= mix(1.0, max(1.0, uFloorTiles[i + 1].z / half_), uSoft * smoothstep(0.4, 0.9, aside));
     sum += textureGrad(uFloor, vec3(q * 0.5 + 0.5, float(i) + first), dx * scale, dy * scale) * inside * open;
     open *= 1.0 - inside;
     if (open < 0.02) break;

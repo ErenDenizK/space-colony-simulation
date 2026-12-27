@@ -20,6 +20,7 @@ ${LEVELED}
 ${ON_MAP}
 ${PAGES}
 uniform float uPixelsPerRadian;
+uniform vec4 uTrial;
 uniform vec4 uShadeFrom; // the lamp that the pages are shaded from in place of the star, and whether there is one
 in vec3 vPosition;
 in vec3 vNormal;
@@ -58,11 +59,11 @@ void main() {
   vec2 dy = dFdy(at);
   Page page = landOf(at, dx, dy);
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
-  float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+  float region = uTrial.w * smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   vec2 rises = page.rises * (1.0 + 1.5 * region);
   vec3 n = unleveled(normalize(vec3(-rises.x, 1.0, -rises.y)), up);
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
-  float flatter = 0.5 * smoothstep(9000.0, 34000.0, away);
+  float flatter = 0.5 * uTrial.w * smoothstep(9000.0, 34000.0, away);
   n = normalize(mix(n, up, flatter));
 #ifdef CRATERS
   Craters craters = cratersAt(planet, turned(eye), turned(uStarDirection), turned(normalize(mix(broad, up, flatter))), away / uPixelsPerRadian);

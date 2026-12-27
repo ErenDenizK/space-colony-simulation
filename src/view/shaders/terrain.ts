@@ -3,6 +3,7 @@
 import { RAYS } from '../craters.ts';
 import { AIR, CLOUDS, LAY, LIGHT } from './air.ts';
 import { ON_FLOOR } from './floor.ts';
+import { FORMS } from './forms.ts';
 import { COVER } from './cover.ts';
 import { CRATERS } from './craters.ts';
 import { ICE, ICE_LOOK } from './ice.ts';
@@ -658,6 +659,7 @@ ${GROUND}
 ${COVER}
 ${ROCK}
 ${SETTLED}
+${FORMS}
 ${CRATERS}
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
@@ -749,7 +751,7 @@ void main() {
   float away = length(toEye);
   vec3 eye = toEye / away;
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
-  n = normalize(mix(n, up, 0.5 * smoothstep(9000.0, 34000.0, away)));
+  n = normalize(mix(n, up, 0.5 * uTrial.w * smoothstep(9000.0, 34000.0, away)));
 #endif
   // A fallen block is a body of its own and keeps its sides. They say nothing about the land around it.
 #ifdef BLOCK
@@ -822,9 +824,34 @@ void main() {
 #endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
 #ifndef PAGE
-  float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+  float region = min(uTrial.w, 1.0) * smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
+  // Trial: at 2, only open ground is steepened. Slopes have forms of their own.
+  float rising = clamp(dot(n, up), 0.05, 1.0);
+  if (uTrial.w > 1.5) region *= 1.0 - smoothstep(0.1, 0.35, sqrt(1.0 - rising * rising) / rising);
   if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
 #endif
+  // What water, slides, and wind have made of the land, at every size that this pixel can show.
+  Forms forms = Forms(0.0, vec2(0.0), 0.0);
+  float bend = 0.0;
+  if (!block && uTrial.x + uTrial.y > 0.0) {
+    vec2 place = formPlace(vPosition, up);
+    float share = formShare(place, vSea);
+    if (share > 0.0) {
+      vec3 land = formLeveled(normalize(vNormal), up);
+      vec2 falls = -land.xz / max(land.y, 0.05);
+      // Seen at a low angle, a pixel is long, and what is shorter than it would swim.
+#ifdef PAGE
+      float wide = uPage.w;
+#else
+      float wide = max(foot, 0.45 * pixel / max(dot(eye, up), 0.03));
+#endif
+      forms = formsAt(place, falls, wide);
+      bend = share * uTrial.y * (uTrial.z > 0.0 ? formsAt(place + uTrial.z, falls, wide).hollow : forms.hollow);
+      forms.rises *= share * uTrial.x;
+      n = normalize(n - formRaised(forms.rises, up) * max(dot(n, up), 0.3));
+      open *= 1.0 - share * uTrial.x * min(0.35, 1.6 * max(forms.hollow, 0.0) * length(forms.rises));
+    }
+  }
   vec2 rises = settledSlope(vPosition.xz, foot);
   if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
 
@@ -849,13 +876,16 @@ void main() {
   // The wall of a young crater shows rock, and stones lie around it.
   vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
   vec4 lies = vCover;
+  // Loose ground gathers in hollows, and edges are swept.
+  lies.x = clamp(lies.x + 0.14 * bend, 0.0, 1.0);
 #ifdef SEA
   lies.y *= unburied(coast);
 #endif
   vec3 even = n;
   if (block) cover.deep = 9.0;
   else cover = coverAt(vPosition, planet, up, lies, thrown, walls, altitude, foot, n, open, land);
-  color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, vGround.b, vGround.g, worn, n, open);
+  color = coveredGround(vPosition, planet, altitude, dot(n, up), 0.0, bare, clamp(vGround.b + 0.3 * bend, 0.0, 1.0), vGround.g, worn, n, open);
+  color *= 1.0 - 0.14 * bend;
   if (!block) settle(settled, even, n, cover, land, color);
 #ifdef SEA
   float rinsed = washed(coast) * (1.0 - ice);

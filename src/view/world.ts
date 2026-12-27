@@ -6,6 +6,7 @@ import { frontAtSea } from './afloat.ts';
 import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
+import { formKinds, TRIAL } from './forms.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
@@ -98,7 +99,12 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
       ? null
       : layAround(terrain, frame, sea);
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
-  const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
+  const rings = buildTerrainMesh(
+    terrain,
+    frame,
+    look.cloudWorld ? LEAST_SEGMENTS : segments,
+    look.cloudWorld || !TRIAL.mesh ? null : formKinds(look, surface),
+  );
   const mesh = sea && lay && segments >= FINE_SEGMENTS ? refineSurf(rings, lay) : rings;
   return {
     look,

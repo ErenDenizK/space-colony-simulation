@@ -13,6 +13,7 @@
 
 import { clamp, lerp } from '../core/math.ts';
 import { drawnGround } from './drawn-ground.ts';
+import { formLift, type FormKinds } from './forms.ts';
 import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
 import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
 
@@ -79,6 +80,7 @@ export function buildTerrainMesh(
   terrain: Terrain,
   frame: SiteFrame,
   segments: number,
+  forms: FormKinds | null = null,
 ): TerrainMeshData {
   const R = terrain.look.radius;
   const ratio = 1 + (Math.PI * 2) / segments;
@@ -203,27 +205,29 @@ export function buildTerrainMesh(
   }
 
   // Openness: how much of the sky the surrounding ground leaves free.
-  for (let i = 0; i < rings; i += 1) {
-    const spacing = Math.max(radii[i]! * (ratio - 1), LEAST_STEP);
-    for (let j = 0; j < segments; j += 1) {
-      const index = 1 + i * segments + j;
-      const own = heights[index]!;
-      let blocked = 0;
-      for (const reach of [2, 5, 12]) {
-        const across = reach * spacing;
-        const inner = Math.max(0, i - reach);
-        const outer = Math.min(rings - 1, i + reach);
-        const left = (j + segments - reach) % segments;
-        const right = (j + reach) % segments;
-        blocked +=
-          Math.max(0, (heights[1 + inner * segments + j]! - own) / across) +
-          Math.max(0, (heights[1 + outer * segments + j]! - own) / across) +
-          Math.max(0, (heights[1 + i * segments + left]! - own) / across) +
-          Math.max(0, (heights[1 + i * segments + right]! - own) / across);
+  const darken = (): void => {
+    for (let i = 0; i < rings; i += 1) {
+      const spacing = Math.max(radii[i]! * (ratio - 1), LEAST_STEP);
+      for (let j = 0; j < segments; j += 1) {
+        const index = 1 + i * segments + j;
+        const own = heights[index]!;
+        let blocked = 0;
+        for (const reach of [2, 5, 12]) {
+          const across = reach * spacing;
+          const inner = Math.max(0, i - reach);
+          const outer = Math.min(rings - 1, i + reach);
+          const left = (j + segments - reach) % segments;
+          const right = (j + reach) % segments;
+          blocked +=
+            Math.max(0, (heights[1 + inner * segments + j]! - own) / across) +
+            Math.max(0, (heights[1 + outer * segments + j]! - own) / across) +
+            Math.max(0, (heights[1 + i * segments + left]! - own) / across) +
+            Math.max(0, (heights[1 + i * segments + right]! - own) / across);
+        }
+        ground[index * 4 + 3] = Math.round(255 / (1 + blocked * 0.16));
       }
-      ground[index * 4 + 3] = Math.round(255 / (1 + blocked * 0.16));
     }
-  }
+  };
 
   const indices = new Uint32Array(
     (rings - 1) * segments * 6 + segments * 6 + (scree?.indices.length ?? 0),
@@ -274,6 +278,28 @@ export function buildTerrainMesh(
   }
 
   const normals = smoothNormals(smooth, indices);
+  if (forms) {
+    // Their light comes from the same function in the shader, so the normals know nothing of them.
+    for (let i = 0; i < rings; i += 1)
+      for (let j = 0; j < segments; j += 1) {
+        const at = (1 + i * segments + j) * 3;
+        const p: Vector = [positions[at]!, positions[at + 1]!, positions[at + 2]!];
+        const far = Math.hypot(p[0], p[1] + frame.distance, p[2]);
+        const up: Vector = [p[0] / far, (p[1] + frame.distance) / far, p[2] / far];
+        const normal: Vector = [
+          normals[at]! / 32767,
+          normals[at + 1]! / 32767,
+          normals[at + 2]! / 32767,
+        ];
+        const lift = formLift(p, up, normal, sea[at / 3]!, spacingOf(i), forms);
+        if (lift === 0) continue;
+        for (let axis = 0; axis < 3; axis += 1) positions[at + axis]! += up[axis]! * lift;
+        heights[at / 3]! += lift;
+      }
+    for (const patch of patches)
+      Object.assign(patch, ballAround(positions, indices, patch.start, patch.start + patch.count));
+  }
+  darken();
   if (scree) {
     // Far from the town, the triangles cut off the rims of craters and the edges of walls. A block
     // that stood on the exact ground would hang in the sky there.

@@ -19,7 +19,8 @@ import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
-import { Vector3, type WebGLRenderer } from 'three';
+import { TRIAL } from '../view/forms.ts';
+import { Vector3, type Vector4, type WebGLRenderer } from 'three';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
@@ -47,9 +48,17 @@ interface LabRequest {
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
   height: number;
+  /** For the trial of the forms of the land: whether the mesh has them, and how many segments it has. */
+  mesh?: boolean;
+  more?: [number, number];
+  segments?: number;
 }
 
 export interface LabShot {
+  /** For the trial of the forms of the land, see `uTrial` in `shaders/forms.ts`. */
+  trial?: [number, number, number, number];
+  /** The same for the border of the maps of the floor, see `uSoft`. */
+  soft?: number;
   /** 0 in orbit, 1 at the window. */
   s?: number;
   /** Stands where the eye rests on its way. */
@@ -196,6 +205,9 @@ export const lab = {
     const base = request.custom ?? planetByName(request.planet);
     planet = { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
+    TRIAL.mesh = request.mesh ?? true;
+    TRIAL.more = request.more ?? [1, 1];
+    if (request.segments) quality.terrainSegments = request.segments;
     const world = buildWorld(planet, quality.terrainSegments);
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
@@ -317,6 +329,11 @@ export const lab = {
     view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    const { shared } = view.stage as unknown as {
+      shared: { uTrial: { value: Vector4 }; uSoft: { value: number } };
+    };
+    shared.uTrial.value.set(...(shot.trial ?? TRIAL.looks));
+    shared.uSoft.value = shot.soft ?? 0;
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {

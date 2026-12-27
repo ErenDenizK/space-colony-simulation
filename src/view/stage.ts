@@ -71,6 +71,7 @@ import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
+import { formKinds, TRIAL } from './forms.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
@@ -780,6 +781,9 @@ export class Stage {
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
       uMiddle: value(new Vector4()),
+      uForms: value(new Vector4()),
+      uTrial: value(new Vector4(...TRIAL.looks)),
+      uSoft: value(0),
       uMiddleSize: value(new Vector4()),
       uWind: value(new Vector2()),
       uFloor: value<Texture | null>(null),
@@ -1175,6 +1179,8 @@ export class Stage {
     set('uMiddle', new Vector4(rock, ridges, nets, pits));
     set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
+    const forms = formKinds(look, world.surface);
+    set('uForms', new Vector4(forms.cut, forms.plain, forms.drawn, forms.ledges));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
     set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
