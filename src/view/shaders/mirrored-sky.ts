@@ -95,8 +95,8 @@ void main() {
   vec3 q = from + ray * min(cloudAt, reach);
   float sine = dot(q, star) / length(q);
   vec3 direct = uStarLight * starlightAt(uCloud.w, sine);
-  vec3 thick = uCloudColor * (direct * 0.055 + uStarLight * skyAt(height, sine) / PI * 0.75 + uNight * 0.7);
-  vec3 thin = uCloudColor * direct * 0.5 * lobe(0.6, cosine);
+  vec3 thick = uCloudColor.rgb * (direct * 0.055 + uStarLight * skyAt(height, sine) / PI * 0.75 + uNight * 0.7);
+  vec3 thin = uCloudColor.rgb * direct * 0.5 * lobe(0.6, cosine);
 
   vec3 light = vec3(0.0);
   vec3 behind = vec3(0.0);
