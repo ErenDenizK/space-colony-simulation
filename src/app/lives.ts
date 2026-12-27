@@ -6,7 +6,7 @@
  * those with the rarest ones are offered.
  */
 
-import { countOf, listOf } from '../core/colony/colony.ts';
+import { countOf, listOf, structureName } from '../core/colony/colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyEvent,
@@ -16,6 +16,7 @@ import {
 } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Beat } from './beats.ts';
+import { sharesOf, sleepsAboard } from './building-words.ts';
 import { known } from './known.ts';
 import { HOW_ONE_DIES } from './people.ts';
 
@@ -284,21 +285,71 @@ function factsOf(record: Record, person: Person): Fact[] {
   }
 
   // Homes
-  const [home] = person.homes;
+  // Whoever slept in the ship until there was a house begins with that house.
+  const cameFromShip = sleepsAboard(state, person.homes[0]?.house ?? null, from);
+  const home = cameFromShip ? person.homes.find(({ house }) => house !== null) : person.homes[0];
   const settled = person.homes.every(({ house }) => house === null || house === home?.house);
-  if (home && home.house !== null && settled && until - from > ONE_HOUSE_YEARS * DAYS_PER_YEAR) {
+  const since = cameFromShip && home ? home.day : from;
+  if (home && home.house !== null && settled && until - since > ONE_HOUSE_YEARS * DAYS_PER_YEAR) {
     const number = state.structures[home.house]?.number;
-    const day = from + ONE_HOUSE_YEARS * DAYS_PER_YEAR;
-    const text = `${first(person)} has lived in House ${number} for ${ONE_HOUSE_YEARS} years, and nowhere else.`;
-    add('one house', 1.6, day, text, `who never lived anywhere but House ${number}`);
+    const day = since + ONE_HOUSE_YEARS * DAYS_PER_YEAR;
+    const elsewhere = cameFromShip ? 'in no other house' : 'nowhere else';
+    const text = `${first(person)} has lived in House ${number} for ${ONE_HOUSE_YEARS} years, and ${elsewhere}.`;
+    add(
+      'one house',
+      1.6,
+      day,
+      text,
+      `who never lived ${cameFromShip ? 'in any house' : 'anywhere'} but House ${number}`,
+    );
   }
+
+  if (cameFromShip && home && home.house !== null) {
+    const house = state.structures[home.house]!;
+    const isFirst = house.kind === 'house' && house.number === 1 && home.day - house.doneDay < 10;
+    add(
+      'out of the ship',
+      isFirst ? 1.5 : 0.2,
+      home.day,
+      `${first(person)} moves from the ship into ${structureName(house)}.`,
+      isFirst ? 'one of the first who slept in a house here' : undefined,
+    );
+  }
+
+  // What they built with their own hands, while the town began
+  const shares = sharesOf(state, person.id, until);
+  const isDone = ({ site }: (typeof shares)[number]): boolean => 'doneDay' in site;
+  const led = shares.filter((share) => share.isLead && isDone(share));
+  if (led.length > 0) {
+    const { site, last } = led[0]!;
+    add(
+      'led a site',
+      site.number === 1 ? 2 : 1,
+      last,
+      `${structureName(site)} is finished. ${first(person)} has led the work.`,
+      led.length > 2
+        ? `who led the work on ${inWords(led.length)} buildings`
+        : `who led the work on ${structureName(site)}`,
+    );
+  }
+  const longest = shares
+    .filter((share) => !share.isLead && share.isLongest && isDone(share))
+    .sort((a, b) => b.days - a.days)[0];
+  if (longest)
+    add(
+      'worked longest',
+      0.8,
+      longest.last,
+      `${structureName(longest.site)} is finished. Nobody has worked on it longer than ${first(person)}: ${countOf(longest.days, 'day')}.`,
+    );
 
   const widowed = person.partners.filter(
     ({ id, until: day, end }) => end === 'died' && state.people[id]!.end?.day === day,
   );
   for (const bond of person.partners) {
     const partner = state.people[bond.id]!;
-    if (bond.from > from + DAYS_PER_YEAR)
+    // In a town that stood on the first day, people came as couples as far as anybody knows.
+    if (bond.from > from + (state.ship ? 0 : DAYS_PER_YEAR))
       add('together', 0.2, bond.from, `${first(person)} and ${first(partner)} are a couple now.`);
     const i = widowed.indexOf(bond);
     // Those who die on one day leave nobody behind.

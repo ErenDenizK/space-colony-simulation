@@ -168,4 +168,4 @@ Go on with the first answer until he has decided.
 - **Does the ship stay for ever** as the oldest thing in the town, on every world? Or does it leave where the rules have it fly home?
 - **Is the frame right,** with the ship on the left and the houses on the right? He should see the nine pictures of step 2 first.
 
-**The trial lands later.** Its date in the rules is only a placeholder. The lead sets a new one when step 5 is in, because people who live in a ship that nobody can see would be a poor beginning. Until then, `begins`, `landsAtHour`, and `founding` stay as they are.
+**The trial lands later.** Its date in the rules is only a placeholder. The lead sets a new one when step 5 is in, because people who live in a ship that nobody can see would be a poor beginning. Until then, the small window keeps `TRIAL`, the town that stood finished, and the gradual one waits beside it as `FOUNDING_TRIAL` (`src/core/shared.ts`).

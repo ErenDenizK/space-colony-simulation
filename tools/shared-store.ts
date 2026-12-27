@@ -100,9 +100,9 @@ export function advance(folder: string, nowMillis: number, commit: string): Shar
       `Visitors watch commit ${index.commit} with rules ${index.rules}. Run this in a checkout of that commit, not of ${commit} with rules ${RULES_VERSION}.`,
     );
   }
-  const { begins } = index.plan;
-  if (nowMillis < millisOfDay(begins, 0)) return index;
-  const day = lastStepDay(sharedDay(begins, nowMillis));
+  const { plan } = index;
+  if (nowMillis < millisOfDay(plan, 0)) return index;
+  const day = lastStepDay(sharedDay(plan, nowMillis));
   const before = readNewest(folder, index);
   if (!before) {
     const { experiment, state } = foundShared(index.plan);
@@ -122,7 +122,15 @@ function live(before: Checkpoint, day: number): Checkpoint {
   return { ...before, day: state.clock.day, state };
 }
 
-const PLAN_KEYS = ['begins', 'world', 'crew', 'cargoTonnes', 'rehearsal'] as const;
+const PLAN_KEYS = [
+  'begins',
+  'landsAtHour',
+  'world',
+  'crew',
+  'cargoTonnes',
+  'founding',
+  'rehearsal',
+] as const;
 
 /** Hands the stored colony to this code, on the day on which the old code has stopped. */
 export function handOver(
@@ -154,7 +162,7 @@ export function checkFresh(folder: string, nowMillis: number, marginMinutes = 0)
   const index = storedIn(folder);
   const newest = readNewest(folder, index);
   if (newest?.state.outcome) return;
-  const next = millisOfDay(index.plan.begins, newest ? newest.day + STEP_DAYS : 0);
+  const next = millisOfDay(index.plan, newest ? newest.day + STEP_DAYS : 0);
   if (nowMillis + marginMinutes * 60_000 < next) return;
   throw new Error(
     `The stored colony stands at day ${index.day}. Its next step came or comes at ${new Date(next).toISOString()}, too close to publish now. Let the old code advance it after that.`,

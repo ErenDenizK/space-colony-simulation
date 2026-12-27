@@ -18,6 +18,7 @@ import type { Asked } from '../view/asking.ts';
 import { GROWN, type Errand } from '../view/errands.ts';
 import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
+import { howItBegan, sleepsAboard } from './building-words.ts';
 import { HOW_ONE_DIES } from './people.ts';
 
 export interface Reply {
@@ -125,7 +126,12 @@ class Words {
     const goes = homeward ? 'comes from' : 'goes to';
     const target = about === undefined ? null : this.person(about);
     const house = homeOn(person, day);
-    const lives = house === null ? '' : ` ${firstName(person)} lives in ${this.place(house)}.`;
+    const lives =
+      house !== null
+        ? ` ${firstName(person)} lives in ${this.place(house)}.`
+        : sleepsAboard(this.state, house, day)
+          ? ` ${firstName(person)} sleeps aboard the ship.`
+          : '';
     switch (kind) {
       case 'new stone':
       case 'old stone':
@@ -203,7 +209,9 @@ class Words {
         case 'taken apart':
           return `People took ${name} apart in year ${year} and kept its parts.`;
         case 'spent':
-          return `${name} burned the last of its fuel in year ${year}.`;
+          return structure.kind === 'foundry'
+            ? `${name} stands still. ${howItBegan(state, structure)}`
+            : `${name} burned the last of its fuel in year ${year}.`;
         case 'struck':
           return `A meteorite destroyed ${name} in year ${year}.`;
         case 'burned': {
@@ -215,10 +223,7 @@ class Words {
           return `${name} fell into ruin in year ${year}, ${span(change.day - structure.builtDay)} after it was built.`;
       }
     }
-    const built =
-      structure.builtDay < 1
-        ? 'It came with the first ship.'
-        : `Built in year ${yearOf(structure.builtDay)}.`;
+    const built = howItBegan(state, structure);
     // The crack is still to be seen, so whoever asks should learn where it comes from.
     const cracks = (cracksOf(state).get(structure.id) ?? []).filter((one) => one.day <= day);
     const last = cracks.at(-1);

@@ -66,9 +66,9 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 |---|---|---|
 | It lives on by the real clock, and one grows attached to it | Partly | One trial colony is the same for everybody, at a week in an hour (`TRIAL` in `src/core/shared.ts`). Missing: found one's own and keep it |
 | A pace that changes: quiet times pass quickly, slower after what matters, never before. Faster choices for whoever likes them | Planned | The board has no step for it yet. Daylight then keeps a calm clock of its own |
-| The way from landing to growth can be watched. People live in the ship, and homes open one after another | In work | `work/founding` and `work/ship`, then the picture that joins them. It holds the 36 people for Maren and the fewer wall panels that Eren approved |
-| Only the trial begins slowly. Other worlds follow when their colonies survive it | In work | `tools/gate.ts` on `work/founding` decides. In a first count, none of 8 colonies on the starless planet reached a century with it, against 2 without |
-| Somebody tries to break the founding, somebody reads its first two weeks as a visitor, and an art director judges the ship | In work | The rules were read once and repaired (decision 0067 on that branch). Still to be written down: what the visitor found dull, and what the art director said. Eren sees the second form of the ship |
+| The way from landing to growth can be watched. People live in the ship, and homes open one after another | In work | The rules are merged ([0067](../decisions/0067-a-founding-that-takes-time.md)), with the 36 people for Maren and the fewer wall panels that Eren approved. The ship is on `work/ship`. Then comes the picture that joins them. Until it is there, the small window shows a town that stood finished |
+| Only the trial begins slowly. Other worlds follow when their colonies survive it | Partly | `tools/gate.ts` decides, and no preset is gradual yet. In a first count, none of 8 colonies on the starless planet reached a century with it, against 2 without |
+| Somebody tries to break the founding, somebody reads its first two weeks as a visitor, and an art director judges the ship | In work | Both readers of the rules found faults, and they are repaired ([0067](../decisions/0067-a-founding-that-takes-time.md), and the [log](log.md)). Still to be written down: what the art director said about the ship. Eren sees its second form |
 | The small window gets a new place, with the ship and the first sites in view | Planned | Step 2 of [the picture of the founding](founding-picture.md). The place is worked out in numbers only. Eren sees nine pictures before it is settled |
 | The founding is drawn: ship, plots, sites that follow the work, people aboard, crates that shrink | Planned | [Designed in seven steps](founding-picture.md), after the branches are merged. Steps 4 and 6 are the least certain. The trial lands anew when step 5 is in, and not before |
 | On return: a short account, one moment again, or straight to now. First the outcome, then the chain. Sometimes nothing happened | Partly | A greeting in `src/app/shared.ts`, on the old page only. The board needs a step for it |
@@ -84,13 +84,13 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 | What | State | Where it is, or what comes next |
 |---|---|---|
 | Small causes lead to a fate: a broken machine, and the only one who could repair it is ill | Planned | Needs names for repairs, and a skill that few people have for years. See the trial above |
-| The record says who did what, where, and when | Partly | Building has names on `work/founding`. Repairs and nursing come next, then the hour of an event |
+| The record says who did what, where, and when | Partly | Building has names. Repairs and nursing come next, then the hour of an event |
 | Steps of days while a colony is small, larger ones later | Planned | First find out why a century of daily steps ended every colony on Maren (0063) |
 | Three scales in the telling: founders, families and teams, neighborhoods | Planned | No step on the board yet. In the computation everybody stays a person (0063), while the [brief](../brief.md#foundations) still counts very large populations as groups. One of the two has to change |
 | What one enters works sensibly, and what one sees follows from it | Partly | The [balance](balance-18.md) names ten rules to repair |
 | Water plants draw full power whatever they win, so towns starve beside full stores | Planned | Point 1 there, the largest effect. Right after the founding |
 | The story sometimes names a wrong cause, and all reactors run out of fuel together | Planned | Points 9 and 2 there. A wrong reason harms the aim most |
-| Step in, and see the result with its reason | Partly | [0037](../decisions/0037-stepping-in.md). Only in the three new layouts |
+| Step in, and see the result with its reason | Partly | [0037](../decisions/0037-stepping-in.md). Only in the edges |
 | After a storm or quake, show the first year. Do not make blows deadlier | Partly | Traces are built. Most single blows change nothing that can be measured after decades ([table](commands-20.md)) |
 | One experiment from end to end: set up, watch, see why, change, compare | Partly | The parts exist. A stranger should walk through it in the chosen interface |
 

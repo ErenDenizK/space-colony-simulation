@@ -33,6 +33,7 @@ import {
   type ColonyState,
   type ColonySystem,
   type EventCause,
+  type Person,
   type Structure,
   type StructureKind,
 } from '../types.ts';
@@ -164,6 +165,7 @@ export const maintenanceSystem: ColonySystem = {
   reads: [
     'clock',
     'people',
+    'ship',
     'labor',
     'environment',
     'society',
@@ -308,6 +310,15 @@ function scarceYears(state: ColonyState): EventCause[] {
   return event && state.clock.day - event.day < 9 * DAYS_PER_YEAR ? [{ event: event.id }] : [];
 }
 
+/** The engineer who has repaired something. They take turns, one after another. */
+function repairer(state: ColonyState, { id }: Structure): Person | undefined {
+  const inBed = new Set(state.ship?.sick.map(({ person }) => person));
+  const engineers = living(state).filter(
+    (person) => person.occupation === 'engineer' && !inBed.has(person.id),
+  );
+  return engineers[(id + state.clock.step) % Math.max(1, engineers.length)];
+}
+
 function repair(
   context: ColonyContext,
   structure: Structure,
@@ -358,16 +369,20 @@ function repair(
         structure.condition = Math.max(structure.condition, improvised ? 0.3 : 0.5);
       }
       const first = improvised && !state.log.some((entry) => entry.text.endsWith(BY_HAND));
+      const who = state.ship ? repairer(state, structure) : undefined;
       record(state, {
         kind: 'repaired',
         weight: first ? 1 : 0,
         text: improvised
           ? `${structureName(structure)} ${BY_HAND}`
-          : `${structureName(structure)} works again.`,
+          : who
+            ? `${who.name} has repaired ${structureName(structure)}.`
+            : `${structureName(structure)} works again.`,
         causes: [
           ...(event === null ? [{ fact: 'Repair finished.' }] : [{ event }]),
           ...(improvised ? shortageCause(state, 'electronics') : []),
         ],
+        ...(who ? { people: [who.id] } : {}),
         structures: [structure.id],
       });
       structure.brokenBy = null;

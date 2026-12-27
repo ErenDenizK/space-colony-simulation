@@ -85,8 +85,8 @@ export class Jobs {
   }
 
   /**
-   * The shared colony after the last step that is over on a day. Null if it was asked again in the
-   * meantime.
+   * The shared colony after the last step that is over on a day, with the work on its sites in the
+   * step that runs. Null if it was asked again in the meantime.
    */
   async shared(
     source: SharedSource,

@@ -2,6 +2,7 @@
 
 import { clamp, exp, smoothstep } from '../math.ts';
 import { RandomStream, openKey, type KeyPart } from '../random.ts';
+import { stakeOut } from './sites.ts';
 import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -18,6 +19,7 @@ import {
   type Experiment,
   type Person,
   type ShortageKind,
+  type Site,
   type Stocks,
   type Structure,
   type StructureKind,
@@ -132,6 +134,7 @@ export interface EventDraft {
   people?: number[];
   structures?: number[];
   shortage?: ShortageKind;
+  trueDay?: number;
 }
 
 /** Adds an event to the log and returns its number, for later events to point to. */
@@ -155,6 +158,7 @@ export function record(state: ColonyState, draft: EventDraft): number {
     people: draft.people ?? [],
     structures: draft.structures ?? [],
     ...(draft.shortage ? { shortage: draft.shortage } : {}),
+    ...(draft.trueDay === undefined ? {} : { trueDay: draft.trueDay }),
   });
   return id;
 }
@@ -214,8 +218,8 @@ export function typeOf(structure: Structure): StructureType {
   return STRUCTURE_TYPES[structure.kind];
 }
 
-export function structureName(structure: Structure): string {
-  return `${typeOf(structure).label} ${structure.number}`;
+export function structureName({ kind, number }: Pick<Site, 'kind' | 'number'>): string {
+  return `${STRUCTURE_TYPES[kind].label} ${number}`;
 }
 
 /**
@@ -338,13 +342,30 @@ export function endStructure(
   structure.brokenBy = event;
 }
 
-export function addStructure(context: ColonyContext, kind: StructureKind): Structure {
+/**
+ * Puts up a structure. Without a site, it stands there at once, with nobody who built it: robots
+ * set it up before anyone came.
+ */
+export function addStructure(
+  context: ColonyContext,
+  kind: StructureKind,
+  site: Site = stakeOut(context.state, kind),
+  doneDay = context.state.clock.day,
+): Structure {
   const { state } = context;
   const structure: Structure = {
     id: state.counters.structure,
     kind,
-    number: 1 + state.structures.filter((other) => other.kind === kind).length,
+    plot: site.plot,
+    number: site.number,
+    decision: site.decision,
+    begunDay: site.begunDay,
     builtDay: state.clock.day,
+    doneDay,
+    lead: site.lead,
+    crew: site.crew,
+    spells: site.spells,
+    growth: site.growth,
     status: 'working',
     condition: 1,
     durability: clamp(

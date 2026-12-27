@@ -13,6 +13,7 @@ import {
 } from '../colony.ts';
 import { airEscapes, nitrogenFor } from '../air.ts';
 import { isYours, YOURS } from '../events.ts';
+import { countHold } from '../home-ship.ts';
 import { keepWorn } from '../metal.ts';
 import { breakStructure, tearWall } from '../trouble.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
@@ -94,6 +95,8 @@ function burnStores(context: ColonyContext): void {
   const { parts, electronics } = state.stocks;
   const tonnes = Math.round((parts + electronics) / 1000);
   move(state, 'fire', { parts: -parts, electronics: -electronics });
+  // Crates that nobody had carried out yet burn in the hold.
+  countHold(state);
   // Where there is no ore, people search the ashes.
   keepWorn(context, parts);
   record(state, {
@@ -214,7 +217,17 @@ export const interventionSystem: ColonySystem = {
   id: 'interventions',
   purpose: 'Does what a visitor has changed about the run.',
   reads: ['clock', 'people', 'structures', 'stocks', 'labor', 'rules', 'ties'],
-  writes: ['people', 'counters', 'structures', 'stocks', 'flows', 'supply', 'society', 'log'],
+  writes: [
+    'people',
+    'counters',
+    'structures',
+    'stocks',
+    'flows',
+    'supply',
+    'society',
+    'ship',
+    'log',
+  ],
   step(context) {
     if (living(context.state).length === 0) return;
     for (const item of context.experiment.interventions) {

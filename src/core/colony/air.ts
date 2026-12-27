@@ -238,11 +238,27 @@ export function nitrogenTarget(
   );
 }
 
-/** Nitrogen that the plants should win in a day: what is lost, and what is missing, over two years. */
+/** Days in which people who still build their first town want the air for the next hall (invented). */
+const FIRST_HALL_DAYS = 60;
+
+/**
+ * Nitrogen that the plants should win in a day: what is lost, and what is missing, over two years.
+ * Where people build their town themselves, that also has to fill the next hall. Else a town with
+ * hardly any rooms would never win the air for the first ones.
+ */
 export function nitrogenWanted(context: ColonyContext): number {
+  const { state } = context;
   const loss = dailyNitrogenLoss(context);
-  const missing = Math.max(0, nitrogenTarget(context, loss) - context.state.stocks.nitrogen);
-  return loss.leaks + loss.beds + missing / (2 * DAYS_PER_YEAR);
+  const missing = Math.max(0, nitrogenTarget(context, loss) - state.stocks.nitrogen);
+  const nextHall = state.ship ? nitrogenNeeded(state) + nitrogenFor('foundry') * 1.5 : 0;
+  return (
+    loss.leaks +
+    loss.beds +
+    Math.max(
+      missing / (2 * DAYS_PER_YEAR),
+      Math.max(0, nextHall - state.stocks.nitrogen) / FIRST_HALL_DAYS,
+    )
+  );
 }
 
 /** Years until the rooms can no longer be filled. Infinite where the plants keep up. */

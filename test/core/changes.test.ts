@@ -1,7 +1,7 @@
 /** The text in a link that says what a visitor changed. */
 
 import { describe, expect, it } from 'vitest';
-import { readChanges, writeChanges, type Choices } from '../../src/core/changes.ts';
+import { changesUnder, readChanges, writeChanges, type Choices } from '../../src/core/changes.ts';
 import { defaultColony } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -44,5 +44,19 @@ describe('changes in a link', () => {
     expect({ ...read.parameters, siteAngleDegrees: before.parameters.siteAngleDegrees }).toEqual(
       before.parameters,
     );
+  });
+
+  it('keep the crew of their day when a preset sends another one since', () => {
+    const maren = choices(findPreset('maren'));
+    expect(maren.colony.crew).toBe(36);
+    const crewIn = (rules: number, text: string): number =>
+      readChanges(changesUnder(rules, 'maren', text), maren).colony.crew;
+    expect(crewIn(18, '')).toBe(24);
+    expect(crewIn(18, 'caution_0.4')).toBe(24);
+    expect(readChanges(changesUnder(18, 'maren', 'caution_0.4'), maren).colony.caution).toBe(0.4);
+    expect(crewIn(18, 'crew_50')).toBe(50);
+    expect(crewIn(19, '')).toBe(36);
+    expect(crewIn(Number.NaN, '')).toBe(36);
+    expect(changesUnder(18, 'mars', 'caution_0.4')).toBe('caution_0.4');
   });
 });

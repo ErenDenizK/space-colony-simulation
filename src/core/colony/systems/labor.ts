@@ -49,23 +49,71 @@ function emptyShares(): Record<Occupation, number> {
   return { engineer: 0, grower: 0, medic: 0, builder: 0, miner: 0, teacher: 0 };
 }
 
-function measureCapacity(context: ColonyContext): Record<Occupation, number> {
-  const { state } = context;
-  const capacity = emptyShares();
-  // Knowledge turns into machines that do part of the work.
-  const effort =
+/** What holds for everybody's work now. */
+function commonEffort({ state, facts }: ColonyContext): number {
+  return (
     (state.society.strike ? 0.5 : 1) *
+    // Knowledge turns into machines that do part of the work.
     (0.9 + 0.7 * state.society.technology) *
     (ruleOf(state, 'distance') ? 1 - DISTANCE_SHARE : 1) *
     // Every step and every load is heavier where gravity is strong.
-    clamp(1 - (context.facts.gravity - 10) / 35, 0.55, 1);
+    clamp(1 - (facts.gravity - 10) / 35, 0.55, 1)
+  );
+}
+
+/** Person-days of work that somebody can give in one step, before rays and rules keep them in. */
+function workOf(state: ColonyState, person: Person, effort: number): number {
+  const age = ageYears(state, person);
+  if (person.occupation === null || age < WORKING_AGE) return 0;
+  const vigor = age > RETIREMENT_AGE ? 0.25 : age > 62 ? 0.75 : 1;
+  const will = 0.65 + 0.45 * person.morale;
+  return WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
+}
+
+/** Somebody with the days that they have left for building in one step. */
+export interface Hand {
+  person: Person;
+  days: number;
+}
+
+/**
+ * Shares out the days that are left for building among those who have them. Everybody in a trade
+ * keeps the same part of their time, so the days of all add up to `labor.spare`. What the others
+ * cannot have done, because they died in this step or came with a ship at its end, falls to the
+ * rest of the trade.
+ */
+export function freeHands(context: ColonyContext): Hand[] {
+  const { state } = context;
+  const { free, spare } = state.labor;
+  const inBed = new Set(state.ship?.sick.map(({ person }) => person));
+  const effort = commonEffort(context);
+  const all = emptyShares();
+  const hands: Hand[] = [];
   for (const person of living(state)) {
-    const age = ageYears(state, person);
-    if (person.occupation === null || age < WORKING_AGE) continue;
-    const vigor = age > RETIREMENT_AGE ? 0.25 : age > 62 ? 0.75 : 1;
-    const will = 0.65 + 0.45 * person.morale;
-    capacity[person.occupation] +=
-      WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
+    const days = workOf(state, person, effort);
+    if (inBed.has(person.id)) continue;
+    if (days <= 0 || free[person.occupation!] <= 0 || person.arrivedDay >= state.clock.day)
+      continue;
+    all[person.occupation!] += days;
+    hands.push({ person, days });
+  }
+  let sum = 0;
+  for (const occupation of OCCUPATIONS) if (all[occupation] > 0) sum += free[occupation];
+  if (sum <= 0) return [];
+  for (const hand of hands) {
+    const occupation = hand.person.occupation!;
+    hand.days *= ((free[occupation] / all[occupation]) * spare) / sum;
+  }
+  return hands;
+}
+
+function measureCapacity(context: ColonyContext): Record<Occupation, number> {
+  const { state } = context;
+  const capacity = emptyShares();
+  const effort = commonEffort(context);
+  for (const person of living(state)) {
+    const days = workOf(state, person, effort);
+    if (days > 0) capacity[person.occupation!] += days;
   }
   // Rays from the belts of a giant send people below. Some of the work, machines do alone.
   for (const occupation of OUTSIDE) capacity[occupation] *= context.facts.site.outsideShare;
@@ -154,10 +202,13 @@ export const laborSystem: ColonySystem = {
     // Builders help first, because building can wait. Then come trades with little to do.
     let builders = capacity.builder;
     let helpers = 0;
+    const free = emptyShares();
     for (const occupation of ORDER) {
       missing[occupation] = Math.max(0, demand[occupation] - capacity[occupation]);
-      helpers += Math.max(0, capacity[occupation] - demand[occupation]);
+      free[occupation] = Math.max(0, capacity[occupation] - demand[occupation]);
+      helpers += free[occupation];
     }
+    const helped = helpers;
     for (const occupation of ORDER) {
       const wanted = missing[occupation] / HELPER_SHARE;
       const fromBuilders = Math.min(builders, wanted);
@@ -186,6 +237,12 @@ export const laborSystem: ColonySystem = {
     demand.miner += industryDemand * 0.2;
     const spare = builders + helpers * HELPER_SHARE;
     const workshops = urgent ? coverage.engineer : industry;
-    context.state.labor = { capacity, demand, coverage, industry, workshops, spare };
+    // Every trade that helps out keeps the same part of the days that it had to spare.
+    const left = helped > 0 ? (helpers / helped) * HELPER_SHARE : 0;
+    for (const occupation of ORDER) free[occupation] *= left;
+    free.builder = builders;
+    // Construction says at the end of the step what nobody needed.
+    const { idle } = context.state.labor;
+    context.state.labor = { capacity, demand, coverage, industry, workshops, spare, free, idle };
   },
 };

@@ -30,7 +30,7 @@ import {
   type SharedIndex,
   type SharedPlan,
 } from '../src/core/shared.ts';
-import { fingerprintOf, REHEARSAL } from './fingerprint.ts';
+import { fingerprintOf, GRADUAL_REHEARSAL, REHEARSAL } from './fingerprint.ts';
 import { advance, begin, checkFresh, handOver, readIndex } from './shared-store.ts';
 
 const ROOT = new URL('..', import.meta.url);
@@ -188,18 +188,17 @@ async function rehearseMany(): Promise<void> {
 
 /** Old enough for deaths, partings, storms, and rules, and still a small file. */
 const FIXTURE_YEARS = 25;
+/** A day on which many people still sleep in the ship. */
+const GRADUAL_FIXTURE_DAY = 300;
 
-/** Stores a colony of these rules, so that every later version proves that its past is safe. */
+/**
+ * Stores two colonies of these rules, so that every later version proves that their past is safe:
+ * an old one, and one that still builds its first town, with people aboard and open sites.
+ */
 function writeFixture(): void {
   const folder = new URL('test/fixtures/', ROOT);
   mkdirSync(folder, { recursive: true });
   const eras = [{ from: 0, rules: RULES_VERSION, commit: commitHere() }];
-  const life = new SharedLife(REHEARSAL);
-  const text = writeCheckpoint(life.on(FIXTURE_YEARS * DAYS_PER_YEAR), eras);
-  writeFileSync(
-    new URL(`shared-rules-${RULES_VERSION}.json.gz`, folder),
-    gzipSync(text, { level: 9 }),
-  );
   const path = new URL('shared-fingerprints.json', folder);
   let known: Record<string, string> = {};
   try {
@@ -207,9 +206,16 @@ function writeFixture(): void {
   } catch {
     // The first one.
   }
-  known[RULES_VERSION] = fingerprintOf(life.on(30 * DAYS_PER_YEAR).state);
+  const store = (name: string, plan: SharedPlan, day: number): void => {
+    const life = new SharedLife(plan);
+    const text = writeCheckpoint(life.on(day), eras);
+    writeFileSync(new URL(`shared-rules-${name}.json.gz`, folder), gzipSync(text, { level: 9 }));
+    known[name] = fingerprintOf(life.on(30 * DAYS_PER_YEAR).state);
+    console.log(`Rules ${name}: ${known[name]}`);
+  };
+  store(String(RULES_VERSION), REHEARSAL, FIXTURE_YEARS * DAYS_PER_YEAR);
+  store(`${RULES_VERSION}-gradual`, GRADUAL_REHEARSAL, GRADUAL_FIXTURE_DAY);
   writeFileSync(path, `${JSON.stringify(known, null, 2)}\n`);
-  console.log(`Rules ${RULES_VERSION}: ${known[RULES_VERSION]}`);
 }
 
 if (!isMainThread) {

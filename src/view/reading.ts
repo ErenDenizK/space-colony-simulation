@@ -81,13 +81,13 @@ const EVENING = 0.77;
 const LEAST_FROST = 0.02;
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
 const EXACT_WITHIN = 240;
-/** What wears and gets repaired about a structure. No plan of a town asks for it. */
+/**
+ * What wears and gets repaired about a structure, and who built it when. No plan of a town asks for
+ * any of it.
+ */
 const WEARS: ReadonlySet<string> = new Set([
-  'condition',
-  'repair',
-  'status',
-  'brokenBy',
-  'improvised',
+  ...['condition', 'repair', 'status', 'brokenBy', 'improvised'],
+  ...['spells', 'growth', 'crew', 'lead', 'decision', 'begunDay', 'doneDay'],
 ]);
 
 /** Children get smaller stones. */

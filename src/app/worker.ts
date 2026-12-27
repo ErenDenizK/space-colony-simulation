@@ -6,7 +6,7 @@ import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
-import { SharedLife, type SharedPlan } from '../core/shared.ts';
+import { SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
 import { buildStormAir, type StormAir } from '../view/weather.ts';
 import { buildWorld, type WorldData } from '../view/world.ts';
@@ -71,7 +71,8 @@ async function liveShared({ source, day }: Request & { kind: 'shared' }): Promis
       life: new SharedLife('file' in source ? await unpacked(source.file) : source.plan),
     };
   const context = shared.life.on(day);
-  scope.postMessage({ kind: 'shared', state: context.state, report: writeReport(context) });
+  const report = writeReport(context);
+  scope.postMessage({ kind: 'shared', state: withWorkUnderWay(context), report });
 }
 
 function tellError(error: unknown): void {

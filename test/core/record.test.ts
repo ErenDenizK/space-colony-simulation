@@ -28,6 +28,10 @@ function forget(state: ColonyState): void {
       delete change.workFrom;
       delete change.ending;
     }
+  for (const structure of state.structures) structure.doneDay = 0;
+  for (const site of [...state.structures, ...state.projects])
+    Object.assign(site, { plot: 0, begunDay: null, lead: null, crew: 0, spells: [], growth: [] });
+  state.counters.plot = 0;
 }
 
 /** Everything that happened, day by day. */

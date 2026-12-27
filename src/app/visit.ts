@@ -18,7 +18,7 @@ import {
   type ColonyState,
   type Experiment,
 } from '../core/colony/types.ts';
-import { readChanges, writeChanges, type Choices } from '../core/changes.ts';
+import { changesUnder, readChanges, writeChanges, type Choices } from '../core/changes.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, smoothstep } from '../core/math.ts';
@@ -316,16 +316,19 @@ export class Visit {
       const { experiment } = shared;
       void this.showPlanet(experiment.planet, '', '');
       ({ colony: this.colony, seed: this.seed } = experiment);
-    } else
+    } else {
+      const planet = this.planetFromAddress();
+      const rules = oldLink ? Number(options.get('rules')) : RULES_VERSION;
       void this.showPlanet(
-        this.planetFromAddress(),
-        options.get('change') ?? '',
+        planet,
+        changesUnder(rules, planet.id, options.get('change') ?? ''),
         oldLink ? OLD_LINK : INVITATION,
       ).then(() => {
         // A landing would hide the words that an old link may tell another story now.
         const isWarned = oldLink && this.face.canStepIn;
         if (options.has('settle') && !isWarned) void this.settle();
       });
+    }
     requestAnimationFrame((now) => this.frame(now));
   }
 

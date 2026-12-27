@@ -23,6 +23,7 @@ import {
 import { mainLoss, raysAbove } from '../burden.ts';
 import { watchFuel } from '../fuel.ts';
 import { heatingLeft } from '../heat.ts';
+import { shipPower } from '../home-ship.ts';
 import { kitePower } from '../kites.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
@@ -32,6 +33,7 @@ import {
   type ColonySystem,
   type EventCause,
   type PowerGroup,
+  type PowerState,
   type StructureKind,
 } from '../types.ts';
 import { isDusty } from './environment.ts';
@@ -211,6 +213,7 @@ export function measurePowerSupply(context: ColonyContext): PowerSupply {
       } else steady += output * (0.65 + 0.35 * condition) * care;
     }
   }
+  steady += shipPower(state);
   let storage = 0;
   for (const bank of structuresOf(state, 'battery-bank')) {
     storage += BATTERY_KILOWATT_HOURS * (0.5 + 0.5 * bank.condition);
@@ -267,6 +270,28 @@ function explainPowerShortage(context: ColonyContext): EventCause[] {
   return causes;
 }
 
+/** Makes what can be made and shares it out in a fixed order. */
+export function sharePower(
+  context: ColonyContext,
+  demand = measurePowerDemand(context),
+): PowerState {
+  const total = demand.lifeSupport + demand.farming + demand.industry;
+  const generation = usablePower(context, measurePowerSupply(context), total);
+  let available = generation;
+  const serve = (need: number): number => {
+    const served = Math.min(need, Math.max(0, available));
+    available -= served;
+    return need > 0 ? served / need : 1;
+  };
+  return {
+    generation,
+    demand: total,
+    lifeSupport: serve(demand.lifeSupport),
+    farming: serve(demand.farming),
+    industry: serve(demand.industry),
+  };
+}
+
 export const powerSystem: ColonySystem = {
   id: 'power',
   purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
@@ -282,14 +307,12 @@ export const powerSystem: ColonySystem = {
     'clock',
     'supply',
     'projects',
+    'ship',
   ],
   writes: ['power', 'shortages', 'log'],
   step(context) {
     const demand = measurePowerDemand(context);
     const total = demand.lifeSupport + demand.farming + demand.industry;
-    const supply = measurePowerSupply(context);
-    let available = usablePower(context, supply, total);
-    const generation = available;
     const others = GENERATORS.filter((kind) => kind !== 'reactor').reduce(
       (sum, kind) =>
         sum + structuresOf(context.state, kind).length * generatorOutput(context.facts, kind),
@@ -297,18 +320,9 @@ export const powerSystem: ColonySystem = {
     );
     watchFuel(context, demand.lifeSupport + demand.farming, others);
 
-    const serve = (need: number): number => {
-      const served = Math.min(need, Math.max(0, available));
-      available -= served;
-      return need > 0 ? served / need : 1;
-    };
-    context.state.power = {
-      generation,
-      demand: total,
-      lifeSupport: serve(demand.lifeSupport),
-      farming: serve(demand.farming),
-      industry: serve(demand.industry),
-    };
+    const power = sharePower(context, demand);
+    const { generation } = power;
+    context.state.power = power;
     updateShortage(context, {
       kind: 'power',
       depth: total > 0 ? clamp(1 - generation / total, 0, 1) : 0,

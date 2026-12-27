@@ -3,6 +3,7 @@ import { known } from '../../src/app/known.ts';
 import { findLives, lifeOf, whatRemains } from '../../src/app/lives.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
+import { SharedLife, FOUNDING_TRIAL } from '../../src/core/shared.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 
 const runs = PRESETS.map((planet) => runColony(createExperiment(planet, 3)).state);
@@ -56,5 +57,20 @@ describe('lives worth following', () => {
           if (line) told += 1;
         }
     expect(told).toBeGreaterThan(5);
+  });
+
+  it('tell what somebody built, and when they left the ship', () => {
+    const { state } = new SharedLife(FOUNDING_TRIAL).on(1500);
+    const founders = state.people.filter(({ bornHere, end }) => !bornHere && !end);
+    const told = founders.map((person) => lifeOf(state, person).moments);
+    const count = (words: RegExp): number =>
+      told.filter((moments) => moments.some(({ text }) => words.test(text))).length;
+    expect(count(/moves from the ship into House \d+\./)).toBe(founders.length);
+    expect(count(/has led the work\./)).toBeGreaterThan(9);
+    expect(count(/are a couple now\./)).toBeGreaterThan(20);
+    for (const moments of told)
+      for (const { text, day } of moments)
+        if (/has led the work/.test(text))
+          expect(state.structures.some(({ doneDay }) => Math.abs(doneDay - day) < 1)).toBe(true);
   });
 });

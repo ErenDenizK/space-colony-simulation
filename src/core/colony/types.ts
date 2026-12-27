@@ -62,7 +62,14 @@ export interface Experiment {
   colony: ColonyParameters;
   years: number;
   interventions: Intervention[];
+  /**
+   * How the town begins. In a finished founding, robots have built it before anybody lands. In a
+   * gradual one, people live in their ship and build it themselves. Missing means finished.
+   */
+  founding?: Founding;
 }
+
+export type Founding = 'finished' | 'gradual';
 
 /** Stocks in kilograms. */
 export interface Stocks {
@@ -115,8 +122,8 @@ export type StructureStatus = 'working' | 'broken' | 'ruined';
 
 /**
  * How the life of a structure ended. People take one apart for its parts, a reactor is spent when
- * its fuel is burned, a deck is cut loose, a raft sinks with all that stands on it, and the rest
- * falls to age, fire, or a meteorite.
+ * its fuel is burned, and so is the foundry that robots ran until people came, a deck is cut loose,
+ * a raft sinks with all that stands on it, and the rest falls to age, fire, or a meteorite.
  */
 export type Ending =
   'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose' | 'sunk';
@@ -133,12 +140,56 @@ export interface StatusChange {
   ending?: Ending;
 }
 
-export interface Structure {
-  id: number;
+/** A stretch of time in which somebody worked on one site. Its days are those of the colony. */
+export interface Spell {
+  person: number;
+  from: number;
+  until: number;
+  /** Person-days of work that they gave. Skill, health, and an unfamiliar trade count. */
+  days: number;
+}
+
+/** How far a site was on a day. */
+export interface Growth {
+  day: number;
+  /** Person-days of work so far. */
+  labor: number;
+}
+
+/**
+ * A place where something is built, from the stakes to the finished building, which keeps all of
+ * it. It is for the picture and the account. Only one rule reads any of it, and only while people
+ * sleep in the ship: whoever worked longest on a house moves in first.
+ */
+export interface Site {
   kind: StructureKind;
+  /**
+   * Its place in the order in which sites were staked out. Whoever lays out the town in this order
+   * never has to move a site, whichever is finished first.
+   */
+  plot: number;
   /** Counts structures of one kind, for names such as "Greenhouse 3". */
   number: number;
+  /** The log entry of the council's decision. Null for what stood when the first people came. */
+  decision: number | null;
+  /** The day on which work began. Null while nobody has come yet, and where nobody wrote it down. */
+  begunDay: number | null;
+  /** Who leads the work, or led it last. */
+  lead: number | null;
+  /** How many people have worked here. */
+  crew: number;
+  /** Who worked here and when. A finished building with a large crew names only its lead. */
+  spells: Spell[];
+  /** How much work was done by which day, one mark for each step in which somebody came. */
+  growth: Growth[];
+}
+
+export interface Structure extends Site {
+  id: number;
+  /** The end of the step in which it was finished. Rules and the log go by this day. */
   builtDay: number;
+  /** The day on which it was really finished, at most one step before. For the picture. */
+  doneDay: number;
   status: StructureStatus;
   /** 1 is new, 0 is worn out. */
   condition: number;
@@ -282,6 +333,7 @@ export type EventKind =
   | 'season'
   | 'deposit'
   | 'built'
+  | 'moved'
   | 'failure'
   | 'repaired'
   | 'abandoned'
@@ -294,6 +346,8 @@ export type EventKind =
   | 'fire'
   | 'outbreak'
   | 'outbreak-ended'
+  | 'illness'
+  | 'illness-ended'
   | 'birth'
   | 'death'
   | 'departure'
@@ -319,6 +373,12 @@ export interface ColonyEvent {
   structures: number[];
   /** What runs short, for the beginning and the end of a shortage. */
   shortage?: ShortageKind;
+  /** For a decision in a gradual founding: what the council wanted next, and put off. */
+  second?: StructureKind;
+  /** Days for which there is still enough of what that would make. */
+  secondLasts?: number;
+  /** When it happened, if that was before the end of the step. Only in a gradual founding. */
+  trueDay?: number;
 }
 
 export type ShortageKind =
@@ -483,12 +543,88 @@ export interface LaborState {
   workshops: number;
   /** Person-days per step that are left for building. */
   spare: number;
+  /** The same by trade. What people do outside their own trade counts for less already. */
+  free: Record<Occupation, number>;
+  /** Person-days of the last step that no site and no crate needed. */
+  idle: number;
 }
 
-export interface Project {
-  id: number;
+/** What a ship held and who slept in it at the end of a step. */
+export interface ShipDay {
+  day: number;
+  aboard: number;
+  /** Days for which the filters would last one person. */
+  filterDays: number;
+  /** Tonnes in the hold. */
+  holdTonnes: number;
+}
+
+/** The ship in which the first people live until there are houses for them. */
+export interface HomeShip {
+  beds: number;
+  /** Power for the town, for as long as the ship runs. */
+  kilowatts: number;
+  /** The day on which it flies home, or on which its reactor has burned its fuel. */
+  until: number;
+  /** Which of the two will happen on that day. Nobody can change it after the landing. */
+  leaves: 'home' | 'fuel';
+  /** Whether that day has come. From then on, the ship gives nothing any more. */
+  isOver: boolean;
+  /** Days for which the filters would last one person. Without them, nobody can sleep there. */
+  filterDays: number;
+  /** Kilograms of the stocks that nobody has carried out yet. */
+  hold: number;
+  /** How many of them are wall panels, which are carried out last. */
+  panels: number;
+  /** The town that was planned at home, as a number for each kind of building. */
+  plan: Partial<Record<StructureKind, number>>;
+  /** How many people sleep there. */
+  aboard: number;
+  /** One entry for each step in which something changed, from the day of the landing. */
+  days: ShipDay[];
+  /** Who carried crates out of the hold, and when. */
+  unloading: Spell[];
+  /** The event that said how long people can still sleep there. */
+  warned: number | null;
+  /** The times in which nobody could build, because the wall panels were gone. The oldest first. */
+  halts: Halt[];
+  /** Who is seriously ill now, there and in the houses. */
+  sick: Sick[];
+  /**
+   * The event that ended the nights aboard, or null while people sleep there. While there are
+   * beds, somebody can come back, for example when a house breaks.
+   */
+  ended: number | null;
+}
+
+/** Somebody who is seriously ill. On the last day, it is known whether they live. */
+export interface Sick {
+  person: number;
+  /** The event that said so. */
+  event: number;
+  until: number;
+}
+
+/** A time without a building site, although the council wanted one. */
+export interface Halt {
+  from: number;
+  /** The day on which people began to build again, or null while they wait. */
+  until: number | null;
+  /** What the council would have built first, and the panels that this takes, in kilograms. */
   kind: StructureKind;
+  needed: number;
+  /** Why there were no panels: no foundry yet, one that is too slow, or one that is broken. */
+  why: 'no foundry' | 'slow' | 'broken';
+}
+
+/** A building that is not finished yet. */
+export interface Project extends Site {
+  id: number;
+  /** Person-days of building so far. */
   laborDone: number;
+  /** Person-days that it still takes to carry everything here. Always 0 in a finished founding. */
+  haul: number;
+  /** The log entry of the council's decision. */
   decision: number;
 }
 
@@ -697,6 +833,8 @@ export interface ColonyState {
   /** What the sea does to the town, or null where nobody lives on rafts. */
   afloat: AfloatState | null;
   labor: LaborState;
+  /** Null where the town was finished on the day of the landing. */
+  ship: HomeShip | null;
   projects: Project[];
   society: SocietyState;
   /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
@@ -709,7 +847,7 @@ export interface ColonyState {
   history: Sample[];
   /** What the next sample is the mean of. */
   tally: PowerTally;
-  counters: { person: number; structure: number; project: number };
+  counters: { person: number; structure: number; project: number; plot: number };
   outcome: Outcome | null;
 }
 

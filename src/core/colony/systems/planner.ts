@@ -9,6 +9,7 @@
 import { clamp, lerp } from '../../math.ts';
 import { mainLoss } from '../burden.ts';
 import { berthsFor, isAfloat, raftsWanted } from '../afloat.ts';
+import { filtersLast, haulTo, isSickBayOpen, shipBeds } from '../home-ship.ts';
 import { endHalt, haltBuilding, isLastFoundry, metalCauses, partsToSpare } from '../metal.ts';
 import {
   nitrogenCapacity,
@@ -20,6 +21,7 @@ import {
 } from '../air.ts';
 import {
   ageYears,
+  countOf,
   electronicsFor,
   eventsOf,
   living,
@@ -28,6 +30,7 @@ import {
   pluralOf,
   record,
   shortageCause,
+  spokenDays,
   standing,
 } from '../colony.ts';
 import {
@@ -50,10 +53,25 @@ import {
   type EventCause,
   type StructureKind,
 } from '../types.ts';
+import { stakeOut } from '../sites.ts';
+import {
+  foundryBeforeTheLastPanels,
+  isAheadOfPlan,
+  isSlowedByPanels,
+  mayUseKeptPanels,
+  NO_PANELS,
+  noteNoPanels,
+  notePutOff,
+  panelsInHouses,
+  panelsKept,
+  storesOf,
+  urgencyIn,
+  type Stores,
+} from '../waiting.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
-import { dailyNeeds } from './life-support.ts';
+import { dailyNeeds, foodTargetDays } from './life-support.ts';
 import { envelopesNeeded } from './lift.ts';
 import { generatorOutput, measurePowerDemand } from './power.ts';
 
@@ -153,8 +171,13 @@ export function isPoorInPower(context: ColonyContext): boolean {
 
 /** Greenhouses that grow so many kilograms of food a day, with what the colony knows. */
 export function greenhousesFor(state: ColonyState, foodPerDay: number): number {
-  const knowledge = 1 + 0.35 * state.society.technology;
-  return Math.ceil(foodPerDay / (GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge));
+  return Math.ceil(foodPerDay / greenhouseOutput(state));
+}
+
+/** Kilograms of food that a council counts on from one greenhouse in a day. */
+function greenhouseOutput({ society }: ColonyState): number {
+  const knowledge = 1 + 0.35 * society.technology;
+  return GREENHOUSE_FEEDS * FOOD_USE * 0.82 * knowledge;
 }
 
 export function assessNeeds(context: ColonyContext): Need[] {
@@ -188,6 +211,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
   };
 
   const daily = dailyNeeds(context);
+  const upkeep = yearlyUpkeep(context);
+  const stores = storesOf(context, daily, upkeep);
+  const urgency = urgencyIn(state, stores, foodTargetDays(caution));
   add(
     'oxygen-plant',
     facts.breathable
@@ -216,20 +242,27 @@ export function assessNeeds(context: ColonyContext): Need[] {
   add(
     'greenhouse',
     greenhousesFor(state, foodNeed),
-    4,
-    `${Math.round(expected)} people will need ${Math.round(foodNeed)} kg of food a day.`,
+    4 * urgency.food,
+    state.ship
+      ? whyMoreFood(state, expected, foodNeed, stores)
+      : `${Math.round(expected)} people will need ${Math.round(foodNeed)} kg of food a day.`,
     shortageCause(state, 'food'),
   );
 
   addPowerNeeds(context, costlyMargin, growth, add);
 
   const sickrooms = ruleOf(state, 'distance') ? DISTANCE_ROOMS : 1;
+  const goodBeds = standing(state, 'house').length * HOUSE_CAPACITY;
 
   add(
     'house',
     Math.ceil((expected * sickrooms * (1.05 + 0.2 * ambition - 0.05 * caution)) / HOUSE_CAPACITY),
-    2.4,
-    `There is room for ${standing(state, 'house').length * HOUSE_CAPACITY} people, and ${Math.round(expected)} are expected.`,
+    2.4 * urgency.homes,
+    state.ship && state.ship.aboard > 0 && shipBeds(state) > 0
+      ? `${countOf(state.ship.aboard, 'person sleeps', 'people sleep')} aboard the ship. The air filters there last another ${spokenDays(filtersLast(state))}, and longer with every house.`
+      : state.ship
+        ? `There are good beds for ${goodBeds} people. ${people} live here, and the council plans for ${Math.round(expected)}${goodBeds >= Math.round(expected) ? ', with some beds to spare' : ''}.`
+        : `There is room for ${goodBeds} people, and ${Math.round(expected)} are expected.`,
   );
   if (facts.site.kind === 'floating') {
     add(
@@ -244,7 +277,6 @@ export function assessNeeds(context: ColonyContext): Need[] {
     );
   }
 
-  const upkeep = yearlyUpkeep(context);
   // More works are useless without hands to run them.
   const staffed = state.labor.industry > 0.7;
   const crewed = (kind: StructureKind, share: number): number =>
@@ -254,11 +286,14 @@ export function assessNeeds(context: ColonyContext): Need[] {
     if (wanted === 'planner.ts') continue;
     const needed = people >= wanted.from && (children || !wanted.forChildren);
     const idle = !staffed && Object.keys(crew).length > 0;
+    const isSlow = kind === 'foundry' && staffed && isSlowedByPanels(state);
     add(
       kind,
-      needed ? 1 + (idle ? 0 : Math.floor(people / wanted.each)) : 0,
-      wanted.weight,
-      wanted.reason,
+      needed ? 1 + (idle ? 0 : Math.floor(people / wanted.each)) + (isSlow ? 1 : 0) : 0,
+      wanted.weight * (kind === 'foundry' ? (isSlow ? NO_PANELS : urgency.walls) : 1),
+      (isSlow
+        ? 'People stand idle, because the foundry casts wall panels more slowly than they build.'
+        : whyInAShip(context, kind)) ?? wanted.reason,
     );
   }
   add(
@@ -272,7 +307,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
         ),
     // With empty shelves, whatever makes parts comes before most of what uses them, unless there
     // is nothing to make them of.
-    2.6 +
+    2.6 * urgency.parts +
       (metalCauses(context, upkeep.parts).length > 0
         ? 0
         : 3.4 * clamp(1 - state.stocks.parts / Math.max(1, upkeep.parts), 0, 1)),
@@ -292,13 +327,14 @@ export function assessNeeds(context: ColonyContext): Need[] {
         1,
         crewed('electronics-works', 0.08),
       ),
-      alone ? 3.2 : 2.2,
+      (alone ? 3.2 : 2.2) * urgency.electronics,
       'Every lamp and pump depends on electronics that nobody here can make.',
       shortageCause(state, 'electronics'),
     );
   }
-  needs.sort((a, b) => b.urgency - a.urgency);
-  return isAfloat(context) ? addRafts(context, needs) : needs;
+  const wanted = needs.filter(({ kind, have }) => !isAheadOfPlan(state, kind, have, stores));
+  wanted.sort((a, b) => b.urgency - a.urgency);
+  return isAfloat(context) ? addRafts(context, wanted) : wanted;
 }
 
 /** At sea, whatever is built needs a raft to stand on first. */
@@ -324,6 +360,43 @@ function addRafts(context: ColonyContext, needs: readonly Need[]): Need[] {
   // Before the first thing that is no more urgent.
   const at = needs.findIndex((need) => need.urgency <= urgency);
   return at < 0 ? [...needs, raft] : [...needs.slice(0, at), raft, ...needs.slice(at)];
+}
+
+/** What people say instead of the usual reason while they live on what their ship brought. */
+function whyInAShip(context: ColonyContext, kind: StructureKind): string | null {
+  const { state } = context;
+  if (kind === 'clinic' && isSickBayOpen(state))
+    return 'The sick bay of the ship can care for only half of them.';
+  if (kind === 'foundry' && state.ship) {
+    const houses = panelsInHouses(context);
+    return houses === 0
+      ? 'There are no wall panels left for another house, and only a foundry can make new ones.'
+      : `There are wall panels for ${countOf(houses, 'more house', 'more houses')}, and only a foundry can make new ones.`;
+  }
+  return null;
+}
+
+/** Compares the greenhouses with the people that the council plans for, as the rule does. */
+function whyMoreFood(
+  state: ColonyState,
+  expected: number,
+  foodNeed: number,
+  { food }: Stores,
+): string {
+  const built = standing(state, 'greenhouse').length;
+  const coming = state.projects.filter(({ kind }) => kind === 'greenhouse').length;
+  const stores = `The food in store lasts ${spokenDays(food)}.`;
+  if (built + coming === 0)
+    return `Nothing grows here yet, and the council plans for ${Math.round(expected)} people. ${stores}`;
+  const each = foodNeed / greenhouseOutput(state);
+  const fed = Math.floor(((built + coming) * expected) / each);
+  const which =
+    coming > 0
+      ? 'With those that are being built, the greenhouses'
+      : built > 1
+        ? 'The greenhouses'
+        : 'The greenhouse';
+  return `${which} can feed ${fed} people, and the council plans for ${Math.round(expected)}. ${stores}`;
 }
 
 type AddNeed = (
@@ -511,8 +584,20 @@ function hasSunk(state: ColonyState): boolean {
   return state.log.some((event) => event.kind === 'shortage' && event.shortage === 'lift');
 }
 
+/** Person-days in one step without anything to do, from which on a council meets at once. */
+const IDLE_DAYS = 45;
+
 /** Building sites that one council can still oversee. */
 const MOST_PROJECTS = 60;
+
+/**
+ * Whether people share beds in a town that builds itself. A house takes more panels than most
+ * things, so it would never be built if everything smaller took them first.
+ */
+function isCrowded(state: ColonyState): boolean {
+  if (!state.ship || shipBeds(state) > 0) return false;
+  return living(state).length > standing(state, 'house').length * HOUSE_CAPACITY;
+}
 
 export const plannerSystem: ColonySystem = {
   id: 'planner',
@@ -532,19 +617,25 @@ export const plannerSystem: ColonySystem = {
     'power',
     'farm',
   ],
-  writes: ['projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
+  writes: ['ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
   step(context) {
     const { state } = context;
-    if (state.clock.step % 3 !== 0) return;
+    // A council that still builds its first town also meets when people stand idle.
+    const isIdle = state.ship !== null && state.labor.idle > IDLE_DAYS;
+    if (state.clock.step % 3 !== 0 && !isIdle) return;
     if (living(state).length === 0 || state.society.leaving !== null || state.society.strike)
       return;
-    const slots = Math.min(MOST_PROJECTS, 1 + Math.floor(state.labor.spare / 45));
+    // Before everybody has a house, few sites that get on are better than many that do not.
+    const perSite = state.ship && state.ship.aboard > 0 ? 90 : 45;
+    const slots = Math.min(MOST_PROJECTS, 1 + Math.floor(state.labor.spare / perSite));
     const reserve = repairReserve(context);
     const upkeep = yearlyUpkeep(context);
     noticeTooFew(context, living(state).length);
     const patience = heldBack(state);
     let isShort = false;
-    for (const need of assessNeeds(context)) {
+    const needs = foundryBeforeTheLastPanels(context, assessNeeds(context));
+    const chosen: { kind: StructureKind; decision: number }[] = [];
+    for (const need of needs) {
       if (state.projects.length >= slots) break;
       if (need.kind === 'reactor' && state.supply.reactorKits < 1) continue;
       const type = STRUCTURE_TYPES[need.kind];
@@ -556,13 +647,21 @@ export const plannerSystem: ColonySystem = {
       const urgent = need.urgency > 2 || (need.have === 0 && isLastFoundry(context, need.kind));
       const metal = partsToSpare(context, upkeep.parts, urgent);
       const material = materialFor(context, need.kind);
+      const keepPanels = mayUseKeptPanels(need.kind) ? 0 : panelsKept(context);
       const electronics = electronicsFor(state, need.kind);
       // Saving parts instead of building what makes them would be the wrong kind of care.
       const held = urgent || need.kind === 'workshop' ? LEAST_HELD : patience;
       const keepParts = reserve.parts * held;
       const keepElectronics = reserve.electronics * (urgent ? LEAST_HELD : patience);
       // A large colony builds several of a kind at once, or it would never catch up with its age.
-      const wanted = Math.ceil(Math.min(need.want - need.have, slots / 4));
+      const wanted = Math.ceil(
+        Math.min(
+          need.want - need.have,
+          slots / 4,
+          // The first foundry is a matter of life. A second one is a wish like any other.
+          need.kind === 'foundry' && state.ship && need.have === 0 ? 1 : Infinity,
+        ),
+      );
       const count = Math.floor(
         Math.min(
           wanted,
@@ -570,7 +669,7 @@ export const plannerSystem: ColonySystem = {
           filled,
           berths,
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
-          material > 0 ? state.stocks.material / material : Infinity,
+          material > 0 ? (state.stocks.material - keepPanels) / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,
           type.parts > 0 ? metal / type.parts : Infinity,
           electronics > 0 ? (state.stocks.electronics - keepElectronics) / electronics : Infinity,
@@ -579,7 +678,7 @@ export const plannerSystem: ColonySystem = {
       if (count < 1) {
         if (metal < type.parts) isShort = true;
         // Save up for what matters most instead of spending on something smaller.
-        if (urgent) break;
+        if (urgent || (need.kind === 'house' && isCrowded(state))) break;
         continue;
       }
       move(state, 'building', {
@@ -604,16 +703,21 @@ export const plannerSystem: ColonySystem = {
         }.`,
         causes: [...answeredBy(context, need.kind, left), ...need.causes, { fact: need.reason }],
       });
+      chosen.push({ kind: need.kind, decision });
       for (let i = 0; i < count; i += 1) {
         state.projects.push({
+          ...stakeOut(state, need.kind, decision),
           id: state.counters.project,
-          kind: need.kind,
           laborDone: 0,
+          haul: haulTo(state, material, type.parts + electronics),
           decision,
         });
         state.counters.project += 1;
       }
     }
+    const second = needs.find(({ kind }) => !chosen.some((one) => one.kind === kind));
+    if (second) notePutOff(context, chosen, second, storesOf(context, dailyNeeds(context), upkeep));
+    noteNoPanels(context, needs[0]?.kind);
     // While something is still being built, nobody would say that building has stopped.
     if (isShort && state.projects.length === 0) haltBuilding(context, upkeep.parts);
     else endHalt(context, upkeep.parts);

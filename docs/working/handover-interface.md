@@ -23,7 +23,7 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 ## Not there yet in `?ui=edges`
 
 - **Three things that the old page can do:** choose the hour of the day or the day in the sky, go to an eclipse, and copy the link to a colony. The address in the browser is right all the time, so it can be copied by hand.
-- **The shared colony** was not opened in any of the new layouts.
+- **The shared colony** was not opened in the edges.
 - **Finding by a few letters:** a person, a building, or a told moment. The logic is ready in `play/find.ts`, and it needs a place.
 - **On a phone** nothing ends the page, but before a landing the row of worlds and the column of distances touch, and a card can lie over an open window.
 
