@@ -1,0 +1,171 @@
+{
+  "01-t1e-dry": {
+    "ms": 92,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 2204534,
+    "calls": 407,
+    "textures": 15
+  },
+  "02-t1e-shower": {
+    "ms": 333,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 4763686,
+    "calls": 411,
+    "textures": 15
+  },
+  "03-t1e-after": {
+    "ms": 48,
+    "eye": [
+      27758,
+      33928,
+      5055
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 878652,
+    "calls": 187,
+    "textures": 15
+  },
+  "04-maren-shower": {
+    "ms": 128,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 4080393,
+    "calls": 399,
+    "textures": 15
+  },
+  "05-maren-after": {
+    "ms": 63,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 846182,
+    "calls": 173,
+    "textures": 15
+  },
+  "06-titan-shower": {
+    "ms": 160,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 5471454,
+    "calls": 591,
+    "textures": 14
+  },
+  "07-maren-high": {
+    "ms": 139,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 3870051,
+    "calls": 674,
+    "textures": 15
+  },
+  "08-maren-2.5m-lower": {
+    "ms": 163,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 4143910,
+    "calls": 686,
+    "textures": 15
+  },
+  "09-maren-low-evening": {
+    "ms": 136,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 3494579,
+    "calls": 356,
+    "textures": 15
+  },
+  "10-maren-eclipse": {
+    "ms": 796,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.26,
+    "error": 0,
+    "triangles": 4401174,
+    "calls": 642,
+    "textures": 15
+  },
+  "12-maren-bed-shower": {
+    "ms": 159,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 4699313,
+    "calls": 509,
+    "textures": 15
+  },
+  "13-maren-bed-after": {
+    "ms": 87,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 3582497,
+    "calls": 449,
+    "textures": 15
+  },
+  "11-r1740-low": {
+    "ms": 177,
+    "eye": [
+      27167,
+      33397,
+      5040
+    ],
+    "star": 0.74,
+    "error": 0,
+    "triangles": 3337697,
+    "calls": 372,
+    "textures": 15
+  }
+}
