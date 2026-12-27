@@ -120,6 +120,11 @@ const FAST_DAYS = 2;
 const STOCKED: ReadonlySet<ObjectKind> = new Set(['stores-rack', 'panels', 'home-ship-load']);
 /** People pull the stakes out when so much of the work is done, as a share, and set the first poles. */
 const STAKES_UNTIL = 0.06;
+/**
+ * So many days from one picture to the next, and nobody has followed them, as when a computer has
+ * slept. In front of the quiet window, this is a bit more than a minute.
+ */
+const LEAP = 0.15;
 /** Where a lamp stands before a site, as a share of its width, and in meters before its cloth. */
 const LANTERN = { right: 0.44, ahead: 1.5 };
 /**
@@ -770,6 +775,7 @@ export class ShownColony {
    */
   moveTo(day: number, clock: number, passed = 0, playing = false): void {
     const { state, plan } = this;
+    this.isJump ||= Math.abs(day - this.day) > LEAP;
     this.day = day;
     this.clock = clock;
     this.passed = passed;

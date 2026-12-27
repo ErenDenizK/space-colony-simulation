@@ -156,6 +156,17 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     expect(living.told.acts.has(row)).toBe(false);
   });
 
+  it('is as far as the state says after a leap that nobody has followed', () => {
+    const living = townOn(54.45);
+    const isCovered = (): boolean =>
+      living.colony.covers.some(({ over }) => living.colony.plan.placements[over]!.plot === PLOT);
+    expect(isCovered()).toBe(true);
+    // The clock leaps, and the page itself has counted no seconds in between.
+    living.day = 57.2;
+    living.watch(5);
+    expect(isCovered()).toBe(false);
+  });
+
   it('gets its people from the ship, who have one home at any moment', () => {
     const living = townOn(BUILT - 0.02);
     const { colony, told } = living;

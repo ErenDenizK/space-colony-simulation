@@ -95,17 +95,17 @@ export function loosePiece(variant: number): ObjectModel {
   const load = loadOf(variant);
   const { isAhead, out, up } = slotOf(load, i);
   const shape = new Shape().at(0, -up, -out, isAhead ? 0 : Math.PI);
-  piece(shape, load, i, true);
+  piece(shape, load, i, true, true);
   const size = { width: PANEL.width, depth: 1, height: load === 'frames' ? TIMBER.long : PANEL.height };
   return modelOf({ mesh: shape.build(), ...size, windows: [] });
 }
 
 /** Draws the piece number `i` of a rack. Of those on one side, only the last one shows its hole. */
-function piece(shape: Shape, load: Load, i: number, isLast: boolean): void {
+function piece(shape: Shape, load: Load, i: number, isLast: boolean, isLoose = false): void {
   // Each has its own luck, so nothing changes about those that lie there when another one comes.
   const random = new RandomStream('panels', 'piece', i);
   if (load === 'frames') {
-    timbers(shape, i, random);
+    timbers(shape, i, random, isLoose);
     return;
   }
   const light = random.between(0.92, 1.08);
@@ -147,7 +147,7 @@ function piece(shape: Shape, load: Load, i: number, isLast: boolean): void {
 }
 
 /** Timbers for frames that count as one piece, and with every other pair a roll of canvas. */
-function timbers(shape: Shape, piece: number, random: RandomStream): void {
+function timbers(shape: Shape, piece: number, random: RandomStream, isLoose: boolean): void {
   const isAhead = piece % 2 === 0;
   for (let i = 0; i < TIMBER.each; i += 1) {
     const light = random.between(0.8, 1.35);
@@ -170,11 +170,16 @@ function timbers(shape: Shape, piece: number, random: RandomStream): void {
   const aside = random.between(-0.06, 0.06);
   const light = random.between(0.85, 1.05);
   shape.use({ color: [PALE[0] * light, PALE[1] * light, PALE[2] * light], gloss: 0.05 });
-  const [left, right] = [aside - ROLL.long / 2, aside + ROLL.long / 2];
-  shape.bar([left, up, out], [right, up, out], ROLL.radius, 10);
+  // On the ground it lies before the poles. Whoever carries both has it upright beside them, because
+  // it would be where their legs are.
+  const at = (along: number): Point =>
+    isLoose
+      ? leant(isAhead, LEANS.first, PANEL.width - ROLL.radius, along, 0)
+      : [aside - ROLL.long / 2 + along, up, out];
+  shape.bar(at(0), at(ROLL.long), ROLL.radius, 10);
   shape.use({ color: IRON, gloss: 0.1 });
-  for (const at of [left + 0.45, right - 0.45])
-    shape.bar([at - 0.03, up, out], [at + 0.03, up, out], ROLL.radius + 0.008, 10);
+  for (const along of [0.45, ROLL.long - 0.45])
+    shape.bar(at(along - 0.03), at(along + 0.03), ROLL.radius + 0.008, 10);
 }
 
 /** A place in a panel that leans on a rack: from its left edge, from its foot, and from its back. */
