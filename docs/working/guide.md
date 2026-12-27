@@ -73,7 +73,7 @@ Changed on 27 December, after the records of three days were measured (**ours**)
 
 1. **One view first.** Say which picture, film, or minute on the page should be better in the end, and have the same one from before.
 2. **Try it roughly, and let somebody else judge it at once.** The judge sees pairs from two worlds and three heights, and a short flight if anything moves. This happens within the first two hours. The first outside look at the night came after twelve, and found that its plan with a single lamp could not work. The repair took five more.
-3. **Then build in rounds.** A round ends with a judge who did not build. After three rounds without a clear gain, stop and look for another cause.
+3. **Then build in rounds, and let each one win a whole point.** A round ends with a judge who did not build. If two rounds together win less than a point, stop: polish is not what is missing. The second round on water moved sixteen pictures from 5.4 to 5.8, and three rounds on Mars ended at 6. What lifted the best frames of the same evening to 7.5 was one strong light, one color, air with depth, and a small warm sign of life, not finer stones. Obvious faults are repaired without asking anybody. The step from 6 to 8 is a question of art, and Eren wants to work it out together: bring him two or three directions that differ at first sight, not another round.
 4. **It is finished** when it is merged, stands on the normal page, and Eren has been shown the pair. What he said goes into the [register](agreed.md). If he said nothing, that stands there too.
 5. **Then write down three things:** what it took, what got better, and what got slower or worse. If a second piece has gone wrong in the same way, change the way of working before the third.
 
