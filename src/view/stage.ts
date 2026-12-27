@@ -951,7 +951,7 @@ export class Stage {
       uImage: value<Texture | null>(null),
       uTexel: value(new Vector2()),
       uLimit: value(1e6),
-      uLamps: value(new Vector2()),
+      uLamps: value(new Vector3()),
     });
     this.upMaterial = this.pass(UP_FRAGMENT, {
       uImage: value<Texture | null>(null),
@@ -2624,10 +2624,9 @@ export class Stage {
     for (const down of this.downs) {
       const u = this.downMaterial.uniforms;
       // Later passes find the lamps where the first one has put them.
-      const lamps = u.uLamps!.value as Vector2;
-      if (source === image) lamps.set(lerp(0.22, 1.1, this.daylight), 1.5);
-      else lamps.set(0, 0);
-      lamps.divideScalar(this.exposureNow);
+      const lamps = u.uLamps!.value as Vector3;
+      if (source === image) lamps.set(lerp(0.22, 1.1, this.daylight), 1.5, this.exposureNow);
+      else lamps.set(0, 0, 0);
       u.uImage!.value = source.texture;
       (u.uTexel!.value as Vector2).set(1 / source.width, 1 / source.height);
       this.draw(this.downMaterial, down);
