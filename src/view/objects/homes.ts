@@ -10,6 +10,7 @@ import manifest from 'virtual:objects';
 import { CRATES as SHAPES, GROWN_WORLDS, grownId } from '../../../objects/src/homes/grown.ts';
 import type { HomePlan } from '../../../objects/src/homes/plan.ts';
 import { homeValues, homeVersions, type BuiltWay } from '../../../objects/src/homes/versions.ts';
+import type { Wish } from '../wishes.ts';
 
 /** Number of versions of the house that came folded in the hold of the first ship. */
 export const CRATES = 6;
@@ -40,8 +41,18 @@ export const dugDepth = (variant: number): number =>
 /** How wrong a house would look that differs in one of these from what was planned. */
 const MISFIT: Readonly<Record<string, number>> = { hands: 8, matter: 6, frigid: 2, weight: 1 };
 
-/** The version of the house with this number in the order of building. */
-export function homeVariant(plan: HomePlan & { way: BuiltWay }, number: number): number {
+/** The plan of a version: the last number of its id. */
+const outlineOf = (id: string): number => Number(id.slice(id.lastIndexOf('-') + 1));
+
+/**
+ * The version of the house with this number in the order of building. A `wish` says which plan it
+ * should have, and whether it should be low. What nobody has made ready is left out of it.
+ */
+export function homeVariant(
+  plan: HomePlan & { way: BuiltWay },
+  number: number,
+  wish?: Wish,
+): number {
   const wanted = homeValues(plan);
   const misfit = (values: Readonly<Record<string, number>>): number =>
     Object.entries(MISFIT).reduce(
@@ -54,5 +65,15 @@ export function homeVariant(plan: HomePlan & { way: BuiltWay }, number: number):
   if (fits.length === 0) return number % CRATES;
   const least = Math.min(...fits.map(({ values }) => misfit(values)));
   const shapes = fits.filter(({ values }) => misfit(values) === least);
-  return shapes[number % shapes.length]!.variant;
+  if (!wish) return shapes[number % shapes.length]!.variant;
+  const like = (homes: typeof fits): number | undefined =>
+    homes.find(({ id }) => outlineOf(id) === wish.outline)?.variant;
+  // Homes for a heavier world have lower walls and hold here all the more.
+  const low = fits.filter(
+    ({ values }) =>
+      values.hands === wanted.hands &&
+      values.matter === wanted.matter &&
+      values.weight === wanted.weight! + 1,
+  );
+  return (wish.low ? like(low) : undefined) ?? like(shapes) ?? shapes[number % shapes.length]!.variant;
 }
