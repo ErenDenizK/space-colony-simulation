@@ -1188,7 +1188,7 @@ vec3 mirroredInRain(vec3 light, float share, vec3 ray, float away) {
   if (reached + grainy <= 0.0) return mirrored(light, share, ray, away, vec2(0.0));
   float foot = away / uPixelsPerRadian;
   // A pixel is long where one looks along the ground, and what is finer than it only softens the image.
-  float level = log2(max(2.0 * foot / sqrt(max(-ray.y, 0.02)) / 0.013, 1.0));
+  float level = log2(max(5.0 * foot / sqrt(max(-ray.y, 0.02)) / 0.013, 1.0));
   vec2 rough = textureLod(uNoise, vec3(p.xz * 1.2, uRain.z * 1.7), level).ba - 0.5;
   vec2 tilt = reached * (ringsAt(p.xz, 1.6 * foot) + 0.1 * uRain.w * rough);
   // The film on wet sand follows its grains, and draws a light out in the same way.
