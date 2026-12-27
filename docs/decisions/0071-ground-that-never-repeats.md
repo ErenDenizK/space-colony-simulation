@@ -37,8 +37,8 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 | What | Before | After |
 | --- | --- | --- |
 | Return of the snow at its old period of 3.4 by 2.8 m, on a world with wind and a calm one | 0.97, 0.97 | 0.05, 0.25 |
-| Strongest return of the sea ice from above, for periods up to 15, 60, and 200 m, with wind | 0.97, 0.45, 0.21 | 0.04, 0.09, 0.19 |
-| The same on the calm world | 0.98, 0.24, 0.19 | 0.14, 0.12, 0.11 |
+| Strongest return of the sea ice from above, for periods up to 15, 60, and 200 m, with wind | 0.97, 0.45, 0.21 | 0.04, 0.09, 0.13 |
+| The same on the calm world | 0.98, 0.24, 0.19 | 0.14, 0.11, 0.08 |
 | Strongest return of land, on Mars and on a world without air | 0.12, 0.10 | 0.14, 0.15 |
 | Free ends of leads in three views from 3 to 5 km, and per lead | 261, 1.9 | 62, 1.4 |
 | Reads of the noise for a pixel of ice, from 1.7 m to 330 m away | 46 to 56 | 26 to 29 |
@@ -48,7 +48,7 @@ Strangers judged 48 views drawn by lot (`docs/look/lots-1226.md`). Ice by day go
 | Small craters that have kept two thirds of their height | 3 in 10 | 1 in 7 |
 | Things in hollows, in seven towns with thin air or none | 1298 | 937 |
 
-"Return" is the autocorrelation of the picture, as a mean of four places on a world. In a single picture of 800 m of ice, where only a few leads lie, the strongest one still reaches 0.36. On the calm world, the 0.25 is no period: at 2.8 to 3.4 m it is the same in all directions, because swells of the snow are wider than that, and from 4.4 m on it is gone.
+"Return" is the autocorrelation of the picture, as a mean of four places on a world. A single picture reaches 0.28 at most, over 800 m of ice, where only a few leads lie. On the calm world, the 0.25 is no period: at 2.8 to 3.4 m it is the same in all directions, because swells of the snow are wider than that, and from 4.4 m on it is gone.
 
 The pictures for these numbers came from the real fragment shader, translated to C++ and run on the processor. Nobody has measured the time that a picture takes on a graphics card.
 
