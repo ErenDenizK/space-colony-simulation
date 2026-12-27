@@ -454,26 +454,22 @@ export class Copies {
     let isAny = false;
     for (const batch of this.batches.values()) {
       this.settle(batch);
-      const { spheres, scales } = batch;
-      const rowsAt: number[][] = batch.model.levels.map(() => []);
+      const rows: number[] = [];
       if (batch.size >= least)
         for (let i = 0; i < batch.count; i += 1) {
           if (!isWanted(which, batch.rests?.[i] ?? STILL)) continue;
-          sphere.center.fromArray(spheres, i * 4);
-          sphere.radius = spheres[i * 4 + 3]!;
-          // Hundreds of stones lie around the eye, and most are hardly wider than a point of the map.
-          if (2 * sphere.radius < texel || !beam.intersectsSphere(sphere)) continue;
-          rowsAt[this.available(batch, (texel * CAST_TEXELS) / scales[i]!, true)]?.push(i);
+          sphere.center.fromArray(batch.spheres, i * 4);
+          sphere.radius = batch.spheres[i * 4 + 3]!;
+          if (beam.intersectsSphere(sphere)) rows.push(i);
         }
-      rowsAt.forEach((rows, level) => {
-        const shown = batch.levels[level] ?? (rows.length > 0 ? this.shownAt(batch, level) : null);
-        if (!shown) return;
-        if (rows.length > 0) {
-          gather(batch, rows, shown.casters);
-          isAny = true;
-        }
-        show(shown.depth, rows.length);
-      });
+      const level = rows.length > 0 ? this.available(batch, texel * CAST_TEXELS, true) : -1;
+      const shown = level >= 0 ? this.shownAt(batch, level) : null;
+      if (shown) {
+        gather(batch, rows, shown.casters);
+        isAny = true;
+      }
+      for (const other of batch.levels)
+        if (other) show(other.depth, other === shown ? rows.length : 0);
     }
     return isAny;
   }
