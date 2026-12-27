@@ -1150,7 +1150,7 @@ export class ShownColony {
     );
   }
 
-  /** What the eye may not go through: buildings, and the envelopes above decks in the air. */
+  /** What the eye may not go through: buildings, the ship, and envelopes above decks in the air. */
   walls(): Wall[] {
     const built = this.answering().flatMap(({ asked, size: [width, height, depth], ...at }) =>
       asked.kind === 'structure' ? [{ ...at, width, height, depth }] : [],
@@ -1159,7 +1159,12 @@ export class ShownColony {
       ...{ x, y: y + BELLY, z, heading, hangs: true },
       ...{ width: DECK.length + 4, height: DECK_TOP - BELLY, depth: DECK.depth },
     }));
-    return [...built, ...envelopes];
+    const ship = this.plan.placements.flatMap((piece) => {
+      if (piece.kind !== 'home-ship' && piece.kind !== 'home-ship-cabins') return [];
+      const [width, height, depth] = box(piece);
+      return [{ ...placeOf(piece), width, height, depth }];
+    });
+    return [...built, ...ship, ...envelopes];
   }
 
   /** Where somebody is just now: outside, or behind the window of their room. */

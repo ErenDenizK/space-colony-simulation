@@ -9,6 +9,7 @@ import {
   withWorkUnderWay,
 } from '../../src/core/shared.ts';
 import { loadOn, sleepersOn, unloadedBy } from '../../src/view/aboard.ts';
+import { NeglectRecord } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { PANEL } from '../../src/view/objects/plots.ts';
 import { touchdownsOf } from '../../src/view/pad.ts';
@@ -188,6 +189,27 @@ describe('a town that people build on its survey', () => {
     expect(apart([at.x, at.z], [survey.ship.x, survey.ship.z])).toBeLessThan(0.01);
     const later = townOn(1_500).colony.middle;
     expect(apart([later.x, later.z], [survey.ship.x, survey.ship.z])).toBeGreaterThan(60);
+  });
+
+  it('shows in the foundry of the robots that it cast by day and by night for two years', () => {
+    const state = stateOn(0);
+    const [foundry] = state.structures.filter(({ kind }) => kind === 'foundry');
+    const { neglect, wreck } = new NeglectRecord(state).at(foundry!.id, 0);
+    expect(neglect).toBeGreaterThan(0.4);
+    expect(neglect).toBeLessThan(0.6);
+    // It has no metal left to cast with, but nothing of it has fallen down.
+    expect(wreck).toBe(0);
+    for (const { kind, id } of state.structures)
+      if (kind !== 'foundry') expect(new NeglectRecord(state).at(id, 0).neglect).toBe(0);
+  });
+
+  it('keeps the free eye out of the ship, up to its top', () => {
+    const { x, z } = survey.ship;
+    const over = townOn(0)
+      .colony.walls()
+      .filter((wall) => apart([wall.x, wall.z], [x, z]) < 4);
+    const foot = Math.min(...over.map(({ y }) => y));
+    expect(Math.max(...over.map(({ y, height }) => y + height)) - foot).toBeGreaterThan(20);
   });
 
   it('plans a town that stood finished as it always did, with a survey or without one', () => {
