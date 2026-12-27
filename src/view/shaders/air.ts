@@ -78,7 +78,7 @@ vec3 airTable(vec2 uv, vec4 table) {
 vec3 starlightAt(float height, float sine) {
   float r = uRadius + clamp(height, 0.0, uAirTop - 1.0);
   float top = uRadius + uAirTop;
-  float horizon = sqrt(top * top - uRadius * uRadius);
+  float horizon = sqrt(max(top * top - uRadius * uRadius, 0.0));
   float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
   float edge = -rho / r;
   float clear = clamp((sine - edge) / 0.02 + 0.5, 0.0, 1.0);

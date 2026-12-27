@@ -45,7 +45,8 @@ void findKey(vec3 p) {
   float r = max(length(from), uRadius);
   vec3 up = from / r;
   float sine = dot(up, uStarDirection);
-  float gone = uNightFrom.x > 1.0 ? uNightFrom.x : -sqrt(r * r - uRadius * uRadius) / r - 0.012;
+  // Below the middle height the difference is 0. A graphics card can make it a last digit less, and a root of that is no number.
+  float gone = uNightFrom.x > 1.0 ? uNightFrom.x : -sqrt(max(r * r - uRadius * uRadius, 0.0)) / r - 0.012;
   if (sine > gone) {
     key = Key(uStarDirection, 0.0, 0.0, 0.0);
     return;
