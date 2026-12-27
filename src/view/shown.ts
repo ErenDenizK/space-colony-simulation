@@ -733,6 +733,7 @@ export class ShownColony {
         (row) => apron[row] ?? 1,
       );
     }
+    this.town.tread(this.isNewPicture || watch.playing ? null : watch.walked);
     if (this.reading.layout.flotilla !== this.town.flotilla)
       this.town.setFlotilla(this.reading.layout.flotilla);
     this.reading.layout.flotilla?.moveTo(this.day);
@@ -976,11 +977,12 @@ export class ShownColony {
   /** Lets people walk on and rotors turn. Returns false if nothing moves. */
   walk(walked: number, shadows: boolean): boolean {
     const { isOutdated } = this;
+    const isTrodden = this.town.tread(walked);
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true, exact: false });
     // Those who were outside when the eye last saw them have to leave, even if nobody follows.
     const { lookout, aloft } = this.plan;
     if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !lookout && !aloft)
-      return false;
+      return isTrodden;
     this.move(walked, shadows || isOutdated, isOutdated);
     return true;
   }

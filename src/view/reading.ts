@@ -48,7 +48,7 @@ import { giantBearing, starDirection } from './sky.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
-import { stretchesOf, waysOf } from './ways.ts';
+import { nameOf, stretchesOf, waysOf, type Stretch } from './ways.ts';
 import { pathsAround, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
@@ -124,6 +124,11 @@ interface Layout {
   places: Places;
   /** Null where no ground is. */
   nearStones: NearStones | null;
+  /**
+   * Every piece of a street that has ever been shown, by name. No stone lies there. Those that have
+   * gone since would let stones appear, while somebody looks.
+   */
+  cleared: ReadonlyMap<string, Stretch>;
   /** The rafts of a town at sea. */
   flotilla: Flotilla | null;
 
@@ -250,6 +255,7 @@ function* layOut(
   yield;
 
   let nearStones: NearStones | null = null;
+  const cleared = new Map(before?.cleared);
   if (drawn) {
     nearStones = new NearStones({
       heightAt: (x, z) => drawn(x, z) + lift(x, z),
@@ -259,15 +265,12 @@ function* layOut(
       blocks: world.mesh.blocks,
       key: planet.id,
     });
-    nearStones.avoid(
-      placements,
-      stretchesOf(ways, () => 1),
-      traces?.holes,
-    );
+    for (const stretch of stretchesOf(ways, () => 1)) cleared.set(nameOf(stretch), stretch);
+    nearStones.avoid(placements, [...cleared.values()], traces?.holes);
     yield;
   }
   const layout: Layout = {
-    ...{ key, planned, added, plan, names, places, nearStones },
+    ...{ key, planned, added, plan, names, places, nearStones, cleared },
     sites: new Sites(plan, (x, z) => probe(x, z).y, { names, before: before?.sites }),
     flotilla: plan.fleet ? new Flotilla(plan.fleet, world) : null,
     bends: new Map(),

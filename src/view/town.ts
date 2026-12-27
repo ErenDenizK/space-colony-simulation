@@ -53,7 +53,8 @@ import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import { ownerOrSpot } from './names.ts';
-import { troddenBy, stretchesOf, waysOf, type Way } from './ways.ts';
+import { Streets } from './streets.ts';
+import type { Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -259,10 +260,7 @@ export class Town {
   private lampSeen: { focus: Vector3; position: Vector3 } | null = null;
   private litTexture: DataTexture | null = null;
   private lampPlaces: DataTexture | null = null;
-  private paths: readonly WornPath[] = [];
-  private ways: readonly Way[] = [];
-  /** Whether anybody goes there by now, for each of them. */
-  private trodden: readonly number[] = [];
+  private readonly streets = new Streets();
   /** The ground around all that stands here, for whoever draws finer things on it. */
   readonly settled: GroundMap;
   private sparks: Points | null = null;
@@ -374,6 +372,7 @@ export class Town {
       () => 0,
       () => 0,
     );
+    this.tread(null);
     this.setLights(new Float32Array(0), null);
     this.settled.setWarmth([]);
     this.setSettling(
@@ -459,9 +458,7 @@ export class Town {
     const { fresh } = this.settled;
     const usedAt = (row: number): number => fresh[row] ?? 1;
     return [
-      this.ways.flatMap((what, i) =>
-        this.trodden[i] ? [{ what, used: Math.min(...what.ends.map(usedAt)) }] : [],
-      ),
+      this.streets.inUse(usedAt),
       this.placements.flatMap((what, row) =>
         (this.grown[row] ?? 0) > 0.6 ? [{ what, used: usedAt(row) }] : [],
       ),
@@ -486,7 +483,7 @@ export class Town {
 
   /**
    * Places the objects. Rows of `growth`, `wear`, `marks`, and `apron` match `placements`. The last
-   * one is that of `Shown` in `sites.ts`.
+   * one is that of `Shown` in `sites.ts`. The ways on the ground change with the next `tread`.
    */
   setSettlement(
     placements: readonly Placement[],
@@ -511,7 +508,12 @@ export class Town {
         this.town = Math.max(this.town, away);
     });
     this.areas.setTown(this.town);
-    this.layWays(paths);
+    // Feet wear a new way while people heap soil against the walls, and not all at once.
+    this.streets.lay(
+      placements,
+      paths,
+      (row) => this.grown[row]! * Math.min(1, 2 * (this.aprons[row] ?? 1)),
+    );
     this.walksStale = true;
     this.copiesStale = true;
     this.shadowsStale = true;
@@ -520,18 +522,16 @@ export class Town {
     this.windowsStale = true;
   }
 
-  /** Presses the ways into the ground on which people go by now. Most days bring no other. */
-  private layWays(paths: readonly WornPath[]): void {
-    const isNew = paths !== this.paths;
-    if (isNew) this.ways = paths.length > 0 ? waysOf(this.placements, paths) : [];
-    this.paths = paths;
-    // Feet wear a new way while people heap soil against the walls, and not all at once.
-    const growth = (row: number): number =>
-      this.grown[row]! * Math.min(1, 2 * (this.aprons[row] ?? 1));
-    const used = this.ways.map((way) => troddenBy(way, growth));
-    if (!isNew && used.every((one, i) => one === this.trodden[i])) return;
-    this.trodden = used;
-    this.settled.setWays(stretchesOf(this.ways, growth));
+  /**
+   * Presses the ways into the ground on which people go by now, as far as they have worn it after
+   * some seconds, or at once without seconds. Returns whether that has changed anything.
+   */
+  tread(seconds: number | null): boolean {
+    const stretches = this.streets.at(seconds);
+    if (!stretches) return false;
+    this.settled.setWays(stretches);
+    this.walksStale = true;
+    return true;
   }
 
   /** Changes how things look, but not their shape: their colors, and the plants in the beds. */

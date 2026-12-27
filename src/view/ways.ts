@@ -460,26 +460,59 @@ function numberer(): (a: number, b: number) => number {
   };
 }
 
-const numbered = new WeakMap<readonly Way[], readonly (readonly number[])[]>();
+const numbered = new WeakMap<readonly Way[], readonly (readonly (number | null)[])[]>();
+
+/** Places closer than a centimeter are one corner. A way that has bent twice misses it by a hair. */
+const inCentimeters = ([x, z]: Way['points'][0]): [number, number] => [
+  Math.round(x * 100),
+  Math.round(z * 100),
+];
+
+/** The same for both ends of a stretch in either order. */
+export const nameOf = ({ from, to }: Pick<Stretch, 'from' | 'to'>): string =>
+  [from, to]
+    .map((end) => inCentimeters(end).join())
+    .sort()
+    .join(' ');
+
+const inDecimeters = (meters: number): string => meters.toFixed(1);
 
 /**
- * A number for each piece of each way. Ways that have been joined share their corners exactly, in
- * either direction, and so they share these numbers. They stay the same while the town grows.
+ * A name for a way. Its ends lie where they are when the town is laid out anew, but they get other
+ * rows. A way that bends around something new is as long as no other between its ends.
  */
-function piecesOf(ways: readonly Way[]): readonly (readonly number[])[] {
+export function wayNameOf({ points }: Pick<Way, 'points'>): string {
+  const length = points
+    .slice(1)
+    .reduce((sum, [x, z], i) => sum + Math.hypot(x - points[i]![0], z - points[i]![1]), 0);
+  const ends = [points[0]!, points.at(-1)!].flatMap((end) => end.map(inDecimeters));
+  return [...ends, inDecimeters(length)].join(' ');
+}
+
+/**
+ * A number for each piece of each way. Ways that have been joined share their corners, in either
+ * direction, and so they share these numbers. They stay the same while the town grows. A piece
+ * without length has none.
+ */
+function piecesOf(ways: readonly Way[]): readonly (readonly (number | null)[])[] {
   const known = numbered.get(ways);
   if (known) return known;
   const cornerOf = numberer();
   const pieceOf = numberer();
   const pieces = ways.map(({ points }) => {
-    const corners = points.map(([x, z]) => cornerOf(x, z));
-    return corners
-      .slice(1)
-      .map((to, i) => pieceOf(Math.min(corners[i]!, to), Math.max(corners[i]!, to)));
+    const corners = points.map((point) => cornerOf(...inCentimeters(point)));
+    return corners.slice(1).map((to, i) => {
+      const from = corners[i]!;
+      return from === to ? null : pieceOf(Math.min(from, to), Math.max(from, to));
+    });
   });
   numbered.set(ways, pieces);
   return pieces;
 }
+
+/** Half the width of a way on which so many people go, in meters. Where many go, it is wider. */
+export const widthFor = (load: number): number =>
+  Math.min(LANE + 0.13 * Math.sqrt(load), WIDEST_LANE);
 
 /** Steps in which a way is trodden in. Each of them lays the ground of the whole town anew. */
 const TREAD_STEPS = 5;
@@ -509,6 +542,7 @@ export function stretchesOf(ways: readonly Way[], grown: (row: number) => number
     const { points } = way;
     const [used, loads] = [way.used * share, way.loads * share];
     numbers[row]!.forEach((number, i) => {
+      if (number === null) return;
       const known = pieces.get(number);
       if (known) {
         known.load += used;
@@ -520,19 +554,19 @@ export function stretchesOf(ways: readonly Way[], grown: (row: number) => number
   /** For each corner, how many people come by, and how many of them on the busiest piece. */
   const corners: { all: number; most: number }[] = [];
   for (const { from, to, load } of pieces.values())
-    for (const [x, z] of [from, to]) {
-      const corner = (corners[cornerOf(x, z)] ??= { all: 0, most: 0 });
+    for (const end of [from, to]) {
+      const corner = (corners[cornerOf(...inCentimeters(end))] ??= { all: 0, most: 0 });
       corner.all += load;
       corner.most = Math.max(corner.most, load);
     }
   /** 0 where a way only goes on, and 1 where as many turn off as go on. */
-  const meetsAt = ([x, z]: Way['points'][0]): number => {
-    const { all, most } = corners[cornerOf(x, z)]!;
+  const meetsAt = (end: Way['points'][0]): number => {
+    const { all, most } = corners[cornerOf(...inCentimeters(end))]!;
     return clamp(all / most - 2, 0, 1);
   };
   return [...pieces.values()].map(({ from, to, load, loads }) => ({
     ...{ from, to, load, loads },
-    half: Math.min(LANE + 0.13 * Math.sqrt(load), WIDEST_LANE),
+    half: widthFor(load),
     meets: [meetsAt(from), meetsAt(to)],
   }));
 }

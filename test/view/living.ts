@@ -14,15 +14,17 @@ import { wreckIn } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import type { Movement } from '../../src/view/objects/motions.ts';
 import { atOnce, type Place } from '../../src/view/reading.ts';
+import type { WornPath } from '../../src/view/paths.ts';
 import type { Placement, SettlementPlan } from '../../src/view/settlement.ts';
-import { padLift, type Settling } from '../../src/view/settling.ts';
+import { padLift, trampled, type Settling } from '../../src/view/settling.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import { isBehind } from '../../src/view/sites.ts';
+import { Streets } from '../../src/view/streets.ts';
 import type { Town } from '../../src/view/town.ts';
 import type { Outsider } from '../../src/view/traffic.ts';
 import { isCovered } from '../../src/view/unfolding.ts';
 import type { Ring } from '../../src/view/warmth.ts';
-import { stretchesOf, waysOf, type Stretch } from '../../src/view/ways.ts';
+import { nameOf, stretchesOf, wayNameOf, waysOf, type Stretch } from '../../src/view/ways.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 
 /** Seconds between two pictures of the small window. */
@@ -31,6 +33,9 @@ export const PICTURE_SECONDS = 1 / 12;
 const LANDING_CLOCK = 0.5;
 /** Seconds between two moments that the page sets. See `Visit.attend`. */
 const MOMENT_SECONDS = 4;
+
+/** Walks from one house that calm ground remembers. See `Treading.pressing`. */
+const WALKS_KEPT = 300;
 
 /** What the picture was told last. */
 export class Told {
@@ -44,10 +49,13 @@ export class Told {
   acts: ReadonlyMap<number, Movement> = new Map();
   settling: Settling | null = null;
   rings: readonly Ring[] = [];
+  /** What the ground shows of the streets. */
+  stretches: readonly Stretch[] = [];
+  readonly streets = new Streets();
 
   setSettlement(
     placements: readonly Placement[],
-    _paths: unknown,
+    paths: readonly WornPath[],
     growth: (row: number) => number,
     wear: (row: number) => number,
     marks: (row: number) => number,
@@ -55,8 +63,14 @@ export class Told {
     const rows = placements.map((_, row) => row);
     this.placements = placements;
     this.growth = rows.map(growth);
+    this.streets.lay(placements, paths, growth);
     this.wear = rows.map(wear);
     this.marks = rows.map(marks);
+  }
+  tread(seconds: number | null): boolean {
+    const stretches = this.streets.at(seconds);
+    if (stretches) this.stretches = stretches;
+    return stretches !== null;
   }
   setWear(wear: readonly number[]): void {
     this.wear = wear;
@@ -216,6 +230,10 @@ const LIMITS: Readonly<Record<string, number>> = {
   ground: 0.02,
   frost: 0.3,
   eye: 0.01,
+  // How far feet have pressed the ground, from 0 to 1.
+  street: 0.08,
+  // The share of the prints on a way that are there.
+  prints: 0.1,
 };
 /** The same for whatever moves: meters over the ground and upward, and radians. */
 const MOVES: Readonly<Record<string, { goes: number; rises: number; turns: number }>> = {
@@ -252,6 +270,8 @@ interface Sight {
   shapes: readonly string[];
   /** Whatever else has a number, such as doors and frost. */
   others: ReadonlyMap<string, number>;
+  /** What feet have left on the ground. */
+  pressed: ReadonlyMap<string, number>;
   /** Whatever moves, by a name that it keeps. */
   moving: ReadonlyMap<string, Placement>;
 }
@@ -285,6 +305,9 @@ export class Watcher {
         if ((kind === 'walker' || kind === 'rover') && isBehind(cover, x, z))
           this.note(`${name} is in a cloth`, Infinity);
     if (before.plan !== now.plan) this.compareStreets(before, now);
+    if (before.pressed !== now.pressed)
+      for (const name of new Set([...before.pressed.keys(), ...now.pressed.keys()]))
+        this.compare(name, before.pressed.get(name) ?? 0, now.pressed.get(name) ?? 0);
   }
 
   private note(what: string, times: number): void {
@@ -423,6 +446,28 @@ function groundsOf({ colony: { plan }, told: { settling } }: Living): readonly n
   return leveled.lifts;
 }
 
+/**
+ * How far feet have pressed each piece of a street, as the shader has it (see `WAYS` in
+ * `settled.ts`), and how much of the prints on each way is there.
+ */
+const pressed = new WeakMap<readonly Stretch[], ReadonlyMap<string, number>>();
+function pressedOn({ stretches, streets }: Told): ReadonlyMap<string, number> {
+  const known = pressed.get(stretches);
+  if (known) return known;
+  const all = new Map([
+    ...stretches.map((stretch): [string, number] => {
+      const { load } = stretch;
+      const worn = trampled(WALKS_KEPT * load) * (0.22 + (0.78 * load) / (load + 0.8));
+      return [`street ${nameOf(stretch)}`, worn];
+    }),
+    ...streets
+      .inUse(() => 1)
+      .map(({ what, used }): [string, number] => [`prints ${wayNameOf(what)}`, used]),
+  ]);
+  pressed.set(stretches, all);
+  return all;
+}
+
 /** All that the picture was told last, called by what it is about and never by a row. */
 function sightOf(living: Living): Sight {
   const { colony, told } = living;
@@ -476,5 +521,5 @@ function sightOf(living: Living): Sight {
     nths.set(thing.kind, nth + 1);
     moving.set(`${thing.kind} ${'figure' in thing ? thing.figure : nth}`, thing);
   }
-  return { plan, names, values, shapes, others, moving };
+  return { plan, names, values, shapes, others, pressed: pressedOn(told), moving };
 }

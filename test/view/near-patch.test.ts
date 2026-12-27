@@ -188,11 +188,11 @@ describe('the map of what has settled', () => {
     expect(count(draw)).toBe(6);
     expect(count(draw)).toBe(0);
     const { version } = map;
-    expect(map.changedSince(version)).toBeNull();
+    expect(map.changedSince(version)).toEqual([]);
     set(-300, 302);
-    const [left, , right] = map.changedSince(version)!;
-    expect(left).toBeGreaterThan(100);
-    expect(right).toBeGreaterThan(302);
+    const areas = map.changedSince(version);
+    expect(Math.min(...areas.map(([left]) => left))).toBeGreaterThan(100);
+    expect(Math.max(...areas.map(([, , right]) => right))).toBeGreaterThan(302);
     // Only the last one lies there.
     expect(count(draw)).toBe(0);
     set(-302, 302);

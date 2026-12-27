@@ -23,6 +23,8 @@ A field that somebody adds to `ShownColony` is remembered without another line o
 
 **Streets stay where feet have worn them** (`kept-ways.ts`). The plan looks for the best streets of a whole town, so one new house changed a little of each. When a school came, 838 of 6,199 meters of streets lay elsewhere in the next picture. A later layout now keeps the streets of the one before. They only bend around what stands on them now (`Plot.passedBy`), and whoever is new goes to the nearest of them. The same school moves 72 meters, all right beside it.
 
+**A street bends within a minute** (`streets.ts`). Feet wear the new piece into the ground while dust covers the old one and the prints on it. Each piece of ground goes evenly from as worn as it was to as worn as it will be, in 20 small steps. The number of people would be the wrong thing to change evenly, because the first few wear bare ground far more than the hundredth. Only the ground around a piece that changes is drawn anew. No stone appears where a street has been, for as long as the page is open. While years fly, and in a new picture, all of it is there at once.
+
 **Whoever is on the way walks around what is new.** The line that somebody walks on was laid when they set out, and a step may put a building on it. The rest of the line then bends around the place, from where they are just now (`Traffic.goAround`). A rover changes over to its new track where both tracks are the same, so nobody sees it turn off. Without this, somebody walks through the scaffold of a new house.
 
 **A building site goes on through a step** (`Sites`). Its scaffold keeps its place and its shape, although the town around it is another one and its row has changed.
@@ -68,6 +70,6 @@ A field that somebody adds to `ShownColony` is remembered without another line o
 The Mac filmed four steps in the small window, 12 pictures a second at 960 x 600 points, in the real page.
 
 - **Nobody sees the step from the usual place.** The longest gap between two pictures around it was 120 and 192 ms, and 83 is normal. The eye rose 2.8 cm in 26 seconds from a free place, and not at all from the usual one.
-- **Near the ground, one thing changes at once:** the street that bends, and with it the slabs of rock beside it, because slabs give way to streets. It is not repaired yet. The old street has to fade while the new one is trodden in.
+- **Near the ground, one thing changed at once:** the street that bends, and with it the slabs of rock beside it, because slabs give way to streets. It is repaired since, see above. The tests know it now, and no film has shown the repair yet. Loose stones on the new piece still go in one picture.
 - **Lines before doors look like people who wait.** In seven minutes each, three towns on Mars had 0, 3, and 1 waiting groups, with at most three people at a door for nine seconds. A long line has only been seen by the tests.
 - **The light had jumped all along,** with or without a step. The star moved every 0.7 seconds, and the shade of the clouds lagged up to 27 meters. Both now follow every picture, for 0.7 ms.

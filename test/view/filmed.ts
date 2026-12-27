@@ -108,6 +108,11 @@ class NotingTown {
     this.paths = paths;
   }
 
+  /** While years fly, a street is as worn as those who use it have made it, which `ways` tells. */
+  tread(): boolean {
+    return false;
+  }
+
   setWear(wear: readonly number[]): void {
     this.worn = wear;
   }

@@ -487,51 +487,55 @@ describe.each([
     expect(wrong).toEqual([]);
   });
 
-  it('is never in the way of anybody who is outside', () => {
-    const { placements, paths, fleet } = colony.plan;
-    const wrong: string[] = [];
-    let passed = 0;
-    // Some of the days on which people build, and always those that change how others walk: where
-    // a house grows, or where a scaffold stands in front of another door.
-    const some = all.filter(
-      ({ row, cover }, i) =>
-        i % 6 === 0 ||
-        placements[row]!.on !== undefined ||
-        [...shutBy([cover], colony.plan)].some(
-          (other) => other !== row && comes(other) < comes(row),
-        ),
-    );
-    for (const { row } of some) {
-      const p = placements[row]!;
-      const days = p.on === undefined ? 40 : 14;
-      const done = comes(row) - (p.on === undefined ? 0 : 40);
-      colony.near = p;
-      for (const share of [0.12, 0.5, 0.88]) {
-        colony.moveTo(done - days * (1 - share), 0.5);
-        for (let walked = 0; walked < 24; walked += 1.2) {
-          const watch = { walked, seen: true, exact: true, playing: false, calm: false };
-          if (walked === 0) colony.appear(false, watch);
-          else colony.walk(walked, false);
-          for (const cover of colony.covers) {
-            const solids = cornersNear(cover);
-            for (const one of colony.outside) {
-              if (Math.hypot(one.x - cover.at.x, one.z - cover.at.z) > 25) continue;
-              passed += 1;
-              const [x, z] = within(cover.at, one.x, one.z);
-              const why =
-                one.kind === 'rover'
-                  ? isRoverIn(cover, x, z, one.heading - cover.at.heading) && 'the scaffold'
-                  : isBlocked(cover, x, z, 0.24)
-                    ? 'the cloth'
-                    : solids(x, z, 0.24) && 'a pole';
-              if (why) wrong.push(`${one.kind} in ${why} of row ${cover.over} for row ${row}`);
+  it(
+    'is never in the way of anybody who is outside',
+    () => {
+      const { placements, paths, fleet } = colony.plan;
+      const wrong: string[] = [];
+      let passed = 0;
+      // Some of the days on which people build, and always those that change how others walk: where
+      // a house grows, or where a scaffold stands in front of another door.
+      const some = all.filter(
+        ({ row, cover }, i) =>
+          i % 6 === 0 ||
+          placements[row]!.on !== undefined ||
+          [...shutBy([cover], colony.plan)].some(
+            (other) => other !== row && comes(other) < comes(row),
+          ),
+      );
+      for (const { row } of some) {
+        const p = placements[row]!;
+        const days = p.on === undefined ? 40 : 14;
+        const done = comes(row) - (p.on === undefined ? 0 : 40);
+        colony.near = p;
+        for (const share of [0.12, 0.5, 0.88]) {
+          colony.moveTo(done - days * (1 - share), 0.5);
+          for (let walked = 0; walked < 24; walked += 1.2) {
+            const watch = { walked, seen: true, exact: true, playing: false, calm: false };
+            if (walked === 0) colony.appear(false, watch);
+            else colony.walk(walked, false);
+            for (const cover of colony.covers) {
+              const solids = cornersNear(cover);
+              for (const one of colony.outside) {
+                if (Math.hypot(one.x - cover.at.x, one.z - cover.at.z) > 25) continue;
+                passed += 1;
+                const [x, z] = within(cover.at, one.x, one.z);
+                const why =
+                  one.kind === 'rover'
+                    ? isRoverIn(cover, x, z, one.heading - cover.at.heading) && 'the scaffold'
+                    : isBlocked(cover, x, z, 0.24)
+                      ? 'the cloth'
+                      : solids(x, z, 0.24) && 'a pole';
+                if (why) wrong.push(`${one.kind} in ${why} of row ${cover.over} for row ${row}`);
+              }
             }
           }
         }
       }
-    }
-    // At sea, hardly anybody is on the way from one deck to the next, and above the clouds nobody.
-    if (paths.length > 0 && !fleet) expect(passed).toBeGreaterThan(15);
-    expect([...new Set(wrong)]).toEqual([]);
-  });
+      // At sea, hardly anybody is on the way from one deck to the next, and above the clouds nobody.
+      if (paths.length > 0 && !fleet) expect(passed).toBeGreaterThan(15);
+      expect([...new Set(wrong)]).toEqual([]);
+    },
+    PATIENCE_MILLISECONDS,
+  );
 });

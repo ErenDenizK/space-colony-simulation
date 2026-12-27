@@ -13,7 +13,7 @@ import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Placement } from './settlement.ts';
 import { treadOf, WALKS_A_DAY } from './settling.ts';
-import type { Way } from './ways.ts';
+import { wayNameOf, type Way } from './ways.ts';
 
 /** Length of a step, half the distance between both feet, and half the length of a boot, in meters. */
 const STEP = 0.66;
@@ -67,8 +67,6 @@ function swung(points: Walk['points'], gate: number, from: number, ahead: number
   return joins < 0 ? points : [out(from), out(ahead), ...points.slice(joins)];
 }
 
-const tenth = (meters: number): string => meters.toFixed(1);
-
 /** All walks that have left prints which are still there. */
 export function walksOf(
   homes: readonly InUse<Placement>[],
@@ -87,8 +85,7 @@ export function walksOf(
   const walks: Walk[] = [];
   for (const { what, used } of ways) {
     const { points, used: load, half, loads, gate } = what;
-    // Its ends lie where they are when the town is laid out anew, but they get other rows.
-    const key = [points[0]!, points.at(-1)!].flatMap((end) => end.map(tenth)).join(' ');
+    const key = wayNameOf(what);
     const random = new RandomStream('walkers', key);
     const faded = fadedOf(used);
     walks.push({

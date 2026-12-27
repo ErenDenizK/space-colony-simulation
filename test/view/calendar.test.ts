@@ -9,6 +9,7 @@ import { foundShared, rehearsalOf, SharedLife, TRIAL } from '../../src/core/shar
 import { atOnce, Reading, type Grounds, type Place } from '../../src/view/reading.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
 import type { Placement } from '../../src/view/settlement.ts';
+import { nameOf, stretchesOf, waysOf } from '../../src/view/ways.ts';
 import { Living, placeOn, Watcher, type Told } from './living.ts';
 
 /** Days of the colony that pass in a second of the small window. */
@@ -97,6 +98,7 @@ describe('a step of the calendar', () => {
       'everybody has turned': { moving: walkers((p) => ({ ...p, heading: p.heading + Math.PI })) },
       'everybody floats': { moving: walkers((p) => ({ ...p, y: p.y + 0.5 })) },
       'everybody is somewhere else': { moving: walkers((p) => ({ ...p, x: p.x + 1 })) },
+      'a street is missing': { stretches: told.stretches.slice(1) },
       'nobody is outside': { moving: walkers((p) => ({ ...p, kind: 'boulder' })) },
     };
     const unseen = Object.entries(errors).flatMap(([error, wrong]) => {
@@ -111,6 +113,32 @@ describe('a step of the calendar', () => {
       return watcher.jumps.length > 0 ? [] : [error];
     });
     expect(unseen).toEqual([]);
+  }, 120_000);
+
+  it('lets streets bend slowly around a new building, until they lie as the town has them', () => {
+    const living = new Living(place, states[2]!, FIRST + 2 * STEP - 0.01, DAYS_PER_SECOND);
+    living.watch(1);
+    living.day = FIRST + 2 * STEP + 0.001;
+    living.grow(states[3]!);
+    const { placements, paths } = living.colony.plan;
+    const wanted = (): Map<string, number> =>
+      new Map(
+        stretchesOf(waysOf(placements, paths), (row) => living.told.growth[row]!).map((one) => [
+          nameOf(one),
+          one.load,
+        ]),
+      );
+    const others = (): number => {
+      const all = wanted();
+      const shown = new Map(living.told.stretches.map((one) => [nameOf(one), one.load]));
+      return [...new Set([...all.keys(), ...shown.keys()])].filter(
+        (name) => Math.abs((all.get(name) ?? 0) - (shown.get(name) ?? 0)) > 0.02,
+      ).length;
+    };
+    living.watch(30);
+    expect(others()).toBeGreaterThan(50);
+    living.watch(60);
+    expect(others()).toBe(0);
   }, 120_000);
 
   it('lets a new building rise in the time that it takes in the film', () => {
