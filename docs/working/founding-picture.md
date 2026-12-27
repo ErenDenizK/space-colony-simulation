@@ -162,9 +162,10 @@ Two people can share it after step 3: one takes sites (4 and 6), one the ship (5
 
 ## What only Eren can say
 
-Go on with the first answer until he has decided. The last question has no such answer.
+Go on with the first answer until he has decided.
 
 - **Do those who stay aboard close ranks,** so that windows go dark one after another? Or do they keep their cabins, and the ship only grows dimmer?
 - **Does the ship stay for ever** as the oldest thing in the town, on every world? Or does it leave where the rules have it fly home?
 - **Is the frame right,** with the ship on the left and the houses on the right? He should see the nine pictures of step 2 first.
-- **What if step 5 is not in when the trial lands,** on December 28 at 9:00? It could land later, or keep the founding of today for good.
+
+**The trial lands later.** Its date in the rules is only a placeholder. The lead sets a new one when step 5 is in, because people who live in a ship that nobody can see would be a poor beginning. Until then, `begins`, `landsAtHour`, and `founding` stay as they are.
