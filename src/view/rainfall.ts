@@ -54,7 +54,7 @@ const HALF = 34;
 const AHEAD = 20;
 const STRIDE = 4;
 /** What stands in a street may change without a word. So nobody keeps a map for more seconds than this. */
-const KEPT_SECONDS = 2;
+const KEPT_SECONDS = 8;
 /** After so many seconds the drops begin again. Later, a card could not tell one moment from the next. */
 const STARTS_OVER = 3600;
 /** Seconds of one exposure: half of a picture at 25 pictures a second, as film cameras do. */
