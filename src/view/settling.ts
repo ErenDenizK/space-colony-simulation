@@ -75,8 +75,6 @@ export interface Pad {
   slope: readonly [number, number];
   /** How far the thing has sunk in, drawn as ground that rises around it, in meters. */
   sunk: number;
-  /** Whether machines have cleared it: no slab of rock and no puddle is left there. */
-  isCleared?: boolean;
 }
 
 export interface Settling {
@@ -132,8 +130,6 @@ const PASSING = new Set<ObjectKind>([
   'rover',
   'sitter',
   'spoil-heap',
-  // Each stake has a foot of its own.
-  'stakes',
 ]);
 
 /** What people heap soil against where no air protects them. */
@@ -278,9 +274,15 @@ const heapsAt = (p: Placement, model: ObjectModel, wall: Obstacle): Obstacle[] =
   wallEndsOf(model).map(([side, ahead]) => {
     const right = side - Math.sign(side) * WALL_END.halfWidth;
     const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
+    // No two people heap alike, and the wind has not left two heaps the same since.
+    const lot = Math.abs(Math.sin(right * 7.13 + wall.chance * 91.7) * 4375.85) % 1;
+    const size = 0.55 + 0.8 * lot;
     return {
       ...wall,
-      ...WALL_END,
+      halfWidth: WALL_END.halfWidth * (1.3 - 0.5 * lot),
+      halfDepth: WALL_END.halfDepth * size,
+      height: WALL_END.height * size,
+      chance: lot,
       x: p.x + (cos * right + sin * ahead) * p.scale,
       z: p.z + (cos * ahead - sin * right) * p.scale,
       banked: 1,
@@ -433,8 +435,6 @@ function cellsOf(pads: readonly Pad[]): ReadonlyMap<number, readonly Pad[]> {
   if (known) return known;
   const found = new Map<number, Pad[]>();
   for (const pad of pads) {
-    // Ground that was only cleared lies as high as before.
-    if (pad.sunk === 0 && pad.slope[0] === 0 && pad.slope[1] === 0) continue;
     const reach = padReach(pad);
     const last = (at: number): number => Math.floor((at + reach) / CELL);
     for (let i = Math.floor((pad.x - reach) / CELL); i <= last(pad.x); i += 1)
@@ -488,8 +488,8 @@ export function bankOf(footing: Footing): Bank {
   // Where sand flies, the lowest edge of every wall lies under it after some years.
   const blown = driftAfter(Infinity, footing) * (1 - snow);
   return {
-    height: clamp(0.1 + 0.09 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
-    reach: 0.4 + 0.12 * blown + 0.9 * snow + 0.4 * crusted,
+    height: clamp(0.1 + 0.32 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
+    reach: 0.4 + 0.7 * blown + 0.9 * snow + 0.4 * crusted,
     snow,
   };
 }

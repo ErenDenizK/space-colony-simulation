@@ -13,6 +13,7 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/typ
 import { smoothstep } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { outcropAt } from './cover.ts';
 import type { Answering } from './asking.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { ErrandRecord } from './errands.ts';
@@ -20,7 +21,7 @@ import type { Bend } from './descent.ts';
 import { Flotilla } from './flotilla.ts';
 import { Leaning } from './graves.ts';
 import { probeOf } from './ground-probe.ts';
-import { additionsTo, homesOf, versionsOnPlots } from './homes.ts';
+import { additionsTo, homesOf } from './homes.ts';
 import { heapGrowth, type Stand } from './lookout.ts';
 import { keepStreets } from './kept-ways.ts';
 import { fitPattern } from './look.ts';
@@ -45,11 +46,10 @@ import type { OpenGround } from './sills.ts';
 import { SignRecord } from './signs.ts';
 import { Sites } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
-import type { Survey } from './survey/survey.ts';
-import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
+import { lotsOf } from './shaders/cut.ts';
 import { nameOf, stretchesOf, waysOf, type Stretch } from './ways.ts';
 import { pathsAround, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
@@ -60,8 +60,6 @@ export interface Place {
   facts: PlanetFacts;
   world: WorldData;
   terrain: Terrain;
-  /** Where everything goes, for people who build their town themselves. Null where nobody drew it. */
-  survey?: Survey | null;
 }
 
 /** What the picture has made of the ground by now. */
@@ -81,6 +79,8 @@ export interface Earlier {
 
 /** Hour at which the last light stands beside the town, as a share of the day. */
 const EVENING = 0.77;
+/** Work on a building begins about so many days before it is done, where the record does not say it. */
+const UNTOLD_WORK_DAYS = 90;
 /** Share of the ground under frost below which nobody would see where it is gone. */
 const LEAST_FROST = 0.02;
 /** The mesh of the ground is exact this far from the town, in meters. Stones farther out lie on its triangles. */
@@ -157,7 +157,7 @@ interface Settled {
 }
 
 /** What the ship brought, what was built, and who died decide where everything stands. */
-function keyOf({ state, homes, growing }: Known, isAtSea: boolean, isSurveyed: boolean): string {
+function keyOf({ state, homes, growing }: Known, isAtSea: boolean): string {
   const structures = state.structures.map(({ timeline, ...structure }) => ({
     ...Object.fromEntries(Object.entries(structure).filter(([name]) => !WEARS.has(name))),
     // On land, a wreck makes room for another building. At sea, also a joint of rafts that breaks
@@ -167,11 +167,7 @@ function keyOf({ state, homes, growing }: Known, isAtSea: boolean, isSurveyed: b
         ? timeline
         : timeline.filter(({ status }) => status === 'ruined'),
   }));
-  const key = [growing, structures, [...homes], stonesOf(state)];
-  // On a survey, the picture also shows what people have only staked out.
-  const sites = state.projects.map(({ kind, plot }) => [kind, plot]);
-  const landed = state.log.some(({ kind }) => kind === 'ship-arrived');
-  return JSON.stringify(isSurveyed ? [...key, sites, landed] : key);
+  return JSON.stringify([growing, structures, [...homes], stonesOf(state)]);
 }
 
 /**
@@ -179,7 +175,7 @@ function keyOf({ state, homes, growing }: Known, isAtSea: boolean, isSurveyed: b
  * some milliseconds, so a picture fits in between.
  */
 function* layOut(
-  { planet, facts, world, terrain, survey = null }: Place,
+  { planet, facts, world, terrain }: Place,
   known: Known,
   { lift, floor }: Grounds,
   earlier?: Earlier,
@@ -195,24 +191,9 @@ function* layOut(
   const lies = ({ x, z }: { x: number; z: number }): number =>
     drawn && Math.hypot(x, z) > EXACT_WITHIN ? drawn(x, z) - probe(x, z).y : 0;
 
-  // Who came to a finished town lives in one that finds its own places.
-  const drawnBefore = state.ship ? survey : null;
-  const key = keyOf(known, look.landless, drawnBefore !== null);
-  const remembered = stones.map(({ person, day }) => ({
-    day,
-    size: sizeOfStone(state.people[person]!),
-  }));
+  const key = keyOf(known, look.landless);
   let planned = before?.planned;
-  if (drawnBefore && (!planned || before!.key !== key))
-    planned = planOnSurvey(
-      state,
-      drawnBefore,
-      probe,
-      versionsOnPlots(state, facts),
-      remembered,
-      world.front,
-    );
-  else if (!planned || before!.key !== key) {
+  if (!planned || before!.key !== key) {
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
     planned = planSettlement(
       state.structures,
@@ -226,14 +207,15 @@ function* layOut(
         bySea: look.sea.kind !== 'none',
         // While it grows, the place that suits the whole heap is the one that stays.
         scale: growing ? ROOM.scale : heap(state.clock.day),
-        stones: remembered,
+        stones: stones.map(({ person, day }) => ({
+          day,
+          size: sizeOfStone(state.people[person]!),
+        })),
         growing,
       },
       surface.wind + Math.PI,
       homes,
     );
-  }
-  if (planned !== before?.planned) {
     for (const block of planned.placements) if (block.kind === 'boulder') block.y += lies(block);
     yield;
   }
@@ -286,18 +268,32 @@ function* layOut(
       wind: surface.wind,
       blocks: world.mesh.blocks,
       key: planet.id,
+      outcrop: outcropAt(lotsOf(world.look.key), surface.middle.rock),
     });
     for (const stretch of stretchesOf(ways, () => 1)) cleared.set(nameOf(stretch), stretch);
-    nearStones.avoid(placements, [...cleared.values()], traces?.holes);
+    const begun = placements.map(({ kind, structure, from }) => {
+      if (structure === null) return kind === 'boulder' ? -Infinity : (from ?? -Infinity);
+      const { begunDay, builtDay } = state.structures[structure]!;
+      return begunDay ?? builtDay - UNTOLD_WORK_DAYS;
+    });
+    const trodden = new Map<string, number>();
+    for (const { ends, points } of ways) {
+      const day = Math.max(-Infinity, ...ends.map((row) => begun[row]!));
+      points.slice(1).forEach((to, i) => {
+        const name = nameOf({ from: points[i]!, to });
+        trodden.set(name, Math.min(day, trodden.get(name) ?? Infinity));
+      });
+    }
+    const named = [...cleared.keys()];
+    nearStones.avoid(placements, [...cleared.values()], traces?.holes, {
+      placement: (row) => begun[row]!,
+      way: (row) => trodden.get(named[row]!) ?? -Infinity,
+    });
     yield;
   }
   const layout: Layout = {
     ...{ key, planned, added, plan, names, places, nearStones, cleared },
-    sites: new Sites(plan, (x, z) => probe(x, z).y, {
-      ...{ names, before: before?.sites },
-      isInActs: (row) =>
-        plan.placements[row]!.kind === 'house' && plan.placements[row]!.plot !== undefined,
-    }),
+    sites: new Sites(plan, (x, z) => probe(x, z).y, { names, before: before?.sites }),
     flotilla: plan.fleet ? new Flotilla(plan.fleet, world) : null,
     bends: new Map(),
     slopes: before?.slopes ?? new Map(),
