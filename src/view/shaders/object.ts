@@ -761,6 +761,13 @@ vec3 shaded() {
       film += (grain.r - 0.5) * 1.1 * film * max(1.25 - film, 0.0);
       float aged = max(covered, clamp(neglect * film, 0.0, 0.95));
       if (finish != 0) aged *= neglect;
+      if (uSkyFaces.w > 0.0 && finish != 3 && finish != 4) {
+        // Storms leave it on every side, most on what faces up, in folds, and where the wind comes from.
+        // Wipers and hands reach a part of it, and no two homes were cleaned on the same day.
+        float clings = 0.5 + 0.5 * smoothstep(-0.1, 0.7, level) + 0.5 * nook + 0.3 * max(dot(n.xz, -uWind), 0.0)
+          + 0.5 * (speckled.r - 0.5) + 0.3 * (speck - 0.5) + 0.7 * (vState.z - 0.5);
+        aged = max(aged, clamp(uSkyFaces.w * clings, 0.0, 0.92) * (1.0 - 0.8 * smoothstep(0.42, 0.5, vTrait.x)));
+      }
       color = mix(color, dust, aged);
       gloss *= 1.0 - aged;
       if (hoar > 0.0) {
@@ -1061,31 +1068,11 @@ export const STAR_VERTEX = /* glsl */ `
 precision highp float;
 uniform mat4 uRotation;
 uniform float uPixelRatio;
-uniform mat4 uSkyTurn;
-uniform float uFar;
-uniform vec3 uEye;
-uniform vec3 uCenter;
-uniform float uRadius;
-uniform vec3 uHaze;
-uniform float uHazeHeight;
-uniform vec4 uThin; // see \`airHeight\`
 in vec3 position;
 in vec4 tint;
 out vec3 vTint;
-
-/** Haze between an eye in space and a star, as an optical depth. */
-float hazeBefore(vec3 way) {
-  vec3 from = uEye - uCenter;
-  float ahead = -dot(from, way);
-  if (ahead <= 0.0) return 0.0;
-  float lowest = max(length(from + way * ahead) - uRadius, 0.0);
-  float high = max(lowest * uThin.x - uThin.y, 0.0);
-  return uHaze.g * exp(-high / uHazeHeight) * sqrt(6.283 * uRadius * uHazeHeight * uThin.x);
-}
-
 void main() {
-  // The eye loses a point of light in lit haze long before the haze has swallowed it.
-  vTint = tint.rgb * (uFar > 0.0 ? exp(-2.0 * uFar * hazeBefore(mat3(uSkyTurn) * position)) : 1.0);
+  vTint = tint.rgb;
   gl_PointSize = tint.a * uPixelRatio;
   vec4 p = uRotation * vec4(position, 0.0);
   gl_Position = p.xyww;
