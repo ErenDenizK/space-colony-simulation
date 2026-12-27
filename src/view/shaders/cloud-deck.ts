@@ -19,7 +19,6 @@ uniform vec3 uPatch;
 uniform vec2 uBelts; // number, contrast
 uniform vec4 uDeckShade; // middle of the settlement's shade on the deck as seen from orbit, radius
 uniform vec4 uDroplet; // angle of the ring of a glory for red, green, and blue, and its strength
-uniform float uAirFoot; // width of a pixel of this picture at a distance of one meter
 uniform float uStarWidth; // half the width of the star, in radians
 uniform float uClearShare; // share of the haze that is left near the town
 uniform vec4 uTowers[3]; // where the tallest clouds around the town rise, from the planet's center, and how high
@@ -154,10 +153,13 @@ float underTown(vec3 p, float sine) {
 vec3 glory(float back) {
   if (uDroplet.w <= 0.0 || back < 0.6) return vec3(1.0);
   vec3 at = acos(min(back, 1.0)) / uDroplet.rgb;
-  vec3 ring = exp(-(at - 1.0) * (at - 1.0) / 0.05) + 0.35 * exp(-(at - 1.95) * (at - 1.95) / 0.06);
+  // From orbit it lies over a wide land of clouds whose droplets are not all of one size, so the
+  // rings blur into a faint light.
+  vec2 wide = mix(vec2(0.05, 0.06), vec2(0.16, 0.3), uFar);
+  vec3 ring = exp(-(at - 1.0) * (at - 1.0) / wide.x) + 0.35 * exp(-(at - 1.95) * (at - 1.95) / wide.y);
   // What the rings have more, the cloud around them has less.
   vec3 less = 0.4 * (1.0 - smoothstep(1.5, 3.0, at));
-  return 1.0 + uDroplet.w * (0.75 * exp(-at * at / 0.16) + ring - less);
+  return 1.0 + uDroplet.w * mix(1.0, 0.4, uFar) * (0.75 * exp(-at * at / 0.16) + ring - less);
 }
 
 /**

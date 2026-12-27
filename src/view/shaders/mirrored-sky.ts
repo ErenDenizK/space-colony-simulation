@@ -21,7 +21,8 @@ uniform highp sampler3D uMirrored; // three parts side by side, see MIRRORED_SKY
 float cloudBlurred(vec3 onSphere, float level) {
   float edge = 1.0 - uCloud.x;
   float n = textureLod(uCloudMap, cloudPlace(onSphere), level).r;
-  float soft = 0.05 * level;
+  // A border gets softer once the picture of it is coarser than the 1,024 texels of the first map.
+  float soft = 0.05 * max(level - log2(float(textureSize(uCloudMap, 0).x) / 1024.0), 0.0);
   return smoothstep(edge - 0.06 - soft, edge + 0.4 + soft * 0.5, n);
 }
 
@@ -116,7 +117,7 @@ void main() {
     vec3 dust = haze * uHazeAlbedo;
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (starlightAt(up, sine) * (gas * phaseGas + dust * phaseHaze)
-      + scatteredAt(up, sine) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
+      + scatteredAt(up, sine, 1.0) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
     if (cloudAt >= past && cloudAt < after) before = kept;
     vec3 sent = kept * source * (1.0 - exp(-lost * dt)) / lost;

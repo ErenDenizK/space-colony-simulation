@@ -130,6 +130,7 @@ export function airIn(calm: AirTables, storms: StormAir, depth: number): AirTabl
   return {
     transmittance: mixTables(low.transmittance, high.transmittance, share, true),
     scatter: mixTables(low.scatter, high.scatter, share, false),
+    scatterOverDark: mixTables(low.scatterOverDark, high.scatterOverDark, share, false),
     sky: mixTables(low.sky, high.sky, share, false),
   };
 }

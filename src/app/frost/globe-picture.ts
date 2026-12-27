@@ -7,17 +7,16 @@
 
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
 import type { PlanetParameters } from '../../core/planet/parameters.ts';
+import { exposureInSpace, starlightInSpace } from '../../view/exposure.ts';
 import type { Look, Rgb } from '../../view/look.ts';
 import type { Vector } from '../../view/terrain.ts';
 import { GlobeAir, SINES, columnOf, keptIn, viewRowOf, type Glow } from './globe-air.ts';
 import { eyeOver, nightSideOf, seenFrom, type Eye, type Side } from './globe-eye.ts';
 import { groundUnder, type Ground } from './globe-ground.ts';
-import { Tone, exposureOf, starlightOf } from './globe-tone.ts';
+import { Tone } from './globe-tone.ts';
 
 /** Room between the planet and the border of its picture, in pixels. */
 const MARGIN = 0.75;
-/** Height of a star that rises and sets, as a sine, for which the eye opens. */
-const USUAL_SINE = 0.6;
 /** Light of the stars, as in the large picture, and how strong it is on the night side. */
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 const NIGHT = 0.045;
@@ -104,9 +103,8 @@ export class GlobePicture {
     this.layers = layersOf(look, this.ground, this.air, eye);
     this.rim = rimAround(this.air, pixels, radius);
     this.tone = new Tone(look);
-    // The hour must not make the whole picture brighter or darker, so only a fixed star counts.
-    const exposure = exposureOf(look, parameters.tidallyLocked ? site[1] : USUAL_SINE);
-    const [red, green, blue] = starlightOf(look);
+    const exposure = exposureInSpace(look, parameters.tidallyLocked);
+    const [red, green, blue] = starlightInSpace(look);
     this.starlight = [red * exposure, green * exposure, blue * exposure];
     const { starlight, air } = this;
     const lit = (table: Float32Array): Float32Array =>

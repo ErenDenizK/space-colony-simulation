@@ -840,7 +840,7 @@ void main() {
     // Open water has nothing in common with the ground, and most of the picture may be water.
     Light above = lightAt(vPosition, up, open, uPlain);
     float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, gustAt(vPosition.xz, planet, foot), above, shore) * under, 1.0);
+    outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, gustAt(vPosition.xz, planet, foot), above, shore) * under, 1.0 + SEA_MARK);
     return;
   }
 #endif
@@ -1038,6 +1038,9 @@ void main() {
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
   }
+#endif
+#ifdef SEA
+  if (imaged < 0.004) imaged = SEA_MARK * wet * (1.0 - ice);
 #endif
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);

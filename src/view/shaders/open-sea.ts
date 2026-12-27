@@ -118,6 +118,6 @@ void main() {
 #endif
   float foot = away / uPixelsPerRadian / sqrt(max(dot(eye, up), 0.03));
   float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-  outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, vWater.y, light, shore) * under, 1.0);
+  outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, vWater.y, light, shore) * under, 1.0 + SEA_MARK);
 }
 `;

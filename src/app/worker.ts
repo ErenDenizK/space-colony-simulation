@@ -93,7 +93,9 @@ scope.onmessage = ({ data }) => {
         ground.buffer,
         sea.buffer,
         indices.buffer,
-        ...(world.clouds ? [world.clouds.data.buffer] : []),
+        ...(world.clouds
+          ? [world.clouds.data.buffer, world.clouds.origins.buffer, world.clouds.even.buffer]
+          : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
       ]);
     } else if (data.kind === 'storms')
