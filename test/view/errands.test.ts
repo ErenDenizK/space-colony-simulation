@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { tradeOn } from '../../src/core/colony/colony.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
+import { crewOn } from '../../src/core/colony/sites.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { tiesOf } from '../../src/core/colony/ties.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { ErrandRecord, GROWN, RARE, WORKPLACES, type Errand } from '../../src/view/errands.ts';
+import {
+  ABOARD,
+  ErrandRecord,
+  GROWN,
+  RARE,
+  WORKPLACES,
+  type Errand,
+  type Goal,
+} from '../../src/view/errands.ts';
+import { FOUNDING_TRIAL, SharedLife, withWorkUnderWay } from '../../src/core/shared.ts';
 import { shipAwayOn, touchdownsOf } from '../../src/view/pad.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
@@ -136,5 +146,56 @@ describe('errands', () => {
     const home = new Set(usual[0]!.people);
     const others = record.on(day, 0.33, 1, home).errands.flatMap(({ people }) => people);
     expect(others.some((id) => home.has(id))).toBe(false);
+  });
+});
+
+describe('errands in a town that people found', () => {
+  const life = new SharedLife(FOUNDING_TRIAL);
+  const townOn = (day: number): { state: ColonyState; on: ErrandRecord['on'] } => {
+    const state = structuredClone(withWorkUnderWay(life.on(day)));
+    const errandsOf = new ErrandRecord(state, stonesOf(state));
+    return { state, on: errandsOf.on.bind(errandsOf) };
+  };
+  const placeOf = (goal: Goal | undefined): string | undefined =>
+    goal && 'place' in goal ? goal.place : undefined;
+  const outOn = (day: number, clock: number, kind: Errand['kind']): Errand[] =>
+    townOn(day)
+      .on(day, clock)
+      .errands.filter((errand) => errand.kind === kind);
+
+  it('empty the hold and measure the first plots on the day of the landing', () => {
+    const { state } = townOn(0);
+    const carry = outOn(0, 0.5, 'carry');
+    expect(carry.length).toBeGreaterThanOrEqual(3);
+    for (const { home, from, to } of carry) {
+      expect(home).toBe(ABOARD);
+      expect(placeOf(from)).toBe('hold');
+      expect(['yard', 'shelves']).toContain(placeOf(to));
+    }
+    const measured = outOn(0, 0.5, 'build').map(({ to }) => (to as { site: number }).site);
+    expect(measured.length).toBeGreaterThan(0);
+    for (const plot of measured)
+      expect(state.projects.find((one) => one.plot === plot)!.begunDay ?? Infinity).toBeGreaterThan(
+        0,
+      );
+  });
+
+  it('take those to a site who have a turn there', () => {
+    const { state, on } = townOn(40);
+    const sites = on(40, 0.5).errands.filter(({ to }) => 'site' in to);
+    expect(sites.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['build', 'carry']));
+    for (const { people, to } of sites) {
+      const site = state.projects.find((one) => one.plot === (to as { site: number }).site)!;
+      for (const person of people) expect(crewOn(site, 40)).toContain(person);
+    }
+  });
+
+  it('leave one or two awake by night, and nobody at the hold once it is empty', () => {
+    for (const day of [0, 40]) {
+      expect(outOn(day, 0.86, 'carry').length).toBeLessThanOrEqual(2);
+      expect(outOn(day, 0.05, 'carry')).toEqual([]);
+      expect(outOn(day, 0.05, 'build')).toEqual([]);
+    }
+    for (const { from } of outOn(1_500, 0.5, 'carry')) expect(placeOf(from)).not.toBe('hold');
   });
 });
