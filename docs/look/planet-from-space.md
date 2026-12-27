@@ -1,6 +1,6 @@
 # The planet from space
 
-**A design, and nothing of it is built.** Four people made it on 26 December: one looked for the causes in the code, one for how good renderers and real photographs do it, one designed, and one tried the design and rejected half of it. The base is `src/view` at `0832be7`.
+**A design.** Whether a step is built stands at its head. Four people made it on 26 December: one looked for the causes in the code, one for how good renderers and real photographs do it, one designed, and one tried the design and rejected half of it. The base is `src/view` at `0832be7`.
 
 **Tried** means drawn at 480 x 300 in software, on Maren unless another world is named. **Computed** means run in Node with the project's own tables and curve. **Estimate** means neither. None of it has run on a graphics card.
 
@@ -131,7 +131,53 @@ d  = 0.15 * tau(u(R))                               G = d / (4/3 + d)
 - **Steam** (`plumeOf`) rises at most to the top of the clouds, then leans with the wind. Where the ray ends on ground, fade it over one puff instead of cutting it.
 - **Cost:** none. **Before step 6:** the rim of Maren is at most 7.5 % of R wide, and Titan's is still thick and smooth. Nothing white stands outside of the blue. The film between 34 and 9 km shows clouds sinking slower than 1 pixel per frame against the land.
 
+**Built on 27 December**, and drawn on a Mac M1 Pro at 960 x 600. Width of the rim in the first view (blue > 30, share of R), before and after:
+
+| Maren | Venus | r244 | Undine | r14 | r18 | TRAPPIST-1e | Mars | r19 | Titan |
+|---|---|---|---|---|---|---|---|---|---|
+| 12.7 / 7.4 % | 10.0 / 6.0 % | 8.8 / 6.2 % | 8.1 / 6.2 % | 8.5 / 6.7 % | 7.9 / 5.4 % | 7.9 / 5.5 % | 6.0 / 4.9 % | 4.6 / 3.5 % | 49 / 29 % |
+
+What turned out different:
+
+- 0.0095 left Maren at 8.0 %. It is 0.008 now, and the most (Titan) is 2.24 times.
+- The air sinks toward the mean height of land and sea and not toward the radius. Otherwise Undine, whose sea stands at 680 m, would keep hardly any air above it.
+- On Titan, `0.9*R` is less than twice `airTop`, so all of its air would swell up within a dozen pictures. The upper end is now at least `3*airTop`, and the share follows the logarithm of the altitude, as `uFar` does.
+- The clouds of Mars hang lower than `H99`. The base may sink but never rise, so it stays there.
+- The formula for sheets of haze was fitted again, for a sheet whose density is a Gaussian. It also covers rays that begin or end inside. The sheets are 0.8 scale heights wide instead of 0.1 to 0.16. Their bands fade where a ray grazes them from above, because the one place where the pattern is read runs along the edge there and drew torn wedges.
+- Titan's haze is still 2 % as thick as at the ground where the air ends in the picture. That was its hard outer edge. For an eye outside it now thins out to nothing from 45 % of that height on.
+- An even band of clouds at the edge looked like glass: it was white all around, 5 to 6 pixels wide, and it hid the lowest and bluest air. Two things made it so wide. It was blurred by the width of a pixel before it was added up along the ray, so it was opaque far above the clouds. And weather smoothed over 2.5 km has one tone. Now a ray reads the map at six places, takes the height, depth, and cover of the clouds from it, and three heights within the pixel are averaged at the very end. The edge follows the weather, and blue air lies over it.
+- That band reaches down to the ground. The gap below the clouds is 1 to 2 % of the radius here, and it ran along inside the edge as a dark line.
+- White dots stood in a row beside the edge (Maren, Undine, r18). A pixel covers a patch there that is up to eight times longer than wide, and the clouds, their slopes, and their relief were asked for the width only.
+- The sheet of ice stood over the horizon as a shell with its own edge (r14, TRAPPIST-1e, and r18 from 5 km). For an eye above it, it now fades where a ray misses the ground. That depends on how far the eye is above the sheet, so nothing changes from below.
+- Titan had a third edge, on the way down and high above the haze: the halo of the town was added up to the top of the air, however thin the air is there. It now falls with the air on the ray. Titan's horizon showed as an arc on the night side, because rays past the ground took steps twice as long. In thick haze, they now end beside the planet as well.
+- Tried and rejected: more air along rays near the horizon, as on a planet of true size, so that bright ground (r14) dissolves there. It drew a new ring on Titan and Maren.
+- One hundredth of the land rises out of the sunken clouds. A summit lost their gray light at one height and got a line around it, so it now leaves them bit by bit (`weatherAt`).
+- From the town and from the free camera above it, 108 pictures of eight worlds differ by none or one code in nearly every pixel. Single pixels differ by more, at most by 35, in one on Mars. The same code drawn twice differs by up to 21. High above Mars, a third of all values differ by one, because its sheets of haze have another shape.
+- The clouds of Maren sink by up to 1.4 pixels per picture (computed for a film of 240 pictures) and not by less than 1. In the film it does not show.
+- On the way down to Titan, the mean brightness of the picture changes by up to 5.8 codes between neighbors in a film of 240 pictures, and by 4.3 before. The air swells up over fewer pictures there. No single picture stands out.
+- **Cost:** at most 0.7 ms more at 1440 x 900 on Maren, Titan, Undine, and r18 (medians). One run gave 4.4 ms on Maren's edge from close by, and a repeat with more pictures gave 0.4 ms.
+
+Not done: the globe of the interface (`globe-air.ts`) works out its own air and still has the wide rim.
+
 ### Step 6. Land with reasons
+
+**Built on 27 December** (`src/view/afar.ts`, `src/view/shaders/afar.ts`), measured on an Apple M1 Pro. The causes and the goals held. These things turned out different:
+
+- **Height, not air, says when.** `uAfar` goes from 0 at 4 km to 1 at 14 km on every world. At first it was 22 km, but around the Moon an eye at 14.5 km already has the edge of the globe in its picture, and half of that picture showed the old ground. `uFar` follows the air, and on Maren it begins to work at 4.5 km but on r19 at 2.6 km, where a picture must not change any more. The far picture starts at the horizon and reaches the ground right below last (`afarAt`), so only a band is drawn both ways.
+- **The border on Mars and the Moon** was the number `patch` of `Terrain.sample`: a steep threshold on a hollow plus noise, made steeper once more in `groundColor`, with one even tone on each side. From far above, nothing reads it any more. The mesh carries a rank instead (`lieOf`): how low each corner lies beside the land around it, spread evenly from 0 to 1 over all land. So a share of the land is a threshold, and a soft one covers a third of the land.
+- **The mean is solved, not hoped for.** `tonesOf` finds the share of dust with which the mesh of this world sends back 0.20 or 0.25. It stays between a quarter and three quarters, so some worlds with two pale kinds of ground end higher: TRAPPIST-1e 0.25, r19 0.29, r17 and r2 0.30, the Moon 0.31.
+- **The grains of the ground added light.** The brighter look toward the star gave a plain 22 % more light than its color says, averaged over all directions. From far above that is taken away again (`seenAfar`). Without it, a mean of 0.20 still looked like 0.24.
+- **Wetness** needs a sea and clouds, not `footing.wet`, which is 0.41 on Maren and 0 on TRAPPIST-1e. Ice keeps it away.
+- **Relief** first came from slopes of noise, and the land looked woven and combed. Two causes: a slope measured over less than one of the 64 places of the noise jumps from plane to plane, and `cutThrough` stretches a pattern up to seven times. Now gullies run down the slope that the mesh knows (`gulliesAt`), low swells are measured over at least 15 m, and `cutGently` stretches by at most 1.6. A world without air has no gullies, only swells, and snow fills half of them. On banks in a plain, the slope alone brought rock out in bands like worms. Rock now needs land that is steep as a whole.
+- **Mesas and volcanoes** rank like the land around them (`GroundSample.raised`). By their height alone, each top was a flat sheet of dust with the cliff for a border, and on r29 the volcano stood on a yellow badge.
+- **Mixing is by area.** Dust and dark ground in one pixel add up like patches side by side. Mixed as a product, the dark one won, and r29 was black and yellow like a camouflage pattern. Less dust drifts over the dark ground too (`BLOWN`), for the same reason. The border is narrower on worlds without air (`SOFT`), where nothing blurs it.
+- **Craters without air** have paler walls, and the young ones a bright ring. Their walls have no steps from orbit, because those doubled the rims.
+- **Lava.** Three sheets of old flows lie over each other, each with its own tones, crusts, and dust, and they end where luck lets them. The young ones keep their paths, lose the short swing, and end in lobes. The glow by night follows the smoother path, so it differs from before where the eye is above 4 km.
+- **Rays of craters** are many small falls that thin out (`raysAfar`), and no longer ribbons with an edge. On a world with lively volcanoes, they are three quarters weaker, because lava has covered them.
+- **Cost**, at 1440x900 and medium. From orbit, 3 ms less on Maren, 10 on Mars, 11 on r29, 13 on r2, and 9 on r19. In the town, the same on all but r29, where three runs gave 1.0 to 1.5 ms more. In the short stretch where both kinds of ground are drawn, between about 12 and 6 km, up to 2.4 ms more on Mars, 3.5 on r2, and 1.9 on r29. That is above the goal of 1 ms.
+- **Left over.** On r29, the ground from orbit is darker than the same ground from 5 km, because its share of dust is solved for the light of the whole land. On the way down, a picture there differs from the one before it by up to 3.8 codes, in a film of 240 pictures.
+- **Below 4 km**, pictures of eight worlds and the loved frames from the town are the same as before.
+- **`from-orbit.ts`** works the land out with the same functions. `pixels.ts` counts gray, wet land as land.
 
 - **Tone by cause**, in `groundColor`, by `far`. Replace the constant 0.6 of `drift`. Bare rock (`uStrata`) where the slope is above 12 degrees and on ridges. Dust (`plain`) on level, open ground. `patch` in hollows (`ground` already knows openness and softness). On worlds with liquid water, low and hollow land is wet: color x (.5, .56, .6) x (1 - snow). No thresholds on bare noise: that is where the camouflage and the rings of decisions 0019 and 0052 came from. Noise only makes the borders of causes ragged.
 - **The mean is given by the simulation:** its ground reflects `0.17 - 0.09*w` (w = share of sea). Goal for the mean of all land: 0.20 +- 0.04 with a sea, 0.25 +- 0.05 without, frost apart. Reach it by the shares of rock, hollow, and wet land, never by a factor.

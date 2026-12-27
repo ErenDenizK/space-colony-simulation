@@ -31,6 +31,7 @@ import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
+import type { Survey } from '../view/survey/survey.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
@@ -1110,7 +1111,9 @@ export class Visit {
     this.face.showActions();
     const wanted = this.planet;
     let world: WorldData | null;
+    let survey: Survey | null;
     try {
+      survey = (await shared?.survey()) ?? null;
       world = await this.jobs.world(wanted, this.quality.terrainSegments);
       if (arriving) await this.gone;
     } catch (error) {
@@ -1120,7 +1123,7 @@ export class Visit {
     // Someone has chosen another planet in the meantime.
     if (!world || wanted !== this.planet) return;
     if (!arriving) this.keepLastFrame();
-    view.setWorld(wanted, world);
+    view.setWorld(wanted, world, survey);
     this.town = null;
     if (arriving)
       this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);

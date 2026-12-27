@@ -44,7 +44,7 @@ float crackLine(float along, float chance) {
  * the whole cross section: a pressed floor, and beside it a low rim of what was pushed aside.
  */
 export const SETTLED_MAP = /* glsl */ `
-uniform sampler2D uSettled; // height, trodden, coarse, and damp, or dark below 0
+uniform sampler2D uSettled; // height, trodden, coarse, or leveled below 0, and damp, or dark below 0
 uniform vec4 uSettledTown; // middle along x and z, half its width, and 0 where nothing has settled
 uniform vec4 uSettledNear; // the same around the eye
 uniform vec4 uTread; // depth of a way in meters, height of its rim, whether anybody still walks, and whether wind moves sand
@@ -82,6 +82,7 @@ struct Settled {
   float packed; // pressed by feet and wheels, from 0 to 1
   float firm; // so often that it is hard and smooth, from 0 to 1
   float coarse; // how much of the fine ground the wind has carried off
+  float leveled; // cleared by machines: neither slabs nor puddles are left there, from 0 to 1
   float damp; // wet from what drips there, or, under frozen air, kept free of frost by warmth
   float dark; // black with soot, or so deep in a crack that no light comes back
 };
@@ -93,8 +94,8 @@ Settled settledAt(vec2 at) {
   vec4 here = vec4(0.0);
   if (wide > 0.0) here += wide * settledTile(uSettledTown, 0.0, at);
   if (fine > 0.0) here += fine * settledTile(uSettledNear, 1.0, at);
-  return Settled(here.r, clamp(here.g, 0.0, 1.0), clamp(here.g - 1.0, 0.0, 1.0), clamp(here.b, 0.0, 1.0), clamp(here.a, 0.0, 1.0),
-    clamp(-0.5 * here.a, 0.0, 1.0));
+  return Settled(here.r, clamp(here.g, 0.0, 1.0), clamp(here.g - 1.0, 0.0, 1.0), clamp(here.b, 0.0, 1.0),
+    clamp(-here.b, 0.0, 1.0), clamp(here.a, 0.0, 1.0), clamp(-0.5 * here.a, 0.0, 1.0));
 }
 
 /** The same for the height alone. */
@@ -462,10 +463,15 @@ void main() {
   vec2 q = vAt - vSpot.xy;
 #if defined(PAD)
   // Level ground below a thing, with a bank around it. See padLift in settling.ts.
-  vec2 near = max(abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy, 0.0);
+  vec2 off = abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy;
+  vec2 near = max(off, 0.0);
   float level = vLife.z - dot(q, vLife.xy);
   float bank = length(near) * (1.0 + 0.5 * wavy(vAt, 17.0)) / (1.2 + 2.0 * abs(level));
-  outColor = vec4(level * (1.0 - smoothstep(0.0, 1.0, bank)), 0.0, 0.0, 0.0);
+  float held = 1.0 - smoothstep(0.0, 1.0, bank);
+  // Whoever clears a place stops here and there, a little beyond it, and never along a line. Twice as
+  // much as counts, so that no gravel in the wind brings a puddle back.
+  float beyond = length(near) + min(max(off.x, off.y), 0.0) - 2.0 + 7.0 * wavy(vAt, 19.0) + 3.0 * wavy(vAt, 7.0);
+  outColor = vec4(level * held, 0.0, -2.0 * vLife.w * (1.0 - smoothstep(-1.5, 1.5, beyond)), 0.0);
 #elif defined(WAYS)
   vec2 to = vSpot.zw - vSpot.xy;
   float long_ = max(length(to), 1e-3);

@@ -122,6 +122,8 @@ const CASTS_SHADE = {
     kind !== 'landing-pad' &&
     kind !== 'spoil-heap' &&
     kind !== 'stone' &&
+    // Four rods and a cord take no sky from the ground between them.
+    kind !== 'stakes' &&
     kind !== 'boulder' &&
     kind !== 'raft' &&
     kind !== 'raft-link' &&

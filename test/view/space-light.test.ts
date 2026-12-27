@@ -82,9 +82,7 @@ describe('light from space', () => {
       for (const name of WORLDS)
         for (const complaint of complaintsAbout(seenFromOrbit(worldNamed(name), sine)))
           wrong.push(`${name} at ${sine}: ${complaint}`);
-    // Dry ground sends more light straight back to a star right above it than at any other height,
-    // and the ice below these thin clouds is as pale as they are.
-    expect(wrong).toEqual(['r22 at 1: no cloud is brighter than the land']);
+    expect(wrong).toEqual([]);
   });
 
   it('leaves room above the largest surface of a world', () => {
@@ -153,7 +151,7 @@ describe('the depth of the clouds', () => {
   });
 
   it('grows on the card as it does here', () => {
-    expect(AIR).toContain(`float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudGrowth);`);
+    expect(AIR).toContain(`float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudColor.a);`);
     expect(AIR).toContain(`${HALFWAY.toFixed(4)} * back / (1.0 - back);`);
     const onCard = (place: number, growth: number): number => {
       const back = THICKEST * Math.pow(place, growth);
