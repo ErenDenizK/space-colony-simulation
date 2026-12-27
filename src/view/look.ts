@@ -90,6 +90,8 @@ export interface GroundLook {
   sand: Rgb;
   /** How far such grains differ from the ground around them, from 0 to 1. */
   sandShare: number;
+  /** How much of what stands in the open lies under dust that has come down on it, from 0 to 1. */
+  coat: number;
   /** Frost or snow at the settlement: 0 is bare, 1 covers everything flat. */
   frost: number;
   frostColor: Rgb;
@@ -635,6 +637,7 @@ function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
     strata: [cloudColor, warm],
     sand: warm,
     sandShare: 0,
+    coat: 0,
     frost: 0,
     lava: 0,
     frostColor: SNOW,
@@ -822,6 +825,8 @@ function groundLook(
     strata: Array.from({ length: LAYERS }, () => mix(rock, bed(), banded)),
     sand: BASALT_SAND,
     sandShare,
+    // The rust in it is as fine as smoke and clings to everything, as the rovers on Mars show.
+    coat: 0.72 * rust * (1 - frost),
     frost,
     lava,
     seamColor: mix(scale(plain, 0.5), [0.32, 0.2, 0.13], 0.55),

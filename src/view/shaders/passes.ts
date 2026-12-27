@@ -1,6 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
-import { AIR, CLOUDS, LAY, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
@@ -83,6 +83,7 @@ precision highp float;
 precision highp sampler2DShadow;
 ${AIR}
 ${CLOUDS}
+${SKY_SIDE}
 ${RAY}
 #define STEPS __STEPS__
 #define CLOUD_STEPS __CLOUD_STEPS__

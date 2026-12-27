@@ -401,7 +401,8 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   float wide = sqrt(max(dot(dx, dx), dot(dy, dy)));
   float flat_ = smoothstep(0.75, 0.93, dot(n, up));
   vec4 here = floorAt(at, dx, dy);
-  float e = max(floorTexel(at) * 0.75, skin.foot * 0.5);
+  // Narrower than a pixel, the lit edge of a plate would break up into dots.
+  float e = max(floorTexel(at) * 0.75, max(skin.foot * 0.8, wide * 0.3 * uSand.a));
   // Three places around this one tell the slope as well as four.
   const vec2 LEFT = vec2(-0.8660254, -0.5);
   const vec2 RIGHT = vec2(0.8660254, -0.5);

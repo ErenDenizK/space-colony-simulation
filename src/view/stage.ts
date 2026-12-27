@@ -57,7 +57,7 @@ import {
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
 import { RandomStream } from '../core/random.ts';
-import { AIR_TABLES, lightAtSite, type AirTables } from './air.ts';
+import { AIR_TABLES, lightAtSite, sidesOf, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
@@ -767,6 +767,8 @@ export class Stage {
       uLow: value(new Vector4()),
       uFogBanks: value(0),
       uSkySide: value(new Vector4(1, 1, 1, 0)),
+      uSkyHalo: value(new Vector3()),
+      uSkyFaces: value(new Vector4(0.5, 0.5, 0.5, 0)),
       uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
@@ -881,7 +883,6 @@ export class Stage {
       uPageShape: value<Texture | null>(null),
       uPageBias: value(0),
       uShadeFrom: value(new Vector4()),
-      uCloudTurn: value(0),
       uFair: value(new Vector2(0, 1)),
       uLit: value<Texture | null>(null),
       uPlaces: value<Texture | null>(null),
@@ -905,7 +906,7 @@ export class Stage {
       uFree: value(new Vector4(1, 0, 0, 0)),
       uFreeUp: value(new Vector3(0, 1, 0)),
       uOpening: value(new Vector4()),
-      uShadeLeft: value(new Vector2(1, 0)),
+      uShadeLeft: value(new Vector3(1, 0, 0)),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -1203,7 +1204,7 @@ export class Stage {
     set('uBrightBelow', 1 - openSeaShare(look));
     this.weatherMap.setWorld(world.clouds, look.radius, frame.up, cloud.coverage);
     set('uCloudMap', this.weatherMap.texture);
-    set('uCloudTurn', world.clouds?.turn ?? 0);
+    (this.shared.uShadeLeft!.value as Vector3).z = world.clouds?.turn ?? 0;
     set('uPlain', vector(look.ground.plain));
     set(
       'uDyes',
@@ -1917,7 +1918,7 @@ export class Stage {
 
   /** How far the shade of single clouds gives way to that of all of them. See `flying-star.ts`. */
   setShadeBlurred(share: number): void {
-    (this.shared.uShadeLeft!.value as Vector2).y = share;
+    (this.shared.uShadeLeft!.value as Vector3).y = share;
   }
 
   /** Moves the haze and the clouds. */
@@ -2270,7 +2271,7 @@ export class Stage {
     (shared.uFree!.value as Vector4).set(air.closer, air.skipped, air.ground, air.steep);
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     shared.uFar!.value = farShare(eye, air.skipped, look, shared.uCenter!.value as Vector3);
-    (shared.uShadeLeft!.value as Vector2).x = air.shade;
+    (shared.uShadeLeft!.value as Vector3).x = air.shade;
     (shared.uFair!.value as Vector2).y =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);
     const opening = shared.uOpening!.value as Vector4;
@@ -2301,8 +2302,26 @@ export class Stage {
       clamp(Math.pow(value / whole, 0.4) * DUSK_WARMTH[i]!, 0.6, 1.25),
     );
     const last = smoothstep(0.12, -0.04, sine) * smoothstep(-0.5, -0.3, sine);
-    const clear = (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
+    const near = 1 - smoothstep(0, 0.5, height);
+    const clear = (1 - look.smog) * near;
+    // After that the band says it all. From high above, one sees places with all heights of the star.
+    this.shareTheSky(airs, sine, near * smoothstep(-0.04, 0.1, sine));
     (this.shared.uDusk!.value as Vector4).set(band[0]!, band[1]!, band[2]!, 0.75 * last * clear);
+  }
+
+  /** Says how the light of the sky by day differs between faces, or half of it for every wall where `share` is 0. */
+  private shareTheSky(airs: readonly ShownAir[], sine: number, share: number): void {
+    const sides = airs.map(({ tables }) => sidesOf(tables, sine));
+    const mean = (of: 'halo' | 'toward' | 'away' | 'beside', even: number): Rgb =>
+      [0, 1, 2].map((c) =>
+        lerp(even, sides.reduce((sum, one) => sum + one[of][c]!, 0) / sides.length, share),
+      ) as unknown as Rgb;
+    (this.shared.uSkyHalo!.value as Vector3).copy(vector(mean('halo', 0)));
+    const [toward, away, beside] = (['toward', 'away', 'beside'] as const).map((of) =>
+      luminance(mean(of, 0.5)),
+    );
+    const { coat } = this.world!.look.ground;
+    (this.shared.uSkyFaces!.value as Vector4).set(toward!, away!, beside!, coat);
   }
 
   /** Lets a town at sea ride on the waves of the moment, or stand still if it has none. */
