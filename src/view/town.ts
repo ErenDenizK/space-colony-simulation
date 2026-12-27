@@ -45,7 +45,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -696,7 +696,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        withBuilt(p.dug ? 2 : 1, p.built ?? 1),
+        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,
       motion: p.motion,
