@@ -3,7 +3,10 @@
 import { Vector3, Vector4 } from 'three';
 import { lerp, smoothstep } from '../core/math.ts';
 import { tradeOn } from '../core/colony/colony.ts';
-import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
+import { STRUCTURE_TYPES } from '../core/colony/content.ts';
+import { shareDone } from '../core/colony/sites.ts';
+import { DAYS_PER_YEAR, type ColonyState, type Project, type Site } from '../core/colony/types.ts';
+import { lightShip, loadOn, unloadedBy } from './aboard.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
@@ -28,14 +31,15 @@ import { BenchVisit } from './bench-visit.ts';
 import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
-import { objectModel } from './objects/catalog.ts';
+import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { meshesArrived } from './objects/library.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
+import { PANELS_IN_STACK } from './objects/plots.ts';
 import { atOnce, Reading, type Grounds, type Place } from './reading.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
-import { rackStep, type Placement, type SettlementPlan } from './settlement.ts';
-import { shutBy, siteAt, type Cover, type Turn } from './sites.ts';
+import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
+import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
 import { starDirection } from './sky.ts';
 import {
   bankOf,
@@ -50,6 +54,7 @@ import {
 } from './settling.ts';
 import { SHIP_DAYS, shipAwayOn, shipHeightAt } from './pad.ts';
 import { outdoorsOn } from './signs.ts';
+import { panelsAt, panelsInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { scaleAt, Traffic, type Outsider } from './traffic.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
@@ -107,9 +112,14 @@ const PLAN_SECONDS = 0.25;
 const JUMP_DAYS = 100;
 /** When more days than this pass from plan to plan, nobody can follow a single errand. */
 const FAST_DAYS = 2;
+/** Things that look fuller or emptier from day to day. */
+const STOCKED: ReadonlySet<ObjectKind> = new Set(['stores-rack', 'panels', 'home-ship-load']);
+/** People pull the stakes out when so much of the work is done, as a share, and set the first poles. */
+const STAKES_UNTIL = 0.06;
 /** Homes and works: what makes a town, for whoever wants to see it. */
 const LIVED_IN: ReadonlySet<string> = new Set([
   'house',
+  'home-ship',
   'workshop',
   'foundry',
   'electronics-works',
@@ -351,14 +361,17 @@ export class ShownColony {
     const by = isCovered(placement.kind) ? coveredBy : risenBy;
     if (this.plan.fleet) return this.afloat(placement, rising);
     if (placement.structure === null) {
-      const { from = 0, until = Infinity, on } = placement;
+      const { from = 0, until = Infinity, on, plot } = placement;
       if (this.day >= until) return 0;
+      if (plot !== undefined) return this.wantedOnSite(placement.kind, plot);
       const risen = from <= 0 ? 1 : by(from - RISE_DAYS, this.day, rising);
       // What people added to a house stands and falls with it.
       return on === undefined ? risen : risen * this.wantedOf(this.plan.placements[on]!);
     }
     const structure = this.state.structures[placement.structure]!;
     let risen = structure.builtDay <= 0 ? 1 : by(structure.builtDay, this.day, rising);
+    if (placement.plot !== undefined && this.day < structure.builtDay)
+      risen = Math.max(risen, this.laborOn(structure));
     // What a platform cuts loose falls into the clouds below it, and nothing of it stays.
     const end = this.reading.marks.endOf(structure.id, this.day);
     if (end?.ending === 'cut loose') risen *= smoothstep(RISE_DAYS, 0, this.day - end.day);
@@ -368,6 +381,49 @@ export class ShownColony {
     const gone = placement.until - rising;
     if (isCovered(placement.kind)) return risen * (1 - coveredBy(gone, this.day, rising));
     return risen * leftBefore(gone, this.day, rising);
+  }
+
+  /**
+   * How much of the work on a building shows that people have not finished: up to its closed cloth.
+   * Its stakes are pulled out for the first poles, and its panels lie there until the end.
+   */
+  private wantedOnSite(kind: ObjectKind, plot: number): number {
+    const project = this.projectOn(plot);
+    if (!project) return 0;
+    const done = this.laborOn(project);
+    if (kind === 'panels') return 1;
+    if (kind === 'stakes') return done < STAKES_UNTIL || !isCovered(project.kind) ? 1 : 0;
+    return done;
+  }
+
+  /** How far the work on a site shows, up to its closed cloth. */
+  private laborOn(site: Site): number {
+    return Math.min(CLOSED, shareDone(site, this.day, STRUCTURE_TYPES[site.kind].labor));
+  }
+
+  private projectOn(plot: number): Project | undefined {
+    return this.state.projects.find((project) => project.plot === plot);
+  }
+
+  /** How many panels lie on each stack, by row: in the yard, and beside what people build. */
+  private panels(): ReadonlyMap<number, number> {
+    const stacks = new Map<number, number>();
+    const rows = new Map<number | undefined, number[]>();
+    this.plan.placements.forEach(({ kind, plot }, row) => {
+      if (kind === 'panels') rows.set(plot, [...(rows.get(plot) ?? []), row]);
+    });
+    for (const [plot, own] of rows) {
+      const project = plot === undefined ? undefined : this.projectOn(plot);
+      const all =
+        plot === undefined
+          ? panelsInYard(this.state, this.day)
+          : project
+            ? panelsAt(project, this.state, this.day)
+            : 0;
+      const piled = stacked(all, own.length, PANELS_IN_STACK);
+      own.forEach((row, i) => stacks.set(row, piled[i]!));
+    }
+    return stacks;
   }
 
   /** In which direction the work on a row goes. See `sites.ts`. */
@@ -549,19 +605,23 @@ export class ShownColony {
     const { isGrowing } = this.reading;
     const middle = new Vector3();
     let all = 0;
-    this.plan.placements.forEach(({ kind, x, y, z }, row) => {
-      if (kind !== 'house') return;
+    this.plan.placements.forEach((p, row) => {
+      if (p.kind !== 'house' || isSite(p)) return;
       const share = isGrowing ? this.growthOf(row) : 1;
-      middle.addScaledVector(new Vector3(x, y, z), share);
+      middle.addScaledVector(new Vector3(p.x, p.y, p.z), share);
       all += share;
     });
+    // Until the first house stands, everybody lives in the ship.
+    const ship =
+      all < 1 ? this.plan.placements.find(({ kind }) => kind === 'home-ship') : undefined;
+    if (ship) return middle.addScaledVector(new Vector3(ship.x, ship.y, ship.z), 1 - all);
     return middle.divideScalar(Math.max(1, all));
   }
 
   /** Where people live and work on the shown day. Fields, wells, and power stand outside of it. */
   livedIn(): Vector3[] {
     return this.plan.placements
-      .filter((p, row) => LIVED_IN.has(p.kind) && this.growthOf(row) > 0.3)
+      .filter((p, row) => LIVED_IN.has(p.kind) && !isSite(p) && this.growthOf(row) > 0.3)
       .map(({ x, y, z }) => new Vector3(x, y, z));
   }
 
@@ -625,6 +685,7 @@ export class ShownColony {
       day: this.day,
       clock: this.hour,
     });
+    lightShip(lights, plan.placements, state, this.day, this.hour);
     plan.placements.forEach((_, row) => {
       if (this.growthOf(row) < 1) lights.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
     });
@@ -661,7 +722,10 @@ export class ShownColony {
     const flying = this.shipHeight();
     const wind = this.place.facts.site.windMetersPerSecond;
     this.rotors = [];
-    const stores = this.stores.at(0);
+    // What nobody has carried out of the hold is on no shelf.
+    const { ship } = state;
+    const stores = this.stores.at(0) * (ship ? unloadedBy(ship, day) : 1);
+    const panels = this.panels();
     const { shown, apron, covers } = this.reading.layout.sites.on(
       plan.placements.map((_, row) => this.growthOf(row)),
       (row) => this.turnOf(row),
@@ -678,6 +742,8 @@ export class ShownColony {
       ...plan.placements.map((p, row) => {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
         if (p.kind === 'stores-rack') return { ...p, variant: rackStep(p.variant, stores) };
+        if (p.kind === 'panels') return { ...p, variant: panels.get(row)! };
+        if (p.kind === 'home-ship-load' && ship) return { ...p, variant: loadOn(ship, day) };
         if (p.kind === 'stone') {
           const lean = this.reading.leaning.at((stones += 1) - 1, this.day);
           return lean === 0 ? p : { ...p, roll: (p.roll ?? 0) + lean };
@@ -731,9 +797,7 @@ export class ShownColony {
     const beds = this.reading.signs.beds(this.day);
     const hoar = this.reading.warmth?.hoar(this.day);
     const key = [
-      placements
-        .flatMap(({ kind, variant }) => (kind === 'stores-rack' ? [variant] : []))
-        .join('/'),
+      placements.flatMap(({ kind, variant }) => (STOCKED.has(kind) ? [variant] : [])).join('/'),
       ...plan.placements.map((p, row) => {
         const share = this.growthOf(row);
         // Most of all things have been here since long before, and always will be.
@@ -952,6 +1016,7 @@ export class ShownColony {
       traces?.on(day),
       openGround,
     );
+    settling.pads.push(...(plan.leveled ?? []));
     const { way } = tracesAfter((day - neglect.endedDay) / DAYS_PER_YEAR, footing);
     const treading = treadOf(footing);
     const { depth, rim } = treading;
@@ -1150,8 +1215,11 @@ export class ShownColony {
     const { eye, target } = stand;
     const heading = Math.atan2(target.x - eye.x, target.z - eye.z);
     const homes = this.plan.placements.filter(
-      ({ kind, from = 0, until = Infinity }) =>
-        kind === 'house' && from <= this.day && this.day < until,
+      (p) =>
+        p.kind === 'house' &&
+        !isSite(p) &&
+        (p.from ?? 0) <= this.day &&
+        this.day < (p.until ?? Infinity),
     );
     const across = homes.map(({ x, z }) => x * Math.cos(heading) - z * Math.sin(heading));
     const ahead = homes.map(({ x, z }) => x * Math.sin(heading) + z * Math.cos(heading));

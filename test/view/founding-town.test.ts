@@ -1,0 +1,199 @@
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { ColonyState } from '../../src/core/colony/types.ts';
+import {
+  FOUNDING_TRIAL,
+  SharedLife,
+  sharedExperiment,
+  TRIAL,
+  withWorkUnderWay,
+} from '../../src/core/shared.ts';
+import { loadOn, sleepersOn, unloadedBy } from '../../src/view/aboard.ts';
+import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import { PANEL } from '../../src/view/objects/plots.ts';
+import { touchdownsOf } from '../../src/view/pad.ts';
+import { atOnce, Reading, type Place } from '../../src/view/reading.ts';
+import type { Placement } from '../../src/view/settlement.ts';
+import { apart, awayFromBox, gapBetween, type Box } from '../../src/view/survey/plane.ts';
+import { panelsAt, panelsInYard, stacked } from '../../src/view/survey/panels.ts';
+import { lotsOf, type Survey } from '../../src/view/survey/survey.ts';
+import { Living, placeOn } from './living.ts';
+
+const survey = JSON.parse(readFileSync('shared/founding-trial.json', 'utf8')) as Survey;
+const planet = sharedExperiment(FOUNDING_TRIAL).planet;
+let place: Place;
+beforeAll(() => {
+  place = { ...placeOn(planet), survey };
+}, 60_000);
+
+const flat = { lift: () => 0, floor: () => 0 };
+const read = (state: ColonyState, at: Place = place, earlier?: Reading): Reading =>
+  atOnce(Reading.of(at, state, true, flat, earlier && { reading: earlier, isThere: () => false }));
+/** The state that the page shows on a day. */
+const life = new SharedLife(FOUNDING_TRIAL);
+const stateOn = (day: number): ColonyState => structuredClone(withWorkUnderWay(life.on(day)));
+const evening = 0.8;
+/** The town on some day, in the evening, as the small window shows it. */
+function townOn(day: number, state = stateOn(day)): Living {
+  const living = new Living(place, state, day, 1 / 86_400);
+  living.skipTo(evening);
+  living.watch(0.2);
+  return living;
+}
+const rowsOf = ({ told }: Living, kind: string): { p: Placement; row: number }[] =>
+  told.placements.flatMap((p, row) => (p.kind === kind ? [{ p, row }] : []));
+const lampsOf = ({ told }: Living, row: number): number[] => [
+  ...told.lights.slice(row * MAX_LAMPS, (row + 1) * MAX_LAMPS),
+];
+
+describe('a town that people build on its survey', () => {
+  it('begins with the ship on its place, and nothing on the pad', () => {
+    const { plan } = read(stateOn(0)).layout;
+    const [hull] = plan.placements.filter(({ kind }) => kind === 'home-ship');
+    expect(apart([hull!.x, hull!.z], [survey.ship.x, survey.ship.z])).toBeLessThan(0.01);
+    expect(hull!.heading).toBe(survey.ship.heading);
+    const kinds = new Set(plan.placements.map(({ kind }) => kind));
+    for (const kind of ['landing-ship', 'landing-pad'] as const) expect(kinds).not.toContain(kind);
+    expect(touchdownsOf(stateOn(0))).toEqual([]);
+    // In a town that stood finished, the first ship still comes down on the pad.
+    const finished = new SharedLife(TRIAL).on(0).state;
+    expect(touchdownsOf(finished)).toEqual([0]);
+    expect(finished.ship).toBeNull();
+  });
+
+  it('puts every building and every site on its own lot, and stakes out what comes next', () => {
+    for (const day of [0, 40, 460, 1_500]) {
+      const state = stateOn(day);
+      const { plan } = read(state).layout;
+      const staked = plan.placements.filter(({ kind }) => kind === 'stakes');
+      expect(staked).toHaveLength(state.projects.length);
+      const lots = lotsOf(survey);
+      for (const { kind, plot, x, z } of plan.placements) {
+        if (plot === undefined || kind === 'panels') continue;
+        const lot = lots.filter((one) => awayFromBox(one, [x, z]) < 0);
+        expect(lot, `${kind} on plot ${plot} on day ${day}`).toHaveLength(1);
+      }
+    }
+  });
+
+  it('lets no rock lie in a lot, on a street, in the yard, or at the ship', () => {
+    const { plan } = read(stateOn(1_500)).layout;
+    const taken: Box[] = [
+      ...plan.placements
+        .filter(({ plot, kind }) => plot !== undefined && kind !== 'panels')
+        .map(({ x, z }) => lotsOf(survey).find((lot) => awayFromBox(lot, [x, z]) < 0)!),
+      survey.yard,
+      survey.shelves,
+      { ...survey.ship, width: 16, depth: 16 },
+    ];
+    for (const { kind, x, z, scale } of plan.placements) {
+      if (kind !== 'boulder') continue;
+      const rock = { x, z, heading: 0, width: scale, depth: scale };
+      expect(taken.every((box) => gapBetween(rock, box) > 0)).toBe(true);
+    }
+  });
+
+  it('keeps the name, the place, and the look of a site when it becomes a building', () => {
+    let before: Reading | undefined;
+    const seen = new Map<string, string>();
+    let became = 0;
+    for (let day = 0; day <= 300; day += 10) {
+      const reading = read(stateOn(day), place, before);
+      reading.layout.plan.placements.forEach(({ kind, plot, variant, structure, x, z }, row) => {
+        if (plot === undefined || kind === 'panels' || kind === 'stakes') return;
+        const name = reading.layout.names[row]!;
+        const look = [kind, variant, x, z].join(' ');
+        expect(seen.get(name) ?? look, name).toBe(look);
+        if (seen.has(name) && structure !== null) became += 1;
+        seen.set(name, look);
+      });
+      before = reading;
+    }
+    expect(became).toBeGreaterThan(100);
+  });
+
+  it('shows a site up to its closed cloth, and no walls before people have finished them', () => {
+    const living = townOn(40);
+    const { projects } = living.colony.state;
+    const open = projects.filter(({ begunDay }) => begunDay !== null);
+    expect(open.length).toBeGreaterThan(1);
+    expect(living.colony.covers.length).toBeGreaterThan(1);
+    living.told.placements.forEach((p, row) => {
+      if (p.plot === undefined || p.structure !== null) return;
+      if (p.kind !== 'panels' && p.kind !== 'stakes') expect(living.told.growth[row]).toBe(0);
+    });
+  });
+
+  it('puts as many panels into the yard and beside the sites as the state has', () => {
+    for (const day of [0, 40, 130, 460]) {
+      const state = stateOn(day);
+      const living = townOn(day, state);
+      const piles = rowsOf(living, 'panels');
+      const lying = (of: typeof piles): number => of.reduce((sum, { p }) => sum + p.variant, 0);
+      expect(lying(piles.filter(({ p }) => p.plot === undefined)), `day ${day}`).toBe(
+        panelsInYard(state, living.day),
+      );
+      for (const project of state.projects)
+        expect(lying(piles.filter(({ p }) => p.plot === project.plot))).toBe(
+          panelsAt(project, state, living.day),
+        );
+    }
+    // What robots cast before the landing: 241 tonnes.
+    expect(panelsInYard(stateOn(0), 0) * PANEL.kilograms).toBeCloseTo(241_000, -4);
+    expect(stacked(12, 3, 10)).toEqual([7, 5, 0]);
+  });
+
+  it('leaves the hold emptier from day to day, and never fuller', () => {
+    const { ship } = stateOn(460);
+    const steps = Array.from({ length: 24 }, (_, i) => loadOn(ship!, 20 * i));
+    expect(steps[0]).toBe(0);
+    expect(steps.at(-1)).toBe(5);
+    expect(steps).toEqual(steps.toSorted((a, b) => a - b));
+    expect(unloadedBy(stateOn(0).ship!, 0)).toBe(0);
+  });
+
+  it('puts out one cabin after another as people move out, from the top down', () => {
+    let before = Infinity;
+    for (const day of [0, 150, 200, 310, 360, 460]) {
+      const living = townOn(day);
+      const aboard = sleepersOn(living.colony.state, day);
+      expect(aboard).toHaveLength(living.colony.state.ship!.aboard);
+      const lit = rowsOf(living, 'home-ship-cabins').flatMap(({ row }) => lampsOf(living, row));
+      const cabins = Math.ceil(aboard.length / 5);
+      expect(
+        lit.slice(cabins).every((level) => level === 0),
+        `day ${day}`,
+      ).toBe(true);
+      // Somebody is awake in nearly every cabin in the evening.
+      const burning = lit.filter((level) => level > 0).length;
+      expect(burning).toBeGreaterThanOrEqual(cabins - 2);
+      expect(burning).toBeLessThanOrEqual(before);
+      before = burning;
+    }
+  });
+
+  it('keeps one lamp at the door of the empty ship until its reactor is out', () => {
+    const lamps = (day: number): number[] => {
+      const living = townOn(day);
+      return living.told.placements.flatMap(({ kind }, row) =>
+        kind.startsWith('home-ship') ? lampsOf(living, row).filter((level) => level > 0) : [],
+      );
+    };
+    expect(lamps(470)).toHaveLength(1);
+    expect(lamps(5_120)).toEqual([]);
+  });
+
+  it('takes the ship for the middle of the town until people have a house', () => {
+    const at = townOn(0).colony.middle;
+    expect(apart([at.x, at.z], [survey.ship.x, survey.ship.z])).toBeLessThan(0.01);
+    const later = townOn(1_500).colony.middle;
+    expect(apart([later.x, later.z], [survey.ship.x, survey.ship.z])).toBeGreaterThan(60);
+  });
+
+  it('plans a town that stood finished as it always did, with a survey or without one', () => {
+    const state = new SharedLife(TRIAL).on(0).state;
+    const own = placeOn(sharedExperiment(TRIAL).planet);
+    const planOf = (at: Place): string => JSON.stringify(read(state, at).layout.plan);
+    expect(planOf({ ...own, survey })).toBe(planOf(own));
+  });
+});

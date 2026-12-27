@@ -13,7 +13,7 @@ import { WORKPLACES } from './errands.ts';
 import type { WornPath } from './paths.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { Plot } from './plot.ts';
-import type { Placement } from './settlement.ts';
+import { isSite, type Placement } from './settlement.ts';
 import { doorOf } from './settling.ts';
 import { isCovered } from './unfolding.ts';
 import { spotsOf, Yards } from './yards.ts';
@@ -181,7 +181,7 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     source: new Int32Array(cost.length),
     total: new Float64Array(cost.length),
   };
-  const homes = placements.flatMap((p, row) => (p.kind === 'house' ? [row] : []));
+  const homes = placements.flatMap((p, row) => (p.kind === 'house' && !isSite(p) ? [row] : []));
   const doors = placements.map((p) => doorOf(p));
   /** The way from a door to where whoever goes straight on from there has passed the walls. */
   const leaving = placements.map((p, row): (readonly [number, number])[] => {

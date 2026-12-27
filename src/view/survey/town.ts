@@ -1,0 +1,292 @@
+/**
+ * A town on the plan that was drawn before anybody landed.
+ *
+ * `planSettlement` looks for the best place of everything each time. Here, every place is known, and
+ * the state of the colony only says which of them are taken. So nothing ever moves, and a site is
+ * where its building will be. The result is an ordinary plan, and the rest of the picture does not
+ * know where it came from.
+ */
+
+import type { ColonyState, Structure, StructureKind } from '../../core/colony/types.ts';
+import { scatterBlocks } from '../blocks.ts';
+import type { Remembered } from '../graves.ts';
+import { heapAt, type Lookout } from '../lookout.ts';
+import { STONE_VARIANTS } from '../objects/stand-ins.ts';
+import { stakesAlong, stakesAround, PANEL } from '../objects/plots.ts';
+import { shipPieces } from '../objects/home-ship.ts';
+import { RandomStream } from '../../core/random.ts';
+import type { WornPath } from '../paths.ts';
+import {
+  HEAP_FROM,
+  RACKS,
+  RACK_STEP,
+  unitsOf,
+  type GroundProbe,
+  type Placement,
+  type SettlementPlan,
+} from '../settlement.ts';
+import { doorOf, type Pad } from '../settling.ts';
+import { isCovered } from '../unfolding.ts';
+import { pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
+import { heapBox, isBeforeEye } from './lay.ts';
+import {
+  apart,
+  awayFromBox,
+  beside,
+  flat,
+  lineFromBox,
+  spotsIn,
+  type Box,
+  type Spot,
+} from './plane.ts';
+import { placesOf } from './places.ts';
+import { stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
+
+/** Days that a stone takes to appear, as in `graves.ts`. */
+const APPEARING = 40;
+/** From one stack of panels to the next in the yard, in meters, and the aisle for a cart. */
+const STACKS = { across: PANEL.width + 0.42, along: PANEL.depth + 0.4, aisle: 1.5 };
+/** Rocks lie at least so far from walls and from the middle of a way, in meters. */
+const CLEAR = { walls: 1.5, way: 0.8 };
+/** Widths of ways, in meters. Rovers need the wide ones. See `paths.ts`. */
+const WIDTHS = { feet: 1.5, rovers: 2.6 };
+
+/** Everything that stands in a surveyed town, and where people walk there. */
+export function planOnSurvey(
+  state: ColonyState,
+  survey: Survey,
+  probe: GroundProbe,
+  /** What each building looks like, by the number of its plot. See `versionsOnPlots`. */
+  versions: ReadonlyMap<number, number>,
+  /** One for each of the dead, in the order in which they are set. */
+  remembered: readonly Remembered[],
+  front: number,
+): SettlementPlan {
+  const heightAt = (x: number, z: number): number => probe(x, z).y;
+  const placements: Placement[] = [];
+  const paths: WornPath[] = [];
+  const put = (thing: Omit<Placement, 'y' | 'scale' | 'structure'> & Partial<Placement>): number =>
+    placements.push({
+      ...{ structure: null, scale: 1, y: heightAt(thing.x, thing.z) },
+      ...thing,
+    }) - 1;
+  const lead = (placement: number, line: readonly number[], width = WIDTHS.feet): void => {
+    paths.push({ placement, points: Float32Array.from(line), width });
+  };
+  const drawnFrom = (from: OtherWay['from']): readonly number[] =>
+    survey.ways.find((way) => way.from === from)?.line ?? [];
+
+  const { ship, shelves, yard, pad, heap } = survey;
+  const ground = heightAt(ship.x, ship.z);
+  for (const { kind, variant, at, heading } of shipPieces(ship.size)) {
+    const [right, up, ahead] = at;
+    const [x, z] = beside([ship.x, ship.z], ship.heading, right, ahead);
+    const row = put({ kind, variant, x, z, y: ground + up, heading: ship.heading + heading, up });
+    // People leave by the stair, and whatever is heavy by the ramp.
+    if (kind === 'home-ship' && up === 0) lead(row, drawnFrom('stair'));
+    if (kind === 'home-ship-load') lead(row, drawnFrom('ramp'));
+  }
+  // Robots leveled the yard, so all stacks have their feet at one height.
+  const [yardY, shelvesY] = [yard, shelves].map(({ x, z }) => heightAt(x, z)) as [number, number];
+  yardStacks(yard).forEach(([x, z], i) => {
+    const row = put({ kind: 'panels', variant: 0, x, z, y: yardY, heading: yard.heading });
+    if (i === 0) lead(row, drawnFrom('yard'), WIDTHS.rovers);
+  });
+  for (let i = 0; i < RACKS; i += 1) {
+    // The first one stands nearest to the square, and the last one empties first.
+    const right = (i - (RACKS - 1) / 2) * RACK_STEP;
+    const [x, z] = beside([shelves.x, shelves.z], shelves.heading, right, 0);
+    const at = { x, z, y: shelvesY, heading: shelves.heading };
+    const row = put({ kind: 'stores-rack', variant: i, ...at });
+    if (i === 0) lead(row, drawnFrom('shelves'));
+  }
+  // Nobody needs a pad before the first ship comes that will leave again.
+  const landed = state.log.find(({ kind }) => kind === 'ship-arrived');
+  if (landed) {
+    const row = put({ kind: 'landing-pad', variant: 0, ...spotOf(pad), from: landed.day });
+    put({ kind: 'landing-ship', variant: 0, ...spotOf(pad) });
+    lead(row, drawnFrom('pad'), WIDTHS.rovers);
+  }
+
+  const { lots } = placesOf(state, survey);
+  const taken: Lot[] = [];
+  const structures = [...state.structures].sort((a, b) => a.plot - b.plot);
+  for (const structure of structures) {
+    const lot = lots.get(structure.plot);
+    if (!lot) continue;
+    taken.push(lot);
+    const standing = placements.length;
+    const { kind, plot } = structure;
+    for (const unit of unitsOf(structure, versions.get(plot)!, lot, heightAt))
+      put({ ...unit, plot });
+    lead(standing, flat(wayFrom(doorFor(kind, placements[standing]!), lot)));
+    makeRoomFor(structure, lot, state, lots, placements, standing);
+  }
+  for (const { kind, plot } of state.projects) {
+    const lot = lots.get(plot);
+    if (!lot) continue;
+    taken.push(lot);
+    const { x, z, width, depth, heading } = lot;
+    const middle = heightAt(x, z);
+    const rises = stakesAlong(lot).map(({ right, ahead }) => {
+      const [atX, atZ] = beside([x, z], heading, right, ahead);
+      return heightAt(atX, atZ) - middle;
+    });
+    put({ kind: 'stakes', plot, variant: stakesAround({ width, depth, rises }), x, z, heading });
+    const units = unitsOf({ id: null, kind }, versions.get(plot)!, lot, heightAt);
+    // It goes up behind cloth. Whatever does not shows only its stakes until it is there.
+    if (isCovered(kind)) for (const unit of units) put({ ...unit, plot });
+    const pile = pileOf(lot, doorFor(kind, units[0]!));
+    pileStacks(pile).forEach(([atX, atZ], i) => {
+      put({ kind: 'panels', plot, variant: i, x: atX, z: atZ, heading: pile.heading });
+    });
+  }
+
+  const [middleX, middleZ] = heap.middle;
+  const lookout: Lookout = {
+    ...{ x: heap.x, z: heap.z, heading: heap.heading, y: heightAt(heap.x, heap.z) },
+    middle: { x: middleX, y: heightAt(middleX, middleZ), z: middleZ },
+  };
+  const soil = {
+    ...heapAt(lookout, heap.scale, heightAt),
+    kind: 'spoil-heap',
+    variant: 0,
+  } as const;
+  lead(put({ ...soil, from: HEAP_FROM }), drawnFrom('heap'), WIDTHS.rovers);
+  const field = stonesOf(survey);
+  remembered.slice(0, field.length).forEach(({ day, size }, i) => {
+    const [x, z] = field[i]!;
+    const luck = new RandomStream(survey.key, 'stone', i);
+    const row = put({
+      ...{ kind: 'stone', variant: luck.integer(0, STONE_VARIANTS - 1), x, z },
+      ...{ heading: survey.stones[3 * i + 2]!, roll: luck.between(-0.05, 0.05) },
+      ...{ scale: size * luck.between(0.94, 1.06), from: day + APPEARING },
+    });
+    if (i === 0) lead(row, drawnFrom('stones'));
+  });
+  // Rocks lie where they lie, whatever people do. Whoever builds there clears them away.
+  const rocks: Placement[] = [];
+  scatterBlocks(rocks, probe, freeOfTown(survey), survey.key);
+  const isClear = freeOfLots(taken);
+  placements.push(...rocks.filter(({ x, z, scale }) => isClear(x, z, scale)));
+  const leveled = [
+    leveledAt({ ...ship, width: 2 * SHIP_LEVEL, depth: 2 * SHIP_LEVEL }, heightAt),
+    leveledAt(yard, heightAt),
+    leveledAt(shelves, heightAt),
+  ];
+  return { placements, paths, front, lookout, leveled };
+}
+
+/** Half of the ground that robots leveled for the ship, in meters. Its legs stand 8 m out. */
+const SHIP_LEVEL = 10.5;
+
+/** Ground that is as high everywhere as in its middle. */
+function leveledAt(
+  { x, z, heading, width, depth }: Box,
+  heightAt: (x: number, z: number) => number,
+): Pad {
+  const [halfWidth, halfDepth] = [width / 2, depth / 2];
+  const half = 0.4 * Math.max(halfWidth, halfDepth);
+  const slope = [
+    (heightAt(x + half, z) - heightAt(x - half, z)) / (2 * half),
+    (heightAt(x, z + half) - heightAt(x, z - half)) / (2 * half),
+  ] as const;
+  return { x, z, heading, halfWidth, halfDepth, slope, sunk: 0 };
+}
+
+/** Where people come out of a building, or null where they only walk up to it. */
+function doorFor(kind: StructureKind, unit: Placement): Door | null {
+  // The tunnels of a greenhouse share one place in front of them.
+  const door = kind === 'greenhouse' ? null : doorOf(unit);
+  return door?.isStep ? door : null;
+}
+
+const spotOf = ({ x, z, heading }: { x: number; z: number; heading: number }) => ({
+  x,
+  z,
+  heading,
+});
+
+/**
+ * Where a new building takes the place of a wreck, the wreck is there until that day, as in a town
+ * that finds its own places.
+ */
+function makeRoomFor(
+  { kind, plot, builtDay }: Structure,
+  lot: Lot,
+  state: ColonyState,
+  lots: ReadonlyMap<number, Lot>,
+  placements: Placement[],
+  end: number,
+): void {
+  const before = state.structures.filter(
+    (other) => other.kind === kind && other.plot < plot && lots.get(other.plot) === lot,
+  );
+  const last = before.reduce<Structure | null>(
+    (latest, other) => (latest && latest.plot > other.plot ? latest : other),
+    null,
+  );
+  if (!last) return;
+  for (let row = 0; row < end; row += 1)
+    if (placements[row]!.structure === last.id) placements[row]!.until ??= builtDay;
+}
+
+/** Places for stacks in the yard, those far from the ship first. Two rows share an aisle. */
+export function yardStacks({ x, z, heading, width, depth }: Box): Spot[] {
+  const { across, along, aisle } = STACKS;
+  const columns = Math.floor((width - aisle + across - PANEL.width) / across);
+  const rows = Math.floor((depth - aisle + along - PANEL.depth) / along);
+  const wide = columns * across + aisle;
+  const deep = rows * along + aisle;
+  return Array.from({ length: rows * columns }, (_, i) => {
+    const [column, row] = [i % columns, Math.floor(i / columns)];
+    const right = (column + 0.5) * across + (column >= columns / 2 ? aisle : 0) - wide / 2;
+    const ahead = deep / 2 - (row + 0.5) * along - (row >= rows / 2 ? aisle : 0);
+    return beside([x, z], heading, right, ahead);
+  });
+}
+
+/** Two stacks side by side beside the way to a site. */
+export function pileStacks({ x, z, heading, width }: Box): Spot[] {
+  const aside = Math.max(0, (width - PANEL.width) / 2);
+  return [-aside, aside].map((right) => beside([x, z], heading, right, 0));
+}
+
+type Free = (x: number, z: number, r: number) => boolean;
+const dotAt = (x: number, z: number): Box => ({ x, z, heading: 0, width: 0.01, depth: 0.01 });
+
+/** Where a rock of the land may lie. Robots and the first people have cleared the rest. */
+function freeOfTown(survey: Survey): Free {
+  const { ship, square, yard, shelves, streets, ways, open, pad } = survey;
+  const boxes = [yard, shelves, heapBox(survey)];
+  const circles = [ship, square, ...open, { ...pad, radius: 24 }];
+  const lines = [
+    ...streets.map(({ half, line }) => ({ half, line: spotsIn(line) })),
+    ...ways.map(({ line }) => ({ half: CLEAR.way, line: spotsIn(line) })),
+  ];
+  const stones = stonesOf(survey);
+  return (x, z, r) => {
+    const at: Spot = [x, z];
+    const dot = dotAt(x, z);
+    return (
+      circles.every((circle) => apart([circle.x, circle.z], at) > circle.radius + r) &&
+      boxes.every((box) => awayFromBox(box, at) > r + CLEAR.walls) &&
+      stones.every((stone) => apart(stone, at) > r + 2) &&
+      !(r > 0.6 && isBeforeEye(survey, at)) &&
+      lines.every(({ half, line }) => lineFromBox(line, dot, half + r + 1) > half + r)
+    );
+  };
+}
+
+/** The same for the ground that people have staked out by now, with its pile and its way. */
+function freeOfLots(taken: readonly Lot[]): Free {
+  const boxes = taken.flatMap((lot) => [lot, ...pilesOf(lot)]);
+  const lines = taken.map(({ way }) => spotsIn(way));
+  return (x, z, r) => {
+    const dot = dotAt(x, z);
+    return (
+      boxes.every((box) => awayFromBox(box, [x, z]) > r + CLEAR.walls) &&
+      lines.every((line) => lineFromBox(line, dot, CLEAR.way + r + 1) > CLEAR.way + r)
+    );
+  };
+}
