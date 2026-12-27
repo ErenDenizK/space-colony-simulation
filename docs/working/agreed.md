@@ -192,6 +192,7 @@ These hold now. The [guide](guide.md) has the rest.
 
 - **Three words.** Eren may put *idea*, *wish*, or *decision* before what he says. An idea is discussed, a wish gets a way, a decision is carried out. Without a word, he is thinking aloud.
 - **Speak openly.** The lead warns him where he may be wrong, and names better directions.
+- **Impact orders the work.** Eren, on 28 December: rounds that make something a little better are not enough by themselves. A round of improvement has to bring a large one. What anybody can see is wrong, the lead repairs without asking. The step from 6 to 8 or 9 points is a question of art, and both work it out together: he says what he wants to see and feel, the lead finds the system that brings it to every planet.
 - **Every point first.** A long message gets an answer to each point before long work begins.
 - **Technique belongs to the lead,** who writes down why. Eren is asked about taste, and about what kind of thing the colony should be.
 - **Silence** about something that he was shown most likely means that he agrees. It never does for publishing, money, or a merge into `main`.
