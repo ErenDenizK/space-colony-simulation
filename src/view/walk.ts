@@ -186,13 +186,14 @@ function aheadAt(line: Line, at: number): Spot {
 
 /** Where one of a group is at some meters of their way, apart from everybody else outside. */
 function spotAt(walk: Walk, index: number, at: number): [x: number, z: number, right: number] {
-  const { trip, line, spots, file } = walk;
+  const { trip, line, spots, file, to } = walk;
   const { outMeters, wayMeters, inMeters, moving } = trip;
   const front = outMeters + wayMeters;
   const [x, z] = onCurve(line, at);
   const [dx, dz] = aheadAt(line, at);
-  const fromStart = moving ? ASIDE_WITHIN : at - outMeters;
-  const fromEnd = Math.min(fromStart, front - at);
+  const [after, before] = to.narrow ?? [0, 0];
+  const fromStart = moving ? ASIDE_WITHIN : at - outMeters - after;
+  const fromEnd = Math.min(fromStart, front - at - before);
   // In front of a door they fall in behind each other, in the middle of the way.
   const { left } = COMPANY[index]!;
   const inLine = Math.max(
@@ -342,12 +343,22 @@ export function metersLeft({ trip, began }: Walk, seconds: number): number {
 export function stepAside(
   figure: Figure,
   { left, right: most }: Advice,
-  { right, speed, passed }: { right: number; speed: number; passed: number },
+  {
+    right,
+    speed,
+    passed,
+    room,
+  }: { right: number; speed: number; passed: number; room: { left: number; right: number } },
 ): void {
   const { aside, drift } = figure;
   const low = Math.min(aside - left, MOST_ASIDE - right);
   const high = Math.max(aside + most, -MOST_ASIDE - right);
-  const target = Math.max(low, Math.min(0, high));
+  // Nobody makes room by going into a wall. Their own way is always free.
+  const target = clamp(
+    Math.max(low, Math.min(0, high)),
+    Math.min(0, aside - room.left),
+    Math.max(0, aside + room.right),
+  );
   const { away, back } = ASIDE_SPEED;
   const fastest = Math.abs(target) > Math.abs(aside) ? away : back;
   // Whoever stands cannot glide to the side.

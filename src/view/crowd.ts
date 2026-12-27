@@ -19,6 +19,12 @@ export interface Body {
   /** Meters per second at this moment, and when nothing is in the way. */
   speed: number;
   usual: number;
+  /** How much farther to each side than a body it reaches, in meters, for a cart. */
+  wide?: number;
+  /** Whether it only stands there, as a cart does that nobody pulls. */
+  isThing?: boolean;
+  /** Whether their way leads around such things already. */
+  isLed?: boolean;
   /** Whether they are on open ground and on their way, so that they can give way. */
   isFree: boolean;
   /**
@@ -70,21 +76,23 @@ export function makeRoom(bodies: readonly Body[]): Advice[] {
     const [sin, cos] = [Math.sin(one.heading), Math.cos(one.heading)];
     const own = advice[i]!;
     bodies.forEach((other, k) => {
-      if (other.group === one.group) return;
+      if (other.group === one.group || (other.isThing && one.isLed)) return;
       const [dx, dz] = [other.x - one.x, other.z - one.z];
       if (Math.abs(dx) > SEES || Math.abs(dz) > SEES) return;
       const ahead = dx * sin + dz * cos;
       // Positive to the right of whoever looks ahead.
       const beside = dz * sin - dx * cos;
       const along = Math.cos(other.heading - one.heading);
+      const passes = PASSES + (other.wide ?? 0);
       const isInLine = one.line !== null && one.line === other.line;
       const waits = isInLine && other.ticket < one.ticket;
-      if (other.speed < STANDS && !waits) walkAround(own, ahead, beside);
-      else if (along < AGAINST && !waits) pass(own, ahead, beside);
+      if (other.speed < STANDS && !waits) walkAround(own, ahead, beside, passes);
+      else if (along < AGAINST && !waits) pass(own, ahead, beside, passes);
       else if (along > ALONG || waits)
         follow(own, one, {
           ...{ ahead, beside, speed: other.speed * along },
           isFirst: isInLine ? waits : k < i,
+          wide: other.wide ?? 0,
         });
       else if (yields(one, other, { dx, dz, beside })) own.pace = Math.min(own.pace, LETS_PASS);
     });
@@ -93,30 +101,31 @@ export function makeRoom(bodies: readonly Body[]): Advice[] {
 }
 
 /** Both go to the right until there is room between them, so each does half of it. */
-function pass(own: Advice, ahead: number, beside: number): void {
-  if (ahead < -0.3 || beside > PASSES) return;
+function pass(own: Advice, ahead: number, beside: number, passes: number): void {
+  if (ahead < -0.3 || beside > passes) return;
   own.inFile ||= ahead > 0;
-  const missing = beside + PASSES;
+  const missing = beside + passes;
   own.left = Math.min(own.left, missing > 0 ? -missing / 2 : -missing);
 }
 
 /** Goes around somebody who stands there, on the side on which there is more room. */
-function walkAround(own: Advice, ahead: number, beside: number): void {
-  if (ahead < -0.3 || ahead > 0.6 * SEES || Math.abs(beside) > PASSES) return;
-  if (beside < 0.1) own.left = Math.min(own.left, -(beside + PASSES));
-  else own.right = Math.min(own.right, beside - PASSES);
+function walkAround(own: Advice, ahead: number, beside: number, passes: number): void {
+  if (ahead < -0.3 || ahead > 0.6 * SEES || Math.abs(beside) > passes) return;
+  if (beside < 0.1) own.left = Math.min(own.left, -(beside + passes));
+  else own.right = Math.min(own.right, beside - passes);
 }
 
 function follow(
   own: Advice,
   one: Body,
-  other: { ahead: number; beside: number; speed: number; isFirst: boolean },
+  other: { ahead: number; beside: number; speed: number; isFirst: boolean; wide: number },
 ): void {
-  const { ahead, beside, speed, isFirst } = other;
-  if (Math.abs(beside) > BESIDE || ahead > 2 * FOLLOWS) return;
-  // Of two in the same place, the later one waits.
-  if (ahead < (isFirst ? -FOLLOWS / 4 : FOLLOWS / 4)) return;
-  const wanted = Math.max(0, speed) + (ahead - FOLLOWS) * 1.5;
+  const { ahead, beside, speed, isFirst, wide } = other;
+  const apart = FOLLOWS + wide;
+  if (Math.abs(beside) > BESIDE + wide || ahead > 2 * apart) return;
+  // Of two in the same place, the later one waits, and everybody lets a cart go first.
+  if (ahead < (wide > 0 ? -apart : isFirst ? -FOLLOWS / 4 : FOLLOWS / 4)) return;
+  const wanted = Math.max(0, speed) + (ahead - apart) * 1.5;
   own.pace = Math.min(own.pace, clamp(wanted / Math.max(0.1, one.usual), 0, 1));
 }
 
