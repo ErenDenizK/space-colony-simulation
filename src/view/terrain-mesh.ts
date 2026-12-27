@@ -12,6 +12,7 @@
  */
 
 import { clamp, lerp } from '../core/math.ts';
+import { LIE_STEPS, lieOf } from './afar.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
 import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
@@ -26,8 +27,9 @@ export interface TerrainMeshData {
   ground: Uint8Array<ArrayBuffer>;
   /**
    * What lies on the rock, from 0 to 255: how deep (see `DEEPEST`), how coarse, and the number that
-   * stays the same down a slope. The fourth value marks a fallen block. Its second one is the
-   * height above its foot, up to half its size, and its third one is its chance.
+   * stays the same down a slope. The fourth value is how low the place lies (see `lieOf`), from 0 to
+   * `LIE_STEPS`. 255 marks a fallen block. Its second value is the height above its foot, up to half
+   * its size, and its third one is its chance.
    */
   cover: Uint8Array<ArrayBuffer>;
   /** Height above the sea in meters, cut off at 100. */
@@ -223,6 +225,12 @@ export function buildTerrainMesh(
       }
       ground[index * 4 + 3] = Math.round(255 / (1 + blocked * 0.16));
     }
+  }
+
+  if (!terrain.look.cloudWorld) {
+    const isLand = (index: number): boolean => sea[index]! > 0;
+    const lie = lieOf({ radii, segments, planet: R, heights, isLand });
+    for (const [index, low] of lie.entries()) cover[index * 4 + 3] = Math.round(low * LIE_STEPS);
   }
 
   const indices = new Uint32Array(

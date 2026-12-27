@@ -10,6 +10,7 @@ import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
+import { tonesOf, type LandTones } from './afar.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaIce, type SeaIce } from './sea-ice.ts';
 import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
@@ -60,6 +61,8 @@ export interface WorldData {
   clouds: CloudMap | null;
   /** What the ground is made of, and what keeps changing it. */
   surface: Surface;
+  /** How the land looks from far above. */
+  tones: LandTones;
   /** What moves the sea, or null without one. */
   sea: SeaCauses | null;
   /** What the sheet on that sea is like, where it is frozen. */
@@ -120,6 +123,7 @@ export function buildWorld(planet: Planet, segments: number): WorldData {
     crater: craterOf(terrain, frame),
     clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
+    tones: tonesOf(look, rings, frame),
     sea,
     ice: seaIce(look.key, facts, look.grain.pits),
     seaRadius: look.radius + terrain.seaLevel,
