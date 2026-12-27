@@ -37,8 +37,7 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
   // Each piece comes from one layer, and its own thin layers lie as they came to rest.
   float bed = texture(uNoise, vec3(chance * 9.0, 0.4, 0.7)).r;
   vec3 layer = texture(uStrata, vec2(0.05 + 0.9 * fract(chance * 7.7), 0.5)).rgb;
-  // Where rust lies on everything, a loose piece is no more colorful than the plates beside it.
-  vec3 color = mix(layer, uRubble, mix(0.4, 0.85, uSand.a)) * mix(0.62, 0.9, bed);
+  vec3 color = mix(layer, uRubble, 0.4) * mix(0.62, 0.9, bed);
   vec3 axis = normalize(vec3(chance - 0.5, 1.4, fract(chance * 5.3) - 0.5));
   float along = dot(on, axis);
 
@@ -75,9 +74,7 @@ vec3 rockColor(vec3 p, vec3 on, vec3 up, float size, float foot, float chance, f
   color = mix(color, uPlain * 0.92, mix(0.16, 0.62, calm));
   // Dust lies where nothing takes it away: on level faces, in the lee, and around the foot. Without
   // wind it also stays on slopes, and it has no sharp edge.
-  // Around stones the open ground is a mixture as well, and its dust alone would shine out of it.
-  vec3 dust = mix(uPlain * mix(1.0, 0.8, uSand.a), uFrostColor, uFrost);
-  dust = mix(dust, mix(uPatch, vec3(dot(uPatch, vec3(0.3, 0.6, 0.1))), 0.25), 0.6 * uSand.a);
+  vec3 dust = mix(uPlain, uFrostColor, uFrost);
   float uneven = (texture(uNoise, p / 1.9 + chance).g - 0.5) * mix(1.0, 0.5, calm);
   float level = dot(mix(whole, n, 0.6), up);
   float lee = uTread.w * dot(whole.xz, uWind);
