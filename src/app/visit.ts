@@ -55,6 +55,7 @@ import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
 import {
+  FIRST_PICTURE,
   LANDS_BY_ITSELF,
   ONLY_ONCE,
   standsSince,
@@ -1328,8 +1329,9 @@ export class Visit {
         curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
       // Without it, the page only stops more often. Nobody may be left behind the still picture for that.
       const isWanted = (): boolean => wanted === this.planet;
+      const onBegin = (): void => curtain.say(FIRST_PICTURE);
       await view.stage
-        .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted }, count)
+        .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted, onBegin }, count)
         .catch(console.error);
       if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
       if (wanted !== this.planet) return;

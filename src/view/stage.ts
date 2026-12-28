@@ -129,6 +129,7 @@ import {
   tinySquares,
   type Progress,
   type Use,
+  type Behind,
 } from './first-draws.ts';
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
@@ -1652,7 +1653,10 @@ export class Stage {
    * card that is new to these programs. See `FirstDraws.drawBehind`.
    */
   async warmUpBehind(
-    { least, most, isWanted }: { least: number; most: number; isWanted: () => boolean },
+    {
+      isWanted,
+      ...behind
+    }: Pick<Behind, 'least' | 'most' | 'onBegin'> & { isWanted: () => boolean },
     tell: (progress: Progress) => void,
   ): Promise<void> {
     // Another world has draws of its own, and needs a first picture before them.
@@ -1663,7 +1667,7 @@ export class Stage {
     this.town.hold();
     try {
       await this.firstDraws.drawBehind({
-        ...{ least, most, drawn, isBusy, tell },
+        ...{ ...behind, drawn, isBusy, tell },
         inFront: () => this.front.comes(),
         wasInFront: (since) => this.front.wasSince(since),
         onNew: () => {

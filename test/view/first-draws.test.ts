@@ -257,7 +257,8 @@ describe('the first draw with each program', () => {
     /**
      * Draws eight programs, the last two of which can wait, and every other one of which is long, on a card that
      * takes so long for those and a tenth for the others. A new card also gets the two of an eye. The one that is
-     * `late` takes as long as a `hiccup`.
+     * `late` takes as long as a `hiccup`. Before the first, the card still works for some time on the programs
+     * that it was `sent`.
      */
     async function behind(
       takes: number,
@@ -265,6 +266,7 @@ describe('the first draw with each program', () => {
       hiccup = takes,
       isInFront = true,
       late = 3,
+      sent = 0,
     ) {
       vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
       const make = (_: unknown, i: number): RawShaderMaterial =>
@@ -284,21 +286,23 @@ describe('the first draw with each program', () => {
       draws.expect(materials.map((material, i) => ({ material, ...rest, isLater: i > 5 })));
       const told: string[] = [];
       const signs = [0];
+      let left = sent;
       drawn.length = 0;
       const isLong = (): boolean =>
         (drawn.at(-1)!.material as RawShaderMaterial).fragmentShader.length > 10;
       const all = draws.drawBehind({
         ...{ least: 3000, most },
-        drawn: () =>
-          new Promise((done) =>
-            setTimeout(
-              () => done(true),
-              drawn.length === late ? hiccup : isLong() ? takes : takes / 10,
-            ),
-          ),
+        drawn: () => {
+          const itself =
+            drawn.length === 0 ? 0 : drawn.length === late ? hiccup : isLong() ? takes : takes / 10;
+          const wait = itself + left;
+          left = 0;
+          return new Promise((done) => setTimeout(() => done(true), wait));
+        },
         isBusy: () => false,
         inFront: () => Promise.resolve(),
         wasInFront: () => isInFront,
+        onBegin: () => signs.push(performance.now()),
         onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
         tell: ({ done, all }) => {
           told.push(`${done}/${all}`);
@@ -307,8 +311,8 @@ describe('the first draw with each program', () => {
       });
       await vi.runAllTimersAsync();
       await all;
-      const left = [...materials, ...eye].filter((one) => draws.awaits(one)).length;
-      return { left, told, signs };
+      const cold = [...materials, ...eye].filter((one) => draws.awaits(one)).length;
+      return { left: cold, told, signs };
     }
 
     it('says nothing to a card that knows the programs, and draws also what can wait', async () => {
@@ -317,6 +321,17 @@ describe('the first draw with each program', () => {
 
     it('takes no card for new that was late once', async () => {
       expect(await behind(20, undefined, 180)).toMatchObject({ left: 0, told: [] });
+    });
+
+    it('takes no card for new that is still at the programs it was sent', async () => {
+      expect(await behind(20, undefined, 20, true, 3, 570)).toMatchObject({ left: 0, told: [] });
+    });
+
+    it('takes a card for new that needs long for those, and gives a sign before the first draw', async () => {
+      const { left, told } = await behind(20, undefined, 20, true, 3, 2000);
+      expect(left).toBe(0);
+      expect(told.slice(0, 2)).toEqual(['0/10', '1/10']);
+      expect(told.at(-1)).toBe('10/10');
     });
 
     it('stays for a world of which the card knows only the way down', async () => {
