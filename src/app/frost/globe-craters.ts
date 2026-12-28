@@ -20,32 +20,44 @@ import { lookAt, type Eye, type Place } from './globe-eye.ts';
 const SMALLEST = 1.35;
 /** Craters are drawn this much deeper than they are, or the small ones would be gray on gray. */
 const DEEPER = 1.5;
+/** So many of them are one piece of work, and so many places in which there may be one. */
+const CRATERS_IN_PIECE = 40;
+const PLACES_IN_PIECE = 4000;
 
 /**
  * Four numbers for each pixel of a square picture: the slope that craters add, along the planet's
  * axes, and how much brighter their fresh ground is. Null where air or water has left none.
  */
-export function cratersUnder(
+export function* cratersUnder(
   terrain: Terrain,
   eye: Eye,
   pixels: number,
   radius: number,
-): Float32Array | null {
+): Generator<void, Float32Array | null> {
   if (terrain.craters.numbers.shares[0] <= 0.02) return null;
   const slopes = new Float32Array(pixels * pixels * 4);
-  for (const crater of facing(terrain, eye, radius))
+  const found = yield* facing(terrain, eye, radius);
+  for (const [i, crater] of found.entries()) {
+    if (i % CRATERS_IN_PIECE === 0) yield;
     stamp(crater, terrain, eye, pixels, radius, slopes);
+  }
   return slopes;
 }
 
 /** Craters on this side of the planet. A young one wipes out the older ones below it, so it comes last. */
-function facing({ craters, look }: Terrain, { toward }: Eye, radius: number): Crater[] {
+function* facing(
+  { craters, look }: Terrain,
+  { toward }: Eye,
+  radius: number,
+): Generator<void, Crater[]> {
   const found: Crater[] = [];
+  let asked = 0;
   const least = (SMALLEST * look.radius) / radius;
   for (const [layer, side] of SIDES.entries()) {
     if ((LARGEST * look.radius) / side < least) break;
     for (let face = 0; face < 6; face += 1)
       for (let i = 0; i < side * side; i += 1) {
+        if ((asked += 1) % PLACES_IN_PIECE === 0) yield;
         const crater = craters.at(layer, face, i % side, Math.floor(i / side));
         if (!crater || crater.radius < least) continue;
         const { direction: d } = crater;
