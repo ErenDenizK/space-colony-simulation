@@ -490,7 +490,29 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
 - **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
 
-## 2026-12-28: What a repair of the clouds costs
+## 2026-12-28: One weather, built twice
 
-- **A repair can be right and still not be worth its price.** Between 5 and 1 km, clouds show thin slices. The version that looks right costs 3.3 to 4.3 ms for each picture on the owner's Mac, where the gate was 1 ms. A cheaper one has no slices, but it cuts pieces off a cloud while the eye comes closer, which is worse than the fault. Three versions in between cost 1.5 to 3.5 ms. So the slices stay, and the gate was written down before anybody saw a picture.
-- **Films find what paths of the eye do not.** The turns between windows had passed every test of speed and height. On a film, the room behind the old window changed its people while one still looked at it.
+- **Pictures of the great moment hide the usual one.** The first storm was judged by its showers and looked right. A doubter asked for the time between two showers, which is more than nine tenths of a storm, and found a clear sky. Draw the usual moment first.
+- **Two lights that stand for one thing drift apart.** The eye asked the map how open the sky is, and the rain did not, so half of the sky glowed. Both ask the same map now.
+- **A dark patch on a cloud looked like a bug in the cloud.** It was one value for shade per step, used for all parts of that step.
+- **`shoot.ts` draws in software here when nobody answers on the Mac.** It does not say so, and it takes the cores from all others. Ask first whether the Mac is there.
+
+## 2026-12-28: The weather begins to move
+
+- **Eight small maps decided what days of building could not have undone cheaply.** The design had two renewed layers. In a strip over eight days, their whirls never grew old. Lows that live came out of that strip, and so did the end of the arm that was drawn for every low: eight equal commas in a row look stamped, one alone looks fine.
+- **To move the map is cheaper than to make it.** Most of what clouds do is go along with the wind. Once the map itself goes along, that costs one angle, and only the slow change needs new maps.
+- **A test of the kind "never leaps" finds what a film does not.** A page without a card ran through weeks, years, leaps, and pauses, and the largest change from one picture to the next was the number to watch. It found a clock that stopped halfway between two moments and never arrived.
+- **Between two ranks lies no rank.** A picture that melts from one sky to another took the mean of both maps, and all clouds of a planet with few of them went out and came back, twice in three seconds. Whatever is compared with a threshold has to be spread evenly again after it is mixed.
+- **A thing that is twenty times faster than its neighbors looks like a fault,** however right it is. A shower seen from space was one dark picture in a film. Ask for each new thing how long it lasts for the visitor from each height.
+- **Compare what is shown with what should be shown, and not only with what comes next.** The map checked whether its next moment was still true and never the one on screen, so a clock that stood kept the sky of another future for ever.
+- **The night in the morning was an eclipse.** Print what the sky holds before searching for a wrong state.
+- **Loved frames need a day, and not only an hour,** once the weather follows the day.
+- **A script that a shell is reading must not be edited.** The shell reads on at the old place in the new text. Two jobs had been sent, and their results had to be fetched by hand.
+
+## 2026-12-28: The light of a storm
+
+- **A cure that made it worse was the cause.** The more the eye closed before a low star, the whiter the sky got. The contrast was tied to that closing. Three rounds of smaller numbers did nothing, and one picture that showed brightness in stops instead of colors told it at once.
+- **An exponent below zero painted clouds pink.** Where a cloud was thinner than usual, "deepen the color" ran backward. It was taken for a beautiful sunset for two rounds. Color each suspect green before praising it.
+- **Look for what makes a thing impossible before building it.** No bow could ever have stood, because the cloud of a storm never opened. The old pictures of the bow had used a sky that the rules do not have.
+- **A count found what no picture could.** Lightning flashed from places without a cloud, and at the wrong lows, because the list did not use the seed of the colony. The pictures had shown the moments that were searched for.
+- **Say how rare a thing is, and compute it.** The first guess for a bow was a few in a year of visits. It is one in eleven years on Maren.

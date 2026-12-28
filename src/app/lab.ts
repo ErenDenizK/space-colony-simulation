@@ -78,6 +78,13 @@ export interface LabShot {
   /** Stands where the eye rests on its way. */
   rest?: boolean;
   year?: number;
+  /**
+   * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
+   * day follows from it, and it rains if a shower of the record passes over the town then.
+   */
+  day?: number;
+  /** The day goes on at the pace of the page, a week in an hour, so lightning goes by the day as there. */
+  paced?: boolean;
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
@@ -87,7 +94,7 @@ export interface LabShot {
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
-  /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
+  /** Hours for which the wind has blown. Fog goes with it, and clouds go with `day`. */
   blown?: number;
   /** The dial of the photographer: how many times the light is doubled, or halved below zero. */
   stops?: number;
@@ -382,12 +389,17 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const clock = shot.lives ? moment.clock : clockOf(shot, planet);
+    const clock = shot.lives
+      ? moment.clock
+      : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
+        ? clockThere(planet, shot.day)
+        : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
+    view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -452,10 +464,13 @@ export const lab = {
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
-    view.stage.setRain(
-      view.stage.town,
-      shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
-    );
+    // Long enough for the picture to have gone over from the weather of the one before.
+    if (shot.day !== undefined && !shot.rain) view.letRain(10);
+    else
+      view.stage.setRain(
+        view.stage.town,
+        shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
+      );
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -527,6 +542,10 @@ export const lab = {
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
+      ...(shot.day !== undefined && {
+        clock: Math.round(clock * 1000) / 1000,
+        rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
+      }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
