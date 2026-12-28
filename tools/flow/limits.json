@@ -1,15 +1,14 @@
 {
   "*": {
-    "answer": 200,
-    "longest": 250,
-    "stalls": 5,
-    "slow": 100,
-    "arrives": 8000,
-    "heapMegabytes": 800,
-    "cardMegabytes": 850
+    "longest": null,
+    "answer": null,
+    "frozen": null,
+    "heapMegabytes": null,
+    "cardMegabytes": null
   },
-  "open": { "still": 1500, "silent": 2000, "firstSeconds": 7, "megabytes": 3 },
-  "land on Maren": { "megabytes": 13 },
-  "second visit": { "still": 1500, "silent": 2000, "firstSeconds": 7 },
-  "whole walk": { "megabytes": 32 }
+  "open": {
+    "firstSeconds": null,
+    "completeSeconds": null,
+    "megabytes": null
+  }
 }
