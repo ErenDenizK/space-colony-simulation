@@ -28,9 +28,10 @@ export const SEA_TRIAL = {
   /**
    * Who knows of the winter to come: everybody, those who have lived through one, or nobody. With
    * `never`, the council does not even fill the gap once the sea is shut, which no council would
-   * do. It shows what the council's repair hides.
+   * do. It shows what the council's repair hides. With `spare`, greenhouses feed everybody all the
+   * same, and the sea is only something on top.
    */
-  foresight: 'calendar' as 'calendar' | 'witness' | 'blind' | 'never',
+  foresight: 'calendar' as 'calendar' | 'witness' | 'blind' | 'never' | 'spare',
   /** Whether ships that need water stay away while there is ice. */
   ships: true,
   /** Whether thick ice carries a ship. If not, none comes down until the sea is open. */
@@ -128,7 +129,7 @@ export function nextWinter({ facts, state }: ColonyContext): { in: number; days:
 export function seaCounted(context: ColonyContext, storeDays: number): number {
   const { state, facts } = context;
   const { sea } = state;
-  if (!sea || sea.lines === 0 || sea.seedLost) return 0;
+  if (!sea || sea.lines === 0 || sea.seedLost || SEA_TRIAL.foresight === 'spare') return 0;
   const full = sea.lines * sea.grown * LINES_GIVE * 0.82 * seaGrowth(facts, 1);
   if (SEA_TRIAL.foresight === 'never') return full;
   const knows =
