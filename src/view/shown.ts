@@ -228,9 +228,13 @@ export class ShownColony {
   private reading: Reading;
   /** The window that the descent ends at. */
   target: TargetWindow | null = null;
+  /** The window that the eye just turns away from. Until it is far, everything there stays. */
+  private leaving: TargetWindow | null = null;
+  /** Who has the front window of every home of theirs: whoever is followed, or was until now. */
+  private atFront: number | null = null;
   /** The place that a free eye looks at. People are drawn around it, and not around the target. */
   near: { x: number; z: number } | null = null;
-  /** Homes with a lit front window at this moment. */
+  /** Homes with a lit front window at this moment that no cloth hides. */
   litHomes = 0;
   private stays: Stay[];
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
@@ -358,12 +362,17 @@ export class ShownColony {
    * from where it was. What is new begins at nothing.
    */
   grow(reading: Reading): void {
-    const { target, house, reading: before } = this;
+    const { target, leaving, house, reading: before } = this;
+    const left = leaving && before.plan.placements[leaving.placement]!.structure;
     this.reading = reading;
     const { state, plan, layout } = reading;
-    this.follow(this.followed);
-    const row = plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
-    this.target = target && row >= 0 ? { placement: row, slot: target.slot } : null;
+    this.stays = assignWindows(state.people, reading.lastDay, this.atFront);
+    const windowOf = (window: TargetWindow | null, home: number | null): TargetWindow | null => {
+      const row = plan.placements.findIndex((p) => p.kind === 'house' && p.structure === home);
+      return window && row >= 0 ? { placement: row, slot: window.slot } : null;
+    };
+    this.target = windowOf(target, house);
+    this.leaving = windowOf(leaving, left);
     this.walkers.take(state);
     if (!this.watched.playing) this.movingOut.follow(before.state, state);
     if (layout !== before.layout) {
@@ -797,9 +806,28 @@ export class ShownColony {
       .map(({ x, y, z }) => new Vector3(x, y, z));
   }
 
-  /** Gives someone the front window of every home that they ever live in. */
-  follow(person: number | null): void {
+  /**
+   * Gives someone the front window of every home that they ever live in. Whoever is let go before the
+   * eye of the visitor, with `isSeen`, keeps it until the eye has left.
+   */
+  follow(person: number | null, isSeen = false): void {
     this.followed = person;
+    if (person === null && isSeen) return;
+    this.giveFront(person);
+  }
+
+  /** The eye turns away from a window, or has left it with null. */
+  leave(window: TargetWindow | null): void {
+    this.leaving = window;
+    if (!window && this.atFront !== this.followed) this.giveFront(this.followed);
+  }
+
+  get isLeaving(): boolean {
+    return this.leaving !== null;
+  }
+
+  private giveFront(person: number | null): void {
+    this.atFront = person;
     this.stays = assignWindows(this.state.people, this.reading.lastDay, person);
   }
 
@@ -814,6 +842,15 @@ export class ShownColony {
       if (stay.person === this.followed && (house === null || stay.from <= this.day))
         house = stay.house;
     return house;
+  }
+
+  /** Whether cloth hangs before the window of somebody, because people work on their home. */
+  isHidden(person: number): boolean {
+    const home = this.stays.find(
+      (stay) => stay.person === person && stay.from <= this.day && this.day < stay.to,
+    );
+    const row = home ? this.rowOf(home.house) : null;
+    return row !== null && this.isUnderCloth(row);
   }
 
   /** Middle of the target window in the world, once `appear` has built the town. */
@@ -866,7 +903,10 @@ export class ShownColony {
       if (this.growthOf(row) < 1) lights.fill(0, row * MAX_LAMPS, (row + 1) * MAX_LAMPS);
     });
     this.litHomes = plan.placements.reduce(
-      (sum, p, row) => sum + (p.kind === 'house' && lights[row * MAX_LAMPS]! > 0 ? 1 : 0),
+      (sum, p, row) =>
+        p.kind === 'house' && lights[row * MAX_LAMPS]! > 0 && !this.isUnderCloth(row)
+          ? sum + 1
+          : sum,
       0,
     );
     this.due = lights;
@@ -1050,7 +1090,7 @@ export class ShownColony {
         kind === 'house' && isEarthen(variant) ? this.reading.ages.toneAt(structure, this.day) : 1,
       ),
     );
-    this.town.setLights(allLights, this.target);
+    this.town.setLights(allLights, this.leaving ?? this.target);
     this.sendOut(closeUp, watch);
     this.move(watch.walked, true, !watch.playing);
   }
@@ -1168,9 +1208,16 @@ export class ShownColony {
 
   /** Whether people are drawn in the rooms of a house. */
   private isInSight(row: number): boolean {
-    const { x, z } = this.middleOfInterest;
-    const home = this.plan.placements[row]!;
-    return Math.hypot(home.x - x, home.z - z) < SIGHT;
+    return this.awayFrom(row) < SIGHT;
+  }
+
+  /** How far a house is from what is looked at, or from what the eye has just looked at. */
+  private awayFrom(row: number): number {
+    const { leaving, middleOfInterest } = this;
+    const { placements } = this.plan;
+    const { x, z } = placements[row]!;
+    const places = [middleOfInterest, ...(leaving ? [placements[leaving.placement]!] : [])];
+    return Math.min(...places.map((place) => Math.hypot(x - place.x, z - place.z)));
   }
 
   /** The front window that a place is closest to, or null where no home is near. */
@@ -1201,10 +1248,10 @@ export class ShownColony {
 
   /** Fits the people outside to the day. While years pass, that happens a few times a second. */
   private sendOut(closeUp: boolean, { walked, seen, exact, playing, calm }: Watch): void {
-    const { state, plan, planned, target, near, day, hour } = this;
+    const { state, plan, planned, target, leaving, near, day, hour } = this;
     const shut = this.shutNow();
     this.watched = { closeUp, playing, calm };
-    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${this.followed} ${near?.x} ${near?.z} ${[...shut].join()}`;
+    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${leaving?.placement} ${this.followed} ${near?.x} ${near?.z} ${[...shut].join()}`;
     // Each plan takes many milliseconds, so it waits until the eye is low enough to see it.
     const mayWait = !seen && !exact;
     this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || mayWait);
@@ -1221,9 +1268,10 @@ export class ShownColony {
     const stayIn = new Set<number>();
     if (this.followed !== null) stayIn.add(this.followed);
     for (const { person } of this.sittersNow) stayIn.add(person);
+    const left = leaving && plan.placements[leaving.placement]!.structure;
     if (closeUp && target)
-      for (const stay of this.stays)
-        if (stay.house === this.house && stay.from <= day && day < stay.to) stayIn.add(stay.person);
+      for (const { house, from, to, person } of this.stays)
+        if ((house === this.house || house === left) && from <= day && day < to) stayIn.add(person);
     this.walkers.live(day, hour);
     if (anew) {
       this.works.settle();
@@ -1849,12 +1897,11 @@ export class ShownColony {
   private households(): Inside[] {
     const { state, plan, due } = this;
     if (!this.target && !this.near) return [];
-    const center = this.middleOfInterest;
     const homes = new Map<number, { row: number; away: number; stays: Stay[] }>();
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || p.structure === null) return;
-      if (!this.isInSight(row)) return;
-      const away = Math.hypot(p.x - center.x, p.z - center.z);
+      const away = this.awayFrom(row);
+      if (away >= SIGHT) return;
       homes.set(p.structure, { row, away, stays: [] });
     });
     for (const stay of this.staysNow) {
@@ -1985,6 +2032,9 @@ export class ShownColony {
         Math.hypot(p.x, p.z) * 0.002;
       rated.push({ row, score });
     });
+    // Before a house at work, the eye would end at bare cloth.
+    const open = rated.filter(({ row }) => !this.isUnderCloth(row));
+    if (open.length > 0) rated.splice(0, rated.length, ...open);
     rated.sort((a, b) => b.score - a.score);
     // Of the best ones, the eye takes the first that it can reach. On the ground, it always can.
     const reached = plan.aloft
