@@ -380,18 +380,20 @@ export class GroundPages {
     if (isOther) this.forgetPages();
     if (areas.length === 0 && !isTouched) return isOther;
     const place = new Vector3();
+    // While years pass, all pages are looked at many times in a second, so nothing is made for each.
     for (const page of this.book.pages.values()) {
-      const width = widthOf(page.level);
+      if (page.isStale) continue;
       const texel = texelOf(page.level);
       const [x, z] = middleOf(page);
       // Its relief reaches beyond its edges.
-      const half = 0.6 * width;
-      page.isStale ||= areas.some((area) => {
-        const [minX, minZ, maxX, maxZ] = area;
+      const half = 0.6 * widthOf(page.level);
+      for (const area of areas) {
         // What is far smaller than a texel changes nothing.
-        const isSeen = Math.max(maxX - minX, maxZ - minZ) > 4 * texel;
-        return isSeen && touches(area, x, z, half);
-      });
+        const isSeen = Math.max(area[2] - area[0], area[3] - area[1]) > 4 * texel;
+        if (!isSeen || !touches(area, x, z, half)) continue;
+        page.isStale = true;
+        break;
+      }
       if (texel <= SKETCHED_PRINTS) page.isStale ||= isTouched?.(place.set(x, z, half)) ?? false;
     }
     return true;
