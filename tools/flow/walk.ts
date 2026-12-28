@@ -24,6 +24,7 @@ import {
   type VisitorKind,
 } from './numbers.ts';
 import { GAP_MS, hideProbe, probeFor, type FirstUse, type Flow, type Noted } from './probe.ts';
+import { tellTrace } from './trace.ts';
 import { hotIn, namerFor, type Profile } from './profile.ts';
 import { countAt, serveBuild, type Road, type Served } from './serve.ts';
 import { STEPS } from './steps.ts';
@@ -262,6 +263,14 @@ class Visitor {
     const before = { ...this.served.sent };
     const isProfiled = wish.profiles && devtools !== null;
     if (isProfiled) await devtools.send('Profiler.start');
+    const asked = /trace=([\w-]+)/.exec(wish.query)?.[1]?.split('-') ?? [];
+    const traces = asked.includes(name.split(' ').pop()!);
+    const browser = this.page.context().browser()!;
+    if (traces)
+      await browser.startTracing(this.page, {
+        path: '/tmp/flow-trace.json',
+        categories: ['gpu', 'gpu.angle', 'viz', 'disabled-by-default-gpu.service', 'disabled-by-default-gpu.decoder', 'disabled-by-default-gpu.angle', '__metadata'],
+      } as never);
     if (!opens)
       await this.page.evaluate(
         ([step, leaves]) => (window as never as FlowWindow).flow.begin(step, leaves),
@@ -276,6 +285,14 @@ class Visitor {
       this.complain(`${name}: ${String(error).split('\n')[0]!.slice(0, 200)}`);
     }
     const noted = await this.page.evaluate(() => (window as never as FlowWindow).flow.noted());
+    if (traces) {
+      await browser.stopTracing();
+      try {
+        tellTrace('/tmp/flow-trace.json', name);
+      } catch (error) {
+        console.log(`TRACE failed: ${String(error)}`);
+      }
+    }
     let profile: Profile | null = null;
     let synced = 0;
     if (isProfiled) {
