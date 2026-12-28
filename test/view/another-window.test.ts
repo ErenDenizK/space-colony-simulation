@@ -6,12 +6,14 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { smoothstep } from '../../src/core/math.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
+import type { Flotilla } from '../../src/view/flotilla.ts';
 import { MOST_TURNING } from '../../src/view/camera/turning.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { TargetWindow } from '../../src/view/town.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import type { ShownColony } from '../../src/view/shown.ts';
+import { seaScale, seaState } from '../../src/view/sea.ts';
 import { QUALITIES } from '../../src/view/stage.ts';
 import { arrivalClock, eveningClock } from '../../src/view/sky.ts';
 import { ColonyView } from '../../src/view/view.ts';
@@ -69,6 +71,8 @@ interface Turn {
   above: number;
   /** The seconds after the click at which the town was laid out anew. */
   laid: number[];
+  /** The most that the sea lifted or dropped the eye from one picture to the next, in meters. */
+  heaved: number;
 }
 
 /**
@@ -83,24 +87,32 @@ function turnsOf(
   const planet = findPreset(planetId);
   const { state } = runColony(createExperiment(planet, 3, {}, years));
   const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
-  view.setWorld(planet, buildWorld(planet, 60));
+  const world = buildWorld(planet, 60);
+  view.setWorld(planet, world);
   view.setRun(state);
   view.furnished = true;
   view.position = 1;
   view.setMoment(day, 0.85);
-  const pass = (): { position: Vector3; look: Vector3 } => {
+  const swell = world.sea && seaState(world.sea, seaScale(world.sea), 0);
+  let seconds = 0;
+  const pass = (): { position: Vector3; look: Vector3; lift: number } => {
     view.advance(1 / PICTURES);
-    const { position, target } = view.pose(1.6)!;
-    return { position: position.clone(), look: target.clone().sub(position).normalize() };
+    seconds += 1 / PICTURES;
+    const pose = view.pose(1.6)!;
+    const { position, target } = pose;
+    const flotilla = swell ? (town.flotilla as Flotilla) : null;
+    flotilla?.ride({ state: swell!, seconds });
+    const lift = flotilla ? flotilla.aboard(pose).y - position.y : 0;
+    return { position: position.clone(), look: target.clone().sub(position).normalize(), lift };
   };
-  let { look: before } = pass();
-  for (let i = 0; i < 10 * PICTURES; i += 1) before = pass().look;
   const { colonies, visited } = view as unknown as {
     colonies: readonly ShownColony[];
     visited: Set<number>;
   };
   const [colony] = colonies;
   const town = colony!.town as unknown as Plain;
+  let { look: before, lift: lifted } = pass();
+  for (let i = 0; i < 10 * PICTURES; i += 1) ({ look: before, lift: lifted } = pass());
   const homes = colony!.plan.placements.filter(({ kind, structure }) => {
     return kind === 'house' && colony!.hasNew(new Set(), (house) => house === structure);
   });
@@ -123,15 +135,16 @@ function turnsOf(
       visited.delete((colony!.house === first!.structure ? last : first!).structure!);
     }
     view.retarget(true);
-    const turn = { seconds: 0, turning: 0, above: Infinity, laid: [] as number[] };
+    const turn = { seconds: 0, turning: 0, above: Infinity, laid: [] as number[], heaved: 0 };
     do {
       const { laid } = town;
-      const { position, look } = pass();
+      const { position, look, lift } = pass();
       if (town.laid > laid) turn.laid.push(turn.seconds);
       turn.turning = Math.max(turn.turning, look.angleTo(before) * PICTURES);
       turn.above = Math.min(turn.above, position.y - colony!.floorAt(position.x, position.z));
       turn.seconds += 1 / PICTURES;
-      before = look;
+      turn.heaved = Math.max(turn.heaved, Math.abs(lift - lifted));
+      [before, lifted] = [look, lift];
     } while (view.isTurning && turn.seconds < LONGEST);
     return { ...turn, house: colony!.house! };
   });
@@ -236,6 +249,13 @@ describe('a turn to another window', () => {
       expect(turning).toBeLessThan(1.1 * MOST_TURNING);
       expect(seconds).toBeLessThan(LONGEST);
     }
+  });
+
+  it('rides softly from one raft to the next', () => {
+    const most = Math.max(...streets!.map(({ heaved }) => heaved));
+    expect(most).toBeGreaterThan(0);
+    // At every edge of a raft the eye once jumped by up to four meters.
+    expect(most).toBeLessThan(0.08);
   });
 
   it('leads over the ground, and over the hill', () => {

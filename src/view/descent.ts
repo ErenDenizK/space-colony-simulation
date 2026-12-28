@@ -503,5 +503,9 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
     // Close to a window, the lens is focused on the people behind it.
     focus: distance + 1.2 * (1 - smoothstep(4, 30, distance)),
     height,
+    ridesWith: [
+      { at: path.window, share: 1 - near },
+      ...(path.stand ? [{ at: path.stand.eye, share: near }] : []),
+    ],
   };
 }
