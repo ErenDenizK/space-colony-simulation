@@ -249,16 +249,6 @@ float mirrorShare(float cosine, float spread) { return mirrorOf(uRipple.y, cosin
  */
 float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) { return glintOf(uRipple.y, n, eye, toLight, variance, ahead); }
 
-/**
- * The road that the lamp of a night lays on water. The band of stars is too wide for one. A planet that is
- * only a point in the sky lays a road as well. A night in a picture is far brighter than it is, and there
- * such a road would burn as if the star stood in it. So the smaller the lamp, the softer its road.
- */
-float nightRoad(vec3 n, vec3 eye, float variance, float ahead) {
-  float road = nightSharp() * glitter(n, eye, key.to, variance + 0.25 * key.wide * key.wide, ahead);
-  return road / (1.0 + road * (1.0 - smoothstep(0.005, 0.03, key.wide)));
-}
-
 /** Share of a bell curve above a border, for a curve of a certain width. */
 float bellAbove(float border, float middle, float width) {
   float x = (border - middle) / max(width, 0.05);
@@ -496,7 +486,8 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   if (sine > 0.002) {
     light += level.beam * glitter(n, eye, uStarDirection, variance + 4e-5, ahead);
   } else if (level.pale > 0.0) {
-    light += level.beam * nightRoad(n, eye, variance + 4e-5, ahead);
+    // A giant lays a road of light on the water. The band of stars is too wide for one.
+    light += level.beam * nightSharp() * glitter(n, eye, key.to, variance + 4e-5 + 0.25 * key.wide * key.wide, ahead);
   }
   light += lampsOnWater(p, n, eye, ahead, variance);
 
@@ -670,10 +661,6 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   // them would look like the teeth of a comb, so there it turns into an even line earlier.
   float slanted = uFree.w > 0.0 ? coast.w * smoothstep(0.95, 0.6, faces) : 0.0;
   float seen = 1.0 - smoothstep(0.25, 0.6, narrow * (1.0 + 5.0 * slanted));
-  // From kilometers above, the parts of a crest that break are a few pixels each. Rows of them would look
-  // like crumbs, and what one sees of a surf from there is a soft band, wide here and thin there.
-  float crumbs = smoothstep(2.5, 6.0, foot);
-  seen *= 1.0 - crumbs;
   float seconds = uPlane.z;
 
   // Water that has just broken is a white wall with a carpet of foam behind it.
@@ -713,10 +700,6 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   float mean = 0.3 * reach * clamp((min(depth + 0.5 * edge, ends) - max(depth - 0.5 * edge, 0.0)) / edge, 0.0, 1.0);
   // Beyond the map the bottom has corners, and an even band down to one depth would show them.
   if (uFree.w > 0.0) mean *= mix(1.0, 2.0 * pow(clamp(1.0 - depth / ends, 0.0, 1.0), 2.0), coast.w);
-  if (crumbs > 0.0) {
-    float bays = noiseAt(cutAt(at / 1900.0 + 3.0), middle / 1900.0).g * 0.65 + noiseAt(cutAt(at / 610.0 + 11.0), middle / 610.0).a * 0.35;
-    mean *= mix(1.0, 1.7 * smoothstep(0.2, 0.8, bays) * smoothstep(1.0, 0.1, depth / ends), crumbs);
-  }
   shore.foam = mix(mean, foam, seen);
   shore.slope = -roll.rise * march * seen;
   shore.slope *= min(1.0, 1.6 / max(length(shore.slope), 1e-3));
