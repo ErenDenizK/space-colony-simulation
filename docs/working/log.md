@@ -4,6 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: The ground of a town
+
+- **The place of a dune depended on which file came first.** The page measured the foot of a house from the first mesh that arrived, so the same town had other dunes for another eye. After the outlines were measured ahead, 12 of 20 loved frames had moved by more than the noise. The old code with the exact mesh gave the new dunes in 18 of 20 frames. When a repair moves the picture, change only the suspect in the old code and draw again.
+- **A thing behind the eye threw no shadow until somebody looked at it.** Only what is seen asks for its mesh. With the plainest meshes always there, a long evening shadow appeared in one loved frame. The old code draws the same shadow when it is made to load every mesh.
+
 ## 2026-12-28: One house, after a doubter had looked
 
 - **The tests were green, and people walked through the house.** Every rehearsal but the one in the tests had it, and some 1,500 pictures of one stretch showed somebody in a cart. The tests asked what the builder had thought of. The doubter asked what the promise says, in six rehearsals, and wrote a probe that looks at every picture. All repairs were then measured with that probe.
@@ -471,6 +476,32 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **One picture says little about cost.** The same town took 175 to 274 ms in single drawings, together with other work on the Mac. Forty drawings from an eye that stands still agreed within 2 ms, and only they showed what the stones cost.
 - **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
 - **A frame that shows another home has a cause, and it need not be the obvious one.** Five loved frames had moved. Two moved only because homes vary now. The other three still moved after that was repaired, because the search for a town met deeper gullies. Comparing the places of all homes in both trees took a minute and named both causes.
+
+## 2026-12-28: The opening of the page
+
+- **A draw that fails can spoil all that follow.** One sample of an object had a number where its shader wants a list. The triangle stayed in the scene, so every later draw failed too, and the numbers at the end still looked right. Read the errors of the page before its results.
+- **A film from a software card shows the card, not the page.** The film still showed the first picture half a minute after the page had moved on. Pictures taken one by one around a held moment showed the fade.
+- **Making something ready can cause the stop that it should prevent.** The first draws went out four at a time. On the Mac, the longest gap at the opening rose from 488 to 788 ms, and at a change of world from 75 to 325. Now there is one at a time, the next waits until the card is done, and nothing extra is drawn unless the page is calm or the eye waits for it.
+- **A number was blamed on the wrong change.** A walk with a gap of 291 ms was sent before the first draws existed, and was still explained with them. Compare the commit of a measurement with the change before naming a cause.
+- **On a slow line, the browser asks for all scripts before it reads the first line of a page.** The small picture then came last. It took 2.1 s, and 0.4 s once the scripts waited for it.
+
+## 2026-12-28: Tablets, and a pace for everybody
+
+- **Safari can end a page and load it again without a word.** The page cannot know why. It keeps a note while somebody is inside and takes it back when they leave, so a note that is left over means a visit that broke off.
+- **A larger invisible area for fingers does not reach out of a pane of glass.** Panes cut whatever leaves them, so the bars themselves had to grow.
+- **The workshop may be away for some minutes, and then `tools/shoot.ts` draws here.** Pictures of a Mac took 40 s each that way. `said.json` shows it: look at `ms` before trusting a time.
+
+## 2026-12-28: Builds that go out
+
+- **A commit without a past sends everything again.** Git compares with what the server has only along the history, so each delivery, and even a step back, sent all 118 MB. In a repository that counts as shallow, it compares the files too, and a step back sends a few kilobytes.
+- **A browser without a window never hides a page.** Another tab in front, a minimized window, and a frozen page changed nothing. The walk now tells the page itself.
+- **The first picture after a click is no answer, and neither is the first change.** Clocks and lists change all the time, and an eye in flight follows the hand before. Only what had kept still counts, and a hand counts only from rest.
+- **Whoever wraps the page into another one loses what the page does first.** The start page opened the program inside of itself, and would have hidden the still picture just where Eren enters.
+
+## 2026-12-28: Five branches against freezing become one
+
+- **The place where a page waits is not always the cause.** A profile put 413 ms into the small globe, because it asked the card for something. It draws without the card now and takes 6 ms, and the same stop came back at the same moment, 660 ms long. Walk again after a repair before calling it one.
+- **Join first, then look for what is left.** Two of the longest stops, the search for a window and a slow way to fill an array, belonged to none of the branches. They showed only once the larger ones were gone.
 
 ## 2026-12-28: A review of the first house
 

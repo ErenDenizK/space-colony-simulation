@@ -26,7 +26,7 @@ const STRIPS = 8;
  */
 const ROUND = 8;
 /** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
-const JUMP = { cover: 0.004, meters: 25, left: 0.2, storm: 0.02 };
+const JUMP = { cover: 0.004, meters: 25, left: 0.2 };
 
 /** What the map was drawn for. */
 interface Weather {
@@ -37,9 +37,6 @@ interface Weather {
   /** Share of the small clouds that is left for an eye as high as this one. */
   fairLeft: number;
   veil: number;
-  /** Meters that the front of a storm has moved on, and how much of that storm there is, from 0 to 1. */
-  front: number;
-  storm: number;
 }
 
 export class CloudShade {
@@ -53,8 +50,8 @@ export class CloudShade {
   /** What each strip shows. */
   private readonly strips: (Weather | null)[] = Array.from({ length: STRIPS }, () => null);
   private next = 0;
-  /** The weather of the last picture. */
-  private last: Weather | null = null;
+  /** Where the clouds were in the last picture. */
+  private last: Vector3 | null = null;
 
   constructor() {
     this.target.texture.name = 'cloud shade';
@@ -78,12 +75,10 @@ export class CloudShade {
       fair: fair.x,
       fairLeft: fair.y,
       veil: (shared.uVeil!.value as Vector2).x,
-      front: (shared.uFrontMap!.value as Vector2).x * (shared.uRadius!.value as number),
-      storm: (shared.uFrontMap!.value as Vector2).y,
     };
     const { target, strips, last } = this;
-    const moved = last ? carriedOn(last, now) : 0;
-    this.last = now;
+    const moved = now.fair > 0 && last ? now.drift.distanceTo(last) : 0;
+    this.last = now.drift;
     let left = clamp(Math.ceil((moved / ROUND) * STRIPS), 1, STRIPS);
     const width = target.height / STRIPS;
     target.scissorTest = true;
@@ -107,13 +102,6 @@ export class CloudShade {
   }
 }
 
-/** Meters that the clouds have moved between two pictures. */
-const carriedOn = (before: Weather, now: Weather): number =>
-  Math.max(
-    now.fair > 0 ? before.drift.distanceTo(now.drift) : 0,
-    now.storm > 0 ? Math.abs(now.front - before.front) : 0,
-  );
-
 function hasJumped(before: Weather, now: Weather): boolean {
   return (
     before.clouds !== now.clouds ||
@@ -121,8 +109,7 @@ function hasJumped(before: Weather, now: Weather): boolean {
     Math.abs(before.layer.x - now.layer.x) > JUMP.cover ||
     Math.abs(before.fair - now.fair) > JUMP.cover ||
     Math.abs(before.fairLeft - now.fairLeft) > JUMP.left ||
-    Math.abs(before.storm - now.storm) > JUMP.storm ||
-    carriedOn(before, now) > JUMP.meters
+    (now.fair > 0 && before.drift.distanceTo(now.drift) > JUMP.meters)
   );
 }
 
@@ -131,7 +118,6 @@ function isSame(before: Weather, now: Weather): boolean {
     before.layer.x === now.layer.x &&
     before.fair === now.fair &&
     before.fairLeft === now.fairLeft &&
-    before.storm === now.storm &&
-    carriedOn(before, now) === 0
+    (now.fair <= 0 || before.drift.equals(now.drift))
   );
 }

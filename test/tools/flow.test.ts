@@ -21,7 +21,7 @@ import { serveBuild } from '../../tools/flow/serve.ts';
 const step = (more: Partial<Step>): Step => ({
   ...{ name: 'land', firstSeconds: null, completeSeconds: null, answer: null, longest: 0, gaps: 0 },
   ...{ frozen: 0, stalls: 0, rate: 60, slow: 17, seconds: 1, megabytes: 0, requests: 0 },
-  ...{ heapMegabytes: null, cardMegabytes: 0 },
+  ...{ heapMegabytes: null, cardMegabytes: 0, still: null, silent: null, arrives: null },
   ...more,
 });
 
