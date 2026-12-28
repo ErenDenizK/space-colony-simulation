@@ -9,9 +9,9 @@
 import { lerp } from '../../core/math.ts';
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { Acts, laterAt, BARS, isLeftOut, wallsOf, type Frame, type Wall } from './frame.ts';
-import { FINISH } from './model.ts';
-import { outOfPlane, reached, type Origin, type RaisedModel, type Raising, type Turn } from './raising.ts';
+import { laterAt, BARS, isLeftOut, wallsOf, type Frame, type Wall } from './frame.ts';
+import { FINISH, type ObjectModel } from './model.ts';
+import { outOfPlane, reached, type Origin, type Raising, type Turn } from './raising.ts';
 import { frameOf, raisedModel } from './scaffold.ts';
 import type { Point, Shape } from './shape.ts';
 
@@ -76,7 +76,7 @@ function lampsOf({ xs, zs }: Frame): { at: Point; side: number }[] {
   });
 }
 
-export function scaffoldCloth(number: number, act: number | null = null): RaisedModel {
+export function scaffoldCloth(number: number): ObjectModel {
   const frame = frameOf(number);
   const lamps = lampsOf(frame);
   // Light comes through the cloth beside a lamp. These stand for that on the ground and in the air.
@@ -90,7 +90,6 @@ export function scaffoldCloth(number: number, act: number | null = null): Raised
   return raisedModel(
     (raising, isFine) => new Weaver(frame, places, raising, isFine).build(),
     { lamps: places.map((at) => ({ at, room: 0 })), windows },
-    act,
   );
 }
 
@@ -110,7 +109,6 @@ class Weaver {
   private readonly isFine: boolean;
   private readonly random: RandomStream;
   private readonly cloth: Rgb;
-  private readonly acts: Acts | null;
 
   constructor(
     frame: Frame,
@@ -122,7 +120,6 @@ class Weaver {
     this.lamps = lamps;
     this.raising = raising;
     this.isFine = isFine;
-    this.acts = frame.isInActs ? new Acts(frame) : null;
     this.random = new RandomStream('site cloth', JSON.stringify(frame));
     this.cloth = this.random.pick(CLOTHS);
   }
@@ -149,7 +146,6 @@ class Weaver {
 
   private hang(wall: Wall, field: number): void {
     const { raising, random, isFine } = this;
-    if (this.acts) raising.act = this.acts.strip(wall, field);
     const [from, to] = [wall.lines[field]!, wall.lines[field + 1]!];
     const [highFrom, highTo] = [wall.high(field), wall.high(field + 1)];
     const top = (share: number): number => highFrom + (highTo - highFrom) * share;
@@ -192,10 +188,8 @@ class Weaver {
         const inward = Math.min(depth, deep) - swell;
         return wall.at(from + (to - from) * s, y, out - inward + more);
       };
-      // It unrolls from the edge of the roof, or from its bar. Whoever puts it up in one act pulls
-      // all strips up from the ground together, on a rope.
+      // It unrolls from the edge of the roof, or from its bar.
       const origin = (at: Point): Point => {
-        if (this.acts) return [at[0], 0.06, at[2]];
         const share = ((wall.side % 2 === 0 ? at[0] : at[2]) - from) / (to - from);
         return [at[0], start(share), at[2]];
       };
@@ -211,7 +205,7 @@ class Weaver {
         ),
       );
       if (isFine && strip > 0) this.ties(wall, turn, [from, to], start(0));
-      if (!this.acts) begins = reached(turn, isLast ? 1 : BELOW);
+      begins = reached(turn, isLast ? 1 : BELOW);
       const isMended = random.chance(0.2) && !isGate && to - from > 1.4;
       // From afar nobody sees a mended hole, and all else has to be the same there.
       if (!isFine || !isMended) continue;
@@ -311,8 +305,6 @@ class Weaver {
     const [lengths, fields] = isLong ? [columns, rows] : [rows, columns];
     for (let length = 0; length < lengths; length += 1) {
       const phase = this.random.uniform() * 6;
-      const [before, after] = (isLong ? xs : zs).slice(length, length + 2) as [number, number];
-      if (this.acts) raising.act = this.acts.roof(length, (before + after) / 2, !isLong, 1);
       /** The fields that one end of a length covers, from the eaves up. */
       const cellAt = (field: number): [column: number, row: number] =>
         isLong ? [length, field] : [field, length];
@@ -374,7 +366,6 @@ class Weaver {
     for (const wall of wallsOf(frame).filter(({ side }) => sides.includes(side)))
       for (let field = 0; field < wall.fields; field += 1) {
         const [from, to] = [wall.lines[field]!, wall.lines[field + 1]!];
-        if (this.acts) raising.act = this.acts.roof(field, (from + to) / 2, wall.side % 2 === 1, 1);
         const phase = random.uniform() * 6;
         const top = (s: number): number => lerp(wall.high(field), wall.high(field + 1), s) + 0.01;
         const grid = spread(even(12), [0, 0.12, 0.45, 0.92, 1], (s, t) => {
