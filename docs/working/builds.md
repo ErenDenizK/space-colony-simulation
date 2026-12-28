@@ -23,7 +23,7 @@ Milliseconds unless it says more. "First" is the limit for the first build on th
 | Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 |
 | Net: first picture, whole walk, MB | `megabytes` | 3, 20 | 3, 20 | 1, 16 |
 
-**What these numbers hide.** "Today" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so expect larger numbers. `heapMegabytes` counted garbage too, which is now collected first, so expect smaller ones. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
+**What these numbers hide.** `answer` ends with the next picture, even if nothing in it has changed: the landing answered in 5 ms and then stood still for 4.3 s. It has to wait for a change that belongs to the click. `heapMegabytes` counts garbage too, so the tool collects it first. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
 
 **In a town, the card sets the pace.** One picture of Mars took 70 to 96 ms on the Mac, and 20 to 24 without its pixels (`82f5ca2`, [board](board.md)). Repairs of scripts end the stops, but only fewer pixels bring 34 ms.
 
@@ -38,11 +38,7 @@ Milliseconds unless it says more. "First" is the limit for the first build on th
 3. **The card** gets land in patches, near ones first, and its programs ("Lighting the ground").
 4. **The live picture** fades in from the same eye within 0.6 s. A click before that is remembered, and the page says so.
 
-There is no percentage, because nobody knows it. Programs can be counted, so that step says "40 of 120" as soon as the first is there. After 8 s in one step, the line says that this machine needs longer.
-
-**A town that has stood for years** is announced with its year, and not with a landing. The still picture shows another hour than the card of the start page asks for, so the star moves on during the way down. **A world without a still picture** that is chosen during the wait lets the old one fade. **If the page cannot start,** it says whether a file did not come or the browser has no WebGL 2.
-
-**After a reload,** a tab goes back to the year and to the town or window where somebody was (`place.ts`). It still flies there from orbit, because that hides the wait. The open card and the exact place of a free eye are lost.
+There is no percentage, because nobody knows it. After 8 s in one step, the line says that this machine needs longer.
 
 **After the first picture:** storms, the weather map, fine ground, the coarsest mesh of all 215 objects (0.41 MB), and the programs of the other eyes.
 
@@ -72,19 +68,17 @@ First users: the layout at a landing, meshes, uploads of land, scaffolds. `Progr
 
 ## 4. Builds
 
-- **Made** with one command, `npm run publish:pages -- make`, from a clean commit of the development branch. **It is built once.** The walk gets that folder with `--build`, and the same files go out, without their maps.
-- **Named** by day and letter, `2026-12-28-a`, at the foot of the start page and in a small line that `?numbers` shows: build, card, size of the picture, pictures a second, longest gap, lost contexts.
+- **Made** with one command, `tools/publish.ts` (repair 6), from a clean commit of the development branch. **It is built once.** The walk gets that folder with `--build`, and the same files go out, without their maps.
+- **Named** by day and letter, `2026-12-28-a`, in "About" and in a small line that `?numbers` shows: build, card, size of the picture, pictures a second, longest gap, lost contexts.
 - **Goes out only if** `npm run check` and `npm run shaders` pass, `npm run flow` on the resting Mac keeps every limit in the new face, and somebody has looked at pictures of opening, landing, street, window, and space. The numbers are kept in its `build.json`. Limits only become stricter.
-- **The walk feels** a landing on Maren, the first world, whose sea costs the card most; another luck and a deed, which lay the town out again; the first look through each eye; turning the page; and leaving and coming back. No number sees a thing pop up or jump, so somebody watches a film of the landing, the way down, and a minute of years.
-- **No gate covers the iPad.** The walk with `--device tablet` is Chrome on the Mac, in the size of a small iPad, and `large-tablet` is that of the large one. Until Eren has tried it for ten minutes, a build says "not tried on an iPad".
+- **The walk has to grow,** or a build passes and still feels bad. It lands only on Mars, with one luck. Missing are a landing on Maren, the first world, whose sea costs the card most; another luck and a deed, which lay the town out again; the first look through each eye; turning the page; and leaving and coming back. No number sees a thing pop up or jump, so somebody watches a film of the landing, the way down, and a minute of years.
+- **No gate covers the iPad.** The walk with `--device tablet` is Chrome on the Mac, in the size of a small iPad. It gets the size of the large one too. Until Eren has tried it for ten minutes, a build says "not tried on an iPad".
 - **Delivered** by GitHub Pages, as Eren prefers, from a branch `pages` with finished files only. It is one commit, replaced each time, so the tool first fetches the branch and carries over the builds that stay. `.nojekyll` lies beside them. Pages is still off and has to be switched on once.
-- **Side by side:** `builds/<name>/` holds a build, `models/` the meshes of all builds kept and `index.html` leads to the current one with the whole query. An address without a place leads to its `start.html`, where one is chosen. That is the page in Turkish, and it lies in `start/`. `404.html` does the same for links to builds that are gone. The Mac walks to the first days of a new build at its real address before `index.html` leads there. Nothing reloads under a visitor.
+- **Side by side:** `builds/<name>/` holds a build, `models/` the meshes of all builds kept (`library.ts` looks beside the page today and needs the way there), and `index.html` leads to the current one with the whole query. `404.html` does the same for links to builds that are gone. The Mac walks to the first days of a new build at its real address before `index.html` leads there. Nothing reloads under a visitor.
 - **Kept:** the last three and the last that Eren called good. `builds.json` on the branch says which. `tools/publish.ts back` only changes where `index.html` leads. It works after the next delivery and up to ten minutes in which a browser keeps the old page. All builds share one storage, so what the page stores names its form, and an older build leaves alone what it does not know. The way back is tried once before the first build goes out.
-- **In orders,** each after `npm run publish:pages --`. On the Mac: `make`, `gate`, `seen "<who looked at which pictures>"`, `push`. Then `npm run flow -- <folder> --address https://erendenizk.github.io/space-colony-simulation/builds/<name>/ --query ui=edges`, then `lead <name>` and `push`. Back: `back`, `push`. `push` leaves a build that has not passed everything at home and sends the rest, so the way back is never blocked. The folder of the site has to be empty, new, or its own. If the server has lost the branch, the folder stays as it is and the next `push` sends all of it. In the cloud, `gate words` runs here, and `passed tests <folder>`, `passed shaders <folder>`, and `passed walk <folder>` take what the workshop has answered. Each result carries a mark of the sources that it was made from, and another mark is refused. The very first build is led to at once.
 - **At most once a day,** and never while he is inside. The workshop runs on the same Mac, so it stops before he enters.
 - **On his Mac without a net:** `npm run build && npm run preview`.
 - **Few, steady files:** 860 of 881 are meshes. Their names carry a hash, so only changed ones are sent. The way out is a private page on claude.ai: 256 files and 64 MB a call, and no query in the address.
-- **Tools say `pace=no`** in the address if they need whole pictures. Everybody else has the pace, whatever the quality.
 - **Remarks:** a key "Copy this place" copies the address with build, world, luck, deeds, day, hour, and eye. The last three are not in it yet. Each remark becomes a line on the board and closes with the build that repairs it.
 
 ## 5. The order of repairs
@@ -96,14 +90,14 @@ S is up to two hours, M half a day, L more. Two open branches change `stage.ts`,
 | # | What, and where | What a visitor gains | Size | Proof in the walk |
 |---|---|---|---|---|
 | 1 | A grid in `Yards.near` (`yards.ts:159`), then the layout in pieces through the new `work.ts` (`shown.ts:284`, `view.ts:260`), with pauses inside `planSettlement` and `pathsAround`. The grid gives the same ways and takes 7 of 11 s from a large town on Mars on the Linux machine, but nothing from Maren, where `planSettlement` is 2 of 2.5 s | No standstill after "Settle here" | L | `land` on Mars and on Maren: 250 |
-| 2 | **Done, except for `floor.ts`.** An arriving mesh leaves the floor alone (`stage.ts:990`), changed ground renews only its area (`town.ts:489`), and tiles and tracks are kept (`floor.ts:293`, `404`) | Smooth streets, a town at rest that rests | M | `walk`, `turn`: `slow` |
-| 3 | **Done.** Only new contact images are sent (`contact.ts:434`), into an image with room for all things of the plan, because one that grows is sent whole | No stop of up to 1 s when something is built | S | `first days`: `longest` |
-| 4 | **Done.** Outlines are measured when objects are made, and lie in their files (20 kB each, 4.1 MB for all). Today the page measures each thing twice, from a coarse mesh and from a finer one (42 of 43 tried), up to 170 ms in one piece on the Linux machine, and the edge of what lies around it jumps by half a meter. Then arrivals are gathered for 250 ms, and only new things settle (`settling.ts:332`) | A calm first minute, and ground that moves once | M | `first days`: `stalls` 31 to 3 |
+| 2 | An arriving mesh leaves the floor alone (`stage.ts:990`), changed ground renews only its area (`town.ts:489`), and tiles and tracks are kept (`floor.ts:293`, `404`) | Smooth streets, a town at rest that rests | M | `walk`, `turn`: `slow` |
+| 3 | Only new contact images are sent (`contact.ts:434`), into an image with room for all things of the plan, because one that grows is sent whole | No stop of up to 1 s when something is built | S | `first days`: `longest` |
+| 4 | Outlines are measured when objects are made, and lie in their files (16 kB each, 3.4 MB for all). Today the page measures each thing twice, from a coarse mesh and from a finer one (42 of 43 tried), up to 170 ms in one piece on the Linux machine, and the edge of what lies around it jumps by half a meter. Then arrivals are gathered for 250 ms, and only new things settle (`settling.ts:332`) | A calm first minute, and ground that moves once | M | `first days`: `stalls` 31 to 3 |
 | 5 | The opening of section 2 (`index.html`, `loadWorld`, `worker.ts`), with noise and waves from the worker (`stage.ts:758`, `1269`). The eyes give their programs to `Programs`, and their keys wait for them: the first look at warmth stood still for 2.3 s | A picture at once, true words, eyes that open | M | `open`: `still`, `silent`, `longest` |
 | 6 | `tools/publish.ts`, the line of numbers, the new measures and limits, a walk at an address | A build with a name and a way back | M | The walk at the real address |
-| 7 | Fingers: larger areas, no zoom by a pinch, safe edges, lost fingers forgotten, one resize after the last (`edges/css`, `gestures.ts`, `visit.ts:308`). A sea that mirrors after a lost context (`mirrored-sky.ts`). Two samples, ground maps of 1024, 1.25 pixels a point (1.1 was planned, and pictures side by side spoke against it), and no "high" on tablets. The note about an end without leaving (section 1) | An iPad that obeys and survives being turned | M | `--device tablet`, then ten minutes by hand |
+| 7 | Fingers: larger areas, no zoom by a pinch, safe edges, lost fingers forgotten, one resize after the last (`edges/css`, `gestures.ts`, `visit.ts:308`). A sea that mirrors after a lost context (`mirrored-sky.ts`). Two samples, ground maps of 1024, 1.1 pixels a point, and no "high" on tablets. The note about an end without leaving (section 1) | An iPad that obeys and survives being turned | M | `--device tablet`, then ten minutes by hand |
 | 8 | Each program draws one triangle out of sight, with the real formats, samples, blending, and layout of corners | No stop at the first sight of a thing, most of all on Apple cards | M | `down to a window`, first and second time |
-| 9 | **Done, but nobody has watched the film yet.** After 4, or everything settles twice: all coarsest meshes in one file, then asking ahead (`library.ts`, `copies.ts:367`) | No building is missing. Shapes still change as finer meshes come | M | A film of the way down |
+| 9 | After 4, or everything settles twice: all coarsest meshes in one file, then asking ahead (`library.ts`, `copies.ts:367`) | No building is missing. Shapes still change as finer meshes come | M | A film of the way down |
 | 10a | One size of picture for a town, chosen during the landing from what the card has shown, between 1.5 and 1 pixels a point, with all samples. It changes only behind a landing or a jump, because a change makes all targets anew | More pictures in a town, without rows of dots | S | `slow`: 100. Two pictures side by side |
 
 If time runs short, 9 waits, then 8. Without 7, Eren hears that the iPad is not ready. Without 1 to 6 and 10a, nothing goes out.
@@ -112,7 +106,7 @@ If time runs short, 9 waits, then 8. Without 7, Eren hears that the iPad is not 
 
 | # | What, and where | Why it waits | Size |
 |---|---|---|---|
-| 10b | Pace for everybody (`visit.ts:288`). **Built with 10a:** the cause of the dots was found, see decision 0036 | Rows of dots while the eye turns. Each step remakes all targets (`stage.ts:2061`), maybe a stop itself | M |
+| 10b | Pace for everybody (`visit.ts:288`) | Rows of dots while the eye turns. Each step remakes all targets (`stage.ts:2061`), maybe a stop itself | M |
 | 11 | Years: people often, ground and shadows twice a second, scaffolds ahead (`visit.ts:1624`, `shown.ts:779`). Evening: only sky and star in each picture (`visit.ts:1648`) | `shown.ts` is being changed. If repairs 2 to 4 do not bring the years below 250, a small part of this moves up | L |
 | 12 | Land to the card in patches (`stage.setWorld`) | `terrain.ts` is being changed | M |
 | 13 | Run and layout made in orbit, in the worker | Needs 1, and a `Reading` that can be sent | M |

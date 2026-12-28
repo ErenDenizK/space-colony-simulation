@@ -168,7 +168,7 @@ In this order. Each step is small, somebody looks at the result, and only then t
 | The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
 | Finding a person, a building, or a told moment by a few letters | `src/app/play/find.ts` | It had its place in a layout that is gone. The edges have none for it yet | Scene 1 |
 | Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
-| Land from pages | `?land=pages` | Off until somebody has looked at it on a real Mac | Speed |
+| Pictures that get smaller while the eye moves, and land from pages | `?pace`, `?land=pages` | Off until somebody has looked at them on a real Mac | Speed |
 
 ### After that
 
