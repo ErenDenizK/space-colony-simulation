@@ -823,7 +823,7 @@ function deriveDaylight(
   const latitude = parameters.siteAngleDegrees * DEGREES;
   // Half of every cycle is dark at an equinox; tilt makes winter nights longer.
   const lean = leanDegrees(parameters);
-  const winter = clamp((lean * parameters.siteAngleDegrees) / (45 * 90), 0, 0.9);
+  const winter = clamp((lean * Math.abs(parameters.siteAngleDegrees)) / (45 * 90), 0, 0.9);
   const meanSine = Math.max(0.05, (cos(latitude * 0.6) / PI) * 1.08);
   const starSine = 0.25 + 0.4 * cos(latitude);
   return { dayHours, nightHours: dayHours * (0.5 + 0.35 * winter), starSine, meanSine };
