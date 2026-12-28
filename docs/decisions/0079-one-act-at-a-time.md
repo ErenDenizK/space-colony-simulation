@@ -41,7 +41,7 @@ A real hour in front of the quiet window is a week there. A scaffold that follow
 - **A wider limit in the test for bars above people.** It hid that bars for the roof hung in the air up to 7.5 m from whoever put them there. The fork replaced it.
 - **Tests of what had been built, and not of what had been promised.** They asked whether bars are near people, and never whether people are in cloth, in carts, or at the same fork. The review found all three. `works.test.ts` asks each of them in every picture now, for rehearsals 0, 1, and 4.
 - **Carts parked on the way.** Everybody who came past walked through them. Then they stood close to the road of the gate, and rovers met them.
-- **Poles for a roof that stood 3.5 m high on the dolly.** Their ends came out through the cloth of the porch. They are 2.45 m long now, and a test measures every piece against it.
+- **Poles for a roof that stood 3.5 m high on the dolly.** Their ends came out through the cloth of the porch. They are 2.45 m long now, and a test measures every piece against it. The empty dolly came out through the front as well when somebody turned around, so the porch is 1.75 m deep now, and a test looks at its front in every picture.
 - **A rake that takes the shortest way from a shoulder to the ground.** Its teeth looked to the other side in one picture. It goes around the upright now.
 
 ## What it costs, and where it ends
