@@ -8,7 +8,6 @@
 
 import { Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import { fieldOfViewFor, IN_ORBIT, roomAside } from './orbit-view.ts';
 import type { EyePose } from './stage.ts';
 
 export interface DescentPath {
@@ -82,8 +81,6 @@ export interface Obstacle {
 /** Part of the way on which buildings matter, and the number of steps it is cut into. */
 const OVER_FROM = 0.55;
 const OVER_STEPS = 90;
-/** So many steps are looked over together. */
-const STRETCH = 8;
 /** Room between a roof and the eye, in meters. */
 const HEADROOM = 2.4;
 
@@ -203,24 +200,15 @@ export function ease(s: number): number {
 export function clearOf(obstacles: readonly Obstacle[], path: DescentPath): DescentPath {
   if (obstacles.length === 0 || path.floating) return path;
   const need = new Float32Array(OVER_STEPS + 1);
-  const places = Array.from(need, (_, k) => {
+  for (let k = 0; k <= OVER_STEPS; k += 1) {
     const e = OVER_FROM + ((1 - OVER_FROM) * k) / OVER_STEPS;
-    return { k, ...placeAt(path, e, 1.6) };
-  }).filter(({ distance }) => distance <= 900);
-  // Most things are far from all of the way, and this is asked for whenever a house grows a little.
-  for (let i = 0; i < places.length; i += STRETCH) {
-    const stretch = places.slice(i, i + STRETCH);
-    const [xs, zs] = [stretch.map(({ x }) => x), stretch.map(({ z }) => z)];
-    const [left, right] = [Math.min(...xs) - 1.5, Math.max(...xs) + 1.5];
-    const [back, front] = [Math.min(...zs) - 1.5, Math.max(...zs) + 1.5];
+    const { x, z, distance } = placeAt(path, e, 1.6);
+    if (distance > 900) continue;
     for (const thing of obstacles) {
-      if (thing.x + thing.radius < left || thing.x - thing.radius > right) continue;
-      if (thing.z + thing.radius < back || thing.z - thing.radius > front) continue;
-      for (const { k, x, z, distance } of stretch) {
-        if (Math.hypot(thing.x - x, thing.z - z) - thing.radius - 1.5 > 0) continue;
-        const rise = thing.top + HEADROOM - path.window.y;
-        need[k] = Math.max(need[k]!, Math.asin(clamp(rise / distance, 0, 0.6)));
-      }
+      const gap = Math.hypot(thing.x - x, thing.z - z) - thing.radius - 1.5;
+      if (gap > 0) continue;
+      const rise = thing.top + HEADROOM - path.window.y;
+      need[k] = Math.max(need[k]!, Math.asin(clamp(rise / distance, 0, 0.6)));
     }
   }
   for (let k = OVER_STEPS - 1; k >= 0; k -= 1) need[k] = Math.max(need[k]!, need[k + 1]! * 0.985);
@@ -305,6 +293,11 @@ function overAt(over: Float32Array, e: number): number {
   if (at <= 0) return over[0]! * smoothstep(OVER_FROM - 0.25, OVER_FROM, e);
   const i = Math.min(OVER_STEPS - 1, Math.floor(at));
   return lerp(over[i]!, over[i + 1]!, at - i);
+}
+
+/** Field of view, in degrees. Tall screens see more. */
+export function fieldOfViewFor(aspect: number): number {
+  return aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36;
 }
 
 /** Whoever comes to a railing or leaves it does so from a little higher, in meters. */
@@ -438,6 +431,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
   }
 
   // In orbit the settlement sits high in the picture; it moves to the middle on the way down.
+  const wide = clamp(aspect / 1.6, 0.4, 1);
   const settle = 1 - smoothstep(0.12, 0.62, e);
   // Near the town it moves on to the lower third, which leaves room for the land behind.
   const low = smoothstep(0.3, 0.62, e) * (1 - smoothstep(0.84, 0.98, e));
@@ -469,7 +463,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
       .addScaledVector(rise.giant, (far * Math.sin(share * between)) / Math.sin(between));
   }
   let usual = fieldOfViewFor(aspect);
-  let lowered = IN_ORBIT.lowered * settle * (1 - rising) + 0.2 * low;
+  let lowered = 0.12 * settle * (1 - rising) + 0.2 * low;
   if (path.stand?.sky) {
     // The horizon moves down as far as a view of a town allows, and then the lens gets wider.
     const { sky, eye, target: town } = path.stand;
@@ -491,7 +485,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
     target,
     up: new Vector3(0, 1, 0),
     fieldOfView: rise ? lerp(usual, Math.max(rise.fieldOfView, usual * 0.8), rising) : usual,
-    shift: [IN_ORBIT.aside * settle * roomAside(aspect) * (1 - rising), lowered],
+    shift: [0.11 * settle * wide * (1 - rising), lowered],
     clearance: path.stand
       ? Math.min(distance, 9 + 0.5 * position.distanceTo(path.stand.eye))
       : distance,
