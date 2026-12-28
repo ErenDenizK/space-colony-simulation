@@ -41,7 +41,6 @@ const FLAT = new Camera();
 
 export class MirroredSky {
   private readonly tables: { key: string; air: Texture; target: WebGL3DRenderTarget }[] = [];
-  private count = 0;
   private readonly scene = new Scene();
   private readonly shared: Record<string, IUniform>;
   private readonly uHeight: IUniform<number> = { value: 0 };
@@ -68,11 +67,6 @@ export class MirroredSky {
     this.scene.add(screen);
   }
 
-  /** Draws every table again, after the graphics card has lost them. */
-  forget(): void {
-    for (const table of this.tables) table.key = '';
-  }
-
   /** Makes sure that the shaders read the table of the air that is in the uniforms now. */
   prepare(renderer: WebGLRenderer): void {
     const key = JSON.stringify(CAUSES.map((name) => this.shared[name]!.value as unknown));
@@ -85,8 +79,7 @@ export class MirroredSky {
           ? this.tables.splice(0, 1)
           : [];
     this.tables.push(table);
-    if (known < 0) (window as unknown as { made: number }).made = ((window as unknown as { made?: number }).made ?? 0) + 1;
-    if (known < 0 && !(location.search.includes('skip=fixed') && this.count++ > 3)) {
+    if (known < 0) {
       Object.assign(table, { key, air });
       for (let layer = 0; layer < MIRRORED.heights; layer += 1) {
         this.uHeight.value = layer / (MIRRORED.heights - 1);
