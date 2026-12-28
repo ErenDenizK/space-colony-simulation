@@ -86,7 +86,7 @@ export function sayFindings(findings: Findings, endDay: number): string[] {
       const later = good === lost ? `${spokenDays(to.day - from.day)} later` : `in year ${lost}`;
       return [
         'No single thing that we tried decided it.',
-        `In year ${good}, they would still have held on ${times(from)}, and ${later} only ${times(to)}. Nothing that we took out of the years between brings that back.`,
+        `${from.day === 0 ? 'On the day of the landing' : `In year ${good}`}, they would still have held on ${times(from)}, and ${later} only ${times(to)}. Nothing that we took out of the years between brings that back.`,
       ];
     }
     case 'open':
@@ -97,7 +97,13 @@ export function sayFindings(findings: Findings, endDay: number): string[] {
 /** How the chance fell, as far as a few lives from a few moments show it. */
 function soFar({ chances }: Findings, long: string): string {
   if (chances.length < 2) return '';
-  const told = chances.slice(0, 5).map(({ day, livedOn, of }) => {
+  // One day of each year, and not more than five of them, spread over the whole time.
+  const days = chances.filter(({ day }, i) => i === 0 || yearOf(day) > yearOf(chances[i - 1]!.day));
+  const apart = Math.max(1, (days.length - 1) / 4);
+  const some = days.filter(
+    (_, i) => i === 0 || Math.floor(i / apart) > Math.floor((i - 1) / apart),
+  );
+  const told = some.map(({ day, livedOn, of }) => {
     const since = day === 0 ? 'from the landing on' : `from year ${yearOf(day)} on`;
     return `${livedOn} of ${of} ${since}`;
   });

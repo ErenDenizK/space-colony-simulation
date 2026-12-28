@@ -352,12 +352,14 @@ export function whatDecided({ chances, causes, landings, suspects }: Findings): 
   const [chance] = chances;
   if (!chance || chance.day > 0 || chance.of < FEWEST_PAIRS) return { kind: 'open' };
   const decided = causes.filter(({ verdict, undoing }) => verdict === 'decided' && !undoing.isGift);
-  if (chance.livedOn <= LOST * chance.of)
-    return { kind: 'landing', chance, saves: landings.filter((one) => one.verdict === 'decided') };
+  const saves = landings.filter(({ verdict }) => verdict === 'decided');
+  if (chance.livedOn <= LOST * chance.of) return { kind: 'landing', chance, saves };
   if (decided.length > 0) {
     const inOrder = decided.sort((a, b) => a.undoing.until - b.undoing.until);
     return { kind: 'event', chance, causes: inOrder };
   }
+  // Few such towns last, nothing that came later did it, and another landing would have.
+  if (saves.length > 0) return { kind: 'landing', chance, saves };
   const fall = fallOf(chances);
   const isSure = fall !== null && fall.from.of >= SURE && fall.to.of >= SURE;
   return isSure && suspects === 0 ? { kind: 'slowly', ...fall } : { kind: 'open' };

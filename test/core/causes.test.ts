@@ -165,6 +165,19 @@ describe('the answer in words', () => {
     expect(second).toContain('None of 20 towns');
   });
 
+  it('blames the landing where another one would have saved most towns', () => {
+    const saved = {
+      label: 'With twice the cargo',
+      was: { livedOn: 4, of: 20 },
+      now: { livedOn: 19, of: 20 },
+      verdict: 'decided',
+    } as unknown as Findings['landings'][number];
+    const chances = [chance(0, 4), chance(900, 0)];
+    const lines = sayFindings({ ...nothing, chances, landings: [saved] }, 5110);
+    expect(lines[1]).toContain('Only 4 of 20 towns');
+    expect(lines[2]).toBe('With twice the cargo, 19 of 20 do.');
+  });
+
   it('says so where the chance fades and no single thing takes it', () => {
     const chances = [chance(0, 18), chance(3650, 16), chance(7300, 3)];
     const [first, second] = sayFindings({ ...nothing, chances }, 9000);
