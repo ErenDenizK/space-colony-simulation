@@ -1714,6 +1714,14 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
+    // Every home asks everything else, so what they all have to know is found out once.
+    const others = plan.placements.flatMap((other, row) => {
+      const { kind, variant, scale, x, z } = other;
+      if (!stands(row) || kind === 'lifting-envelope' || kind === 'mast' || kind === 'stone')
+        return [];
+      const { width, depth } = objectModel(kind, variant);
+      return [{ other, kind, x, z, scale, reach: Math.max(width, depth) * 0.5 * scale }];
+    });
     const rated: { row: number; score: number }[] = [];
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
@@ -1722,26 +1730,17 @@ export class ShownColony {
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
-      for (const [index, other] of plan.placements.entries()) {
-        if (
-          other === p ||
-          !stands(index) ||
-          other.kind === 'lifting-envelope' ||
-          other.kind === 'mast' ||
-          other.kind === 'stone'
-        )
-          continue;
-        const dx = other.x - p.x;
-        const dz = other.z - p.z;
+      for (const { other, kind, x, z, scale, reach } of others) {
+        if (other === p) continue;
+        const dx = x - p.x;
+        const dz = z - p.z;
         const ahead = dx * sin + dz * cos;
         const aside = Math.abs(dx * cos - dz * sin);
-        const model = objectModel(other.kind, other.variant);
-        const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
-        if (other.kind === 'platform') {
+        if (kind === 'platform') {
           // Between decks, the eye needs a wide way in below their envelopes.
           if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
-        } else if (other.kind === 'boulder') {
-          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
+        } else if (kind === 'boulder') {
+          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
         } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
