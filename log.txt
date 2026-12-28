@@ -1,8 +1,5 @@
-{"name":"Mars","worldMs":3949,"runMs":38,"outcome":{"kind":"abandoned","day":1560,"event":61},"structures":39}
-town-mars-beautiful {"ms":81,"eye":[730,675,422],"hand":"town, 420.0 m","star":0.16,"error":0,"triangles":5263080,"calls":648,"textures":14}
-{"name":"Mars","worldMs":4182,"runMs":368,"outcome":{"kind":"alive","day":14600,"event":2156},"structures":324}
-town-mars-live {"ms":99,"eye":[288,675,-793],"hand":"town, 420.0 m","star":0.31,"error":0,"triangles":6760580,"calls":876,"textures":14}
-{"name":"Arran","worldMs":4271,"runMs":373,"outcome":{"kind":"alive","day":14600,"event":2364},"structures":262}
-town-r22-live {"ms":85,"eye":[-831,675,146],"hand":"town, 420.0 m","star":0.31,"error":0,"triangles":6128027,"calls":834,"textures":14}
-{"name":"Sulira","worldMs":3602,"runMs":186,"outcome":{"kind":"abandoned","day":7610,"event":899},"structures":139}
-town-r12-twilight {"ms":63,"eye":[0,675,843],"hand":"town, 420.0 m","star":0.08,"error":0,"triangles":5896330,"calls":713,"textures":14}
+
+> space-colony-simulation@0.0.0 shaders
+> node tools/shaders.ts
+
+268 of 268 programs compile and link, with 15 textures at most, in 12 s (31 s for 4 browsers together).
