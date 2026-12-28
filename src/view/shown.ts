@@ -32,7 +32,7 @@ import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { meshesArrived } from './objects/library.ts';
+import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
@@ -200,6 +200,9 @@ export interface Watch {
 const GATHERS = 0.2;
 /** After so many years, a raft looks as old as it ever will. */
 const OLD_RAFT_YEARS = 40;
+/** Heights of the bare ground that are kept. A large town asks for some 3000 in its first century. */
+const MOST_BARE = 20_000;
+
 /** After so many broken joints, mended places are all over it. */
 const MENDED_ALL_OVER = 10;
 
@@ -229,6 +232,7 @@ export class ShownColony {
   private readonly stores = new Following();
   private readonly shelves = new Steady();
   private readonly heaped = new Following();
+  private isHeapQuiet = false;
   /** How far the ship is away from its pad. */
   private readonly away = new Following();
   private readonly spinning = new Spinning();
@@ -291,7 +295,7 @@ export class ShownColony {
     this.stays = assignWindows(state.people, this.reading.lastDay);
     this.windward = place.world.surface.wind + Math.PI;
     this.walkers = new Walkers(state, place.facts, place.world.surface.wind);
-    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.floor, (person) =>
+    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.wayFloor, (person) =>
       this.walkers.speedOf(person),
     );
   }
@@ -635,8 +639,9 @@ export class ShownColony {
     );
     this.stores.follow(ONLY, [this.storesNow(seconds)], seconds, () => STORES_SECONDS);
     const soil = heapOn(this.day);
-    const isQuiet = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
-    const heaping = isQuiet ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
+    const isLittle = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
+    this.isHeapQuiet = isLittle;
+    const heaping = isLittle ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
     this.heaped.follow(ONLY, [soil], seconds, () => heaping);
     this.fallen.follow(
       names,
@@ -655,15 +660,18 @@ export class ShownColony {
 
   /** Whether something in the picture is still on its way to the day that is shown. */
   get isUnfolding(): boolean {
-    return [
-      this.away,
-      this.risen,
-      this.fallen,
-      this.burning,
-      this.stores,
-      this.heaped,
-      this.rooms,
-    ].some(({ isSettled }) => !isSettled);
+    return !this.isStill || !this.heaped.isSettled;
+  }
+
+  /** Whether nothing is on its way that anybody would see, but perhaps a little soil. */
+  get isQuiet(): boolean {
+    return this.isStill && (this.isHeapQuiet || this.heaped.isSettled);
+  }
+
+  /** Whether everything but the heap is where it should be. */
+  private get isStill(): boolean {
+    const { away, risen, fallen, burning, stores, rooms } = this;
+    return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
   }
 
   /** The house that the descent ends at. */
@@ -1184,8 +1192,10 @@ export class ShownColony {
     const { settled } = this.reading.layout;
     if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
     settled.guessedAt = meshesArrived();
-    // What is far away never needs a finer mesh, so only an arrival that says more counts.
-    if (!settled.isGuessed && !settled.vague.some(isExact)) return;
+    // The ground moves once, when the last outline is there. One that is lost holds up no other.
+    const { isGuessed, vague } = settled;
+    const isKnown = meshesOnTheWay() > 0 ? vague.every(isExact) : vague.some(isExact);
+    if (!isGuessed && !isKnown) return;
     settled.key = '';
     this.settleGround();
   }
@@ -1249,6 +1259,23 @@ export class ShownColony {
   private readonly ground = (x: number, z: number): number =>
     groundAt(this.place.world, this.place.terrain, x, z) +
     padLift(this.reading.layout.settled.pads, x, z);
+
+  /** The bare ground at the corners of ways. The planet keeps it, and working it out takes long. */
+  private readonly bare = new Map<string, number>();
+
+  /** The same as `floor`, for ways that people take again and again. */
+  private readonly wayFloor = (x: number, z: number): number => {
+    if (this.plan.fleet) return this.floor(x, z);
+    const key = `${x} ${z}`;
+    let height = this.bare.get(key);
+    if (height === undefined) {
+      // Rovers ask for places on their way too, and never twice for the same one.
+      if (this.bare.size >= MOST_BARE) this.bare.clear();
+      height = groundAt(this.place.world, this.place.terrain, x, z);
+      this.bare.set(key, height);
+    }
+    return height + padLift(this.reading.layout.settled.pads, x, z);
+  };
 
   /**
    * Where a live body stands before anything has changed the ground. The shader adds all that has,
@@ -1707,6 +1734,14 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
+    // Every home asks everything else, so what they all have to know is found out once.
+    const others = plan.placements.flatMap((other, row) => {
+      const { kind, variant, scale, x, z } = other;
+      if (!stands(row) || kind === 'lifting-envelope' || kind === 'mast' || kind === 'stone')
+        return [];
+      const { width, depth } = objectModel(kind, variant);
+      return [{ other, kind, x, z, scale, reach: Math.max(width, depth) * 0.5 * scale }];
+    });
     const rated: { row: number; score: number }[] = [];
     plan.placements.forEach((p, row) => {
       if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
@@ -1715,26 +1750,17 @@ export class ShownColony {
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
-      for (const [index, other] of plan.placements.entries()) {
-        if (
-          other === p ||
-          !stands(index) ||
-          other.kind === 'lifting-envelope' ||
-          other.kind === 'mast' ||
-          other.kind === 'stone'
-        )
-          continue;
-        const dx = other.x - p.x;
-        const dz = other.z - p.z;
+      for (const { other, kind, x, z, scale, reach } of others) {
+        if (other === p) continue;
+        const dx = x - p.x;
+        const dz = z - p.z;
         const ahead = dx * sin + dz * cos;
         const aside = Math.abs(dx * cos - dz * sin);
-        const model = objectModel(other.kind, other.variant);
-        const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
-        if (other.kind === 'platform') {
+        if (kind === 'platform') {
           // Between decks, the eye needs a wide way in below their envelopes.
           if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
-        } else if (other.kind === 'boulder') {
-          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
+        } else if (kind === 'boulder') {
+          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
         } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
