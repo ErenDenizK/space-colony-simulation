@@ -32,9 +32,7 @@ Checked with Git on the evening of 28 December. Joined from the top, one at a ti
 
 | Branch | What it is | Before it goes in |
 |---|---|---|
-| `work/smooth-pages` | The first build: pages that load and move smoothly, with the repaired turns (`work/turns`) and stops (`work/stops`). Decision 0083 | Its own gate ([builds](builds.md)) |
 | `work/front` | One weather, steps 1 and 2, and the light of a storm (C28). Decision 0084 | Work in the tree is not committed yet. The storms that Eren loves become loved frames, and the first visit to a world falls on a clear day |
-| `trial/cause` | A cause is tried and not only told. Decision 0085 | The whole suite. It merges without a conflict today |
 | `work/places` | Places that the program proposes | [The trap below](#the-trap-beside-proposed-places). Its decision becomes 0086, because 0083 is taken |
 | `claude/mac-small-planets`, `a2845132` | Small planets drawn round, with whole clouds, and points for stars (C29) | Conflicts in `passes.ts` and `stage.ts`. Then the eighteen pictures of C29, a blind judge, the price, and all tests |
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
@@ -44,8 +42,7 @@ Checked with Git on the evening of 28 December. Joined from the top, one at a ti
 **A plain merge of `work/places` loses the rules of the land, and Git warns about only three of the files.** The trial of the land was kept in the history without its changes (`2c4a3e89`). It had grown on two commits of the survey, `56ecd304` and `a7c71435`. So Git counts both as merged, but `src/core/land` is not in the main line. Tried on 28 December with `git merge-tree`, which writes no file:
 
 - A merge into the main line reports `craters.ts`, `shape.ts`, and `terrain.ts` as deleted here and changed there. It drops `around.ts`, `noise.ts`, `places.ts`, `site.ts`, `storm-reach.ts`, and `tide-bed.ts` without a word.
-- **To join it into `work/smooth-pages` first does not help.** That merge is right, but the next merge with the main line drops the same six files.
-- **What works:** on the joined main line, first `git cherry-pick 56ecd304 a7c71435`, then merge `work/places`. All 13 files are there then. With `work/smooth-pages` joined, expect a conflict in `src/view/sky.ts` at the second commit, and at the merge in `lab.ts`, `visit.ts`, `stage.ts`, `world.ts`, and the log. To revert `2c4a3e89` does nothing, because that merge changed no file.
+- **What works:** on the joined main line, first `git cherry-pick 56ecd304 a7c71435`, then merge `work/places`. All 13 files are there then. The smooth pages are joined now, so expect a conflict in `src/view/sky.ts` at the second commit, and at the merge in `lab.ts`, `visit.ts`, `stage.ts`, `world.ts`, and the log. To revert `2c4a3e89` does nothing, because that merge changed no file.
 - **Check:** `git diff --stat work/places -- src/core/land` has to be empty right after the merge.
 
 ## Work for the Mac
@@ -190,7 +187,7 @@ In this order. Each step is small, somebody looks at the result, and only then t
 | The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
 | Finding a person, a building, or a told moment by a few letters | `src/app/play/find.ts` | It had its place in a layout that is gone. The edges have none for it yet | Scene 1 |
 | Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
-| Pictures that get smaller while the eye moves, and land from pages | `?pace`, `?land=pages` | Off until somebody has looked at them on a real Mac | Speed |
+| Land from pages | `?land=pages` | Off until somebody has looked at it on a real Mac | Speed |
 
 ### After that
 
@@ -234,14 +231,34 @@ Known faults that are small enough to mend in passing:
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 
+### What a stranger saw in the first build
+
+Somebody who knew nothing looked at still pictures of the first build on 28 December. A guess in the last column is called one. What was cheap is mended: stones for the dead in the sea, a sharp corner of tone on walls, stairs at the edge of the evening shade on Mars, and weights of the pennant in the air. The rest, the most disturbing first:
+
+| What one sees | Where | What is known |
+|---|---|---|
+| Stones for the dead stand in hard light on bright ground, and none of them throws a shadow | r417 (seed 1), year 20, among the stones in the morning | They stand about 200 m from the middle of the maps, where a point of the shadow map is 0.7 m wide. Letting them into that map was tried on 28 December: they darkened one another and still threw nothing onto the ground. It needs a finer map around whoever stands there |
+| Through a small side window of the next house, a black splinter, and a black blotch over frame, strap, and wall, as if ink had run | Maren (seed 1), year 30, last steps of the way to the window | Not looked into. A dark wavy stripe on a wall in the street may be the same |
+| The heap to stand on is a smooth, blurred, dark heap on sharp, cratered, bright ground, with a hard line between them | r417, year 20, from the side | A guess: the heap has a look of its own, without the craters and the grain of the ground |
+| Leaves of a plant poke through a closed curtain as two dark, sharp triangles | Maren, year 30, window in the evening | A guess: the plant stands on the sill, and the curtain hangs through it |
+| A large heap of sand has sharp blotches of two or three colors, like camouflage | Mars (seed 3), year 25, on the way down, near `s` 0.45 | Not looked into |
+| Trodden ground has flat, blurred strips with edges like a saw | Mars, in the street, and from above on r88 and r417 | A guess: the points of the map of traces |
+| The sky is as bright as by day and full of stars at the same time | Mars, dusk, from the heap | A guess: exposure lifts the sky, and the stars do not follow it |
+| Lines as straight as a ruler run side by side over the ground among the stones | r417, year 20, toward noon | Not looked into |
+| Dashed orange lines glow along two stones at the foot of a dark wall | Maren, window in the evening and late | A guess: light comes through a seam that is thinner than a pixel |
+| Flat, angular flakes of another tone lie on a ceiling | Mars, window in the evening | A guess: tone that goes by face or by patch, as on the stones for the dead |
+| A flat gray slab crosses the top of the room and ends in the air | Mars, window by day | A guess: a hood or a shelf without a visible hold |
+| Black dots and dashed ticks lie on bright land | r417 from orbit, year 0 | A guess: shadows of craters that are smaller than a pixel |
+| A brown half-disk with a clear edge lies under the glow of the town | r2718 (starless) from orbit, year 0 | A guess: the pool of light ends where its map ends |
+| Ruined houses are all cut off at one height and stand there as black slabs | r417, year 20, in the street | A guess: a ruin has one shape for all |
+| Late at night, almost the whole picture is black | Mars and Maren, window at clock 0.98 | Everybody sleeps and no lamp burns, so the eye has nothing to hold on to |
+| Faint level stripes lie on the sea | Maren from orbit | Not looked into |
+
 ### Open on the way to a window
 
-What a review of the flight over the roofs left open on 28 December. Turns between two windows are repaired: their look stays below 34 degrees in a second, and they lead over the hill of the lookout. The numbers come from a page that drives itself without drawing. Four turns on three worlds have been filmed on a real card since, and the first five points below come from there. **Nobody has seen a film** of two futures side by side, or with calm motion.
+What a review of the flight over the roofs left open on 28 December. Turns between two windows are repaired: their look stays below 34 degrees in a second, and they lead over the hill of the lookout. The numbers come from a page that drives itself without drawing. Four turns on three worlds have been filmed on a real card since, and the first two points below come from there. Three more faults from these films are repaired: the room that changed on Mars, the jumps on Undine, and the late start. **Nobody has seen a film** of two futures side by side, or with calm motion.
 
-- **On Mars, the old room changes while one looks at it.** About a second after the press, the light in the room is out, and when it is back, three other people are there instead of two. The eye has not moved yet.
-- **On Undine, the eye jumps twice shortly before it arrives:** down by a fifth of the picture, and up again half a second later. The cause is not known. A guess: something that keeps the eye clear of a thing switches on and off without a ramp.
 - **On Venus, a hard white glare hops over the town,** from railing to roof to post, at nearly the same place of the screen. Probably the reflection of the star on thin edges, blown up by the glow.
-- **The eye starts late:** 0.5 to 0.75 seconds after the press on Undine and Venus, and 1.6 on Mars. Until then only the name changes.
 - **Some moments are empty.** On Mars, a black wall and bare ground pass from 2.5 to 3.2 seconds, and rows of similar mounds from 3.8 to 8.3. On Venus, all homes are small and far from 3.5 to 4.6. In no picture does the eye go through anything.
 - **The look still turns fast on ways that are not a turn between two windows.** From the hill to another window it reaches 60 to 110 degrees in a second for some homes, and it takes 13 to 16 seconds in place of 11 to 12, because the way down now waits until the turn is over. Whoever leaves for space or for the hill in the first second or two of a turn can still see it leap: in 10 of 270 trials on Mars it turned faster than 150 degrees in a second, once by 38 degrees within one picture. The eye then passes right above one of the two windows. The flight back after a hand has let go reaches 130 to 580.
 - **A wheel outward at a window looks out from under the ground** for half a second. `pose()` in `camera.ts` moves the eye by a seam that grows with the distance, and does not keep it above the ground.
@@ -266,28 +283,24 @@ First pictures of [the eight features](worlds-worth-choosing.md) on 28 December 
 
 ## How sessions work together
 
-- **Start from the lead's branch, not from `main`.** `main` is almost empty until Eren approves the first pull request. Merge the lead's branch at the start of each job and again before you hand over. Merge, never rebase or force-push.
-- **Push to your own branch only,** often. The lead merges it. Never open a pull request.
-- **Do not write into files of others.** If you need a hook there, make it one or two lines, name it in your handover, and tell the lead before you build on it.
-- **Hand over tested parts:** types, lint, formatting, the tests of what you touched, and a picture or a number from a real run. Say what you did not run. The full suite runs on GitHub after a push to the lead's pull request.
-- **Keep a handover page,** `docs/working/handover-<name>.md`, short and up to date at every push: what is done, what is half done and where, what comes next, what surprised you. The lead deletes it at the end.
-- **The next job comes as a message from the lead session.** That is how the work is meant to go on. When a job is finished, write to the lead, and take the next one from your own list if no answer has come yet. Nobody waits for Eren.
-- **Leave a picture at every finished step,** under `output/` for the lead and in the conversation for Eren, who looks in from time to time.
+[`CLAUDE.md`](../../CLAUDE.md) has the rules. For a session of its own beside the lead:
+
+- **Push to your own branch only,** often. The lead merges it.
+- **Do not write into files of others.** If you need a hook there, make it one or two lines, and tell the lead before you build on it.
+- **Hand over tested parts:** types, lint, formatting, the tests of what you touched, and a picture or a number from a real run. Say what you did not run.
+- **When a job is finished, write to the lead,** and take the next one from your own list if no answer has come yet. Nobody waits for Eren.
 
 ## What holds today
 
 Some pages were written for a stage that is over. Where they disagree with this list, the list is right.
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
-- `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 are taken as well. 0083 to 0085 belong to branches that are [not joined yet](#finished-and-not-joined), and `work/places` gets 0086. The next free one is 0087.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 are taken as well. 0084 belongs to a branch that is [not joined yet](#finished-and-not-joined), and `work/places` gets 0086, and people in company on the Mac 0087. The next free one is 0088.
 
 ## For Eren
 
 Only Eren decides these. Nobody changes them before that. [Everything that waits for him](agreed.md#waits-for-eren) stands in the register, also what he has to see or try.
 
 - **The brief** says now what Eren and the lead agreed on in decision 0063. He has not read the new wording yet.
-- **`CONTRIBUTING.md`** says that branches start from `main`. Proposal: "from `main`, or from the branch that `docs/working/board.md` names".
-- **`CLAUDE.md`** could name this page among the ones to read first.
 - **The shared colony:** on which day it begins, and whether the bare address opens it.

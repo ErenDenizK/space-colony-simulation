@@ -38,12 +38,13 @@ import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { meshesArrived } from './objects/library.ts';
+import { outlineOf } from './objects/outline.ts';
+import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
-import { Reading, type Grounds, type Place } from './reading.ts';
+import { Reading, slopeBelow, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
@@ -214,6 +215,9 @@ export interface Watch {
 const GATHERS = 0.2;
 /** After so many years, a raft looks as old as it ever will. */
 const OLD_RAFT_YEARS = 40;
+/** Heights of the bare ground that are kept. A large town asks for some 3000 in its first century. */
+const MOST_BARE = 20_000;
+
 /** After so many broken joints, mended places are all over it. */
 const MENDED_ALL_OVER = 10;
 
@@ -232,6 +236,8 @@ export class ShownColony {
   private leaving: TargetWindow | null = null;
   /** Whether the eye is nearer to the next window than to the one that it leaves. */
   private isBehind = false;
+  /** Whether the eye is still on its way from there. Then the rooms that it leaves wait for nothing. */
+  private isOnTheWay = false;
   /** How the lamps burn in the picture. */
   private burnsNow = new Float32Array(0);
   /** Who has the front window of every home of theirs: whoever is followed, or was until now. */
@@ -280,6 +286,8 @@ export class ShownColony {
   private planned: { key: string; day: number; seconds: number } | null = null;
   /** Whether the day has changed since then while nobody saw it. */
   private isOutdated = false;
+  /** Whether the rooms were filled while nobody knew who is outside. */
+  private isGuessed = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Staged[] = [];
   /** Those of them that stand in the town, and the list that they come from. */
@@ -322,7 +330,7 @@ export class ShownColony {
     this.stays = assignWindows(state.people, this.reading.lastDay);
     this.windward = place.world.surface.wind + Math.PI;
     this.walkers = new Walkers(state, place.facts, place.world.surface.wind);
-    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.floor, (person) =>
+    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.wayFloor, (person) =>
       this.walkers.speedOf(person),
     );
     this.works = new Works(this.floor);
@@ -725,6 +733,8 @@ export class ShownColony {
   /** Whether everything but the heap is where it should be. */
   private get isStill(): boolean {
     const { away, risen, fallen, burning, stores, rooms } = this;
+    // Whoever has gone out since, or was kept for the eye that left, would be there twice.
+    if ((this.isGuessed && !this.isOutdated) || (rooms.hasKept && !this.isOnTheWay)) return false;
     return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
   }
 
@@ -834,7 +844,13 @@ export class ShownColony {
   leave(window: TargetWindow | null): void {
     this.leaving = window;
     this.isBehind = false;
+    this.isOnTheWay = window !== null;
     if (!window && this.atFront !== this.followed) this.giveFront(this.followed);
+  }
+
+  /** The eye has come to its window. What it has left stays drawn, but changes like all others. */
+  arrive(): void {
+    this.isOnTheWay = false;
   }
 
   get isLeaving(): boolean {
@@ -941,6 +957,7 @@ export class ShownColony {
   appear(closeUp: boolean, watch: Watch): void {
     const { state, plan, lights, day } = this;
     const homes = this.homeRows();
+    this.isGuessed = closeUp && this.isOutdated;
     const inside = this.rooms
       .fit(
         closeUp ? this.households() : [],
@@ -949,7 +966,11 @@ export class ShownColony {
           const row = homes.get(house);
           return row !== undefined && this.isInSight(row) ? lights[row * MAX_LAMPS]! : null;
         },
-        { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
+        {
+          atOnce: this.isNewPicture || !closeUp,
+          playing: watch.playing,
+          isLeft: (house) => this.isLeftBehind(homes.get(house)!),
+        },
       )
       .map((one) => ({ ...one, row: homes.get(one.house)! }));
     const flying = this.shipHeight();
@@ -1229,6 +1250,15 @@ export class ShownColony {
     return this.awayFrom(row) < SIGHT;
   }
 
+  /** Whether a house stands around the window that the eye leaves, and not around the next one. */
+  private isLeftBehind(row: number): boolean {
+    const { leaving, isOnTheWay, middleOfInterest: next } = this;
+    if (!leaving || !isOnTheWay) return false;
+    const { placements } = this.plan;
+    const [{ x, z }, old] = [placements[row]!, placements[leaving.placement]!];
+    return Math.hypot(x - old.x, z - old.z) < Math.hypot(x - next.x, z - next.z);
+  }
+
   /** How far a house is from what is looked at, or from what the eye has just looked at. */
   private awayFrom(row: number): number {
     const { leaving, middleOfInterest } = this;
@@ -1449,19 +1479,12 @@ export class ShownColony {
     return isCovered(placement.kind) ? siteAt(share).built : share;
   }
 
-  /** How steeply the open ground rises below a thing along x and z. */
+  /** See `slopeBelow`. What the plan holds was measured with it. */
   private slopeAt(p: Placement, name: string): readonly [number, number] {
     const { slopes } = this.reading.layout;
     let slope = slopes.get(name);
     if (!slope) {
-      const { world, terrain } = this.place;
-      const { width, depth } = objectModel(p.kind, p.variant);
-      const half = 0.25 * (width + depth) * p.scale;
-      const rise = (dx: number, dz: number): number =>
-        (groundAt(world, terrain, p.x + dx, p.z + dz) -
-          groundAt(world, terrain, p.x - dx, p.z - dz)) /
-        (2 * half);
-      slope = [rise(half, 0), rise(0, half)];
+      slope = slopeBelow(this.place, p);
       slopes.set(name, slope);
     }
     return slope;
@@ -1470,10 +1493,14 @@ export class ShownColony {
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
     const { settled } = this.reading.layout;
+    // One that did not load is asked for again, and `asking` sees to it that this is not too often.
+    for (const model of settled.vague) if (!isExact(model)) outlineOf(model)?.request();
     if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
     settled.guessedAt = meshesArrived();
-    // What is far away never needs a finer mesh, so only an arrival that says more counts.
-    if (!settled.isGuessed && !settled.vague.some(isExact)) return;
+    // The ground moves once, when the last outline is there. One that is lost holds up no other.
+    const { isGuessed, vague } = settled;
+    const isKnown = meshesOnTheWay() > 0 ? vague.every(isExact) : vague.some(isExact);
+    if (!isGuessed && !isKnown) return;
     settled.key = '';
     this.settleGround();
   }
@@ -1537,6 +1564,23 @@ export class ShownColony {
   private readonly ground = (x: number, z: number): number =>
     groundAt(this.place.world, this.place.terrain, x, z) +
     padLift(this.reading.layout.settled.pads, x, z);
+
+  /** The bare ground at the corners of ways. The planet keeps it, and working it out takes long. */
+  private readonly bare = new Map<string, number>();
+
+  /** The same as `floor`, for ways that people take again and again. */
+  private readonly wayFloor = (x: number, z: number): number => {
+    if (this.plan.fleet) return this.floor(x, z);
+    const key = `${x} ${z}`;
+    let height = this.bare.get(key);
+    if (height === undefined) {
+      // Rovers ask for places on their way too, and never twice for the same one.
+      if (this.bare.size >= MOST_BARE) this.bare.clear();
+      height = groundAt(this.place.world, this.place.terrain, x, z);
+      this.bare.set(key, height);
+    }
+    return height + padLift(this.reading.layout.settled.pads, x, z);
+  };
 
   /**
    * Where a live body stands before anything has changed the ground. The shader adds all that has,
@@ -1929,8 +1973,8 @@ export class ShownColony {
     }
     const sample = state.history.findLast((line) => line.day <= this.day);
     const found: Inside[] = [];
-    // Nobody is in a room and outside at once.
-    const outside = new Set(this.traffic.people);
+    // Nobody is in a room and outside at once. A plan that is out of date tells nothing about that.
+    const outside = new Set(this.isOutdated ? [] : this.traffic.people);
     for (const { person } of this.sittersNow) outside.add(person);
     for (const { row, away, stays } of homes.values()) {
       const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
@@ -2029,6 +2073,15 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
+    // Every home asks everything else, so what they all have to know is found out once. Whoever has
+    // pressed a key waits for the answer.
+    const others = plan.placements.flatMap((other, row) => {
+      const { kind, variant, scale, x, z } = other;
+      if (!stands(row) || kind === 'lifting-envelope' || kind === 'mast' || kind === 'stone')
+        return [];
+      const { width, depth } = objectModel(kind, variant);
+      return [{ other, kind, x, z, scale, reach: Math.max(width, depth) * 0.5 * scale }];
+    });
     const rated: { row: number; score: number; isNew: boolean }[] = [];
     plan.placements.forEach((p, row) => {
       if (!this.isHome(row, suits)) return;
@@ -2036,27 +2089,19 @@ export class ShownColony {
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
-      for (const [index, other] of plan.placements.entries()) {
-        if (
-          other === p ||
-          !stands(index) ||
-          other.kind === 'lifting-envelope' ||
-          other.kind === 'mast' ||
-          other.kind === 'stone'
-        )
-          continue;
-        const dx = other.x - p.x;
-        const dz = other.z - p.z;
+      for (const { other, kind, x, z, scale, reach } of others) {
+        const dx = x - p.x;
+        const dz = z - p.z;
         const ahead = dx * sin + dz * cos;
+        // Nothing behind the house is in the way, and nothing beyond the widest gap between decks.
+        if (ahead <= 4 || ahead >= 420 || other === p) continue;
         const aside = Math.abs(dx * cos - dz * sin);
-        const model = objectModel(other.kind, other.variant);
-        const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
-        if (other.kind === 'platform') {
+        if (kind === 'platform') {
           // Between decks, the eye needs a wide way in below their envelopes.
           if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
-        } else if (other.kind === 'boulder') {
-          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
-        } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+        } else if (kind === 'boulder') {
+          if (ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
+        } else if (ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
       // A lit window shows best in a wall that the star does not reach.
