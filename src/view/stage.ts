@@ -67,7 +67,7 @@ import {
   type Front as StormFront,
 } from '../core/planet/weather-systems.ts';
 import { RandomStream } from '../core/random.ts';
-import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, type AirTables } from './air.ts';
+import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, skyToward, type AirTables } from './air.ts';
 import { Eyes, type EyeName } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
@@ -3382,7 +3382,7 @@ export class Stage {
     const { look } = this.world!;
     const { star } = look;
     const part = tune('old', 0) ? 0 : share * smoothstep(0.38, 0.16, sine);
-    this.roundAs(sine, part);
+    this.roundAs(part);
     if (!star || part <= 0) return { near: usual, pivot: 0.2, share: 0 };
     const brightest = (at: number): number => {
       const up = Math.max(at, 0);
@@ -3415,7 +3415,7 @@ export class Stage {
     return { near: Math.exp(lerp(Math.log(usual), Math.log(near), part)), pivot, share: part };
   }
   /** How round the planet is for the air of the sky, and where the star stands over the real one. */
-  private roundAs(sine: number, part: number): void {
+  private roundAs(part: number): void {
     const { look } = this.world!;
     const pace = rounderBy(look);
     const share = tune('round', 1) * part;
