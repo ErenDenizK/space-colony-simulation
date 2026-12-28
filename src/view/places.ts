@@ -25,17 +25,6 @@ export interface Place {
   readonly heading: number;
   /** Seconds that they spend here. */
   readonly staySeconds: number;
-  /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
-  readonly isExact?: true;
-  /**
-   * So many meters after the beginning of the way there and before its end, nobody keeps to the
-   * right, because there is no room beside it.
-   */
-  readonly narrow?: readonly [after: number, before: number];
-  /** The same for whoever leaves this place for one that does not tell. */
-  readonly leaves?: number;
-  /** How fast they walk there, as a share of their usual speed. Whoever pulls something is slow. */
-  readonly pace?: number;
   /** Rows of the rafts that ever lie below this place. While none is there, nobody goes. */
   readonly rafts?: readonly number[];
 }
@@ -64,12 +53,6 @@ const SQUARE = [4, 9] as const;
 const SAME_PATH = 4.5;
 /** Corners that people leave out where they go over from one path to another. */
 const MOST_CUT = 3;
-/**
- * Where two ways meet in a corner sharper than this, as the cosine of the turn, nobody walks to its
- * point and back. They cross over so many meters before it. Ways keep 1.65 m from every wall, so
- * nothing stands in such a corner.
- */
-const SHARP = { turn: -0.3, before: 2.8 };
 
 /** Knows every place of a town. The plan of a town never changes, so each is worked out once. */
 export class Places {
@@ -151,9 +134,7 @@ export class Places {
   ): number[] {
     this.net ??= new Net(waysOf(this.plan.placements, this.plan.paths));
     const line = this.net.between(from, to, isThere) ?? wayBetween(from, to);
-    const way = this.yards ? this.yards.lead(spotsOf(line)) : null;
-    // Only towns on a survey have a gate of a yard, and all others keep the ways that they had.
-    return (way && this.plan.gate ? cutCorners(way) : way)?.flat() ?? line;
+    return this.yards ? this.yards.lead(spotsOf(line)).flat() : line;
   }
 
   /**
@@ -302,24 +283,6 @@ function amongStones(
  * The way from one path to another where the net does not reach. Both lead to the square, and where
  * they meet or come close, it goes over from one to the other.
  */
-/** A way without the points of its sharpest corners. */
-function cutCorners(way: readonly Spot[]): Spot[] {
-  return way.flatMap((at, i): Spot[] => {
-    const [before, after] = [way[i - 1], way[i + 1]];
-    if (!before || !after) return [at];
-    const [a, b] = [before, after].map(([x, z]) => Math.hypot(x - at[0], z - at[1])) as [number, number];
-    const ahead = (at[0] - before[0]) * (after[0] - at[0]) + (at[1] - before[1]) * (after[1] - at[1]);
-    if (a * b === 0 || ahead / (a * b) > SHARP.turn) return [at];
-    // Each piece of a way may lose half of itself at either end.
-    const share = (long: number): number => Math.min(0.5, SHARP.before / long);
-    const toward = (to: Spot, by: number): Spot => [
-      at[0] + (to[0] - at[0]) * by,
-      at[1] + (to[1] - at[1]) * by,
-    ];
-    return [toward(before, share(a)), toward(after, share(b))];
-  });
-}
-
 function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
   const count = from.length / 2;
   const ends = to.length / 2;
