@@ -1,39 +1,6 @@
-open: longest gap 61 ms
-land on Maren: longest gap 149 ms
-another luck: longest gap 111 ms
-a deed: longest gap 123 ms
-
-fe2e3cf9 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
-
-                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                   6.7     6.7      27    1517       -       -     229      61       3     171       0      33      54     1.0     0.0       0     101     467
-land on Maren            -       -       -       -    2551      72     0.0     149      59    4085       5      61      37     1.0      11     130     226     666
-another luck             -       -       -       -     912      27     0.0     111      89    5312       2      64      27     1.0     1.2      13     244     673
-a deed                   -       -       -       -       -      76     0.0     123     196   11612       0      79      17     1.0     1.3      11     264     695
-Times without an s are in milliseconds. A stall stands out of the pace.
-
-   229 ms  open, after 4.8 s, behind the still picture: view.setWorld > stage.setWorld 178; view.setWorld 29
-   149 ms  land on Maren, after 3.1 s: visit.frame > view.render > stage.render 105; visit.frame > face.update 7.4; the page waits, for the card or the screen 6.8
-   127 ms  land on Maren, after 10.9 s: the browser: layout, memory, or a card that is behind 102; visit.frame > view.render > stage.render 5.7
-   123 ms  a deed, after 8.5 s: the browser: layout, memory, or a card that is behind 88; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 21; visit.frame > view.render > stage.render 7.9
-   122 ms  land on Maren, after 11.6 s: the browser: layout, memory, or a card that is behind 102; visit.frame > view.render > stage.render 5.6; script without a mark: FrameRequestCallback 5.0
-   114 ms  land on Maren, after 8.9 s: the browser: layout, memory, or a card that is behind 94; the page waits, for the card or the screen 12; visit.frame > view.render > stage.render 4.8
-   111 ms  another luck, after 11.9 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 53; the browser: layout, memory, or a card that is behind 43; visit.frame > view.render > stage.render 11
-   111 ms  another luck, after 12.3 s: the browser: layout, memory, or a card that is behind 50; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 47; visit.frame > view.render > stage.render 8.6; script without a mark: FrameRequestCallback 4.5
-   111 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 75; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 22; visit.frame > view.render > stage.render 6.9
-   104 ms  a deed, after 8.8 s: the browser: layout, memory, or a card that is behind 54; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 35; visit.frame > view.render > stage.render 8.2; script without a mark: FrameRequestCallback 5.0
-   102 ms  land on Maren, after 9.1 s: the browser: layout, memory, or a card that is behind 84; visit.frame > view.render > stage.render 8.1; visit.frame > visit.passEvening > view.setMoment > view.refresh 5.2; script without a mark: FrameRequestCallback 4.4
-   102 ms  a deed, after 9.1 s: the browser: layout, memory, or a card that is behind 62; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 26; visit.frame > view.render > stage.render 8.0; script without a mark: FrameRequestCallback 4.1
-
-The slowest answers:
-    76 ms  a deed, click on "Stop the years"
-    72 ms  land on Maren, click on "Settle here"
-    46 ms  a deed, click on "Storm"
-    42 ms  a deed, click on "Year 1"
-    27 ms  another luck, click on "Maren"
-    18 ms  a deed, click on "Step in"
-    13 ms  another luck, click on "Other luck"
-
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 42 MB in 4 of 1520 x 864 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
-
-.-out/flow.json
+{"name":"Ebve","worldMs":2749,"runMs":97,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
+r-up {"ms":33,"eye":[15434,33178,-22599],"star":0.56,"clock":0.4,"rain":0,"error":0,"triangles":1840013,"calls":108,"textures":10}
+r-bow {"ms":335,"eye":[9956,33178,25596],"star":0.18,"clock":0.708,"rain":0,"error":0,"triangles":2116939,"calls":121,"textures":10}
+{"name":"Undine","worldMs":2777,"runMs":70,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
+u-hill {"ms":71,"eye":[-18012,34164,21836],"star":0.74,"clock":0.4,"rain":0,"error":0,"triangles":1660183,"calls":371,"textures":15}
+u-bow {"ms":159,"eye":[3842,34164,-27922],"star":0.09,"clock":0.734,"rain":0,"error":0,"triangles":1385513,"calls":289,"textures":15}
