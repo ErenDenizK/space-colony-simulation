@@ -1,5 +1,11 @@
-
-> space-colony-simulation@0.0.0 shaders
-> node tools/shaders.ts
-
-269 of 269 programs compile and link, with 15 textures at most, in 14 s (49 s for 4 browsers together).
+{"name":"Maren","worldMs":5977,"runMs":135,"outcome":{"kind":"alive","day":12780,"event":474},"structures":45}
+maren-way4 {"ms":228,"eye":[-231,4,-93],"star":0.75,"error":0,"triangles":3779284,"calls":604,"textures":15,"pages":{"kept":919,"drawn":1053}}
+maren-evening-hill {"ms":106,"eye":[-246,6,-108],"star":0.07,"error":0,"triangles":4419670,"calls":729,"textures":15,"pages":{"kept":972,"drawn":1527}}
+{"name":"Mars","worldMs":4572,"runMs":259,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
+mars-evening-hill {"ms":59,"eye":[214,17,-13],"star":0.08,"error":0,"triangles":6589474,"calls":906,"textures":15,"pages":{"kept":908,"drawn":1161}}
+mars-window-day {"ms":69,"eye":[116,3,68],"star":0.62,"error":0,"triangles":5843592,"calls":763,"textures":15,"pages":{"kept":1024,"drawn":1940}}
+{"name":"Karisk","worldMs":7152,"runMs":131,"outcome":{"kind":"died-out","day":7130,"event":633},"structures":80}
+r417-morning {"ms":48,"eye":[143,2,-149],"star":0.25,"error":0,"triangles":5163078,"calls":681,"textures":14,"pages":{"kept":975,"drawn":1249}}
+r417-town {"ms":45,"eye":[143,2,-149],"star":0.81,"error":0,"triangles":4467408,"calls":651,"textures":14,"pages":{"kept":975,"drawn":1249}}
+{"name":"Arnon","worldMs":3808,"runMs":151,"outcome":{"kind":"alive","day":9130,"event":661},"structures":91}
+r2718-y20-town {"ms":56,"eye":[32,15,234],"star":1,"error":0,"triangles":4907512,"calls":635,"textures":14,"pages":{"kept":956,"drawn":1173}}
