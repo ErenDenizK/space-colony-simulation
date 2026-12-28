@@ -454,3 +454,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **One picture says little about cost.** The same town took 175 to 274 ms in single drawings, together with other work on the Mac. Forty drawings from an eye that stands still agreed within 2 ms, and only they showed what the stones cost.
 - **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
 - **A frame that shows another home has a cause, and it need not be the obvious one.** Five loved frames had moved. Two moved only because homes vary now. The other three still moved after that was repaired, because the search for a town met deeper gullies. Comparing the places of all homes in both trees took a minute and named both causes.
+
+## 2026-12-28: The opening of the page
+
+- **A draw that fails can spoil all that follow.** One sample of an object had a number where its shader wants a list. The triangle stayed in the scene, so every later draw failed too, and the numbers at the end still looked right. Read the errors of the page before its results.
+- **A film from a software card shows the card, not the page.** The film still showed the first picture half a minute after the page had moved on. Pictures taken one by one around a held moment showed the fade.
+- **Making something ready can cause the stop that it should prevent.** Two first draws after each picture held the live one for 291 ms. Behind the still picture nobody sees them.
+- **On a slow line, the browser asks for all scripts before it reads the first line of a page.** The small picture then came last. It took 2.1 s, and 0.4 s once the scripts waited for it.

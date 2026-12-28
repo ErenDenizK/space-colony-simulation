@@ -1,6 +1,6 @@
 # 0062: The skin of the land in pages
 
-- **Status:** accepted. Pages are the usual skin since 2026-12-28, see [the second look](#the-second-look-28-december-2026). `?land=pixels` works the land out for each pixel, for comparing.
+- **Status:** programs that hold only what a planet has, and the map of cloud shade: accepted. Pages: behind a switch (`?land=pages`) until a graphics card has measured them.
 - **Date:** 2026-12-26
 
 ## Context
@@ -21,18 +21,16 @@ On an M1 Pro, the ground took half of each picture of Mars from the hill, and th
 - **Pages of all widths share one image.** An image with a level for each width would have to follow the eye. A page stays where it is until nobody has looked at it for the longest time.
 - **A picture draws a few pages, the widest first.** While a fine page is missing, the next wider one shows, and the fine one appears within a quarter of a second. Nothing waits, and nothing pops.
 - **When there are more pages than room**, all texels grow by a tenth of a level at a time. Otherwise two halves of a picture would push each other out.
-- **The star turns by 2.5 degrees** before the pages near the eye are drawn anew for its shadows, a few in each picture. Under a high star shadows are short, so the angle grows with its height, to 23 degrees for one that stands halfway up. The light itself is worked out for each pixel and never waits.
-- **Shade that is too old fades.** The table says for each page how much its shade still counts. When the star hurries, or when a lamp takes over from it, small relief keeps its slopes and loses its shadows for a moment. No shadow points the wrong way, and none jumps.
+- **The star turns by 2.5 degrees** before the pages near the eye are drawn anew for its shadows, a few in each picture. The light itself is worked out for each pixel and never waits.
 - **Single grains, mirrors, and lamps** depend on the eye or are finer than a texel, so they stay with the pixel. So do craters, whose shadows change their length all day.
 - **Only land that no wave reaches is read from pages.** The shore and the water keep their programs.
 
 ## Consequences
 
 - Whatever changes the look of the ground has to say where, or a page shows what was there before: see `GroundMap.changedSince` and `Floor.takeChanges`.
-- A page takes 153 KB of the card's memory: 115 MB for the 768 of medium quality, 57 MB for the 384 of low, 153 MB for the 1024 of high. Until 28 December it was half as much again. Slope, open sky, and horizon now have eight bits each instead of sixteen, which lie closest to each other around level ground, and chance hides their steps.
-- A card that refuses this much memory, and clouds, seas without land, and two futures side by side, keep the way for each pixel.
+- A page takes 235 KB of the card's memory: 180 MB for the 768 of medium quality, 90 MB for the 384 of low, 240 MB for the 1024 of high.
 - Two futures side by side lie on one ground with two skins, so the ground is worked out for each pixel there, as before.
-- Every tool can draw both ways: `land: 'pixels'` in a file for `tools/shoot.ts`, and `npm run measure -- --pages`.
+- Every tool can draw both ways: `land: 'pages'` in a file for `tools/shoot.ts`, and `npm run measure -- --pages`.
 
 ## Measured
 

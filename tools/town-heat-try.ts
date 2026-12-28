@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+import { serveBuild } from './flow/serve.ts';
+const [build, out] = process.argv.slice(2) as string[];
+const served = await serveBuild(build!);
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 480, height: 300 } });
+page.on('pageerror', (e) => console.log('[page error]', e.message));
+const t = Date.now(); const say = (...w: unknown[]) => console.log(Math.round((Date.now() - t) / 1000), ...w);
+await page.goto(`${served.url}?planet=mars&seed=5&settle=yes&quality=low&ui=edges`);
+await page.waitForFunction('window.page?.visit.town && window.page.view.stage.isComplete', null, { timeout: 500000, polling: 500 }); say('town');
+await page.evaluate('window.page.visit.goTo("town"); window.page.visit.keepDrawing(900000)');
+await page.waitForFunction('window.page.view.position > 0.6', null, { timeout: 500000, polling: 500 }).catch(() => say('not down')); await page.waitForTimeout(20000);
+await page.screenshot({ path: `${out}-day.png`, timeout: 200000 }); say('day');
+await page.evaluate('window.page.view.setEye("heat")');
+await page.waitForFunction('window.page.view.stage.eyes.open.some((o) => o.share >= 1)', null, { timeout: 500000, polling: 500 }).catch((e) => say(e.message)); say('open');
+await page.waitForTimeout(15000);
+await page.screenshot({ path: `${out}-heat.png`, timeout: 200000 }); say('heat');
+await browser.close(); served.close(); process.exit(0);
