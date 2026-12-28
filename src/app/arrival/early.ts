@@ -68,9 +68,10 @@ class Early implements Arrival {
     if (!fades) picture.hidden = !this.still;
     if (this.still) {
       if (picture.getAttribute('src') !== this.still.url) picture.src = this.still.url;
-      this.place();
       picture.classList.toggle('slides', slides);
     }
+    // The words need their place without a picture as well.
+    this.place();
     return this.still !== null;
   }
 
