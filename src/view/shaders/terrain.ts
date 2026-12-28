@@ -918,7 +918,6 @@ in float vLift;
 uniform float uPixelsPerRadian;
 #endif
 #ifdef DRY
-uniform vec4 uCaps; // the third one: how well the liquid foams, 1 for sea water
 uniform vec4 uIce; // the first one: 1 where the sea at the town is frozen
 #endif
 in vec3 vPosition;
@@ -1085,9 +1084,7 @@ void main() {
 #ifdef SEA
   float sea = coast.x;
   float edge = max(fwidth(sea), 0.02);
-  // The border of the ice breaks up into floes.
-  float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
-  float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
+  float ice = iceOnSea(planet);
   vec2 landward = fallOf(vPosition.xz, sea);
 #ifdef PAGE
   // Only land that no wave reaches is read from pages.
@@ -1217,6 +1214,9 @@ void main() {
       cover.damp = damp;
     }
 #endif
+#endif
+#if defined(DRY) && !defined(PAGE)
+    cover.damp = max(cover.damp, rimOnLand(vPosition, planet, still, away * uFree.x, foot));
 #endif
     color = coverColor(cover, land, planet, altitude, foot, color);
     // The same rock as the body that takes the block's place near the eye. Its size counts as 1.

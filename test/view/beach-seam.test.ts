@@ -197,6 +197,52 @@ describe('dry land', () => {
   });
 });
 
+describe('the damp rim of a coast that an eye far away sees', () => {
+  const RAGGED = 0.8;
+  const shore = preprocessed(filled(TERRAIN_FRAGMENT), { SEA: '1' });
+  const dry = preprocessed(filled(TERRAIN_FRAGMENT), { DRY: '1' });
+  /** The rim on dry land, where chance and the ice of the place are given. */
+  const onLand = (frozen: number): ((above: number, seen: number) => number) => {
+    const chance =
+      'textureLod(uNoise, cutAt(p.xz / 6.1 + 5.0), log2(max(foot / 6.1 * 64.0, 1.0))).a';
+    expect(dry).toContain(chance);
+    const { rimOnLand } = shaderFunctions(
+      dry
+        .replace(chance, `${RAGGED}`)
+        .replace(
+          /float iceOnSea\(vec3 planet\) \{[^}]*\}/,
+          `float iceOnSea(vec3 planet) { return ${frozen.toFixed(1)}; }`,
+        ),
+      ['rimBySea', 'iceOnSea', 'rimOnLand'],
+    );
+    return (above, seen) => rimOnLand!([0, 0, 0], [0, 1, 0], above, seen, 3) as number;
+  };
+
+  it('goes on across every border on the near side, and fades where the sea is frozen', () => {
+    const { rimBySea } = shaderFunctions(shore, ['rimBySea']);
+    let widest = 0;
+    for (let seen = 200; seen < 12_000; seen += 170)
+      for (let above = 0.45; above < 8; above += 0.11) {
+        const inShore = rimBySea!(above, RAGGED, seen) as number;
+        expect(onLand(0)(above, seen), `${above} m, ${seen} m away`).toBe(inShore);
+        expect(onLand(0.5)(above, seen)).toBeCloseTo(inShore / 2, 12);
+        if (inShore > 0.01) widest = Math.max(widest, above);
+      }
+    expect(widest).toBeGreaterThan(5.5);
+  });
+
+  it('is asked for by every program that draws land from there, and by no page', () => {
+    const asks = (text: string): number =>
+      text.slice(text.indexOf('void main()')).split('rimOnLand(').length - 1;
+    expect(asks(dry)).toBe(1);
+    expect(asks(shore)).toBe(0);
+    expect(shore).toContain('max(shore.damp, rimBySea(sea, ragged, away * uFree.x))');
+    expect(asks(preprocessed(filled(TERRAIN_FRAGMENT), { PAGE: '1', DRY: '1' }))).toBe(0);
+    expect(asks(preprocessed(LAND_FRAGMENT, { DRY: '1' }))).toBe(1);
+    expect(asks(preprocessed(LAND_FRAGMENT, {}))).toBe(0);
+  });
+});
+
 describe('a paged slope beside the sea', () => {
   const text = preprocessed(LAND_FRAGMENT, { DRY: '1' });
   const [lines] = /vec3 held = broad;[^]*?page\.rises \+= .*;/.exec(text)!;

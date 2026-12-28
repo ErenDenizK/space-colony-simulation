@@ -159,6 +159,29 @@ float aboveSea(vec3 p, float otherwise) { return p.y < uCenter.y ? otherwise : c
 float evenedBySea(float above, float away) { return 0.85 * smoothstep(3.5, 0.0, above) * smoothstep(2500.0, 900.0, away); }
 /** Share of the streaks, ridges, and nets of open ground that waves have left. */
 float grainBySea(float above) { return smoothstep(0.0, 4.0, above); }
+/**
+ * How damp the land beside the sea is for an eye so many meters away. From close by, a dry sea has
+ * wetted its last hand's breadth. From far away, the damp ground is a line that belongs to the coast.
+ */
+float rimBySea(float above, float ragged, float seen) {
+  return 0.8 * smoothstep(mix(0.4, 6.0, smoothstep(1500.0, 7000.0, seen)), 0.0, above + (ragged - 0.5) * 0.08);
+}
+/** Share of ice on the sea at a place. Its border breaks up into floes. */
+float iceOnSea(vec3 planet) {
+  float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
+  return smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
+}
+#ifndef SEA
+uniform vec4 uFree; // see RAY
+uniform vec4 uCaps; // the third one: how well the liquid foams, 1 for sea water
+/** The same rim on land that no wave reaches. The number foot is the width of a pixel there. */
+float rimOnLand(vec3 p, vec3 planet, float above, float seen, float foot) {
+  // For an eye nearer than that, all of the rim belongs to the shore.
+  if (seen <= 1500.0 || above >= 6.1) return 0.0;
+  float ragged = textureLod(uNoise, cutAt(p.xz / 6.1 + 5.0), log2(max(foot / 6.1 * 64.0, 1.0))).a;
+  return rimBySea(above, ragged, seen) * (1.0 - iceOnSea(planet));
+}
+#endif
 `;
 
 /** The long waves. Kept word for word in step with `swellAt` in `src/view/sea.ts`. */
@@ -834,13 +857,11 @@ vec4 cobble(vec2 at, float cell, float share, float foot) {
 void wash(vec3 p, vec4 coast, vec2 fall, float foot, float away, inout Shore shore, inout vec3 n, inout float open, inout Cover cover, inout Land land) {
   float sea = coast.x;
   float reach = coast.z;
-  // Seen from far away, the damp ground is a line that belongs to the coast.
-  float rim = mix(0.4, 6.0, smoothstep(1500.0, 7000.0, away * uFree.x));
   float highest = uRipple.w * reach;
   float calm = smoothstep(0.35, 0.1, highest);
   float wide = noiseAt(cutAt(p.xz / 37.0), foot / 37.0).r;
   float ragged = noiseAt(cutAt(p.xz / 6.1 + 5.0), foot / 6.1).a;
-  cover.damp = max(cover.damp, max(shore.damp, 0.8 * smoothstep(rim, 0.0, sea + (ragged - 0.5) * 0.08)));
+  cover.damp = max(cover.damp, max(shore.damp, rimBySea(sea, ragged, away * uFree.x)));
   if (sea > 4.0 || sea < -2.5 || away * uFree.x > 3000.0) return;
   vec2 landward = fall / max(length(fall), 1e-4);
 

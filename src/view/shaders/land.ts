@@ -123,6 +123,12 @@ void main() {
     n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
   }
+#ifdef DRY
+  // The rim of the coast goes by the distance of the eye, which no page knows. Soil that is damp in
+  // the page already gets darker than beside the water. Dry soil gets as dark.
+  float rim = rimOnLand(vPosition, planet, still, away * uFree.x, away / uPixelsPerRadian);
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), rim * (1.0 - afar));
+#endif
 #ifdef VENTS
   vec2 fresh = molten(planet, away);
   layFlows(color, n);
