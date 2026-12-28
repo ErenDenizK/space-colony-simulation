@@ -1550,6 +1550,7 @@ uniform float uGlowShare;
 uniform float uContrast; // more from orbit, where no air lies in between
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
+uniform float uRoom; // stops above it that the brightest light may reach
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
 uniform vec3 uShade; // color that dark places take on beside colored light
 in vec2 vUv;
@@ -1582,7 +1583,11 @@ void main() {
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
-  color *= pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
+  float stops = log2(max(light, 1e-5) / uPivot);
+  float raised = stops * uContrast;
+  // Film in a camera that is set for the sky: the brighter, the closer the shades lie.
+  if (raised > 0.0) raised = uRoom * (1.0 - exp(-raised / uRoom));
+  color *= exp2(raised - stops);
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot)));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
