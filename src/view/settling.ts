@@ -128,8 +128,6 @@ const PASSING = new Set<ObjectKind>([
   'person',
   // It is part of the house on the same spot, which has settled already.
   'grown',
-  // Its feet stand in the ground that is there.
-  'beside',
   'walker',
   'rover',
   'sitter',
@@ -280,35 +278,14 @@ const heapsAt = (p: Placement, model: ObjectModel, wall: Obstacle): Obstacle[] =
   wallEndsOf(model).map(([side, ahead]) => {
     const right = side - Math.sign(side) * WALL_END.halfWidth;
     const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
-    // No two people heap alike, and the wind has not left two heaps the same since.
-    const lot = Math.abs(Math.sin(right * 7.13 + wall.chance * 91.7) * 4375.85) % 1;
-    const size = 0.55 + 0.8 * lot;
     return {
       ...wall,
-      halfWidth: WALL_END.halfWidth * (1.3 - 0.5 * lot),
-      halfDepth: WALL_END.halfDepth * size,
-      height: WALL_END.height * size,
-      chance: lot,
+      ...WALL_END,
       x: p.x + (cos * right + sin * ahead) * p.scale,
       z: p.z + (cos * ahead - sin * right) * p.scale,
       banked: 1,
     };
   });
-
-/** Room that people keep free around their things beside a house, and how high soil lies there. */
-const CLEARED = { around: 0.05, ahead: 0.25, most: 0.18, left: 0.5 };
-
-/** Whoever keeps something beside the house clears the drift of the house away from it. */
-const clearedAround = (p: Placement, model: ObjectModel, used: number): Sill => ({
-  x: p.x + 0.5 * CLEARED.ahead * Math.sin(p.heading),
-  z: p.z + 0.5 * CLEARED.ahead * Math.cos(p.heading),
-  heading: p.heading,
-  halfWidth: model.width / 2 + CLEARED.around,
-  halfDepth: model.depth / 2 + CLEARED.around + 0.5 * CLEARED.ahead,
-  most: CLEARED.most + CLEARED.left * (1 - used),
-  slope: [0, 0],
-  heap: 0,
-});
 
 /** Where the foot of a thing is, and how large. */
 function standingOn(
@@ -390,7 +367,6 @@ export function settlingOf(
     // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
     if (door) doorsteps.push({ ...door, used, worn: left.bowl * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
-    if (p.kind === 'beside') sills.push(clearedAround(p, model, used));
     if (PASSING.has(p.kind)) return;
     const grown = driftAfter(years, footing) * risen;
     const contact = isStone ? null : contactOf(model);
@@ -512,8 +488,8 @@ export function bankOf(footing: Footing): Bank {
   // Where sand flies, the lowest edge of every wall lies under it after some years.
   const blown = driftAfter(Infinity, footing) * (1 - snow);
   return {
-    height: clamp(0.1 + 0.32 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.5),
-    reach: 0.4 + 0.7 * blown + 0.9 * snow + 0.4 * crusted,
+    height: clamp(0.1 + 0.09 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
+    reach: 0.4 + 0.12 * blown + 0.9 * snow + 0.4 * crusted,
     snow,
   };
 }

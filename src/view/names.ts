@@ -7,7 +7,7 @@
 
 import type { Placement } from './settlement.ts';
 
-type Named = Pick<Placement, 'kind' | 'structure' | 'plot' | 'on' | 'spot' | 'from' | 'x' | 'z'>;
+type Named = Pick<Placement, 'kind' | 'structure' | 'plot' | 'on' | 'from' | 'x' | 'z'>;
 
 /** What a thing is on its own: the structure that it belongs to, or else the spot where it lies. */
 export const ownerOrSpot = ({
@@ -28,11 +28,11 @@ export function namesOf(placements: readonly Named[]): string[] {
   const ownerOf = (placement: Named): number | string =>
     placement.plot === undefined ? ownerOrSpot(placement) : `plot ${placement.plot}`;
   return placements.map((placement): string => {
-    const { kind, on, spot, from = '' } = placement;
+    const { kind, on, from = '' } = placement;
     const name =
       on === undefined
         ? `${kind} ${ownerOf(placement)} ${from}`
-        : `${kind}${spot ? ` to ${spot}` : ''} on ${ownerOf(placements[on]!)}`;
+        : `${kind} on ${ownerOf(placements[on]!)}`;
     const count = used.get(name) ?? 0;
     used.set(name, count + 1);
     return count === 0 ? name : `${name} #${count}`;

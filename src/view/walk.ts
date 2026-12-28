@@ -46,6 +46,10 @@ const LOOKS = 0.1;
 const LOOKS_ASIDE = 0.4;
 /** Most that somebody is beside the middle of a way, in meters. Decks are not much wider. */
 const MOST_ASIDE = 0.85;
+/** The same for whoever goes around a cart. Those are only where there is ground. */
+const AROUND_CART = 1.35;
+/** A way that comes closer than this to the middle of a cart does not lead around it, in meters. */
+const PAST_CART = 0.75;
 /** How fast somebody goes aside for others and comes back, in meters per second. */
 const ASIDE_SPEED = { away: 0.5, back: 0.2 };
 /** How fast that speed changes, in meters per second in a second. */
@@ -186,13 +190,14 @@ function aheadAt(line: Line, at: number): Spot {
 
 /** Where one of a group is at some meters of their way, apart from everybody else outside. */
 function spotAt(walk: Walk, index: number, at: number): [x: number, z: number, right: number] {
-  const { trip, line, spots, file } = walk;
+  const { trip, line, spots, file, to } = walk;
   const { outMeters, wayMeters, inMeters, moving } = trip;
   const front = outMeters + wayMeters;
   const [x, z] = onCurve(line, at);
   const [dx, dz] = aheadAt(line, at);
-  const fromStart = moving ? ASIDE_WITHIN : at - outMeters;
-  const fromEnd = Math.min(fromStart, front - at);
+  const [after, before] = to.narrow ?? [walk.from.leaves ?? 0, 0];
+  const fromStart = moving ? ASIDE_WITHIN : at - outMeters - after;
+  const fromEnd = Math.min(fromStart, front - at - before);
   // In front of a door they fall in behind each other, in the middle of the way.
   const { left } = COMPANY[index]!;
   const inLine = Math.max(
@@ -289,6 +294,17 @@ export function stageOf({ trip, from, to, line, began }: Walk, seconds: number):
   return nearnessTo(from.path, x, z) <= nearnessTo(to.path, x, z) ? 'from' : 'to';
 }
 
+/** Whether the line of a walk leads past a place at some distance, in meters. */
+export function leadsPast({ line: { points } }: Walk, { x, z }: { x: number; z: number }): boolean {
+  for (let i = 0; i + 5 < points.length; i += 3) {
+    const [ax, az] = [points[i]!, points[i + 2]!];
+    const [bx, bz] = [points[i + 3]! - ax, points[i + 5]! - az];
+    const t = clamp(((x - ax) * bx + (z - az) * bz) / Math.max(1e-6, bx * bx + bz * bz), 0, 1);
+    if (Math.hypot(ax + bx * t - x, az + bz * t - z) < PAST_CART) return false;
+  }
+  return true;
+}
+
 function nearnessTo(path: ArrayLike<number>, x: number, z: number): number {
   let least = Infinity;
   for (let i = 0; i + 3 < path.length; i += 2) {
@@ -341,15 +357,28 @@ export function metersLeft({ trip, began }: Walk, seconds: number): number {
 /** Moves a figure to the side as others need it, and back again, while it walks. */
 export function stepAside(
   figure: Figure,
-  { left, right: most }: Advice,
-  { right, speed, passed }: { right: number; speed: number; passed: number },
+  { left, right: most, isWide }: Advice,
+  {
+    right,
+    speed,
+    passed,
+    room,
+  }: { right: number; speed: number; passed: number; room: { left: number; right: number } },
 ): void {
   const { aside, drift } = figure;
-  const low = Math.min(aside - left, MOST_ASIDE - right);
-  const high = Math.max(aside + most, -MOST_ASIDE - right);
-  const target = Math.max(low, Math.min(0, high));
+  const farthest = isWide ? AROUND_CART : MOST_ASIDE;
+  const low = Math.min(aside - left, farthest - right);
+  const high = Math.max(aside + most, -farthest - right);
+  // Nobody makes room by going into a wall. Their own way is always free.
+  const wished = Math.max(low, Math.min(0, high));
+  const target = clamp(
+    wished,
+    Math.min(0, aside - room.left),
+    Math.max(0, aside + room.right),
+  );
   const { away, back } = ASIDE_SPEED;
-  const fastest = Math.abs(target) > Math.abs(aside) ? away : back;
+  const isPressed = target !== wished;
+  const fastest = Math.abs(target) > Math.abs(aside) || isPressed ? away : back;
   // Whoever stands cannot glide to the side.
   const share = Math.min(1, speed / 0.5);
   const wanted = clamp((target - aside) * 2.5, -fastest, fastest) * share;

@@ -4,6 +4,7 @@ import {
   DataTexture,
   FloatType,
   LinearFilter,
+  RGBAFormat,
   RGFormat,
   Vector2,
   Vector3,
@@ -13,7 +14,6 @@ import {
   type RawShaderMaterial,
   type Texture,
 } from 'three';
-import { groundTable, halvesOf } from '../ground-table.ts';
 import type { ShownColony } from '../shown.ts';
 import type { WorldData } from '../world.ts';
 import { groundMakeup, STEPS, type GroundMakeup } from './ground.ts';
@@ -35,12 +35,19 @@ function makeupTexture({ ice, frozenAir }: GroundMakeup): DataTexture {
 }
 
 /** The layers of rock with nothing left of their colors but how well each one holds. */
-function hardnessOf(table: DataTexture): DataTexture {
-  const { rock, climate } = halvesOf(table);
-  return groundTable(
-    rock.map((value, i) => (i % 4 === 3 ? value : i % 4 === 0 ? 255 : 0)),
-    climate,
+function hardnessOf(strata: DataTexture): DataTexture {
+  const data = Uint8Array.from(strata.image.data as Uint8Array, (value, i) =>
+    i % 4 === 3 ? value : i % 4 === 0 ? 255 : 0,
   );
+  const { width, height } = strata.image;
+  const texture = new DataTexture(data, width, height, RGBAFormat);
+  texture.wrapS = strata.wrapS;
+  texture.wrapT = strata.wrapT;
+  texture.minFilter = strata.minFilter;
+  texture.magFilter = strata.magFilter;
+  texture.generateMipmaps = strata.generateMipmaps;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export class GroundSight implements Sight {
@@ -59,7 +66,6 @@ export class GroundSight implements Sight {
     uPatch: { value: new Vector3() },
     uFrostColor: { value: new Vector3(0, 0, 1) },
     uRubble: { value: new Vector3(1, 0, 0) },
-    uSand: { value: new Vector4(0, 1, 0, 0) },
     uStrata: { value: null as DataTexture | null },
     uSeam: { value: new Vector4(0, 1, 0, 0) },
     uDuneShade: { value: 0.3 },
