@@ -1563,6 +1563,7 @@ export class Stage {
     this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
+    this.eyes.programOf = (one) => this.programs.numberOf(one);
     this.eyes.onWish = (kind) => this.askForEyes(kind);
     // An eye that is open goes over from one world to the next.
     if (this.eyes.wished) this.askForEyes(this.eyes.wished);

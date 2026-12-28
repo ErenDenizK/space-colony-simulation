@@ -660,6 +660,7 @@ class Visitor {
                   await page.waitForTimeout(600);
                   await this.press(`button[data-tool="${eye}"]`);
                   await page.waitForTimeout(2500);
+                  await this.until(() => window.page.view.stage.eyes.isSettled, PATIENCE.key);
                 }
               },
             ] as [string, () => Promise<unknown>],
