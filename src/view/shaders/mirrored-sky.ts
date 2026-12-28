@@ -84,7 +84,7 @@ void main() {
   vec3 from = vec3(0.0, uRadius, 0.0);
 
   const int STEPS = 3;
-  float top = uRadius + uAirTop;
+  float top = uRadius + uAirShape.x;
   float b = dot(from, ray);
   float reach = -b + sqrt(max(b * b - uRadius * uRadius + top * top, 0.0));
   // Waves of a usual sea take the edge off the glow around the star.
@@ -92,7 +92,7 @@ void main() {
   vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
   // Light under thick smog has met many of its grains and taken on their color.
-  vec3 filtered = pow(uHazeAlbedo, vec3(0.45 * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight)));
+  vec3 filtered = pow(uHazeAlbedo, vec3(0.45 * smoothstep(1.0, 3.0, uHaze.g * uAirShape.z)));
 
   float height = mix(uCloud.z, uCloud.w, 0.35);
   float shell = uRadius + height;
@@ -116,8 +116,8 @@ void main() {
     float r = length(p);
     float up = max(r - uRadius, 0.0);
     sine = dot(p, star) / r;
-    vec3 gas = uGas * exp(-up / uGasHeight);
-    vec3 haze = uHaze * exp(-up / uHazeHeight);
+    vec3 gas = uGas * exp(-up / uAirShape.y);
+    vec3 haze = uHaze * exp(-up / uAirShape.z);
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     vec3 straight = dust * 0.75 * uHazeForward;

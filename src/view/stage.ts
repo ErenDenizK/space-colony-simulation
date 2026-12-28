@@ -814,9 +814,7 @@ export class Stage {
       uCenter: value(new Vector3(0, -1, 0)),
       uRadius: value(1),
       uThin: value(new Vector4(1, 0, 0, 0)),
-      uAirTop: value(1),
-      uGasHeight: value(1),
-      uHazeHeight: value(1),
+      uAirShape: value(new Vector4(1, 1, 1, 0)),
       uGas: value(new Vector3()),
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
@@ -845,7 +843,6 @@ export class Stage {
       uVeil: value(new Vector4()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
-      uCloudWorld: value(0),
       uFar: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
@@ -1282,8 +1279,15 @@ export class Stage {
     };
     set('uCenter', new Vector3(0, -frame.distance, 0));
     set('uRadius', look.radius);
-    set('uAirTop', look.airTop);
-    set('uGasHeight', look.gas.scaleHeight);
+    set(
+      'uAirShape',
+      new Vector4(
+        look.airTop,
+        look.gas.scaleHeight,
+        look.haze.scaleHeight,
+        look.cloudWorld ? 1 : 0,
+      ),
+    );
     set('uGas', vector(look.gas.extinction));
     (this.shared.uStrata!.value as Texture | null)?.dispose();
     this.layTexture?.dispose();
@@ -1297,7 +1301,6 @@ export class Stage {
     for (const shell of shells) shell.set(0, 1, 0);
     const thick = this.shared.uCloudColor!.value as Vector4;
     thick.set(...cloud.color, thick.w);
-    set('uCloudWorld', look.cloudWorld ? 1 : 0);
     set('uBrightBelow', 1 - openSeaShare(look));
     this.front = null;
     this.weatherMap.setWorld(world.clouds, null, look.radius);
@@ -2845,7 +2848,7 @@ export class Stage {
     // The rim that one sees from space is thin, so dust comes down with it on the way out.
     const { hazeInSpace } = this.world!.look;
     const seen = pressed(haze, lerp(1, hazeInSpace, this.shared.uFar!.value as number));
-    this.shared.uHazeHeight!.value = seen.scaleHeight;
+    (this.shared.uAirShape!.value as Vector4).z = seen.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(seen.extinction));
     const calm = this.world!.look.haze.extinction[1];
     this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
@@ -3208,7 +3211,7 @@ export class Stage {
     const clear = clearnessAt(camera.position.length(), shared.uClearShare!.value as number);
     const thinGas = look.cloudWorld ? Math.exp(-aloft / gas.scaleHeight) : 0;
     const thinHaze = look.cloudWorld
-      ? clear * Math.exp(-aloft / (shared.uHazeHeight!.value as number))
+      ? clear * Math.exp(-aloft / (shared.uAirShape!.value as Vector4).z)
       : 0;
     (shared.uNearLoss!.value as Vector3)
       .copy(shared.uHaze!.value as Vector3)

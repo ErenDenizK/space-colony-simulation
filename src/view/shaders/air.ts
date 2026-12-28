@@ -93,10 +93,8 @@ float rainsOver(vec3 site) {
 export const AIR = /* glsl */ `
 uniform vec3 uCenter;
 uniform float uRadius;
-uniform float uAirTop;
-uniform float uGasHeight;
+uniform vec4 uAirShape; // heights in meters: of the top of the air, and over which gas and haze thin out; and 1 where a deck of clouds is all that one sees of the planet, or 0
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
-uniform float uHazeHeight;
 uniform vec3 uGas;
 uniform vec3 uHaze;
 uniform vec3 uHazeAlbedo;
@@ -114,7 +112,6 @@ uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds with 2 more for every eighth by which they differ, see \`WeatherMap.apart\`
-uniform float uCloudWorld;
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
@@ -155,8 +152,8 @@ vec3 airTable(vec2 uv, vec4 table) {
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
 vec3 starlightAt(float height, float sine) {
-  float r = uRadius + min(airHeight(height), uAirTop - 1.0);
-  float top = uRadius + uAirTop;
+  float r = uRadius + min(airHeight(height), uAirShape.x - 1.0);
+  float top = uRadius + uAirShape.x;
   float horizon = sqrt(max(top * top - uRadius * uRadius, 0.0));
   float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
   float edge = -rho / r;
@@ -174,7 +171,7 @@ vec3 starlightAt(float height, float sine) {
  * the surface below is land and not open sea, because a good part of this light has come from there.
  */
 vec3 scatteredAt(float height, float sine, float bright) {
-  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirTop, 1.0)));
+  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirShape.x, 1.0)));
   vec3 overLand = airTable(uv, ${place('scatter')});
   return bright >= 1.0 ? overLand : mix(airTable(uv, ${place('scatterOverDark')}), overLand, bright);
 }
@@ -183,7 +180,7 @@ vec3 scatteredAt(float height, float sine, float bright) {
 vec3 skyAt(float height, float sine) {
   vec2 uv = vec2(
     (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
-    sqrt(min(airHeight(height) / (uAirTop * 0.6), 1.0))
+    sqrt(min(airHeight(height) / (uAirShape.x * 0.6), 1.0))
   );
   return airTable(uv, ${place('sky')});
 }

@@ -159,7 +159,7 @@ vec2 sphere(vec3 from, vec3 ray, float radius) {
 /** \`high\` is a height as \`airHeight\` gives it, and \`share\` what haze takes from the light on this step. */
 float hazePattern(vec3 p, float high, float share) {
   // Haze gathers in slow banks near the ground and evens out higher up.
-  float low = max(exp(-high / (uHazeHeight * 1.4)) * 1.02 - 0.02, 0.0) * smoothstep(0.0002, 0.0008, share);
+  float low = max(exp(-high / (uAirShape.z * 1.4)) * 1.02 - 0.02, 0.0) * smoothstep(0.0002, 0.0008, share);
   if (low <= 0.0) return 1.0;
   float bank = texture(uNoise, (p + uDrift) / vec3(5200.0, 2600.0, 5200.0)).g;
   if (uFogBanks > 0.0) {
@@ -1119,7 +1119,7 @@ void main() {
   // From here on, all distances count from there, also those that are stored.
   float reach = open ? 1e7 : max(axisDistance(depth) / dot(ray, uForward) - skipped, 0.0);
   vec3 from = airEye - uCenter;
-  vec2 shell = sphere(from, ray, uRadius + shownHeight(uAirTop));
+  vec2 shell = sphere(from, ray, uRadius + shownHeight(uAirShape.x));
   float t0 = max(shell.x, 0.0);
   float t1 = min(shell.y, reach);
   vec3 light = vec3(0.0);
@@ -1194,9 +1194,9 @@ void main() {
 
   // Where smog lies thicker, light has met more of its grains and taken on more of their color.
   vec3 filtered = vec3(1.0);
-  float smog = smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
+  float smog = smoothstep(1.0, 3.0, uHaze.g * uAirShape.z);
   if (smog > 0.0) {
-    vec2 face = sphere(from, ray, uRadius + shownHeight(uHazeHeight));
+    vec2 face = sphere(from, ray, uRadius + shownHeight(uAirShape.z));
     vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
     vec3 d = uTurn[0] * at.x + uTurn[1] * at.y + uTurn[2] * at.z;
     vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
@@ -1225,7 +1225,7 @@ void main() {
     float turning = max(-dot(from, ray), 0.0);
     float lowest = airHeight(length(from + ray * turning) - uRadius);
     float half_ = sqrt(0.5 * PI * uRadius * uThin.x);
-    vec3 way = uGas * exp(-lowest / uGasHeight) * sqrt(uGasHeight) + uHaze * exp(-lowest / uHazeHeight) * sqrt(uHazeHeight);
+    vec3 way = uGas * exp(-lowest / uAirShape.y) * sqrt(uAirShape.y) + uHaze * exp(-lowest / uAirShape.z) * sqrt(uAirShape.z);
     float hidden = uFar * smoothstep(3.0, 6.0, half_ * min(way.r, min(way.g, way.b)));
     t1 = min(t1, mix(t1, max(turning, t0), hidden));
   }
@@ -1235,10 +1235,10 @@ void main() {
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
   vec3 gasBelow = uGas * uThin.x;
   vec3 hazeBelow = uHaze * uThin.x;
-  float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
+  float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirShape.x));
   // A ray that ends at a wall nearby crosses little air, and a few steps tell all about it.
-  float crossed = max(uGas.b + uHaze.g, uGas.r + uHaze.r) * exp(-min(height0, uAirTop) / max(uGasHeight, uHazeHeight)) * (t1 - t0);
-  if (height0 > 0.15 * uAirTop || uShower.z > 0.0) crossed = 1.0;
+  float crossed = max(uGas.b + uHaze.g, uGas.r + uHaze.r) * exp(-min(height0, uAirShape.x) / max(uAirShape.y, uAirShape.z)) * (t1 - t0);
+  if (height0 > 0.15 * uAirShape.x || uShower.z > 0.0) crossed = 1.0;
   int steps = int(ceil(mix(min(6.0, float(STEPS)), float(STEPS), smoothstep(0.0, 0.35, crossed))));
   // Below a closed cloud, the sky overhead is three times as bright as along the horizon (Moon and
   // Spencer 1942). These numbers keep what arrives on level ground as it is.
@@ -1259,11 +1259,11 @@ void main() {
     float sine = dot(p, uStarDirection) / r;
     vec3 site = p + uCenter;
     float high = airHeight(height);
-    vec3 gas = gasBelow * exp(-high / uGasHeight);
-    vec3 haze = hazeBelow * exp(-high / uHazeHeight);
+    vec3 gas = gasBelow * exp(-high / uAirShape.y);
+    vec3 haze = hazeBelow * exp(-high / uAirShape.z);
     haze *= hazePattern(site, high, haze.g * dt);
     // Seen from outside, thick haze must not end at the height where the steps do.
-    float ends = 1.0 - smoothstep(0.0, 0.35, uFar) * smoothstep(HAZE_ENDS, 1.0, high / uAirTop);
+    float ends = 1.0 - smoothstep(0.0, 0.35, uFar) * smoothstep(HAZE_ENDS, 1.0, high / uAirShape.x);
     haze *= ends;
 #ifdef CLOUD_DECK
     haze *= clearness(length(site));
@@ -1347,8 +1347,8 @@ void main() {
     // that ends. Rays that come down to the ground, low or high, keep all of it, and so do those just
     // over a horizon, or it would stand out as an edge.
     float lowest = airHeight(length(from + ray * clamp(-dot(from, ray), t0, t1)) - uRadius);
-    sum *= 1.0 - uFar * smoothstep(0.25, 1.0, lowest / uAirTop);
-    vec3 scatter = uGas * exp(-height / uGasHeight) + uHaze * uHazeAlbedo * exp(-height / uHazeHeight);
+    sum *= 1.0 - uFar * smoothstep(0.25, 1.0, lowest / uAirShape.x);
+    vec3 scatter = uGas * exp(-height / uAirShape.y) + uHaze * uHazeAlbedo * exp(-height / uAirShape.z);
     // Even clear air gets a trace, so that a settlement never looks cut out.
     scatter = max(scatter, vec3(2.5e-5) * smoothstep(0.0, 6e-6, dot(scatter, vec3(0.333))));
     float place = pow(clamp((b - t0) / max(t1 - t0, 1.0), 0.0, 1.0), 1.0 / crowd) * float(steps);

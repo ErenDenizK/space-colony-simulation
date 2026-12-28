@@ -208,7 +208,7 @@ uniform vec4 uGives; // light of the ice, its first meter, how fast it gets dark
 uniform vec3 uForward;
 uniform vec3 uStarDirection;
 uniform float uShadowOn; // 0 on a world without a star
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform float uShare; // how far this eye has opened, from 0 to 1
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
@@ -335,7 +335,7 @@ void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
   vec3 at = uEye + ray * (axisDistance(depth) / max(dot(ray, uForward), 1e-3));
-  float isGround = depth < 1.0 && ray.y < 0.0 ? 1.0 - uCloudWorld : 0.0;
+  float isGround = depth < 1.0 && ray.y < 0.0 ? 1.0 - uAirShape.w : 0.0;
   vec2 spot = at.xz / uPlotHalf * 0.5 + 0.5;
   float clear = 0.0;
   if (isGround > 0.0 && all(greaterThan(spot, vec2(0.0))) && all(lessThan(spot, vec2(1.0)))) {
@@ -347,12 +347,12 @@ void main() {
   }
   // Thick air lies before what is far away.
   float kept = dot(texture(uAirKept, vUv).rgb, vec3(0.333));
-  float air = mix(mix(0.25, 0.7, uCloudWorld), 1.0, sqrt(clamp(kept, 0.0, 1.0)));
+  float air = mix(mix(0.25, 0.7, uAirShape.w), 1.0, sqrt(clamp(kept, 0.0, 1.0)));
   float shows = smoothstep(0.3, 0.7, uShare);
   // Green alone is the form of a thing beside it.
   vec3 load = vec3(drawn.r, min(drawn.g, 0.85 * max(drawn.r, drawn.b)), drawn.b);
-  vec3 crates = load * shows * air * mix(clear, 1.0, uCloudWorld);
-  float hides = smoothstep(0.0, 0.19, drawn.a) * smoothstep(0.0, 0.008, max(drawn.r, drawn.b)) * shows * mix(clear, 1.0, uCloudWorld);
+  vec3 crates = load * shows * air * mix(clear, 1.0, uAirShape.w);
+  float hides = smoothstep(0.0, 0.19, drawn.a) * smoothstep(0.0, 0.008, max(drawn.r, drawn.b)) * shows * mix(clear, 1.0, uAirShape.w);
 
   // The surface stays as a thin film with its stones and tracks, and the night sky lies on it.
   float flatness = pow(clamp(1.0 + ray.y, 0.0, 1.0), 5.0);
@@ -373,7 +373,7 @@ void main() {
   float gold = clamp(1.7 * (seen.r - 1.3 * seen.b) / max(seen.r, 0.02), 0.0, 1.0);
   vec3 warm = calmed(seen) * gold * night * smoothstep(0.04, 0.2, seen.r - 1.1 * around());
   ground += warm * 0.6 * (1.0 - hides) * clear;
-  vec3 form = MOON * drawn.g * mix(1.0, 0.8, uCloudWorld);
+  vec3 form = MOON * drawn.g * mix(1.0, 0.8, uAirShape.w);
   vec3 color = mix(ground, ink * 0.8 + form + warm * mix(0.1, 0.7, isHome), isThing);
   color = mix(color, calmed(seen) * mix(0.85, 1.0, night), keeps);
   color = mix(texture(uBefore, vUv).rgb, color, max(smoothstep(0.0, 0.45, uShare), 0.0));
