@@ -184,7 +184,7 @@ export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
 ${EARTHEN}
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 projectionMatrix;
@@ -258,7 +258,7 @@ void main() {
   if (earth || deck) finish = ${FINISH.solid};
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
-  if (finish == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5)) {
+  if (finish == 1 && (uAirShape.w > 0.5 || uAfloat.z > 0.5)) {
     // There is no soil on a deck.
     at = vec3(0.0);
   } else if (finish == 1) {
@@ -371,6 +371,8 @@ void main() {
 `;
 
 export const OBJECT_FRAGMENT = /* glsl */ `
+// Heaped soil is wet as the ground is.
+#define WETTED
 precision highp float;
 precision highp sampler2DShadow;
 ${EARTHEN}
@@ -392,7 +394,8 @@ uniform vec4 uTrain; // the sea as in \`SURF\`, all 0 without one
 uniform vec4 uRun;
 uniform vec4 uSpray;
 uniform vec4 uIce;
-uniform vec3 uSoil; // share of the second soil at the settlement, and its slope per meter
+uniform vec4 uSoil; // share of the second soil at the settlement, and its slope per meter; meters that the sea has fallen
+uniform vec4 uRainUp; // way that rain comes from, and the water that it has left, in mm, and 1000 more for each 63rd by which its cloud has closed the sky
 in vec3 vPosition;
 centroid in vec3 vNormal;
 in vec3 vLocal;
@@ -527,7 +530,7 @@ vec3 cracked(vec3 color, float crack, float pixel) {
 vec3 settling() {
   // At sea it is salt.
   if (uAfloat.z > 0.5) return vec3(0.42, 0.42, 0.405);
-  return uCloudWorld > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
+  return uAirShape.w > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
 }
 
 /** How much of a surface that faces up so far is hidden by the frost of a cold building. */
@@ -675,6 +678,8 @@ vec3 shaded() {
     return reflected(color, light) + color * uWindowLight * lamps;
   }
 
+  float lain = mod(uRainUp.w, 1000.0);
+  float closes = floor(uRainUp.w * 0.001) / 63.0;
   vec3 up = normalize(vPosition - uCenter);
   float level = dot(n, up);
   float gloss = finish == 4 ? 0.1 : finish == 1 ? 0.0 : vTrait.x;
@@ -712,7 +717,13 @@ vec3 shaded() {
 #ifndef BAR
       // At its foot, a heap is still a part of the plain.
       float heaped = smoothstep(0.05, 0.5, aboveGround(vPosition));
+      told = lain * smoothstep(0.25, 0.65, standingShade(vPosition));
+      closed = closes;
+      ruled = 1.0;
       skin = skinOf(vPosition, up, n, snowAt(color), worn, 0.0, heaped, color, n, soilOpen);
+      // Nothing stands on a heap, and no pass adds an image to it.
+      wetness.under = wetness.gloss = skin.film = 0.0;
+      color = mix(color, min(color, moistened(color / max(skin.dark, 0.05), wetness.moist, 0.0)), ruled);
 #endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
       color = blackened(color, settledAt(vPosition.xz).dark);
@@ -735,7 +746,7 @@ vec3 shaded() {
     float size = length(vPlace[0]);
     color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
   } else {
-    bool cloud = uCloudWorld > 0.5;
+    bool cloud = uAirShape.w > 0.5;
     vec3 grime = settling();
     vec4 speckled = texture(uNoise, vPosition / 7.0);
     float speck = speckled.g;
@@ -852,6 +863,37 @@ vec3 shaded() {
       color *= 1.0 - 0.52 * wet;
       gloss = max(gloss, 0.5 * wet);
     }
+    float below = uSoil.w - stands;
+    if (uSoil.w > 0.0 && below > -1.6) {
+      // What every tide covers keeps a dark coat of the finest mud and of rust, up to one line. Above
+      // it, spray has dried to salt (both invented, as strong as on the piers of a harbor).
+      float uneven = 0.22 * (texture(uNoise, vPosition / 1.7).g - 0.5) + 0.1 * (texture(uNoise, vPosition / 0.31).r - 0.5);
+      float coat = smoothstep(-0.05, 0.12, below + uneven);
+      color = mix(color, color * vec3(0.5, 0.44, 0.36), coat);
+      float salt = smoothstep(-0.55, -0.12, below + 1.5 * uneven) * (1.0 - coat) * smoothstep(0.35, 0.7, texture(uNoise, vPosition / 0.9).b);
+      color = mix(color, vec3(0.5, 0.48, 0.45), 0.55 * salt);
+    }
+  }
+
+  if (lain > 0.0 && finish != 2 && finish != 1) {
+    // No map is left here for a second one, so the share of the sky that a corner sees has to tell
+    // what stands below something.
+    float left = 1.0 - exp(-lain / 1.2);
+    vec4 spots = texture(uNoise, vPosition / 1.7);
+    // Rain wets what looks toward it.
+    float wet = 1.0 - exp(-6.0 * left * max(dot(n, uRainUp.xyz), 0.0) * smoothstep(0.42, 0.75, vTrait.z));
+    // On a wall it runs down in streaks, most of all where the wind drives it on. They join as more comes.
+    float full = smoothstep(1.0, 8.0, lain);
+    float upright = 1.0 - smoothstep(0.2, 0.6, abs(level));
+    float driven = 0.65 + 0.35 * smoothstep(-0.2, 0.5, dot(n.xz, uRainUp.xz) * 3.0);
+    float runs = texture(uNoise, vPosition * vec3(0.83, 0.045, 0.83)).r * 0.6 + texture(uNoise, vPosition * vec3(2.9, 0.11, 2.9)).g * 0.4;
+    wet = max(wet, upright * driven * left * smoothstep(0.62 + 0.3 * full, 0.4 + 0.3 * full, runs) * smoothstep(0.25, 0.6, vTrait.z));
+    // Drops that hit the ground throw water about half a meter up at whatever stands there.
+    wet = max(wet, left * smoothstep(0.5, 0.12, base + 0.5 * (spots.r - 0.5)) * smoothstep(0.1, 0.35, vTrait.z));
+    // It dries in patches.
+    wet *= smoothstep(0.0, 0.25, wet - 0.3 * (1.0 - closes) * spots.g);
+    color *= 1.0 - 0.52 * wet * (1.0 - gloss);
+    gloss = max(gloss, 0.8 * wet);
   }
 
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
@@ -873,7 +915,9 @@ vec3 shaded() {
     float height = length(vPosition - uCenter) - uRadius;
     float sine = dot(up, uStarDirection);
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
-    sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
+    // Clouds are darkest along the horizon. See \`AIR_FRAGMENT\`.
+    if (closes > 0.0) sky = mix(sky, light.sky / (PI * max(open, 0.2)) * 3.0 / 7.0 * (1.0 + 2.0 * max(dot(mirrored, up), 0.0)), closes);
+    sky = (sky + flashMirrored(vPosition, mirrored)) * smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
     float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp();
     float facing = max(dot(n, key.to), 0.0);
@@ -1022,7 +1066,7 @@ in vec3 position;
 in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform vec3 uAfloat;
 in vec4 normal;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
@@ -1038,7 +1082,7 @@ void main() {
   vec3 here = position;
   vec3 n = vec3(0.0, 1.0, 0.0);
   moved(here, n);
-  vec3 at = finishOf() == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
+  vec3 at = finishOf() == 1 && (uAirShape.w > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
   if (wreck > 0.0 && isTakenApart(state.w)) {
     // Walls end where the picture cuts them, and the roof throws no shadow on the floor any more.
     float left = leftOf(wreck);
@@ -1068,10 +1112,9 @@ uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform float uPixelRatio;
 uniform float uFar; // 1 for an eye in orbit
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform float uDarkness; // 1 by night, 0 by day
 uniform vec3 uHaze;
-uniform float uHazeHeight;
 in vec3 position;
 in vec4 facing; // direction the window looks, area in square meters
 in vec3 tint;
@@ -1090,7 +1133,7 @@ void main() {
   // Far away, light spreads over a fixed spot and dims. By night it does so slowly, so that it can be
   // found. By day it dims as fast as light really does, or a town would glow brighter than its roofs in
   // the sun. Under thick smog nobody finds it from orbit either.
-  float hidden = uFar * (1.0 - uCloudWorld) * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
+  float hidden = uFar * (1.0 - uAirShape.w) * smoothstep(1.0, 3.0, uHaze.g * uAirShape.z);
   float share = min(side * side / (size * size), 1.0);
   float level = mix(share, pow(share, mix(0.17, 1.0, hidden)), uDarkness);
   vTint = tint * level * need * seen;
@@ -1122,7 +1165,7 @@ uniform vec3 uEye;
 uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec3 uHaze;
-uniform float uHazeHeight;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform vec4 uThin; // see \`airHeight\`
 in vec3 position;
 in vec4 tint;
@@ -1135,7 +1178,7 @@ float hazeBefore(vec3 way) {
   if (ahead <= 0.0) return 0.0;
   float lowest = max(length(from + way * ahead) - uRadius, 0.0);
   float high = max(lowest * uThin.x - uThin.y, 0.0);
-  return uHaze.g * exp(-high / uHazeHeight) * sqrt(6.283 * uRadius * uHazeHeight * uThin.x);
+  return uHaze.g * exp(-high / uAirShape.z) * sqrt(6.283 * uRadius * uAirShape.z * uThin.x);
 }
 
 void main() {
