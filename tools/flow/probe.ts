@@ -323,6 +323,17 @@ export function hideProbe({
       if (!numbers.has(thing)) numbers.set(thing, (last += 1));
       return numbers.get(thing)!;
     };
+    // Metal keeps finished programs between two walks, on the whole machine, so that only the first walk
+    // after a change would be that of a new visitor. A number that nothing depends on makes them new.
+    const run = 1e5 + Math.floor(Math.random() * 9e5);
+    const renew = proto.shaderSource!;
+    proto.shaderSource = function (shader, text) {
+      const isCorner = /gl_Position\s*=/.test(String(text));
+      const never = isCorner ? `gl_VertexID < -${run}` : `gl_FragCoord.x < -${run}.0`;
+      const start = /void\s+main\s*\(\s*(void)?\s*\)\s*\{/g;
+      const own = String(text).replace(start, (found) => `${found} if (${never}) return;`);
+      return renew.call(this, shader, own);
+    };
     const texts = new WeakMap<object, string>();
     const names = new WeakMap<object, string>();
     on('shaderSource', ([shader, text]: [object, string]) => texts.set(shader, text));
