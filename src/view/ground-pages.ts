@@ -197,13 +197,18 @@ export class GroundPages {
     const { land } = map;
     this.pieces = map.pieces;
     this.ground.geometry = geometry;
-    this.ground.material = [land ? this.materials.dryLand : this.materials.land];
+    this.ground.material = [this.materialFor(map)];
     const heightAt = drawnGround(mesh, radius * 0.88);
     const isLand = land && ((square: Square) => hasLand(land, square));
     this.last = null;
     this.book.setGround({ radius, distance, heightAt, ...(isLand && { isLand }) });
     this.shades.clear();
     this.stony.clear();
+  }
+
+  /** What draws the pages of a world. */
+  materialFor({ land }: PageMap): RawShaderMaterial {
+    return land ? this.materials.dryLand : this.materials.land;
   }
 
   /** How many pages there are now. */

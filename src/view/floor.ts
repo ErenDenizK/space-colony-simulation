@@ -35,6 +35,7 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import { tinyLike, tinySquares } from './first-draws.ts';
 import { lookedAt } from './ground-map.ts';
 import { comesTo, Tracks, walksOf, type InUse, type Square, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -234,6 +235,18 @@ export class Floor {
       screen.frustumCulled = false;
       scene.add(screen);
     }
+  }
+
+  /** How each of those programs is used, for its first draw. See `first-draws.ts`. */
+  tinyUses(): { material: RawShaderMaterial; corners: BufferGeometry }[] {
+    const [skin, prints, contacts, shades] = this.programs as RawShaderMaterial[];
+    const screen = tinyLike((this.scene.children[0] as Mesh).geometry);
+    return [
+      { material: skin!, corners: screen },
+      { material: shades!, corners: screen },
+      { material: contacts!, corners: tinySquares({ stone: 3 }) },
+      { material: prints!, corners: tinySquares({ spot: 4, press: 4 }) },
+    ];
   }
 
   /** Something on the ground has changed. */
