@@ -1,7 +1,0 @@
-{"name":"Maren","worldMs":6445,"runMs":111,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-b1-space {"ms":96,"eye":[-84385,12220,1679],"star":0.53,"clock":0.346,"rain":0,"error":0,"triangles":4537136,"calls":743,"textures":15}
-b2-hill {"ms":824,"eye":[-84385,12220,1679],"star":0.53,"clock":0.346,"rain":0,"error":0,"triangles":3894702,"calls":712,"textures":15}
-b3-street {"ms":257,"eye":[-84385,12220,1679],"star":0.53,"clock":0.346,"rain":0,"error":0,"triangles":4123777,"calls":827,"textures":15}
-b3-street-house {"ms":261,"eye":[-84385,12220,1679],"star":0.53,"clock":0.346,"rain":0,"error":0,"triangles":4383460,"calls":793,"textures":15}
-b4-high {"ms":403,"eye":[-84385,12220,1679],"star":0.53,"clock":0.346,"rain":0,"error":0,"triangles":1633659,"calls":392,"textures":15}
-b4-high-land {"ms":102,"eye":[-84385,12220,1679],"star":0.53,"clock":0.346,"rain":0,"error":0,"triangles":1690943,"calls":407,"textures":15}
