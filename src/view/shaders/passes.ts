@@ -175,6 +175,7 @@ float hazePattern(vec3 p, float high, float share) {
  * pass in a second, so they are long the way that the wind blows. Else the sky would flicker.
  */
 float shaftsAt(vec3 site, float t) {
+  if (t > 0.0) return 1.0;
   vec2 way = showerWay();
   // The town goes by the gusts in \`showers.ts\`, and what lies far away has its own.
   float along = showerPart(site) * ${SHOWER_LENGTH.toFixed(1)} + site.y * 0.8;
