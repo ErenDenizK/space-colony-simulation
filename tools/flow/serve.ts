@@ -97,8 +97,10 @@ export async function serveBuild(
       }
       head['Content-Type'] = TYPES[kind] ?? 'application/octet-stream';
       if (PACKED.has(kind)) {
-        const small = packed.get(path) ?? gzipSync(readFileSync(path));
-        packed.set(path, small);
+        // A file may be written anew while the server runs.
+        const key = `${path} ${tag}`;
+        const small = packed.get(key) ?? gzipSync(readFileSync(path));
+        packed.set(key, small);
         sent.bytes += small.length;
         response.writeHead(200, {
           ...head,

@@ -169,6 +169,13 @@ describe('the branch', () => {
     write(one, 'third');
     two.push();
     expect(git(remote, 'rev-list', '--count', 'pages')).toBe('1');
+    // A mesh that is there already does not go out again.
+    const objects = (): number =>
+      Number(/^in-pack: (\d+)|^count: (\d+)/m.exec(git(remote, 'count-objects', '-v'))?.[2] ?? 0);
+    const before = objects();
+    two.commit('the same files once more');
+    two.push();
+    expect(objects() - before).toBe(1);
     expect(() => one.push()).toThrow();
     expect(() => one.catchUp()).toThrow('Somebody else');
     one.drop();

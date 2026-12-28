@@ -6,7 +6,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SIGN_IN } from '../workshop/post.ts';
 
@@ -111,8 +111,18 @@ export class Branch {
 
   /** Puts the commit in the place of the one on the server, if nobody else has put another one there. */
   push(): void {
-    const lease = `--force-with-lease=${BRANCH}:${this.at(SENT) ?? ''}`;
-    this.git('push', '--quiet', lease, this.remote, `${BRANCH}:${BRANCH}`);
+    const sent = this.at(SENT);
+    const lease = `--force-with-lease=${BRANCH}:${sent ?? ''}`;
+    // The new commit does not follow from the one on the server, so git would send every mesh again. Only in a
+    // repository without its past does it look at the files that such a commit already has there.
+    const isWithoutPast = join(this.site, '.git', 'shallow');
+    if (sent) writeFileSync(isWithoutPast, `${sent}\n`);
+    try {
+      const plain = ['-c', 'push.negotiate=false'];
+      this.git(...plain, 'push', '--quiet', lease, this.remote, `${BRANCH}:${BRANCH}`);
+    } finally {
+      rmSync(isWithoutPast, { force: true });
+    }
     this.git('update-ref', SENT, BRANCH);
     // The commits before are of no use to anybody.
     this.git('gc', '--quiet', '--prune=now');
