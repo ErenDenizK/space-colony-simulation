@@ -3,7 +3,7 @@
 import { clamp } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
 import { nitrogenFromAir, nitrogenKilowattHours } from '../air.ts';
-import { living, outsideKelvin, structuresOf } from '../colony.ts';
+import { living, outsideKelvin, standing, structuresOf } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
   CROP_LIGHT,
@@ -293,6 +293,14 @@ export function sharePower(
   };
 }
 
+/** Whether a reactor is in store or broken, so that somebody who knows them would help. */
+function reactorsWait(state: ColonyState): boolean {
+  return (
+    state.supply.reactorKits >= 1 ||
+    standing(state, 'reactor').some(({ status }) => status === 'broken')
+  );
+}
+
 export const powerSystem: ColonySystem = {
   id: 'power',
   purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
@@ -334,7 +342,8 @@ export const powerSystem: ColonySystem = {
       worse: 'There is far less power than before. Only life support still gets all it needs.',
       causes: () => [
         ...barsBehind(context.state, ['heat-well', 'reactor']),
-        ...lostCraft(context.state, 'reactor'),
+        // Nobody is missed for a reactor that has burned its fuel.
+        ...(reactorsWait(context.state) ? lostCraft(context.state, 'reactor') : []),
         ...explainPowerShortage(context),
       ],
       otherwise: describeWeakPower(context, total, generation),
