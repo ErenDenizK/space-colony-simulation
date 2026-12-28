@@ -69,6 +69,7 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
+import { standsOnShore } from './open-sea.ts';
 import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
@@ -187,7 +188,10 @@ export interface Quality {
   shadowSize: number;
   /** Width of the maps that hold the skin of the ground. */
   floorSize: number;
-  /** The same where the land has its pages, and only heaped soil and the shore still read the maps. */
+  /**
+   * The same where the land has its pages, and only heaped soil and a shore beside the town still read the maps.
+   * They have no footprints or tracks beyond the closest ones, so a town that stands on the shore needs the others.
+   */
   soilSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
@@ -715,6 +719,8 @@ export class Stage {
   private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
+  /** Whether the town stands so low that its ways lead over the shore, which has no pages. */
+  private isOnShore = false;
   /** Where the clouds of this planet are. */
   private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
@@ -2018,6 +2024,7 @@ export class Stage {
 
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
+    this.isOnShore = standsOnShore(world.mesh);
     if (!this.pages || !world.pageMap) return;
     const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
     const geometry = new BufferGeometry();
@@ -3363,7 +3370,8 @@ export class Stage {
         this.canTake(one),
       );
     const { floorSize, soilSize } = this.quality;
-    const mapSize = !isPaged ? floorSize : this.readsFloor(eye.position, ground) ? soilSize : 0;
+    const usual = isPaged && !this.isOnShore ? soilSize : floorSize;
+    const mapSize = !isPaged || this.readsFloor(eye.position, ground) ? usual : 0;
     for (const { town } of parts) {
       town.hold();
       this.float(town);

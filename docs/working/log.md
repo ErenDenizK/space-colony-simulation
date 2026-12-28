@@ -586,3 +586,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Try the bound before building the thing.** A list of triangles so coarse that one sees it needs no tests against cracks and no dozen pairs of pictures. It showed what the most is that a careful one could bring.
 - **Leave out one kind at a time.** "The ground" had been named as the cause, and the land was meant. On Maren and on a drawn world, most of the ground's time went to the shore, which nobody had measured alone.
 - **An empty trial looks like a gain.** One trial had no list for a world without a sea, so Mars was drawn without its ground and came out a third faster. Look at the picture of a trial before believing its number.
+
+## 2026-12-28: What a second pair of eyes found on the ground
+
+- **Views of the usual worlds do not show an unusual town.** Narrow maps of the ground had passed twelve pairs on Maren and Mars. On a drawn world whose town stands on the shore itself, they took the tracks out of the streets. A change to the ground needs at least one drawn world in its pairs, at the height of a person.
+- **When two ways to draw should differ and do not, ask what is drawn.** Pages and pixels agreed there to 0.05 of 255. The cause was not good pages, but that the ground was no land and had none.
