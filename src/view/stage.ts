@@ -2884,8 +2884,12 @@ export class Stage {
   private veilByRain(town: Town): void {
     const shower = this.rainfall.showerOver(town);
     const { closes = 0, cloudLets = 1 } = shower ?? {};
-    // Its band gathers and dissolves far from the town.
-    const shown = shower ? shower.shown * bandAt(shower.part) : 0;
+    // Its band gathers and dissolves far from the town. It passes in an hour or two, while all other
+    // weather needs days, so for an eye in space it would only flash over the land. That eye sees the
+    // cloud of the storm that the shower comes from.
+    const shown = shower
+      ? shower.shown * bandAt(shower.part) * (1 - (this.shared.uFar!.value as number))
+      : 0;
     this.shared.uCloses!.value = closes;
     // Only water on the ground asks for this light.
     const isWet = this.world!.bed || this.world!.surface.footing.wet > 0;
