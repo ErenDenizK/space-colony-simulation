@@ -274,8 +274,6 @@ export class Visit {
   private toldSeconds = 0;
   running = false;
   worldReady = false;
-  /** The planet on which the colony of the address has still to land. */
-  private landsOn: Planet | null = null;
   /**
    * Where the eye is going: 1 is the window, 0 is orbit, -1 is far outside, 'rest' is the lookout,
    * null stays put.
@@ -327,7 +325,7 @@ export class Visit {
   private shape = { width: innerWidth, height: innerHeight };
   private reshapeAt = Infinity;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
-  private clearing: { isDone: boolean } | null = null;
+  private clearing: 'waits' | 'done' | null = null;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -378,11 +376,7 @@ export class Visit {
     const { options, shared } = this;
     // While somebody pulls at the window or turns the tablet, the last picture fills it, cut to its
     // shape. A new size makes all images of the card anew, which is worth doing once.
-    addEventListener('resize', () => {
-      this.reshapeAt = performance.now() + SETTLES;
-      // A hand that goes on pulling after a short rest gets its moving picture back.
-      this.clearing = null;
-    });
+    addEventListener('resize', () => (this.reshapeAt = performance.now() + SETTLES));
     // What may only be needed later waits for a moment in which no hand does anything.
     for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
@@ -402,27 +396,16 @@ export class Visit {
     } else {
       const planet = this.planetFromAddress();
       const rules = oldLink ? Number(options.get('rules')) : RULES_VERSION;
-      // A landing would hide the words that an old link may tell another story now.
-      const lands = options.has('settle') && !(oldLink && this.face.canStepIn);
-      if (lands) this.landsOn = planet;
       void this.showPlanet(
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
         oldLink ? OLD_LINK : this.hasEnded ? ENDED : INVITATION,
       );
-      if (lands) void this.landAsAsked();
+      // A landing would hide the words that an old link may tell another story now.
+      const isWarned = oldLink && this.face.canStepIn;
+      if (options.has('settle') && !isWarned) void this.settle();
     }
     requestAnimationFrame((now) => this.frame(now));
-  }
-
-  /** Lands the colony of the address, which keeps all words about it until that has ended. */
-  private async landAsAsked(): Promise<void> {
-    try {
-      await this.settle();
-    } finally {
-      this.landsOn = null;
-      this.rememberInAddress();
-    }
   }
 
   /** Lets the next frame draw the picture again. */
@@ -999,7 +982,6 @@ export class Visit {
 
   /** Stops a run that nobody waits for any more. */
   private stopRunning(): void {
-    if (this.running) this.landsOn = null;
     this.runTicket += 1;
     this.running = false;
     this.curtain?.promise(null);
@@ -1387,18 +1369,14 @@ export class Visit {
       else address.searchParams.delete(name);
     };
     set('planet', this.base.id.replace('random-', 'r'));
-    // Until the colony that somebody asked for has landed, the address says it best. A page that is loaded anew
-    // during the opening would otherwise begin with an empty planet and other luck.
-    if (this.landsOn !== this.base) {
-      // The luck belongs to the address only once someone has lived with it.
-      set('seed', this.run && String(this.seed));
-      set('rules', this.run && String(RULES_VERSION));
-      // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
-      if (this.face.canStepIn) set('settle', this.run && 'yes');
-      set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
-      set('if', this.other && writeQuestion(this.other.question));
-      set('life', this.followed && String(this.followed.life.person));
-    }
+    // The luck belongs to the address only once someone has lived with it.
+    set('seed', this.run && String(this.seed));
+    set('rules', this.run && String(RULES_VERSION));
+    // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
+    if (this.face.canStepIn) set('settle', this.run && 'yes');
+    set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
+    set('if', this.other && writeQuestion(this.other.question));
+    set('life', this.followed && String(this.followed.life.person));
     for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
     const { parameters } = this.planet;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
@@ -1766,12 +1744,12 @@ export class Visit {
    * page would stand still until it is, for a quarter of a second in a town.
    */
   private hasRoom(): boolean {
-    if (!this.clearing) {
-      const mine = { isDone: false };
-      this.clearing = mine;
-      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (mine.isDone = true));
+    if (this.clearing === 'done') return true;
+    if (this.clearing === null) {
+      this.clearing = 'waits';
+      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (this.clearing = 'done'));
     }
-    return this.clearing.isDone;
+    return false;
   }
 
   private resize(): void {

@@ -150,10 +150,6 @@ export interface Behind {
   most: number;
   /** Resolves when the card is done, and tells whether it is. */
   drawn: () => Promise<boolean>;
-  /** Resolves as soon as the page is in front. Behind others, a browser makes every wait a second long. */
-  inFront: () => Promise<void>;
-  /** Whether the page has been in front since a time of its clock. */
-  wasInFront: (since: number) => boolean;
   /** Whether the card is still busy with programs. */
   isBusy: () => boolean;
   /** Called once as soon as the card proves to be new. Whoever knows of more programs adds them now. */
@@ -177,12 +173,6 @@ const NEW_AFTER = 250;
 const BREATH = { quick: 40, usual: 20, long: 100 };
 /** Programs with fewer letters than this take the card little time. */
 const SHORT = 40_000;
-
-/** How a material mixes its colors with what is there. The card builds a program for each such way. */
-export const mixesOf = (material: Material): string => {
-  const { blending, blendSrc, blendDst, blendEquation, colorWrite } = material;
-  return [blending, blendSrc, blendDst, blendEquation, colorWrite].join();
-};
 
 const isUrgent = (use: Use): boolean => !use.isLater;
 const isShort = ({ material }: Use): boolean =>
@@ -322,9 +312,7 @@ export class FirstDraws {
    * all are done, also those that could wait. A long draw then never follows a long one, as far as there are
    * short ones to come between them, so the page gives a sign after each.
    */
-  async drawBehind(behind: Behind): Promise<void> {
-    const { least, most, drawn, inFront, wasInFront, isBusy, onNew, tell } = behind;
-    await inFront();
+  async drawBehind({ least, most, drawn, isBusy, onNew, tell }: Behind): Promise<void> {
     const start = performance.now();
     let all = 0;
     let isNew = false;
@@ -334,7 +322,6 @@ export class FirstDraws {
     while (hasTime() && (isNew ? !this.isEmpty || isBusy() : this.isCold)) {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
       if (wasLong && !this.cold.some(isShort)) await pause(BREATH.long);
-      await inFront();
       const began = performance.now();
       // One at a time, or the keys of the page would stand still with the card.
       const count = (wanted && this.draw(1, true, wanted)) || this.draw(1, isNew);
@@ -343,7 +330,7 @@ export class FirstDraws {
       // Unfinished, the last of them would hold up the live picture as it comes.
       if (!(await drawn())) return;
       if (count === 0) continue;
-      const took = wasInFront(began) ? performance.now() - began : 0;
+      const took = performance.now() - began;
       this.took(took);
       wasLong = took > SEEN_DRAW;
       if (wasLong) stood += took;
@@ -380,12 +367,14 @@ export class FirstDraws {
   }
 
   private keyOf({ material, corners, way, into }: Use): string {
+    const { blending, blendSrc, blendDst, blendEquation } = material;
+    const mixes = [blending, blendSrc, blendDst, blendEquation, material.colorWrite].join();
     return [
       this.programOf(material) ?? material.uuid,
       corners.uuid,
       way,
       into.texture.uuid,
-      mixesOf(material),
+      mixes,
     ].join(' ');
   }
 }

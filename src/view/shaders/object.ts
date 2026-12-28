@@ -671,18 +671,10 @@ vec3 coursed(vec3 color, float pixel) {
   // Between two courses runs a joint, where the upper one has not quite covered the lower.
   float joint = smoothstep(0.16 + pixel / 0.31, 0.02, min(fract(high), 1.0 - fract(high)));
   color *= 1.0 + (0.24 * lots.x - 0.2 * joint) * seen + 0.3 * lots.y;
-  float around = atan(vLocal.z, vLocal.x);
-  vec2 at = vec2(around * 1.6 + 9.0 * home + 0.35 * sin(vLocal.y * 1.7 + home * 9.0), vLocal.y / 1.3 + home * 5.0);
-  vec2 cell = floor(at);
+  float turn = atan(vLocal.z, vLocal.x) * 1.6 + 9.0 * home;
+  vec2 cell = vec2(floor(turn + 0.35 * sin(vLocal.y * 1.7 + home * 9.0)), floor(vLocal.y / 1.3 + home * 5.0));
   float mended = luckOf(cell.x + 7.0 * cell.y, home + 0.37);
-  if (mended > 0.86) {
-    // A hand smears the filling out, so it ends nowhere in a line, also not where the angle begins anew.
-    vec2 inside = min(at - cell, 1.0 - (at - cell));
-    float wide = length(vLocal.xz);
-    float edge = min(min(inside.x * wide / 1.6, (PI - abs(around)) * wide), inside.y * 1.3);
-    float smeared = smoothstep(0.02, 0.5, edge + 0.4 * (texture(uNoise, vLocal / 1.7).g - 0.5));
-    color *= mix(1.0, mended > 0.93 ? 1.35 : 0.7, smeared);
-  }
+  if (mended > 0.86) color *= mended > 0.93 ? 1.35 : 0.7;
   float gray = dot(color, vec3(0.3, 0.6, 0.1));
   color = mix(color, vec3(gray) * vec3(1.12, 1.0, 0.86), 0.65 * luckOf(3.0, home));
   return color * mix(0.6, 1.4, luckOf(5.0, home));
