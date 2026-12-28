@@ -94,16 +94,17 @@ scope.onmessage = ({ data }) => {
       const world = buildWorld(data.planet, data.segments, (step) =>
         scope.postMessage({ kind: 'step', step }),
       );
-      const { positions, normals, ground, cover, sea, holes, indices } = world.mesh;
-      const { land } = world.pageMap ?? {};
+      const { positions, normals, ground, sea, indices } = world.mesh;
       scope.postMessage({ kind: 'world', world }, [
-        ...[positions, normals, ground, cover, sea, holes, indices].map(({ buffer }) => buffer),
-        ...(land ? [land.reached.buffer, land.holding.buffer] : []),
+        positions.buffer,
+        normals.buffer,
+        ground.buffer,
+        sea.buffer,
+        indices.buffer,
         ...(world.clouds
           ? [world.clouds.data.buffer, world.clouds.origins.buffer, world.clouds.even.buffer]
           : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
-        ...(world.layHalves ? [world.layHalves.buffer] : []),
       ]);
     } else if (data.kind === 'patterns') {
       const patterns = { noise: noiseBlock(), chop: chopImages() };

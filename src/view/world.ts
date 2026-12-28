@@ -1,6 +1,5 @@
 /** Everything heavy about a planet's picture, computed once and away from the main thread. */
 
-import { DataUtils } from 'three';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { frontAtSea } from './afloat.ts';
@@ -11,7 +10,6 @@ import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
-import { pageMapOf, type PageMap } from './page-map.ts';
 import { tonesOf, type LandTones } from './afar.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaIce, type SeaIce } from './sea-ice.ts';
@@ -60,8 +58,6 @@ export interface WorldData {
   /** How high land and sea lie. From space, the clouds come down as low as that lets them. */
   heights: SurfaceHeights;
   mesh: TerrainMeshData;
-  /** Where that mesh lies on the map of the pages, or null where clouds or the sea are all there is. */
-  pageMap: PageMap | null;
   /** Volcanoes from which lava runs. */
   vents: readonly Volcano[];
   /** The lava lake that the town sees, in its own frame, or null. */
@@ -83,8 +79,6 @@ export interface WorldData {
   against: Site['against'];
   /** The land around the settlement and the waves that reach it, or null where decks float. */
   lay: Lay | null;
-  /** The values of that land in the half numbers that the graphics card wants. */
-  layHalves: Uint16Array<ArrayBuffer> | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -134,9 +128,6 @@ export function buildWorld(
   const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
   if (breaks) tell('surf');
   const mesh = breaks ? refineSurf(rings, lay) : rings;
-  const sorted = sea
-    ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
-    : mesh;
   tell('clouds');
   const clouds = buildCloudMap(look, planet.parameters, frame);
   return {
@@ -147,11 +138,9 @@ export function buildWorld(
     exposureInSpace: exposureInSpace(look, tidallyLocked),
     frame,
     heights: heightsOf(terrain),
-    mesh: sorted,
-    pageMap:
-      look.cloudWorld || look.landless
-        ? null
-        : pageMapOf(sorted, { radius: look.radius, distance: frame.distance }),
+    mesh: sea
+      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
+      : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
     clouds,
@@ -164,7 +153,6 @@ export function buildWorld(
     against,
     soil: soilAround(terrain, frame),
     lay,
-    layHalves: lay && Uint16Array.from(lay.values, (value) => DataUtils.toHalfFloat(value)),
   };
 }
 

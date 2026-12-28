@@ -260,8 +260,6 @@ export interface StageTools {
     terrainDepth: RawShaderMaterial;
   };
   materialsFor: (model: ObjectModel) => ModelMaterials;
-  /** Whether something can be drawn with a material without waiting for the card. */
-  canDraw: (material: RawShaderMaterial) => boolean;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
   /** Width of the maps of the ground's skin, in texels. */
@@ -401,7 +399,6 @@ export class Town {
       this.lines.add(copies.lines);
     }
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
-    this.settled.canDraw = tools.canDraw;
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -571,20 +568,16 @@ export class Town {
 
   /**
    * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
-   * first. All of them show what is there `atOnce`, or one after the other in the next pictures. The
-   * maps of the skin are `floorSize` texels wide, or not there if nothing in this picture reads them.
+   * first. All of them show what is there `atOnce`, or one after the other in the next pictures.
    */
   prepare(
     world: WorldData,
     eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView' | 'hand'>,
     ground: number,
     atOnce = true,
-    floorSize = this.tools.floorSize,
   ): void {
     // The ground throws shadows too, so it takes its shape first.
     const renewed = this.settled.prepare(nearPatch(eye, ground), atOnce);
-    const { canDraw, materials } = this.tools;
-    const [canSkin, canPool] = [this.floor.programs.every(canDraw), canDraw(materials.pools)];
     // The skin runs over the shape below it.
     const isSkin = ({ x, y, z }: Vector3): boolean =>
       z > 0 && renewed.some((area) => touches(area, x, y, z + BESIDE_SKIN));
@@ -594,10 +587,7 @@ export class Town {
       this.walksStale = false;
       this.floor.setWalks(...this.walked(), world.surface.footing);
     }
-    if (isFirm) {
-      const size = canSkin ? floorSize : 0;
-      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground, size);
-    }
+    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     this.own.uFloorLeft = this.floor.left;
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
@@ -605,7 +595,6 @@ export class Town {
     this.noticeArrivals(atOnce);
     this.keepShadows(world, eye.hand, this.chooseLamp(eye), atOnce);
     this.isBehind ||= this.settled.isBehind || this.arrived.size > 0;
-    this.isBehind ||= !canPool || (floorSize > 0 && !canSkin);
     const above = Math.max(eye.position.y - ground, 1);
     const around =
       lerp(
@@ -620,7 +609,7 @@ export class Town {
       this.around = around;
       this.poolsDrawn = false;
     }
-    if (!this.poolsDrawn && canPool) this.drawPools();
+    if (!this.poolsDrawn) this.drawPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 

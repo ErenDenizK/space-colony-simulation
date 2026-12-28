@@ -35,20 +35,29 @@ import { smoothstep } from '../core/math.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { SKETCHED_PRINTS } from './floor.ts';
 import { touches, type GroundMap } from './ground-map.ts';
-import { PageBook, parentOf, texelOf, widthOf, type Page, type Square } from './pages.ts';
+import {
+  PageBook,
+  onMap,
+  parentOf,
+  squareAt,
+  texelOf,
+  widthOf,
+  type Page,
+  type Square,
+} from './pages.ts';
 import {
   PAGE_LEVELS,
   PAGE_SIDE,
   PAGE_STRETCH,
+  PAGE_VERTEX,
   SKETCHED_TO,
   SKETCHES,
   SKETCH_SIDE,
   TABLE_SIDE,
-} from './page-sizes.ts';
-import { PAGE_VERTEX, packedPage } from './shaders/pages.ts';
+  packedPage,
+} from './shaders/pages.ts';
 import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
-import { hasLand, type Corner, type Piece, type PageMap } from './page-map.ts';
-import type { TerrainMeshData } from './terrain-mesh.ts';
+import { GROUND_PATCHES, type TerrainMeshData } from './terrain-mesh.ts';
 import type { Town } from './town.ts';
 
 /** Pages with finer texels than this show what the light of the hour does to small relief, in meters. */
@@ -87,6 +96,8 @@ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 /** What the pages have to know about the town that they lie under. */
 export type Skin = Pick<Town, 'floor' | 'settled'>;
 
+type Corner = [x: number, z: number];
+
 export class GroundPages {
   /** Draws all pages at once, however long that takes, instead of a few in each picture. */
   isPatient = false;
@@ -117,7 +128,7 @@ export class GroundPages {
   private eye = new Vector3();
   /** The whole ground. Its groups are the pieces that the next page needs. */
   private readonly ground = new Mesh();
-  private pieces: readonly Piece[] = [];
+  private pieces: Piece[] = [];
   /** The town whose ground the pages show, and up to which change of it. */
   private town: { settled: GroundMap; version: number } | null = null;
   /** What the pages were last chosen for. */
@@ -185,30 +196,27 @@ export class GroundPages {
   }
 
   /**
-   * Takes the ground of another planet: `geometry` holds the corners and indices of its mesh, and `map`
-   * says where they lie. Of a world with a sea, only the land that no wave reaches is read from pages.
+   * Takes the ground of another planet: `geometry` holds the corners and indices of its mesh. Of a
+   * world with a sea, only the land that no wave reaches is read from pages.
    */
   setGround(
     mesh: TerrainMeshData,
-    map: PageMap,
     { radius, distance }: { radius: number; distance: number },
     geometry: BufferGeometry,
   ): void {
-    const { land } = map;
-    this.pieces = map.pieces;
+    const corners = cornersOnMap(mesh, distance);
+    const isAtSea = mesh.patches.some(({ kinds }) => kinds);
+    const isLand = isAtSea ? dryPlaces(mesh, corners) : null;
+    this.pieces = piecesOf(mesh, corners, radius);
+    // three.js would keep the whole ground of the world before, 30 MB here and as much on the card.
+    this.ground.geometry.dispose();
     this.ground.geometry = geometry;
-    this.ground.material = [this.materialFor(map)];
+    this.ground.material = [isAtSea ? this.materials.dryLand : this.materials.land];
     const heightAt = drawnGround(mesh, radius * 0.88);
-    const isLand = land && ((square: Square) => hasLand(land, square));
     this.last = null;
     this.book.setGround({ radius, distance, heightAt, ...(isLand && { isLand }) });
     this.shades.clear();
     this.stony.clear();
-  }
-
-  /** What draws the pages of a world. */
-  materialFor({ land }: PageMap): RawShaderMaterial {
-    return land ? this.materials.dryLand : this.materials.land;
   }
 
   /** How many pages there are now. */
@@ -374,18 +382,20 @@ export class GroundPages {
     if (isOther) this.forgetPages();
     if (areas.length === 0 && !isTouched) return isOther;
     const place = new Vector3();
+    // While years pass, all pages are looked at many times in a second, so nothing is made for each.
     for (const page of this.book.pages.values()) {
-      const width = widthOf(page.level);
+      if (page.isStale) continue;
       const texel = texelOf(page.level);
       const [x, z] = middleOf(page);
       // Its relief reaches beyond its edges.
-      const half = 0.6 * width;
-      page.isStale ||= areas.some((area) => {
-        const [minX, minZ, maxX, maxZ] = area;
+      const half = 0.6 * widthOf(page.level);
+      for (const area of areas) {
         // What is far smaller than a texel changes nothing.
-        const isSeen = Math.max(maxX - minX, maxZ - minZ) > 4 * texel;
-        return isSeen && touches(area, x, z, half);
-      });
+        const isSeen = Math.max(area[2] - area[0], area[3] - area[1]) > 4 * texel;
+        if (!isSeen || !touches(area, x, z, half)) continue;
+        page.isStale = true;
+        break;
+      }
       if (texel <= SKETCHED_PRINTS) page.isStale ||= isTouched?.(place.set(x, z, half)) ?? false;
     }
     return true;
@@ -486,4 +496,148 @@ function settledSquare(page: Square): Square {
 function middleOf({ level, x, z }: Square): Corner {
   const width = widthOf(level);
   return [(x + 0.5) * width, (z + 0.5) * width];
+}
+
+/** Where each corner of the mesh lies on the map, two numbers for each. */
+export function cornersOnMap(
+  { positions }: Pick<TerrainMeshData, 'positions'>,
+  distance: number,
+): Float32Array {
+  const corners = new Float32Array((positions.length / 3) * 2);
+  for (let i = 0; i < positions.length / 3; i += 1) {
+    const spot = onMap(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!, distance);
+    corners[i * 2] = spot[0];
+    corners[i * 2 + 1] = spot[1];
+  }
+  return corners;
+}
+
+/** Some neighboring triangles of the mesh, and their edges on the map. */
+export interface Piece {
+  /** First index, and how many follow. */
+  start: number;
+  count: number;
+  low: Corner;
+  high: Corner;
+}
+
+/** Indices in each piece. A page near the town needs only some of the triangles in a whole patch. */
+const PIECE = 3 * 256;
+
+/**
+ * Cuts the ground into pieces. The point opposite the town has no place on the map: it is the whole
+ * rim. The triangles around it would cover all pages, so they are left out.
+ */
+export function piecesOf(
+  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
+  corners: Float32Array,
+  radius: number,
+): Piece[] {
+  const pieces: Piece[] = [];
+  for (const { start, count } of patches.slice(0, GROUND_PATCHES)) {
+    let piece: Piece | null = null;
+    // A world has a million triangles, and this runs while the page opens. So it makes no lists.
+    for (let i = start; i < start + count; i += 3) {
+      const a = indices[i]! * 2;
+      const b = indices[i + 1]! * 2;
+      const c = indices[i + 2]! * 2;
+      const lowX = Math.min(corners[a]!, corners[b]!, corners[c]!);
+      const highX = Math.max(corners[a]!, corners[b]!, corners[c]!);
+      const lowZ = Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!);
+      const highZ = Math.max(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!);
+      if (Math.max(highX - lowX, highZ - lowZ) > radius) {
+        piece = null;
+        continue;
+      }
+      if (!piece || piece.count >= PIECE) {
+        piece = { start: i, count: 0, low: [lowX, lowZ], high: [highX, highZ] };
+        pieces.push(piece);
+      }
+      piece.count += 3;
+      piece.low[0] = Math.min(piece.low[0], lowX);
+      piece.low[1] = Math.min(piece.low[1], lowZ);
+      piece.high[0] = Math.max(piece.high[0], highX);
+      piece.high[1] = Math.max(piece.high[1], highZ);
+    }
+  }
+  return pieces;
+}
+
+/** Tells whether a square of the map holds any land that no wave reaches. */
+function dryPlaces(
+  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
+  corners: Float32Array,
+): (square: Square) => boolean {
+  const squares = landSquares();
+  for (const { start, count, kinds } of patches.slice(0, GROUND_PATCHES))
+    for (let i = start; i < start + (kinds?.[0] ?? count); i += 3) {
+      const a = indices[i]! * 2;
+      const b = indices[i + 1]! * 2;
+      const c = indices[i + 2]! * 2;
+      squares.add(
+        Math.min(corners[a]!, corners[b]!, corners[c]!),
+        Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!),
+        Math.max(corners[a]!, corners[b]!, corners[c]!),
+        Math.max(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!),
+      );
+    }
+  return squares.has;
+}
+
+/**
+ * Finds the squares that hold land, from triangles. `add` takes the box around one on the map, and
+ * `has` says whether a square holds any of them.
+ */
+export function landSquares(): {
+  add: (lowX: number, lowZ: number, highX: number, highZ: number) => void;
+  has: (square: Square) => boolean;
+} {
+  /** Squares that a triangle of their own size reaches, and squares with smaller ones in them. */
+  const reached = new Set<number>();
+  const holding = new Set<number>();
+  const widest = PAGE_LEVELS - 1;
+  const widths = Array.from({ length: PAGE_LEVELS }, (_, level) => widthOf(level));
+  /** What the triangle before has reached. The next one mostly lies in the same squares. */
+  const last = { level: -1, west: 0, north: 0, east: 0, south: 0 };
+  return {
+    add: (lowX, lowZ, highX, highZ) => {
+      const wide = Math.max(highX - lowX, highZ - lowZ);
+      let level = 0;
+      while (widths[level]! < wide && level < widest) level += 1;
+      const width = widths[level]!;
+      const west = Math.floor(lowX / width);
+      const east = Math.floor(highX / width);
+      const north = Math.floor(lowZ / width);
+      const south = Math.floor(highZ / width);
+      if (
+        level === last.level &&
+        west >= last.west &&
+        east <= last.east &&
+        north >= last.north &&
+        south <= last.south
+      )
+        return;
+      Object.assign(last, { level, west, north, east, south });
+      for (let x = west; x <= east; x += 1)
+        for (let z = north; z <= south; z += 1) {
+          let square = squareAt(level, x, z);
+          if (reached.has(square.key)) continue;
+          reached.add(square.key);
+          while (!holding.has(square.key)) {
+            holding.add(square.key);
+            if (square.level === widest) break;
+            square = parentOf(square);
+          }
+        }
+    },
+    has: (square) => {
+      if (holding.has(square.key)) return true;
+      let one = square;
+      while (one.level < widest) {
+        one = parentOf(one);
+        if (reached.has(one.key)) return true;
+      }
+      return false;
+    },
+  };
 }
