@@ -661,6 +661,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   // them would look like the teeth of a comb, so there it turns into an even line earlier.
   float slanted = uFree.w > 0.0 ? coast.w * smoothstep(0.95, 0.6, faces) : 0.0;
   float seen = 1.0 - smoothstep(0.25, 0.6, narrow * (1.0 + 5.0 * slanted));
+  // From kilometers above, the parts of a crest that break are a few pixels each. Rows of them would look
+  // like crumbs, and what one sees of a surf from there is a soft band, wide here and thin there.
+  float crumbs = over * smoothstep(2.0, 5.0, middle);
+  seen *= 1.0 - crumbs;
   float seconds = uPlane.z;
 
   // Water that has just broken is a white wall with a carpet of foam behind it.
@@ -700,6 +704,10 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
   float mean = 0.3 * reach * clamp((min(depth + 0.5 * edge, ends) - max(depth - 0.5 * edge, 0.0)) / edge, 0.0, 1.0);
   // Beyond the map the bottom has corners, and an even band down to one depth would show them.
   if (uFree.w > 0.0) mean *= mix(1.0, 2.0 * pow(clamp(1.0 - depth / ends, 0.0, 1.0), 2.0), coast.w);
+  if (crumbs > 0.0) {
+    float bays = noiseAt(cutAt(at / 730.0 + 3.0), middle / 730.0).g * 0.6 + noiseAt(cutAt(at / 170.0 + 11.0), middle / 170.0).a * 0.4;
+    mean *= mix(1.0, 2.2 * smoothstep(0.3, 0.7, bays) * smoothstep(1.0, 0.35, depth / ends), crumbs);
+  }
   shore.foam = mix(mean, foam, seen);
   shore.slope = -roll.rise * march * seen;
   shore.slope *= min(1.0, 1.6 / max(length(shore.slope), 1e-3));

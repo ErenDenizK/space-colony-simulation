@@ -81,8 +81,7 @@ export class Flight {
     size.jump(width);
     node.width = from.width;
     node.height = from.height;
-    // Off the graphics card, or it would wait until that is done with the large picture.
-    node.getContext('2d', { willReadFrequently: true })!.drawImage(from, 0, 0);
+    node.getContext('2d')!.drawImage(from, 0, 0);
     node.style.width = node.style.height = from.style.width;
     this.draw();
     document.body.append(node);
