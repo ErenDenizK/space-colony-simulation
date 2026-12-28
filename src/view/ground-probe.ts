@@ -3,7 +3,7 @@
 import { highestReach } from './look.ts';
 import type { GroundProbe } from './settlement.ts';
 import { directionFromSite, type Terrain } from './terrain.ts';
-import { groundAt, shoreAt, type WorldData } from './world.ts';
+import { planGroundAt, shoreAt, type WorldData } from './world.ts';
 
 /** How far above the highest waves people put their floors, in meters (invented). */
 const FREEBOARD_METERS = 0.5;
@@ -27,10 +27,10 @@ function lookAt(world: WorldData, terrain: Terrain): GroundProbe {
   const dry =
     look.sea.kind === 'none' ? -Infinity : highestReach(look, frame.up[1]) + FREEBOARD_METERS;
   return (x, z) => {
-    const y = groundAt(world, terrain, x, z);
+    const y = planGroundAt(world, terrain, x, z);
     const lean = Math.max(
-      Math.abs(groundAt(world, terrain, x + 14, z) - y),
-      Math.abs(groundAt(world, terrain, x, z + 14) - y),
+      Math.abs(planGroundAt(world, terrain, x + 14, z) - y),
+      Math.abs(planGroundAt(world, terrain, x, z + 14) - y),
     );
     const { wet, aboveSea } = shoreAt(world, terrain, x, z);
     // People build between the holes, not in them.
@@ -43,6 +43,7 @@ function lookAt(world: WorldData, terrain: Terrain): GroundProbe {
       steep: lean > 5 || aboveSea < 0.75 || hollow,
       wet,
       aboveSea,
+      bared: world.bed !== null,
       flooded: aboveSea < dry,
       blocks: () => (blocks ??= terrain.blocksAt(directionFromSite(frame, x, 0, z))),
     };
