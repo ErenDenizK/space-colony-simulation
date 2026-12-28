@@ -943,7 +943,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         float s0 = shadeAt == i * 16 + j ? shadeNext : bodyShade(from + ray * begin);
         shadeNext = bodyShade(from + ray * (begin + part));
         shadeAt = i * 16 + j + 1 == i * 16 + parts ? (i + 1) * 16 : i * 16 + j + 1;
-        shade = mix(s0, shadeNext, mix(enter, leave, 1.0 / max(thick, 1e-3) - kept / max(1.0 - kept, 1e-4)));
+        shade = mix(s0, shadeNext, mix(enter, leave, 1.0 / (2.0 + thick)));
         lit = direct * comesIn * slopes.x
           * (phase * exp(-shade) + soft * bounced * uTuneB.z * (0.75 * exp(-0.4 * shade) + 0.35 * exp(-0.1 * shade)));
       }
