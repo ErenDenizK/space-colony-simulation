@@ -934,11 +934,13 @@ export class ColonyView {
     // The eye has to be low to see waves move, and ice lies still.
     const raining = this.letRain(seconds);
     // From afar, the next moment of the page is soon enough for them.
+    const flashing = !this.calm && this.stage.isFlashing(this.livesAt?.() ?? null, this.seaSeconds);
     const drifting = !this.calm && this.position > SEA_MOVES_FROM && this.stage.cloudSpeed > 0;
     const heaving =
       !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving || raining || drifting || unfolding;
+    if (this.turned >= 1)
+      return walking || changing || heaving || raining || drifting || unfolding || flashing;
     // It comes to a window as slowly as the way down does while the room there is not ready.
     const wanted = this.isComing && !this.room.isReady ? LINGERS.pace : 1;
     this.haste += (wanted - this.haste) * Math.min(1, seconds * 3);
@@ -981,6 +983,7 @@ export class ColonyView {
     if (!place) return;
     const { look } = place.world;
     const lives = calm ? undefined : this.livesAt?.();
+    this.stage.isStill = calm;
     this.stage.setWeather({
       day: lives ?? this.day,
       seconds,

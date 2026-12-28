@@ -41,8 +41,9 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   float closed = closedOver(from + uCenter);
   // Below the cloud of a shower there is one light only, and it is darkest along the horizon. See \`weatherAt\`.
   vec3 shut = vec3(0.0);
-  if (closed > 0.0) shut = (uStarLight * (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(0.0, sine)) * uShower.w / PI + uNight) * 3.0 / 7.0 * (1.0 + 2.0 * climb);
-  if (uCloud.x <= 0.0) return mix(light, shut, closed);
+  if (closed > 0.0) shut = (uStarLight * (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(0.0, sine)) * uThrough.rgb / PI + uNight) * 3.0 / 7.0 * (1.0 + 2.0 * climb);
+  vec3 flash = flashMirrored(from + uCenter, ray);
+  if (uCloud.x <= 0.0) return mix(light, shut, closed) + flash;
   // Clouds count as one thin sheet. Waves blur most of all a low, distant one.
   float shell = uRadius + mix(uCloud.z, uCloud.w, 0.35);
   float b = dot(from, ray);
@@ -56,7 +57,9 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   vec3 thick = textureLod(uMirrored, at + vec3(1.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   vec3 thin = textureLod(uMirrored, at + vec3(2.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   light = max(light + holds * (thick + through * thin), 0.0);
-  return mix(light, shut, closedOver(from + ray * way + uCenter));
+  // The cloud of a storm is dark below, and so is its image.
+  light *= mix(1.0, mix(uShower.w, 1.0, uFar), holds);
+  return mix(light, shut, closedOver(from + ray * way + uCenter)) + flash;
 }
 `;
 
