@@ -3,7 +3,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { append, JOBS, readJob, tipOf, treeWith } from '../../tools/workshop/post.ts';
+import {
+  append,
+  JOBS,
+  readJob,
+  tipOf,
+  treeWith,
+  walkFrom,
+  wordsOf,
+} from '../../tools/workshop/post.ts';
 import { ask, isThere, waitFor } from '../../tools/workshop/send.ts';
 import { serve, type Work } from '../../tools/workshop/serve.ts';
 
@@ -106,6 +114,27 @@ describe('a workshop on another computer', () => {
     expect(most).toBe(2);
   }, 60_000);
 
+  it('lets nothing run beside a walk that measures times', async () => {
+    const { all, cloud, mac } = places();
+    const running = new Set<string>();
+    const beside: string[] = [];
+    const together: Work = async (job, slot, out, log) => {
+      running.add(job.kind);
+      if (running.has('flow')) beside.push([...running].join(' '));
+      await new Promise((done) => setTimeout(done, 1500));
+      running.delete(job.kind);
+      return show(job, slot, out, log);
+    };
+    await while_(mac, together, 3, async () => {
+      const kinds = ['draw', 'flow', 'test'] as const;
+      const codes = await Promise.all(
+        kinds.map((kind) => ask(cloud, { kind, shots: [] }, join(all, kind), FAST)),
+      );
+      expect(codes).toEqual([0, 0, 0]);
+    });
+    expect(beside).toEqual(['flow']);
+  }, 60_000);
+
   it('hands on a failure, also one of its own', async () => {
     const { cloud, mac, into } = places();
     const broken: Work = (job) => {
@@ -197,5 +226,17 @@ describe('a workshop on another computer', () => {
       expect(files(name)).toBeNull();
     expect(readJob(JSON.stringify({ id: '../a', kind: 'shaders' }))).toBeNull();
     expect(readJob('nothing')).toBeNull();
+  });
+
+  it('tells a walk only what a walk may be told', () => {
+    const words = ['--query', 'ui=edges&planet=mars', '--until', 'first days', '--profile'];
+    const walk = walkFrom(words);
+    expect(walk).toEqual({ query: 'ui=edges&planet=mars', until: 'first days', profile: true });
+    expect(wordsOf(walk)).toEqual(words);
+    expect(readJob(JSON.stringify({ id: 'a', kind: 'flow', walk }))).toMatchObject({ walk });
+    expect(readJob(JSON.stringify({ id: 'a', kind: 'flow' }))).not.toBeNull();
+    for (const wrong of [{ build: '/etc' }, { query: '$(x) y' }, { until: '--card' }, 'rm', [1]])
+      expect(readJob(JSON.stringify({ id: 'a', kind: 'flow', walk: wrong }))).toBeNull();
+    expect(() => walkFrom(['--build', '/etc'])).toThrow('cannot be told');
   });
 });
