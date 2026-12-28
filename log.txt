@@ -1,0 +1,8 @@
+{"name":"Mars","worldMs":4648,"runMs":540,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-day {"ms":45,"eye":[308,19,-8],"star":0.62,"error":0,"triangles":5684187,"calls":749,"textures":15,"pages":{"kept":659,"drawn":899}}
+mars-heat {"ms":80,"eye":[308,19,-8],"star":-0.45,"error":0,"triangles":8352414,"calls":1075,"textures":15,"pages":{"kept":659,"drawn":1267}}
+mars-stores {"ms":51,"eye":[308,19,-8],"star":0.62,"error":0,"triangles":6935792,"calls":922,"textures":15,"pages":{"kept":659,"drawn":1635}}
+mars-street {"ms":34,"eye":[16966,25867,13288],"star":0.62,"error":0,"triangles":5251519,"calls":635,"textures":15,"pages":{"kept":1024,"drawn":2219}}
+{"name":"Maren","worldMs":5930,"runMs":129,"outcome":{"kind":"alive","day":10950,"event":404},"structures":44}
+maren-day {"ms":50,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":3530447,"calls":570,"textures":15,"pages":{"kept":760,"drawn":876}}
+maren-stores {"ms":127,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":1239011,"calls":385,"textures":15,"pages":{"kept":760,"drawn":876}}
