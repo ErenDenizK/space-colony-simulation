@@ -20,32 +20,14 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
-import { actOf, MOST_STICKS, scaffoldCount, scaffoldFrame, scaffoldStick } from './scaffold.ts';
-import {
-  cart,
-  clothRoll,
-  gearRolls,
-  gearSticks,
-  gearWagon,
-  MOST_ROLLS,
-  MOST_STICKS_LYING,
-  FORK_PARTS,
-  forkPart,
-  rake,
-  ROLL_STEPS,
-  BUNDLE_VARIANTS,
-  bundle,
-  dolly,
-  rammer,
-} from './haulage.ts';
-import { MOST_ACTS } from './raising.ts';
-import { porch } from './porch.ts';
+import { scaffoldCount, scaffoldFrame } from './scaffold.ts';
 import { scaffoldCloth } from './site-cloth.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
-import { LOAD_VARIANTS, loosePiece, panelStack, stakedPlots, stakes } from './plots.ts';
+import { LOAD_VARIANTS, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
+import { beside, BESIDE_VARIANTS } from './beside.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -75,6 +57,7 @@ export type SceneryKind =
   | 'sitter'
   | 'pennant'
   | 'grown'
+  | 'beside'
   | 'stores-rack'
   | 'raft-link'
   | 'watch-spar'
@@ -91,22 +74,7 @@ export type SceneryKind =
   | 'scaffold'
   | 'site-cloth'
   | 'panels'
-  | 'stakes'
-  // What people have in their hands while they build. See `src/view/works.ts`.
-  | 'scaffold-stick'
-  | 'cloth-act'
-  | 'porch'
-  | 'cart'
-  | 'loose-piece'
-  | 'gear-wagon'
-  | 'gear-sticks'
-  | 'gear-rolls'
-  | 'cloth-roll'
-  | 'rake'
-  | 'rammer'
-  | 'dolly'
-  | 'bundle'
-  | 'fork-part';
+  | 'stakes';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -155,13 +123,6 @@ const around = (create: (variant: number) => ObjectModel): CatalogEntry => ({
   },
   create,
 });
-/** Every act of those that people put up act by act. */
-const inActs = (create: (number: number, act: number) => ObjectModel): CatalogEntry => ({
-  get variants() {
-    return scaffoldCount() * MOST_ACTS;
-  },
-  create: actOf(create),
-});
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
@@ -169,6 +130,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   house: designed(...HOUSES),
   // What people added to a crate. It stands on the same spot. `homes.ts` chooses.
   grown: designed(...GROWN_IDS),
+  // What stands outside a home whose shell cannot grow. `src/view/beside.ts` chooses.
+  beside: { variants: BESIDE_VARIANTS, create: beside },
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
@@ -234,27 +197,6 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each shape that a site has asked for. `src/view/sites.ts` chooses.
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
-  // The cloth that goes up just now, apart from all that hangs. See `actVariant`.
-  'cloth-act': inActs(scaffoldCloth),
-  porch: { variants: 1, create: porch },
-  cart: { variants: 1, create: cart },
-  'scaffold-stick': {
-    get variants() {
-      return scaffoldCount() * MOST_ACTS * MOST_STICKS;
-    },
-    create: scaffoldStick,
-  },
-  // What a site is put up with, see `works.ts`. The versions count what lies there.
-  'gear-wagon': { variants: 1, create: gearWagon },
-  'gear-sticks': { variants: MOST_STICKS_LYING + 1, create: gearSticks },
-  'gear-rolls': { variants: MOST_ROLLS + 1, create: gearRolls },
-  'cloth-roll': { variants: ROLL_STEPS, create: clothRoll },
-  rake: { variants: 1, create: rake },
-  rammer: { variants: 1, create: rammer },
-  dolly: { variants: 1, create: dolly },
-  bundle: { variants: BUNDLE_VARIANTS, create: bundle },
-  'fork-part': { variants: FORK_PARTS, create: forkPart },
-  'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.
   panels: { variants: LOAD_VARIANTS, create: panelStack },
   // One for each piece of ground that people have staked out. `src/view/survey/town.ts` chooses.
