@@ -19,6 +19,7 @@ import {
   type Experiment,
 } from '../core/colony/types.ts';
 import { changesUnder, readChanges, writeChanges, type Choices } from '../core/changes.ts';
+import { editedPlanet, homeOf, landedAt } from '../core/land/point.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
@@ -808,8 +809,8 @@ export class Visit {
   }
 
   changeParameters(parameters: PlanetParameters, resting: boolean): void {
-    this.planet = { ...this.planet, parameters };
-    this.facts = derivePlanet(parameters);
+    this.planet = editedPlanet(this.planet, parameters);
+    this.facts = derivePlanet(this.planet.parameters);
     this.face.showFacts();
     if (!resting) return;
     this.forget();
@@ -1169,6 +1170,7 @@ export class Visit {
     this.base = next;
     const chosen = readChanges(changes, this.untouched);
     this.planet = { ...next, parameters: chosen.parameters };
+    if (chosen.at) this.planet = landedAt(this.planet, chosen.at);
     this.colony = chosen.colony;
     this.facts = derivePlanet(this.planet.parameters);
     this.stopRunning();
@@ -1216,8 +1218,9 @@ export class Visit {
     set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
     set('if', this.other && writeQuestion(this.other.question));
     set('life', this.followed && String(this.followed.life.person));
-    const { parameters } = this.planet;
-    set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
+    const { parameters } = homeOf(this.planet);
+    const at = this.planet.landing?.point;
+    set('change', writeChanges(this.untouched, { parameters, colony: this.colony, at }));
     window.history.replaceState(null, '', address);
   }
 
