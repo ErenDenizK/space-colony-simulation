@@ -60,7 +60,7 @@ const FIRST_CHILD_AT = [20, 31] as const;
 const OLD_HANDS = 56;
 
 /** The trades go round among the grown-ups, so that seven of them hold every one. */
-const TRADES: readonly Occupation[] = [
+export const TRADES: readonly Occupation[] = [
   'engineer',
   'grower',
   'builder',
@@ -75,7 +75,7 @@ const TRADES: readonly Occupation[] = [
 const INDOORS: readonly Occupation[] = ['teacher', 'medic', 'grower'];
 
 /** Somebody who is still at home and packs. */
-interface Settler {
+export interface Settler {
   ageYears: number;
   /** Undefined where chance decides, as for everybody else. */
   female?: boolean;
@@ -84,7 +84,7 @@ interface Settler {
   /** Years that the couple has been together at the landing. */
   togetherYears: number;
 }
-type Household = Settler[];
+export type Household = Settler[];
 
 const settler = (ageYears: number, more: Partial<Settler> = {}): Settler => ({
   ageYears,
@@ -171,7 +171,7 @@ function addOldPerson(experiment: Experiment, households: Household[], index: nu
 }
 
 /** Everybody who lands, household by household. */
-function planFamilies(experiment: Experiment): Household[] {
+export function planFamilies(experiment: Experiment): Household[] {
   const { crew } = experiment.colony;
   const children = Math.round(crew * CHILDREN_SHARE);
   const couples = Math.max(1, Math.round(crew * COUPLES_PER_PERSON));
@@ -192,7 +192,7 @@ function planFamilies(experiment: Experiment): Household[] {
 }
 
 /** Shares out the trades. Old people get one that is done indoors, as long as there is one left. */
-function giveTrades(workers: readonly Settler[]): Map<Settler, Occupation> {
+export function giveTrades(workers: readonly Settler[]): Map<Settler, Occupation> {
   const left = workers.map((_, i) => TRADES[i % TRADES.length]!);
   const given = new Map<Settler, Occupation>();
   const isOld = ({ ageYears }: Settler): boolean => ageYears >= OLD_HANDS;
@@ -203,7 +203,7 @@ function giveTrades(workers: readonly Settler[]): Map<Settler, Occupation> {
   return given;
 }
 
-const familyName = ({ name }: Person): string => name.split(' ').at(-1)!;
+export const familyName = ({ name }: Person): string => name.split(' ').at(-1)!;
 
 /**
  * Lands a party of families, with all that they are to each other. Partners keep their names. All

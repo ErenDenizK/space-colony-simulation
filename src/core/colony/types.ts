@@ -21,6 +21,40 @@ export interface ColonyParameters {
   training: number;
   /** Who lands. Missing means a work crew, as in every experiment from before rules 20. */
   party?: Party;
+  /**
+   * What those at home have put aboard. Missing means that the program packs by itself, as in every
+   * experiment from before.
+   */
+  load?: Load;
+}
+
+/**
+ * What somebody can do that others cannot. It takes years to learn, only from somebody who knows
+ * it, and it is gone with the last who does.
+ */
+export type Craft = 'wells' | 'fuel' | 'tools' | 'chips' | 'surgery' | 'seeds';
+
+/** What can stand on the pier. `cargo.ts` says what each crate weighs and holds. */
+export type Crate =
+  | 'food'
+  | 'spares'
+  | 'reactor'
+  | 'drill'
+  | 'machine-tools'
+  | 'chip-line'
+  | 'clinic'
+  | 'medicine'
+  | 'seed-vault'
+  | 'library';
+
+/** The choice of those who stay at home: who goes, and what goes with them. */
+export interface Load {
+  /** A name for it, such as "What makes things". Only for the log. */
+  name: string;
+  /** Numbers of the people on the list who go. */
+  people: number[];
+  /** Beyond what nobody lands without, in the order in which it is carried aboard. */
+  crates: { crate: Crate; count: number }[];
 }
 
 /**
@@ -61,6 +95,11 @@ export type Intervention = { day: number } & (
   | { kind: 'lose-ship' }
   /** From this day on, chance falls out differently. The past stays as it was. */
   | { kind: 'other-luck'; seed: number }
+  /**
+   * What those at home put aboard the next ship that has not left yet, in place of what the colony
+   * asks for. Only for a colony with a load.
+   */
+  | { kind: 'load-ship'; crates: Load['crates']; crafts: Craft[]; people: number }
 );
 
 /** Everything that is needed to repeat a run exactly. */
@@ -297,6 +336,8 @@ export interface Person {
   trades: TradeChange[];
   /** 0 is untrained, 1 is a specialist. */
   skill: number;
+  /** Only in a colony with a load, and only for those who have one. */
+  craft?: Craft;
   /** 0 is dying, 1 is well. */
   health: number;
   morale: number;
@@ -727,6 +768,62 @@ export interface SupplyState {
   reactorKits: number;
 }
 
+/** Somebody who learns a craft beside somebody who has it. */
+export interface Lesson {
+  craft: Craft;
+  /** Null for whoever learns from books alone, because nobody is left who could show them. */
+  teacher: number | null;
+  pupil: number;
+  since: number;
+  /** Share of what there is to learn, from 0 to 1. */
+  done: number;
+}
+
+/** What a ship carries, from the day on which it left. */
+export interface Shipment {
+  /** Number of its window. */
+  window: number;
+  left: number;
+  people: number;
+  crafts: Craft[];
+  stocks: Partial<Stocks>;
+  crates: Partial<Record<Crate, number>>;
+  /** Whether a visitor loaded it, or the colony asked for it by radio. */
+  yours: boolean;
+}
+
+/** What home alone can make, and who knows how to use it. */
+export interface LoadState {
+  /** The log entry that says what was loaded. Whatever is missing later points to it. */
+  event: number;
+  /** What came down with the first ship. */
+  crates: Partial<Record<Crate, number>>;
+  /** Those with a craft who were on the list and stayed at home, by name. */
+  stayed: Partial<Record<Craft, string[]>>;
+  /** Sets that lie ready: tools for one workshop each, bits for one well, a line for chips. */
+  sets: { tools: number; bits: number; chips: number };
+  /** Work on the next set that people make by themselves, from 0 to 1. */
+  making: { tools: number; bits: number; chips: number };
+  /** Years for which the medicine would last one person. */
+  medicine: number;
+  /** Kinds of crops that a sickness has to find one by one. */
+  seedLines: number;
+  hasLibrary: boolean;
+  lessons: Lesson[];
+  /** Everybody who ever had each craft here, in the order in which they came to it. */
+  known: Partial<Record<Craft, number[]>>;
+  /** The log entry that says that nobody has a craft any more. */
+  lost: Partial<Record<Craft, number>>;
+  /** The log entry that says that something cannot be built, while it is so. */
+  barred: Partial<Record<StructureKind, number>>;
+  /** The log entry of the last medicine, while there is none. */
+  noMedicine: number | null;
+  /** The ships that are on their way, the next one first. */
+  sent: Shipment[];
+  /** The day on which the last one left home. */
+  lastLeft: number | null;
+}
+
 export type RuleKind = 'second-door' | 'sealed-store' | 'never-alone' | 'distance';
 
 /** What a blow taught the colony. It holds for as long as enough people remember why. */
@@ -888,6 +985,8 @@ export interface ColonyState {
   /** Friends and quarrels, the oldest first. Families are in `people`. */
   ties: TiesState;
   supply: SupplyState;
+  /** Missing where nobody chose what was loaded, so that those states stay what they were. */
+  load?: LoadState;
   shortages: Partial<Record<ShortageKind, Shortage>>;
   log: ColonyEvent[];
   history: Sample[];
