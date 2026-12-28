@@ -385,6 +385,8 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
+/** Milliseconds that a few first draws may take at most before the page goes on without them. */
+const LONGEST_BATCH = 10_000;
 /** Milliseconds after which a picture is late on a screen with 60 of them in a second. */
 const LATE_PICTURE = 24;
 /** So many pictures come between two first draws when one was late. */
@@ -1459,7 +1461,8 @@ export class Stage {
       const drawn = this.firstDraws.draw(4);
       // Programs that no first picture needs may still be on their way.
       if (drawn === 0 && !this.programs.isBusy) return;
-      await this.drawn(Math.max(end - performance.now(), 0));
+      // Unfinished, the last of them would hold up the live picture as it comes.
+      if (!(await this.drawn(LONGEST_BATCH))) return;
     }
   }
 
@@ -1560,18 +1563,21 @@ export class Stage {
   /**
    * Resolves when the card has drawn everything that it was asked for, or after `most` milliseconds.
    * What it has not drawn yet would come into the picture late, on a page that already shows it.
+   * Tells whether the card is done.
    */
-  async drawn(most = 3000): Promise<void> {
+  async drawn(most: number): Promise<boolean> {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!mark) return;
+    if (!mark) return true;
     gl.flush();
+    let isDone = false;
     const end = performance.now() + most;
-    while (performance.now() < end && !gl.isContextLost()) {
+    while (!isDone && performance.now() < end && !gl.isContextLost()) {
       await new Promise((done) => setTimeout(done, 10));
-      if (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED) break;
+      isDone = gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED;
     }
     gl.deleteSync(mark);
+    return isDone;
   }
 
   private drawWeather(strips?: number): void {

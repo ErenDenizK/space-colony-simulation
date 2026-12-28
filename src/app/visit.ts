@@ -85,6 +85,8 @@ const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
 
+/** Milliseconds that the still picture waits at most for a slow card to finish the first live one. */
+const MOST_FOR_CARD = 60_000;
 /** Milliseconds for which a still picture may stay longer, so that less has to be made ready after it. */
 const WARMING_MILLISECONDS = 1200;
 /** A face may say more than the usual two sides. */
@@ -1186,9 +1188,8 @@ export class Visit {
       this.slideEnd = 0;
       this.redraw();
       await this.nextPicture();
-      await view.stage.drawn();
-      if (wanted !== this.planet) return;
-      await view.stage.warmUpBehind(WARMING_MILLISECONDS);
+      if (await view.stage.drawn(MOST_FOR_CARD))
+        await view.stage.warmUpBehind(WARMING_MILLISECONDS);
       if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
