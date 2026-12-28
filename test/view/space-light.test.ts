@@ -251,9 +251,8 @@ describe('the curve of the picture', () => {
     for (const line of [
       'dot(color, vec3(0.25, 0.6, 0.15))',
       'max(mix(vec3(light), color, uColorfulness), color * 0.55)',
-      'log2(max(light, 1e-5) / uPivot)',
-      'exp2(stops * (uContrast.x - 1.0)',
-      'smoothstep(-1.2, 1.4, stops)',
+      'pow(max(light, 1e-5) / uPivot, uContrast - 1.0)',
+      'smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot))',
       'peak < 0.5 ? peak : 0.5 + 0.5 * (peak - 0.5) / (peak + 0.05)',
       'mix(c, 1.0 - exp(-c * 1.15), smoothstep(0.35, 0.9, c))',
       'smoothstep(0.55, 6.0, peak)',

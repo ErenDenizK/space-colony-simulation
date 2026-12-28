@@ -2,17 +2,14 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
-import type { KnownStorm } from '../core/planet/weather-course.ts';
 import { buildAirTables, type AirTable, type AirTables } from './air.ts';
-import type { Look, Medium, Rgb } from './look.ts';
+import type { CloudLook, Look, Medium, Rgb } from './look.ts';
 
 /** Depths of a storm overhead for which the air is worked out ahead of time. */
 const DEPTHS = [1.3, 4, 10] as const;
 /** Days in which a storm rises, and in which its dust settles. */
 const RISE_DAYS = 4;
 const SETTLE_DAYS = 14;
-/** Days after which nothing is left of its cloud, nor of the turns of its lows, on the slowest planet. */
-const LINGER_DAYS = 35;
 
 /** The air of one planet in several storms, the thinnest one first. */
 export type StormAir = readonly AirTables[];
@@ -35,6 +32,24 @@ export function wetStorm(look: Look, depth: number): number {
   return look.stormFog > 0 ? -Math.expm1(-0.55 * depth) : 0;
 }
 
+/**
+ * Clouds in a storm. Where storms carry dust, they stay as they are. Elsewhere they are the storm:
+ * they grow, thicken, and drift over the gap that a calm day leaves around the town.
+ */
+export function cloudsIn(
+  look: Look,
+  depth: number,
+): Pick<CloudLook, 'coverage' | 'opticalDepth' | 'fair'> {
+  const { coverage, opticalDepth, fair } = look.cloud;
+  const strength = coverage > 0 ? wetStorm(look, depth) : 0;
+  if (strength === 0) return { coverage, opticalDepth, fair };
+  return {
+    coverage: 1 - (1 - coverage) * (1 - 0.5 * strength),
+    opticalDepth: opticalDepth * (1 + 0.6 * strength),
+    fair: lerp(fair, 1.25, strength),
+  };
+}
+
 /** The haze of a planet with a storm in it. The storm carries what hangs there in calm weather. */
 export function hazeIn(look: Look, depth: number): Medium {
   const { haze, storm, stormFog } = look;
@@ -45,7 +60,7 @@ export function hazeIn(look: Look, depth: number): Medium {
     const extinction = channels.map((c) => haze.extinction[c] + stormFog * wet);
     const share = channels.map((c) => (stormFog * wet) / extinction[c]!);
     return {
-      scaleHeight: haze.scaleHeight * lerp(1, 0.4, wet * smoothstep(0.3, 0.8, share[1]!)),
+      scaleHeight: haze.scaleHeight * lerp(1, 0.4, wet),
       extinction: extinction as unknown as Rgb,
       albedo: channels.map((c) => lerp(haze.albedo[c], 0.99, share[c]!)) as unknown as Rgb,
       forward: channels.map((c) => lerp(haze.forward[c], 0.72, share[c]!)) as unknown as Rgb,
@@ -88,44 +103,6 @@ export function stormDepthOn({ environment }: StormRecord, day: number): number 
     depth = Math.max(depth, storm.opticalDepth * risen * settled);
   }
   return depth;
-}
-
-/** Strength from which on a storm has all of its cloud. See `wetStorm`. */
-const STORM_WHOLE = 0.45;
-/** How much of the cloud of a storm belongs over the settlement, from 0 to 1. */
-export const stormCover = (look: Look, depth: number): number =>
-  smoothstep(0, STORM_WHOLE, wetStorm(look, depth));
-
-/**
- * What the storms of the record are as weather, by a day: when the cloud of each comes to the settlement
- * and, once it has ended, when that leaves. The picture may not tell the end of a storm before that day
- * has passed, so nobody finds it here (`docs/decisions/0074`).
- */
-export function knownStorms(look: Look, { environment }: StormRecord, day: number): KnownStorm[] {
-  if (look.stormFog <= 0) return [];
-  return environment.storms.flatMap(({ startDay, endDay, opticalDepth }) => {
-    if (startDay > day || endDay + SETTLE_DAYS + LINGER_DAYS < day) return [];
-    if (stormCover(look, opticalDepth) < 0.5) return [];
-    /** Day on which half of its cloud is there, while it comes or goes for so many days. */
-    const half = (from: number, days: number, rises: boolean): number => {
-      let [early, late] = [0, days];
-      for (let i = 0; i < 24; i += 1) {
-        const middle = (early + late) / 2;
-        const share = smoothstep(0, days, middle);
-        const covers = stormCover(look, opticalDepth * (rises ? share : 1 - share));
-        if (covers < 0.5 === rises) early = middle;
-        else late = middle;
-      }
-      return from + (early + late) / 2;
-    };
-    return [
-      {
-        begins: startDay,
-        comes: half(startDay, RISE_DAYS, true),
-        leaves: day > endDay ? { ends: endDay, day: half(endDay, SETTLE_DAYS, false) } : null,
-      },
-    ];
-  });
 }
 
 function mixTables(a: AirTable, b: AirTable, share: number, falls: boolean): AirTable {
