@@ -150,7 +150,7 @@ Seen and left as it is:
 
 Eren saw three directions for the light of a storm and wanted all three: the storm closes in teal, lightning wakes in the cloud, and a low star comes under the edge with a bow. They are one course now, and numbers decide which part of it comes on a world. The reasons are in [0084](../decisions/0084-one-weather.md).
 
-**It closes.** `throughWater` in `src/view/storm-light.ts` works out what a deep cloud leaves of red, green, and blue. Water keeps red, so a heavy shower on Maren is teal and a light one is gray. The deck of a storm lets 36 percent through, its base is dark where the cloud is deep, and it hangs in folds.
+**It closes.** `throughWater` in `src/view/storm-light.ts` works out what a deep cloud leaves of red, green, and blue. Water keeps red, so the core of a heavy shower on Maren is teal, while its edge, its rear, and a light shower are gray. `deepAt` says how deep the cloud is at a part of the shower. The deck of a storm lets 36 percent through, its base is dark where the cloud is deep, and it hangs in folds.
 
 **It flashes.** `src/core/planet/lightning.ts` gives a world its color, its rate, and every single flash. `src/view/lightning.ts` places them: in the band over the town, in the lows of the storm, and in all other lows of the planet, where the map of the clouds has a deep one. The eye in space and the eye in the street get one list.
 
@@ -178,15 +178,31 @@ The first column but one comes from 360 visits for each world, so it is good to 
 
 **The bow is rarer than a rare thing should be.** Rain falls only in the storms of the record, and Maren has one in about ten years. A strike to the ground near the town needs such a storm as well. Step 4 below, where ordinary lows bring their own weather, would change that by itself. Until then, whoever wants to see a bow has to know its day.
 
-**For people whom flashes harm:** one flash at most in two seconds for all of the sky above a town, two peaks in it, and no picture that turns white. Whoever asks the browser for less motion gets a slow glow instead.
+**For people whom flashes harm:** one flash at most in two seconds for all of the sky above a town, two peaks in it, and no picture that turns white. Whoever asks the browser for less motion gets a faint glow instead, which rests like the rest of that picture.
 
 **What it costs:** single pictures of 1600 by 900 on the Mac, four of each view, the middle of them, before and after: noon in a storm 219 and 222 ms, a clear hour 214 and 215 ms, a shower 161 and 162 ms, the street 197 and 207 ms, a night with lightning 180 and 196 ms, from orbit 67 and 74 ms. No view got cheaper, and the last two may cost about a tenth more. The four numbers of a view differ by a third among themselves, so this shows only that nothing got much slower. Each holds all the work for one picture from nothing. What a moving page loses has not been measured.
 
+**A second round** on the same day repaired what a stranger and a doubter found in the first films:
+
+| What was seen | What it was |
+| --- | --- |
+| From orbit, or with the day standing still, one flash stayed alight or none came | Flashes went by the seconds of the sea, and those stop where the sea is too far away to move. They have a clock of their own now, `skySeconds` |
+| Rain rose | With each gust the drops grew, and with them their speed. A drop stands where its speed times up to an hour puts it, so all of them jumped. A gust brings more drops now and not larger ones |
+| A bolt shone through a closed deck, and from 2 to 5 km up the cloud had spots like a leopard | The channel was dimmed by the third root of what is left, and that lifted a closed cloud from 0.01 to 0.2. The spots were heaps far smaller than the cloud is high |
+| The edge of a storm was a flat, blue-green wall | One color for all of the band, worked out from all of its rain. See above |
+| By night the rain shone gray and a flash looked pale | The light of the night was added below the cloud as if there were none |
+| Behind the storm the sky was olive | In part true, see [0084](../decisions/0084-one-weather.md). In part light of the sky taken at the town, where a low star has left no blue, and not on top of the cloud |
+| Behind the storm, a yellow mist hid the land and the bow | A shower takes about two thirds of the haze out of the air now (`WASHED`), and where its cloud gets thin behind, more light comes through (`thinsAt`) |
+| Water and ground lit up before the sky did | They looked for the low star at a nearer place in the cloud than the air did |
+| The same moment had other flashes when the days ran backward | A flash took its place from the moment that asked first. Now the start of its two seconds decides |
+
 Weak, and left as it is:
+
+- A bolt that strikes the far side of a mountain in thick rain ends in the air, because the rain hides the mountain and not the bolt.
 
 - Lightning in a low over the town comes without rain, because rain belongs to the record (step 4).
 - The sound of thunder is missing.
-- Under a white star in heavy rain, the light inside of a bow still looks like a pale plate.
+- Under a white star in heavy rain, the light inside of a bow still looks like a pale plate, though a darker one than before.
 - Water worlds of red dwarfs in the lot all keep one face to their star, which stands too high or too low there for a good bow. The best red bow is one of methane.
 
 ## What speaks against it
