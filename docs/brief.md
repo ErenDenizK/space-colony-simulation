@@ -6,8 +6,6 @@ A parametric simulation of colonies that grow by themselves on very different wo
 
 ## Goal
 
-The project stands on two legs. The first is the surroundings: planets, weather, land, and what they ask of a town. The second is the people: a society that runs by itself, with characters, circles, politics, and justice, where many answer one event in different ways ([design](working/society.md)). Neither may become the backdrop of the other.
-
 - Colonies grow steadily without a player managing them.
 - Worlds differ for real: planets, moons, atmospheres, weather, surface conditions, and orbits. A settlement can be on the ground, below it, afloat in an atmosphere, or in orbit.
 - Many parameters can be changed, and worlds can be generated procedurally, so that a visitor can run very different experiments.

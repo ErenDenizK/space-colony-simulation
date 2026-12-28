@@ -77,15 +77,11 @@ export type Trend = 'growing' | 'steady' | 'shrinking';
 export interface Report {
   outcome: 'alive' | 'died-out' | 'abandoned';
   years: number;
-  name: string;
   /** One sentence that says how it ended. */
   headline: string;
-  /** Where the trail of the end begins, or an empty text while the colony lives. */
+  /** Where the end began, or an empty text while the colony lives. */
   root: string;
-  /**
-   * What the trail of the end tells, in a few sentences: what had weakened the colony, and what
-   * came then. It says what came before what. Only `inquiry.ts` finds out what decided anything.
-   */
+  /** Why it ended, in a few sentences: what had weakened the colony, and what came then. */
   why: string;
   /** One person whose life stands for the colony, in a sentence. Empty if nobody fits. */
   witness: string;
@@ -124,30 +120,6 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
   return events;
 }
 
-/** All that went the same way as one machine in the year up to it, and the day of the first. */
-export function waveUpTo(
-  state: ColonyState,
-  event: ColonyEvent,
-): { structures: number[]; since: number } {
-  const kind = state.structures[event.structures[0] ?? -1]?.kind;
-  const same = new Set(event.structures);
-  let since = event.day;
-  for (let id = event.id - 1; id >= 0; id -= 1) {
-    const other = state.log[id]!;
-    if (event.day - other.day > DAYS_PER_YEAR) break;
-    if (other.kind !== event.kind) continue;
-    for (const one of other.structures)
-      if (state.structures[one]?.kind === kind) {
-        same.add(one);
-        since = other.day;
-      }
-  }
-  return { structures: [...same], since };
-}
-
-/** From this many machines on, a year of them is told as one thing. */
-export const WAVE = 4;
-
 /**
  * One broken machine starves no town. Where many of a kind went within a year, tells of all of
  * them, and otherwise repeats the event.
@@ -157,9 +129,15 @@ function waveOf(state: ColonyState, event: ColonyEvent): string {
   const kind = state.structures[event.structures[0] ?? -1]?.kind;
   // Whoever gives up a whole street has said so.
   if (!verb || !kind || event.structures.length > 1) return event.text;
-  const { structures } = waveUpTo(state, event);
-  if (structures.length < WAVE) return event.text;
-  return `Within a year, ${structures.length} ${pluralOf(STRUCTURE_TYPES[kind].label)} ${verb}.`;
+  const same = new Set(event.structures);
+  for (let id = event.id - 1; id >= 0; id -= 1) {
+    const other = state.log[id]!;
+    if (event.day - other.day > DAYS_PER_YEAR) break;
+    if (other.kind !== event.kind) continue;
+    for (const one of other.structures) if (state.structures[one]?.kind === kind) same.add(one);
+  }
+  if (same.size < 4) return event.text;
+  return `Within a year, ${same.size} ${pluralOf(STRUCTURE_TYPES[kind].label)} ${verb}.`;
 }
 
 /** One death among many people is a sorrow, but not the reason why a store runs empty. */
@@ -546,8 +524,8 @@ function describeWeakness(
 }
 
 /**
- * Tells what the trail of an end shows. Behind a trouble that the colony had often come through
- * before, something had weakened it, so that comes first. Anything else is where the trail begins.
+ * Tells why a colony ended. A trouble that it had often come through before is only the last
+ * push, so the weakness comes first. Anything else is where the trail begins.
  */
 function explainEnding(context: ColonyContext, chain: readonly CauseStep[]): string {
   const { state } = context;
@@ -561,8 +539,8 @@ function explainEnding(context: ColonyContext, chain: readonly CauseStep[]): str
   const sudden = (state.outcome?.day ?? state.clock.day) - root.day < 5 * DAYS_PER_YEAR;
   return [
     weakness,
-    // Some colonies fall at once, and others live on for years.
-    `${sudden ? 'The last trouble on the trail came in' : 'The trail leads back to'} year ${year}. ${root.text}`,
+    // Some colonies fall at once, and some never get over it.
+    `${sudden ? 'The last push came' : 'What it never got over came'} in year ${year}. ${root.text}`,
     `The colony had come through ${usual} before it.`,
   ]
     .filter(Boolean)
@@ -1008,7 +986,6 @@ export function writeReport(context: ColonyContext): Report {
   return {
     outcome: state.outcome?.kind ?? 'alive',
     years: (state.outcome?.day ?? state.clock.day) / DAYS_PER_YEAR,
-    name: context.experiment.colony.name,
     headline: headline(context),
     root: ended ? describeRoot(state, chain) : '',
     why: ended

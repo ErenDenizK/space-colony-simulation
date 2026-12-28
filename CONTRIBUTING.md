@@ -1,6 +1,6 @@
 # Contributing
 
-These rules apply to every change, whether a person or an agent makes it. Agents find how they work, and who decides what, in [`CLAUDE.md`](CLAUDE.md).
+These rules apply to every change, whether a person or an agent makes it.
 
 ## Language
 
@@ -8,7 +8,7 @@ Everything in the repository is in English: identifiers, comments, file and fold
 
 ## Branches
 
-`main` is always in a releasable state. Work happens on short-lived branches, one concern per branch, named `<type>/<short-kebab-case-summary>`. They are cut from `main`. Until the first pull request is merged, `main` is almost empty, and they are cut from the main line that [`CLAUDE.md`](CLAUDE.md#branches) names, and `work/...` and `trial/...` are names too.
+`main` is always in a releasable state. Work happens on short-lived branches cut from `main`, one concern per branch, named `<type>/<short-kebab-case-summary>`.
 
 | Type | Use it for | Example |
 |---|---|---|
@@ -45,7 +45,7 @@ tilt gives the spoon a visible target.
 - The title follows the commit format, because pull requests are squash-merged and the title becomes the commit on `main`.
 - Fill in the template. A visual change needs before and after screenshots. State what you did not test.
 - All checks must pass. Read your own diff in full before asking for review.
-- The owner approves every merge into `main`, and new directions for the look, the feel, or the scope before they are built. Delete the branch after merging.
+- The owner approves anything that changes the look, the feel, or the scope. Delete the branch after merging.
 
 ## Code standards
 
@@ -69,7 +69,6 @@ Follow the [Google developer documentation style guide](https://developers.googl
 | `docs/brief.md` | What to build, in what order, and when to stop |
 | `docs/architecture.md` | Modules, data flow, and the reasons behind the boundaries |
 | `docs/decisions/` | One numbered record per significant decision: context, decision, consequences |
-| `CLAUDE.md`, here and in folders | What an agent always has to know, and nothing that it can look up |
 | `CHANGELOG.md` | User-visible changes, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, from the first release on |
 
 Document exported functions and types with TSDoc. Update the documents in the same pull request as the code. Separate measured values from estimates, and link the source of every borrowed number or asset.
