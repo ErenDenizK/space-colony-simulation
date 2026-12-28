@@ -92,7 +92,7 @@ export function deriveUnseen(parameters: PlanetParameters, facts: PlanetFacts): 
   }
   // The star stands over one point of a locked planet for good, and the planet turns once per
   // orbit, so its axis is square to the star. The town is placed on the equator.
-  const latitude = tidallyLocked ? 0 : clamp(siteAngleDegrees, -90, 90);
+  const latitude = tidallyLocked ? 0 : clamp(siteAngleDegrees, 0, 90);
   return {
     field,
     axis: tidallyLocked ? [1, 0, 0] : [0, sin(latitude * DEGREES), -cos(latitude * DEGREES)],
