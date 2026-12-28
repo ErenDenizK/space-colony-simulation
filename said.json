@@ -1,262 +1,122 @@
 {
-  "wind-home": {
-    "ms": 48,
+  "a1": {
+    "ms": 84,
     "eye": [
-      32784,
-      40295,
-      6075
+      -84313,
+      12219,
+      1767
     ],
     "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 3360889,
-    "calls": 597,
-    "textures": 14
+    "triangles": 4588582,
+    "calls": 747,
+    "textures": 15
   },
-  "wind-low-sun": {
-    "ms": 174,
+  "a2": {
+    "ms": 72,
     "eye": [
-      32784,
-      40295,
-      6075
+      -84313,
+      12219,
+      1767
     ],
     "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 719835,
-    "calls": 193,
-    "textures": 14
+    "triangles": 1827304,
+    "calls": 436,
+    "textures": 15
   },
-  "wind-hill": {
-    "ms": 43,
+  "a3": {
+    "ms": 712,
     "eye": [
-      32784,
-      40295,
-      6075
+      -84313,
+      12219,
+      1767
     ],
     "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 2974067,
-    "calls": 477,
-    "textures": 14
-  },
-  "shore-bench": {
-    "ms": 39,
-    "eye": [
-      12,
-      12,
-      226
-    ],
-    "star": 0.16,
-    "error": 0,
-    "triangles": 2545723,
-    "calls": 595,
-    "textures": 14
-  },
-  "shore-walk": {
-    "ms": 75,
-    "eye": [
-      27703,
-      33928,
-      5091
-    ],
-    "star": 0.16,
-    "error": 0,
-    "triangles": 787441,
-    "calls": 279,
-    "textures": 14
-  },
-  "home-mars": {
-    "ms": 39,
-    "eye": [
-      13516,
-      25866,
-      16875
-    ],
-    "star": 0.5,
-    "error": 0,
-    "triangles": 1716534,
-    "calls": 300,
-    "textures": 14
-  },
-  "home-trappist-1e": {
-    "ms": 27,
-    "eye": [
-      27753,
-      33929,
-      5006
-    ],
-    "star": 0.16,
-    "error": 0,
-    "triangles": 2595289,
-    "calls": 523,
-    "textures": 14
-  },
-  "home-titan": {
-    "ms": 33,
-    "eye": [
-      -55464,
-      9485,
-      -34702
-    ],
-    "star": 0.31,
-    "error": 0,
-    "triangles": 802251,
-    "calls": 168,
-    "textures": 14
-  },
-  "home-maren": {
-    "ms": 31,
-    "eye": [
-      -84408,
-      12220,
-      1650
-    ],
-    "star": 0.5,
-    "error": 0,
-    "triangles": 3341814,
-    "calls": 526,
+    "triangles": 4271645,
+    "calls": 729,
     "textures": 15
   },
-  "home-starless": {
-    "ms": 28,
+  "a4": {
+    "ms": 263,
     "eye": [
-      32394,
-      39860,
-      5050
+      -84313,
+      12219,
+      1767
     ],
-    "star": 1,
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 943098,
-    "calls": 259,
-    "textures": 14
-  },
-  "night-round-window": {
-    "ms": 30,
-    "eye": [
-      32394,
-      39860,
-      5050
-    ],
-    "star": 1,
-    "error": 0,
-    "triangles": 3815842,
-    "calls": 557,
-    "textures": 14
-  },
-  "home-venus": {
-    "ms": 26,
-    "eye": [
-      8121,
-      33961,
-      28095
-    ],
-    "star": 0.5,
-    "error": 0,
-    "triangles": 2571158,
-    "calls": 230,
-    "textures": 14
-  },
-  "neral-window-night": {
-    "ms": 26,
-    "eye": [
-      -15999,
-      38753,
-      27853
-    ],
-    "star": -0.6,
-    "error": 0,
-    "triangles": 3040361,
-    "calls": 618,
+    "triangles": 1665600,
+    "calls": 299,
     "textures": 15
   },
-  "trappist-1e-town-dusk": {
-    "ms": 42,
+  "a5": {
+    "ms": 161,
     "eye": [
-      27714,
-      33928,
-      5076
+      -84313,
+      12219,
+      1767
     ],
-    "star": 0.16,
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 2557062,
-    "calls": 557,
-    "textures": 14
-  },
-  "volcano-morning": {
-    "ms": 43,
-    "eye": [
-      -225,
-      7,
-      -90
-    ],
-    "star": 0.12,
-    "error": 0,
-    "triangles": 3159614,
-    "calls": 608,
+    "triangles": 4469746,
+    "calls": 826,
     "textures": 15
   },
-  "volcano-noon": {
-    "ms": 38,
+  "a6": {
+    "ms": 152,
     "eye": [
-      -225,
-      7,
-      -90
+      -84313,
+      12219,
+      1767
     ],
-    "star": 0.93,
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 2623006,
-    "calls": 530,
+    "triangles": 4638890,
+    "calls": 775,
     "textures": 15
   },
-  "volcano-evening": {
-    "ms": 44,
+  "a7": {
+    "ms": 285,
     "eye": [
-      -225,
-      7,
-      -90
+      -84313,
+      12219,
+      1767
     ],
-    "star": -0.15,
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 3098017,
-    "calls": 605,
+    "triangles": 1611799,
+    "calls": 373,
     "textures": 15
   },
-  "volcano-night": {
-    "ms": 47,
+  "a8": {
+    "ms": 64,
     "eye": [
-      -225,
-      7,
-      -90
+      -84313,
+      12219,
+      1767
     ],
-    "star": -0.98,
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
     "error": 0,
-    "triangles": 3084122,
-    "calls": 624,
+    "triangles": 4635007,
+    "calls": 752,
     "textures": 15
-  },
-  "mars-space": {
-    "ms": 41,
-    "eye": [
-      5731,
-      25595,
-      20593
-    ],
-    "star": 0.1,
-    "error": 0,
-    "triangles": 5665580,
-    "calls": 661,
-    "textures": 14
-  },
-  "mars-above": {
-    "ms": 151,
-    "eye": [
-      1177,
-      1845,
-      2448
-    ],
-    "star": 0.1,
-    "error": 0,
-    "triangles": 1789840,
-    "calls": 233,
-    "textures": 14
   }
 }
