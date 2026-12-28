@@ -1428,7 +1428,6 @@ export class Visit {
     window.history.replaceState(null, '', address);
   }
 
-  /** Lets the star sink after the landing. Where it never moves, nothing happens. */
   /**
    * The first day after the landing on which the sky before the hill is open, or day 0 if none is near. The
    * eye comes to rest there, and a gray deck would be the first that somebody sees of a world.
@@ -1440,6 +1439,7 @@ export class Visit {
     return this.view.clearDayFrom(0, within);
   }
 
+  /** Lets the star sink after the landing. Where it never moves, nothing happens. */
   private startEvening(): void {
     const { parameters } = this.planet;
     if (!this.facts.star || parameters.tidallyLocked) return;

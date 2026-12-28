@@ -146,7 +146,7 @@ export class WeatherMap {
   private even: DataTexture | null = null;
   private ranks: DataTexture | null = null;
   /** For a clear sky, which nobody asks for its weather. */
-  private readonly clear = new DataTexture(new Uint8Array(1), 1, 1, RedFormat);
+  private readonly clear = new DataTexture(new Uint8Array([0, 128, 0, 128]), 1, 1);
   private readonly width: number;
 
   constructor(noise: IUniform, width: number) {
@@ -530,7 +530,6 @@ export class WeatherMap {
 
   private largeTarget(): WebGLRenderTarget {
     const target = new WebGLRenderTarget(this.width, this.width / 2, {
-      type: HalfFloatType,
       format: RGBAFormat,
       minFilter: LinearMipmapLinearFilter,
       magFilter: LinearFilter,
