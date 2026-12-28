@@ -1,42 +1,58 @@
-(!) Failed to run dependency scan. Skipping dependency pre-bundling. Error:   Failed to scan for dependencies from entries:
-  ./index.html
-./lab.html
-./objects/film.html
-./objects/index.html
-./tools/blank.html
-./output/flow/build/index.html
 
-  Build failed with 1 error:
+ RUN  v5.1.2 .
 
-[PARSE_ERROR] Identifier `arrival` has already been declared
-     ╭─[ src/app/visit.ts:168:20 ]
-     │
- 168 │   private readonly arrival: Arrival | null;
-     │                    ───┬───  
-     │                       ╰───── `arrival` has already been declared here
-     │ 
- 529 │   private arrival(): string | null {
-     │           ───┬───  
-     │              ╰───── It can not be redeclared here
-─────╯
 
-    at aggregateBindingErrorsIntoJsError (file://./node_modules/rolldown/dist/shared/error-CU4ae_tH.mjs:142:18)
-    at unwrapBindingResult (file://./node_modules/rolldown/dist/shared/error-CU4ae_tH.mjs:110:128)
-    at scan (file://./node_modules/rolldown/dist/experimental-index.mjs:190:3)
-    at async Object.build (file://./node_modules/vite/dist/node/chunks/node.js:30276:3)
-    at async scan (file://./node_modules/vite/dist/node/chunks/node.js:30215:4)
-    at async file://./node_modules/vite/dist/node/chunks/node.js:37352:15
-{"name":"Mars","worldMs":3536,"runMs":19,"outcome":{"kind":"alive","day":370,"event":6},"structures":30}
-mars {"ms":318,"eye":[-571,25867,21374],"lens":{"fieldOfView":36,"shift":[0.10919117647058822,0.12]},"star":0.34,"error":0,"triangles":3021183,"calls":348,"textures":11}
-{"name":"Venus, 54 km up","worldMs":1328,"runMs":20,"outcome":{"kind":"alive","day":370,"event":17},"structures":36}
-venus {"ms":95,"eye":[3582,33961,29016],"lens":{"fieldOfView":36,"shift":[0.10919117647058822,0.12]},"star":0.33,"error":0,"triangles":24,"calls":21,"textures":8}
-{"name":"TRAPPIST-1e","worldMs":4276,"runMs":18,"outcome":{"kind":"alive","day":370,"event":4},"structures":21}
-trappist-1e {"ms":1602,"eye":[27597,33928,4999],"lens":{"fieldOfView":36,"shift":[0.10919117647058822,0.12]},"star":0.16,"error":0,"triangles":2557805,"calls":460,"textures":15}
-{"name":"Titan","worldMs":2848,"runMs":19,"outcome":{"kind":"alive","day":370,"event":11},"structures":20}
-titan {"ms":212,"eye":[-55666,9486,-34401],"lens":{"fieldOfView":35.70458848779421,"shift":[0,0]},"star":0.31,"error":0,"triangles":2148969,"calls":326,"textures":11}
-{"name":"The starless planet","worldMs":5135,"runMs":27,"outcome":{"kind":"alive","day":370,"event":10},"structures":64}
-starless {"ms":1682,"eye":[31617,39861,9277],"lens":{"fieldOfView":36,"shift":[0.10919117647058822,0.12]},"star":1,"error":0,"triangles":3314337,"calls":421,"textures":15}
-{"name":"Maren","worldMs":4682,"runMs":23,"outcome":{"kind":"alive","day":370,"event":8},"structures":26}
-maren {"ms":1629,"eye":[-84298,12222,1683],"lens":{"fieldOfView":40.9633257877664,"shift":[0,0]},"star":0.34,"error":0,"triangles":3129379,"calls":472,"textures":15}
-{"name":"Undine","worldMs":2395,"runMs":26,"outcome":{"kind":"alive","day":370,"event":6},"structures":52}
-undine {"ms":244,"eye":[8631,34162,-26888],"lens":{"fieldOfView":36,"shift":[0.10919117647058822,0.12]},"star":0.34,"error":0,"triangles":795024,"calls":155,"textures":15}
+== 0:60.3:200
+
+
+== 0:59.98:300
+40 star  bundle-2,-33
+44 star  bundle-3,-33
+48 star  bundle-6,-31
+52 star  bundle-9,-30
+56 star  bundle-9,-30 bundle-3,-33
+60 star  bundle-9,-30 bundle-6,-31
+64 star  bundle-9,-30 bundle-8,-30
+68 star  bundle-12,-29 bundle-11,-29
+72 star  bundle-15,-28 bundle-14,-27
+76 star  bundle-17,-24 bundle-16,-24
+80 star  bundle-18,-20 bundle-18,-21
+84 star  bundle-18,-17 bundle-17,-17
+88 star  bundle-17,-14 bundle-16,-14
+92 star  bundle-18,-10 bundle-17,-11
+96 star  bundle-17,-6 bundle-17,-7
+100 star  bundle-2,-33 bundle-16,-3 bundle-16,-3
+104 star  bundle-4,-32 bundle-15,1 bundle-14,0
+108 star  bundle-7,-30 bundle-12,4 bundle-12,3
+112 star  bundle-9,-30 bundle-2,-33 bundle-10,7 bundle-10,6
+116 star  bundle-9,-30 bundle-4,-32 bundle-6,8 bundle-7,7
+120 star  bundle-9,-30 bundle-7,-31 bundle-3,7 bundle-4,7
+124 star  bundle-9,-30 bundle-8,-30 bundle-2,-33 bundle-1,5 bundle-1,6
+128 star  bundle-9,-30 bundle-8,-30 bundle-3,-32 bundle0,4 bundle-1,6
+132 star  bundle-9,-30 bundle-8,-30 bundle-6,-31 bundle2,2 bundle-1,6
+136 star  bundle-9,-30 bundle-8,-30 bundle-8,-30 bundle-1,6
+140 star  bundle-12,-30 bundle-11,-30 bundle-10,-30
+144 star  bundle-15,-27 bundle-14,-27 bundle-14,-28
+148 star  bundle-17,-24 bundle-17,-25 bundle-16,-26
+152 star  bundle-18,-20 bundle-17,-21 bundle-18,-22
+156 star  bundle-18,-17 bundle-18,-18 bundle-18,-19
+160 star  bundle-17,-14 bundle-16,-14 bundle-16,-15
+164 star  bundle-18,-10 bundle-17,-11 bundle-18,-12
+168 star  bundle-18,-7 bundle-17,-7 bundle-18,-8
+172 star  bundle-16,-3 bundle-16,-4 bundle-17,-4
+176 star  bundle-15,0 bundle-15,-1 bundle-15,-1
+180 star  bundle-13,3 bundle-13,3 bundle-14,2
+184 star  bundle-11,6 bundle-11,6 bundle-11,5
+188 star  bundle-7,8 bundle-8,7 bundle-8,7
+192 star  bundle-4,8 bundle-5,8 bundle-5,8
+196 star  bundle-1,6 bundle-2,6 bundle-2,6
+200 star  bundle-0,5 bundle-1,6 bundle-2,6
+204 star  bundle2,3 bundle-1,6 bundle-2,6
+208 star  bundle2,2 bundle-1,6 bundle-2,6
+212 star  bundle-1,6 bundle-2,6
+216 star  bundle-2,-33
+
+ Test Files  6 passed (6)
+      Tests  6 passed (6)
+   Start at  04:01:45
+   Duration  8.54s (import 53%, tests 36%, transform 11%)
