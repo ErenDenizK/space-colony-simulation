@@ -33,6 +33,7 @@ import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import { FILM_FROM } from '../view/camera/camera.ts';
+import { MOST_TURNING } from '../view/camera/turning.ts';
 import { LINGERS } from '../view/room-ahead.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
@@ -57,9 +58,8 @@ import { Answer, LUCKS } from './whatif.ts';
 export const YEARS = 100;
 /** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
 const WAITS_AT = 0.5;
-/** From this place down, it turns its look by no more than this, in radians per second. */
+/** From this place down, it turns its look by no more than `MOST_TURNING`. */
 const TURNS_FROM = 0.5;
-const MOST_TURNING = 0.6;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** The same way after a landing, while the years wait for the eye. */
@@ -1697,9 +1697,9 @@ export class Visit {
    * ground, it waits high in the air.
    */
   private wayIsFree(): number {
-    const { position, stage, camera, isRoomReady, isTurningAway } = this.view;
+    const { position, stage, camera, isRoomReady, isTurning } = this.view;
     // Low between the houses, it first turns to the right one.
-    if (isTurningAway && position > LINGERS.from) return 0;
+    if (isTurning && position > LINGERS.from) return 0;
     // The film waits for an eye that still flies back to it, and sets off as that arrives.
     if (camera.isReturning) return smoothstep(FILM_FROM, 1, camera.returned);
     if (this.heading === 1 && position > LINGERS.from && !isRoomReady)
@@ -1740,8 +1740,9 @@ export class Visit {
       const there =
         way === 0 || (this.drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way));
       view.position = there ? goal : next;
-      // A hand that has let go may still be on its way to the film.
-      if (there && !view.camera.isReturning) {
+      // A hand that has let go may still be on its way to the film, and a turn may take longer.
+      const isStillTurning = this.heading === 'rest' && view.isTurning;
+      if (there && !view.camera.isReturning && !isStillTurning) {
         view.resting = this.heading === 'rest';
         this.heading = null;
         this.passing = false;

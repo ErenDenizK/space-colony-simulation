@@ -42,6 +42,31 @@ describe('a flight over a town', () => {
       expect(Math.abs(speeds[i]! - speeds[i - 1]!)).toBeLessThan(0.05 * most);
   });
 
+  it('goes over a hill that stands in its way', () => {
+    const floorAt = (x: number, z: number): number => Math.max(0, 20 - Math.hypot(x, z - 60) * 0.8);
+    const rise = riseOver(low, [], { floorAt })!;
+    low.forEach((at, k) => expect(at.y + rise[k]!).toBeGreaterThan(floorAt(at.x, at.z) + 3));
+    expect(rise[0]).toBe(0);
+  });
+
+  it('goes over what hangs in the air only in a town that floats', () => {
+    const envelope = { ...HOUSE, y: 3, hangs: true };
+    expect(riseOver(low, [envelope])).toBeNull();
+    const rise = riseOver(low, [envelope], { isOverAll: true })!;
+    expect(low[STEPS / 2]!.y + rise[STEPS / 2]!).toBeGreaterThan(3 + 9);
+  });
+
+  it('does not shoot up along a wall right before a window', () => {
+    const beside = { ...HOUSE, z: 16, height: 30 };
+    const rise = riseOver(low, [beside])!;
+    const step = low[1]!.distanceTo(low[0]!);
+    for (let k = 1; k < rise.length; k += 1)
+      expect(Math.abs(rise[k]! - rise[k - 1]!)).toBeLessThan(1.8 * step);
+    // An eye that hangs over the roofs already has nothing to wait for.
+    const above = riseOver(low, [beside], { isUpAlready: true })!;
+    expect(above[8]!).toBeGreaterThan(rise[8]!);
+  });
+
   it('stays as it is over open ground, far above roofs, and below what hangs in the air', () => {
     expect(riseOver(low, [{ ...HOUSE, x: 80 }])).toBeNull();
     expect(riseOver(way(new Vector3(0, 90, 0), new Vector3(0, 90, 120)), [HOUSE])).toBeNull();
