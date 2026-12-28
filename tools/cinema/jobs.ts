@@ -12,6 +12,7 @@ const [picks = '', jobs = ''] = process.argv.slice(2);
 /** So far in front of the eye everything must stay visible, at most, in meters. */
 const CLEARANCE = 9;
 
+type Lens = Omit<Vantage, 'place' | 'score' | 'marks'>;
 interface Pick {
   name: string;
   seed: number;
@@ -20,6 +21,7 @@ interface Pick {
   clock: number;
   best: Vantage | null;
   lot: Vantage | null;
+  simple: Lens | null;
   today: Eye;
   resting: { clearance: number; focus: number };
 }
@@ -27,12 +29,12 @@ const found = JSON.parse(readFileSync(picks, 'utf8')) as Pick[];
 writeFileSync(
   jobs,
   JSON.stringify(
-    found.map(({ name, seed, year, hour, clock, best, lot, today, resting }) => {
+    found.map(({ name, seed, year, hour, clock, best, lot, simple, today, resting }) => {
       const shot = (kind: string, eye: unknown): unknown => ({
         name: `${name}-${hour}-${kind}`,
         ...{ year, clock, eye },
       });
-      const lens = (v: Vantage): unknown => ({
+      const lens = (v: Lens): unknown => ({
         ...v.eye,
         clearance: Math.min(CLEARANCE, v.nearest),
         focus: v.focus,
@@ -42,6 +44,7 @@ writeFileSync(
         shots: [
           ...(best ? [shot('found', lens(best))] : []),
           ...(lot ? [shot('lot', lens(lot))] : []),
+          ...(simple ? [shot('simple', lens(simple))] : []),
           shot('today', { ...today, clearance: resting.clearance, focus: resting.focus }),
           { name: `${name}-${hour}-rest`, year, clock, rest: true },
         ],
