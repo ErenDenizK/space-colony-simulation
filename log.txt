@@ -1,4 +1,0 @@
-
-The workshop failed: Error: Command failed: cp -Rc .node_modules ./node_modules
-cp: ./node_modules: File exists
-
