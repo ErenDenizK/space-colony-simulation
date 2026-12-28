@@ -30,19 +30,22 @@ import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
-import { QUALITIES, type Quality } from '../view/stage.ts';
+import type { Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
 import { answerOfSky, deedsFor, type Deed, type Sky } from './deeds.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
+import { chooseQuality } from './device.ts';
 import { make } from './dom.ts';
 import type { Face } from './face.ts';
 import { nextShip } from './far.ts';
+import { isHeld } from './fingers.ts';
 import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
+import { noteVisit } from './leaving.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
 import { LANDS_BY_ITSELF, WORDS_FOR_CARD, wordsForStep } from './arrival/words.ts';
@@ -58,6 +61,10 @@ import { Answer, LUCKS } from './whatif.ts';
 export const YEARS = 100;
 /** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
 const WAITS_AT = 0.5;
+/** From here on down, the town decides how long a picture takes. */
+const IN_TOWN = 0.5;
+/** Milliseconds after the last change of the window until the picture takes on its size. */
+const SETTLES = 200;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** The same way after a landing, while the years wait for the eye. */
@@ -94,6 +101,9 @@ const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
 /** What a planet says to somebody new, as long as there is nothing else to say. */
 export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
+const ENDED =
+  'Last time, this page ended by itself, perhaps for want of memory. So the pictures are coarser today.';
+const LOST = 'The graphics card has dropped the picture. It is being drawn anew.';
 const OLD_LINK =
   'This link was made with older rules, so its story, or even its planet, may have changed.';
 
@@ -151,13 +161,6 @@ export interface Offer {
   readonly disabled?: boolean;
 }
 
-function chooseQuality(options: URLSearchParams): Quality {
-  const wish = options.get('quality');
-  if (wish === 'low' || wish === 'medium' || wish === 'high') return QUALITIES[wish];
-  const small = Math.min(screen.width, screen.height) < 600;
-  return QUALITIES[small ? 'low' : 'medium'];
-}
-
 function isImpossible(issue: PlanetIssue): boolean {
   return issue.severity === 'impossible';
 }
@@ -167,6 +170,10 @@ export class Visit {
   readonly options: URLSearchParams;
   readonly view: ColonyView;
   readonly quality: Quality;
+  /** Whether the last visit ended by itself, so that this one takes less. */
+  private readonly hasEnded: boolean;
+  /** Whether the graphics card has to draw everything anew after it had dropped it. */
+  private isReturning = false;
   private readonly jobs = new Jobs();
   /** What covers for the picture until the first one is there, on pages that have it. */
   private readonly curtain: Arrival | null;
@@ -277,15 +284,19 @@ export class Visit {
     attributes: { 'aria-hidden': 'true' },
   });
   /**
-   * How fine the pictures are while things move. It works only for those who ask for `pace` in the
-   * address, because small pictures still leave rows of dots while the eye moves. `scale` there
-   * holds one size, to look at it.
+   * How fine the pictures are while things move. Tools that ask for a quality get whole pictures,
+   * unless they ask for `pace` too, and `scale` in the address holds one size, to look at it.
    */
   private readonly pace: Pace | null;
   /** Whether the last step of the clock drew a picture in which something moved. */
   private hasMoved = false;
   /** Where the eye was when the pace began to learn what the card can do there. */
   private pacedAt = 0;
+  /** The size of the pictures that the card has held in the town, if it had to be a smaller one. */
+  private townScale = 1;
+  /** The size of the window as the picture has it, and when it takes on that of today. */
+  private shape = { width: innerWidth, height: innerHeight };
+  private reshapeAt = Infinity;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -301,14 +312,15 @@ export class Visit {
     this.canvas = canvas;
     this.curtain = curtain;
     this.options = options;
-    this.quality = chooseQuality(options);
+    // Only what is held in a hand ends a page for want of memory.
+    this.hasEnded = noteVisit() && isHeld();
+    this.quality = chooseQuality(options, this.hasEnded);
     this.shared = openShared(options, async (source, today) => {
       const lived = await this.jobs.shared(source, today);
       // The picture goes on while the next state is read.
       if (lived) await this.view.prepare(lived.state);
       return lived;
     });
-    this.pace = options.has('pace') ? new Pace() : null;
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
@@ -319,6 +331,10 @@ export class Visit {
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
+    const isTool = (options.has('quality') && !options.has('pace')) || options.has('scale');
+    // The small window draws fewer pictures than a screen shows, so their times say nothing.
+    this.pace = isTool || this.face.picturesPerSecond !== undefined ? null : new Pace();
+    canvas.addEventListener('webglcontextlost', () => this.face.fail(LOST));
     this.view.stage.onRefusal = (reason) => {
       console.error('The graphics card refuses a program.', reason);
       this.face.fail('Your graphics card cannot draw a part of this picture.');
@@ -328,13 +344,17 @@ export class Visit {
   /** Opens what the address asks for, and begins to draw. */
   open(): void {
     const { options, shared } = this;
-    addEventListener('resize', () => this.resize());
+    // While somebody pulls at the window or turns the tablet, the last picture fills it, cut to its
+    // shape. A new size makes all images of the card anew, which is worth doing once.
+    addEventListener('resize', () => (this.reshapeAt = performance.now() + SETTLES));
     // What may only be needed later waits for a moment in which no hand does anything.
     for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
     this.resize();
-    this.setScale();
-    this.canvas.addEventListener('webglcontextrestored', () => this.redraw());
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.isReturning = true;
+      this.redraw();
+    });
     this.seed = options.has('seed')
       ? clamp(Math.round(Number(options.get('seed'))) || 1, 1, 1000)
       : 1 + Math.floor(Math.random() * 1000);
@@ -349,7 +369,7 @@ export class Visit {
       void this.showPlanet(
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
-        oldLink ? OLD_LINK : INVITATION,
+        oldLink ? OLD_LINK : this.hasEnded ? ENDED : INVITATION,
       );
       // A landing would hide the words that an old link may tell another story now.
       const isWarned = oldLink && this.face.canStepIn;
@@ -1598,12 +1618,19 @@ export class Visit {
     this.redraw();
   }
 
+  /** Width of the picture for its height. For a moment, the window may have another one. */
+  private get aspect(): number {
+    return this.shape.width / this.shape.height;
+  }
+
   private resize(): void {
-    this.view.stage.resize(
-      innerWidth,
-      innerHeight,
-      Math.min(devicePixelRatio, this.quality.pixelRatio),
-    );
+    const { stage } = this.view;
+    this.reshapeAt = Infinity;
+    this.shape = { width: innerWidth, height: innerHeight };
+    stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, this.quality.pixelRatio));
+    // A picture that moves keeps at least one pixel for each point, but a coarse screen shows each.
+    if (this.pace) this.pace.least = Math.min(0.83, 1 / stage.sharpness);
+    this.setScale();
     this.redraw();
   }
 
@@ -1620,12 +1647,26 @@ export class Visit {
     const { pace } = this;
     if (!pace) return;
     const { position } = this.view;
+    const isInTown = position > IN_TOWN;
+    let isOther = false;
     if (Math.abs(position - this.pacedAt) > 0.15) {
+      // Whoever comes down again begins with what was found out the first time.
+      const comes = isInTown && this.pacedAt <= IN_TOWN;
       this.pacedAt = position;
-      pace.forget();
+      if (comes) isOther = pace.comeTo(this.townScale);
+      else pace.forget();
     }
     if (!this.hasMoved) pace.pause();
-    else if (pace.take(elapsed)) this.setScale();
+    else if (pace.take(elapsed)) isOther = true;
+    if (isInTown) this.townScale = pace.scale;
+    if (isOther) this.setScale();
+  }
+
+  /** Lets the pictures become finer while the eye rests. Those that add up hide the change. */
+  private refine(): void {
+    if (!this.pace || this.view.stage.eyeMoves || !this.pace.refine()) return;
+    if (this.view.position > IN_TOWN) this.townScale = this.pace.scale;
+    this.setScale();
   }
 
   private frame(now: number): void {
@@ -1636,6 +1677,8 @@ export class Visit {
     if (elapsed < 1000 / (this.face.picturesPerSecond ?? Infinity) - 8) return;
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
+    // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
+    if (now >= this.reshapeAt) this.resize();
     this.attend(now);
     // Each of them says whether something moves in the picture. All have to run.
     const moves = [
@@ -1660,11 +1703,18 @@ export class Visit {
       }
       // A picture that is not complete asks for the next one.
       this.dirty = false;
-      this.view.render(innerWidth / innerHeight);
+      this.view.render(this.aspect);
       this.face.drawOver();
+      if (this.isReturning && this.view.stage.isComplete) {
+        this.isReturning = false;
+        this.face.fail(this.run ? '' : INVITATION);
+      }
       if (moving) this.keepPace(elapsed);
-    } else if (this.view.stage.isUnfinished)
-      this.view.render(innerWidth / innerHeight, undefined, true);
+      this.refine();
+    } else if (this.view.stage.isUnfinished) {
+      this.view.render(this.aspect, undefined, true);
+      this.refine();
+    }
     this.hasMoved = moving;
     this.face.placeOver(now);
     this.view.work.isCovered = this.curtain?.isUp ?? false;

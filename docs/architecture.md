@@ -230,7 +230,7 @@ The programs of the ground hold only what a planet has: `Stage.fitGround` builds
 4. Glow, exposure, and tone curve.
 5. Edge smoothing, and a trace of noise against banding. On the page, small pictures add up to a whole one here instead.
 
-`Stage.setScale` says how large the first four steps are, as a share of the canvas. `gathering.ts` shifts the samples of each picture and remembers what the pictures before have gathered, and `shaders/gather.ts` lays the new one over it. `pace.ts` chooses the size from the time between two pictures. Tools draw whole pictures unless they ask for a scale. [Decision 0036](decisions/0036-small-pictures-that-add-up.md) has the reasons.
+`Stage.setScale` says how large the first four steps are, as a share of the canvas. `gathering.ts` shifts the samples of each picture and remembers what the pictures before have gathered, and `shaders/gather.ts` lays the new one over it. While the eye moves, each picture stands for itself. `pace.ts` chooses the size from the time between two pictures, and becomes finer only when the eye rests. `Visit.keepPace` gives a town its size behind the landing. `app/device.ts` says how fine pictures may be on a machine, and `app/leaving.ts` finds out whether the last visit broke off for want of memory. Tools draw whole pictures unless they ask for a scale. [Decision 0036](decisions/0036-small-pictures-that-add-up.md) has the reasons.
 
 ### The settlement
 

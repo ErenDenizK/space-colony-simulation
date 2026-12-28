@@ -467,3 +467,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Making something ready can cause the stop that it should prevent.** The first draws went out four at a time. On the Mac, the longest gap at the opening rose from 488 to 788 ms, and at a change of world from 75 to 325. Now there is one at a time, the next waits until the card is done, and nothing extra is drawn unless the page is calm or the eye waits for it.
 - **A number was blamed on the wrong change.** A walk with a gap of 291 ms was sent before the first draws existed, and was still explained with them. Compare the commit of a measurement with the change before naming a cause.
 - **On a slow line, the browser asks for all scripts before it reads the first line of a page.** The small picture then came last. It took 2.1 s, and 0.4 s once the scripts waited for it.
+
+## 2026-12-28: Tablets, and a pace for everybody
+
+- **Safari can end a page and load it again without a word.** The page cannot know why. It keeps a note while somebody is inside and takes it back when they leave, so a note that is left over means a visit that broke off.
+- **A larger invisible area for fingers does not reach out of a pane of glass.** Panes cut whatever leaves them, so the bars themselves had to grow.
+- **The workshop may be away for some minutes, and then `tools/shoot.ts` draws here.** Pictures of a Mac took 40 s each that way. `said.json` shows it: look at `ms` before trusting a time.
