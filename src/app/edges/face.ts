@@ -134,7 +134,7 @@ export class Edges extends PlayFace {
       (key) => this.openWorld(key),
       () => this.world.close(),
     );
-    this.told = new News(this.room, visit, this.story.node, (beat) => this.goToNews(beat));
+    this.told = new News(this.room, visit, this.story, (beat) => this.goToNews(beat));
     this.dock = new Dock(this.room, visit, play, () => this.touch());
     this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);

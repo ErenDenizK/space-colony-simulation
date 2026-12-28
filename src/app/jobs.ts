@@ -60,6 +60,10 @@ class LatestOnly {
   }
 }
 
+/** A worker for `Search`. It knows the rules and nothing of the picture, so it starts quickly. */
+export const startSecondLives = (): Worker =>
+  new Worker(new URL('./second-life-worker.ts', import.meta.url), { type: 'module' });
+
 export class Jobs {
   private readonly builder = new LatestOnly();
   private readonly runner = new LatestOnly();

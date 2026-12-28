@@ -310,7 +310,7 @@ describe('the report of an ending', () => {
     expect(ended).toBeGreaterThan(2);
   });
 
-  it('calls a storm the last push where many came before it', () => {
+  it('tells of a storm as the last trouble, not as the reason, where many came before it', () => {
     const context = landed('mars');
     const { state } = context;
     const storm = (): number =>
@@ -338,7 +338,7 @@ describe('the report of an ending', () => {
     state.outcome = { kind: 'died-out', day: state.clock.day, event };
     expect(writeReport(context).why).toBe(
       'The colony had been short of spare parts since year 6. ' +
-        'The last push came in year 10. A storm rises. ' +
+        'The last trouble on the trail came in year 10. A storm rises. ' +
         'The colony had come through 5 storms before it.',
     );
   });
