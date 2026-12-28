@@ -11,7 +11,7 @@ import { isSame, type Card, type Thing } from '../play/things.ts';
 import type { Visit } from '../visit.ts';
 import { CardPage, type Name } from './card.ts';
 import { isInWindow, type Box } from './outline.ts';
-import { BAR, EDGE, GAP, INSET, isNarrow, underTop, type Corner, type Room } from './room.ts';
+import { type Room, aboveBottom, edge, inset, isNarrow, underTop, type Corner } from './room.ts';
 
 /** Distance between the glass and the thing, with room for the corners, in pixels. */
 const AWAY = 15;
@@ -23,8 +23,7 @@ const USUAL = { width: 220, height: 132 };
  * What the pieces at the edges take away above and below. In a narrow window, the news stands under
  * the state of the world, and the tools over the line of years.
  */
-const above = (): number => (isNarrow() ? underTop() : INSET);
-const below = (): number => INSET + (isNarrow() ? BAR + GAP : 0);
+const above = (): number => (isNarrow() ? underTop() : inset.top());
 /** Sides in the order in which they are tried. */
 const SIDES = ['right', 'left', 'above', 'below'] as const;
 type Side = (typeof SIDES)[number];
@@ -163,8 +162,8 @@ export class Leaf {
     pane.measure();
     const { offsetWidth: width, offsetHeight: height } = page.node;
     // The distance of the eye stands at the right edge, so the arrow stays beside it.
-    const [left, right] = [EDGE, innerWidth - EDGE - BAR - GAP - width];
-    const [top, bottom] = [above(), innerHeight - below() - height];
+    const [left, right] = [edge.left, innerWidth - inset.right() - width];
+    const [top, bottom] = [above(), innerHeight - aboveBottom() - height];
     const share = Math.min(
       (right - left) / 2 / Math.max(1e-3, Math.abs(way.x)),
       (bottom - top) / 2 / Math.max(1e-3, Math.abs(way.y)),
@@ -192,13 +191,13 @@ export class Leaf {
     const spareAt = (side: Side): number => {
       switch (side) {
         case 'right':
-          return innerWidth - INSET - box.right - AWAY - width;
+          return innerWidth - inset.right() - box.right - AWAY - width;
         case 'left':
-          return box.left - AWAY - width - EDGE;
+          return box.left - AWAY - width - edge.left;
         case 'above':
           return box.top - AWAY - height - above();
         case 'below':
-          return innerHeight - below() - box.bottom - AWAY - height;
+          return innerHeight - aboveBottom() - box.bottom - AWAY - height;
       }
     };
     if (now && spareAt(now) >= 0) return now;
@@ -212,9 +211,11 @@ export class Leaf {
   private placeAt(box: Box, side: Side, width: number, height: number): Corner {
     const middle = (box.left + box.right) / 2;
     const at = (left: number, top: number): Corner => {
-      const low = innerHeight - below() - Math.max(height, USUAL.height);
+      const low = innerHeight - aboveBottom() - Math.max(height, USUAL.height);
       return {
-        left: Math.round(clamp(left, EDGE, Math.max(EDGE, innerWidth - INSET - width))),
+        left: Math.round(
+          clamp(left, edge.left, Math.max(edge.left, innerWidth - inset.right() - width)),
+        ),
         top: Math.round(clamp(top, above(), Math.max(above(), low))),
       };
     };
