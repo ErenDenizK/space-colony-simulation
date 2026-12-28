@@ -117,14 +117,37 @@ The large weather exists twice, on the card and in TypeScript, because the page 
 Left open:
 
 - **The first view of a world can be gray.** Resting on a clear day when nobody has asked for one is not built. It belongs into `src/app/visit.ts`.
-- **Two futures side by side share one sky,** that of the first of them.
+- **Two futures side by side share one sky,** that of the first of them, whichever of them grows faster. Nobody has looked at two that differ in a storm.
 - **The small globe of the interface** draws clouds of its own. They are of the same kind, and they stand still.
 - Storms still last 10 to 160 days, and still begin by lot (step 4).
 
+## What the second round of step 2 repaired
+
+A stranger looked at the films, and a doubter ran the parts without a card. What they found, and what became of it:
+
+- **A dark patch flashed over a sea, seen from space.** It was the band of a shower. It sweeps past in an hour or two, and all other weather needs days, so in a film it stood in one picture and live it crossed the sea in half a minute. An eye in space no longer sees it. The cloud of the storm stands there anyway. Neighboring pictures of the film `h` now differ by 5.3 of 255 at most, instead of 7.7.
+- **The clouds of a planet leapt when a storm was forgotten,** by up to 0.9 of a rank. The course of a storm now ends only when the air that its last lows had turned has been renewed. That takes up to 48.3 days.
+- **While years raced by, clouds pulsed.** Halfway between two skies, the mean of two ranks is no rank any more, and a planet with few clouds lost all of them. `meltedRank` turns the mean back into a rank, by as much as the two skies differ.
+- **Another future or another record left the old sky standing** while the clock stood. The map now asks for both of its moments whether they still follow from their causes.
+- **A page that had slept for a minute** showed the sky of before for 20 seconds. It now takes four.
+- **A white pillar of light stood on a sea under a closed night sky.** It was the road of a giant planet far away, which no cloud held back. The lamp of the night now asks the same weather as the star does.
+- **Bright lines ran around thin clouds,** because their rims stood in full light. And **the sea had a dark edge of stairs,** because mist was measured from the bed of the sea.
+- **Eight loved frames were gray.** They stand on clear days close by now, see [the choice](../look/choice.md).
+
+One finding was no fault of the weather: **a morning that turned to night** for five pictures is an eclipse by the giant of Maren. It lasts 1.8 hours, or 36 seconds at a week an hour, and its light goes and comes within a few seconds.
+
+**How often the star is hidden** on calm days, over the hours of day: 30 percent on Maren and 46 percent on TRAPPIST-1e. On Maren, the longest gray spell at noon was 6.3 days, which is 54 minutes for a visitor. Whether a town should be gray that often is a question for Eren. One rule for all worlds could make clouds less likely over towns outside of storms.
+
+Seen and left as it is:
+
+- **Combed strands** in some decks from space. They come from streaks that were tuned to look like streets of clouds, and without them decks looked like felt.
+- **Small square crumbs** beside clouds from orbit. They are 2 to 3 pixels wide at any size of the picture, so they come from the image of the air, which is drawn at half its size. That is older than this work and belongs to [C16](board.md).
+- **Clouds right overhead** can look smeared.
+
 ## What speaks against it
 
-- **A calm town in a gap was chosen for its beauty.** With real weather, the first view of a world may be gray. The page can open on the day that the list gives, and yet rest a moment on a clear one when nobody has asked for a day. The loved frames need days that are clear in the list.
+- **A calm town in a gap was chosen for its beauty.** With real weather, the first view of a world may be gray. The page can open on the day that the list gives, and yet rest a moment on a clear one when nobody has asked for a day. The loved frames have moved to clear days for the same reason.
 - **Storms of 10 to 160 days** are right for dust and wrong for rain. Step 4 makes wet storms short and frequent, which moves the balance of every wet world.
 - **Eren's first wish is beauty.** Clouds that move are worth nothing if they look worse than the still ones. The still map took days to get right, so its look is the bar.
-- **The four loved frames of the volcano** stand in a storm of the record, so step 1 has changed them. The white fog is gone and the mountain is clear, but the giant and the stars are now behind the clouds of the storm. In the evening those clouds glow. `shore-walk` has changed a little. Eren has to see all five. The other fifteen are the same as before.
+- **Eight loved frames have moved to other days,** the four of the volcano among them. Light, giant, and stars are back, but the clouds are others, and the white fog of the noon is gone. `shore-walk` has changed a little with step 1. Eren has to see all nine.
 - Clouds from above ([C16](board.md)) take the side of a small cloud from `fairHeap`, which `cloudBorder` in `air.ts` notes by the way. Whoever changes `cloudBorder` keeps that line.

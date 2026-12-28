@@ -26,6 +26,10 @@ A first version gave each storm an arm of cloud that passed over the town with e
 
 **The graphics card works the weather out for any moment,** in a small pass and a large one, and one picture draws a few strips of the next moment. Two moments lie in one map, and the picture goes from one to the other as the clock does.
 
+**An eye in space sees no showers.** A band passes in an hour or two and would only flash there, while all other weather needs days. From space, the standing cloud of the storm tells that it rains below. The band comes in on the way down.
+
+**Every light asks the same weather.** The star does, and so does the lamp of a night, be it a giant, a far planet, or the band of stars.
+
 **A storm makes no way for the eye.** On other days, clouds open over the town for whoever comes down to it. In a storm, that hole told of the eye and not of the weather, so whoever wants to see the town goes through the cloud.
 
 ## What was turned down
@@ -45,4 +49,6 @@ A first version gave each storm an arm of cloud that passed over the town with e
 - The map takes 102 MB on the card at medium and high quality, always. Before, it took 51 MB, and 144 MB in a storm.
 - The large weather is written twice, for the card and for the page, which has to know how open the sky over the town is. `tools/weather.ts` compares the two.
 - The first view of a world can be gray. Whether the page rests on a clear day when nobody has asked for one is open.
-- The light of a town in a storm is that of a closed sky, also between the showers. The loved frames that stand in a storm change with it, and Eren has to see them.
+- The light of a town in a storm is that of a closed sky, also between the showers.
+- Eight loved frames had become gray and stand on clear days close by now. Eren has to see them.
+- On calm days, the star is hidden from the town for 30 percent of the day hours on Maren and for 46 percent on TRAPPIST-1e. Whether that is right for beauty is open.
