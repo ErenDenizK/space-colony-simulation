@@ -4,6 +4,10 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: The ground of a town
+
+- **The place of a dune depended on which file came first.** The page measured the foot of a house from the first mesh that arrived, so the same town had other dunes for another eye. After the outlines were measured ahead, 11 of 20 loved frames had moved by more than the noise. The old code with the exact mesh gave the new dunes in 18 of 20 frames. When a repair moves the picture, change only the suspect in the old code and draw again.
+
 ## 2026-12-27: Looking back at the way of working
 
 - **A fast road is worth nothing while a slow one lies beside it.** The workshop on the Mac drew six pictures in half a minute, and still helpers spent 82% of the next hour and a half in calls of more than 20 seconds, more than in the two days before it opened (61%). Three causes, each a line of ours: a closed workshop sent everybody to this machine at once, one missing answer kept them here for twenty minutes, and `tools/turns.ts`, which our own briefs told them to use, drew here in any case. Now jobs wait in line while the Mac measures, and `turns.ts` lets tools ask the workshop first. Measure after each repair whether the thing itself got better, not whether the tool works. An hour later it had not: over 80% still. The larger cause was that the Mac closed its workshop six times in that hour to measure frame times, for more than half of it. The next one is ours: each helper ran the whole suite several times.
