@@ -151,11 +151,11 @@ describe('an eye that has never drawn an object', () => {
     const draw = (): Texture =>
       eyes.draw({ scene, camera, image, each: (_, step) => step({} as Town) }, nothing);
     eyes.set('stores', true);
-    for (let i = 0; i < 2; i += 1) draw();
+    for (let i = 0; i < 3; i += 1) draw();
     expect(eyes.advance(1)).toBe(true);
     for (let i = 0; i < 2; i += 1) draw();
     expect(eyes.advance(1)).toBe(false);
-    expect(shown.map((one) => one.length)).toEqual([1, 2, 3, 3]);
+    expect(shown.map((one) => one.length)).toEqual([0, 1, 2, 3, 3]);
   });
 });
 

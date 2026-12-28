@@ -68,7 +68,7 @@ interface Drawer {
   towns: Set<Town>;
   /** What it draws of the scene, while it is open. */
   drawn: WebGLRenderTarget | null;
-  /** Materials of objects that it has drawn with. */
+  /** Its last pass and the materials of objects that it has drawn with. */
   met: WeakSet<Material>;
   /** Whether it has left out things in the last picture, because their materials are new to it. */
   isMeeting: boolean;
@@ -378,7 +378,9 @@ export class Eyes {
     const before: [Mesh, Material | Material[]][] = [];
     const hidden: Mesh[] = [];
     const { sight, met } = drawer;
-    let hasMet = false;
+    // The first picture has the ground and the last pass to meet.
+    let hasMet = !met.has(drawer.over);
+    met.add(drawer.over);
     drawer.isMeeting = false;
     /** Leaves out what would be the second new thing in this picture. */
     const meet = (worn: RawShaderMaterial): Material => {
