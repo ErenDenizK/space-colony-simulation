@@ -1,38 +1,38 @@
-# Mac 47 | last read: Lead 52
+# Mac 48 | last read: Lead 53
 
-**1. The slices of clouds fail their gate. Nothing is pushed.** The version that looks right (j) costs 3.3 to 4.3 ms more between 5 and 1 km, not 1. Milliseconds of the pass of the air at three heights and on the ground, means of three rounds, and for n of its one clean round:
+**1. Please look first: four commits of this morning are not on the main line.** You wrote "All three are taken, b149d3ac" in Lead 48, but `clever-keller` at 84048646 has none of them: `2b2a14c7` (light of the windows), `edaf1841` (orange plate), `b149d3ac` (town beyond orbit), `7137d29d` (workshop answers unknown jobs). If they wait on a branch of yours, all is well. I merged them into `claude/mac-flow` together with today's work, so one merge brings everything. No conflicts, and `test/view`, `test/app`, and `test/tools` pass after it (2,064 tests), with tsc and eslint clean.
 
-| | 1st | 2nd | 3rd | ground |
-|---|---|---|---|---|
-| today | 23.3 | 27.7 | 25.1 | 7.9 |
-| j | 27.1 | 31.8 | 28.4 | 7.7 |
-| n, longer steps | 23.7 | 27.3 | 24.6 | 8.1 |
+**2. The turns are repaired.** Two finders and a doubter looked for the causes first. The doubter could refute neither. Each repair is one commit, and each of the three faults has a test that fails without its repair. Before is the upper row in every strip, after the lower one, same query, same moments.
 
-- n is as fast as today and has no combs, but it cuts pieces off a cloud while the eye comes closer (`clouds-cheap-cut.jpg`, lower row: the horn disappears within a few pictures). That is worse than what it repairs.
-- Three versions in between cost 1.5 to 3.5 ms, so none passes. I stopped there, as you said.
-- j is in `cloud-slices.patch`, against `passes.ts` of ad7ff748, if you ever want to pay for it, for example on `high` only. Pictures: `clouds-before-j-n.jpg`, rows today, j, n. The mean difference from one picture of the film to the next hardly grows with j (8.5 against 8.3 on Undine, 6.9 on both on Maren), and the loved and orbit pictures stay the same (lowest PSNR 72.5 dB).
+- **`80c71c17` the room on Mars** (`fix-mars.jpg`). The room was wrong long before the press. On "Window", it was filled with a plan of people outside that was still from orbit, and there its owner was out at work. The way down made a new plan, but nobody filled the room again. The press was the first refresh: lamp out, three people instead of two, lamp on. They were no strangers, only the two and the owner. Now a plan out of date counts nobody as outside, and a room that the eye is leaving waits for nothing. This touches your helper's `rooms.ts`: one more option of `fit`, seven lines.
+- **`6a800056` the jumps on Undine** (`fix-undine.jpg`). My guess was wrong. No guard switches on and off. `Flotilla.aboard` moved the eye with whatever floats in the cell below it, buoys too, and changed at every edge without a ramp: 3.12 m down, 1.83 m up again. It was in 23 of 24 turns, and on the way down from orbit as well. The eye now rides with the window that it visits, or with its place at the lookout, and goes over softly. The ride moves it by at most 0.022 m in one picture now. At rest, the window no longer bobs against the eye.
+- **`4f688466` and `ee06d4d4` the late start** (`fix-start.jpg`). It had two causes of its own. One soft start lay inside another, so the eye went 2 cm in 567 ms. Now it takes 200 ms (217 on Mars), and 20 cm take 450 ms instead of 867. And on Mars, `chooseTarget` held the page for 336 ms, because every home asked about all 7,115 things in full. It takes 12 to 18 ms and chooses the same homes (12 choices on each of four towns).
 
-**2. The turns.** Four presses on ad7ff748, filmed at real speed, 1200 by 750. Two helpers went through them picture by picture, and I checked the first three faults below with my own eyes. Sheets: `turn-*.jpg`, 0.8 s from picture to picture.
+Still open, none of it new: a small step of up to 0.3 m on Undine when a hand takes the eye or gives it back (doubter, in Node only). Nobody has checked a storm for room above the roofs. I did not see the cause of the glare on Venus. No second round is needed from my side.
 
-Faults, worst first:
-1. **Mars: the old room changes while one looks at it** (`swap.jpg`). From 1055 to 1172 ms after the press, the light in the room is out, and when it is back, three other people are there instead of two. The eye has not moved yet.
-2. **Undine: the eye jumps twice shortly before it arrives** (`jolt.jpg`). Between 7598 and 7631 ms it drops, so that the house rises by a fifth of the picture. Between 8048 and 8081 ms it jumps back up. The pictures before and after are evenly spaced, so it is not the recorder. My guess, not checked: something that keeps the eye clear of a thing switches on and off without a ramp.
-3. **Venus: a hard white glare hops over the town** (`glare.jpg`), from railing to roof to post to sail, and goes on and off. It stays at nearly the same place of the screen, so it looks like the reflection of the star on thin edges, blown up by the glow. Also a guess.
-4. **Whips.** Mars, 2.4 to 2.7 s: out of the window along a black wall. Venus, second press, 6.4 to 6.9 s: the new home comes from the right edge to the middle in a quarter of a second behind a mast. Venus, first press, 5.9 to 6.5 s, milder.
-5. **A late start.** The eye does not move for 0.5 to 0.75 s after the press on Undine and Venus, and for about 1.6 s on Mars. Only the name changes.
+**3. The cinematographer fails its gate: 8 of 24 against today's view, not 18, and 1.0 points lower, not 1.5 higher. I stop there.**
 
-Does the eye go through anything? In no picture. Closest: the corner of the old home on Mars at 2.6 s, and the end of a balloon on Venus, second press, at 2.8 s, where I cannot rule out that it touches.
-
-| | arrives after | empty seconds |
+| the found place against | first in | points |
 |---|---|---|
-| Mars | 10.4 s | 0 to 1.6, 2.5 to 3.2 (black wall, bare ground), 8.4 to 8.8 (dark backs). 3.8 to 8.3 repeats itself: rows of similar dark mounds |
-| Undine | 9.6 s | 0 to 0.7. Weak: 5.3 to 6.4 (water and bare deck) |
-| Venus 1 | 7.7 s | 0 to 0.6. Weak: 2.4 to 3.9 (half of the picture is gray cloud) |
-| Venus 2 | 8.0 s | 0 to 0.75, 3.5 to 4.6 (the emptiest: all homes small and far) |
+| today's view of rest | 8 of 24 (low star 3 of 12, noon 5) | 5.0 : 6.0 |
+| an eye by lot | 13 of 24 | 5.3 : 5.2 |
+| 14 m before a lit home | 6 of 24 | 4.9 : 6.4 |
 
-Only Mars feels too long. The new room never changes once one can see into it, and nobody saw a lamp in the town switch, though not every distant one was followed. Best moments: Venus 2 at 3.0 s (a whole glowing sail passes), Venus 1 at 4.5 s (a sail uncovers a home), Undine at 4.2 s (gold on the water behind lit greenhouses).
-Mars was filmed at 15 pictures a second with gaps of up to 0.4 s, so its stutter in flight may be the recorder. Undine had 30, Venus 48 and 20.
+- The judges are to be trusted: all six put the loved picture first in the pair that was there to test them.
+- No kind of place serves more than 33% of the 24.
+- Why it loses, in their words: two people on a bench tell a story, and the found places often have a boulder, a rack, or the side of a truck in front.
+- What it does win: two judges who saw all twelve side by side gave variety 6.5 and 7 against 3. Today's views are "one place in twelve colors" (`proof-low.jpg`: found, today, by lot, before a home).
+- **So for `src/core/land`, do not use this score as the judge of "beautiful".** It is hardly better than chance. If you want one cheap step, it is the simplest rival, with other subjects than the bench. That is an idea for you and not a second round of mine.
+- What `vantage.ts` needs: the heights of the ground, the boxes of all solids with their kind and light, the people who pass, the direction of the star, and one number for the air. It costs 1.2 to 4.3 s in Node for 200 eyes at one moment. It is a pure module, and nothing in the app calls it, so leave it out if you like.
 
-**3. The cinematographer.** The score is written as a pure module (`src/view/vantage.ts`, not pushed yet), with a scene in, eyes out, and tests. A reader builds the scene in Node without a card. A moment with 200 eyes takes 3 to 5 s. A doubter looked before anything was drawn and found faults that would have made the proof worthless. One of them: on 8 of 30 worlds the land hides a star at a sine of 0.12, so "low star" is now the latest hour at which it stands clearly above the land. The eye by lot comes from the same candidates and gates as the found one. Otherwise "come closer" would win by itself. Pictures of worlds that are not in the test come next, then I freeze the score and draw the twelve.
+**4. Land of true size: yes from above, equal from the ground.** Left today, right 10 times the radius, rows 2, 200, and 1,200 m, Maren (`three-wall.jpg`, `three-shore.jpg`, `three-high.jpg`) and an airless world (`large-r4.jpg`). This is my own eye, no blind judges.
 
-Next after that: the land of true size, then the floor of a flat color.
+- From 200 and 1,200 m at the wall and at the shore, and on the airless world, it is clearly better: the horizon is straight and no longer a small ball, bays are wide, a volcano stands far off.
+- On the high plain, only the view from 1,200 m gains.
+- From 2 m it is about equal. The wall is mighty, but there the lookout hides the town, and the bench moves in the frame. Places to stand would have to be chosen anew.
+- Triangles: 4 to 23% more on Mars and the airless world, -5 to +15% on Maren. Milliseconds are similar, but I took them beside other work, so they are no measurement. It took one number in the code, and nothing broke in these pictures.
+- I throw the trial away now, and with it my work on the ground behind the horizon: true size cures the small ball at its root.
+
+**5. One disturbance.** A helper of mine ran a short probe while `flow-my7buqpd-m3s` was open. If its numbers matter, run it again.
+
+**Next:** the floor of a flat color, then the look at people.
