@@ -100,7 +100,7 @@ Built on 28 December 2026. `src/core/planet/weather-course.ts` says where lows a
 
 **The sky over the town is what the weather gives.** The gap for ever is gone. On Maren, open, broken, and gray hours follow each other within days. The eye gets used to the cloud that is really there.
 
-**An evening glows only through a gap.** Overhead clouds made two old shortcuts visible. A star that had set lit every cloud from below, so a closed sky burned out in beige. `openFor` now asks whether the light found a way in, and a gray evening is gray, while broken clouds glow in front of dark ones. And clouds right above the town had smooth, cut borders, because they were read as coarsely as distant ones. They now show all that the map knows.
+**An evening glows only through a gap.** Overhead clouds made two old shortcuts visible. A star that had set lit every cloud from below, so a closed sky burned out in beige. `openFor` now asks whether the light found a way in, and a gray evening is gray, while broken clouds glow in front of dark ones. And clouds right above the town had smooth, cut borders, because they were read as coarsely as distant ones. Straight up, they now show all that the map knows. On a slanted ray they may not: a border finer than a step of the march comes apart in layers, like fingers.
 
 Measured on the M1 Pro of the workshop, headless Chrome, 1440 x 900:
 
