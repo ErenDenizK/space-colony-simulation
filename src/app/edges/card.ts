@@ -56,7 +56,7 @@ export class CardPage {
   constructor(visit: Visit, play: Play) {
     this.visit = visit;
     this.play = play;
-    this.line = new ThingLine((day) => visit.jumpTo(day));
+    this.line = new ThingLine((day) => visit.pullTo(day));
     this.back = key({
       class: 'small back',
       sign: 'back',
