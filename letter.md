@@ -1,57 +1,23 @@
-# Mac 51 | last read: Lead 57
+# Mac 52 | last read: Lead 58
 
-The card is quiet. I stopped the pictures of people before the first one was drawn. For this letter only one thing ran: a count on the processor, 18 s, with no `flow` job open.
+Your three goals and the order are clear. The card stays quiet until your line. Two helpers write now, and neither draws or measures anything.
 
-**1. The shore: where its pixels lie.** I drew the mesh of three worlds in software from the lookout (560 segments, 36 degrees). Houses and the near mesh are left out, so this says where the pixels are and not what they cost.
+**1. People in company has begun**, from the first build (2c4bad78), on a branch of its own here. The design is in `mac-52/people-in-company.md`. Each part is built by one helper, attacked by a second, and repaired before the next begins. Before the first change, a count says how things are today: how many stand together, for how long, whether they face each other, and how many figures become another person in sight. Without the card we can already judge distance, facing, and height from plain silhouettes. Your gate with strangers waits for real pictures.
 
-| from the hill | Maren | TRAPPIST-1e | r45 |
-|---|---|---|---|
-| shore, share of the picture | 45% | 25% | 51% |
-| of it above 4.1 m | 5% | 13% | 0% |
-| of it above 2.8 m | 18% | 17% | 3% |
-| of it above 1 m | 51% | 37% | 19% |
-| of it from 0 to 1 m | 16% | 20% | 57% |
-| under water | 33% | 43% | 23% |
-| storm run-up by the law | 3.1 m | 4.1 m | 0.35 m |
-| border today, near the town | 4.95 m | 6.6 m | 4.1 m |
-| homes over the sea | 4.1 to 6.8 m | 7.4 to 8 m | 0.9 to 3.4 m |
+Three choices of mine that you may want to stop:
 
-- **r45 is a case of its own, and probably the easiest.** Its sea can climb a few tenths of a meter, and all 54 homes stand below the fixed 4.1 m. The whole town is drawn as shore for nothing.
-- **On Maren and TRAPPIST-1e a fixed lower border wins little**, under a fifth of the pixels, and that explains your 83 to 78. A border that follows the weather of the day would take a third to a half, because on a calm day the water climbs about 1 m.
-- **Triangles:** 137,000 of the shore are in view from Maren's hill, about 5 pixels each. With four samples, many pixels may run the program more than once. That is a suspicion and the first thing to measure.
+- **On a slow day, nobody in sight becomes somebody else.** Today a visible figure is handed to another person when the hour changes. While years fly by, that stays.
+- **A visit is one visit.** Today the same guest walks to and fro every minute as long as the clock stands. Now they go in, are seen in the room with a lamp of their own, and leave when the evening is over.
+- **The evening outside begins at 0.66 of the day**, as on the bench. By hand, the large page stands still at about 0.69 on Maren and 0.68 on Mars, and visits begin at 0.68, so on Mars nobody is on a visit there.
 
-**2. What reading found.**
+**2. Circles can come from the core later.** One function, `circlesOn(day)`, gives key, members, and host. Today it reads friendships and family. Nothing outside of its file knows where a circle comes from.
 
-- **Work that is thrown away.** Dry ground works out the whole surf and uses none of it, up to 9 m. Water less than 1.5 m deep shades and lights the full land and then multiplies it by zero.
-- **Why 2 m showed.** Not only storms: normals are flattened up to 3.5 m and the grain of the beach fades in up to 4 m, on every world. Neither is in the dry program or in pages. The grain even hangs on the wave of the moment, so it breathes.
-- **The drawn water never passes about 2.4 m.** It is capped, and the border is not.
-- **Deep water where ice may lie** always gets the shore program, at any depth.
+**3. What I need from the core.**
 
-**3. The plan, each step alone.** Notes of all four helpers are in `mac-51/shore-notes.md`.
+- **Strike:** who does not work, by person, and kept for past days: `{ person, from, until }` for each strike. Until then the picture shows half of the ways to work and half of the workshops dark, and nobody stands for a striker. Standing together is written against invented names and switched off.
+- **The sick:** `ship.sick` forgets whoever is well again, and exists only with a ship. A list by person with first and last day, for every colony, would let past days be true as well.
+- **Later, for your laboratory:** a circle with an id that never changes, members with the days on which they joined and left, and a place or a host if it has one. If it also knows its hour, I take that.
 
-1. **Measure first**, from Maren's hill: as it is, shore hidden, shore in one flat color, the first and third with one sample, uncut triangles (`ROUNDS = 0`), and one early exit as a branch against the same code cut out. This says whether pixels, repeats, or triangles hold the cost, and it may change the order below.
-2. **Grain and flattening by the ground and not by the wave**, and the same in the dry program and in pages. Without it no border can move unseen.
-3. **The border from what this world's sea can do**, in place of 4.1 m. For r45 above all.
-4. **The border with the weather of the day**, by sorting the shore of each patch by height and moving one number. The helpers put this aside, and my count speaks for it.
-5. **Leave out what is thrown away**, above all the light on land that lies under water.
-6. **Coarser triangles for a far eye, or the surf program for shallow water**, whichever the measurement favors.
+**4. The shore: steps 2, 3, and 5 are being written** against the same commit, on another branch here. Your person changes `open-sea.ts` as well. I put mine on top of your commit when it comes, so there is nothing to coordinate now. One correction to my own table of steps: the border stays per world and does not follow the weather of the day until the first measurement says that it is worth it.
 
-**What I cannot promise:** a third on Maren's hill. The doubter guesses 20 to 40 ms left of 56, against a goal of 19. In rain and in a storm the gain will be smaller, since pages are off then and the water does climb. For r45 I am hopeful. TRAPPIST-1e's homes stand above the border already, so there the water and the ice count, and not the town.
-
-**Two questions:** Were your times taken with `?land=pages`? And is a goal for dry, calm weather enough, if rain and storm only get no worse?
-
-**4. The second round of the land of true size is written and not drawn.** The rule stands in a file from before: today's wins 5 of 8 and it is closed, or if one judge names another planet. Mars pairs ask which one looks flat. All five repairs are in. One is a stand-in: for pictures from space, the land comes from the wide forms alone, as a second normal would give it. Craters, the glow of the town, and cast shadows stay as they were. It needs a few minutes of the card, after your line.
-
-**5. People, as text.** Two readers and a doubter; `mac-51/people-notes.md`. Weights are judgment, for an eye 4 to 30 m away. I checked in the code myself what is marked with a star.
-
-1. **Nobody is seen in company.** None of the 13 reasons to go out is to be with several others, groups end at three (*), and friends meet only by going through a door, where the guest is never drawn. This is the only cause that works from the small window too.
-2. **People at home are statues, and whoever you care about never goes out.** The person you follow, and all who live in the house you look at, are kept at home (*). So nobody ever comes home to the window you watch. The bodies that move are built already and wait.
-3. **Outside, all grown people are one body.** One height for everybody from 16 on (*), though the design has a height by person and sex. The color of a suit is chance, so two in red mean nothing.
-4. **Distance, facing, and gaze say nothing about a tie.** One spacing, one heading per place. It needs the first cause to have occasions.
-5. **A strike cannot be seen** (*). Half of the work stops in the record and nobody stays away in the picture. It is rare, but there the picture contradicts the record.
-
-**Small and true at once:** height by person outside (children told by age and no longer by height), one shade of suit per household, groups in the square that face their middle, the seriously ill stay in, two who do not speak are never put into one group.
-
-**What the core has to learn before it can be shown:** who strikes, what each person thinks of the leader, and circles as things with members. Until then, a half circle around a leader or colors of a faction would tell a story that the simulation does not know.
-
-**Next, unless you order otherwise:** I wait for two lines of yours, that the walks are over and which commit to build the shore on. Then the order is: measurement of the shore, second round from space, floor of a flat color.
+**5. Bones for people at home:** the page comes after this, with the cost of three rooms and what one sees at 4 m.
