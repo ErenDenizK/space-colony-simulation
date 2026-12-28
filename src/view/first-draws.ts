@@ -1,0 +1,202 @@
+/**
+ * The first draw with each program, before anybody can see it.
+ *
+ * A program that the card has finished is not ready for every use. Cards of Apple, and drivers that hand
+ * the work to Metal or Direct3D, build the last part when something is first drawn: for the formats of
+ * the image, its samples, how colors are mixed, and how the corners lie in memory. The picture waits for
+ * that. So each program draws one triangle without any size into an image of its own that nobody looks
+ * at, of the same kind and with corners that lie the same way. It is done a few times per picture.
+ */
+
+import {
+  BufferAttribute,
+  BufferGeometry,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  InstancedInterleavedBuffer,
+  InstancedMesh,
+  InterleavedBuffer,
+  InterleavedBufferAttribute,
+  Mesh,
+  PerspectiveCamera,
+  Points,
+  Scene,
+  type Material,
+  type TypedArray,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+} from 'three';
+import { meshOf } from './objects/model.ts';
+
+/** How something is drawn: by itself, in many places at once, or as points. */
+export type Way = 'one' | 'many' | 'points';
+
+/** One use of a program. */
+export interface Use {
+  material: Material;
+  /** How its corners lie in memory. See `tinyLike`. */
+  corners: BufferGeometry;
+  way: Way;
+  /** An image of the kind that it is drawn into. */
+  into: WebGLRenderTarget;
+}
+
+type Rows = BufferAttribute | InterleavedBufferAttribute;
+
+const roomLike = (array: TypedArray, length: number): TypedArray =>
+  new (array.constructor as new (length: number) => TypedArray)(length);
+
+/** The same layout of corners with room for a single triangle, all of whose corners are in one place. */
+export function tinyLike(geometry: BufferGeometry): BufferGeometry {
+  const tiny =
+    geometry instanceof InstancedBufferGeometry
+      ? new InstancedBufferGeometry()
+      : new BufferGeometry();
+  if (tiny instanceof InstancedBufferGeometry) tiny.instanceCount = 1;
+  const buffers = new Map<InterleavedBuffer, InterleavedBuffer>();
+  const like = (rows: Rows): Rows => {
+    if (rows instanceof InterleavedBufferAttribute) {
+      const { data, itemSize, offset, normalized } = rows;
+      const make =
+        data instanceof InstancedInterleavedBuffer ? InstancedInterleavedBuffer : InterleavedBuffer;
+      const own = buffers.get(data) ?? new make(roomLike(data.array, data.stride * 3), data.stride);
+      buffers.set(data, own);
+      return new InterleavedBufferAttribute(own, itemSize, offset, normalized);
+    }
+    const make =
+      rows instanceof InstancedBufferAttribute ? InstancedBufferAttribute : BufferAttribute;
+    const own = new make(roomLike(rows.array, rows.itemSize * 3), rows.itemSize, rows.normalized);
+    own.gpuType = rows.gpuType;
+    return own;
+  };
+  for (const [name, rows] of Object.entries(geometry.attributes))
+    tiny.setAttribute(name, like(rows as Rows));
+  if (geometry.index) {
+    const { array } = geometry.index;
+    tiny.setIndex(
+      new BufferAttribute(
+        array instanceof Uint16Array ? new Uint16Array(3) : new Uint32Array(3),
+        1,
+      ),
+    );
+  }
+  return tiny;
+}
+
+/** The corners of objects as `Copies` lays them out: of those that stay, and of those with joints. */
+export function tinyCopies(): BufferGeometry[] {
+  return [false, true].map((moves) => {
+    const { geometry } = meshOf({
+      position: new Float32Array(9),
+      normal: new Int8Array(12),
+      paint: new Uint8Array(12),
+      trait: new Uint8Array(12),
+      ...(moves && { joint: new Uint8Array(12) }),
+      index: new Uint16Array(3),
+      parts: [3, 0, 0],
+    });
+    geometry.clearGroups();
+    geometry.setAttribute('state', new InstancedBufferAttribute(new Float32Array(4), 4));
+    if (moves) {
+      const poses = new InstancedInterleavedBuffer(new Float32Array(8), 8);
+      geometry.setAttribute('pose', new InterleavedBufferAttribute(poses, 4, 0));
+      geometry.setAttribute('other', new InterleavedBufferAttribute(poses, 4, 4));
+    }
+    return geometry;
+  });
+}
+
+export class FirstDraws {
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera();
+  private readonly isReady: (material: Material) => boolean;
+  private readonly programOf: (material: Material) => number | null;
+  /** Uses that nothing has been drawn with yet, the first ones first. */
+  private cold: Use[] = [];
+  /** What has been drawn already. Many materials share a program, and many worlds share all of it. */
+  private done = new Set<string>();
+
+  constructor(
+    renderer: WebGLRenderer,
+    isReady: (material: Material) => boolean,
+    programOf: (material: Material) => number | null,
+  ) {
+    this.renderer = renderer;
+    this.isReady = isReady;
+    this.programOf = programOf;
+    this.scene.matrixWorldAutoUpdate = false;
+  }
+
+  /** Takes what will be drawn with from now on, the most urgent first. */
+  expect(uses: readonly Use[]): void {
+    this.cold = [...uses];
+  }
+
+  /** The card has lost everything. */
+  forget(): void {
+    this.done.clear();
+  }
+
+  /** Whether something is left that a picture would have to wait for. */
+  get isCold(): boolean {
+    return this.cold.length > 0;
+  }
+
+  /** Draws with up to so many programs that the card has finished. Returns how many it were. */
+  draw(most: number): number {
+    const { renderer, cold } = this;
+    let drawn = 0;
+    const left: Use[] = [];
+    for (const [i, use] of cold.entries()) {
+      if (drawn >= most) {
+        left.push(...cold.slice(i));
+        break;
+      }
+      if (!this.isReady(use.material)) {
+        left.push(use);
+        continue;
+      }
+      const key = this.keyOf(use);
+      if (this.done.has(key)) continue;
+      this.done.add(key);
+      this.drawOne(use);
+      drawn += 1;
+    }
+    this.cold = left;
+    if (drawn > 0) renderer.setRenderTarget(null);
+    return drawn;
+  }
+
+  private drawOne({ material, corners, way, into }: Use): void {
+    const thing =
+      way === 'many'
+        ? new InstancedMesh(corners, material, 1)
+        : way === 'points'
+          ? new Points(corners, material)
+          : new Mesh(corners, material);
+    thing.frustumCulled = false;
+    if (thing instanceof InstancedMesh) thing.instanceMatrix.array.fill(0);
+    this.scene.add(thing);
+    this.renderer.setRenderTarget(into);
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      // Or it would spoil every draw after it.
+      this.scene.remove(thing);
+      if (thing instanceof InstancedMesh) thing.dispose();
+    }
+  }
+
+  private keyOf({ material, corners, way, into }: Use): string {
+    const { blending, blendSrc, blendDst, blendEquation } = material;
+    const mixes = [blending, blendSrc, blendDst, blendEquation, material.colorWrite].join();
+    return [
+      this.programOf(material) ?? material.uuid,
+      corners.uuid,
+      way,
+      into.texture.uuid,
+      mixes,
+    ].join(' ');
+  }
+}
