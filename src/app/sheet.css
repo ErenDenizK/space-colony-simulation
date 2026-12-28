@@ -503,6 +503,82 @@ input[type='range']::-moz-range-thumb {
   margin-top: 14px;
 }
 
+/* What decided it: one question about the end, one beside each step, and answers that grow */
+.question {
+  margin-top: 14px;
+}
+
+.ask-whole,
+.ask-step {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.ask-whole {
+  width: 100%;
+  border-color: var(--warm);
+  text-align: center;
+}
+
+.ask-whole:hover,
+.ask-step:hover {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+
+.question:not(.no-hint) > .hint + .ask-step {
+  border-color: var(--warm);
+}
+
+/* What has been asked is a heading over its answer. */
+.asked > .ask-whole,
+.asked > .ask-step {
+  padding: 0;
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+  cursor: default;
+}
+
+.no-hint > .hint,
+.asked > .hint {
+  display: none;
+}
+
+.report .question .hint,
+.caution,
+.meaning-of-dots,
+.question:not(.asked) .told {
+  color: var(--quiet);
+}
+
+.report .question .hint {
+  margin-block: 0 6px;
+}
+
+.turn .when,
+.turn .counts {
+  color: var(--quiet);
+}
+
+.turn .counts {
+  display: block;
+}
+
+.question .lucks:empty {
+  display: none;
+}
+
+.chain .question {
+  margin-block: 8px 6px;
+}
+
+.after:not(:empty) {
+  margin-top: 10px;
+}
+
 /* Many lucks: each dot is a colony, at the year of its end. */
 .lucks {
   margin-top: 14px;
@@ -1181,6 +1257,8 @@ footer {
     min-height: 44px;
   }
 
+  .question:not(.asked) > button,
+  .after > button,
   .play,
   .others .quiet,
   .small button,

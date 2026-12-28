@@ -7,6 +7,7 @@ import {
   electronicsFor,
   emptyStocks,
   eventsOf,
+  isUndone,
   living,
   luck,
   luckOfEach,
@@ -256,7 +257,10 @@ export const maintenanceSystem: ColonySystem = {
         (0.5 + 4.5 * worn * worn) *
         (1.8 - 0.8 * care) *
         (1 + STORM_ON_TURBINES * gusts);
-      if (happensWithin(chance(structure.id).uniform(), rate, STEP_DAYS)) {
+      if (
+        happensWithin(chance(structure.id).uniform(), rate, STEP_DAYS) &&
+        !isUndone(context, 'failure', structure.id)
+      ) {
         const causes: EventCause[] = [];
         if (storm && gusts > 0.2) causes.push({ event: storm.event });
         if (care < 0.6) {

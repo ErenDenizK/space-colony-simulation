@@ -5,6 +5,7 @@
 
 import {
   BufferAttribute,
+  type BufferGeometry,
   CustomBlending,
   DepthTexture,
   GLSL3,
@@ -30,6 +31,7 @@ import {
   type PerspectiveCamera,
   type WebGLRenderer,
 } from 'three';
+import { tinyLike, type Use } from './first-draws.ts';
 import { clamp } from '../core/math.ts';
 import { dropsAbove, fallSpeed, hitsAbove, thinnestOf, type Shower } from './rain.ts';
 import {
@@ -232,6 +234,21 @@ export class Rainfall {
     one.images = null;
     one.drawn = null;
     if (this.held === one) this.held = null;
+  }
+
+  /**
+   * How each of its programs is used: what falls draws into the `picture`, and the edges of the roofs into an
+   * image like `eaves`, with the corners of a whole `screen`.
+   */
+  uses(picture: WebGLRenderTarget, eaves: WebGLRenderTarget, screen: BufferGeometry): Use[] {
+    const falling = [...this.boxes, this.splashes, this.drips].map(({ geometry, material }) => ({
+      ...{ material, corners: tinyLike(geometry), into: picture },
+    }));
+    return [...falling, { material: this.eaves, corners: screen, into: eaves }].map((use) => ({
+      ...use,
+      way: 'one',
+      isLater: true,
+    }));
   }
 
   /** All that a shower needs and a dry day does not, so that the page can have it made before. */
