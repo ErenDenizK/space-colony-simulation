@@ -600,9 +600,10 @@ function rockRow(look: Look): Uint8Array<ArrayBuffer> {
 const WEATHER_STRIPS = 4;
 /**
  * Part of the arm of a front that lies over the town while no shower says it: between two of them, and
- * where nothing liquid falls. There the town stands at its rear edge and keeps the light of the star.
+ * where nothing liquid falls. There it stands upwind, as a wall that does not reach the town. Under a
+ * star that never moves, the wind blows toward that star, so the wall never hides it.
  */
-const FRONT_RESTS = { rains: 1.6, snows: 1.2 };
+const FRONT_RESTS = { rains: 1.6, snows: -0.35 };
 /** Strength from which on a storm has all of its cloud. See `wetStorm`. */
 const FRONT_WHOLE = 0.45;
 /** What `uSpray` holds on a planet without a sea. */
