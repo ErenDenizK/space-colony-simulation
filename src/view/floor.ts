@@ -63,8 +63,6 @@ const HALVES = [12, 62, 325] as const;
 const PRINTED = 2;
 /** Coarser texels than this do not show prints, in meters. */
 export const SKETCHED_PRINTS = 0.05;
-/** Stones are wider than prints, and still dark at their foot from a hill. */
-const SKETCHED_STONES = 0.17;
 /** Width of the squares that prints are looked for in, in meters, and how many of them are kept. */
 const PRINT_SQUARE = 20.48;
 const MOST_SQUARES = 160;
@@ -368,8 +366,8 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(place);
     this.own.uTexel!.value = texel;
     const steps = [this.scene];
-    if (texel <= SKETCHED_STONES && this.contacts.visible) steps.push(this.contactScene);
     if (texel <= SKETCHED_PRINTS) {
+      if (this.contacts.visible) steps.push(this.contactScene);
       const mesh = this.printsIn(place);
       this.printScene.clear();
       if (mesh) steps.push(this.printScene.add(mesh));
