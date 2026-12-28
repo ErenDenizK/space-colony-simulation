@@ -1,0 +1,24 @@
+
+> space-colony-simulation@0.0.0 shaders
+> node tools/shaders.ts
+
+node:internal/modules/esm/resolve:241
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module './cases.ts' imported from ./tools/shaders.ts
+    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+    at moduleResolve (node:internal/modules/esm/resolve:846:10)
+    at defaultResolve (node:internal/modules/esm/resolve:973:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:756:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:776:38)
+    at nextStep (node:internal/modules/customization_hooks:189:26)
+    at resolve (file://./tools/shaders.ts:27:9)
+    at nextStep (node:internal/modules/customization_hooks:189:26)
+    at resolveWithHooks (node:internal/modules/customization_hooks:417:10)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:802:16) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file://./cases.ts'
+}
+
+Node.js v26.15.0
