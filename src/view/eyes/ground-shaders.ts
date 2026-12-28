@@ -396,7 +396,7 @@ void main() {
 #endif
 #elif !defined(HOSTED)
   int finish = int(vKind.x + 0.5);
-  if (finish == ${FINISH.soil} && uAirShape.w < 0.5 && uAfloat.z < 0.5) {
+  if (finish == ${FINISH.soil} && uCloudWorld < 0.5 && uAfloat.z < 0.5) {
     vec3 n = normalize(vNormal);
     vec3 up = normalize(vPosition - uCenter);
     vec3 planet = onPlanet(vPosition);
