@@ -2,8 +2,10 @@
 
 import {
   DataTexture,
-  FloatType,
+  DataUtils,
+  HalfFloatType,
   LinearFilter,
+  RGBAFormat,
   RGFormat,
   Vector2,
   Vector3,
@@ -13,7 +15,6 @@ import {
   type RawShaderMaterial,
   type Texture,
 } from 'three';
-import { groundTable, halvesOf } from '../ground-table.ts';
 import type { ShownColony } from '../shown.ts';
 import type { WorldData } from '../world.ts';
 import { groundMakeup, STEPS, type GroundMakeup } from './ground.ts';
@@ -25,9 +26,11 @@ const WATER = new Vector4(0.005, 0.024, 0.041, 1);
 const METHANE = new Vector4(0.013, 0.013, 0.014, 0);
 
 function makeupTexture({ ice, frozenAir }: GroundMakeup): DataTexture {
-  const data = new Float32Array(STEPS * 2);
-  for (let i = 0; i < STEPS; i += 1) data.set([ice[i]!, frozenAir[i]!], i * 2);
-  const texture = new DataTexture(data, STEPS, 1, RGFormat, FloatType);
+  // Half as long as usual, because the cards of many tablets cannot blend between longer numbers.
+  const data = new Uint16Array(STEPS * 2);
+  for (let i = 0; i < STEPS; i += 1)
+    data.set([DataUtils.toHalfFloat(ice[i]!), DataUtils.toHalfFloat(frozenAir[i]!)], i * 2);
+  const texture = new DataTexture(data, STEPS, 1, RGFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
@@ -35,12 +38,19 @@ function makeupTexture({ ice, frozenAir }: GroundMakeup): DataTexture {
 }
 
 /** The layers of rock with nothing left of their colors but how well each one holds. */
-function hardnessOf(table: DataTexture): DataTexture {
-  const { rock, climate } = halvesOf(table);
-  return groundTable(
-    rock.map((value, i) => (i % 4 === 3 ? value : i % 4 === 0 ? 255 : 0)),
-    climate,
+function hardnessOf(strata: DataTexture): DataTexture {
+  const data = Uint8Array.from(strata.image.data as Uint8Array, (value, i) =>
+    i % 4 === 3 ? value : i % 4 === 0 ? 255 : 0,
   );
+  const { width, height } = strata.image;
+  const texture = new DataTexture(data, width, height, RGBAFormat);
+  texture.wrapS = strata.wrapS;
+  texture.wrapT = strata.wrapT;
+  texture.minFilter = strata.minFilter;
+  texture.magFilter = strata.magFilter;
+  texture.generateMipmaps = strata.generateMipmaps;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export class GroundSight implements Sight {
