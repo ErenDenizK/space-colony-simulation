@@ -1896,7 +1896,7 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform float uContrast; // more from orbit, where no air lies in between
+uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
@@ -1931,8 +1931,11 @@ void main() {
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
-  color *= pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
-  color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot)));
+  float stops = log2(max(light, 1e-5) / uPivot);
+  // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
+  // third of it would be white.
+  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y);
+  color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
 }

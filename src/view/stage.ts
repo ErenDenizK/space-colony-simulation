@@ -1077,7 +1077,7 @@ export class Stage {
       uImage: value<Texture | null>(null),
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
-      uContrast: value(1),
+      uContrast: value(new Vector2(1, 0)),
       uColorfulness: value(1),
       uPivot: value(0.2),
       uHalo: value(new Vector3()),
@@ -2467,8 +2467,8 @@ export class Stage {
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
     // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
     // Houses then stand dark in front of the glow, and their windows shine.
-    const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
-    const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
+    const dazzles = smoothstep(-0.4, 0.95, toward) * smoothstep(0.55, 0.1, sine);
+    const lowStar = lerp(0.6, 1, smoothstep(0.05, 0.38, sine)) * lerp(1, 0.13, dazzles);
     // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
     // and the land lies dark below it.
     const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
@@ -2513,19 +2513,20 @@ export class Stage {
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
-    develop.uContrast!.value = lerp(
-      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
+    const given = lerp(
+      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight,
       ORBIT_CONTRAST,
       toDay,
     );
     // Smog has lent its contrast already.
     const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
-    develop.uContrast!.value += 2.7 * veil + flat * (1 - height);
+    const contrast = given + 2.7 * veil + flat * (1 - height);
+    const lowers = dusk * (1 - toDay);
+    (develop.uContrast!.value as Vector2).set(contrast, lowers);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
-    const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
       1 +
-      (contrast - 1 - 2.4 * veil) * CONTRAST_COLORS -
+      (contrast + lowers - 1 - 2.4 * veil) * CONTRAST_COLORS -
       (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
