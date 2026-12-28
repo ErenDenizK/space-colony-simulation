@@ -413,22 +413,26 @@ function flood(
   learn(context, 'flood', event, wet.length, caught.length);
 }
 
-/** Depth of what a great storm carries into a calm yard in one step, in meters. */
-const DRIFT_METERS = 0.35;
+/**
+ * Depth of what an ordinary storm carries into a calm yard in ten days, in meters. Sand creeps along
+ * the ground and fills a yard by a hand's width, and snow comes by the knee (estimates).
+ */
+const DRIFT_METERS = { sand: 0.15, snow: 0.4 };
 /** Person-days that it takes to clear a yard of one meter of it. */
 const CLEARING = 9;
 
 function drift(context: ColonyContext, land: Land, state: LandState, storm: number): void {
   const { footing } = land;
   const { strength } = context.state.environment.storm!;
-  const carried =
-    clamp(footing.windReach, 0, 1.2) *
-    Math.max(
-      footing.loose * (1 - footing.wet) * (1 - footing.frozen),
-      footing.snow * (1 - footing.crusted),
-    );
-  if (carried < 0.05) return;
-  const depth = DRIFT_METERS * carried * clamp(strength ?? 1, 0.4, 2.8);
+  const sand =
+    DRIFT_METERS.sand *
+    footing.loose *
+    (1 - footing.wet) *
+    (1 - footing.frozen) *
+    (1 - footing.snow);
+  const snow = DRIFT_METERS.snow * footing.snow * (1 - footing.crusted);
+  const depth = clamp(footing.windReach, 0, 1.2) * (sand + snow) * clamp(strength ?? 1, 0.4, 2.8);
+  if (depth < 0.01) return;
   const buried: Structure[] = [];
   let sum = 0;
   for (const structure of context.state.structures) {
@@ -447,11 +451,14 @@ function drift(context: ColonyContext, land: Land, state: LandState, storm: numb
   }
   state.drifts += sum;
   if (buried.length === 0) return;
-  const what = footing.snow > 0.3 ? 'snow' : 'dust';
-  const known = state.lessons.findLast((one) => one.blow === 'drift');
+  const what = snow > sand ? 'snow' : 'dust';
+  // The same storm goes on for weeks. One line about it is enough.
+  const { startDay } = context.state.environment.storm!;
+  const last = state.lessons.findLast((one) => one.blow === 'drift');
+  const isNews = !last || last.day < startDay;
   const event = record(context.state, {
     kind: 'drift',
-    weight: buried.length > 2 ? 2 : known ? 0 : 1,
+    weight: !isNews ? 0 : buried.length > 4 ? 2 : 1,
     text: `The storm fills the yards with ${what}. ${nameAll(buried)} cannot be reached until somebody digs.`,
     causes: [
       { event: storm },
