@@ -7,7 +7,7 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import type { Appearance } from '../../src/view/appearance.ts';
 import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
-import { ErrandRecord } from '../../src/view/errands.ts';
+import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
 import { shadeIn } from '../../src/view/shades.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
@@ -297,6 +297,44 @@ describe('a slow day', () => {
     expect(reached).toBeGreaterThan(20);
     expect(renamed).toBeGreaterThan(4);
   }, 60_000);
+});
+
+describe('two who live in different houses', () => {
+  it('part behind one door, and do not change their minds about which', () => {
+    const day = 12_000;
+    const { homes, living, idle } = record.on(day, 0.5);
+    const grown = [...homes].filter(
+      ([id, house]) => house >= 0 && looksOn(day)(id).ageYears > 20 && idle.has(house),
+    );
+    let pairs = 0;
+    for (let i = 0; i + 1 < grown.length && pairs < 12; i += 2) {
+      const [[one, home], [other, second]] = [grown[i]!, grown[i + 1]!];
+      const goal = grown.at(-1 - i)![1];
+      if (home === second || goal === home || goal === second) continue;
+      pairs += 1;
+      const { traffic } = crowdOn();
+      const errand: Errand = {
+        ...{ kind: 'visit', people: [one, other], home, about: one, to: { structure: goal } },
+      };
+      const planAt = (seconds: number, errands: Errand[]): void =>
+        traffic.plan(
+          {
+            ...{ outings: { errands, homes, idle, living }, seconds, anew: seconds === 0 },
+            ...{ near: { x: 0, z: 0 }, fast: false, stands: () => true },
+          },
+          looksOn(day),
+        );
+      planAt(0, [errand]);
+      const ends = new Set<number>();
+      for (let seconds = 0.25; seconds < 60; seconds += 0.25) {
+        if (seconds >= 5 && seconds % 1 === 0) planAt(seconds, []);
+        for (const { errand: now } of walkers(traffic, seconds))
+          if (now?.kind === 'home') ends.add(now.home);
+      }
+      expect([...ends].filter((house) => house !== home)).toEqual([]);
+    }
+    expect(pairs).toBeGreaterThan(5);
+  });
 });
 
 describe('the height of somebody outside', () => {

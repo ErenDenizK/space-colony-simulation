@@ -205,12 +205,16 @@ class Words {
         const trade = occupation ? TRADES[occupation] : 'works';
         return `${name} ${trade}, and ${goes} ${where}${company}.`;
       }
-      case 'home':
-        return `${name} goes home to ${this.place(home)}${company}.${
+      case 'home': {
+        // Those who were out together part behind one door, and some of them live elsewhere.
+        const goesHome = (house ?? ABOARD) === home;
+        const where = this.place(home);
+        return `${name} ${goesHome ? `goes home to ${where}${company}.` : `goes to ${where}${company}.${lives}`}${
           ageOn(person, day) >= GROWN && tiesOf(this.state, id, day).length === 0
             ? ` ${person.female ? 'She' : 'He'} has no family here, and no friend.`
             : ''
         }`;
+      }
     }
   }
 

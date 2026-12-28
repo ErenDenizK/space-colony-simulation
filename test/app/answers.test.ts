@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerTo, wordOn } from '../../src/app/answers.ts';
+import { structureName } from '../../src/core/colony/colony.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../../src/core/colony/types.ts';
@@ -41,6 +42,21 @@ describe('answers', () => {
               }
             }
     expect(kinds.size).toBeGreaterThan(8);
+  });
+
+  it('call the house at the end of a way home only of those who live there', () => {
+    const day = 9000;
+    const { homes } = record.on(day, 0.78);
+    const [one, home] = [...homes].find(([, house]) => house >= 0)!;
+    const [other, own] = [...homes].find(([, house]) => house >= 0 && house !== home)!;
+    const errand = { kind: 'home', people: [one, other], home, to: { structure: home } } as const;
+    const textOf = (person: number): string =>
+      answerTo(state, { kind: 'walker', person, errand, homeward: true }, day)!.text;
+    const nameOf = (house: number): string => structureName(state.structures[house]!);
+    expect(textOf(one)).toContain(` goes home to ${nameOf(home)} with `);
+    expect(textOf(other)).toContain(` goes to ${nameOf(home)} with `);
+    const [name] = state.people[other]!.name.split(' ');
+    expect(textOf(other)).toContain(`${name} lives in ${nameOf(own)}.`);
   });
 
   it('call family by the right word', () => {

@@ -587,7 +587,7 @@ export class Traffic {
 
   /**
    * Sends people home as themselves once their errand is over. A group stays together until the door
-   * of the first of them. Returns false for those who are behind a door already.
+   * of one of them, and keeps to it, although another one leads after a turn. Returns false for those who are behind a door already.
    */
   private goHome(
     walk: Walk,
@@ -601,10 +601,12 @@ export class Traffic {
     const people = walk.figures.map(({ person }) => person);
     const usable = (house: number | null | undefined): house is number =>
       house !== null && house !== undefined && isUsed(house);
-    const house = homes.get(people[0]!);
+    const before = structureOf(walk.home);
+    const houses = people.map((person) => homes.get(person));
+    const own = houses.find((house) => house === before) ?? houses[0];
     const home =
-      (usable(house) ? this.places.of({ structure: house }, people[0]!) : null) ??
-      (usable(structureOf(walk.home)) ? walk.home : this.openPlace(walk, isUsed));
+      (usable(own) ? this.places.of({ structure: own }, people[0]!) : null) ??
+      (usable(before) ? walk.home : this.openPlace(walk, isUsed));
     walk.isOver = true;
     if (isStranger) walk.errand = null;
     const goesOn = walk.to.key === home?.key;
