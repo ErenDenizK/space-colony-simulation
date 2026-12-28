@@ -89,6 +89,21 @@ describe('the map of the weather', () => {
     }
   });
 
+  it('shows the card the other half before anybody needs it, and never the one in the picture', () => {
+    const map = new WeatherMap({ value: null }, 64);
+    map.setWorld(clouds, facts, look.radius);
+    const halves: (0 | 1 | undefined)[] = [];
+    const draw = (_: unknown, __: WebGLRenderTarget, half?: 0 | 1): void => void halves.push(half);
+    map.rehearse(draw);
+    expect(halves, 'without a moment').toEqual([]);
+    map.follow(at(12, 0, 'stands'));
+    map.draw(draw);
+    halves.length = 0;
+    map.rehearse(draw);
+    expect(halves).toEqual([1 - map.share]);
+    expect([map.isDrawn, map.isDrawing]).toEqual([true, false]);
+  });
+
   it('goes on with the clock and stays true to the day', () => {
     for (const [pace, off, leap] of [
       [WEEK_AN_HOUR, 0.02, 0.01],

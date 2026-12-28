@@ -170,7 +170,7 @@ import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
-import { WeatherMap, type WeatherMoment } from './weather-map.ts';
+import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';
@@ -1907,6 +1907,7 @@ export class Stage {
       this.drawWeather(WEATHER_STRIPS);
       await new Promise((done) => setTimeout(done));
     }
+    if (world === this.world) weatherMap.rehearse(this.inWeather);
   }
 
   /**
@@ -1934,14 +1935,17 @@ export class Stage {
   }
 
   private drawWeather(strips?: number): void {
-    const gl = this.renderer.getContext();
-    this.weatherMap.draw((material, target, half) => {
-      // three.js knows no way to draw into two of four channels, and does not touch this by itself.
-      if (half !== undefined) gl.colorMask(half === 0, half === 0, half === 1, half === 1);
-      this.draw(material, target);
-      if (half !== undefined) gl.colorMask(true, true, true, true);
-    }, strips);
+    this.weatherMap.draw(this.inWeather, strips);
   }
+
+  /** Draws a strip of the weather. */
+  private readonly inWeather: Drawing = (material, target, half) => {
+    const gl = this.renderer.getContext();
+    // three.js knows no way to draw into two of four channels, and does not touch this by itself.
+    if (half !== undefined) gl.colorMask(half === 0, half === 0, half === 1, half === 1);
+    this.draw(material, target);
+    if (half !== undefined) gl.colorMask(true, true, true, true);
+  };
 
   /** Whether nothing on the way down to a window has to be left out any more. */
   get isComplete(): boolean {
