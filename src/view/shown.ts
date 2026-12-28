@@ -200,6 +200,9 @@ export interface Watch {
 const GATHERS = 0.2;
 /** After so many years, a raft looks as old as it ever will. */
 const OLD_RAFT_YEARS = 40;
+/** Heights of the bare ground that are kept. A large town asks for some 3000 in its first century. */
+const MOST_BARE = 20_000;
+
 /** After so many broken joints, mended places are all over it. */
 const MENDED_ALL_OVER = 10;
 
@@ -292,7 +295,7 @@ export class ShownColony {
     this.stays = assignWindows(state.people, this.reading.lastDay);
     this.windward = place.world.surface.wind + Math.PI;
     this.walkers = new Walkers(state, place.facts, place.world.surface.wind);
-    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.floor, (person) =>
+    this.traffic = new Traffic(this.plan, this.reading.layout.places, this.wayFloor, (person) =>
       this.walkers.speedOf(person),
     );
   }
@@ -1256,6 +1259,23 @@ export class ShownColony {
   private readonly ground = (x: number, z: number): number =>
     groundAt(this.place.world, this.place.terrain, x, z) +
     padLift(this.reading.layout.settled.pads, x, z);
+
+  /** The bare ground at the corners of ways. The planet keeps it, and working it out takes long. */
+  private readonly bare = new Map<string, number>();
+
+  /** The same as `floor`, for ways that people take again and again. */
+  private readonly wayFloor = (x: number, z: number): number => {
+    if (this.plan.fleet) return this.floor(x, z);
+    const key = `${x} ${z}`;
+    let height = this.bare.get(key);
+    if (height === undefined) {
+      // Rovers ask for places on their way too, and never twice for the same one.
+      if (this.bare.size >= MOST_BARE) this.bare.clear();
+      height = groundAt(this.place.world, this.place.terrain, x, z);
+      this.bare.set(key, height);
+    }
+    return height + padLift(this.reading.layout.settled.pads, x, z);
+  };
 
   /**
    * Where a live body stands before anything has changed the ground. The shader adds all that has,
