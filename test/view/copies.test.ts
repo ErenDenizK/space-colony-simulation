@@ -103,6 +103,16 @@ describe('copies of a moving object', () => {
     expect((shadow.geometry.getAttribute('pose') as BufferAttribute).getX(0)).toBe(5001 + 2 * 8);
   });
 
+  it('throw no shadow where they are narrower than a point of its map', () => {
+    const copies = new Copies(() => materials);
+    copies.set([copyOf(modelWith({}), 0, 0.3)]);
+    const castersAt = (texel: number): number => {
+      copies.chooseCasters(beamOf(camera), 0, texel);
+      return copies.depths.children.reduce((sum, mesh) => sum + (mesh as InstancedMesh).count, 0);
+    };
+    expect([castersAt(0.01), castersAt(100)]).toEqual([1, 0]);
+  });
+
   it('count as moving from their first change until they have rested for a while', () => {
     const model = modelWith({});
     const copies = new Copies(() => materials);
