@@ -8,6 +8,10 @@
 
 import type { ColonyState } from '../core/colony/types.ts';
 import { ABOARD, MOST_TOGETHER, type Errand } from './errands.ts';
+import type { Handling } from './holding.ts';
+import { BUNDLE, BUNDLE_VARIANTS } from './objects/haulage.ts';
+import type { Placement } from './settlement.ts';
+import type { Outsider } from './traffic.ts';
 
 /** Hours between which somebody sets out with all that they own, as shares of the day. */
 const SETS_OUT = [0.29, 0.86] as const;
@@ -16,6 +20,39 @@ const SETS_OUT = [0.29, 0.86] as const;
 export function bedOf({ people, ship }: ColonyState, person: number, day: number): number | null {
   const house = people[person]!.homes.findLast((home) => home.day <= day)?.house ?? null;
   return house ?? (ship && ship.aboard > 0 ? ABOARD : null);
+}
+
+/** Where the middle of a bundle is before somebody: ahead of them and above the ground, in meters. */
+const CARRIED = { ahead: 0.37, up: 1.02 };
+/** Below this size, a child has a hand free for whoever walks beside it. */
+const CARRIES_FROM = 0.7;
+
+/** What people carry over to their new house, and what their hands do. */
+export function bundlesOf(outside: readonly Outsider[]): {
+  carried: Placement[];
+  hands: Map<number, Handling>;
+} {
+  const carried: Placement[] = [];
+  const hands = new Map<number, Handling>();
+  for (const { errand, person, scale, x, y, z, heading } of outside) {
+    if (errand?.kind !== 'move in' || scale < CARRIES_FROM) continue;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const at = (left: number, ahead: number, up: number): [number, number, number] => [
+      x + (cos * left + sin * ahead) * scale,
+      y + up * scale,
+      z + (cos * ahead - sin * left) * scale,
+    ];
+    const [atX, atY, atZ] = at(0, CARRIED.ahead, CARRIED.up);
+    carried.push({
+      ...{ kind: 'bundle', variant: person % BUNDLE_VARIANTS, structure: null, scale },
+      ...{ x: atX, y: atY, z: atZ, heading },
+    });
+    // One hand on each side of it, below its middle.
+    const grip = (side: number): [number, number, number] =>
+      at(side * (BUNDLE.width / 2 + 0.01), CARRIED.ahead - 0.02, CARRIED.up - 0.08);
+    hands.set(person, { grips: { L: grip(1), R: grip(-1) }, stoop: 0 });
+  }
+  return { carried, hands };
 }
 
 export class MovingOut {

@@ -10,7 +10,7 @@
  */
 
 import type { Triple } from '../../objects/src/body/skeleton.ts';
-import { clamp, lerp } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import type { Goal } from './errands.ts';
 import { Carts, reachOf, type Cart, type Piece, type Pose, type Stand } from './carts.ts';
@@ -18,6 +18,7 @@ import {
   alongRod,
   carryingGrips,
   gripsOn,
+  drawnOut,
   onShoulder,
   swung,
   swungAround,
@@ -39,9 +40,11 @@ import {
 } from './lifting.ts';
 import {
   CART_HOLDS,
+  DOLLY,
   FORK_LONG,
   FORK_PARTS,
   RAKE_LONG,
+  RAMMER_LONG,
   ROLL_LONG,
   ROLL_STEPS,
   WAGON,
@@ -52,7 +55,7 @@ import { PORCH } from './objects/porch.ts';
 import { afterActs, stickPose, type RaisedModel, type TimedAct } from './objects/raising.ts';
 import { actVariant, stickVariant } from './objects/scaffold.ts';
 import type { Place } from './places.ts';
-import { besideOf, routeAround, type Block } from './routes.ts';
+import { besideOf, isIn, isThrough, routeAround, type Block } from './routes.ts';
 import type { Placement } from './settlement.ts';
 import { isBehind, type Cover } from './sites.ts';
 import { stacked } from './survey/panels.ts';
@@ -62,13 +65,14 @@ import { turnTo } from './walk.ts';
 
 /**
  * Shares of the labor in which the scaffold goes up with its cloth, and comes down again. The first
- * panel goes from the pile into the house at the end of the first one, see `survey/panels.ts`, and
- * the last act is due a little before all is done, so nobody has to hurry.
+ * panel goes from the pile into the house at the end of the first one, and the last one before the
+ * second, see `survey/panels.ts`. The last act is due a while before all is done, because somebody
+ * has to walk to each of them.
  */
 const UP = [0.06, 0.34] as const;
-const DOWN = [0.95, 0.99] as const;
+const DOWN = [0.91, 0.975] as const;
 /** With so much of the labor done, the building stands whole behind its closed cloth. */
-const WHOLE = 0.94;
+const WHOLE = 0.9;
 /** How far from the cloth somebody stands who works on it, in meters. */
 const AT_ARM = 0.56;
 /** The same below an eave over which somebody pushes bars. */
@@ -79,15 +83,23 @@ const IN_REACH = 1.95;
 const GOES_IN = 0.68;
 /** After this share of its time, a high bar is in its place, and the fork comes back. */
 const IS_LIFTED = 0.8;
-/** How far from the foot of a piece somebody stands who takes it, and holds it, in meters. */
-const REACH = 0.9;
-const HELD = 0.44;
-/** The foot of a piece is so high above the ground while somebody carries it, and at most. */
-const CARRIED = 0.06;
-const LIFTED = 0.16;
-/** Seconds to lift a panel, and to take hold of a cart. */
-const LIFTS = 3.4;
+/**
+ * How somebody rolls a piece on a dolly: how far it is to their left, or with a roll of canvas before
+ * its poles, how far its middle is behind them, and how far they pull it off its rack, in meters.
+ */
+const ROLLS = { aside: 0.38, asideRoll: 0.6, behind: 0.8, out: 0.42 };
+/** A piece that heavy turns no faster than this, in radians in a second. */
+const TURNS = 0.9;
+/** It is so much higher on its way from a rack to a dolly, in meters. */
+const LIFTED = 0.03;
+/** Seconds to pull a panel off its rack or push it onto one, and the shares for the dolly. */
+const LIFTS = 5;
+const LAYS = 0.3;
+/** Seconds to take hold of a cart, and to put it straight and let go of it. */
 const HOLDS = 1.2;
+const STRAIGHTENS = 2.4;
+/** How fast people walk with what they pull, as a share of their usual speed. */
+const PACE = { panel: 0.6, load: 0.8 };
 /** Seconds to take a load from the wagon, to put up one bar or one pole, and to set a roll down. */
 const TAKES = 2.6;
 const STICKS = { bar: 2.8, pole: 5.2, high: 8.8, outer: 12 };
@@ -102,26 +114,38 @@ const ALONG_WAGON: readonly number[] = [0, 0.75, -0.75];
 /** Whoever is this near to a site looks how far to the side they can go, in meters. */
 const SEES_SITE = 14;
 const MOST_BESIDE = 1.2;
+const SEES_THING = 5;
+const LOOKS_AHEAD = [0, 0.7, 1.4];
+/** Where somebody stands at a pole: how far along the wall from it, and how far out, in meters. */
+const AT_POLE = { along: 0.34, out: 0.4 };
 const AT_RAKE = [1.2, 0.95];
 const AT_LAMP = [-1.2, -0.95];
+const AT_DOLLY = [0, 0.35, -0.35];
+/** Two who work at the same bar stand at least so far apart, in meters. */
+const NEXT_TO = 0.45;
 /** Forks hang in hooks at the side of a wagon where people work, so high above its bed, in meters. */
 const FORK_SLOTS = [0.02, 0.09, 0.16] as const;
 /** Meters of cloth that somebody pulls up in a second go by the seconds of its act, at most these. */
 const LONGEST_PULL = 14;
 /** Seconds that somebody rakes at one place, ties a knot, and only looks. */
 const RAKES = [9, 16] as const;
-const TIES = [6, 11] as const;
-const STANDS = [4, 8] as const;
+const RAMS = [7, 11] as const;
+const TIES = [4, 7] as const;
+const STANDS = [2.5, 5] as const;
 /** After an act, somebody looks at it for so many seconds. */
 const LOOKS = 0.6;
 /** So many people put up a scaffold side by side, or take it down. */
-const SIDE_BY_SIDE = 3;
+const SIDE_BY_SIDE = { up: 3, down: 4 };
 /** Nobody works closer to somebody else than this, in meters. */
 const APART = 1.2;
+/** Whoever pulls something joins a way that leads on ahead of them within so many meters. */
+const JOINS = 14;
 /** From the end of a way to where people turn off it, in meters. */
 const TURNS_OFF = 4.4;
 /** Whoever pulls something walks straight on for so long at both ends of the way, in meters. */
-const STRAIGHT = 1.8;
+const STRAIGHT = { panel: [1.8, 1.8], cart: [1.8, 4] } as const;
+/** How far to the side they turn back, in meters. */
+const LOOP = 0.8;
 /** Whoever has not been seen for so many seconds does not come back. */
 const LOST = 40;
 /** Bars and rolls that lie on a full wagon. */
@@ -130,6 +154,13 @@ const FULL = { sticks: 72, rolls: 24 };
 const LAMP = { right: 0.44, ahead: 1.5 };
 /** How high the ends of a rake are while somebody works with it, and how far it goes, in meters. */
 const RAKING = { high: 1.12, low: 0.1, reach: 0.42, every: 2.6 };
+/** How high a rammer goes, how often it falls in seconds, and how far from a pole, in meters. */
+const RAMMING = { high: 0.3, every: 1.25, beside: 0.17 };
+/**
+ * Others bring panels to the yard and take some away, and the state only tells how many lie there. So
+ * that number changes while one of them stands there, or after so many seconds without anybody.
+ */
+const ALONE = 45;
 
 /** What somebody does where they stand. */
 interface Task {
@@ -161,6 +192,10 @@ interface Job {
   loads: Load[];
   /** The one that they are putting somewhere, which is not on the shoulder. */
   inWork: readonly Load[];
+  /** The place of their fork on the wagon, from the moment at which they have chosen it. */
+  fork: number | null;
+  /** The direction of the piece that they roll. */
+  rolls: number;
   /** When somebody was last seen, in seconds. */
   lost: number;
 }
@@ -215,8 +250,9 @@ interface Site {
   /** Where the wagon with all of that is, or null as long as it is not there. */
   wagon: Cart | null;
   lamp: 'wagon' | 'held' | 'stands';
-  /** Who goes around with the rake. */
+  /** Who goes around with the rake, and with the rammer. */
   raker: number | null;
+  rammer: number | null;
   /** The part of the labor that the state says is done. */
   done: number;
   /** Pieces that the state has brought there, and that lie there. The first only grows. */
@@ -249,6 +285,8 @@ export interface YardNow {
   racks: readonly Placement[];
   panels: number;
   way: ArrayLike<number>;
+  /** The middle of its edge before which the carts wait, with the direction into it. */
+  gate: Stand;
 }
 /** The way between the ends of two paths. */
 export type WayBetween = (from: ArrayLike<number>, to: ArrayLike<number>) => number[];
@@ -258,7 +296,7 @@ const between = (a: Pose, b: Pose, share: number): Pose => {
   return {
     x: lerp(a.x, b.x, t),
     z: lerp(a.z, b.z, t),
-    up: lerp(a.up, b.up, t) + LIFTED * 4 * t * (1 - t),
+    up: lerp(a.up, b.up, t) + 4 * LIFTED * t * (1 - t),
     face: a.face + turnTo(a.face, b.face) * t,
   };
 };
@@ -359,15 +397,33 @@ export class Works {
   /** Pieces that lie in the yard. */
   private stored = 0;
 
-  /**
-   * The state rounds the panels of each place for itself, so its yard may be off by one. Where it is
-   * farther away, others have brought some or taken them, see `carry` in `errands.ts`.
-   */
-  private count(atOnce: boolean): void {
+  /** When somebody has last changed what lies in the yard, in seconds, and who stands there now. */
+  private broughtAt = 0;
+  private atYard: ReadonlySet<number> = new Set();
+
+  /** What the state says about the yard, with all that people here have not fetched yet. */
+  private get wanted(): number {
     const owed = [...this.sites.values()].reduce((sum, one) => sum + one.brought - one.picked, 0);
-    const wanted = (this.yard?.panels ?? 0) + owed;
-    if (atOnce) this.stored = wanted;
-    else if (Math.abs(wanted - this.stored) > 1) this.stored += Math.sign(wanted - this.stored);
+    return (this.yard?.panels ?? 0) + owed;
+  }
+
+  /**
+   * Lets others who carry something to the yard or from it change what lies there. The state rounds
+   * the panels of each place for itself, so its yard may be off by one.
+   */
+  private count(seconds: number, outside: readonly Outsider[]): void {
+    const there = outside.flatMap(({ person, there: at }) =>
+      at?.startsWith('yard') ? [person] : [],
+    );
+    const hasCome = there.some((person) => !this.atYard.has(person));
+    this.atYard = new Set(there);
+    const missing = this.wanted - this.stored;
+    if (Math.abs(missing) <= 1 || seconds < this.broughtAt) this.broughtAt = seconds;
+    if (Math.abs(missing) <= 1) return;
+    if (!hasCome && seconds - this.broughtAt < ALONE) return;
+    this.stored += Math.sign(missing) * (hasCome ? Math.ceil(Math.abs(missing) / 12) : 1);
+    this.broughtAt = seconds;
+    this.changes += 1;
   }
 
   // -------------------------------------------------------------------------
@@ -407,9 +463,10 @@ export class Works {
         ...{ brought: panels, asked: panels, picked: panels, set: panels, taken: 0 },
       });
     }
-    this.count(atOnce);
-    this.carts.await(yard ? yard.way : null);
-    if (atOnce) this.settle();
+    this.carts.await(yard && yard.gate);
+    if (!atOnce) return;
+    this.stored = this.wanted;
+    this.settle();
   }
 
   private begin(plot: number, cover: Cover): Site {
@@ -432,7 +489,11 @@ export class Works {
       ...{ plot, at, frame, acts, counts, over: 0, doing: new Map(), done: 0 },
       ...{ brought: 0, told: 0, asked: 0, picked: 0, set: 0, taken: 0, bearer: null },
       ...{ racks: [], way: [], used: { sticks: 0, rolls: 0 }, wagon: null, lamp: 'wagon' },
-      ...{ raker: null, sticks: acts.reduce((sum, { sticks }) => sum + sticks.length, 0) },
+      ...{
+        raker: null,
+        rammer: null,
+        sticks: acts.reduce((sum, { sticks }) => sum + sticks.length, 0),
+      },
     };
     this.sites.set(plot, site);
     return site;
@@ -450,10 +511,10 @@ export class Works {
   /** Everybody has finished what they were at, and everything is where it waits. */
   settle(): void {
     this.jobs.clear();
-    if (this.yard) this.carts.recall(this.yard.way);
+    if (this.yard) this.carts.recall();
     for (const site of this.sites.values()) {
       site.doing.clear();
-      site.bearer = site.raker = site.wagon = null;
+      site.bearer = site.raker = site.rammer = site.wagon = null;
       const { scaffold, cloth, porch } = this.standing(site);
       const sticks = site.acts.slice(0, scaffold).reduce((sum, act) => sum + act.sticks.length, 0);
       site.used = { sticks, rolls: cloth + porch };
@@ -463,9 +524,8 @@ export class Works {
       if (site.over > 0) site.lamp = 'stands';
       const wagon = this.freeWagon();
       if (!wagon) continue;
-      const { spot, heading } = this.parking(site);
-      const [x, z] = besideOf({ x: spot[0], z: spot[1], heading }, 0, -reachOf(wagon));
-      Object.assign(wagon, { x, z, heading, plot: site.plot, hooks: this.hooksFor(site) });
+      const pose = this.carts.poseAt(wagon, this.parking(site));
+      Object.assign(wagon, { ...pose, plot: site.plot, hooks: this.hooksFor(site) });
       site.wagon = wagon;
     }
     this.changes += 1;
@@ -542,31 +602,40 @@ export class Works {
     return { pose: { x, z, up, face }, variant: loadVariant(load, row + 1) };
   }
 
-  /** A piece that somebody holds at their left side, with its face toward them. */
-  private inHand({ x, z, heading }: Pick<Outsider, 'x' | 'z' | 'heading'>): Pose {
-    const [atX, atZ] = besideOf({ x, z, heading }, HELD, 0.05);
-    return { x: atX, z: atZ, up: CARRIED, face: heading - Math.PI / 2 };
+  /** How far a piece is beside somebody who rolls it. */
+  private asideOf(variant: number): number {
+    return loadOf(variant) === 'frames' ? ROLLS.asideRoll : ROLLS.aside;
   }
 
-  /** Where somebody stands to take a piece from its place, with that place at their left side. */
-  private besidePose({ x, z, face }: Pose): { spot: Spot; heading: number } {
-    return { spot: besideOf({ x, z, heading: face }, 0, REACH), heading: face + Math.PI / 2 };
+  /** A piece on its dolly at the left side of somebody, with its face toward them. */
+  private inHand({ x, z }: Pick<Outsider, 'x' | 'z'>, heading: number, variant: number): Pose {
+    const [atX, atZ] = besideOf({ x, z, heading }, this.asideOf(variant), -ROLLS.behind);
+    return { x: atX, z: atZ, up: DOLLY.up, face: heading - Math.PI / 2 };
   }
 
-  /** The hands of somebody on a panel that they hold or lift. */
-  private onPanel({ x, z, up, face }: Pose, by: Bearer): Handling['grips'] {
+  /** Where somebody stands to pull a piece off its place, with that place at their left side. */
+  private besidePose({ x, z, face }: Pose, variant: number): Stand {
+    const out = ROLLS.out + this.asideOf(variant);
+    return {
+      spot: besideOf({ x, z, heading: face }, ROLLS.behind, out),
+      heading: face + Math.PI / 2,
+    };
+  }
+
+  /** The dolly below a piece. */
+  private below({ x, z, face }: Pose): Rod {
+    const [atX, atZ] = besideOf({ x, z, heading: face }, DOLLY.long / 2, 0);
+    return { at: [atX, this.floor(atX, atZ), atZ], way: [-Math.cos(face), 0, Math.sin(face)] };
+  }
+
+  /** The hands of somebody on the edge of a panel that they pull. */
+  private onPanel({ x, z, up, face }: Pose, by: Bearer): Handling {
     // Its face leans back a little, and both hands lie on it.
     const at = (right: number, high: number): Triple => {
       const [px, pz] = besideOf({ x, z, heading: face }, right, 0.12 - 0.085 * high);
       return [px, by.y + up + high, pz];
     };
-    const [sin, cos] = [Math.sin(face), Math.cos(face)];
-    const middle = clamp(cos * (by.x - x) - sin * (by.z - z), -0.6, 0.6);
-    const isLeft = Math.cos(by.heading - face) > 0 ? 1 : -1;
-    const ahead = Math.sin(by.heading - face) > 0.5 ? 1 : 0;
-    // Whoever walks beside it holds it with the near arm behind the other one.
-    if (ahead) return { L: at(middle - 0.1, 1.02), R: at(middle + 0.34, 1.3) };
-    return { L: at(middle + 0.24 * isLeft, 1.2), R: at(middle - 0.24 * isLeft, 1.2) };
+    return { grips: { L: at(0.68, 0.86), R: at(1.05, 0.98) }, stoop: 0.24 };
   }
 
   /** The bar of an act where it belongs, and where somebody stands who puts it there. */
@@ -582,12 +651,11 @@ export class Works {
     const [midX, midZ] = isPole
       ? [from[0], from[2]]
       : [(from[0] + to[0]) / 2, (from[2] + to[2]) / 2];
-    const along = (midX - own.at[0]) * -oz + (midZ - own.at[2]) * ox;
-    const spot = besideOf(
-      at,
-      own.at[0] - oz * along + ox * AT_ARM,
-      own.at[2] + ox * along + oz * AT_ARM,
-    );
+    // Beside a pole, so that it never stands between them and whoever looks at the wall.
+    const aside = isPole ? AT_POLE.along : 0;
+    const out = isPole ? AT_POLE.out : AT_ARM;
+    const along = (midX - own.at[0]) * -oz + (midZ - own.at[2]) * ox + aside;
+    const spot = besideOf(at, own.at[0] - oz * along + ox * out, own.at[2] + ox * along + oz * out);
     const rod: Rod = { at: [x, at.y + from[1], z], way: [wx, dy / long, wz] };
     const load: Stick['load'] = {
       ...{ kind: 'scaffold-stick', variant: stickVariant(at.variant, act.index, i) },
@@ -599,7 +667,7 @@ export class Works {
     const stands = eave
       ? besideOf(at, eave.at[0] + outX * UNDER_EAVE, eave.at[2] + outZ * UNDER_EAVE)
       : spot;
-    const heading = at.heading + facing(-outX, -outZ);
+    const heading = at.heading + facing(aside * outZ - outX * out, -aside * outX - outZ * out);
     const floor = this.floor(...stands);
     const high = eave ? at.y + eave.at[1] : at.y + (from[1] + to[1]) / 2;
     const ahead = (eave ? UNDER_EAVE : AT_ARM) - OUTSIDE;
@@ -661,8 +729,13 @@ export class Works {
         way: [Math.sin(cart.heading), 0, Math.cos(cart.heading)],
       };
     }
-    if (style === 'rake') {
-      const [x, z] = besideOf(cart, 0, 1.36);
+    if (style === 'dolly') {
+      const [x, z] = besideOf(cart, 0, -long / 2);
+      const way: Triple = [Math.sin(cart.heading), 0, Math.cos(cart.heading)];
+      return { at: [x, floor + DOLLY.below, z], way };
+    }
+    if (style === 'rake' || style === 'rammer') {
+      const [x, z] = besideOf(cart, style === 'rake' ? 0 : 0.16, 1.36);
       // It leans a little toward the load.
       const [dx, dz] = [-Math.sin(cart.heading) * 0.1, -Math.cos(cart.heading) * 0.1];
       return { at: [x, floor + WAGON.bed, z], way: [dx, 0.995, dz] };
@@ -678,30 +751,44 @@ export class Works {
     return { at: [x - (way[0] * long) / 2, high, z - (way[2] * long) / 2], way };
   }
 
-  /** What nobody walks through around a site or in the yard. */
-  private blocks(site: Site, isInPorch: boolean): Block[] {
+  /**
+   * What nobody walks through around a site or in the yard. People carry pieces into a porch from
+   * both of its sides, so whoever has something to do there may go in.
+   */
+  private blocks(site: Site, ends: readonly Spot[]): Block[] {
     const { xs, zs } = site.frame;
     const [left, right, back, front] = [xs[0]!, xs.at(-1)!, zs[0]!, zs.at(-1)!];
     const box = (x0: number, x1: number, z0: number, z1: number): Block => {
       const [x, z] = besideOf(site.at, (x0 + x1) / 2, (z0 + z1) / 2);
       return { x, z, heading: site.at.heading, width: x1 - x0, depth: z1 - z0 };
     };
-    const racks = [...site.racks, ...(this.yard?.racks ?? [])].map(({ x, z, heading }): Block => ({
-      ...{ x, z, heading, width: RACK.width, depth: RACK.depth },
-    }));
     const half = PORCH.width / 2 + 0.06;
-    const isPorched = site.over >= site.acts.length - 1 && !this.isClear(site.plot);
+    const isPorched =
+      this.standing(site).porch > 0 ||
+      [...site.doing.values()].some(({ act }) => act.kind === 'porch');
     const deep = front + PORCH.depth;
-    const porch = isPorched ? [box(-half, half, isInPorch ? deep - 0.05 : front, deep + 0.15)] : [];
+    const inPorch = box(-half, half, front, deep + 0.15);
+    const isOpen = ends.some((end) => isIn(inPorch, end));
+    const porch = !isPorched
+      ? []
+      : isOpen
+        ? [box(-half, half, deep - 0.05, deep + 0.15)]
+        : [inPorch];
     const [lampX, lampZ] = this.lampSpot(site);
     const lamp: Block[] =
       site.lamp === 'stands'
-        ? [{ x: lampX, z: lampZ, heading: site.at.heading, width: 0.4, depth: 0.4 }]
+        ? [
+            {
+              ...{ x: lampX, z: lampZ, heading: site.at.heading, width: 0.4, depth: 0.4 },
+              isLoose: true,
+            },
+          ]
         : [];
     return [
       box(left - 0.16, right + 0.16, back - 0.16, front + 0.16),
       ...porch,
-      ...racks,
+      ...site.racks.map(rackBlock),
+      ...(this.yard?.racks ?? []).map(rackBlock),
       ...lamp,
       ...this.carts.blocks,
     ];
@@ -726,71 +813,128 @@ export class Works {
   private go(
     site: Site,
     here: Spot,
-    { spot, heading }: { spot: Spot; heading: number },
-    {
-      task = null,
-      stay = 0,
-      isInPorch = false,
-      isPulling = false,
-    }: {
-      task?: Task | null;
-      stay?: number;
-      isInPorch?: boolean;
-      isPulling?: boolean;
-    } = {},
+    { spot, heading }: Stand,
+    { task = null, stay = 0, pulls }: { task?: Task | null; stay?: number; pulls?: Pulls } = {},
   ): Planned {
-    const blocks = this.blocks(site, isInPorch);
+    const blocks = this.blocks(site, [here, spot]);
+    const isFree = (a: Spot, b: Spot): boolean =>
+      !blocks.some((block) => isThrough(block, a, b, 0.25) && !isIn(block, spot, 0.25));
+    /** As far straight on from a place, or back from it, as nothing is in the way. */
+    const straight = (from: Spot, along: number, meters: number): Spot => {
+      const at = { x: from[0], z: from[1], heading: along };
+      const far = [1, 0.75, 0.5, 0.25].find((share) =>
+        isFree(from, besideOf(at, 0, share * meters)),
+      );
+      return far === undefined ? from : besideOf(at, 0, far * meters);
+    };
+    // They leave straight ahead, so what they pull comes along, and arrive so, and it stands straight.
+    const [before, after] = pulls ? STRAIGHT[pulls === 'panel' ? 'panel' : 'cart'] : [0, 0];
+    const start = pulls ? straight(here, this.facing, before) : here;
+    const end = pulls ? straight(spot, heading, -after) : spot;
     const from = this.road ?? this.roadAt(site, here);
     const home = this.roadAt(site, spot);
     let way: Spot[];
-    if (from === home) way = routeAround(blocks, here, spot);
+    let narrow: readonly [number, number] = [Infinity, 0];
+    if (from === home) way = routeAround(blocks, start, end);
     else {
       // From the yard to a site or back, people keep to the way that all others take.
       const all = pairs(this.wayBetween(from, home));
-      const leaves = all.findIndex((one) => apart(one, all[0]!) > TURNS_OFF);
-      const arrives = all.findLastIndex((one) => apart(one, all.at(-1)!) > TURNS_OFF);
+      const isOff = (one: Spot, from: Spot): boolean => apart(one, from) > TURNS_OFF;
+      let leaves = all.findIndex((one) => isOff(one, all[0]!));
+      let arrives = all.findLastIndex((one) => isOff(one, all.at(-1)!));
+      if (pulls) {
+        // Nobody turns around with a cart to get to a place on the way that they have passed.
+        const [out, into] = [this.facing, heading];
+        const isAhead = (a: Spot, b: Spot, along: number): boolean =>
+          (b[0] - a[0]) * Math.sin(along) + (b[1] - a[1]) * Math.cos(along) > 1;
+        const on = all.findIndex((one, i) => i >= leaves && isAhead(start, one, out));
+        const off = all.findLastIndex((one, i) => i <= arrives && isAhead(one, end, into));
+        if (on >= 0 && apart(all[on]!, start) < JOINS) leaves = on;
+        if (off >= 0 && apart(all[off]!, end) < JOINS) arrives = off;
+      }
+      // Near its ends, a wagon or a pile may stand on the way that all others take.
+      const isBlocked = (i: number): boolean =>
+        blocks.some((block) => isThrough(block, all[i]!, all[i + 1]!, 0.3));
+      const isNear = (i: number, end: Spot): boolean => apart(all[i]!, end) < JOINS;
+      for (let i = leaves; i >= 0 && i < arrives && isNear(i, all[0]!); i += 1)
+        if (isBlocked(i)) leaves = i + 1;
+      for (let i = arrives - 1; i >= leaves && isNear(i, all.at(-1)!); i -= 1)
+        if (isBlocked(i)) arrives = i;
       const on = all.slice(leaves, arrives + 1);
-      way =
-        leaves < 0 || arrives < leaves
-          ? routeAround(blocks, here, spot)
-          : [
-              ...routeAround(blocks, here, on[0]!),
-              ...on.slice(1),
-              ...routeAround(blocks, on.at(-1)!, spot).slice(1),
-            ];
+      if (leaves < 0 || arrives < leaves) way = routeAround(blocks, start, end);
+      else {
+        const [out, into] = [
+          routeAround(blocks, start, on[0]!),
+          routeAround(blocks, on.at(-1)!, end),
+        ];
+        way = [...out, ...on.slice(1), ...into.slice(1)];
+        narrow = [longOf(out) + before, longOf(into) + after];
+      }
     }
-    if (isPulling) {
-      // They leave straight ahead, so the cart comes along, and arrive so, and it stands straight.
-      const [before, after] = [way.slice(1, -1), STRAIGHT];
-      const lead = besideOf({ x: here[0], z: here[1], heading: this.facing }, 0, after);
-      const last = besideOf({ x: spot[0], z: spot[1], heading }, 0, -after);
-      way = [here, lead, ...before, last, spot];
+    if (start !== here) {
+      // Whoever has to turn back takes a loop on the side where there is room for it.
+      const at = { x: start[0], z: start[1], heading: this.facing };
+      const [onX, onZ] = way[1] ?? start;
+      const ahead = (onX - at.x) * Math.sin(at.heading) + (onZ - at.z) * Math.cos(at.heading);
+      if (ahead < -0.7 * apart(way[1] ?? start, start)) {
+        const loop = [-LOOP, LOOP]
+          .map((side) => besideOf(at, side, 0))
+          .find((to) => isFree(start, to) && isFree(to, [onX, onZ]));
+        if (loop) way.splice(1, 0, loop);
+      }
+      way.unshift(here);
     }
+    if (end !== spot) way.push(spot);
     // Whoever stays where they are has a way too, or they would have no direction.
     if (apart(here, spot) < 0.01)
       way = [[here[0] - 0.02 * Math.sin(heading), here[1] - 0.02 * Math.cos(heading)], spot];
-    const path = [...routeAround(blocks, spot, pairs(home)[0]!), ...pairs(home).slice(1)].flat();
+    const leaving = routeAround(blocks, spot, pairs(home)[0]!);
+    const path = [...leaving, ...pairs(home).slice(1)].flat();
     const seconds = task ? task.seconds + LOOKS : stay;
     const key = `work ${site.plot} ${(this.made += 1)}`;
     return {
-      place: { key, path, passage: null, heading, staySeconds: seconds, isExact: true },
+      place: {
+        ...{ key, path, passage: null, heading, staySeconds: seconds, isExact: true },
+        ...{ narrow, leaves: longOf(leaving) },
+        ...(pulls && { pace: PACE[pulls === 'panel' ? 'panel' : 'load'] }),
+      },
       corners: way.flat(),
       task,
     };
+  }
+
+  /** Racks, and carts that nobody pulls, in the last picture. */
+  private things: readonly Block[] = [];
+
+  /** Carts, for all others who have to walk around them. */
+  get bodies(): Carts['bodies'] {
+    return this.carts.bodies;
   }
 
   roomBeside(by: { x: number; z: number; heading: number }): { left: number; right: number } {
     const near = [...this.sites.values()].filter(
       ({ plot, at }) => !this.isLeft(plot) && Math.hypot(at.x - by.x, at.z - by.z) < SEES_SITE,
     );
-    /** The left side of somebody is at +x. */
+    const things = this.things.filter(({ x, z }) => Math.hypot(x - by.x, z - by.z) < SEES_THING);
+    if (near.length + things.length === 0) return { left: Infinity, right: Infinity };
+    /** Whether something is so far beside them, or beside the next steps that they take. */
+    const isTaken = (left: number, isPressed = false): boolean =>
+      LOOKS_AHEAD.some((ahead) => {
+        const [x, z] = besideOf(by, left, ahead);
+        return (
+          near.some(({ at, frame }) => isBehind({ at, frame }, x, z, 0.16)) ||
+          // Whoever comes straight toward a cart chooses a side by themselves.
+          things.some((block) => !(isPressed && block.isLoose) && isIn(block, [x, z], 0.25))
+        );
+      });
+    /** The left side of somebody is at +x. Below 0, they are too far on that side already. */
     const until = (side: number): number => {
-      for (let far = 0; near.length > 0 && far <= MOST_BESIDE; far += 0.1) {
-        const [x, z] = besideOf(by, side * far, 0);
-        if (near.some(({ at, frame }) => isBehind({ at, frame }, x, z, 0.16)))
-          return Math.max(0, far - 0.1);
-      }
-      return Infinity;
+      const isPressed = isTaken(0, true);
+      const step = isPressed ? -0.1 : 0.1;
+      if (!isPressed && isTaken(0)) return Infinity;
+      for (let far = step; Math.abs(far) <= MOST_BESIDE; far += step)
+        if (isTaken(side * far, isPressed) !== isPressed) return isPressed ? far : far - step;
+      return step < 0 ? 0 : Infinity;
     };
     return { left: until(1), right: until(-1) };
   }
@@ -808,10 +952,15 @@ export class Works {
     const site = 'site' in to ? this.sites.get(to.site) : undefined;
     let job = this.jobs.get(person);
     if (!site || site.way.length < 4) return null;
+    // Somebody else has become this person on the way here, so nobody goes on from where they were.
+    if (job && !at.isExact && job.step) {
+      this.abandon(job);
+      job = undefined;
+    }
     if (!job || job.plot !== site.plot) {
       job = {
         ...{ person, plot: site.plot, next: [], step: null, began: null, held: null },
-        ...{ loads: [], inWork: [], lost: 0 },
+        ...{ loads: [], inWork: [], lost: 0, fork: null, rolls: 0 },
       };
       this.jobs.set(person, job);
     }
@@ -820,7 +969,10 @@ export class Works {
     const here: Spot = [at.path[0]!, at.path[1]!];
     this.road = at.isExact ? null : at.path;
     this.facing = at.heading;
-    if (job.next.length === 0) this.plan(site, job, here);
+    if (job.next.length === 0) {
+      job.fork = null;
+      this.plan(site, job, here);
+    }
     const next = job.next.shift();
     job.step = next?.() ?? null;
     job.began = null;
@@ -839,12 +991,23 @@ export class Works {
   private abandon(job: Job): void {
     if (job.step?.task) this.finish(job);
     while (job.next.length > 0) job.next.shift()!().task?.done();
+    if (job.loads.some(({ style }) => style === 'dolly')) {
+      const cart = this.sites.get(job.plot)?.wagon ?? null;
+      const empty = cart?.hasDolly === false ? cart : this.carts.all.find((one) => !one.hasDolly);
+      if (empty) empty.hasDolly = true;
+    }
     this.jobs.delete(job.person);
   }
 
   /** Finds something to do: what the state asks for, or something small. */
   private plan(site: Site, job: Job, here: Spot): void {
     const { yard } = this;
+    // Whoever has rolled in one panel keeps the dolly for the next one, or hangs it up again.
+    if (job.loads.some(({ style }) => style === 'dolly')) {
+      if (site.bearer === null && this.wantsPiece(site)) this.carryIn(site, job, here);
+      else this.returnDolly(site, job, here);
+      return;
+    }
     const cart = this.carts.all.find(({ kind, user }) => kind === 'cart' && user === null);
     const owed = site.brought - site.asked;
     const isDone = site.done >= 1 && this.isClear(site.plot);
@@ -855,9 +1018,16 @@ export class Works {
       this.bringWagon(site, job, wagon, here);
     else if (cart && yard && owed > 0 && this.inYard > 0) this.haul(site, job, cart, here, yard);
     else if (act !== null && (site.wagon || !isFetched)) this.work(site, job, here, act);
-    else if (site.bearer === null && this.wantsPiece(site)) this.carryIn(site, job, here);
-    else if (isDone) this.leave(site, job, here);
+    else if (site.wagon?.hasDolly && site.bearer === null && this.wantsPiece(site))
+      this.carryIn(site, job, here);
+    else if (isDone && !this.isInUse(site)) this.leave(site, job, here);
     else this.tend(site, job, here);
+  }
+
+  /** Whether somebody still has something in their hands that belongs on the wagon of a site. */
+  private isInUse({ plot, raker, rammer }: Site): boolean {
+    const isBusy = [...this.jobs.values()].some((one) => one.plot === plot && one.loads.length > 0);
+    return isBusy || raker !== null || rammer !== null;
   }
 
   /** The number of the next act that is due and can begin beside those that are under way. */
@@ -865,7 +1035,17 @@ export class Works {
     const { doing, acts } = site;
     let next = site.over;
     while (doing.has(next)) next += 1;
-    if (next >= this.due(site) || doing.size >= SIDE_BY_SIDE) return null;
+    if (
+      next >= this.due(site) ||
+      doing.size >= (next < acts.length ? SIDE_BY_SIDE.up : SIDE_BY_SIDE.down)
+    )
+      return null;
+    // Nothing comes down before the last piece is in the house.
+    if (next >= acts.length && (site.bearer !== null || this.wantsPiece(site))) return null;
+    // There are as many forks as hang on the wagon.
+    const act = this.actAt(acts, next);
+    const isHigh = act.sticks.some((_, i) => this.stickOf(site, act, i).lift !== null);
+    if (isHigh && this.freeFork(site) === null) return null;
     const stage = (number: number): string => {
       const { kind, order } = this.actAt(acts, number);
       return `${kind} ${Math.floor(order / 1000)} ${number < acts.length}`;
@@ -888,14 +1068,32 @@ export class Works {
   /** Where somebody stands at the wagon of a site, on the side of a place, and near nobody else. */
   private atWagon(site: Site, job: Job, to: Spot, places = ALONG_WAGON): Stand {
     const others = this.others(job);
-    const stands = places.map((along) => this.carts.beside(site.wagon!, to, along));
-    return stands.find(({ spot }) => others.every((one) => apart(one, spot) > 0.7)) ?? stands[0]!;
+    const wagon = site.wagon!;
+    const room = ({ spot }: Stand): number => Math.min(...others.map((one) => apart(one, spot)));
+    const stands = places.map((along) => this.carts.beside(wagon, to, along));
+    const free = stands.find((stand) => room(stand) > 0.7);
+    if (free) return free;
+    // Where others are at that place, they go to the far side.
+    const [toX, toZ] = [2 * wagon.x - to[0], 2 * wagon.z - to[1]];
+    for (const along of places)
+      stands.push(this.carts.beside(wagon, to, along), this.carts.beside(wagon, [toX, toZ], along));
+    return stands.reduce((best, stand) => (room(stand) > room(best) + 0.01 ? stand : best));
   }
   /** Where all others are or go. */
   private others(job: Job): Spot[] {
     return [...this.jobs.values()].flatMap((other): Spot[] =>
       other !== job && other.step ? [[other.step.place.path[0]!, other.step.place.path[1]!]] : [],
     );
+  }
+
+  /** A place, or one a step beside it if somebody else is there or on the way to it. */
+  private nextTo(job: Job, { spot, heading }: Stand): Stand {
+    const others = this.others(job);
+    const room = (at: Spot): number => Math.min(Infinity, ...others.map((one) => apart(one, at)));
+    if (room(spot) > NEXT_TO) return { spot, heading };
+    const at = { x: spot[0], z: spot[1], heading };
+    const sides = [-1, 1].map((side) => besideOf(at, side * NEXT_TO, 0));
+    return { spot: sides.reduce((a, b) => (room(b) > room(a) ? b : a)), heading };
   }
 
   /** Lets somebody take things from the wagon onto their shoulder, or lay them down there. */
@@ -966,7 +1164,8 @@ export class Works {
       this.changes += 1;
     };
     let at = here;
-    const go = (stand: Stand, task: Task): Planned => {
+    const go = (wanted: Stand, task: Task): Planned => {
+      const stand = this.nextTo(job, wanted);
       const step = this.go(site, at, stand, { task });
       at = stand.spot;
       return step;
@@ -993,7 +1192,8 @@ export class Works {
     const sticks = inOrder(doing.sticks);
     const loadOf = ({ load, rod }: Stick): Load => ({ ...load, rod });
     const own = new Map(sticks.map((stick) => [stick, loadOf(stick)]));
-    const fork = sticks.some(({ lift }) => lift) ? this.newFork(site) : [];
+    job.fork = sticks.some(({ lift }) => lift) ? this.freeFork(site) : null;
+    const fork = job.fork === null ? [] : forkIn(job.fork);
     // The forks hang on the side of the wagon that looks at the house.
     const isAtForks = fork.length > 0 && site.wagon !== null;
     const near: Spot = isAtForks ? [site.at.x, site.at.z] : sticks[0]!.stand.spot;
@@ -1099,19 +1299,13 @@ export class Works {
     job.next.push(() => go(this.standFor(site, job, near), task));
   }
 
-  /** The parts of the fork that somebody takes from the wagon of a site. */
-  private newFork(site: Site): Load[] {
-    const taken = this.forksTaken(site.plot);
-    const slot = Math.max(
-      0,
-      FORK_SLOTS.findIndex((_, i) => !taken.has(i)),
+  /** The place on the wagon of a site at which a fork hangs that nobody has chosen, or null. */
+  private freeFork({ plot }: Site): number | null {
+    const taken = new Set(
+      [...this.jobs.values()].flatMap((job) => (job.plot === plot ? [job.fork] : [])),
     );
-    return forkIn(slot);
-  }
-
-  private forksTaken(at: number | null): Set<number | undefined> {
-    const people = [...this.jobs.values()].filter(({ plot }) => plot === at);
-    return new Set(people.flatMap(({ loads }) => loads.map(({ slot }) => slot)));
+    const slot = FORK_SLOTS.findIndex((_, i) => !taken.has(i));
+    return slot < 0 ? null : slot;
   }
 
   /** At the wagon, or where the work is if no wagon was left for this site. */
@@ -1281,13 +1475,17 @@ export class Works {
   // -------------------------------------------------------------------------
   // Panels
 
-  /** Lifts a piece from its place into the hands of somebody, or sets it down from there. */
+  /**
+   * Pulls a piece off its place onto the dolly that somebody has with them, which they lay down before
+   * it first. Then it stands beside them.
+   */
   private lift(job: Job, piece: () => Piece, from: () => Pose, begin: () => void): Task {
     let start: Pose | null = null;
     const take = (): void => {
       if (start) return;
       start = from();
       job.held = piece();
+      job.rolls = start.face + Math.PI / 2;
       begin();
       this.changes += 1;
     };
@@ -1295,18 +1493,24 @@ export class Works {
       seconds: LIFTS,
       show: (share, by) => {
         take();
-        if (by) job.held!.pose = between(start!, this.inHand(by), share);
+        if (!by) return;
+        const { variant } = job.held!;
+        const stands = this.inHand(by, by.heading, variant);
+        job.held!.pose = between(start!, stands, clamp((share - LAYS) / (1 - LAYS), 0, 1));
+        this.lay(job, by, stands, share / LAYS);
       },
       done: take,
     };
   }
+  /** Pushes a piece from its dolly to a place, and takes up the dolly. */
   private set(job: Job, to: () => Pose, end: (piece: Piece) => void): Task {
     let start: Pose | null = null;
     return {
       seconds: LIFTS,
-      show: (share) => {
+      show: (share, by) => {
         start ??= job.held!.pose;
-        job.held!.pose = between(start, to(), share);
+        job.held!.pose = between(start, to(), clamp(share / (1 - LAYS), 0, 1));
+        if (by) this.lay(job, by, start, (1 - share) / LAYS);
       },
       done: () => {
         const piece = job.held!;
@@ -1317,13 +1521,92 @@ export class Works {
       },
     };
   }
+  /** The dolly of somebody between their hand and the ground below a piece, after a share of the way. */
+  private lay(job: Job, by: Bearer, piece: Pose, share: number): void {
+    const dolly = job.loads.find(({ style }) => style === 'dolly');
+    if (!dolly) return;
+    job.inWork = [dolly];
+    dolly.rod = swung(onShoulder(by, dolly), this.below(piece), clamp(share, 0, 1));
+  }
 
-  /** Takes hold of a cart, or lets go of it. */
-  private hold(cart: Cart, puller: number | null, end: () => void = () => undefined): Task {
+  /** Takes the dolly from below a cart, or hangs it up there again. */
+  private takeDolly(cart: Cart, job: Job): Task {
+    const dolly: Load = {
+      ...{ kind: 'dolly', variant: 0, long: DOLLY.long, style: 'dolly' },
+      rod: this.onWagon(cart, { long: DOLLY.long, style: 'dolly' }),
+    };
+    const hung = dolly.rod;
+    const take = (): void => {
+      if (!cart.hasDolly) return;
+      cart.hasDolly = false;
+      job.loads = [dolly];
+      this.changes += 1;
+    };
+    return {
+      seconds: TAKES,
+      show: (share, by) => {
+        take();
+        if (by) dolly.rod = drawnOut(hung, onShoulder(by, dolly), share);
+        job.inWork = [dolly];
+      },
+      done: take,
+      hands: (by, share) => ({
+        grips: gripsOn(dolly.rod, DOLLY.long, by, 0.3),
+        stoop: Math.min(1, 2 * (1 - share)),
+      }),
+    };
+  }
+  private hangDolly(cart: Cart, job: Job): Task {
+    return {
+      seconds: TAKES,
+      show: (share, by) => {
+        const [dolly] = job.loads;
+        if (!by || !dolly) return;
+        job.inWork = [dolly];
+        dolly.rod = drawnOut(this.onWagon(cart, dolly), onShoulder(by, dolly), 1 - share);
+      },
+      done: () => {
+        job.loads = [];
+        cart.hasDolly = true;
+        this.changes += 1;
+      },
+      hands: (by, share) => ({
+        grips: gripsOn(job.loads[0]!.rod, DOLLY.long, by, 0.3),
+        stoop: Math.min(1, 2 * share),
+      }),
+    };
+  }
+  private returnDolly(site: Site, job: Job, here: Spot): void {
+    const cart = site.wagon ?? this.carts.all.find(({ hasDolly }) => !hasDolly);
+    if (!cart || cart.hasDolly) {
+      job.loads = [];
+      return;
+    }
+    const stand =
+      cart === site.wagon ? this.atWagon(site, job, here, AT_DOLLY) : this.carts.beside(cart, here);
+    job.next.push(() => this.go(site, here, stand, { task: this.hangDolly(cart, job) }));
+  }
+
+  /** Takes hold of a cart. */
+  private hold(cart: Cart, puller: number): Task {
     return {
       seconds: HOLDS,
+      done: () => void Object.assign(cart, { puller, led: null }),
+      hands: (by) => this.carts.grips(cart, by),
+    };
+  }
+  /** Lets go of a cart that has arrived, once it stands straight. */
+  private park(cart: Cart, to: Stand, end: () => void = () => undefined): Task {
+    let was: Pick<Cart, 'x' | 'z' | 'heading'> | null = null;
+    const stop = (): Pick<Cart, 'x' | 'z' | 'heading'> => {
+      if (!was) Object.assign(cart, { puller: null, led: null });
+      return (was ??= { x: cart.x, z: cart.z, heading: cart.heading });
+    };
+    return {
+      seconds: STRAIGHTENS,
+      show: (share) => this.carts.straighten(cart, stop(), to, share),
       done: () => {
-        Object.assign(cart, { puller, led: null });
+        this.carts.straighten(cart, stop(), to, 1);
         end();
       },
       hands: (by) => this.carts.grips(cart, by),
@@ -1336,13 +1619,13 @@ export class Works {
       ...{ user: job.person, plot: site.plot, hooks: this.hooksFor(site) },
     });
     const to = this.parking(site);
-    const handle = this.carts.handle(wagon, this.carts.standAt(this.yard!.way, wagon.bay).spot);
+    const handle = this.carts.handle(wagon, this.carts.bayOf(wagon.bay).spot);
     job.next.push(
       () => this.go(site, here, handle, { task: this.hold(wagon, job.person) }),
       () =>
         this.go(site, handle.spot, to, {
-          isPulling: true,
-          task: this.hold(wagon, null, () => {
+          pulls: 'load',
+          task: this.park(wagon, to, () => {
             wagon.user = null;
             site.wagon = wagon;
             this.changes += 1;
@@ -1370,14 +1653,14 @@ export class Works {
         },
       );
     }
-    const to = this.carts.standAt(yard.way, wagon.bay);
+    const to = this.carts.bayOf(wagon.bay);
     const end = this.carts.handle(wagon, this.parking(site).spot);
     job.next.push(
       () => this.go(site, at, end, { task: this.hold(wagon, job.person) }),
       () =>
         this.go(site, end.spot, to, {
-          isPulling: true,
-          task: this.hold(wagon, null, () => {
+          pulls: 'cart',
+          task: this.park(wagon, to, () => {
             Object.assign(wagon, { user: null, plot: null });
             site.wagon = null;
             this.changes += 1;
@@ -1386,7 +1669,10 @@ export class Works {
     );
   }
 
-  /** Brings pieces from the yard on a cart, sets them down one by one, and takes the cart back. */
+  /**
+   * Brings pieces from the yard on a cart, sets them down one by one, and takes the cart back. From a
+   * rack to the cart and from there to the next rack, each of them rolls on a dolly.
+   */
   private haul(site: Site, job: Job, cart: Cart, here: Spot, yard: YardNow): void {
     const { person } = job;
     const load = Math.min(CART_HOLDS, site.brought - site.asked);
@@ -1394,104 +1680,113 @@ export class Works {
     // Nobody else takes the same pieces.
     cart.user = person;
     let at = here;
-    const to = (stand: Stand, task: Task, isPulling = false): Planned => {
-      const step = this.go(site, at, stand, { task, isPulling });
+    const to = (stand: Stand, task: Task, pulls?: Pulls): Planned => {
+      const step = this.go(site, at, stand, { task, ...(pulls && { pulls }) });
       at = stand.spot;
       return step;
     };
+    const takes = (): Planned => to(this.carts.beside(cart, at), this.takeDolly(cart, job));
+    const hangs = (): Planned => to(this.carts.beside(cart, at), this.hangDolly(cart, job));
     site.asked += load;
+    job.next.push(takes);
     for (let i = 0; i < load; i += 1) {
-      const target = this.slot(site.racks, first + i);
+      const { variant } = this.slot(site.racks, first + i);
       job.next.push(
         () => {
           const { pose } = this.slot(yard.racks, Math.max(0, this.inYard - 1));
           const task = this.lift(
             job,
-            () => ({ variant: target.variant, pose }),
+            () => ({ variant, pose }),
             () => pose,
             () => {
               site.picked += 1;
               this.stored -= 1;
             },
           );
-          return to(this.besidePose(pose), task);
+          return to(this.besidePose(pose, variant), task);
         },
         () => {
           const slot = (): Pose => this.carts.slot(cart, i);
           const task = this.set(job, slot, (piece) => (cart.pieces[i] = piece));
-          return to(this.besidePose(slot()), task);
+          return to(this.besidePose(slot(), variant), task, 'panel');
         },
       );
     }
-    const stand = this.carts.standAt(yard.way, cart.bay);
-    const there = this.carts.standAt(site.way, cart.bay);
+    const bay = this.carts.bayOf(cart.bay);
+    // The last steps of the way that everybody takes, from its end on.
+    const comes = pairs(this.wayBetween(yard.way, site.way)).toReversed();
+    const there = this.carts.standAt(comes, cart, this.blocks(site, []));
     job.next.push(
-      () => to(this.carts.handle(cart, stand.spot), this.hold(cart, person)),
-      () => to(there, this.hold(cart, null), true),
+      hangs,
+      () => to(this.carts.handle(cart, bay.spot), this.hold(cart, person)),
+      () => to(there, this.park(cart, there), 'load'),
+      takes,
     );
     for (let i = 0; i < load; i += 1)
       job.next.push(
         () => {
           const slot = this.carts.slot(cart, i);
+          const piece = cart.pieces[i]!;
           const task = this.lift(
             job,
-            () => cart.pieces[i]!,
+            () => piece,
             () => slot,
             () => (cart.pieces[i] = null),
           );
-          return to(this.besidePose(slot), task);
+          return to(this.besidePose(slot, piece.variant), task);
         },
         () => {
-          const { pose } = this.slot(site.racks, site.set - site.taken);
+          const { pose, variant } = this.slot(site.racks, site.set - site.taken);
           const task = this.set(
             job,
             () => pose,
             () => (site.set += 1),
           );
-          return to(this.besidePose(pose), task);
+          return to(this.besidePose(pose, variant), task, 'panel');
         },
       );
     job.next.push(
+      hangs,
       () => to(this.carts.handle(cart, there.spot), this.hold(cart, person)),
       () =>
         to(
-          stand,
-          this.hold(cart, null, () => void (cart.user = null)),
-          true,
+          bay,
+          this.park(cart, bay, () => void (cart.user = null)),
+          'cart',
         ),
     );
   }
 
-  /** Takes a piece from the pile through the porch into the house. */
+  /** Rolls a piece from the pile through the porch into the house. */
   private carryIn(site: Site, job: Job, here: Spot): void {
     site.bearer = job.person;
+    let at = here;
+    const go = (stand: Stand, task: Task, pulls?: Pulls): Planned => {
+      const step = this.go(site, at, stand, { task, ...(pulls && { pulls }) });
+      at = stand.spot;
+      return step;
+    };
+    const { wagon } = site;
+    if (job.loads.length === 0 && wagon)
+      job.next.push(() => go(this.atWagon(site, job, at, AT_DOLLY), this.takeDolly(wagon, job)));
     const front = site.frame.zs.at(-1)!;
+    const [x, z] = besideOf(site.at, 0, front + 0.3);
+    const inWall: Pose = { x, z, up: DOLLY.up, face: site.at.heading };
     const { pose, variant } = this.slot(site.racks, site.set - site.taken - 1);
-    const beside = this.besidePose(pose);
-    // Along the cloth, with the piece at the side of the house.
-    const inPorch = {
-      spot: besideOf(site.at, 0, front + 0.95),
-      heading: site.at.heading + Math.PI / 2,
-    };
-    const inWall = (): Pose => {
-      const [x, z] = besideOf(site.at, 0, front + 0.3);
-      return { x, z, up: CARRIED, face: site.at.heading };
-    };
+    const take = this.lift(
+      job,
+      () => ({ variant, pose }),
+      () => pose,
+      () => (site.taken += 1),
+    );
+    const give = this.set(
+      job,
+      () => inWall,
+      () => (site.bearer = null),
+    );
     job.next.push(
-      () =>
-        this.go(site, here, beside, {
-          task: this.lift(
-            job,
-            () => ({ variant, pose }),
-            () => pose,
-            () => (site.taken += 1),
-          ),
-        }),
-      () =>
-        this.go(site, beside.spot, inPorch, {
-          isInPorch: true,
-          task: this.set(job, inWall, () => (site.bearer = null)),
-        }),
+      () => go(this.besidePose(pose, variant), take),
+      () => go(this.besidePose(inWall, variant), give, 'panel'),
     );
   }
 
@@ -1503,14 +1798,21 @@ export class Works {
     const others = this.others(job);
     const isFree = ({ spot }: Stand): boolean => others.every((one) => apart(one, spot) > APART);
     const { scaffold } = this.standing(site);
-    if (site.wagon && site.raker === null && this.luck.chance(0.5)) {
+    const hasTools = site.wagon?.user === null && !(site.done >= 1 && this.isClear(site.plot));
+    if (hasTools && site.raker === null && this.luck.chance(0.4)) {
       this.rake(site, job, here, isFree);
       return;
     }
     const poles = site.acts
       .slice(0, scaffold)
       .flatMap((act) => act.sticks.map((_, i) => this.stickOf(site, act, i)))
-      .filter((stick) => stick.isPole && isFree(stick.stand));
+      .filter(
+        (stick) => stick.isPole && isFree(stick.stand) && apart(stick.stand.spot, here) > 0.5,
+      );
+    if (hasTools && site.rammer === null && poles.length > 1 && this.luck.chance(0.6)) {
+      this.ram(site, job, here, poles);
+      return;
+    }
     if (poles.length > 0 && this.luck.chance(0.75)) {
       const { stand, rod } = poles[this.luck.integer(0, poles.length - 1)]!;
       const seconds = this.luck.between(...TIES);
@@ -1579,67 +1881,125 @@ export class Works {
     }
     const first = this.luck.integer(0, free.length - 1);
     const two = [free[first]!, free[(first + 1) % free.length]!];
-    site.raker = job.person;
-    const tool: Load = {
+    const rake: Load = {
       ...{ kind: 'rake', variant: 0, long: RAKE_LONG, style: 'rake' },
       rod: { at: [0, -100, 0], way: [0, 1, 0] },
     };
-    const raking = (): Task => {
-      const seconds = this.luck.between(...RAKES);
+    this.workWith(site, job, here, {
+      ...{ tool: rake, who: 'raker', stands: two },
+      seconds: () => this.luck.between(...RAKES),
+      hand: 0.24,
+      stoop: () => 0.22,
+      rodOf: (by, passed) => {
+        const pull = 0.5 - 0.5 * Math.cos((2 * Math.PI * passed) / RAKING.every);
+        const ahead = 0.34 - RAKING.reach * pull;
+        // It is lifted a little on its way out again.
+        const lift = 0.07 * Math.max(0, -Math.sin((2 * Math.PI * passed) / RAKING.every));
+        const [x, z] = besideOf(by, -0.06, ahead);
+        const down = (RAKING.high - RAKING.low - lift) / RAKE_LONG;
+        const flat = Math.sqrt(1 - down * down);
+        const [sin, cos] = [Math.sin(by.heading), Math.cos(by.heading)];
+        return { at: [x, by.y + RAKING.high, z], way: [flat * sin, -down, flat * cos] };
+      },
+    });
+  }
+
+  /** Fetches the rammer from the wagon, and makes the soil firm around two or three poles. */
+  private ram(site: Site, job: Job, here: Spot, poles: readonly Stick[]): void {
+    const first = this.luck.integer(0, poles.length - 1);
+    const some = Array.from(
+      { length: Math.min(poles.length, this.luck.integer(2, 3)) },
+      (_, i) => poles[(first + i) % poles.length]!,
+    );
+    const rammer: Load = {
+      ...{ kind: 'rammer', variant: 0, long: RAMMER_LONG, style: 'rammer' },
+      rod: { at: [0, -100, 0], way: [0, 1, 0] },
+    };
+    const fall = (passed: number): number => {
+      const t = (passed / RAMMING.every) % 1;
+      // It goes up slowly, and falls.
+      return t < 0.68 ? smoothstep(0, 0.6, t) : 1 - ((t - 0.68) / 0.32) ** 2;
+    };
+    this.workWith(site, job, here, {
+      ...{ tool: rammer, who: 'rammer', stands: some.map(({ stand }) => stand) },
+      seconds: () => this.luck.between(...RAMS),
+      hand: 0.17,
+      stoop: (passed) => 0.12 + 0.22 * (1 - fall(passed)),
+      rodOf: (by, passed, nth) => {
+        const { rod } = some[nth]!;
+        // Between them and the pole, a little to each side of it in turn.
+        const [dx, dz] = [by.x - rod.at[0], by.z - rod.at[2]];
+        const long = Math.max(0.01, Math.hypot(dx, dz));
+        const turn = Math.sin(passed * 0.45) * 0.5;
+        const [ax, az] = [
+          (dx * Math.cos(turn) - dz * Math.sin(turn)) / long,
+          (dz * Math.cos(turn) + dx * Math.sin(turn)) / long,
+        ];
+        const [x, z] = [rod.at[0] + ax * RAMMING.beside, rod.at[2] + az * RAMMING.beside];
+        const lean = 0.09;
+        const up = this.floor(x, z) + 0.005 + RAMMING.high * fall(passed);
+        return { at: [x, up, z], way: [ax * lean, Math.sqrt(1 - lean * lean), az * lean] };
+      },
+    });
+  }
+
+  /** Fetches a tool from the wagon, works with it at some places, and brings it back. */
+  private workWith(
+    site: Site,
+    job: Job,
+    here: Spot,
+    { tool, who, stands, ...work }: ToolWork,
+  ): void {
+    site[who] = job.person;
+    const working = (nth: number): Task => {
+      const seconds = work.seconds();
       return {
         seconds,
         show: (share, by) => {
           if (!by) return;
           job.inWork = [tool];
           const passed = share * seconds;
-          const pull = 0.5 - 0.5 * Math.cos((2 * Math.PI * passed) / RAKING.every);
-          const ahead = 0.34 - RAKING.reach * pull;
-          // It is lifted a little on its way out again.
-          const lift = 0.07 * Math.max(0, -Math.sin((2 * Math.PI * passed) / RAKING.every));
-          const [x, z] = besideOf(by, -0.06, ahead);
-          const down = (RAKING.high - RAKING.low - lift) / RAKE_LONG;
-          const flat = Math.sqrt(1 - down * down);
-          const [sin, cos] = [Math.sin(by.heading), Math.cos(by.heading)];
-          const works: Rod = {
-            at: [x, by.y + RAKING.high, z],
-            way: [flat * sin, -down, flat * cos],
-          };
           // It comes from the shoulder first, and goes back there at the end.
-          const near = Math.min(1, passed / 1.7, (seconds - passed) / 1.7);
-          tool.rod = swungAround(onShoulder(by, tool), works, near);
+          const near = clamp(Math.min(passed / 1.7, (seconds - passed) / 1.7), 0, 1);
+          tool.rod = swingOf(tool)(onShoulder(by, tool), work.rodOf(by, passed, nth), near);
         },
         done: () => undefined,
-        hands: (by) => ({ grips: gripsOn(tool.rod, RAKE_LONG, by, 0.24), stoop: 0.22 }),
+        hands: (by, share) => ({
+          grips: gripsOn(tool.rod, tool.long, by, work.hand),
+          stoop: work.stoop(share * seconds),
+        }),
       };
     };
     let at = here;
-    const go = (stand: Stand, task: Task): Planned => {
+    const go = (wanted: Stand, task: Task): Planned => {
+      const stand = this.nextTo(job, wanted);
       const step = this.go(site, at, stand, { task });
       at = stand.spot;
       return step;
     };
+    const take = (): Task =>
+      this.load(
+        site,
+        job,
+        () => [tool],
+        () => undefined,
+      );
     job.next.push(
+      () => go(this.atWagon(site, job, here, AT_RAKE), take()),
+      ...stands.map((stand, i) => () => go(stand, working(i))),
       () =>
         go(
-          this.atWagon(site, job, here, AT_RAKE),
-          this.load(
-            site,
-            job,
-            () => [tool],
-            () => undefined,
-          ),
-        ),
-      ...two.map((stand) => () => go(stand, raking())),
-      () =>
-        go(
-          this.atWagon(site, job, two[1]!.spot, AT_RAKE),
-          this.unload(site, job, () => void (site.raker = null)),
+          this.atWagon(site, job, stands.at(-1)!.spot, AT_RAKE),
+          this.unload(site, job, () => void (site[who] = null)),
         ),
     );
   }
 
   // -------------------------------------------------------------------------
   // Moments
+
+  /** The last moment, in seconds. */
+  private seenAt = 0;
 
   /**
    * Lets everybody do what they are at, for a moment after some seconds. Returns what moves, and what
@@ -1650,7 +2010,11 @@ export class Works {
     outside: readonly Outsider[],
   ): { moving: Placement[]; hands: Map<number, Handling> } {
     const hands = new Map<number, Handling>();
-    const people = new Map(outside.map((one) => [one.person, one]));
+    this.count(seconds, outside);
+    const people = new Map<number, Outsider>();
+    // While figures change hands, two of them may stand for one person. The one at work counts.
+    for (const one of outside)
+      if (!people.has(one.person) || isAtSite(one)) people.set(one.person, one);
     for (const job of [...this.jobs.values()]) {
       const by = people.get(job.person) ?? null;
       if (by) job.lost = seconds;
@@ -1662,18 +2026,21 @@ export class Works {
       job.loads.forEach((load, i) => {
         if (!job.inWork.includes(load)) load.rod = onShoulder(by, load, i);
       });
-      if (job.held) job.held.pose = this.inHand(by);
+      if (job.held) {
+        const most = TURNS * Math.max(0, seconds - this.seenAt);
+        job.rolls += clamp(turnTo(job.rolls, by.heading), -most, most);
+        job.held.pose = this.inHand(by, job.rolls, job.held.variant);
+        for (const load of job.loads) load.rod = this.below(job.held.pose);
+      }
       const [load] = job.loads;
-      if (job.held) hands.set(job.person, { grips: this.onPanel(job.held.pose, by), stoop: 0 });
+      if (job.held) hands.set(job.person, this.onPanel(job.held.pose, by));
       else if (load) hands.set(job.person, { grips: carryingGrips(load, by), stoop: 0 });
       const { step } = job;
       if (!step?.task || by.there !== step.place.key) continue;
       job.began ??= seconds;
       const share = clamp((seconds - job.began) / step.task.seconds, 0, 1);
       step.task.show?.(share, by);
-      const own = job.held
-        ? { grips: this.onPanel(job.held.pose, by), stoop: 0 }
-        : step.task.hands?.(by, share);
+      const own = job.held ? this.onPanel(job.held.pose, by) : step.task.hands?.(by, share);
       if (own) hands.set(job.person, own);
       if (share >= 1) this.finish(job);
     }
@@ -1683,6 +2050,14 @@ export class Works {
       this.carts.pull(cart, by);
       hands.set(cart.puller!, this.carts.grips(cart, by));
     }
+    this.seenAt = seconds;
+    this.things = [
+      ...[
+        ...(this.yard?.racks ?? []),
+        ...[...this.sites.values()].flatMap(({ racks }) => racks),
+      ].map(rackBlock),
+      ...this.carts.blocks,
+    ];
     return { moving: this.moving(), hands };
   }
 
@@ -1709,6 +2084,10 @@ export class Works {
       cart.pieces.forEach((piece, i) => {
         if (piece) moving.push(loose({ ...piece, pose: this.carts.slot(cart, i) }));
       });
+      if (cart.hasDolly) {
+        const own = { kind: 'dolly', variant: 0, long: DOLLY.long, style: 'dolly' } as const;
+        moving.push(rod({ ...own, rod: this.onWagon(cart, own) }));
+      }
       if (cart.kind === 'gear-wagon') moving.push(...this.onBed(cart, thing, rod));
     }
     for (const { held, loads } of this.jobs.values()) {
@@ -1777,17 +2156,47 @@ export class Works {
     const nowhere: Rod = { at: [0, 0, 0], way: [0, 1, 0] };
     for (const slot of FORK_SLOTS.keys()) things.push(...forkIn(slot).map(tool));
     things.push(tool({ kind: 'rake', variant: 0, long: RAKE_LONG, style: 'rake', rod: nowhere }));
+    things.push(
+      tool({ kind: 'rammer', variant: 0, long: RAMMER_LONG, style: 'rammer', rod: nowhere }),
+    );
     if (!site || site.lamp !== 'stands')
       things.push(tool({ kind: 'deck-lamp', variant: 0, long: 2.2, style: 'lamp', rod: nowhere }));
     return things;
   }
 }
 
+const longOf = (way: readonly Spot[]): number =>
+  way.reduce((sum, spot, i) => sum + (i > 0 ? apart(way[i - 1]!, spot) : 0), 0);
+
 const swingOf = ({ style }: Load): typeof swung => (style === 'rake' ? swungAround : swung);
+
+/** Some work with a tool from the wagon. */
+interface ToolWork {
+  tool: Load;
+  /** Which entry of a site tells who has it. */
+  who: 'raker' | 'rammer';
+  stands: readonly Stand[];
+  seconds: () => number;
+  /** Where the lower hand is on it, in meters. */
+  hand: number;
+  stoop: (passed: number) => number;
+  /** Where it is after some seconds at one of the places. */
+  rodOf: (by: Bearer, passed: number, nth: number) => Rod;
+}
+
+/** What somebody pulls: a panel on its dolly, a cart with something on it, or an empty one. */
+type Pulls = 'panel' | 'load' | 'cart';
+
+const rackBlock = ({ x, z, heading }: Placement): Block => ({
+  ...{ x, z, heading, width: RACK.width, depth: RACK.depth },
+});
+
+/** Whether somebody outside is there to work at a site. */
+export const isAtSite = ({ errand }: Outsider): boolean => !!errand && 'site' in errand.to;
 
 /** What belongs to a wagon and comes back to it. */
 const isTool = (kind: ObjectKind): boolean =>
-  kind === 'rake' || kind === 'fork-part' || kind === 'deck-lamp';
+  kind === 'rake' || kind === 'rammer' || kind === 'fork-part' || kind === 'deck-lamp';
 
 /** The parts of a fork that belongs to one place on a wagon. */
 const forkIn = (slot: number): Load[] =>

@@ -1,5 +1,5 @@
 /**
- * The carts for wall panels and the wagons with poles and cloth. They wait in the yard, and follow
+ * The carts for wall panels and the wagons with poles and cloth. They wait before the yard, and follow
  * whoever pulls them on a stiff bar, so they never turn faster than somebody walks around them.
  */
 
@@ -8,7 +8,7 @@ import { clamp } from '../core/math.ts';
 import type { Bearer } from './carrying.ts';
 import type { Handling } from './holding.ts';
 import { CART, CART_SLOT, WAGON } from './objects/haulage.ts';
-import { besideOf, type Block } from './routes.ts';
+import { besideOf, isThrough, type Block } from './routes.ts';
 import type { Spot } from './together.ts';
 import { turnTo } from './walk.ts';
 
@@ -16,10 +16,19 @@ import { turnTo } from './walk.ts';
 const BEHIND = 0.33;
 /** Beyond what somebody walks, a cart makes up for so many meters and radians in one picture. */
 const EVENS = { meters: 0.015, turn: 0.012 };
-/** Carts and wagons of a town, and how far apart they wait. */
+/** Carts of a town. All others are wagons. */
 const CARTS = 2;
-const WAGONS = 4;
-const BAYS = 1.75;
+/**
+ * Where each of them waits before the yard: so far to the left of whoever comes in at its gate, in
+ * meters. The way to the gate stays free, and beside a cart there is room to roll a panel onto it.
+ */
+const BAYS: readonly number[] = [-3.6, 4.3, -6.6, 7.2, -8.5, -10.4];
+/** Whoever brings one stops so far before the racks, and as far before the end of the way to a site. */
+const BEFORE = { yard: 1, site: [0.3, 1.8, 3.5, 5.5] };
+/** At a site, a cart stands so far beside the way, in meters. */
+const BESIDE_WAY = [1.6, 2.2, 3, 3.8, 4.6];
+/** Between the middle of a cart and what stands beside it, there is room for a panel, in meters. */
+const ROOM_BESIDE = 1.2;
 /** A rake leans on a wagon, and two hands hold a bar so far apart, in meters. */
 const HANDS_APART = 0.22;
 
@@ -50,6 +59,8 @@ export interface Cart {
   plot: number | null;
   /** The side with the forks: 1 is its left one. */
   hooks: 1 | -1;
+  /** Whether its dolly hangs below it. */
+  hasDolly: boolean;
 }
 /** Where somebody stands, and where they look. */
 export interface Stand {
@@ -58,51 +69,86 @@ export interface Stand {
 }
 
 const barOf = ({ kind }: Pick<Cart, 'kind'>): number => (kind === 'cart' ? CART.bar : WAGON.bar);
+/** The ground below a cart. */
+const sizeOf = (cart: Pick<Cart, 'kind'>): Pick<Block, 'width' | 'depth'> => ({
+  width: CART.width + 0.1,
+  depth: 2 * barOf(cart) + 0.1,
+});
 /** From somebody who pulls a cart to its middle. */
 export const reachOf = (cart: Pick<Cart, 'kind'>): number => barOf(cart) + BEHIND;
 
 export class Carts {
   readonly all: Cart[] = [];
 
-  /** Brings them out to the end of a way, as x and z of its corners, or takes all of them away. */
-  await(way: ArrayLike<number> | null): void {
-    if (!way) this.all.length = 0;
-    else if (this.all.length === 0)
-      for (let bay = 0; bay < CARTS + WAGONS; bay += 1) this.all.push(this.waiting(way, bay));
+  /** The middle of the gate of the yard, with the direction into it. */
+  private gate: Stand | null = null;
+
+  /** Puts them before the gate of a yard, or takes all of them away. */
+  await(gate: Stand | null): void {
+    this.gate = gate;
+    if (!gate) this.all.length = 0;
+    else if (this.all.length === 0) this.recall();
   }
 
   /** All of them wait in the yard, as if nobody had used them. */
-  recall(way: ArrayLike<number>): void {
-    this.all.splice(0, Infinity, ...this.all.map(({ bay }) => this.waiting(way, bay)));
+  recall(): void {
+    this.all.splice(0, Infinity, ...BAYS.map((_, bay) => this.waiting(bay)));
   }
 
-  private waiting(way: ArrayLike<number>, bay: number): Cart {
+  private waiting(bay: number): Cart {
     const kind = bay < CARTS ? 'cart' : 'gear-wagon';
-    const { spot, heading } = this.standAt(way, bay);
-    const [x, z] = besideOf({ x: spot[0], z: spot[1], heading }, 0, -reachOf({ kind }));
     return {
-      ...{ kind, x, z, heading, puller: null, user: null, led: null, bay, plot: null, hooks: 1 },
-      pieces: [null, null],
+      ...{ kind, ...this.poseAt({ kind }, this.bayOf(bay)), puller: null, user: null, led: null },
+      ...{ bay, plot: null, hooks: 1, hasDolly: true, pieces: [null, null] },
+    };
+  }
+
+  /** Where a cart is that stands straight behind somebody who has brought it. */
+  poseAt(cart: Pick<Cart, 'kind'>, { spot, heading }: Stand): Pick<Cart, 'x' | 'z' | 'heading'> {
+    const [x, z] = besideOf({ x: spot[0], z: spot[1], heading }, 0, -reachOf(cart));
+    return { x, z, heading };
+  }
+
+  /** Where somebody stops who brings a cart back to its place in the yard. */
+  bayOf(bay: number): Stand {
+    const { spot, heading } = this.gate!;
+    return {
+      spot: besideOf({ x: spot[0], z: spot[1], heading }, BAYS[bay]!, -BEFORE.yard),
+      heading,
     };
   }
 
   /**
-   * Where somebody stands who has brought a cart to the end of a way: they walk in along it, on the
-   * lane of the cart, with the cart behind them.
+   * The same at the end of the way to a site: they walk in along it with the cart behind them, and
+   * leave it beside the way, where nothing else is. `way` begins at the site.
    */
-  standAt(way: ArrayLike<number>, bay: number): Stand {
-    const end: Spot = [way[0]!, way[1]!];
-    let on: Spot = end;
-    for (let i = 2; i < way.length && Math.hypot(on[0] - end[0], on[1] - end[1]) <= 2.5; i += 2)
-      on = [way[i]!, way[i + 1]!];
+  standAt(way: readonly Spot[], cart: Cart, blocks: readonly Block[]): Stand {
+    const [end] = way as [Spot];
+    const on =
+      way.find((spot) => Math.hypot(spot[0] - end[0], spot[1] - end[1]) > 2.5) ?? way.at(-1)!;
     const heading = Math.atan2(end[0] - on[0], end[1] - on[1]);
-    // Two carts wait in the middle, and the wagons on both sides of them.
-    const lane =
-      bay < CARTS ? bay - 0.5 : (bay % 2 === 0 ? 1 : -1) * (1.5 + Math.floor((bay - CARTS) / 2));
-    return {
-      spot: besideOf({ x: end[0], z: end[1], heading }, lane * BAYS, -0.9),
-      heading,
+    // Each of the two carts looks on its own side first.
+    const side = cart.bay % 2 === 0 ? -1 : 1;
+    const stands = BESIDE_WAY.flatMap((lane) =>
+      [side, -side].flatMap((left) =>
+        BEFORE.site.map((before): Stand => ({
+          spot: besideOf({ x: end[0], z: end[1], heading }, left * lane, -before),
+          heading,
+        })),
+      ),
+    );
+    const isFree = (stand: Stand): boolean => {
+      const { x, z } = this.poseAt(cart, stand);
+      const long = barOf(cart) + 0.3;
+      const [front, back] = [long, -long].map((ahead) => besideOf({ x, z, heading }, 0, ahead));
+      return (
+        blocks.every((block) => !isThrough(block, front!, back!, ROOM_BESIDE)) &&
+        way
+          .slice(1)
+          .every((spot, i) => !isThrough({ x, z, heading, ...sizeOf(cart) }, way[i]!, spot, 0.3))
+      );
     };
+    return stands.find(isFree) ?? stands[0]!;
   }
 
   /** The end of a cart from which somebody pulls it away, as far as possible from a place. */
@@ -143,8 +189,36 @@ export class Carts {
       .filter(({ puller }) => puller === null)
       .map((cart): Block => ({
         ...{ x: cart.x, z: cart.z, heading: cart.heading },
-        ...{ width: CART.width + 0.1, depth: 2 * barOf(cart) + 0.1 },
+        ...{ ...sizeOf(cart), isLoose: true },
       }));
+  }
+
+  /** All of them, as others see them who have to walk around: three places along each. */
+  get bodies(): { puller: number | null; x: number; z: number; heading: number }[] {
+    return this.all.flatMap((cart) => {
+      const { puller, led, x, z } = cart;
+      const heading = led ? Math.atan2(led[0] - x, led[1] - z) : cart.heading;
+      return [0.7, 0, -0.7].map((share) => {
+        const ahead = share * barOf(cart);
+        const [atX, atZ] = besideOf({ x, z, heading }, 0, ahead);
+        return { puller, x: atX, z: atZ, heading };
+      });
+    });
+  }
+
+  /**
+   * Lets somebody put a cart straight that they have brought, with their hands on its bar, after a
+   * share of the time. `was` is where it stood when they began.
+   */
+  straighten(cart: Cart, was: Pick<Cart, 'x' | 'z' | 'heading'>, to: Stand, share: number): void {
+    const goal = this.poseAt(cart, to);
+    // It may have come with its other end ahead.
+    const turn = turnTo(was.heading, goal.heading);
+    const half = Math.abs(turn) > Math.PI / 2 ? Math.sign(turn) * Math.PI : 0;
+    const t = share * share * (3 - 2 * share);
+    cart.x = was.x + (goal.x - was.x) * t;
+    cart.z = was.z + (goal.z - was.z) * t;
+    cart.heading = was.heading + (turn - half) * t;
   }
 
   /** The cart follows whoever pulls it, as something stiff on wheels does. */

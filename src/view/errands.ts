@@ -20,6 +20,7 @@ import {
 } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
 import { BOARDING_DAYS } from './pad.ts';
+import { isByHand } from './survey/panels.ts';
 import { awakeAtHome, habitOf, statusAt } from './windows.ts';
 
 /** Reasons to go out. Whoever has several follows the first one. */
@@ -513,7 +514,7 @@ export class ErrandRecord {
             from,
             to: { site: plot },
           });
-        } else if (kind === 'house' && ship.aboard > 0)
+        } else if (isByHand(this.state, site))
           // Everybody has work of their own there. See `works.ts`.
           errands.push({ kind: 'build', people: here.take([person]), home, to: { site: plot } });
         else builders.set(home, [...(builders.get(home) ?? []), person]);

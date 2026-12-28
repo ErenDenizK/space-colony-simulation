@@ -54,13 +54,12 @@ import {
 } from './settling.ts';
 import { SHIP_DAYS, shipAwayOn, shipHeightAt } from './pad.ts';
 import { outdoorsOn } from './signs.ts';
-import { panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
+import { isByHand, panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { scaleAt, Traffic, type Outsider } from './traffic.ts';
-import type { Handling } from './holding.ts';
-import { bedOf, MovingOut } from './moving-out.ts';
+import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
 import { ABOARD, type Outings } from './errands.ts';
-import { Works, type SiteNow } from './works.ts';
+import { isAtSite, Works, type SiteNow } from './works.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
 import { isExact } from './contact.ts';
 import { Rooms, type Inside } from './rooms.ts';
@@ -440,7 +439,8 @@ export class ShownColony {
    */
   private isInActs({ kind, plot }: Placement): boolean {
     if (kind !== 'house' || plot === undefined || this.isPlaying) return false;
-    return this.works.has(plot) || (this.state.ship?.aboard ?? 0) > 0;
+    const project = this.projectOn(plot);
+    return this.works.has(plot) || (!!project && isByHand(this.state, project));
   }
 
   /** Whether a rack stands in the yard on this day. */
@@ -1013,10 +1013,10 @@ export class ShownColony {
     const racks = rows('panels').map((row) => placements[row]!);
     const first = placements.findIndex(({ kind, plot }) => kind === 'panels' && plot === undefined);
     const way = first < 0 ? [] : [...rows('panels').map(wayOf), []].find((one) => one.length > 0);
-    const isHome = (this.state.ship?.aboard ?? 0) > 0 && !this.isPlaying;
+    const { gate } = this.plan;
     const yard =
-      isHome && way && way.length > 0
-        ? { racks, panels: panelsInYard(this.state, this.day), way }
+      !this.isPlaying && gate && way && way.length > 0
+        ? { racks, panels: panelsInYard(this.state, this.day), way, gate }
         : null;
     this.works.follow(
       sites,
@@ -1185,7 +1185,10 @@ export class ShownColony {
    */
   private withWorks({ errands, idle, living }: Outings): Outings {
     const { works, movingOut, plan } = this;
-    const under = new Map(this.outside.map(({ person, errand }) => [person, errand]));
+    const under = new Map<number, Outsider['errand']>();
+    // While figures change hands, two of them may stand for one person. The one at work counts.
+    for (const one of this.outside)
+      if (!under.has(one.person) || isAtSite(one)) under.set(one.person, one.errand);
     const kept = [...works.busy.keys()].flatMap((person) => under.get(person) ?? []);
     const isReady = (house: number): boolean => {
       const row = plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
@@ -1535,9 +1538,12 @@ export class ShownColony {
       ...this.traffic.at(walked),
       ...this.visit.walking(walked, this.seatOf, this.scaleOf, onHeap),
     ];
-    const { moving: carried, hands } = this.isPlaying
-      ? { moving: [], hands: new Map<number, Handling>() }
-      : this.works.at(walked, this.outside);
+    const { carried, hands } = bundlesOf(this.outside);
+    if (!this.isPlaying) {
+      const works = this.works.at(walked, this.outside);
+      carried.push(...works.moving);
+      for (const [person, handling] of works.hands) hands.set(person, handling);
+    }
     this.movingOut.note(
       new Set(
         this.outside.flatMap(({ person, errand }) => (errand?.kind === 'move in' ? [person] : [])),
