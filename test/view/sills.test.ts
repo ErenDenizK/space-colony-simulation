@@ -7,14 +7,14 @@ import { deriveFooting } from '../../src/core/planet/footing.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { contactOf, type Touching } from '../../src/view/contact.ts';
+import { contactOf } from '../../src/view/contact.ts';
 import { GroundMap } from '../../src/view/ground-map.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { dugDepth, HOUSES } from '../../src/view/objects/homes.ts';
 import { allArrived, setReader } from '../../src/view/objects/library.ts';
 import { CONTACT_SIZE, type Contact } from '../../src/view/objects/outline.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { settlingOf, type Settling } from '../../src/view/settling.ts';
+import { settlingOf, type Settling, type Touching } from '../../src/view/settling.ts';
 import {
   FREE,
   MESH_FILLS,

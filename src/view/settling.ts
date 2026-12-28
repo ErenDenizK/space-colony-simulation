@@ -11,16 +11,16 @@ import { DAYS_PER_YEAR } from '../core/colony/types.ts';
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 
-import { contactOf, isExact, type Touching } from './contact.ts';
+import { contactOf, isExact } from './contact.ts';
 import { doorstepOf } from './doors.ts';
 import { footOf, guessedFoot, wallEndsOf } from './foot.ts';
 import { blastsOf } from './landing.ts';
 import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
-import { outlineOf, type Foot } from './objects/outline.ts';
+import { outlineOf, type Contact, type Foot } from './objects/outline.ts';
 import type { Placement } from './settlement.ts';
-import { indoorsOf, sillsOf, type OpenGround, type Sill } from './sills.ts';
+import { indoorsOf, sillsOf, type Indoors, type OpenGround, type Sill } from './sills.ts';
 import type { Lying } from './traces.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
@@ -78,6 +78,21 @@ export interface Pad {
   sunk: number;
   /** Whether machines have cleared it: no slab of rock and no puddle is left there. */
   isCleared?: boolean;
+}
+
+/** What stands on the ground, and how that ground is used. */
+export interface Touching {
+  x: number;
+  z: number;
+  heading: number;
+  scale: number;
+  contact: Contact;
+  /** How far its drifts have grown, from 0 to 1. */
+  grown: number;
+  /** How often somebody walks around it, against the ways of one house to the square. */
+  visited: number;
+  /** How high the ground may come inside its walls, or null if it has no floor of its own. */
+  indoors: Indoors | null;
 }
 
 export interface Settling {

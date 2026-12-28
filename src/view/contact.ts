@@ -11,7 +11,6 @@ import type { BufferGeometry } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ObjectModel } from './objects/model.ts';
 import { CONTACT_SIZE, layersOf, outlineOf, type Contact } from './objects/outline.ts';
-import type { Indoors } from './sills.ts';
 
 /** What touches the ground below one model, as it was measured, in meters. */
 export interface Outline extends Pick<Contact, 'middle' | 'half'> {
@@ -30,21 +29,6 @@ export interface Outline extends Pick<Contact, 'middle' | 'half'> {
    * ground, and what lies below its belly is still outside. So is the soil below a slope of earth.
    */
   awayInside: Float32Array;
-}
-
-/** What stands on the ground, and how that ground is used. */
-export interface Touching {
-  x: number;
-  z: number;
-  heading: number;
-  scale: number;
-  contact: Contact;
-  /** How far its drifts have grown, from 0 to 1. */
-  grown: number;
-  /** How often somebody walks around it, against the ways of one house to the square. */
-  visited: number;
-  /** How high the ground may come inside its walls, or null if it has no floor of its own. */
-  indoors: Indoors | null;
 }
 
 /** The image reaches this far around whatever touches, in meters. */
