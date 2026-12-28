@@ -1,6 +1,7 @@
 import { Material, Vector3, Vector4, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  changedBetween,
   GroundMap,
   nearPatch,
   NEAR_HALF,
@@ -136,6 +137,27 @@ describe('the next patch of the finer mesh', () => {
     }
     while (slow.show(100, -45, 44, false)?.[0] !== 100 || slow.isLaying);
     expect(cornersOf(slow)).toEqual(cornersOf(fast));
+  });
+});
+
+describe('what changes between two lists of rows', () => {
+  const rows = (...at: number[]): number[][] => at.map((x) => [x, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0]);
+  const between = (before: number[], after: number[]): number[] =>
+    changedBetween(rows(...before), rows(...after), () => 2)
+      .map(([left, , right]) => (left + right) / 2)
+      .sort((a, b) => a - b);
+
+  it('is what has come and what has gone, wherever it stands in the list', () => {
+    expect(between([1, 2, 3], [1, 2, 3])).toEqual([]);
+    expect(between([1, 2, 3], [1, 9, 2, 3])).toEqual([9]);
+    expect(between([1, 2, 3, 4], [1, 4])).toEqual([2, 3]);
+    expect(between([1, 2, 3, 4], [1, 5, 3, 6])).toEqual([2, 4, 5, 6]);
+    expect(between([], [7])).toEqual([7]);
+  });
+
+  it('is not what has only moved in the list', () => {
+    expect(between([1, 2, 3, 4], [4, 2, 1, 3])).toEqual([]);
+    expect(between([1, 1, 2], [2, 1])).toEqual([1]);
   });
 });
 

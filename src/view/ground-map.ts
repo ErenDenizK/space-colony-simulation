@@ -631,18 +631,28 @@ export function changedBetween(
       ...([Math.max(x, toX) + far, Math.max(z, toZ) + far] as const),
     ];
   };
-  const others: (readonly number[])[] = [];
-  for (let i = 0; i < Math.max(before.length, after.length); i += 1) {
-    const [old, now] = [before[i], after[i]];
-    if (old && now && isSame(old, now)) continue;
-    if (old) others.push(old);
-    if (now) others.push(now);
+  // Most lists only grow or lose some rows, so what comes before and after those is the same.
+  const least = Math.min(before.length, after.length);
+  let first = 0;
+  while (first < least && isSame(before[first]!, after[first]!)) first += 1;
+  let last = 0;
+  while (last < least - first && isSame(before.at(-1 - last)!, after.at(-1 - last)!)) last += 1;
+  // In which order rows are drawn makes no difference. So one that has only moved in the list is
+  // found again here, and has not changed.
+  /** By their place from west to east, which few rows share. */
+  const gone = new Map<number, (readonly number[])[]>();
+  for (const row of before.slice(first, before.length - last)) {
+    const beside = gone.get(row[0]!);
+    if (beside) beside.push(row);
+    else gone.set(row[0]!, [row]);
   }
-  // In which order rows are drawn makes no difference. So one that has only moved up in the list is
-  // here twice, and has not changed.
-  const times = new Map<string, number>();
-  for (const row of others) times.set(row.join(), (times.get(row.join()) ?? 0) + 1);
-  return others.filter((row) => times.get(row.join()) === 1).map(areaOf);
+  const come = after.slice(first, after.length - last).filter((row) => {
+    const beside = gone.get(row[0]!) ?? [];
+    const at = beside.findIndex((old) => isSame(old, row));
+    if (at >= 0) beside.splice(at, 1);
+    return at < 0;
+  });
+  return [...gone.values()].flat().concat(come).map(areaOf);
 }
 
 // How far from its place a row changes the ground, never less than `SETTLING_VERTEX` has it.
