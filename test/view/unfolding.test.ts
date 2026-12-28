@@ -179,36 +179,6 @@ describe('people at home', () => {
     expect(rooms.isSettled).toBe(true);
   });
 
-  it('stay when the years stop, until something else changes there', () => {
-    const rooms = new Rooms();
-    const [runs, rests] = [true, false].map((playing) => ({ atOnce: false, playing }));
-    rooms.fit([somebody(1)], 0, () => 1, runs!);
-    rooms.fit([somebody(2)], 1, () => 1, runs!);
-    // The last picture of the years may come a moment after the hand.
-    for (const [passed, one] of [
-      [1.1, 2],
-      [1.4, 3],
-      [2.5, 3],
-      [60, 3],
-    ] as const) {
-      expect(rooms.fit([somebody(one)], passed, () => 1, rests!)).toEqual([somebody(1)]);
-      expect(rooms.isWaiting(7)).toBe(false);
-    }
-    rooms.fit([somebody(4)], 61, () => 1, rests!);
-    expect(rooms.isWaiting(7)).toBe(true);
-  });
-
-  it('stay as they are while the eye turns away from them', () => {
-    const rooms = new Rooms();
-    const watch = { atOnce: false, playing: false };
-    const [child, woman] = [somebody(1), somebody(2)];
-    rooms.fit([child], 0, () => 1, watch);
-    expect(rooms.fit([woman], 1, () => 1, { ...watch, isLeft: () => true })).toEqual([child]);
-    expect(rooms.isWaiting(7)).toBe(false);
-    rooms.fit([woman], 2, () => 1, watch);
-    expect(rooms.isWaiting(7)).toBe(true);
-  });
-
   it('stay for some seconds while years pass', () => {
     const rooms = new Rooms();
     const watch = { atOnce: false, playing: true };

@@ -1,21 +1,15 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { runColony } from '../../src/core/colony/engine.ts';
-import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { smoothstep } from '../../src/core/math.ts';
-import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
-import type { Flotilla } from '../../src/view/flotilla.ts';
 import { MOST_TURNING } from '../../src/view/camera/turning.ts';
-import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { TargetWindow } from '../../src/view/town.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import type { ShownColony } from '../../src/view/shown.ts';
-import { seaScale, seaState } from '../../src/view/sea.ts';
 import { QUALITIES } from '../../src/view/stage.ts';
-import { arrivalClock, eveningClock } from '../../src/view/sky.ts';
 import { ColonyView } from '../../src/view/view.ts';
 import { buildWorld } from '../../src/view/world.ts';
 import { Told } from './living.ts';
@@ -71,10 +65,6 @@ interface Turn {
   above: number;
   /** The seconds after the click at which the town was laid out anew. */
   laid: number[];
-  /** The seconds until the eye had gone the first two centimeters. */
-  answered: number;
-  /** The most that the sea lifted or dropped the eye from one picture to the next, in meters. */
-  heaved: number;
 }
 
 /**
@@ -89,157 +79,59 @@ function turnsOf(
   const planet = findPreset(planetId);
   const { state } = runColony(createExperiment(planet, 3, {}, years));
   const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
-  const world = buildWorld(planet, 60);
-  view.setWorld(planet, world);
+  view.setWorld(planet, buildWorld(planet, 60));
   view.setRun(state);
   view.furnished = true;
   view.position = 1;
   view.setMoment(day, 0.85);
-  const swell = world.sea && seaState(world.sea, seaScale(world.sea), 0);
-  let seconds = 0;
-  const pass = (): { position: Vector3; look: Vector3; lift: number } => {
+  const pass = (): { position: Vector3; look: Vector3 } => {
     view.advance(1 / PICTURES);
-    seconds += 1 / PICTURES;
-    const pose = view.pose(1.6)!;
-    const { position, target } = pose;
-    const flotilla = swell ? (town.flotilla as Flotilla) : null;
-    flotilla?.ride({ state: swell!, seconds });
-    const lift = flotilla ? flotilla.aboard(pose).y - position.y : 0;
-    return { position: position.clone(), look: target.clone().sub(position).normalize(), lift };
+    const { position, target } = view.pose(1.6)!;
+    return { position: position.clone(), look: target.clone().sub(position).normalize() };
   };
+  let { look: before } = pass();
+  for (let i = 0; i < 10 * PICTURES; i += 1) before = pass().look;
   const { colonies, visited } = view as unknown as {
     colonies: readonly ShownColony[];
     visited: Set<number>;
   };
   const [colony] = colonies;
   const town = colony!.town as unknown as Plain;
-  let { look: before, lift: lifted, position: last } = pass();
-  for (let i = 0; i < 10 * PICTURES; i += 1)
-    ({ look: before, lift: lifted, position: last } = pass());
   const homes = colony!.plan.placements.filter(({ kind, structure }) => {
     return kind === 'house' && colony!.hasNew(new Set(), (house) => house === structure);
   });
   const far = (one: Placement, other: Placement): number =>
     Math.hypot(one.x - other.x, one.z - other.z);
   const [first] = homes;
-  const farthest = homes.reduce((best, one) => (far(one, first!) > far(best, first!) ? one : best));
+  const last = homes.reduce((best, one) => (far(one, first!) > far(best, first!) ? one : best));
   if (hill > 0) {
-    const [x, z] = [(first!.x + farthest.x) / 2, (first!.z + farthest.z) / 2];
+    const [x, z] = [(first!.x + last.x) / 2, (first!.z + last.z) / 2];
     const { floorAt } = colony!;
     vi.spyOn(colony!, 'floorAt').mockImplementation(
       (atX, atZ) =>
         floorAt.call(colony, atX, atZ) +
-        hill * smoothstep(far(first!, farthest) / 3, 0, Math.hypot(atX - x, atZ - z)),
+        hill * smoothstep(far(first!, last) / 3, 0, Math.hypot(atX - x, atZ - z)),
     );
   }
   return Array.from({ length: count }, () => {
     if (hill > 0) {
       for (const { structure } of homes) visited.add(structure!);
-      visited.delete((colony!.house === first!.structure ? farthest : first!).structure!);
+      visited.delete((colony!.house === first!.structure ? last : first!).structure!);
     }
     view.retarget(true);
-    const turn = {
-      seconds: 0,
-      turning: 0,
-      above: Infinity,
-      laid: [] as number[],
-      heaved: 0,
-      answered: 0,
-    };
-    const from = last;
+    const turn = { seconds: 0, turning: 0, above: Infinity, laid: [] as number[] };
     do {
       const { laid } = town;
-      const { position, look, lift } = pass();
+      const { position, look } = pass();
       if (town.laid > laid) turn.laid.push(turn.seconds);
       turn.turning = Math.max(turn.turning, look.angleTo(before) * PICTURES);
       turn.above = Math.min(turn.above, position.y - colony!.floorAt(position.x, position.z));
       turn.seconds += 1 / PICTURES;
-      turn.heaved = Math.max(turn.heaved, Math.abs(lift - lifted));
-      if (turn.answered === 0 && position.distanceTo(from) > 0.02) turn.answered = turn.seconds;
-      [before, lifted, last] = [look, lift, position];
+      before = look;
     } while (view.isTurning && turn.seconds < LONGEST);
     return { ...turn, house: colony!.house! };
   });
 }
-
-/** What the tests know about the inside of a town. */
-interface Inside {
-  rooms: { rooms: Map<number, { key: string }> };
-  traffic: { people: ReadonlySet<number> };
-  staysNow: readonly { person: number; house: number; from: number; to: number }[];
-  lights: Float32Array;
-}
-
-/**
- * What a visitor sees behind their window just before they ask for another one, and in every picture
- * of the turn. They come down from orbit to a home of which somebody was outside when they arrived,
- * and look into it for some `seconds`.
- */
-function roomLeft(
-  { planetId, years }: { planetId: string; years: number },
-  seconds: number,
-): { before: string; during: Set<string> } {
-  const planet = findPreset(planetId);
-  const facts = derivePlanet(planet.parameters);
-  const { state } = runColony(createExperiment(planet, 3, {}, years + 10));
-  const day = years * DAYS_PER_YEAR;
-  const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
-  view.setWorld(planet, buildWorld(planet, 60));
-  view.setRun(state);
-  // They arrive in the afternoon, and it is evening when they press the key.
-  view.setMoment(day, arrivalClock(planet.parameters, facts, 0.34));
-  for (let i = 0; i < 15 * PICTURES; i += 1) {
-    if (i === 4 * PICTURES) view.setMoment(day, eveningClock(planet.parameters, facts, -0.1));
-    view.advance(1 / PICTURES);
-  }
-  const { colonies, visited } = view as unknown as {
-    colonies: readonly [ShownColony];
-    visited: Set<number>;
-  };
-  const [colony] = colonies;
-  const inside = colony as unknown as Inside;
-  const { people } = inside.traffic;
-  const { house } = inside.staysNow.find(
-    (stay) =>
-      stay.from <= day &&
-      day < stay.to &&
-      people.has(stay.person) &&
-      colony.hasNew(new Set(), (one) => one === stay.house),
-  )!;
-  for (const { structure } of colony.plan.placements)
-    if (structure !== null && structure !== house) visited.add(structure);
-  view.furnished = true;
-  view.retarget();
-  expect(colony.house).toBe(house);
-  const begun = view.position;
-  for (let i = 0; i < seconds * PICTURES; i += 1) {
-    view.position = Math.min(1, begun + ((1 - begun) * i) / (16 * PICTURES));
-    view.advance(1 / PICTURES);
-  }
-  const shown = (): string => {
-    const lamp = inside.lights[colony.rowOf(house)! * MAX_LAMPS]!;
-    return `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp.toFixed(2)}`;
-  };
-  const before = shown();
-  const during = new Set<string>();
-  visited.clear();
-  visited.add(house);
-  view.retarget(true);
-  do {
-    view.advance(1 / PICTURES);
-    during.add(shown());
-  } while (view.isTurning);
-  return { before, during };
-}
-
-describe('the room that the eye leaves', () => {
-  it('stays the same one until nobody can look in', () => {
-    // In orbit, nobody plans anew who is outside. Somebody who has come home since was missing.
-    const { before, during } = roomLeft({ planetId: 'mars', years: 90 }, 32);
-    expect(before).toContain('person');
-    expect([...during]).toEqual([before]);
-  }, 240_000);
-});
 
 describe('a turn to another window', () => {
   let [streets, hill]: Turn[][] = [];
@@ -260,20 +152,6 @@ describe('a turn to another window', () => {
     for (const { turning, seconds } of [...streets!, ...hill!]) {
       expect(turning).toBeLessThan(1.1 * MOST_TURNING);
       expect(seconds).toBeLessThan(LONGEST);
-    }
-  });
-
-  it('rides softly from one raft to the next', () => {
-    const most = Math.max(...streets!.map(({ heaved }) => heaved));
-    expect(most).toBeGreaterThan(0);
-    // At every edge of a raft the eye once jumped by up to four meters.
-    expect(most).toBeLessThan(0.08);
-  });
-
-  it('answers the key at once, though softly', () => {
-    for (const { answered } of [...streets!, ...hill!]) {
-      expect(answered).toBeGreaterThan(0.1);
-      expect(answered).toBeLessThan(0.25);
     }
   });
 

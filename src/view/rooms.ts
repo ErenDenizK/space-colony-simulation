@@ -9,8 +9,6 @@ import type { Placement } from './settlement.ts';
 
 /** Seconds for which a room stays as it is while years pass, so that it does not flicker. */
 const HOLD_SECONDS = 3.5;
-/** Seconds after the years stopped in which the colony comes to its last day. */
-const STOPS_FOR = 1;
 /** Light of a lamp below which nobody sees what is in a room. */
 const DARK = 0.05;
 
@@ -27,8 +25,6 @@ interface Room {
   key: string;
   people: readonly Inside[];
   since: number;
-  /** Who should be here since the years stopped. They wait outside until something changes again. */
-  late: string | null;
 }
 
 /** What changes about somebody without anybody noticing it: they grow. */
@@ -38,8 +34,6 @@ const looksOf = ({ key, placement: { variant, x, z } }: Inside): string =>
 export class Rooms {
   private readonly rooms = new Map<number, Room>();
   private readonly waiting = new Set<number>();
-  /** The last moment in which years passed, in the seconds of the visitor. */
-  private playedAt = -Infinity;
 
   /** Whether the lamps of a house have to go out, because somebody waits to change places. */
   isWaiting(house: number | null): boolean {
@@ -53,26 +47,16 @@ export class Rooms {
   /**
    * Returns who is drawn, out of `wanted`, who should be. `passed` counts the seconds of the
    * visitor, and `lightOf` tells how bright a house is just now, or null where the eye is too far
-   * away for people to be drawn. With `atOnce`, everybody is there. A room that `isLeft` stays as it
-   * is, lamp and all, because the visitor still has it before their eyes.
-   *
-   * When the years stop, whoever is drawn stays, although the hold may have kept them some years too
-   * long. Somebody who stops to look at a person would otherwise see the lamp go out over them.
+   * away for people to be drawn. With `atOnce`, everybody is there.
    */
   fit(
     wanted: readonly Inside[],
     passed: number,
     lightOf: (house: number) => number | null,
-    {
-      atOnce,
-      playing,
-      isLeft = () => false,
-    }: { atOnce: boolean; playing: boolean; isLeft?: (house: number) => boolean },
+    { atOnce, playing }: { atOnce: boolean; playing: boolean },
   ): Inside[] {
     this.waiting.clear();
     if (atOnce) this.rooms.clear();
-    if (playing) this.playedAt = passed;
-    const isStopping = !playing && passed - this.playedAt <= STOPS_FOR;
     const homes = new Map<number, Inside[]>([...this.rooms.keys()].map((house) => [house, []]));
     for (const one of wanted) homes.set(one.house, [...(homes.get(one.house) ?? []), one]);
     for (const [house, people] of homes) {
@@ -84,17 +68,9 @@ export class Rooms {
         continue;
       }
       if (!room || room.key === key || light < DARK) {
-        this.rooms.set(house, {
-          key,
-          people,
-          since: room?.key === key ? room.since : passed,
-          late: null,
-        });
+        this.rooms.set(house, { key, people, since: room?.key === key ? room.since : passed });
         continue;
       }
-      if (playing) room.late = null;
-      else if (isStopping) room.late = key;
-      if (room.late === key || isLeft(house)) continue;
       if (!playing || passed - room.since >= HOLD_SECONDS) this.waiting.add(house);
     }
     return [...this.rooms.values()].flatMap(({ people }) => people);
