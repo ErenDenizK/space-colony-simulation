@@ -190,6 +190,22 @@ async function serveOne({ home, work }: Workshop, sha: string, job: Job, slot: s
   say(`done ${job.id}`, { kind: job.kind, code, seconds });
 }
 
+/** Says that a job is none of those that the workshop does, or whoever sent it would wait in vain. */
+async function refuse(home: string, place: string, id: string): Promise<void> {
+  const log = join(place, 'refused-log.txt');
+  const about = join(place, 'refused-result.json');
+  writeFileSync(
+    log,
+    'The workshop does not know this job, or one of its options. It may be older than they are.\n',
+  );
+  writeFileSync(about, JSON.stringify({ id, kind: 'refused', code: 1, seconds: 0 }));
+  const files = new Map([
+    ['log.txt', log],
+    ['result.json', about],
+  ]);
+  await append(home, RESULTS, treeOf(home, files), `workshop: done ${id}`);
+}
+
 /** Takes jobs until it is closed, and then finishes those that it has. */
 export async function serve(workshop: Workshop): Promise<void> {
   const { home, slots, isClosed, looks = LOOKS } = workshop;
@@ -212,7 +228,13 @@ export async function serve(workshop: Workshop): Promise<void> {
   while (!isClosed()) {
     try {
       if (hasPower()) {
-        const { tip, jobs } = await jobsSince(home, seen, FRESH);
+        const { tip, jobs, refused } = await jobsSince(home, seen, FRESH);
+        for (const id of refused) {
+          if (known.has(id)) continue;
+          await refuse(home, place, id);
+          known.add(id);
+          say(`refused ${id}`);
+        }
         for (const one of jobs) {
           if (known.has(one.job.id)) continue;
           await append(home, RESULTS, empty, `workshop: taken ${one.job.id}`);
