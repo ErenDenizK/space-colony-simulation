@@ -19,11 +19,3 @@ export function chooseQuality(options: URLSearchParams, isSparing = false): Qual
   if (usual === 'medium' && (wish === 'medium' || wish === 'high')) return QUALITIES[wish];
   return QUALITIES[usual];
 }
-
-/**
- * Whether every picture has to be whole, however long it takes. Tools say so with `pace=no`, and `scale` in the
- * address holds one size, to look at it. Everybody else gets smaller pictures where the card falls behind.
- * Most of all whoever has asked for a plainer one.
- */
-export const wantsWhole = (options: URLSearchParams): boolean =>
-  options.get('pace') === 'no' || options.has('scale');
