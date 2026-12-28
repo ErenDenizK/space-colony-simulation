@@ -1,106 +1,142 @@
 {
-  "low-1": {
-    "ms": 81,
+  "mars": {
+    "ms": 414,
     "eye": [
-      -958,
-      281,
-      -351
+      -571,
+      25867,
+      21374
     ],
-    "star": -0.58,
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.34,
     "error": 0,
-    "triangles": 1847829,
-    "calls": 632,
+    "triangles": 3021183,
+    "calls": 348,
+    "textures": 10
+  },
+  "venus": {
+    "ms": 103,
+    "eye": [
+      3582,
+      33961,
+      29016
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.33,
+    "error": 0,
+    "triangles": 24,
+    "calls": 21,
+    "textures": 8
+  },
+  "trappist-1e": {
+    "ms": 2318,
+    "eye": [
+      27597,
+      33928,
+      4999
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2557805,
+    "calls": 460,
+    "textures": 13
+  },
+  "titan": {
+    "ms": 1173,
+    "eye": [
+      -55666,
+      9486,
+      -34401
+    ],
+    "lens": {
+      "fieldOfView": 35.70458848779421,
+      "shift": [
+        0,
+        0
+      ]
+    },
+    "star": 0.31,
+    "error": 0,
+    "triangles": 2148969,
+    "calls": 326,
+    "textures": 11
+  },
+  "starless": {
+    "ms": 2818,
+    "eye": [
+      31617,
+      39861,
+      9277
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 1,
+    "error": 0,
+    "triangles": 3314337,
+    "calls": 421,
+    "textures": 13
+  },
+  "maren": {
+    "ms": 745,
+    "eye": [
+      -84298,
+      12222,
+      1683
+    ],
+    "lens": {
+      "fieldOfView": 40.9633257877664,
+      "shift": [
+        0,
+        0
+      ]
+    },
+    "star": 0.34,
+    "error": 0,
+    "triangles": 3129379,
+    "calls": 472,
     "textures": 15
   },
-  "low-2": {
-    "ms": 64,
+  "undine": {
+    "ms": 2207,
     "eye": [
-      -5324,
-      3124,
-      475
+      8631,
+      34162,
+      -26888
     ],
-    "star": -0.58,
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.34,
     "error": 0,
-    "triangles": 557918,
-    "calls": 286,
-    "textures": 15
-  },
-  "low-3": {
-    "ms": 4817,
-    "eye": [
-      -19350,
-      6265,
-      534
-    ],
-    "star": -0.58,
-    "error": 0,
-    "triangles": 589482,
-    "calls": 349,
-    "textures": 15
-  },
-  "low-4": {
-    "ms": 59,
-    "eye": [
-      -50903,
-      7769,
-      1058
-    ],
-    "star": -0.58,
-    "error": 0,
-    "triangles": 603306,
-    "calls": 365,
-    "textures": 15
-  },
-  "mid-1": {
-    "ms": 213,
-    "eye": [
-      -958,
-      281,
-      -351
-    ],
-    "star": -0.58,
-    "error": 0,
-    "triangles": 3188287,
-    "calls": 632,
-    "textures": 15
-  },
-  "mid-2": {
-    "ms": 124,
-    "eye": [
-      -5324,
-      3124,
-      475
-    ],
-    "star": -0.58,
-    "error": 0,
-    "triangles": 1028412,
-    "calls": 294,
-    "textures": 15
-  },
-  "mid-3": {
-    "ms": 3381,
-    "eye": [
-      -19350,
-      6265,
-      534
-    ],
-    "star": -0.58,
-    "error": 0,
-    "triangles": 1092728,
-    "calls": 354,
-    "textures": 15
-  },
-  "mid-4": {
-    "ms": 53,
-    "eye": [
-      -50903,
-      7769,
-      1058
-    ],
-    "star": -0.58,
-    "error": 0,
-    "triangles": 1132488,
-    "calls": 374,
+    "triangles": 795024,
+    "calls": 155,
     "textures": 15
   }
 }
