@@ -216,7 +216,9 @@
 /* Only a phone that lies on its side is lower than this window, between the bars at its edges. */
 @media (max-height: 460px) {
   .readings {
-    max-height: calc(100vh - 102px);
+    max-height: calc(
+      100vh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 2 * var(--bar) - 14px
+    );
   }
 
   .reading-pages {
