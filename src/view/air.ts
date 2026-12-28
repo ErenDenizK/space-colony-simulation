@@ -431,18 +431,6 @@ function glancer(
   };
 }
 
-/** Light of the clear sky toward some places, each a sine above the horizon and an angle to the side of the star. */
-export function skyToward(
-  look: Look,
-  tables: AirTables,
-  sine: number,
-  places: readonly (readonly [number, number])[],
-): Triple[] {
-  const model = new AirModel(look);
-  const glance = glancer(model, tables.transmittance, tables.scatter);
-  return places.map(([mu, angle]) => [...glance(model.bottom + 1, sine, mu, angle)] as Triple);
-}
-
 /** Light from the whole upper half of the sky on level ground. */
 function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): AirTable {
   const data = new Float32Array(K_WIDTH * K_HEIGHT * 4);
