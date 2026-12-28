@@ -490,3 +490,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **The place where a page waits is not always the cause.** A profile put 413 ms into the small globe, because it asked the card for something. It draws without the card now and takes 6 ms, and the same stop came back at the same moment, 660 ms long. Walk again after a repair before calling it one.
 - **Join first, then look for what is left.** Two of the longest stops, the search for a window and a slow way to fill an array, belonged to none of the branches. They showed only once the larger ones were gone.
+
+## 2026-12-28: What the script does in one piece
+
+- **A size given to a canvas can wait for the card.** The small globe stood still for 309 ms, and the profile blamed the function that draws it. The ground in it took 5 ms. The rest was `canvas.width`, set anew for a coarse picture before each fine one. It keeps one size now, and the stop is gone from two walks.
+- **Garbage was not behind the long stops.** The collector took 1.2 s of 156 s of gaps, and never more than 48 ms at once. What the walk calls "the browser" for 300 ms and more is the card. Measure the suspect before repairing it.
+- **What stays is found by asking who holds it.** The heap grew from 217 to 610 MB, and the largest makers of memory did not explain it. The shortest way from the root to each large buffer in a heap snapshot did, in one look: a finished job held a whole world, and a geometry that nobody gave back held another. The walk ends with 443 MB now.
+- **One walk can blame a good change.** The landing on Maren had 59 stalls in one walk and 11 in the next, 16 before. Older walks of the same day had shown the same two faces, 12 to 18 and 43 to 51.
+- **An answer needs no speed, only an order.** A click on the line of years took 435 ms because the town moved before the year did. The year comes with the next picture, the town with the one after, and nothing had to become faster.
