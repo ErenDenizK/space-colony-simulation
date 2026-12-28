@@ -1,0 +1,7858 @@
+{
+ "commit": "f3674320",
+ "sources": "98ba6dd60f5a",
+ "at": "2026-12-28T11:21:54.288Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges&queue=1",
+  "isBlind": false,
+  "visitor": "comes back",
+  "profiles": false,
+  "until": "a deed"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 6.542799999952316,
+   "completeSeconds": 6.542799999952316,
+   "still": 19.799999952316284,
+   "silent": 1533.5,
+   "arrives": null,
+   "answer": null,
+   "behind": 87.20000004768372,
+   "longest": 133.29999995231628,
+   "gaps": 4,
+   "frozen": 333.9999997615814,
+   "stalls": 1,
+   "rate": 26.70299727520436,
+   "slow": 74.39999985694885,
+   "seconds": 1.835,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 0,
+   "requests": 0,
+   "heapMegabytes": 90.231566,
+   "cardMegabytes": 561.6443686666668
+  },
+  {
+   "name": "land on Maren",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "still": null,
+   "silent": null,
+   "arrives": 2651.2999999523163,
+   "answer": 24.09999990463257,
+   "behind": 0,
+   "longest": 145.09999990463257,
+   "gaps": 124,
+   "frozen": 9411.999998092651,
+   "stalls": 21,
+   "rate": 25.365662523327106,
+   "slow": 100,
+   "seconds": 19.396299999952316,
+   "sharpness": 1.5,
+   "coarsest": 0.75,
+   "megabytes": 10.898175,
+   "requests": 128,
+   "heapMegabytes": 213.026229,
+   "cardMegabytes": 641.3499136666668
+  },
+  {
+   "name": "another luck",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "still": null,
+   "silent": null,
+   "arrives": 1120.2000000476837,
+   "answer": 31,
+   "behind": 0,
+   "longest": 126.39999985694885,
+   "gaps": 113,
+   "frozen": 8915.899999141693,
+   "stalls": 2,
+   "rate": 16.754635055605107,
+   "slow": 103.70000004768372,
+   "seconds": 12.712900000095367,
+   "sharpness": 0.9450000000000001,
+   "coarsest": 0.75,
+   "megabytes": 1.108585,
+   "requests": 13,
+   "heapMegabytes": 228.952315,
+   "cardMegabytes": 629.4605396666667
+  },
+  {
+   "name": "a deed",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "still": null,
+   "silent": null,
+   "arrives": null,
+   "answer": 49.5,
+   "behind": 0,
+   "longest": 216.10000014305115,
+   "gaps": 151,
+   "frozen": 12617.200000047684,
+   "stalls": 1,
+   "rate": 12.09610473799072,
+   "slow": 154.30000019073486,
+   "seconds": 12.648700000047684,
+   "sharpness": 0.9450000000000001,
+   "coarsest": 0.75,
+   "megabytes": 1.322311,
+   "requests": 11,
+   "heapMegabytes": 256.476045,
+   "cardMegabytes": 685.8849756666667
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 84.5,
+   "ms": 70,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 60.40000009536743
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 9.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 4826.099999904633,
+   "ms": 70.40000009536743,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 42.700000047683716
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 6.799999952316284
+    },
+    {
+     "name": "unpack a message",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 4.299999713897705
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 4928.700000047684,
+   "ms": 87.20000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.99999976158142
+    },
+    {
+     "name": "programs.work > programs.send",
+     "ms": 38.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5309.5,
+   "ms": 79.59999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 6293.700000047684,
+   "ms": 59.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 38.09999990463257
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 10.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferData",
+     "ms": 7.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 6353.200000047684,
+   "ms": 71.70000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 6424.900000095367,
+   "ms": 51.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 46.39999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.9000003337860107
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7442.900000095367,
+   "ms": 74.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > stage.warmUp > stage.askForEyes",
+     "ms": 50.200000047683716
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 15.099999904632568
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4.699999809265137
+    },
+    {
+     "name": "programs.work > programs.send",
+     "ms": 4.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7534.5,
+   "ms": 75,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.299999952316284
+    },
+    {
+     "name": "programs.work > programs.send",
+     "ms": 19.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7609.5,
+   "ms": 133.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 133.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 546.2000000476837,
+   "ms": 51.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.19999980926514
+    },
+    {
+     "name": "visit.frame",
+     "ms": 10.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3113.2000000476837,
+   "ms": 76.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.moveTo > view.setMoment > view.refresh",
+     "ms": 41.09999966621399
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 12.100000143051147
+    },
+    {
+     "name": "visit.frame",
+     "ms": 8
+    },
+    {
+     "name": "visit.chooseWindow > view.follow > view.refresh",
+     "ms": 5.5
+    },
+    {
+     "name": "visit.show",
+     "ms": 3.5999999046325684
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3189.2999999523163,
+   "ms": 145.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 103.30000019073486
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 8.400000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 6.400000333786011
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 6.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3334.399999856949,
+   "ms": 109.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 31.40000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.200000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 27.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3443.7000000476837,
+   "ms": 118.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 93.89999914169312
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.500000476837158
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3562.5999999046326,
+   "ms": 50.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3612.7000000476837,
+   "ms": 99.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 91.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 4145.599999904633,
+   "ms": 51,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5178.299999952316,
+   "ms": 51.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.500000476837158
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5279,
+   "ms": 50.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5444.799999952316,
+   "ms": 51.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 45.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5579.5,
+   "ms": 50.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.699999570846558
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5679.599999904633,
+   "ms": 50.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5778.899999856949,
+   "ms": 51,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 44.600000619888306
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8999993801116943
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5879,
+   "ms": 50.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 5978.200000047684,
+   "ms": 67.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6045.599999904633,
+   "ms": 51,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.09999966621399
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000003337860107
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6144.799999952316,
+   "ms": 67.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6212.399999856949,
+   "ms": 66.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 58.200000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6279,
+   "ms": 50.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6379.799999952316,
+   "ms": 50.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6479.700000047684,
+   "ms": 50.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6579,
+   "ms": 50.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.899999618530273
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6678,
+   "ms": 51.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.19999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.6000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6778.200000047684,
+   "ms": 51.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6878.899999856949,
+   "ms": 67.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 58.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6946.299999952316,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7013,
+   "ms": 65.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7078.899999856949,
+   "ms": 67.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7146.799999952316,
+   "ms": 66,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7212.799999952316,
+   "ms": 68.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.700000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.699999570846558
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7281,
+   "ms": 64.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7345.299999952316,
+   "ms": 66.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.00000071525574
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.499999523162842
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7412.200000047684,
+   "ms": 67.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7479.799999952316,
+   "ms": 65.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.19999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.000000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7545.599999904633,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7612.299999952316,
+   "ms": 66.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7678.700000047684,
+   "ms": 84.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7763.299999952316,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.69999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7830,
+   "ms": 81.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 73.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7911.399999856949,
+   "ms": 85.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 74.7000002861023
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7996.5,
+   "ms": 82.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.000000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8079.200000047684,
+   "ms": 85.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.29999947547913
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.600000619888306
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8164.5,
+   "ms": 100.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 87.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8265.299999952316,
+   "ms": 81.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 74.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8346.5,
+   "ms": 83.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 75.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8429.799999952316,
+   "ms": 83.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 77.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8513.099999904633,
+   "ms": 83.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 76.70000076293945
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1999993324279785
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8596.5,
+   "ms": 82.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 76.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8678.899999856949,
+   "ms": 66.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.799999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.40000057220459
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8745.700000047684,
+   "ms": 73.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.40000033378601
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 7.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8819.299999952316,
+   "ms": 66.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 50.90000033378601
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8885.799999952316,
+   "ms": 60.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.89999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8946.399999856949,
+   "ms": 65.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9012.200000047684,
+   "ms": 133.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 125.59999942779541
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9145.5,
+   "ms": 118.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 105.69999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9263.799999952316,
+   "ms": 67.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.40000033378601
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.59999966621399
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9331,
+   "ms": 65.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.899998903274536
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.900001049041748
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9396.599999904633,
+   "ms": 85,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 73.69999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.800000429153442
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9481.599999904633,
+   "ms": 107.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 88.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9588.799999952316,
+   "ms": 115.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 97.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9703.899999856949,
+   "ms": 100,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 83.6000006198883
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.899999380111694
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9803.899999856949,
+   "ms": 107.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 100.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9911.799999952316,
+   "ms": 118.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 110.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10029.899999856949,
+   "ms": 100,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 91.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999666213989
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10129.899999856949,
+   "ms": 100,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 93.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10229.899999856949,
+   "ms": 100,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 91.7999997138977
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10329.899999856949,
+   "ms": 116.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 109.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10446.399999856949,
+   "ms": 127,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 107.69999957084656
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 11.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.700000524520874
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10573.399999856949,
+   "ms": 108,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 93.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10681.399999856949,
+   "ms": 128.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 103.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10809.799999952316,
+   "ms": 131.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 108.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.399999856948853
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10941.5,
+   "ms": 133.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 112
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11075.399999856949,
+   "ms": 109,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.09999990463257
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 16.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 6.000000476837158
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11184.399999856949,
+   "ms": 136.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 118.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11321,
+   "ms": 84.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 63.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "visit.frame",
+     "ms": 3.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11405.099999904633,
+   "ms": 81.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 62.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.599999666213989
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11486.799999952316,
+   "ms": 85.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.099999666213989
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 5.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11572.399999856949,
+   "ms": 79.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.600000381469727
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11651.599999904633,
+   "ms": 81.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 65.30000042915344
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.099999666213989
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11733,
+   "ms": 66.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11799.5,
+   "ms": 85.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11885.099999904633,
+   "ms": 129.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 115.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12014.200000047684,
+   "ms": 65.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12079.5,
+   "ms": 67,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.60000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.499999761581421
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12146.5,
+   "ms": 66.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12212.799999952316,
+   "ms": 67.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.60000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.399999618530273
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12280.599999904633,
+   "ms": 88.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.50000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.899999380111694
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12368.799999952316,
+   "ms": 66.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.99999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.600000381469727
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12434.899999856949,
+   "ms": 63.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 48.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.600000381469727
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12498.299999952316,
+   "ms": 96.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.60000038146973
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 14.699999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12595.200000047684,
+   "ms": 71.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12666.5,
+   "ms": 83.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.1000006198883
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12750.200000047684,
+   "ms": 65.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12815.700000047684,
+   "ms": 102,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 84.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12917.700000047684,
+   "ms": 65.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12983.200000047684,
+   "ms": 65.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13049.099999904633,
+   "ms": 65.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13114.200000047684,
+   "ms": 65.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.09999942779541
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13179.799999952316,
+   "ms": 69.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13297,
+   "ms": 68.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.6999990940094
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.500000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13365.299999952316,
+   "ms": 63.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13429.200000047684,
+   "ms": 73.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.30000042915344
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7
+    },
+    {
+     "name": "visit.frame",
+     "ms": 5.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13502.299999952316,
+   "ms": 63.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 48.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13565.700000047684,
+   "ms": 64.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13630.599999904633,
+   "ms": 64.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "visit.frame",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13695.299999952316,
+   "ms": 66.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 58.19999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.100000381469727
+    },
+    {
+     "name": "visit.frame",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13761.599999904633,
+   "ms": 51.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    },
+    {
+     "name": "visit.frame",
+     "ms": 2.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13911.899999856949,
+   "ms": 51.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.700000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.099999666213989
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13963.099999904633,
+   "ms": 51.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 36.60000038146973
+    },
+    {
+     "name": "visit.frame",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14014.5,
+   "ms": 50.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 34.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14065.399999856949,
+   "ms": 63.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14128.599999904633,
+   "ms": 51.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.49999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.3000006675720215
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14228.200000047684,
+   "ms": 67.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.79999923706055
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.6000001430511475
+    },
+    {
+     "name": "visit.frame",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14345.599999904633,
+   "ms": 50.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14494.799999952316,
+   "ms": 50.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8000004291534424
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14545.299999952316,
+   "ms": 51.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 47.19999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000003337860107
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14745.200000047684,
+   "ms": 50.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 39.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame",
+     "ms": 2.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14795.700000047684,
+   "ms": 50.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 39.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999666213989
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14894.799999952316,
+   "ms": 68.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14963,
+   "ms": 50.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15162.899999856949,
+   "ms": 50.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 46.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000003337860107
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15378.599999904633,
+   "ms": 101.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 94.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15579,
+   "ms": 50.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 46.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2411.5,
+   "ms": 57.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 16.299999713897705
+    },
+    {
+     "name": "visit.moveTo > view.setMoment > view.refresh",
+     "ms": 14.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 8.900000810623169
+    },
+    {
+     "name": "visit.frame",
+     "ms": 7.699999809265137
+    },
+    {
+     "name": "visit.show > visit.leaveHost > view.follow > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2469.4000000953674,
+   "ms": 54.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 20.499999523162842
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 12.800000190734863
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 5.1000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    },
+    {
+     "name": "visit.frame",
+     "ms": 2.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2523.9000000953674,
+   "ms": 74.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.5
+    },
+    {
+     "name": "visit.frame",
+     "ms": 6
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2598.5999999046326,
+   "ms": 65.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2664.4000000953674,
+   "ms": 62.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2727.2999999523163,
+   "ms": 51.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2828.5999999046326,
+   "ms": 50.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2928.5999999046326,
+   "ms": 50.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3126.7000000476837,
+   "ms": 51.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 45.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3178.5999999046326,
+   "ms": 50.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8000001907348633
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3228.7000000476837,
+   "ms": 50.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.60000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999475479126
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3478.5,
+   "ms": 50.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3577.4000000953674,
+   "ms": 50.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 38.59999942779541
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.600000381469727
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3777.4000000953674,
+   "ms": 50.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3828.2000000476837,
+   "ms": 50.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.199999570846558
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3977.5,
+   "ms": 51.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.89999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4126.900000095367,
+   "ms": 51.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4226.799999952316,
+   "ms": 51.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4327.400000095367,
+   "ms": 51.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4477.5,
+   "ms": 51.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4726.799999952316,
+   "ms": 50.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.19999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000524520874
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4776.900000095367,
+   "ms": 50.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 39.49999928474426
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000006198883057
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4926.700000047684,
+   "ms": 51.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5027.400000095367,
+   "ms": 67.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5094.799999952316,
+   "ms": 66.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.69999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5161.099999904633,
+   "ms": 67.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.100000619888306
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5228.5,
+   "ms": 66.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5294.700000047684,
+   "ms": 67.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.999999523162842
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5362.299999952316,
+   "ms": 84,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5446.299999952316,
+   "ms": 64.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.59999942779541
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000524520874
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5511.200000047684,
+   "ms": 66.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.200000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.199999809265137
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5578.099999904633,
+   "ms": 66.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5644.400000095367,
+   "ms": 67.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 58.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5711.799999952316,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 58
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5778.5,
+   "ms": 66.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5844.900000095367,
+   "ms": 81.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.2999997138977
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5926.799999952316,
+   "ms": 85.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.600000381469727
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6012.700000047684,
+   "ms": 84.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.2000002861023
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6096.900000095367,
+   "ms": 82.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.69999933242798
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.900000333786011
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6179.700000047684,
+   "ms": 81.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6261.200000047684,
+   "ms": 83.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6345.099999904633,
+   "ms": 82.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.10000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6427.400000095367,
+   "ms": 83.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.99999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6511.299999952316,
+   "ms": 82.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6594,
+   "ms": 84.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 73.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6678.099999904633,
+   "ms": 83.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.89999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6761.299999952316,
+   "ms": 83.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6845.099999904633,
+   "ms": 83,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.7000002861023
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6928.099999904633,
+   "ms": 98.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 87.00000071525574
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7026.900000095367,
+   "ms": 100.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 88.7000002861023
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7127.400000095367,
+   "ms": 99.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 87.49999976158142
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7226.700000047684,
+   "ms": 100.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 89.40000033378601
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7327.299999952316,
+   "ms": 103.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 88.20000052452087
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7430.700000047684,
+   "ms": 103.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 85.50000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.399999618530273
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7534.400000095367,
+   "ms": 115.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 98.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7649.700000047684,
+   "ms": 119.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 100.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7769.200000047684,
+   "ms": 126.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 76.29999995231628
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 14.999999761581421
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.600000619888306
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.refresh",
+     "ms": 6.699999809265137
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.199999570846558
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7895.599999904633,
+   "ms": 105.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 87.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8001.299999952316,
+   "ms": 96.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 80.89999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8098.200000047684,
+   "ms": 83.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8181.900000095367,
+   "ms": 79.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.3999993801117
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.400000333786011
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8261.700000047684,
+   "ms": 81.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.09999966621399
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8343.599999904633,
+   "ms": 83.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8426.700000047684,
+   "ms": 103.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 90.49999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8530.200000047684,
+   "ms": 89.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.8999993801117
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    },
+    {
+     "name": "visit.frame",
+     "ms": 4.000000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8619.900000095367,
+   "ms": 99.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 79.99999928474426
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.600000381469727
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8719.5,
+   "ms": 96.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 80.19999933242798
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000476837158
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8815.799999952316,
+   "ms": 79,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8894.799999952316,
+   "ms": 82.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.8999993801117
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.100000619888306
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8977.099999904633,
+   "ms": 116.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 89.7999997138977
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.699999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.600000619888306
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9093.700000047684,
+   "ms": 97.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.89999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9191,
+   "ms": 97.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 73.80000019073486
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9288.299999952316,
+   "ms": 98.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 77.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9387.099999904633,
+   "ms": 92.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9479.400000095367,
+   "ms": 101,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 86.29999947547913
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9580.400000095367,
+   "ms": 80.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9660.599999904633,
+   "ms": 84.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9744.900000095367,
+   "ms": 83.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9828,
+   "ms": 83.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9911.299999952316,
+   "ms": 81.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9993.099999904633,
+   "ms": 86.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.00000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10079.900000095367,
+   "ms": 80.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.2999997138977
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10160.5,
+   "ms": 84.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10244.599999904633,
+   "ms": 83.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.39999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10328.099999904633,
+   "ms": 84.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.89999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10413,
+   "ms": 81,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10494,
+   "ms": 78.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.19999980926514
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10572.299999952316,
+   "ms": 76.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10649,
+   "ms": 86.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.59999942779541
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.900000333786011
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10735.099999904633,
+   "ms": 78.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 63.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10813.400000095367,
+   "ms": 88.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10901.5,
+   "ms": 79.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10980.700000047684,
+   "ms": 68,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 50.19999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11048.700000047684,
+   "ms": 63.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11111.900000095367,
+   "ms": 68,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.10000038146973
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11179.900000095367,
+   "ms": 63.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.19999980926514
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11243.099999904633,
+   "ms": 70.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.69999957084656
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.000000476837158
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11313.299999952316,
+   "ms": 63.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000004291534424
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11377.200000047684,
+   "ms": 65.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.1999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11443,
+   "ms": 68.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.50000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6999998092651367
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11511.599999904633,
+   "ms": 65.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 53.50000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11577.200000047684,
+   "ms": 67.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11644.5,
+   "ms": 50.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 45
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11695.099999904633,
+   "ms": 66.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 63.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11761.700000047684,
+   "ms": 64.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999666213989
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11826.599999904633,
+   "ms": 97.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 91.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11924.400000095367,
+   "ms": 93.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 45
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 31.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.000000476837158
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 5.999999761581421
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12017.799999952316,
+   "ms": 122.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 52.60000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 30.40000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 26.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12140,
+   "ms": 125.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 47.799999713897705
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 40.200000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 22.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12265.400000095367,
+   "ms": 110.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 39.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.09999990463257
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 28.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12375.5,
+   "ms": 123.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 46.90000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 37.700000047683716
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 28.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.400000810623169
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12499.400000095367,
+   "ms": 113.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 44.19999980926514
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.199999809265137
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 25.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12613.299999952316,
+   "ms": 99.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.59999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 21.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 0.2999999523162842,
+   "ms": 83.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 32.799999952316284
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 30.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.90000033378601
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.899999618530273
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 83.5,
+   "ms": 63.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 147.40000009536743,
+   "ms": 78.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 225.70000004768372,
+   "ms": 59.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 285,
+   "ms": 107,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.00000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 32.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 392,
+   "ms": 95.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 32.50000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 25.699999809265137
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 23.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 487.5,
+   "ms": 77.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.6000001430511475
+    },
+    {
+     "name": "visit.frame > face.place",
+     "ms": 5.6000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 565.4000000953674,
+   "ms": 97.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 48.700000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 32.5
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 15.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 693.7000000476837,
+   "ms": 74,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 40.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 22
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.199999809265137
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8000004291534424
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 767.7000000476837,
+   "ms": 67.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 61.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 835.1000001430511,
+   "ms": 62.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 897.4000000953674,
+   "ms": 65.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 963,
+   "ms": 66.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1029.6000001430511,
+   "ms": 78.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1107.7000000476837,
+   "ms": 73.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1180.7999999523163,
+   "ms": 71.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 62.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1252,
+   "ms": 69.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 63.60000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1321.9000000953674,
+   "ms": 67.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.299999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1389.1000001430511,
+   "ms": 62.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.900000333786011
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1451.6000001430511,
+   "ms": 65.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1516.9000000953674,
+   "ms": 72.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.09999918937683
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.200000762939453
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1589.6000001430511,
+   "ms": 74.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1664.4000000953674,
+   "ms": 75.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1740.2000000476837,
+   "ms": 75.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 36.200000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 25.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.800000190734863
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1815.6000001430511,
+   "ms": 85.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 32.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1900.7999999523163,
+   "ms": 79.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 75.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1980.2999999523163,
+   "ms": 67.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.20000052452087
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2047.9000000953674,
+   "ms": 70.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2118.2999999523163,
+   "ms": 77.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 75
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2196.2000000476837,
+   "ms": 68,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2264.2000000476837,
+   "ms": 100.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 96.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2364.7999999523163,
+   "ms": 216.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 212.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2580.9000000953674,
+   "ms": 83.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 79.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2664.7000000476837,
+   "ms": 83.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 77.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2748.100000143051,
+   "ms": 82.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 75.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2831,
+   "ms": 83.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 79.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2914.7999999523163,
+   "ms": 83.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2998,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 61.40000033378601
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3064.7000000476837,
+   "ms": 66.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.50000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3131.2000000476837,
+   "ms": 66.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 62.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3198,
+   "ms": 66.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 61.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3264.600000143051,
+   "ms": 66.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 61.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3331.2999999523163,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3398,
+   "ms": 55.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 50.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3453.600000143051,
+   "ms": 66.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.799999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.600000381469727
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3520.2999999523163,
+   "ms": 77.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3597.4000000953674,
+   "ms": 83.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 76.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3680.7999999523163,
+   "ms": 83.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 76.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3764.600000143051,
+   "ms": 81.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3846.2999999523163,
+   "ms": 85.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 80.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.900000333786011
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3931.4000000953674,
+   "ms": 82.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.49999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 25.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4013.600000143051,
+   "ms": 67.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.7999997138977
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4080.7999999523163,
+   "ms": 83.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 80.90000033378601
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4164.600000143051,
+   "ms": 83.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 79
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4247.900000095367,
+   "ms": 83.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4331.299999952316,
+   "ms": 66.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.89999961853027
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.400000333786011
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4397.900000095367,
+   "ms": 83.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 75.80000019073486
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 3.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4481.299999952316,
+   "ms": 83.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4564.799999952316,
+   "ms": 99.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 94.6000006198883
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4664.5,
+   "ms": 83.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4747.900000095367,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 63.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4814.600000143051,
+   "ms": 83.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.99999976158142
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4897.900000095367,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.400000333786011
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4964.600000143051,
+   "ms": 66.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 62.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5031.200000047684,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.2000002861023
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5097.900000095367,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.70000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5164.600000143051,
+   "ms": 82.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 80.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5247.5,
+   "ms": 67.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 65.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5314.600000143051,
+   "ms": 66.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.29999947547913
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5381.299999952316,
+   "ms": 66.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5448,
+   "ms": 65.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 63.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5513.700000047684,
+   "ms": 66.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 64.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5580,
+   "ms": 84.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 81.60000038146973
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5664.100000143051,
+   "ms": 87.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.29999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5751.200000047684,
+   "ms": 81.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.79999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5832.700000047684,
+   "ms": 83.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.30000019073486
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5916.600000143051,
+   "ms": 84.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.6000006198883
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6000.700000047684,
+   "ms": 69.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 50.40000033378601
+    },
+    {
+     "name": "visit.frame",
+     "ms": 15.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999475479126
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6069.799999952316,
+   "ms": 80.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 65.60000014305115
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6150.100000143051,
+   "ms": 83.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.80000019073486
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6233.200000047684,
+   "ms": 81.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.89999985694885
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6314.400000095367,
+   "ms": 83.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 69.09999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6398,
+   "ms": 85.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.39999961853027
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.100000143051147
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6483.799999952316,
+   "ms": 84.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.7000002861023
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6568.299999952316,
+   "ms": 68.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 48.69999980926514
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6637.200000047684,
+   "ms": 59.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 48.100000619888306
+    },
+    {
+     "name": "visit.frame",
+     "ms": 8.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999475479126
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6696.600000143051,
+   "ms": 95.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.10000014305115
+    },
+    {
+     "name": "visit.frame",
+     "ms": 20.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6792,
+   "ms": 54.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 42.30000042915344
+    },
+    {
+     "name": "visit.frame",
+     "ms": 9.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8999996185302734
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6846.5,
+   "ms": 88.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.79999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6935,
+   "ms": 84.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 67.30000042915344
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7019.100000143051,
+   "ms": 83,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.70000004768372
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7102.100000143051,
+   "ms": 82.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.09999966621399
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7184.5,
+   "ms": 64,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.69999957084656
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7248.5,
+   "ms": 87.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 70.09999966621399
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7335.900000095367,
+   "ms": 72.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.99999976158142
+    },
+    {
+     "name": "visit.frame",
+     "ms": 9.600000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7408.5,
+   "ms": 89.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.39999985694885
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 22.90000009536743
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7497.799999952316,
+   "ms": 68,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.700000524520874
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7565.799999952316,
+   "ms": 64.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 51.19999980926514
+    },
+    {
+     "name": "visit.frame",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.1000003814697266
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7630.400000095367,
+   "ms": 80.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 65.89999985694885
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.699999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7711.299999952316,
+   "ms": 101.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 81.10000038146973
+    },
+    {
+     "name": "visit.frame",
+     "ms": 15.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7812.400000095367,
+   "ms": 73,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.50000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.499999761581421
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7885.400000095367,
+   "ms": 72,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.09999966621399
+    },
+    {
+     "name": "visit.frame",
+     "ms": 9.600000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7957.400000095367,
+   "ms": 76.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 33.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 24.09999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8034.200000047684,
+   "ms": 69.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.30000019073486
+    },
+    {
+     "name": "visit.frame",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.1999998092651367
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8104,
+   "ms": 107.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 41.60000038146973
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 27.59999990463257
+    },
+    {
+     "name": "visit.adopt > visit.showAlone > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 7.799999475479126
+    },
+    {
+     "name": "visit.frame",
+     "ms": 5.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8211.400000095367,
+   "ms": 71.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 44.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.09999966621399
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8282.600000143051,
+   "ms": 179.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.60000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 55
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 32.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8462.299999952316,
+   "ms": 155.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 102
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 20.399999856948853
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8617.799999952316,
+   "ms": 154.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 97.00000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 28.299999952316284
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 16.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.699999570846558
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8772.100000143051,
+   "ms": 171.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 107.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 29.100000143051147
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 19
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8943.600000143051,
+   "ms": 193.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 103.69999980926514
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 53.80000019073486
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 18.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9136.700000047684,
+   "ms": 166.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 96.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 36
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 15.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9303.5,
+   "ms": 136.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 26.200000047683716
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.799998998641968
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 6.000000953674316
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9439.900000095367,
+   "ms": 125.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 74
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 19.600000143051147
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.500000715255737
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.299998998641968
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9565.100000143051,
+   "ms": 142.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 83.19999980926514
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 29.700000047683716
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 16.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.299999237060547
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9707.799999952316,
+   "ms": 158.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 90.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 38.60000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.600000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9866.200000047684,
+   "ms": 100.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 48.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 21.299999952316284
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.900000333786011
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9966.900000095367,
+   "ms": 102.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 87.40000033378601
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.499999523162842
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10069.299999952316,
+   "ms": 111.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 99.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10180.700000047684,
+   "ms": 83.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 79.30000066757202
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999993801116943
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10264.400000095367,
+   "ms": 82.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10346.799999952316,
+   "ms": 84.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 78.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10431,
+   "ms": 69.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10500.200000047684,
+   "ms": 81.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.100000143051147
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10581.299999952316,
+   "ms": 91.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.10000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10672.900000095367,
+   "ms": 72.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 65.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10745.799999952316,
+   "ms": 74.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56.600000619888306
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.09999942779541
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10820.400000095367,
+   "ms": 77.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 72.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10897.700000047684,
+   "ms": 66.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10963.900000095367,
+   "ms": 67.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 62.59999942779541
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11031,
+   "ms": 68.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 56
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11099.200000047684,
+   "ms": 65.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11164.299999952316,
+   "ms": 74.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11238.400000095367,
+   "ms": 59.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 54.30000042915344
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.899999618530273
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11297.600000143051,
+   "ms": 69.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 55.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.600000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11366.700000047684,
+   "ms": 82,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 73.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11448.700000047684,
+   "ms": 100.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.09999990463257
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 33.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.300000429153442
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.8999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11549.600000143051,
+   "ms": 100.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.50000023841858
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 32.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.90000033378601
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 6.299999475479126
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11650.200000047684,
+   "ms": 63.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.60000038146973
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11714,
+   "ms": 81.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 68.49999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.000000476837158
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11795.299999952316,
+   "ms": 71.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11866.799999952316,
+   "ms": 71.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11938.100000143051,
+   "ms": 75.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 71.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12013.299999952316,
+   "ms": 71.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 60.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12085,
+   "ms": 105.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.800000190734863
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 7.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12190.100000143051,
+   "ms": 72.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 65.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12262.799999952316,
+   "ms": 78.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 66.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12341.700000047684,
+   "ms": 75.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.99999976158142
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 23.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999666213989
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.700000524520874
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12417.299999952316,
+   "ms": 80.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 34.60000014305115
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.8999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12497.700000047684,
+   "ms": 82.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 77.79999947547913
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.800000429153442
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12580.299999952316,
+   "ms": 68.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 57.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 3
+    }
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "step": "land on Maren",
+   "kind": "click",
+   "on": "Settle here",
+   "at": 8881.5,
+   "ms": 24.09999990463257,
+   "isAnswered": true
+  },
+  {
+   "step": "another luck",
+   "kind": "click",
+   "on": "Maren",
+   "at": 28363.099999904633,
+   "ms": 31,
+   "isAnswered": true
+  },
+  {
+   "step": "another luck",
+   "kind": "click",
+   "on": "Other luck",
+   "at": 29196,
+   "ms": 18.90000009536743,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Stop the years",
+   "at": 41209.90000009537,
+   "ms": 49.5,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Year 1",
+   "at": 41215,
+   "ms": 44.40000009536743,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Step in",
+   "at": 43237.799999952316,
+   "ms": 3.1000001430511475,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Storm",
+   "at": 46077.299999952316,
+   "ms": 15.400000095367432,
+   "isAnswered": true
+  }
+ ],
+ "largest": [
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 2,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x822f",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "768 x 768 x 6 of 0x881a",
+   "count": 1,
+   "bytes": 37748736
+  },
+  {
+   "name": "1429 x 813 of 0x881a",
+   "count": 4,
+   "bytes": 37176864
+  },
+  {
+   "name": "4096 x 2048 of 0x81a6",
+   "count": 1,
+   "bytes": 33554432
+  },
+  {
+   "name": "1429 x 813 of 0x881a with 2 samples",
+   "count": 1,
+   "bytes": 18588432
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "2048 x 1024 of 0x81a6",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 1024 of 0x881a",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "2048 x 1024 of 0x881a",
+   "count": 1,
+   "bytes": 16777216
+  }
+ ],
+ "troubles": []
+}
