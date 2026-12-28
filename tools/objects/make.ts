@@ -26,10 +26,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { build, type Plugin } from 'vite';
 import type { ObjectEntry } from '../../src/view/objects/manifest.ts';
-import type { OutlineEntry } from '../../src/view/objects/outline.ts';
 import { bulkIn } from './bulk.ts';
 import type { Made, Order } from './made.ts';
-import { outlineIn, outlineKey } from './outline.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CACHE = path.join(ROOT, 'node_modules/.cache/colony-objects');
@@ -38,8 +36,8 @@ const KEPT_FOR = 3 * 86_400_000;
 const WORKER = path.join(ROOT, 'tools/objects/thread/worker.ts');
 const RECIPES = path.join(ROOT, 'tools/objects/thread/recipes');
 
-/** An object as the page gets it. See `bulk.ts` and `outline.ts` in `src/view/objects/`. */
-export type MeasuredEntry = ObjectEntry & { bulk?: string; outline: OutlineEntry };
+/** An object as the page gets it. See `src/view/objects/bulk.ts` for the last value. */
+export type MeasuredEntry = ObjectEntry & { bulk?: string };
 
 export interface Objects {
   manifest: Readonly<Record<string, MeasuredEntry>>;
@@ -182,7 +180,6 @@ async function findOrMake(): Promise<Objects> {
         rmSync(place, { recursive: true, force: true });
     }
     const files = new Map<string, string>();
-    const key = outlineKey(ROOT);
     const manifest = Object.fromEntries(
       orders.map(({ id, name }) => {
         const folder = path.join(CACHE, name);
@@ -191,10 +188,7 @@ async function findOrMake(): Promise<Objects> {
         ) as ObjectEntry;
         for (const { file } of entry.levels) files.set(file, path.join(folder, file));
         const bulk = bulkIn(folder, entry);
-        const outline = outlineIn(folder, name, key, entry);
-        if (outline.contact)
-          files.set(outline.contact.file, path.join(folder, outline.contact.file));
-        return [id, { ...entry, ...(bulk !== undefined && { bulk }), outline }];
+        return [id, bulk === undefined ? entry : { ...entry, bulk }];
       }),
     );
     return { manifest, files };

@@ -997,8 +997,8 @@ export class Stage {
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
-    onArrival((what) => {
-      if (what) for (const town of this.towns) town.arrive(what);
+    onArrival(() => {
+      for (const town of this.towns) town.forget();
       this.onChange();
     });
     this.scene.matrixWorldAutoUpdate = false;
@@ -1504,17 +1504,23 @@ export class Stage {
 
   /**
    * Keeps the skin of the land in pages, or lets each pixel work it out as before. With `isPatient`,
-   * every picture waits for all of its pages.
+   * every picture waits for all of its pages. A film gives its own clock, in seconds.
    */
-  keepLand(isKept: boolean, isPatient = false): void {
+  keepLand(isKept: boolean, isPatient = false, now?: () => number): void {
     if (!isKept) this.pages = null;
     else {
       this.pages ??= new GroundPages(this.renderer, this.shared, this.quality.pages);
       this.pages.isPatient = isPatient;
+      if (now) this.pages.now = now;
     }
     if (!this.world) return;
     this.fitGround(this.world);
     this.layPages(this.world);
+  }
+
+  /** DIAG */
+  coarsen(levels: number): void {
+    if (this.pages) this.pages.coarser = levels;
   }
 
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
@@ -2668,9 +2674,7 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground, !this.foresees);
-      // Whoever draws only on demand has to come back for the rest.
-      if (near && town.isBehind) this.onChange();
+      if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);
