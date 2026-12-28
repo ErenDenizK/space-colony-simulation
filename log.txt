@@ -1,8 +1,0 @@
-{"name":"Ebve","worldMs":2763,"runMs":98,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
-r-bow {"ms":34,"eye":[6762,33178,26624],"star":0.07,"clock":0.734,"rain":29.5,"error":0,"triangles":2437424,"calls":131,"textures":10}
-r-bow2 {"ms":86,"eye":[9956,33178,25596],"star":0.18,"clock":0.708,"rain":0,"error":0,"triangles":2189785,"calls":126,"textures":10}
-r-close {"ms":2125,"eye":[11741,33178,-24719],"star":0.49,"clock":0.375,"rain":49.6,"error":0,"triangles":2967053,"calls":424,"textures":14}
-r-l {"ms":57,"eye":[23513,33178,14126],"star":-0.92,"clock":0.042,"rain":4.6,"error":0,"triangles":1864104,"calls":265,"textures":14}
-{"name":"Undine","worldMs":2732,"runMs":69,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
-u-bow {"ms":27,"eye":[3827,34164,-27991],"star":0.09,"clock":0.734,"rain":0,"error":0,"triangles":1100371,"calls":127,"textures":15}
-u-open {"ms":67,"eye":[3827,34164,-27991],"star":0.09,"clock":0.734,"rain":0,"error":0,"triangles":1592724,"calls":262,"textures":15}
