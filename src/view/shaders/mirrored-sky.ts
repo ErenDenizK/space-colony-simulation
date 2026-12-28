@@ -20,7 +20,7 @@ uniform highp sampler3D uMirrored; // three parts side by side, see MIRRORED_SKY
 /** Cloud cover as in \`cloudField\`, over a wider place. */
 float cloudBlurred(vec3 onSphere, float level) {
   float edge = 1.0 - uCloud.x;
-  float n = textureLod(uCloudMap, cloudPlace(onSphere), level).r;
+  float n = withBand(cloudRead(cloudPlace(onSphere), level), normalize(onSphere)).x;
   // A border gets softer once the picture of it is coarser than the 1,024 texels of the first map.
   float soft = 0.05 * max(level - log2(float(textureSize(uCloudMap, 0).x) / 1024.0), 0.0);
   return smoothstep(edge - 0.06 - soft, edge + 0.4 + soft * 0.5, n);
@@ -38,7 +38,12 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   at = (at * (SIZE - 1.0) + 0.5) / SIZE;
   at.x /= 3.0;
   vec3 light = textureLod(uMirrored, at, 0.0).rgb;
-  if (uCloud.x <= 0.0) return light;
+  float closed = closedOver(from + uCenter);
+  // Below the cloud of a shower there is one light only, and it is darkest along the horizon. See \`weatherAt\`.
+  vec3 shut = vec3(0.0);
+  if (closed > 0.0) shut = (uStarLight * (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(0.0, sine)) * uThrough.rgb / PI + uNight) * 3.0 / 7.0 * (1.0 + 2.0 * climb);
+  vec3 flash = flashMirrored(from + uCenter, ray);
+  if (uCloud.x <= 0.0) return mix(light, shut, closed) + flash;
   // Clouds count as one thin sheet. Waves blur most of all a low, distant one.
   float shell = uRadius + mix(uCloud.z, uCloud.w, 0.35);
   float b = dot(from, ray);
@@ -51,7 +56,10 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   float through = exp(-cover * depth * 0.4);
   vec3 thick = textureLod(uMirrored, at + vec3(1.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   vec3 thin = textureLod(uMirrored, at + vec3(2.0 / 3.0, 0.0, 0.0), 0.0).rgb;
-  return max(light + holds * (thick + through * thin), 0.0);
+  light = max(light + holds * (thick + through * thin), 0.0);
+  // The cloud of a storm is dark below, and so is its image.
+  light *= mix(1.0, mix(uShower.w, 1.0, uFar), holds);
+  return mix(light, shut, closedOver(from + ray * way + uCenter)) + flash;
 }
 `;
 
@@ -79,7 +87,7 @@ void main() {
   vec3 from = vec3(0.0, uRadius, 0.0);
 
   const int STEPS = 3;
-  float top = uRadius + uAirTop;
+  float top = uRadius + uAirShape.x;
   float b = dot(from, ray);
   float reach = -b + sqrt(max(b * b - uRadius * uRadius + top * top, 0.0));
   // Waves of a usual sea take the edge off the glow around the star.
@@ -87,7 +95,7 @@ void main() {
   vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
   // Light under thick smog has met many of its grains and taken on their color.
-  vec3 filtered = pow(uHazeAlbedo, vec3(0.45 * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight)));
+  vec3 filtered = pow(uHazeAlbedo, vec3(0.45 * smoothstep(1.0, 3.0, uHaze.g * uAirShape.z)));
 
   float height = mix(uCloud.z, uCloud.w, 0.35);
   float shell = uRadius + height;
@@ -111,8 +119,8 @@ void main() {
     float r = length(p);
     float up = max(r - uRadius, 0.0);
     sine = dot(p, star) / r;
-    vec3 gas = uGas * exp(-up / uGasHeight);
-    vec3 haze = uHaze * exp(-up / uHazeHeight);
+    vec3 gas = uGas * exp(-up / uAirShape.y);
+    vec3 haze = uHaze * exp(-up / uAirShape.z);
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     vec3 straight = dust * 0.75 * uHazeForward;
