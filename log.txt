@@ -1,12 +1,27 @@
-{"name":"Maren","worldMs":5525,"runMs":89,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-a-000 {"ms":166,"eye":[-84345,12220,1740],"star":0.28,"clock":0.7,"rain":0,"error":0,"triangles":3371373,"calls":383,"textures":15}
-a-006 {"ms":119,"eye":[-84345,12220,1740],"star":0.28,"clock":0.701,"rain":0,"error":0,"triangles":3345968,"calls":365,"textures":15}
-a-007 {"ms":121,"eye":[-84345,12220,1740],"star":0.28,"clock":0.701,"rain":0,"error":0,"triangles":3345968,"calls":365,"textures":15}
-a-020 {"ms":130,"eye":[-84345,12220,1740],"star":0.27,"clock":0.703,"rain":0,"error":0,"triangles":3345766,"calls":366,"textures":15}
-a-040 {"ms":137,"eye":[-84345,12220,1740],"star":0.25,"clock":0.706,"rain":0,"error":0,"triangles":3331457,"calls":365,"textures":15}
-a-060 {"ms":281,"eye":[-84345,12220,1740],"star":0.24,"clock":0.709,"rain":2.1,"error":0,"triangles":3508629,"calls":371,"textures":15}
-a-075 {"ms":98,"eye":[-84345,12220,1740],"star":0.22,"clock":0.711,"rain":9.9,"error":0,"triangles":3828342,"calls":404,"textures":15}
-a-170 {"ms":1997,"eye":[-84345,12220,1740],"star":0.14,"clock":0.726,"rain":22.9,"error":0,"triangles":4446827,"calls":651,"textures":15}
-a-185 {"ms":173,"eye":[-84345,12220,1740],"star":0.13,"clock":0.728,"rain":24.3,"error":0,"triangles":4541455,"calls":664,"textures":15}
-a-200 {"ms":195,"eye":[-84345,12220,1740],"star":0.12,"clock":0.73,"rain":18.9,"error":0,"triangles":4438751,"calls":665,"textures":15}
-a-215 {"ms":178,"eye":[-84345,12220,1740],"star":0.1,"clock":0.732,"rain":10.6,"error":0,"triangles":4305852,"calls":698,"textures":15}
+{"name":"Mars","worldMs":4571,"runMs":42,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-rest-fine {"ms":692,"timed":{"all":"30.5 (30.3 to 30.8), 1062236 triangles"},"eye":[136,1,-24],"star":0.73,"error":0,"triangles":1062236,"calls":186,"textures":14,"pages":{"kept":907,"drawn":950}}
+mars-rest-joined {"ms":659,"timed":{"joined":"29.4 (29.3 to 29.8), 610180 triangles"},"eye":[136,1,-24],"star":0.73,"error":0,"triangles":610180,"calls":186,"textures":14,"pages":{"kept":907,"drawn":950}}
+mars-rest-halves {"ms":670,"timed":{"halves":"30.0 (29.9 to 30.2), 760725 triangles"},"eye":[136,1,-24],"star":0.73,"error":0,"triangles":760725,"calls":188,"textures":14,"pages":{"kept":907,"drawn":950}}
+mars-town-fine {"ms":956,"timed":{"all":"34.0 (33.7 to 34.6), 940786 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":940786,"calls":174,"textures":14,"pages":{"kept":1024,"drawn":1800}}
+mars-town-joined {"ms":540,"timed":{"joined":"23.7 (23.6 to 23.8), 439096 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":439096,"calls":174,"textures":14,"pages":{"kept":1024,"drawn":1800}}
+mars-town-halves {"ms":628,"timed":{"halves":"28.4 (28.3 to 28.5), 576542 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":576542,"calls":179,"textures":14,"pages":{"kept":1024,"drawn":1800}}
+mars-hill-fine {"ms":1551,"timed":{"all":"39.9 (39.7 to 40.0), 1019090 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":1019090,"calls":172,"textures":14,"pages":{"kept":1024,"drawn":2078}}
+mars-hill-joined {"ms":567,"timed":{"joined":"24.7 (24.2 to 25.1), 390588 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":390588,"calls":172,"textures":14,"pages":{"kept":1024,"drawn":2078}}
+mars-hill-halves {"ms":743,"timed":{"halves":"34.0 (33.5 to 34.3), 568375 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":568375,"calls":179,"textures":14,"pages":{"kept":1024,"drawn":2078}}
+{"name":"Titan","worldMs":3606,"runMs":56,"outcome":{"kind":"alive","day":2920,"event":113},"structures":38}
+titan-rest-fine {"ms":583,"timed":{"all":"25.7 (25.5 to 26.1), 889926 triangles"},"eye":[-133,11,-164],"star":0.29,"error":0,"triangles":889926,"calls":189,"textures":14,"pages":{"kept":899,"drawn":1058}}
+titan-rest-joined {"ms":508,"timed":{"joined":"22.5 (22.3 to 22.9), 439180 triangles"},"eye":[-133,11,-164],"star":0.29,"error":0,"triangles":439180,"calls":189,"textures":14,"pages":{"kept":899,"drawn":1058}}
+titan-rest-halves {"ms":537,"timed":{"halves":"24.0 (23.9 to 24.3), 633629 triangles"},"eye":[-133,11,-164],"star":0.29,"error":0,"triangles":633629,"calls":197,"textures":14,"pages":{"kept":899,"drawn":1058}}
+titan-town-fine {"ms":613,"timed":{"all":"27.2 (27.0 to 27.5), 776738 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":776738,"calls":161,"textures":14,"pages":{"kept":1024,"drawn":1859}}
+titan-town-joined {"ms":474,"timed":{"joined":"20.7 (20.6 to 21.0), 264032 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":264032,"calls":161,"textures":14,"pages":{"kept":1024,"drawn":1859}}
+titan-town-halves {"ms":513,"timed":{"halves":"22.9 (22.7 to 23.2), 418692 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":418692,"calls":168,"textures":14,"pages":{"kept":1024,"drawn":1859}}
+titan-hill-fine {"ms":617,"timed":{"all":"27.6 (27.5 to 27.6), 871440 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":871440,"calls":164,"textures":14,"pages":{"kept":1024,"drawn":2182}}
+titan-hill-joined {"ms":438,"timed":{"joined":"19.0 (18.9 to 19.3), 227994 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":227994,"calls":164,"textures":14,"pages":{"kept":1024,"drawn":2182}}
+titan-hill-halves {"ms":524,"timed":{"halves":"23.6 (23.3 to 23.8), 394519 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":394519,"calls":171,"textures":14,"pages":{"kept":1024,"drawn":2182}}
+{"name":"Maren","worldMs":5786,"runMs":45,"outcome":{"kind":"alive","day":2920,"event":71},"structures":29}
+maren-rest-fine {"ms":1303,"timed":{"all":"58.3 (57.3 to 60.0), 1086086 triangles"},"eye":[-197,5,-68],"star":0.88,"error":0,"triangles":1086086,"calls":262,"textures":15,"pages":{"kept":902,"drawn":1010}}
+maren-rest-every {"ms":939,"timed":{"every":"41.2 (40.9 to 41.5), 531514 triangles"},"eye":[-197,5,-68],"star":0.88,"error":0,"triangles":531514,"calls":262,"textures":15,"pages":{"kept":902,"drawn":1010}}
+maren-rest-halves {"ms":1188,"timed":{"halves":"54.1 (53.8 to 54.7), 902785 triangles"},"eye":[-197,5,-68],"star":0.88,"error":0,"triangles":902785,"calls":268,"textures":15,"pages":{"kept":902,"drawn":1010}}
+maren-town-fine {"ms":1092,"timed":{"all":"49.0 (48.8 to 49.6), 1037385 triangles"},"eye":[-84337,12221,1700],"star":0.88,"error":0,"triangles":1037385,"calls":236,"textures":15,"pages":{"kept":1024,"drawn":1637}}
+maren-town-every {"ms":786,"timed":{"every":"34.4 (34.3 to 34.8), 493347 triangles"},"eye":[-84337,12221,1700],"star":0.88,"error":0,"triangles":493347,"calls":236,"textures":15,"pages":{"kept":1024,"drawn":1637}}
+maren-town-halves {"ms":1013,"timed":{"halves":"46.2 (45.9 to 46.4), 796114 triangles"},"eye":[-84337,12221,1700],"star":0.88,"error":0,"triangles":796114,"calls":248,"textures":15,"pages":{"kept":1024,"drawn":1637}}
