@@ -1,8 +1,0 @@
-{"name":"TRAPPIST-1e","worldMs":5397,"runMs":175,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
-shore-bench {"ms":87,"eye":[12,12,226],"star":0.16,"error":0,"triangles":3762000,"calls":625,"textures":14,"pages":{"kept":714,"drawn":890}}
-{"name":"TRAPPIST-1e","worldMs":5360,"runMs":136,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
-shore-walk {"ms":136,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":4340907,"calls":648,"textures":14,"pages":{"kept":751,"drawn":1111}}
-{"name":"Maren","worldMs":5996,"runMs":380,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
-volcano-morning {"ms":109,"eye":[-225,7,-90],"star":0.12,"error":0,"triangles":4199437,"calls":646,"textures":15,"pages":{"kept":893,"drawn":1024}}
-{"name":"Maren","worldMs":5893,"runMs":83,"outcome":{"kind":"alive","day":7300,"event":231},"structures":36}
-A4 {"ms":151,"eye":[-84313,12219,1767],"star":0.04,"clock":0.744,"rain":16.3,"error":0,"triangles":4575309,"calls":602,"textures":15,"pages":{"kept":0,"drawn":0}}
