@@ -110,6 +110,8 @@ export class Edges extends PlayFace {
   private failure = '';
   /** Whether the story lay open in the last picture. */
   private wasStory = false;
+  /** Whether a colony lived in the last picture. */
+  private wasLived = false;
 
   constructor(visit: Visit) {
     super(visit);
@@ -205,6 +207,10 @@ export class Edges extends PlayFace {
 
   protected update(): void {
     const { visit, play } = this;
+    // Whoever has settled wants to see the land, and not the values that led there.
+    const isLived = visit.run !== null;
+    if (isLived && !this.wasLived) this.world.close();
+    this.wasLived = isLived;
     this.dock.update();
     this.time.write(visit.run ? this.years : null, visit.day, this.dock.origin);
     this.distance.update();
