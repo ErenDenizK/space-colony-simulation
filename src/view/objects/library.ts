@@ -1,13 +1,12 @@
 /** The designed objects: their sizes at once, and their meshes when somebody needs them. */
 
 import manifest from 'virtual:objects';
-import { atOnce, inOnePiece, type Work } from '../work.ts';
 import { setBulk } from './bulk.ts';
 import { decodeCorners } from './corners.ts';
 import type { JointsEntry, LevelEntry } from './manifest.ts';
 import { meshOf, type Level, type ModelJoints, type ObjectModel } from './model.ts';
 import { MOTIONS } from './motions.ts';
-import { decodingLayers, setOutline, type KnownOutline, type OutlineEntry } from './outline.ts';
+import { decodeLayers, setOutline, type KnownOutline, type OutlineEntry } from './outline.ts';
 import { isTorn } from './torn.ts';
 import { decodeTracks } from './tracks.ts';
 
@@ -24,20 +23,6 @@ let read: Reader = async (file) => {
 
 export function setReader(reader: Reader): void {
   read = reader;
-}
-
-let work: Work | null = null;
-
-/** Lets whatever arrives from now on be decoded between pictures. Without it, that is done at once. */
-export function decodeWith(own: Work | null): void {
-  work = own;
-}
-
-/** A hundred files come within a moment when a town is laid out, and somebody waits for each. */
-async function decoded<T>(name: string, does: Generator<void, T>): Promise<T> {
-  if (!work) return atOnce(does);
-  // Nobody calls this work off.
-  return (await work.add({ name, rank: 'now', does }).done)!;
 }
 
 const files = new Map<string, Promise<ArrayBuffer>>();
@@ -92,9 +77,6 @@ async function fetchPart({
   return unpacked((await fetchFile(file)).slice(start, start + length));
 }
 
-/** Milliseconds after which something that did not load may be asked for again. */
-const ASKS_AGAIN_MS = 4000;
-
 /**
  * Returns a function that asks for something once, and again later if that fails. `take` keeps what
  * was found, and returns it as others know it.
@@ -118,11 +100,7 @@ function asking<T>(load: () => Promise<T>, take: (found: T) => Arrival): () => v
         (reason: unknown) => {
           console.warn('An object did not load.', reason);
           // Another try later. Until then, a coarser mesh stands in.
-          setTimeout(() => {
-            asked = false;
-            // A page at rest draws nothing, and then nobody would ask again.
-            for (const listener of listeners) listener(null);
-          }, ASKS_AGAIN_MS);
+          setTimeout(() => (asked = false), 4000);
         },
       );
   };
@@ -133,13 +111,7 @@ function levelOf(entry: LevelEntry): Level {
     error: entry.error,
     mesh: null,
     request: asking(
-      async () => {
-        const bytes = await fetchPart(entry);
-        return decoded(
-          'mesh',
-          inOnePiece(() => meshOf(decodeCorners(bytes))),
-        );
-      },
+      async () => meshOf(decodeCorners(await fetchPart(entry))),
       (mesh) => {
         level.mesh = mesh;
         return level;
@@ -158,13 +130,7 @@ function jointsOf(entry: JointsEntry): ModelJoints {
     binds: entry.binds ?? null,
     address: null,
     request: asking(
-      async () => {
-        const bytes = await fetchPart(entry);
-        return decoded(
-          'motions',
-          inOnePiece(() => decodeTracks(bytes)),
-        );
-      },
+      async () => decodeTracks(await fetchPart(entry)),
       (tracks) => {
         joints.address = MOTIONS.add(tracks);
         return joints;
@@ -178,7 +144,7 @@ function knownOutline({ foot, ends, contact }: OutlineEntry): KnownOutline {
   const outline: KnownOutline = {
     ...{ foot, ends, contact: contact ? undefined : null },
     request: asking(
-      async () => decoded('outline', decodingLayers(await fetchPart({ file: contact!.file }))),
+      async () => decodeLayers(await fetchPart({ file: contact!.file })),
       (image) => {
         outline.contact = { middle: contact!.middle, half: contact!.half, image };
         // Nobody asks for the file again.

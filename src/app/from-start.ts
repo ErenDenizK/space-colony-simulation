@@ -19,7 +19,7 @@ const KEY = `
   <a href="./start.html" lang="tr" title="Yerler sayfasına dön"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" /></svg>Yerler</a>`;
 
 /** A small key at the upper edge, in a tree of its own, so that no style of the page reaches it. */
-export function addWayBack(): void {
+function addWayBack(): void {
   const host = document.createElement('div');
   host.id = 'way-back';
   const root = host.attachShadow({ mode: 'open' });
@@ -55,18 +55,21 @@ function until(isTrue: () => boolean): Promise<void> {
   });
 }
 
-/** Leads down to the town that the address asks for, once it stands, or to where somebody was before. */
-export async function goDown(
-  visit: Visit,
-  at: 'window' | 'town' | 'space' = 'town',
-): Promise<void> {
+/** Leads down to the town that the address asks for, once it stands. */
+async function goDown(visit: Visit): Promise<void> {
   const { options } = visit;
   if (!options.has('still')) return;
   await until(() => visit.worldReady && visit.run !== null && !visit.running);
-  // The still picture shows another hour. The star moves on only once the live one stands there.
-  await until(() => visit.view.slide === 0 && !window.arrival?.isUp);
+  await until(() => visit.view.slide === 0);
   const light = Number(options.get('light'));
-  if (light > 0) visit.passTo(light);
+  if (light > 0) visit.chooseHour(light);
   // With `still`, the eye stays in orbit. This is what the key of the town does.
-  if (at !== 'space' && !options.has('if') && !options.has('life')) visit.goTo(at);
+  if (!options.has('if') && !options.has('life')) visit.goTo('town');
+  // The next landing of this visit begins at its beginning, as anywhere else.
+  for (const name of ['still', 'hour', 'light']) options.delete(name);
+}
+
+export function comeFromStart(visit: Visit): void {
+  addWayBack();
+  void goDown(visit);
 }

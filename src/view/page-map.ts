@@ -53,11 +53,11 @@ export function cornersOnMap(
   distance: number,
 ): Float32Array {
   const corners = new Float32Array((positions.length / 3) * 2);
-  for (let i = 0; i < positions.length / 3; i += 1) {
-    const spot = onMap(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!, distance);
-    corners[i * 2] = spot[0];
-    corners[i * 2 + 1] = spot[1];
-  }
+  for (let i = 0; i < positions.length / 3; i += 1)
+    corners.set(
+      onMap(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!, distance),
+      i * 2,
+    );
   return corners;
 }
 
@@ -76,28 +76,22 @@ export function piecesOf(
   const pieces: Piece[] = [];
   for (const { start, count } of patches.slice(0, GROUND_PATCHES)) {
     let piece: Piece | null = null;
-    // A world has a million triangles, and whoever opens the page waits for them. So it makes no lists.
     for (let i = start; i < start + count; i += 3) {
-      const a = indices[i]! * 2;
-      const b = indices[i + 1]! * 2;
-      const c = indices[i + 2]! * 2;
-      const lowX = Math.min(corners[a]!, corners[b]!, corners[c]!);
-      const highX = Math.max(corners[a]!, corners[b]!, corners[c]!);
-      const lowZ = Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!);
-      const highZ = Math.max(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!);
-      if (Math.max(highX - lowX, highZ - lowZ) > radius) {
+      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
+      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
+      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
+      const low: Corner = [Math.min(ax, bx, cx), Math.min(az, bz, cz)];
+      const high: Corner = [Math.max(ax, bx, cx), Math.max(az, bz, cz)];
+      if (Math.max(high[0] - low[0], high[1] - low[1]) > radius) {
         piece = null;
         continue;
       }
-      if (!piece || piece.count >= PIECE) {
-        piece = { start: i, count: 0, low: [lowX, lowZ], high: [highX, highZ] };
-        pieces.push(piece);
-      }
+      if (!piece || piece.count >= PIECE) pieces.push((piece = { start: i, count: 0, low, high }));
       piece.count += 3;
-      piece.low[0] = Math.min(piece.low[0], lowX);
-      piece.low[1] = Math.min(piece.low[1], lowZ);
-      piece.high[0] = Math.max(piece.high[0], highX);
-      piece.high[1] = Math.max(piece.high[1], highZ);
+      for (const axis of [0, 1] as const) {
+        piece.low[axis] = Math.min(piece.low[axis], low[axis]);
+        piece.high[axis] = Math.max(piece.high[axis], high[axis]);
+      }
     }
   }
   return pieces;

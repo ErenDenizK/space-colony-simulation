@@ -102,16 +102,3 @@ Three faults of pages came to light all the same. All of them are open:
 The net of holes at the edge of snow on TRAPPIST-1e is in both ways, and is a matter of the snow.
 
 The speed has to be measured again with the pages as they are now, and an iPad has to be tried.
-
-## Who still reads the map around the eye, 28 December 2026
-
-Before the pages, `floor.ts` drew the skin into six layers of 1536 x 1536 texels around the eye. They stayed when the pages came, and with their coarser copies they were the largest thing on the card: 151 MB. These still read them:
-
-- soil that people have heaped on their houses,
-- the shore, which waves change all the time,
-- the eyes for heat and for the ground,
-- ground for which there are no pages: two towns side by side, a card without the room for them, and the first moments of a world.
-
-The first repair had missed the soil. It took the maps away on Mars, and a pair of pictures showed that the roofs near the eye had lost their relief. For what is left, half as many texels do. In twelve views of Maren and Mars, from the edge of the water to orbit, no difference to 1536 can be seen even enlarged: on average it is at most 0.1 of 255, and at most 0.04% of the pixels differ by more than 16. So with pages the maps are 768 wide and take 38 MB. High up, where nobody reads them, their room goes back to the card.
-
-Fewer pages were tried as well. With 512, the tracks of wheels on Mars are blurred seen from 20 m up, so medium quality keeps its 768.

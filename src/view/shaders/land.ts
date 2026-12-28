@@ -140,14 +140,6 @@ void main() {
 #ifdef VENTS
   result += ember(fresh.y) + emberLit(color, n, page.open);
 #endif
-  float imaged = 0.0;
-  if (skin.film > 0.01) {
-    // A page keeps no more of a puddle than where it lies.
-    wetness = Wet(skin.film, 0.02 * skin.film, 0.0, 1.0, 1.0);
-    vec3 pool = wetLight(result, uPlain * 0.3, vec3(9.0), 0.5, 0.0, vPosition, n, up, eye, away / uPixelsPerRadian, lightAt(vPosition, up, page.open, uPlain), imaged);
-    result = pool;
-    imaged += WATER_MARK;
-  }
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);
 }

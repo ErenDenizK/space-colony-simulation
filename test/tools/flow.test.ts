@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,20 +8,16 @@ import {
   causesOf,
   covered,
   freezesIn,
-  limitsFor,
   paceOf,
   pointed,
   quantile,
   unknownIn,
   usesIn,
-  VISITORS,
   WAITING,
-  type AllLimits,
   type Step,
 } from '../../tools/flow/numbers.ts';
 import { hotIn, type Profile } from '../../tools/flow/profile.ts';
 import { serveBuild } from '../../tools/flow/serve.ts';
-import { STEPS } from '../../tools/flow/steps.ts';
 
 const step = (more: Partial<Step>): Step => ({
   ...{ name: 'land', firstSeconds: null, completeSeconds: null, answer: null, longest: 0, gaps: 0 },
@@ -105,12 +101,6 @@ describe('gaps between two pictures', () => {
     const told = freezesIn([{ step: 'land', after: 0, ms: 300, causes: [], uses }], 1);
     expect(told).toContain('2 for the first time: at 950; at 1200, ahead');
   });
-
-  it('says when nobody saw a gap, because a still picture covered it', () => {
-    const gap = { step: 'open', after: 0, ms: 900, causes: [] };
-    expect(freezesIn([{ ...gap, isBehind: true }], 1)).toContain('behind the still picture');
-    expect(freezesIn([gap], 1)).not.toContain('still picture');
-  });
 });
 
 describe('limits', () => {
@@ -128,16 +118,6 @@ describe('limits', () => {
   it('does not take a name that it does not know', () => {
     const limits = { '*': { longest: 1 }, lnad: { longset: 2 } };
     expect(unknownIn(limits as never, ['land'])).toEqual(['lnad', 'longset']);
-  });
-
-  it('has some for everybody, and some for a card that is new or not', () => {
-    const all = JSON.parse(readFileSync('tools/flow/limits.json', 'utf8')) as AllLimits;
-    for (const visitor of VISITORS) expect(unknownIn(limitsFor(all, visitor), STEPS)).toEqual([]);
-    const [fresh, back] = VISITORS.map((visitor) => limitsFor(all, visitor));
-    // Whatever happens in the live picture counts the same for both.
-    expect(fresh!['*']).toEqual(back!['*']);
-    expect([fresh!.open!.firstSeconds, back!.open!.firstSeconds]).toEqual([35, 9]);
-    expect(fresh!.open!.megabytes).toBe(back!.open!.megabytes);
   });
 });
 

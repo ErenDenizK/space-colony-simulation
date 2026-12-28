@@ -534,7 +534,7 @@ export class GroundMap {
     const isKept = tile.x === x && tile.y === z && tile.z === half;
     tile.set(x, z, half, uniforms.uSettledTown.w);
     const isTouched = this.changedSince(square.drawn).some((area) => touches(area, x, z, half));
-    if (tile.w > 0 && (!isKept || isTouched || (globalThis as any).tv === 'D')) {
+    if (tile.w > 0 && (!isKept || isTouched)) {
       this.contacts.send(this.renderer, true);
       this.drawTile(square.target, tile, square.right, false);
     }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   BufferGeometry,
   Group,
@@ -25,7 +25,6 @@ import { NearGround } from '../../src/view/near-ground.ts';
 import { dropMesh } from '../../src/view/objects/at-rest.ts';
 import { meshOf, type ObjectMesh, type ObjectModel } from '../../src/view/objects/model.ts';
 import { Raising } from '../../src/view/objects/raising.ts';
-import { Rainfall } from '../../src/view/rainfall.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { buildWorld } from '../../src/view/world.ts';
 
@@ -144,15 +143,6 @@ describe('the first draw with each program', () => {
     }
   });
 
-  it('knows every program of a shower, and lets the dry days come first', () => {
-    const rainfall = new Rainfall({});
-    const [picture, eaves] = [new WebGLRenderTarget(8, 8), new WebGLRenderTarget(8, 8)];
-    const uses = rainfall.uses(picture, eaves, new BufferGeometry());
-    expect(new Set(uses.map(({ material }) => material))).toEqual(new Set(rainfall.programs));
-    expect(uses.every(({ isLater }) => isLater)).toBe(true);
-    expect(uses.filter(({ into }) => into === eaves)).toHaveLength(1);
-  });
-
   const drawn: { material: unknown; many: boolean }[] = [];
   const renderer = {
     setRenderTarget: () => {},
@@ -225,126 +215,5 @@ describe('the first draw with each program', () => {
     expect(draws.isCold).toBe(true);
     expect(draws.draw(5, false)).toBe(1);
     expect([draws.awaits(other), draws.isCold]).toEqual([false, false]);
-  });
-
-  it('spares a slow card what only saves time, and keeps pictures from it', () => {
-    drawn.length = 0;
-    const [spare, later] = [new RawShaderMaterial(), new RawShaderMaterial()] as const;
-    const draws = new FirstDraws(
-      renderer,
-      () => true,
-      () => null,
-    );
-    const rest = { corners: tinyCopies(), way: 'many', into: new WebGLRenderTarget(8, 8) } as const;
-    const uses: Use[] = [
-      { material: spare, ...rest, isLater: true, isSpare: true },
-      { material: later, ...rest, isLater: true },
-    ];
-    draws.expect(uses);
-    draws.took(700);
-    expect(draws.draw(5)).toBe(1);
-    expect(drawn.map(({ material }) => material)).toEqual([later]);
-    // The other eyes come once nothing is left, and this one never comes.
-    expect([draws.isEmpty, draws.awaits(spare), draws.awaits(later)]).toEqual([true, true, false]);
-    // The next world meets the same card.
-    draws.expect(uses);
-    expect([draws.draw(5), draws.awaits(spare)]).toEqual([0, true]);
-  });
-
-  describe('behind a still picture', () => {
-    afterEach(() => void vi.useRealTimers());
-
-    /**
-     * Draws eight programs, the last two of which can wait, and every other one of which is long, on a card that
-     * takes so long for those and a tenth for the others. A new card also gets the two of an eye. The one that is
-     * `late` takes as long as a `hiccup`.
-     */
-    async function behind(
-      takes: number,
-      most = 30_000,
-      hiccup = takes,
-      isInFront = true,
-      late = 3,
-    ) {
-      vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
-      const make = (_: unknown, i: number): RawShaderMaterial =>
-        new RawShaderMaterial({ fragmentShader: ' '.repeat(i % 2 ? 10 : 90_000) });
-      const materials = Array.from({ length: 8 }, make);
-      const eye = Array.from({ length: 2 }, make);
-      const draws = new FirstDraws(
-        renderer,
-        () => true,
-        () => null,
-      );
-      const rest = {
-        corners: tinyCopies(),
-        way: 'many',
-        into: new WebGLRenderTarget(8, 8),
-      } as const;
-      draws.expect(materials.map((material, i) => ({ material, ...rest, isLater: i > 5 })));
-      const told: string[] = [];
-      const signs = [0];
-      drawn.length = 0;
-      const isLong = (): boolean =>
-        (drawn.at(-1)!.material as RawShaderMaterial).fragmentShader.length > 10;
-      const all = draws.drawBehind({
-        ...{ least: 3000, most },
-        drawn: () =>
-          new Promise((done) =>
-            setTimeout(
-              () => done(true),
-              drawn.length === late ? hiccup : isLong() ? takes : takes / 10,
-            ),
-          ),
-        isBusy: () => false,
-        inFront: () => Promise.resolve(),
-        wasInFront: () => isInFront,
-        onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
-        tell: ({ done, all }) => {
-          told.push(`${done}/${all}`);
-          signs.push(performance.now());
-        },
-      });
-      await vi.runAllTimersAsync();
-      await all;
-      const left = [...materials, ...eye].filter((one) => draws.awaits(one)).length;
-      return { left, told, signs };
-    }
-
-    it('says nothing to a card that knows the programs, and draws also what can wait', async () => {
-      expect(await behind(20)).toMatchObject({ left: 0, told: [] });
-    });
-
-    it('takes no card for new that was late once', async () => {
-      expect(await behind(20, undefined, 180)).toMatchObject({ left: 0, told: [] });
-    });
-
-    it('stays for a world of which the card knows only the way down', async () => {
-      const { left, told } = await behind(20, undefined, 440, true, 7);
-      expect(left).toBe(0);
-      expect(told.at(-1)).toMatch(/^(\d+)\/\1$/);
-    });
-
-    it('learns nothing about a card from a page that lies behind others', async () => {
-      expect(await behind(1000, undefined, 1000, false)).toMatchObject({ told: [] });
-    });
-
-    it('stays until a new card has drawn with all of them, also those of the eyes, and counts', async () => {
-      const { left, told } = await behind(700);
-      expect(left).toBe(0);
-      expect(told).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((done) => `${done}/10`));
-    });
-
-    it('lets a short draw follow a long one', async () => {
-      await behind(700);
-      const lengths = drawn.map(
-        ({ material }) => (material as RawShaderMaterial).fragmentShader.length,
-      );
-      expect(lengths.slice(1).every((length, i) => length !== lengths[i])).toBe(true);
-    });
-
-    it('never stays for ever', async () => {
-      expect((await behind(700, 2500)).left).toBeGreaterThan(0);
-    });
   });
 });

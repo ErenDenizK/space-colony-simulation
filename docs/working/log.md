@@ -4,69 +4,15 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
-## 2026-12-28: Stops that looked random
-
-- **Stops at random moments stood at fixed places.** A table of 16 walks, by the seconds after each step, showed the same eight places. Which of them stopped changed from walk to walk, because it depended on what the browser had drawn before. A commit had looked guilty of the slow "Step in" only because of that.
-- **A profile of the page could not name them, and a trace of the browser named them at once.** The categories `gpu.dawn` and `disabled-by-default-gpu.dawn` tell every program that Chrome builds for its own drawing, with its time. They cost little enough for a whole walk.
-- **Whoever waits for the card must also stop asking it.** Behind the still picture, the page waited for its first picture and went on drawing more. Nothing there holds it back, so the live one came last in a queue of 0.3 s. A trial that waited after every draw made the stop vanish, and that was the proof.
-- **A repair looked guilty of a new stop, and was not.** Four walks in a row stopped for 0.5 s at the third world, and no older one had. Three trials, one without each suspect and one of the old code, showed the same expensive programs everywhere. They were drawn behind the still picture or in the live one, depending on whether two others had taken more than 250 ms together. A list of all first draws with their times then named the program.
-
-## 2026-12-28: What a town costs, and who covers a new world
-
-- **Two parts of the page used one class for two things.** `arriving` meant "a still picture covers the page" to one, and "a small globe flies to the corner" to the other, which took the class away when it had landed. So a new world was built in plain sight, with an empty sky that stood still for 0.4 s. Five walks had named the stop, and none its cause. A list of what is on the page, written down every 30 ms, showed it in two minutes.
-- **A likely cause fitted all numbers and was wrong again.** Smaller pictures came hardly faster in towns, and three.js sends lists of numbers for every thing, most of them unchanged. Sparing them made clicks answer three times faster and did nothing for the rate. Only leaving out one part of the picture after another, for 100 s each, found the ground.
-- **A trace of the graphics process says at once who waits for whom.** Of 18 s with the other eyes, that process waited 15 for the card and worked 2.6. That would have ruled out the wrong cause before anything was built.
-- **A limit in milliseconds needs a second opinion.** One draw of a known program took a little more than 120 ms, the page took the card for new, and the second visit opened after 11 s instead of 6.6.
-- **A repair that made the pictures four times faster had only fooled the tool.** The page held back a picture while the card still had one to do, and the walk showed 58 pictures a second instead of 18. It counted how often the browser asked for a picture, not how often it got one. Counted rightly, the rate was the same and the pictures came less evenly, so the repair is gone. A number that is too good is a question about the tool.
-- **One more step behind the still picture made things worse, and one walk did not prove it.** The first walk with it was disturbed, so its numbers could have been chance. The second had the same 0.8 s in the same place.
-- **A trial that reads its switch in one place may leave the other as it was.** A finer mesh was asked for from two places, and two walks measured nothing. Print what a trial has changed before sending it.
-
-## 2026-12-28: What waits for the graphics card
-
-- **A Mac remembers programs from one walk to the next.** The first walk with new shaders stood still for 1.3 s over Maren, and the next one on the same code for 0.13 s. Metal keeps finished programs on the machine, so each walk but the first measured somebody who had been there before. A walk with `--profile` makes all programs new now.
-- **What is drawn ahead stops the browser as well.** With only the missing first draws added, a visitor would have met the same stops a moment earlier. The repair was to need fewer programs: of 289 first uses in a walk, 102 were a program that had drawn into the same kind of image before, mostly with corners that lay in memory in another way.
-- **Forty seconds on the Mac refuted a cause that all numbers of a walk had fitted.** Two first draws took 1.5 s each while other programs were on their way, and those in calm took less, so a queue seemed to be to blame. A small page that builds single programs beside 0 to 16 others showed no difference, but the program of the shore takes four times as long as plain ground, always. Build the suspect alone before changing the order of things. `node tools/workshop.ts shaders` sends the script along with the tree, so a changed copy of it can measure anything about programs.
-- **A list of readers from reading the code was one short.** Soil on houses reads the map of the ground through the shader of objects. The pictures before and after found it in a minute.
-
 ## 2026-12-28: The ground from pages, judged
 
 - **Two good reasons and two pictures that did not change.** Lines in smooth snow and a net on a crater had a clear cause on paper, twice: the pattern that hides eight bits, and then half floats. Neither repair changed the picture on the Mac. Drawing the crop once with all slopes at zero took a minute and showed that the crater lies in the relief of the floor. Switch a part off before repairing it.
 - **An edit of the same length can stay at home.** `treeWith` in `tools/workshop/post.ts` copies the index of git, and the copy is newer than a file that was changed in the same second. Git then takes a file of the same size for unchanged, so the Mac drew `0.14` where `0.08` stood. Until that is repaired, `touch` the file a moment later.
 
-## 2026-12-28: The first build, after a reviewer and two visitors
-
-- **A folder with the right name was somebody else's.** The build was to be made in `pages`, where trials of the ground lay. All of them, letters too, went into the commit of the site, and only a look at the list of files showed it. Look at what goes out, not only at whether the page opens. The tool refuses such a folder now.
-- **A house was missing in the map of its own lamp for one turn.** Maps take turns, and what comes to rest passes from "moves" to "stays" in one picture. A map that waited in just that picture heard of neither. Whoever makes something wait has to ask what it misses meanwhile.
-- **A result that nobody writes cannot be checked.** The gate read `result.json`, and no tool had ever written one into that folder.
-- **The kept loved frames are two days old and older than the homes.** Every one of the 20 "has moved", which says nothing. The base of the merge, drawn on the same day by the same card, is what to compare with.
-
 ## 2026-12-28: The ground of a town
 
 - **The place of a dune depended on which file came first.** The page measured the foot of a house from the first mesh that arrived, so the same town had other dunes for another eye. After the outlines were measured ahead, 12 of 20 loved frames had moved by more than the noise. The old code with the exact mesh gave the new dunes in 18 of 20 frames. When a repair moves the picture, change only the suspect in the old code and draw again.
 - **A thing behind the eye threw no shadow until somebody looked at it.** Only what is seen asks for its mesh. With the plainest meshes always there, a long evening shadow appeared in one loved frame. The old code draws the same shadow when it is made to load every mesh.
-
-## 2026-12-28: The turn between two windows, after a review
-
-- **A single pair of homes proves nothing about a turn.** The flight had been checked on some pairs and looked right. A run over some hundred pairs in each of several towns found the ones that pass right over the hill or face nearly the same way. Then the same run after each repair found what the repair had broken: once a jump of 99 m, once a jolt over the hill.
-- **A guard for the last moment must not take part in the plan.** The eye was held above the ground also while its way was worked out. So the search for the rise saw no hill, and the eye scraped over the top.
-- **A test for a rare fault has to be tried against the fault.** The first test for the hill passed with the repair taken out, on five pairs that had failed elsewhere, because the town in the test was built on coarser ground and stood in another place. It now puts up a hill of its own.
-
-## 2026-12-28: One house, after a doubter had looked
-
-- **The tests were green, and people walked through the house.** Every rehearsal but the one in the tests had it, and some 1,500 pictures of one stretch showed somebody in a cart. The tests asked what the builder had thought of. The doubter asked what the promise says, in six rehearsals, and wrote a probe that looks at every picture. All repairs were then measured with that probe.
-- **A repair in a crowded yard moves the fault.** Carts off the way stood in the road of the gate, then in a rack, then where a wagon turns. It took four rounds. Try several places in the program and take the first that is free, and do not look for one good number.
-- **Another person went on with the work.** At a step of the calendar, errands are given out anew. The panel of one builder jumped 134 m to somebody else, once in a stretch of 25 minutes. Whoever is in the middle of something keeps it now.
-- **Half the cost of a picture was one question, asked again and again.** Every tool on a parked wagon asked for the height of the ground below it. A profile showed that at once, and nobody would have guessed it.
-- **The last pictures found three faults that no test had asked for.** Poles came out through the roof of the porch, the dolly came out through its front, and a finished house was built again from its first pole after a page had slept. All were seen only because the pictures for Eren were drawn from other places than before. Draw the pictures for him before the last run of the tests, and not after it.
-- **A mark in a probe is a claim, too.** "A scaffold leaps" and "a bundle vanishes" were faults of the probe. Look at one case before you repair it.
-
-## 2026-12-27: One house, act by act
-
-- **The picture was right before it was drawn.** A test that looked at every picture of ten minutes found people who cut a corner of the cloth, and others who walked from the yard to a site straight through everything. No single picture would have shown either.
-- **A drawing that waits in line says nothing.** Its log stays empty until it begins, which looked like a crash. Look at the processes, and not only at the log.
-- **A limit that has to be widened again and again is a finding.** A test said that bars move too far from people, and the limit went up twice. A look at the numbers showed bars for the roof in the air 7.5 m from anybody.
-- **A missing factor in a mark made poles appear whole.** The acts had been there all along, and the shader read them as finished.
-- **An act that does not fit into the 63 steps of a copy needed a copy of its own,** and not a new number in the program for objects.
 
 ## 2026-12-27: Looking back at the way of working
 
@@ -544,45 +490,3 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **The place where a page waits is not always the cause.** A profile put 413 ms into the small globe, because it asked the card for something. It draws without the card now and takes 6 ms, and the same stop came back at the same moment, 660 ms long. Walk again after a repair before calling it one.
 - **Join first, then look for what is left.** Two of the longest stops, the search for a window and a slow way to fill an array, belonged to none of the branches. They showed only once the larger ones were gone.
-
-## 2026-12-28: What the script does in one piece
-
-- **A size given to a canvas can wait for the card.** The small globe stood still for 309 ms, and the profile blamed the function that draws it. The ground in it took 5 ms. The rest was `canvas.width`, set anew for a coarse picture before each fine one. It keeps one size now, and the stop is gone from two walks.
-- **Garbage was not behind the long stops.** The collector took 1.2 s of 156 s of gaps, and never more than 48 ms at once. What the walk calls "the browser" for 300 ms and more is the card. Measure the suspect before repairing it.
-- **What stays is found by asking who holds it.** The heap grew from 217 to 610 MB, and the largest makers of memory did not explain it. The shortest way from the root to each large buffer in a heap snapshot did, in one look: a finished job held a whole world, and a geometry that nobody gave back held another. The walk ends with 443 MB now.
-- **One walk can blame a good change.** The landing on Maren had 59 stalls in one walk and 11 in the next, 16 before. Older walks of the same day had shown the same two faces, 12 to 18 and 43 to 51.
-- **An answer needs no speed, only an order.** A click on the line of years took 435 ms because the town moved before the year did. The year comes with the next picture, the town with the one after, and nothing had to become faster.
-
-## 2026-12-28: A review of the first house
-
-- **A counter in the key of a cache undid the cache for every town.** The works of a founding counted each settled moment as a change, also where nobody builds, and every test passed. Only counting the calls showed it. A test for a cache has to count.
-- **A test that looks for people near a thing says nothing about a thing that is gone.** Panels, vanished bars, and a house that ends right before a step of the calendar were not watched. In 6 of 197 houses, the end lies that close to a step.
-
-## 2026-12-28: Rain that a viewer believes
-
-- **A viewer who knew nothing found what thirteen still pictures had hidden.** In a film, the sky was exchanged instead of coming nearer. The cause was one number for all of the sky. Since the cloud of a shower has a place, front, light, curtain, and rear need no timing of their own.
-- **Switch things off before believing a cause.** The horizon jumped by 20 of 255 within four frames. Two likely causes were named, and one was repaired in vain. Then three small jobs for the Mac, each with one part switched off, and a list of all shared numbers for each frame cleared the suspects. It was mist that the star lit through gaps in the clouds above the shower. No still picture shows such a jump, but the mean brightness of each frame does.
-- **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
-- **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
-
-## 2026-12-28: The last stops
-
-- **Joining two good branches made each stop longer.** Rain added a few thousand letters to the programs of the ground and of all objects. No test noticed, but the first draw with each took about 0.2 s more on the M1 Pro. Whoever adds to a shared shader adds to the first visit.
-- **A picture that nobody sees still costs the card.** The page went on drawing behind the still picture. Each of 25 small programs waited 0.35 s for those pictures, and takes 0.04 s without them. Ask what else the card does before blaming the draw.
-- **The workshop drops a job that it does not know, without a word.** Its process had started before the walk learned `large-tablet`. Twice it seemed to be away, while it took every other job. If only one job stays, compare its words with those of the process that runs there, and start the workshop anew after a change to `tools/workshop/`.
-- **An eye waited for materials and called them programs.** It let in one kind of object in each picture, well over a hundred of them in a test, while the card had three programs to learn. Count what the card counts.
-- **A page that nobody looks at gives slow draws.** Someone who switched to another tab while the town opened came back to a page that took the computer for a slow one. Times count only while the page is in front.
-- **An address is lost while its town is on the way.** The page wrote the address anew as soon as the world stood, and the town that was asked for came later. A reload in between ended on an empty world. A test that reloads only at the end does not find it.
-- **What moves nothing in the picture can still take an evening.** Stones for the dead without shadows looked like a wrong limit in one line. Lifting the limit changed the stones and not the ground. The picture said so within a minute, the code did not.
-- **A walk with the wrong device ran nowhere, and an older file looked like its result.** The only earlier walk of a tablet was a blind one, on a software card, that ended at the opening. Read `card` and `wish` in `flow.json` before using it as a "before".
-
-## 2026-12-28: What a repair of the clouds costs
-
-- **A repair can be right and still not be worth its price.** Between 5 and 1 km, clouds show thin slices. The version that looks right costs 3.3 to 4.3 ms for each picture on the owner's Mac, where the gate was 1 ms. A cheaper one has no slices, but it cuts pieces off a cloud while the eye comes closer, which is worse than the fault. Three versions in between cost 1.5 to 3.5 ms. So the slices stay, and the gate was written down before anybody saw a picture.
-- **Films find what paths of the eye do not.** The turns between windows had passed every test of speed and height. On a film, the room behind the old window changed its people while one still looked at it.
-
-## 2026-12-28: Fewer triangles for the ground
-
-- **Try the bound before building the thing.** A list of triangles so coarse that one sees it needs no tests against cracks and no dozen pairs of pictures. It showed what the most is that a careful one could bring.
-- **Leave out one kind at a time.** "The ground" had been named as the cause, and the land was meant. On Maren and on a drawn world, most of the ground's time went to the shore, which nobody had measured alone.
-- **An empty trial looks like a gain.** One trial had no list for a world without a sea, so Mars was drawn without its ground and came out a third faster. Look at the picture of a trial before believing its number.

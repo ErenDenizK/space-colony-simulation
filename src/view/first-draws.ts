@@ -22,7 +22,6 @@ import {
   Points,
   Scene,
   type Material,
-  type RawShaderMaterial,
   type TypedArray,
   type WebGLRenderer,
   type WebGLRenderTarget,
@@ -47,8 +46,6 @@ export interface Use {
    * somebody has to ask for it first. Such a use waits until nothing else goes on.
    */
   isLater?: boolean;
-  /** Whether it only spares each picture some time. On a card that takes long to build it, that is not worth it. */
-  isSpare?: boolean;
 }
 
 type Rows = BufferAttribute | InterleavedBufferAttribute;
@@ -137,59 +134,7 @@ export function tinyCopies(): BufferGeometry {
   return geometry;
 }
 
-/** How far the first draws have come. */
-export interface Progress {
-  done: number;
-  all: number;
-}
-
-/** What `FirstDraws.drawBehind` needs from the page. */
-export interface Behind {
-  /** Milliseconds that a card gets which has built its programs before, and one that has not. */
-  least: number;
-  most: number;
-  /** Resolves when the card is done, and tells whether it is. */
-  drawn: () => Promise<boolean>;
-  /** Resolves as soon as the page is in front. Behind others, a browser makes every wait a second long. */
-  inFront: () => Promise<void>;
-  /** Whether the page has been in front since a time of its clock. */
-  wasInFront: (since: number) => boolean;
-  /** Whether the card is still busy with programs. */
-  isBusy: () => boolean;
-  /** Called once as soon as the card proves to be new. Whoever knows of more programs adds them now. */
-  onNew: () => void;
-  tell: (progress: Progress) => void;
-}
-
-/** Milliseconds after which a first draw counts as slow. A card that has built the program before needs a tenth. */
-const SLOW_DRAW = 400;
-/** A first draw of this length, in milliseconds, is a stop that somebody sees. */
-export const SEEN_DRAW = 120;
-/**
- * Milliseconds of such stops after which the card counts as new. A card that knows its programs also takes 130 ms
- * for one of them now and then, and would then try out all of them for seconds.
- */
-const NEW_AFTER = 250;
-/**
- * Milliseconds that the browser gets after a draw of more than `quick`, to show the words that count them, and
- * between two long ones. While the card builds a program, nothing on the page moves, not even what the browser moves by itself.
- */
-const BREATH = { quick: 40, usual: 20, long: 100 };
-/** Programs with fewer letters than this take the card little time. */
-const SHORT = 40_000;
-
-/** How a material mixes its colors with what is there. The card builds a program for each such way. */
-export const mixesOf = (material: Material): string => {
-  const { blending, blendSrc, blendDst, blendEquation, colorWrite } = material;
-  return [blending, blendSrc, blendDst, blendEquation, colorWrite].join();
-};
-
 const isUrgent = (use: Use): boolean => !use.isLater;
-const isShort = ({ material }: Use): boolean =>
-  ((material as Partial<RawShaderMaterial>).fragmentShader?.length ?? 0) < SHORT;
-const isLong = (use: Use): boolean => !isShort(use);
-const pause = (milliseconds: number): Promise<void> =>
-  new Promise((done) => setTimeout(done, milliseconds));
 
 export class FirstDraws {
   private readonly renderer: WebGLRenderer;
@@ -199,10 +144,6 @@ export class FirstDraws {
   private readonly programOf: (material: Material) => number | null;
   /** Uses that nothing has been drawn with yet, the first ones first. */
   private cold: Use[] = [];
-  /** Uses that are not worth their first draw on this card, so that no picture may take them either. */
-  private spared: Use[] = [];
-  /** Whether this card takes long to build a program. A page that remembers it says so before the first use. */
-  isSlow = false;
   /** The program of each use, once there is one. */
   private readonly numbers = new WeakMap<Use, number>();
   /** What has been drawn already. Many materials share a program, and many worlds share all of it. */
@@ -221,22 +162,7 @@ export class FirstDraws {
 
   /** Takes what will be drawn with from now on, the most urgent first. */
   expect(uses: readonly Use[]): void {
-    this.spared = [];
-    this.take(uses);
-  }
-
-  /** Takes how long the card has worked on a first draw. A slow one is spared those that only save some time. */
-  took(milliseconds: number): void {
-    if (this.isSlow || milliseconds <= SLOW_DRAW) return;
-    this.isSlow = true;
-    this.take(this.cold);
-  }
-
-  private take(uses: readonly Use[]): void {
-    const isSpared = (one: Use): boolean => this.isSlow && one.isSpare === true;
-    this.spared.push(...uses.filter(isSpared));
-    const wanted = uses.filter((one) => !isSpared(one));
-    this.cold = [...wanted.filter(isUrgent), ...wanted.filter((one) => !isUrgent(one))];
+    this.cold = [...uses.filter(isUrgent), ...uses.filter((one) => !isUrgent(one))];
   }
 
   /** The card has lost everything. */
@@ -246,7 +172,7 @@ export class FirstDraws {
 
   /** Takes more of the same. */
   add(uses: readonly Use[]): void {
-    this.take([...this.cold, ...uses]);
+    this.expect([...this.cold, ...uses]);
   }
 
   /**
@@ -254,10 +180,9 @@ export class FirstDraws {
    * it. Asked `urgently`, only what the way down needs counts.
    */
   awaits(material: Material, urgently = false): boolean {
-    const left = [...this.cold, ...this.spared];
-    if (left.length === 0) return false;
+    if (this.cold.length === 0) return false;
     const program = this.programOf(material);
-    return left.some(
+    return this.cold.some(
       (use) =>
         (use.material === material || (program !== null && this.numberOf(use) === program)) &&
         (!urgently || isUrgent(use)) &&
@@ -284,9 +209,9 @@ export class FirstDraws {
 
   /**
    * Draws with up to so many programs that the card has finished. Returns how many it were. What can wait has its
-   * turn after all else, and only with `all`. With `fits`, it leaves out all others.
+   * turn after all else, and only with `all`.
    */
-  draw(most: number, all = true, fits: (use: Use) => boolean = () => true): number {
+  draw(most: number, all = true): number {
     const { renderer, cold } = this;
     let drawn = 0;
     const left: Use[] = [];
@@ -295,7 +220,7 @@ export class FirstDraws {
         left.push(...cold.slice(i));
         break;
       }
-      if ((!all && !isUrgent(use)) || !fits(use) || !this.isReady(use.material)) {
+      if (!this.isReady(use.material) || (!all && !isUrgent(use))) {
         left.push(use);
         continue;
       }
@@ -308,58 +233,6 @@ export class FirstDraws {
     this.cold = left;
     if (drawn > 0) renderer.setRenderTarget(null);
     return drawn;
-  }
-
-  /** How many draws are left. Uses that share a program count once. */
-  private get left(): number {
-    const keys = this.cold.map((use) => this.keyOf(use));
-    return new Set(keys.filter((key) => !this.done.has(key))).size;
-  }
-
-  /**
-   * Draws one after another while a still picture covers the page. A card that has built the programs before is
-   * done with each in some milliseconds. It also draws with those that could wait: it may know the way down from
-   * other worlds, and not what only this one needs later. In the live picture, that was a stop of half a second.
-   *
-   * A card that has not built them would stop the live picture with each of them, so the still one stays until
-   * all are done, also those of the eyes. A long draw then never follows a long one, as far as there are
-   * short ones to come between them, so the page gives a sign after each.
-   */
-  async drawBehind(behind: Behind): Promise<void> {
-    const { least, most, drawn, inFront, wasInFront, isBusy, onNew, tell } = behind;
-    await inFront();
-    const start = performance.now();
-    let all = 0;
-    let isNew = false;
-    let wasLong = false;
-    let stood = 0;
-    const hasTime = (): boolean => performance.now() - start < (isNew ? most : least);
-    while (hasTime() && (!this.isEmpty || (isNew && isBusy()))) {
-      const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
-      if (wasLong && !this.cold.some(isShort)) await pause(BREATH.long);
-      await inFront();
-      const began = performance.now();
-      // One at a time, or the keys of the page would stand still with the card.
-      const count = (wanted && this.draw(1, true, wanted)) || this.draw(1);
-      // Programs that the card has not finished yet may still be on their way.
-      if (count === 0 && !isBusy()) return;
-      // Unfinished, the last of them would hold up the live picture as it comes.
-      if (!(await drawn())) return;
-      if (count === 0) continue;
-      const took = wasInFront(began) ? performance.now() - began : 0;
-      this.took(took);
-      wasLong = took > SEEN_DRAW;
-      if (wasLong) stood += took;
-      if (!isNew && stood > NEW_AFTER) {
-        isNew = true;
-        onNew();
-      }
-      if (!isNew) continue;
-      const { left } = this;
-      all = Math.max(all, left + 1);
-      tell({ done: all - left, all });
-      if (took > BREATH.quick) await pause(BREATH.usual);
-    }
   }
 
   private drawOne({ material, corners, way, into }: Use): void {
@@ -383,12 +256,14 @@ export class FirstDraws {
   }
 
   private keyOf({ material, corners, way, into }: Use): string {
+    const { blending, blendSrc, blendDst, blendEquation } = material;
+    const mixes = [blending, blendSrc, blendDst, blendEquation, material.colorWrite].join();
     return [
       this.programOf(material) ?? material.uuid,
       corners.uuid,
       way,
       into.texture.uuid,
-      mixesOf(material),
+      mixes,
     ].join(' ');
   }
 }

@@ -35,6 +35,7 @@ import {
   Points,
   RawShaderMaterial,
   RedFormat,
+  RGFormat,
   RepeatWrapping,
   RGBAFormat,
   Scene,
@@ -69,7 +70,6 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
-import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { lotsOf } from './shaders/cut.ts';
@@ -78,7 +78,7 @@ import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, pressed, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { wallsAround } from './objects/frame.ts';
-import { askForPlainest, decodeWith, onArrival } from './objects/library.ts';
+import { askForPlainest, onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -115,7 +115,6 @@ import {
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
-import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
@@ -126,12 +125,10 @@ import {
   tinyLand,
   tinyLike,
   tinySquares,
-  type Progress,
   type Use,
 } from './first-draws.ts';
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
-import { sendOnlyNew } from './only-new.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
@@ -160,11 +157,7 @@ import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap } from './weather-map.ts';
 import type { Work } from './work.ts';
 import { RIDE_CELLS } from './riding.ts';
-import type { Shower } from './rain.ts';
-import { Rainfall } from './rainfall.ts';
 import { SURF_STEP } from './shore-mesh.ts';
-import { sandOf } from './sea-bed.ts';
-import { groundTable, TABLE_SIZE } from './ground-table.ts';
 import { directionFromSite } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
@@ -224,10 +217,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     name: 'medium',
     pixelRatio: 1.5,
     megapixels: 3.6,
-    // The ground out to the horizon is made of triangles thinner than a pixel, and each of them is worked out for
-    // every pixel that one of its samples touches. Two samples bring a fifth more pictures in a town than four,
-    // and once the eye rests, many pictures add up anyway.
-    samples: 2,
+    samples: 4,
     airScale: 0.5,
     airSteps: 22,
     cloudSteps: 9,
@@ -358,23 +348,12 @@ const GLOW_ON_FILM = 3.2;
 const FAIR_ENDS = [4000, 22_000] as const;
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
-/**
- * The same for a shower, and what it adds to the contrast. A shower lasts, so an eye gets used to its
- * light. Below a closed cloud nothing throws a shadow, and a photographer develops such a picture
- * harder. Both chosen by looking.
- */
-const RAIN_DIMMING = 0.23;
-const RAIN_CONTRAST = 0.2;
-/** How far an eye takes the light below a closed cloud for white. The rest still tells of the star (estimate). */
-const CLOSED_WHITE = 0.4;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
-/** Contrast that the picture has at dusk in clear air, where lamps look as they should. */
-const CLEAR_CONTRAST = 1.32;
 /** Steam above molten rock, lit from below. */
 const HOT_STEAM: Rgb = [1, 0.16, 0.025];
 /**
@@ -442,21 +421,8 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
 
 /** Milliseconds that a first draw may take at most before the page goes on without it. */
 const LONGEST_DRAW = 10_000;
-/** A first draw that takes this long beside a live picture shows that the card is new. In milliseconds. */
-const STOPS = 200;
 /** So many pictures come between two first draws while somebody does something. */
 const PICTURES_OF_REST = 12;
-/**
- * What can wait leaves the card alone for so many times as long as its last draw took. A town that somebody only
- * watches would stutter for half a minute otherwise.
- */
-const TIMES_OF_REST = 4;
-
-/**
- * What goes on while a first draw may come: somebody waits for it, nobody would see the picture stop, nobody
- * does anything while the picture goes on, or anything else.
- */
-export type Occasion = 'awaited' | 'quiet' | 'calm' | 'busy';
 
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
@@ -566,17 +532,19 @@ function isBrokenHalf(bits: number): boolean {
   return (bits & 0x7c00) === 0x7c00 || bits > 0x9400;
 }
 
-/** Snow and ice from pole to pole, for the ground's table. */
-function climateRow({ snow, ice }: ClimateLook): Uint8Array<ArrayBuffer> {
-  const row = new Uint8Array(TABLE_SIZE * 4);
-  const last = snow.length - 1;
-  for (let i = 0; i < TABLE_SIZE; i += 1) {
-    const at = clamp(((i + 0.5) / TABLE_SIZE) * snow.length - 0.5, 0, last);
-    const low = Math.min(Math.floor(at), last - 1);
-    for (const [c, band] of [snow, ice].entries())
-      row[i * 4 + c] = Math.round(255 * lerp(band[low]!, band[low + 1]!, at - low));
+function climateTexture(climate: ClimateLook): DataTexture {
+  const width = climate.snow.length;
+  const data = new Uint8Array(width * 2);
+  for (let i = 0; i < width; i += 1) {
+    data[i * 2] = Math.round(climate.snow[i]! * 255);
+    data[i * 2 + 1] = Math.round(climate.ice[i]! * 255);
   }
-  return row;
+  const texture = new DataTexture(data, width, 1, RGFormat, UnsignedByteType);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function layTexture({ lay, layHalves }: Pick<WorldData, 'lay' | 'layHalves'>): DataTexture {
@@ -590,19 +558,6 @@ function layTexture({ lay, layHalves }: Pick<WorldData, 'lay' | 'layHalves'>): D
   );
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function bedTexture(bed: WorldData['bed']): DataTexture {
-  const { values, size } = bed ?? { values: new Float32Array(4), size: 1 };
-  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
-  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
   return texture;
@@ -632,9 +587,9 @@ function rubbleColor(look: Look): Rgb {
   return [mean(0), mean(1), mean(2)];
 }
 
-/** The bands of rock as one repeating strip. The fourth value is how well a band holds. */
-function rockRow(look: Look): Uint8Array<ArrayBuffer> {
-  const size = TABLE_SIZE;
+/** Builds the bands of rock as one repeating strip. The fourth value is how well a band holds. */
+function strataTexture(look: Look): DataTexture {
+  const size = 512;
   const random = new RandomStream(look.key, 'strata');
   const bands: { color: Rgb; end: number; hard: number }[] = [];
   let total = 0;
@@ -662,7 +617,15 @@ function rockRow(look: Look): Uint8Array<ArrayBuffer> {
   // Stored as linear light, because the shader mixes colors.
   for (let i = 0; i < size * 4; i += 1)
     if (i % 4 !== 3) data[i] = Math.round((data[i]! / 255) ** 2 * 255);
-  return data;
+  const texture = new DataTexture(data, size, 1, RGBAFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** So many strips of the map of the weather are drawn before the page gets its turn. */
@@ -704,8 +667,6 @@ export class Stage {
   private readonly cloudsFromGround: IUniform<Vector4> = { value: new Vector4() };
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
-  /** Rain, and the water that it has left. A trial: only the lab asks for it. */
-  readonly rainfall: Rainfall;
   private craters: Craters | null = null;
   /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
   private pages: GroundPages | null = null;
@@ -739,19 +700,12 @@ export class Stage {
   private readonly firstDraws: FirstDraws;
   /** Tiny images of each kind that something is drawn into, and tiny corners of each layout. */
   private tiny: ReturnType<Stage['tinyThings']> | null = null;
-  /** Until when what can wait leaves the card alone, by the clock of the page. */
-  private restsUntil = 0;
   /** Pictures for which `warmUp` still leaves the card alone. */
   private rest = 0;
   /** Whether the last picture has left something out that has yet to draw for the first time. */
   private isMissing = false;
   /** Whether the card is still busy with the last first draw. */
   private isWarming = false;
-  /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
-  warmsBehind = false;
-  private readonly front = new Front();
-  /** Whether a first draw has shown that the card is new to these programs, so that each is a stop. */
-  private isNewCard = false;
   /** Whether the programs of the other eyes have been asked for in this world. */
   private eyesAsked = false;
   /** The noise that all shaders share. It is empty until there is a world. */
@@ -771,8 +725,6 @@ export class Stage {
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
   private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
-  /** How many times whoever takes a picture doubles its light. Below zero, it is halved. */
-  stops = 0;
   private company: Company | null = null;
   /** What throws the shadows of the night where the eye looks, and the direction that they are drawn for. */
   private nightLamp: NightLamp | null = null;
@@ -845,7 +797,6 @@ export class Stage {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    sendOnlyNew(this.renderer.getContext() as WebGL2RenderingContext);
     this.programs = new Programs(this.renderer);
     this.programs.onReady = () => this.onChange();
     this.firstDraws = new FirstDraws(
@@ -854,7 +805,7 @@ export class Stage {
       (one) => this.programs.numberOf(one),
     );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
-    this.prepareContext();
+    takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -868,7 +819,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
-      this.prepareContext();
+      takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
       this.mirroredSky.forget();
@@ -935,10 +886,10 @@ export class Stage {
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
       uShadowOn: value(0),
+      uShadowStep: value(1 / quality.shadowSize),
       uPools: value<Texture | null>(null),
       uPoolArea: value(new Vector4()),
       uWindowLight: value(new Vector3()),
-      uLampSeen: value(new Vector2(1, 0)),
       uLampPosition: value(new Vector4()),
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
@@ -990,6 +941,7 @@ export class Stage {
       uSeaLampGain: value(1),
       uDarkness: value(1),
       uIceColor: value(new Vector3()),
+      uClimate: value<Texture | null>(null),
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
@@ -1008,7 +960,7 @@ export class Stage {
       uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
       uDuneShade: value(0),
-      uSoil: value(new Vector4()),
+      uSoil: value(new Vector3()),
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
@@ -1016,10 +968,6 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
-      uBedMap: value<Texture | null>(null),
-      uBed: value(new Vector4()),
-      uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
-      uStarFree: value(1),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -1068,16 +1016,7 @@ export class Stage {
       uPixelRatio: value(1),
       uExposure: value(1),
       uMotions: MOTIONS.uniform,
-      uRain: value(new Vector4()),
-      uRainUp: value(new Vector4(0, 1, 0, 0)),
-      uRainVeil: value(new Vector3()),
-      uCloses: value(0),
-      uShower: value(new Vector4(0, 0, 0, 1)),
-      uShowerSky: value(new Vector4()),
-      uShelterMatrix: value(new Matrix4()),
-      uShelter: value<Texture | null>(null),
     };
-    this.rainfall = new Rainfall(this.shared);
     this.materials = this.createMaterials();
     this.afar = this.createAfar();
     this.weatherMap = new WeatherMap(this.shared.uNoise!, quality.weatherSize);
@@ -1196,9 +1135,9 @@ export class Stage {
 
   /** The most textures that one program really reads. Sixteen is all that every browser allows. */
   mostTextures(): number {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const gl = this.renderer.getContext();
     const kinds: number[] = [gl.INT, gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
-    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4, gl.UNSIGNED_INT_VEC4);
+    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4);
     const counts = (this.renderer.info.programs ?? []).map(({ program }) => {
       const uniforms = gl.getProgramParameter(
         program as WebGLProgram,
@@ -1404,7 +1343,7 @@ export class Stage {
     );
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
-    set('uStrata', groundTable(rockRow(look), climateRow(look.climate)));
+    set('uStrata', strataTexture(look));
     set('uRubble', vector(rubbleColor(look)));
     set('uSand', new Vector4(...look.ground.sand, look.ground.sandShare));
     set('uDamp', world.surface.footing.wet);
@@ -1458,25 +1397,14 @@ export class Stage {
     );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
-    set('uSoil', new Vector4(...world.soil, world.bed?.ebb ?? 0));
+    set('uSoil', new Vector3(...world.soil));
     this.layTexture = layTexture(world);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
-    (this.shared.uBedMap!.value as Texture | null)?.dispose();
-    set('uBedMap', bedTexture(world.bed));
-    const { bed } = world;
-    this.hideStar();
-    set('uBed', bed ? new Vector4(...bed.middle, bed.half, bed.ebb) : new Vector4());
-    set(
-      'uBedSand',
-      new Vector4(
-        ...sandOf(footing.grainMillimeters, world.sea?.gravity ?? 9.81),
-        -Math.sin(world.front),
-        -Math.cos(world.front),
-      ),
-    );
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
+    (this.shared.uClimate!.value as Texture | null)?.dispose();
+    set('uClimate', climateTexture(look.climate));
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -1530,7 +1458,6 @@ export class Stage {
           : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
-    this.rainfall.clear();
     if (this.foresees) this.getReadyFor(world);
   }
 
@@ -1544,118 +1471,57 @@ export class Stage {
     this.foresees = true;
     this.work = work;
     for (const town of this.towns) town.work = work;
-    this.eyes.work = work;
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
-    decodeWith(work);
     askForPlainest();
-  }
-
-  /** What a new context has to be told once, at the start and after the card has dropped everything. */
-  private prepareContext(): void {
-    const { renderer } = this;
-    takeFirstCorner(renderer.getContext());
-    rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
   }
 
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
-    this.warmsBehind = false;
-    this.isNewCard = false;
-    this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
-    const { first, now, later } = this.groundPrograms(world);
-    this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
+    const { now, later } = this.groundPrograms(world);
+    this.eyes.expect([...now, ...later, ...this.samples, this.tornSample]);
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
-    this.eyes.programOf = (one) => this.programs.numberOf(one);
     this.eyes.onWish = (kind) => this.askForEyes(kind);
     // An eye that is open goes over from one world to the next.
     if (this.eyes.wished) this.askForEyes(this.eyes.wished);
   }
 
   /**
-   * Whether the card takes long to build a program. It is then spared those that only save some time, and it has to
-   * hear of it on every visit: a card that has built all others in an earlier one looks quick until it meets these.
-   */
-  get isSlowCard(): boolean {
-    return this.firstDraws.isSlow;
-  }
-  set isSlowCard(isSlow: boolean) {
-    this.firstDraws.isSlow = isSlow;
-  }
-
-  /**
    * Draws out of sight with one program that no picture has used yet. The page calls it after each
    * picture. Each of these draws holds the card for a moment, so the next one waits until the card is done
-   * with the last. What the way down does without, and then the other eyes, always wait for calm, and
-   * leave pauses between them.
-   *
-   * A card that has built the program before is done within some milliseconds. On one that has not, the whole page
-   * stands still for up to half a second. Then nothing is drawn ahead under anybody's eyes any more, except what
-   * they wait for.
+   * with the last. They come one after another only while nobody would notice, or while somebody waits
+   * for them. What the way down does without, and then the other eyes, always wait for calm.
    */
-  warmUp(occasion: Occasion): void {
-    this.programs.isSeen = true;
+  warmUp(pace: 'awaited' | 'calm' | 'busy'): void {
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
-    const isAwaited = occasion === 'awaited' || this.isMissing || this.eyes.isWaiting;
-    const isCalm = occasion === 'calm' || occasion === 'quiet';
-    if (!isAwaited) {
-      if (this.isNewCard ? occasion !== 'quiet' : !isCalm && this.rest > 0) return;
-      if (!this.firstDraws.isCold && performance.now() < this.restsUntil) return;
-      if (isCalm && this.firstDraws.isEmpty) this.askForEyes();
+    const isAwaited = pace === 'awaited' || this.isMissing || this.eyes.isWaiting;
+    if (pace === 'busy' && !isAwaited && this.rest > 0) return;
+    if (this.firstDraws.draw(1, pace === 'calm') === 0) {
+      if (pace === 'calm') this.askForEyes();
+      return;
     }
-    if (this.firstDraws.isEmpty) return;
-    this.isWarming = true;
-    void this.warmOne(isCalm, isAwaited).finally(() => (this.isWarming = false));
-  }
-
-  private async warmOne(all: boolean, isAwaited: boolean): Promise<void> {
-    // Behind a picture that the card still works on, nobody could tell how long the draw itself takes.
-    if (!isAwaited) await this.drawn(LONGEST_DRAW);
-    const start = performance.now();
-    if (this.firstDraws.draw(1, all) === 0) return;
     this.rest = PICTURES_OF_REST;
-    await this.drawn(LONGEST_DRAW);
-    const took = performance.now() - start;
-    this.restsUntil = start + (1 + TIMES_OF_REST) * took;
-    if (isAwaited) return;
-    if (!this.front.wasSince(start)) return;
-    this.firstDraws.took(took);
-    this.isNewCard ||= took > STOPS;
+    this.isWarming = true;
+    void this.drawn(LONGEST_DRAW).then(() => (this.isWarming = false));
   }
 
-  /**
-   * Does the same before the first picture of a world, while nobody sees it, and tells how far it has come on a
-   * card that is new to these programs. See `FirstDraws.drawBehind`.
-   */
-  async warmUpBehind(
-    { least, most, isWanted }: { least: number; most: number; isWanted: () => boolean },
-    tell: (progress: Progress) => void,
-  ): Promise<void> {
-    // Another world has draws of its own, and needs a first picture before them.
-    const drawn = async (): Promise<boolean> => (await this.drawn(LONGEST_DRAW)) && isWanted();
-    const isBusy = (): boolean => this.programs.isBusy;
-    this.warmsBehind = true;
-    // No picture has given the shaders a town yet, and three.js cannot send what is not there.
-    this.town.hold();
-    try {
-      await this.firstDraws.drawBehind({
-        ...{ least, most, drawn, isBusy, tell },
-        inFront: () => this.front.comes(),
-        wasInFront: (since) => this.front.wasSince(since),
-        onNew: () => {
-          this.isNewCard = true;
-          this.askForEyes();
-        },
-      });
-    } finally {
-      this.warmsBehind = false;
+  /** Does as much of the same as fits into `most` milliseconds, while a still picture covers the page. */
+  async warmUpBehind(most: number): Promise<void> {
+    const end = performance.now() + most;
+    while (this.firstDraws.isCold && performance.now() < end) {
+      // One at a time, or the keys of the page would stand still with the card.
+      const drawn = this.firstDraws.draw(1, false);
+      // Programs that no first picture needs may still be on their way.
+      if (drawn === 0 && !this.programs.isBusy) return;
+      // Unfinished, the last of them would hold up the live picture as it comes.
+      if (!(await this.drawn(LONGEST_DRAW))) return;
     }
   }
 
@@ -1664,7 +1530,7 @@ export class Stage {
     const { world, firstDraws, programs, eyes } = this;
     if (!world || !this.foresees) return;
     if (!wished) {
-      if (this.eyesAsked) return;
+      if (this.eyesAsked || programs.isBusy || !firstDraws.isEmpty) return;
       this.eyesAsked = true;
     }
     const { eye, laid, copies, screen } = (this.tiny ??= this.tinyThings());
@@ -1672,9 +1538,7 @@ export class Stage {
     const isLater = !wished;
     for (const { kind, inside, extra, over } of eyes.foreseen()) {
       if (wished && kind !== wished) continue;
-      const own = [...inside, ...extra.materials, over];
-      if (wished) programs.prepare(own);
-      else programs.prepareLast(own);
+      programs.prepare([...inside, ...extra.materials, over]);
       for (const material of inside) {
         const isThing = material.vertexShader.includes('in vec4 trait;');
         const corners = isThing ? copies : this.tinyGround(material);
@@ -1715,10 +1579,6 @@ export class Stage {
       spray: tinySquares({ place: 4, chance: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
-      sky: [this.stars, this.galaxy, this.bodies.mesh].map((thing) => ({
-        thing,
-        corners: tinyLike(thing.geometry),
-      })),
       layers: new Map(
         this.town.settledLayers.map((one) => [one.material as Material, tinyLike(one.geometry)]),
       ),
@@ -1732,7 +1592,7 @@ export class Stage {
   private firstUses(world: WorldData): Use[] {
     const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
       this.tinyThings());
-    const { terrainDepth, pools, spray, rimSpray, shore, nearShore } = this.materials;
+    const { terrainDepth, pools, spray, rimSpray } = this.materials;
     const { pages, depthSample } = this;
     const { look, pageMap, sea } = world;
     const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
@@ -1743,22 +1603,10 @@ export class Stage {
       ...{ material, into, corners: copies },
       way: 'many',
     });
-    const { first, now, later } = this.groundPrograms(world);
+    const { now, later } = this.groundPrograms(world);
     const onGround = (one: RawShaderMaterial): Use => alone(one, this.tinyGround(one), scene);
-    const inSky = tiny.sky.map(({ thing, corners }): Use => ({
-      ...alone(thing.material as Material, corners, scene),
-      way: thing instanceof Points ? 'points' : 'one',
-    }));
     return [
-      ...first.map(onGround),
-      // The first picture of all is drawn with these. Met all at once, they would stop the page for seconds.
       alone(look.cloudWorld ? this.deckMaterial : this.airMaterial, screen, tiny.air),
-      alone(this.composeMaterial, screen, composed),
-      ...inSky,
-      ...[this.shadeMaterial, this.downMaterial, this.upMaterial].map((one) =>
-        alone(one, screen, laid),
-      ),
-      ...[this.developMaterial, this.gatherMaterial].map((one) => alone(one, screen, laid)),
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
       ...(pages && pageMap ? [alone(pages.materialFor(pageMap), tiny.land, tiny.page)] : []),
@@ -1774,65 +1622,39 @@ export class Stage {
       ...[placed(this.tornSample, scene), ...later.map(onGround)].map((use) => ({
         ...use,
         isLater: true,
-        // Its stand-in does the same, and it would take as long again.
-        isSpare: [shore, nearShore].includes(use.material as RawShaderMaterial),
       })),
-      // Years may pass until the first shower.
-      ...(this.mayRain ? this.rainfall.uses(composed, laid, screen) : []),
     ];
   }
 
   /**
-   * Whether the ground can show how wet a shower has made it. No page knows that, so the ground has to do
-   * without them, and until its own programs have drawn once, it stays dry instead of stopping the picture.
-   */
-  private canGetWet({ sea }: WorldData): boolean {
-    const { dryLand, nearDryLand, terrain, nearTerrain } = this.materials;
-    const [ground, near] = sea ? [dryLand, nearDryLand] : [terrain, nearTerrain];
-    return [ground, this.afar.get(ground)!.some, near].every((one) => this.canTake(one));
-  }
-
-  /**
-   * What draws the ground of a world, from far away and from nearby: what takes the
-   * card longest, what else the way down needs, and what is cheaper, or for two towns side by side, and
-   * comes later. See `drawersOf`.
+   * What draws the ground of a world, from far away and from nearby: what the way down needs now, and what
+   * is cheaper, or for two towns side by side, and comes later. See `drawersOf`.
    */
   private groundPrograms({
     look,
     sea,
     pageMap,
-  }: WorldData): Record<'first' | 'now' | 'later', RawShaderMaterial[]> {
-    if (look.cloudWorld) return { first: [], now: [], later: [] };
+  }: WorldData): Record<'now' | 'later', RawShaderMaterial[]> {
+    if (look.cloudWorld) return { now: [], later: [] };
     const { materials: own } = this;
     const isPaged = this.pages !== null && pageMap !== null;
     const [ground, near] = sea ? [own.dryLand, own.nearDryLand] : [own.terrain, own.nearTerrain];
     const [far, close] = isPaged ? [own.land, own.nearLand] : [ground, near];
     const { some, all } = this.afar.get(ground)!;
     const shore = this.afar.get(own.shore)!;
-    // The shore holds land, water, waves, and ice. The first draw of its program takes a Mac 1.5 to 2 s,
-    // four times as long as any other. The one with the land from far above in it can draw all of the way
-    // down, and the finer ground around the eye shares the part that takes so long.
     const now = [
       ...[own.blocks, all, this.afar.get(far)!.some, far],
-      ...(sea ? [shore.all, own.surf, own.openSea] : []),
-      ...[close, ...(sea ? [this.afar.get(own.nearShore)!.some, own.nearSea] : [])],
+      ...(sea ? [shore.all, shore.some, own.shore, own.surf, own.openSea] : []),
+      ...[close, ...(sea ? [own.nearShore, own.nearSea] : [])],
     ];
     const smooth = (one: RawShaderMaterial): RawShaderMaterial[] => [one, this.afar.get(one)!.some];
     const later = [
       ...(sea ? [] : isPaged ? [...smooth(own.smoothLand), own.nearSmoothLand] : []),
-      ...(sea ? [own.shore, own.nearShore] : [this.afar.get(own.smooth)!.all]),
+      ...(sea ? [] : [this.afar.get(own.smooth)!.all]),
       ...[ground, some, near],
       ...(sea ? [] : [...smooth(own.smooth), own.nearSmooth]),
     ];
-    // Behind the still picture of the opening, there is time for little more than the longest of them.
-    const first = sea ? [shore.some] : [];
-    return { first, now, later: later.filter((one) => !now.includes(one)) };
-  }
-
-  /** How many of the programs for the first picture the card has finished. */
-  get readiness(): { done: number; all: number } {
-    const first = this.world ? this.firstPrograms(this.world) : [];
-    return { done: first.filter((one) => this.programs.isReady(one)).length, all: first.length };
+    return { now, later: later.filter((one) => !now.includes(one)) };
   }
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
@@ -1854,11 +1676,7 @@ export class Stage {
   async drawn(most: number): Promise<boolean> {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!mark) {
-      // Safari may give no mark on a lost card. Whoever asks again and again has to let the page live meanwhile.
-      await new Promise((done) => setTimeout(done));
-      return !gl.isContextLost();
-    }
+    if (!mark) return true;
     gl.flush();
     let isDone = false;
     const end = performance.now() + most;
@@ -1886,12 +1704,6 @@ export class Stage {
   /** Whether each of those programs has also drawn once, so that no picture on the way waits for one. */
   get isWarm(): boolean {
     return !this.foresees || !this.firstDraws.isCold;
-  }
-
-  /** Whether the card can draw a model by now. If not, it is asked to learn that. */
-  canShow(model: ObjectModel): boolean {
-    const { solid, bars, lines, films } = this.materialsOf(model);
-    return [solid, bars, lines, films].map((one) => this.canDraw(one)).every(Boolean);
   }
 
   /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */
@@ -1938,8 +1750,7 @@ export class Stage {
   /** What draws the finer ground around the eye. */
   private nearPrograms({ sea }: WorldData): Material[] {
     const { nearShore, nearDryLand, nearSea, nearTerrain, nearSmooth } = this.materials;
-    if (!sea) return [nearTerrain, nearSmooth];
-    return [this.afar.get(nearShore)!.some, nearShore, nearDryLand, nearSea];
+    return sea ? [nearShore, nearDryLand, nearSea] : [nearTerrain, nearSmooth];
   }
 
   /** The same and all else that this planet can need, in the order in which the eye comes to it. */
@@ -1956,8 +1767,6 @@ export class Stage {
       ...(sea ? [own.spray, own.rimSpray] : []),
       own.sparks,
       ...(isPaged ? [pages.materialFor(pageMap), land, smoothLand] : []),
-      // The first shower must not wait for anything.
-      ...(this.mayRain ? this.rainfall.programs : []),
       ...(isPaged ? [nearLand, nearSmoothLand] : []),
       ...(isPaged ? this.twinsOf([land, smoothLand]) : []),
     ];
@@ -2091,11 +1900,7 @@ export class Stage {
    * Builds into the programs of the ground only what this planet has. What is never used costs time
    * as well: the graphics card keeps room for it at every pixel.
    */
-  private fitGround({ look, vents, bed, surface }: WorldData): void {
-    // Where the ground is damp, water stands in it on dry days as well, and all of it is drawn in one way.
-    // So the first drop of a shower finds the programs that it needs.
-    const wetted = Boolean(bed) || surface.footing.wet > 0;
-    const isMethane = surface.footing.liquid === 'methane';
+  private fitGround({ look, vents }: WorldData): void {
     const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
     const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
     for (const [own, twins] of this.afar)
@@ -2105,24 +1910,13 @@ export class Stage {
       ...[...this.afar.values()].flatMap((twins) => Object.values(twins)),
       ...Object.values(this.pages?.materials ?? {}),
     ];
-    // What they mirror goes by the same numbers.
-    const { composeMaterial: compose } = this;
-    if ('METHANE' in (compose.defines as object) !== isMethane) {
-      compose.defines = isMethane ? { METHANE: 1 } : {};
-      compose.needsUpdate = true;
-    }
     for (const material of all) {
       if (![TERRAIN_VERTEX, PAGE_VERTEX].includes(material.vertexShader)) continue;
       const defines = { ...(material.defines as Record<string, number>) };
       delete defines.CRATERS;
       delete defines.VENTS;
-      delete defines.WETTED;
-      delete defines.METHANE;
       if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
       if (vents.length > 0) defines.VENTS = 1;
-      // Only water that somebody has brought needs this. No page of the land keeps it.
-      if (wetted && material.vertexShader === TERRAIN_VERTEX) defines.WETTED = 1;
-      if (defines.WETTED && isMethane) defines.METHANE = 1;
       if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
       material.defines = defines;
       // three.js keeps the program of every planet that has been here.
@@ -2421,7 +2215,6 @@ export class Stage {
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
-    this.hideStar();
     if (shadows) this.shadesFrom.copy(now);
   }
 
@@ -2462,21 +2255,6 @@ export class Stage {
       beam.w = smoothstep(from, from - NIGHT_MAPS.over, sine);
     }
     for (const town of this.towns) town.setStar(beam.w > 0 ? this.nightWay : this.shadesFrom);
-  }
-
-  /** How much of the star the land leaves free, for the flat that the tide has bared. */
-  private hideStar(): void {
-    const { x, y, z } = this.starDirection;
-    const { bed, look } = this.world ?? {};
-    let free = 1;
-    if (bed && look?.star) {
-      const turn = ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
-      const at = Math.floor(turn);
-      const ridge = lerp(bed.skyline[at % 360]!, bed.skyline[(at + 1) % 360]!, turn - at);
-      const wide = look.star.angularRadius;
-      free = smoothstep(-wide, wide, Math.asin(clamp(y, -1, 1)) - ridge);
-    }
-    this.shared.uStarFree!.value = free;
   }
 
   /** Sets what stands in the sky. */
@@ -2535,21 +2313,6 @@ export class Stage {
     shown.growth = cloudGrowth(shown.clouds);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
-  }
-
-  /** Whether a storm here is made of clouds and drops, and something liquid can fall from them. */
-  get mayRain(): boolean {
-    return !!this.world && this.world.look.stormFog > 0 && !!this.world.surface.footing.liquid;
-  }
-
-  /** Millimeters of rain that fall on a town in an hour, now. */
-  rainOver(town: Town): number {
-    return this.rainfall.showerOver(town)?.rate ?? 0;
-  }
-
-  /** Lets it rain on a town, or shows what rain has left there. With null, the town is dry. */
-  setRain(town: Town, shower: Shower | null): void {
-    this.rainfall.setShower(town, shower);
   }
 
   /** Moves the sea to a moment, in seconds. */
@@ -2759,7 +2522,6 @@ export class Stage {
     const { star } = look;
     const share = this.company?.starShare ?? 1;
     const sine = this.starDirection.dot(up);
-    const { closes, lets: cloudLets } = this.closedSky(airs);
     let arriving = 0;
     let calm = 0;
     if (star) {
@@ -2782,11 +2544,6 @@ export class Stage {
       for (const { tables, clouds } of airs)
         arriving += under(tables, clouds.coverage) / airs.length;
       calm = under(this.world!.air, look.cloud.coverage);
-      if (closes > 0) {
-        const [r, g, b] = this.lightOnGround();
-        const below = luminance([r * star.color[0], g * star.color[1], b * star.color[2]]);
-        arriving = lerp(arriving, star.irradiance * share * cloudLets * below, closes);
-      }
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
     // Under smog as on Titan, a sixth of that light is all that a day ever has.
@@ -2816,12 +2573,8 @@ export class Stage {
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
     const above = deck * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
-    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
-    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
-    const smog = Math.max(thick, 2.4 * look.smog);
     // A storm darkens the day, and the eye follows only part of the way.
-    const follows = lerp(STORM_DIMMING, RAIN_DIMMING, closes);
-    const dimmed = Math.pow(Math.min(1, total / (calm + night)), follows);
+    const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
@@ -2844,19 +2597,19 @@ export class Stage {
       (1 - smoothstep(0.55, 0.95, height));
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
-      Math.exp(-2.6 * veil - 0.9 * smogged) *
-      2 ** this.stops;
+      Math.exp(-2.6 * veil - 0.9 * smogged);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
+    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
+    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const smog = Math.max(thick, 2.4 * look.smog);
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       ORBIT_CONTRAST,
       toDay,
     );
-    // Smog has lent its contrast already.
-    const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
-    develop.uContrast!.value += 2.7 * veil + flat * (1 - height);
+    develop.uContrast!.value += 2.7 * veil;
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
@@ -2923,12 +2676,6 @@ export class Stage {
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
-    // Contrast beyond that of clear air is for the land. A lamp of this strength stays as it is.
-    const lampShown = luminance(WARM) * 0.0073 * Math.pow(open, 0.9) * exposure;
-    (this.shared.uLampSeen!.value as Vector2).set(
-      (develop.uPivot!.value as number) / lampShown,
-      Math.max(0, 1 - CLEAR_CONTRAST / contrast) * (1 - toDay) * (1 - height),
-    );
     this.shared.uGlowBoost!.value = lerp(1.5, 150, height);
     if (star) {
       // From orbit nobody lives under that air, and the eye knows the star's own light.
@@ -2936,10 +2683,7 @@ export class Stage {
       const seen = star.color.map(
         (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, height),
       ) as unknown as Rgb;
-      // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
-      const gray = luminance(seen);
-      const tint = seen.map((c) => lerp(c, gray, closes * CLOSED_WHITE)) as unknown as Rgb;
-      (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
+      (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
     // sky at dawn, and by day none of them is left.
@@ -3009,27 +2753,13 @@ export class Stage {
     );
   }
 
-  /** How far showers have closed the sky over the towns in the picture, and what such a cloud lets through. */
-  private closedSky(airs: readonly ShownAir[]): { closes: number; lets: number } {
-    let [closes, lets] = [0, 1];
-    for (const [town, air] of this.airs) {
-      const shower = airs.includes(air) ? this.rainfall.showerOver(town) : null;
-      if (!shower) continue;
-      closes += shower.closes / airs.length;
-      lets = shower.cloudLets;
-    }
-    return { closes, lets };
-  }
-
   /**
    * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
    * color that the long way has left, and away from it lies the color that got lost on that way.
    */
   private sideTheSky(airs: readonly ShownAir[], sine: number, height: number): void {
     const { look } = this.world!;
-    // Nobody can tell where the star stands behind the cloud of a shower.
-    const { closes } = this.closedSky(airs);
-    const low = (1 - closes) * smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
+    const low = smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
     const share = low * (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
     const tone = [0, 1, 2].map((c) => {
       let sum = 0;
@@ -3128,10 +2858,6 @@ export class Stage {
     );
     this.shared.uFogBanks!.value = wet;
     this.shared.uWellMixed!.value = smoothstep(0, 0.5, this.world!.look.ground.coat);
-    // Wind of ordinary strength stirs about half of what it could.
-    const stirred = clamp(8 * Math.sqrt(water?.uniforms.uRipple[0] ?? 0.004), 0.25, 1);
-    this.rainfall.hold(town, this.seaSeconds, stirred);
-    this.veilByRain(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
     // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
@@ -3146,65 +2872,6 @@ export class Stage {
     this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
-  }
-
-  /**
-   * What level ground below a closed cloud would get if the cloud took nothing, for a star of strength
-   * 1. The ground works out its own light with the same numbers, see `weatherAt` and `domeOver`. If the
-   * sky of a shower were darker than that, wet sand would outshine the water beside it.
-   */
-  private lightOnGround(): Rgb {
-    const { look, air } = this.world!;
-    const { y } = this.starDirection;
-    const { direct } = lightAtSite(look, air, look.cloud.top, y);
-    const { sky } = lightAtSite(look, air, look.floatHeight, y);
-    const toward = 0.5 + (0.5 * (0.55 + y)) / Math.sqrt(1.3025 + 1.1 * y);
-    const dome = lerp(1, 1.25 * toward * toward, 0.75 * smoothstep(-0.05, 0.1, y));
-    return [0, 1, 2].map((i) => (direct[i]! * Math.max(y, 0) + sky[i]!) * dome) as unknown as Rgb;
-  }
-
-  /** What the sky sends from each side, as brightness, below a cloud that has closed so far. */
-  private skyNow(closes: number, lets: number): Vector3 {
-    const { look, air } = this.world!;
-    const open = lightAtSite(look, air, look.floatHeight, this.starDirection.y).sky;
-    const below = this.lightOnGround();
-    const [r, g, b] = open.map((c, i) => lerp(c, below[i]! * lets, closes)) as unknown as Rgb;
-    return new Vector3(r, g, b)
-      .multiply(this.shared.uStarLight!.value as Vector3)
-      .divideScalar(Math.PI)
-      .add(this.shared.uNight!.value as Vector3);
-  }
-
-  /**
-   * Light that comes out of a drop toward the eye. It bends what stands behind it into one small
-   * picture, about 165 degrees wide: half of it is sky, and half of it wet ground. 6 percent are lost.
-   */
-  private lightInDrops(town: Town): Vector3 {
-    const { plain } = this.world!.look.ground;
-    const [r, g, b] = plain.map((c) => 0.94 * (0.5 + 0.5 * 0.5 * c)) as unknown as Rgb;
-    const { closes = 0, cloudLets = 1 } = this.rainfall.showerOver(town) ?? {};
-    return this.skyNow(closes, cloudLets).multiply(new Vector3(r, g, b));
-  }
-
-  /** Where the cloud of a shower is, how light it is below it, and what its rain takes from the hills. */
-  private veilByRain(town: Town): void {
-    const shower = this.rainfall.showerOver(town);
-    const { closes = 0, cloudLets = 1, shown = 0 } = shower ?? {};
-    this.shared.uCloses!.value = closes;
-    // Only water on the ground asks for this light.
-    const isWet = this.world!.bed || this.world!.surface.footing.wet > 0;
-    (this.shared.uRainVeil!.value as Vector3).copy(
-      shower || isWet ? this.skyNow(closes, cloudLets) : new Vector3(),
-    );
-    const cloud = this.shared.uShower!.value as Vector4;
-    if (!shower || shown <= 0) {
-      cloud.set(0, 0, 0, 1);
-      return;
-    }
-    const wind = this.shared.uWind!.value as Vector2;
-    cloud.set(shower.part, Math.atan2(wind.x, wind.y), shown, cloudLets);
-    const below = this.skyNow(1, cloudLets);
-    (this.shared.uShowerSky!.value as Vector4).set(below.x, below.y, below.z, shower.extinction);
   }
 
   /** Tells the shaders around which stones the surf foams. */
@@ -3242,9 +2909,9 @@ export class Stage {
     const wide = half * NEAR_MESH;
     const { nearLand, nearDryLand, nearTerrain, nearShore, nearSea } = materials;
     const isDrawable = [
-      [isPaged ? nearLand : sea ? nearDryLand : nearTerrain],
-      ...(sea ? [[nearShore, this.afar.get(nearShore)!.some], [nearSea]] : []),
-    ].every((any) => any.some((one) => this.canTake(one)));
+      isPaged ? nearLand : sea ? nearDryLand : nearTerrain,
+      ...(sea ? [nearShore, nearSea] : []),
+    ].every((one) => this.canTake(one));
     if (
       !isNear ||
       !isDrawable ||
@@ -3357,8 +3024,6 @@ export class Stage {
       near &&
       parts.length === 1 &&
       pageMap !== null &&
-      // No page knows what a shower has brought, and it dries by itself.
-      !(this.rainfall.showerOver(this.town) && this.canGetWet(this.world)) &&
       [this.pages.materialFor(pageMap), ...this.town.floor.programs].every((one) =>
         this.canTake(one),
       );
@@ -3367,22 +3032,9 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      town.recede(this.world, eye.position, perRadian / pixelRatio);
       if (near) town.prepare(this.world, eye, ground, !this.foresees, mapSize);
       // Whoever draws only on demand has to come back for the rest.
       if (near && town.isBehind) this.onChange();
-      if (near)
-        this.rainfall.look(
-          renderer,
-          town,
-          {
-            eye: eye.position,
-            target: eye.target,
-            seconds: this.seaSeconds,
-            wind: shared.uWind!.value as Vector2,
-          },
-          (material, into) => this.draw(material, into),
-        );
     }
     this.layNearGround(nearPatch(eye, ground), near, isPaged);
     this.freezeSea(eye);
@@ -3546,17 +3198,6 @@ export class Stage {
       renderer.render(this.barScene, camera);
       for (const one of late) one.visible = true;
     });
-
-    if (near && parts.some(({ town }) => this.rainfall.showerOver(town)))
-      each(image, (town) => {
-        renderer.setRenderTarget(image);
-        if (!this.rainfall.programs.every((one) => this.canTake(one))) return;
-        this.rainfall.draw(renderer, camera, image, {
-          light: this.lightInDrops(town),
-          gravity: look.gravity,
-          wind: shared.uWind!.value as Vector2,
-        });
-      });
 
     if (this.unseen) {
       const other = image === this.composed ? this.lensed! : this.composed!;

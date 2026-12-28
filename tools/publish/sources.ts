@@ -11,9 +11,6 @@ const SOURCES = [
   ...['vite.config.ts', 'package.json', 'package-lock.json'],
 ];
 
-/** Everything that decides how tests and shaders end. */
-const CHECKED = [...SOURCES, 'test', 'tools', 'tsconfig.json'];
-
 const git = (here: string, ...words: string[]): string =>
   execFileSync('git', words, { cwd: here, encoding: 'utf8' }).trim();
 
@@ -21,14 +18,9 @@ const git = (here: string, ...words: string[]): string =>
  * One word for all sources of a build. The workshop on the Mac makes commits of its own, so the name of a
  * commit cannot say whether a walk there was one through the same page. This can.
  */
-export const sourcesOf = (here: string): string => wordFor(here, SOURCES);
-
-/** The same for whatever tests and shaders are checked with. */
-export const checkedOf = (here: string): string => wordFor(here, CHECKED);
-
-function wordFor(here: string, paths: readonly string[]): string {
-  if (git(here, 'status', '--porcelain', '--', ...paths)) return 'changed by hand';
-  const known = git(here, 'ls-tree', 'HEAD', '--', ...paths);
+export function sourcesOf(here: string): string {
+  if (git(here, 'status', '--porcelain', '--', ...SOURCES)) return 'changed by hand';
+  const known = git(here, 'ls-tree', 'HEAD', '--', ...SOURCES);
   return createHash('sha256').update(known).digest('hex').slice(0, 12);
 }
 

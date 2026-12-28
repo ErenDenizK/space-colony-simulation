@@ -196,8 +196,6 @@ export class GroundPages {
   ): void {
     const { land } = map;
     this.pieces = map.pieces;
-    // three.js would keep the whole ground of the world before, 30 MB here and as much on the card.
-    this.ground.geometry.dispose();
     this.ground.geometry = geometry;
     this.ground.material = [this.materialFor(map)];
     const heightAt = drawnGround(mesh, radius * 0.88);
@@ -376,20 +374,18 @@ export class GroundPages {
     if (isOther) this.forgetPages();
     if (areas.length === 0 && !isTouched) return isOther;
     const place = new Vector3();
-    // While years pass, all pages are looked at many times in a second, so nothing is made for each.
     for (const page of this.book.pages.values()) {
-      if (page.isStale) continue;
+      const width = widthOf(page.level);
       const texel = texelOf(page.level);
       const [x, z] = middleOf(page);
       // Its relief reaches beyond its edges.
-      const half = 0.6 * widthOf(page.level);
-      for (const area of areas) {
+      const half = 0.6 * width;
+      page.isStale ||= areas.some((area) => {
+        const [minX, minZ, maxX, maxZ] = area;
         // What is far smaller than a texel changes nothing.
-        const isSeen = Math.max(area[2] - area[0], area[3] - area[1]) > 4 * texel;
-        if (!isSeen || !touches(area, x, z, half)) continue;
-        page.isStale = true;
-        break;
-      }
+        const isSeen = Math.max(maxX - minX, maxZ - minZ) > 4 * texel;
+        return isSeen && touches(area, x, z, half);
+      });
       if (texel <= SKETCHED_PRINTS) page.isStale ||= isTouched?.(place.set(x, z, half)) ?? false;
     }
     return true;
@@ -454,10 +450,10 @@ export class GroundPages {
     const { uSettledTown: town } = uniforms;
     const [x, z] = middleOf(page);
     const isNear = Math.max(Math.abs(x), Math.abs(z)) - widthOf(page.level) < town.z;
-    const isStony = (globalThis as any).tv !== 'C' && this.knowsStones(page, skin);
+    const isStony = this.knowsStones(page, skin);
     if (isStony) this.stony.add(page.key);
     else this.stony.delete(page.key);
-    if ((globalThis as any).tv === 'A' || town.w === 0 || !isNear || page.level > SETTLED_IN || isStony) {
+    if (town.w === 0 || !isNear || page.level > SETTLED_IN || isStony) {
       this.show(uniforms);
       return;
     }
@@ -466,7 +462,7 @@ export class GroundPages {
       uSettled: square.texture,
       // Without a map of the town, the shaders take it that nobody lives here, and rock would lie in yards that
       // have been cleared. All that a page reads lies where the near map alone counts, so this adds nothing else.
-      uSettledTown: (globalThis as any).tv !== 'B' && square.near.w > 0 ? square.near : square.town,
+      uSettledTown: square.near.w > 0 ? square.near : square.town,
       uSettledNear: square.near,
     });
   }

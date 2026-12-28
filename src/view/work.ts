@@ -68,12 +68,6 @@ export function atOnce<T>(work: Generator<void, T>): T {
   return step.value;
 }
 
-/** Work that cannot be cut, for whoever wants it to take its turn. */
-// eslint-disable-next-line require-yield -- It is a single piece.
-export function* inOnePiece<T>(does: () => T): Generator<void, T> {
-  return does();
-}
-
 export class Work {
   /** Whether a still picture covers the page. Nobody sees then whether pictures come evenly. */
   isCovered = false;
@@ -151,15 +145,10 @@ export class Work {
     for (const rank of RANKS) while (this.piece(rank));
   }
 
-  /** Whether nobody has touched anything for so many milliseconds. */
-  isUntouched(milliseconds: number, now = this.clock()): boolean {
-    return now - this.touchedAt >= milliseconds;
-  }
-
   /** Whether nobody has touched anything for a while, and pictures come evenly. */
   isCalm(now = this.clock()): boolean {
     const { pictures } = this;
-    if (!this.isUntouched(UNTOUCHED, now) || pictures.length < EVEN.pictures) return false;
+    if (now - this.touchedAt < UNTOUCHED || pictures.length < EVEN.pictures) return false;
     const usual = pictures.toSorted((a, b) => a - b)[pictures.length >> 1]!;
     return Math.max(...pictures) <= EVEN.most * usual;
   }

@@ -10,7 +10,6 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Copies, type Casters, type Copy, type ModelMaterials } from '../../src/view/copies.ts';
-import { whileWaiting } from '../../src/view/town.ts';
 import { beamOf } from '../../src/view/kept-depths.ts';
 import { packMarks, TONE_ROOM } from '../../src/view/marks.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
@@ -139,8 +138,6 @@ describe('copies of a moving object', () => {
     while (!copies.sortOut(false).hasRested && steps < 50) steps += 1;
     expect(steps).toBeLessThan(50);
     expect([casters('still'), casters('moving'), casters('rested')]).toEqual([2, 0, 1]);
-    // A map that waits for its turn hears of it as well, or a wall would be missing there until then.
-    expect(whileWaiting({ left: [], hasRested: true }).hasRested).toBe(true);
     expect(copies.sortOut(false)).toEqual({ left: [], hasRested: false });
     expect(casters('rested')).toBe(0);
   });

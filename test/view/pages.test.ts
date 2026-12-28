@@ -1,13 +1,4 @@
-import {
-  BufferGeometry,
-  Frustum,
-  Matrix4,
-  PerspectiveCamera,
-  Sphere,
-  Vector3,
-  type IUniform,
-  type WebGLRenderer,
-} from 'three';
+import { Frustum, Matrix4, PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   PageBook,
@@ -19,7 +10,6 @@ import {
   type Sight,
 } from '../../src/view/pages.ts';
 import { cornersOnMap, hasLand, pageMapOf, piecesOf } from '../../src/view/page-map.ts';
-import { GroundPages } from '../../src/view/ground-pages.ts';
 import { buildWorld } from '../../src/view/world.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { PAGE_LEVELS, TABLE_SIDE } from '../../src/view/page-sizes.ts';
@@ -250,24 +240,5 @@ describe('the ground on the map of the pages', () => {
       return isLandAt(far * Math.cos(turn), far * Math.sin(turn), 9);
     }).filter((isLand) => !isLand);
     expect(wet.length).toBeGreaterThan(all / 5);
-  });
-});
-
-describe('the ground of another world', () => {
-  it('gives back that of the one before', () => {
-    const { mesh, frame, look, pageMap } = buildWorld(PRESETS[0]!, 24);
-    const renderer = { getContext: () => ({ getParameter: () => 64 }) } as unknown as WebGLRenderer;
-    const shared = new Proxy({} as Record<string, IUniform>, {
-      get: (all, name: string) => (all[name] ??= { value: null }),
-    });
-    const pages = new GroundPages(renderer, shared, 64);
-    const place = { radius: look.radius, distance: frame.distance };
-    const gone: string[] = [];
-    for (const name of ['first', 'second']) {
-      const geometry = new BufferGeometry();
-      geometry.addEventListener('dispose', () => gone.push(name));
-      pages.setGround(mesh, pageMap!, place, geometry);
-    }
-    expect(gone).toEqual(['first']);
   });
 });

@@ -26,12 +26,6 @@ Most of these stops have one form: a small cause makes everything new, in one go
 
 **A build has a name, a record of its numbers, and a way back.** Finished builds lie side by side on GitHub Pages, each in its own folder, and the start page leads to the current one. A new build is tried at its real address before the start page leads there. There is at most one a day, and none while Eren is inside.
 
-**A first visit on a new card and a later one have limits of their own** (since 2026-12-28, the one time that a limit was raised). They are two different things. A card builds each program once, and that takes an M1 Pro about 25 s, whatever the page does. One number for both was either broken by every first visit or let every later one get slower without a word. So the walk has two kinds of visitor. The first live picture may take 35 s on a new card, with a count that moves at least every 3 s, and 9 s for whoever comes back. **Whatever happens in the live picture has the same limit for both: 250 ms.** Gaps behind the still picture are written down, and no longer count as gaps of the picture, because nothing moves there that could stand still. The limit for a sign of life covers them.
-
-**What the browser draws for itself is prepared as well** (since 2026-12-28). On a Mac, Chrome draws glass, words, shadows, and masks with small programs of its own. It builds one for 0.05 to 0.2 s when a picture first needs it, and the land waits, because one process draws both. The browser keeps the programs, so a visitor meets each of them once. That was the stop at a random moment of a deed, at "Step in", and at the first eye. The opening now lets the glass do most of what it does once, below the still picture (`src/app/edges/rehearsal.ts`). A few programs are still missing there. On a first visit, stops of 0.2 to 0.3 s remain when the years begin after a landing and when a hundred years pass. Two attempts to rehearse those changed nothing, and were not kept. Whoever gives a pane another filter, mask, or shadow adds it there, and a test asks for it.
-
-**The net may carry 35 MB for the whole walk,** because the walk now lands on three worlds, and nothing in it comes twice. A single landing keeps its 13 MB. From here on, limits only become stricter again.
-
 ## What else was considered
 
 - **Repairing the worst stops one by one, without a rule.** It would make the first build good, and the next feature would bring them back.
@@ -49,7 +43,6 @@ Most of these stops have one form: a small cause makes everything new, in one go
 
 ## What is not known
 
-- Which programs a browser builds for the glass was read from traces of Chrome on an M1 Pro. Safari and the iPad draw in another way, and nobody has looked there.
 - Nothing was measured on Safari or on an iPad. How much memory a page may take there is not published, so the limits for the iPad are chosen, not found. No walk on the Mac can show whether Safari closes the page.
 - The estimate for the memory of the card is about 800 MB with a town, while the Mac reports 282 MB for that process. The estimate only serves to compare builds.
 - Whether the first repairs bring a town to ten pictures a second is a guess until the walk after them. The card alone allows 10 to 14 at today's size.

@@ -12,11 +12,8 @@
  * - `--query ui=edges`: more of the address of the page.
  * - `--device tablet`, `large-tablet`: a page as large as on an iPad Pro of 11 or 13 inches. It is still the same browser.
  * - `--engine webkit`: the engine of Safari, if Playwright has installed it. It names fewer causes.
- * - `--visitor "new card"`, `"comes back"`: whether the card meets every program for the first time, or knows them
- *   from a visit before, which nobody measures. Each kind has limits of its own.
  * - `--profile`: names the places in the code that filled each gap, and what the card did for the first
- *   time. Everything is a little slower. Unless told otherwise, such a visitor has a new card, and others come
- *   back.
+ *   time. Its programs are new in each such walk, as for a new visitor. Everything is a little slower.
  * - `--net 50/20`: a road of 50 megabits in a second, on which each file waits 20 ms.
  * - `--until walk`: only the first steps, up to this one.
  * - `--limits <file>`: other limits than those in `tools/flow/limits.json`.
@@ -38,12 +35,9 @@ import {
   broken,
   comparisonOf,
   freezesIn,
-  limitsFor,
   tableOf,
   unknownIn,
-  VISITORS,
-  type AllLimits,
-  type VisitorKind,
+  type Limits,
 } from './flow/numbers.ts';
 import type { Road } from './flow/serve.ts';
 import { STEPS } from './flow/steps.ts';
@@ -104,10 +98,8 @@ async function go(): Promise<number> {
   if (until !== undefined && !STEPS.includes(until))
     throw new Error(`--until can be ${STEPS.join(', ')}.`);
   const [at, address] = [textAfter('at'), textAfter('address')];
-  const [draws, isBlind, profiles] = [flag('card'), flag('blind'), flag('profile')];
-  const visitor = oneOf<VisitorKind>('visitor', VISITORS, profiles ? 'new card' : 'comes back');
-  const all = read<AllLimits>(textAfter('limits') ?? `${here}/tools/flow/limits.json`);
-  const limits = limitsFor(all, visitor);
+  const [draws, isBlind] = [flag('card'), flag('blind')];
+  const limits = read<Limits>(textAfter('limits') ?? `${here}/tools/flow/limits.json`);
   const slips = unknownIn(limits, STEPS);
   if (slips.length > 0) throw new Error(`Unknown names in the limits: ${slips.join(', ')}.`);
   const wish = {
@@ -115,8 +107,7 @@ async function go(): Promise<number> {
     device: oneOf<Device>('device', Object.keys(DEVICES) as Device[], 'laptop'),
     query: textAfter('query') ?? '',
     isBlind: isBlind || (!isMac && !draws),
-    visitor,
-    profiles,
+    profiles: flag('profile'),
     ...(net && { road: roadFrom(net) }),
     ...(until && { until }),
     ...(at && { at }),

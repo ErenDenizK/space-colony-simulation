@@ -91,9 +91,9 @@ function tellError(error: unknown): void {
 scope.onmessage = ({ data }) => {
   try {
     if (data.kind === 'world') {
-      const world = buildWorld(data.planet, data.segments, {
-        tell: (step) => scope.postMessage({ kind: 'step', step }),
-      });
+      const world = buildWorld(data.planet, data.segments, (step) =>
+        scope.postMessage({ kind: 'step', step }),
+      );
       const { positions, normals, ground, cover, sea, holes, indices } = world.mesh;
       const { land } = world.pageMap ?? {};
       scope.postMessage({ kind: 'world', world }, [

@@ -6,10 +6,8 @@
 import {
   GLSL3,
   HalfFloatType,
-  InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
-  MeshBasicMaterial,
   NearestFilter,
   RawShaderMaterial,
   WebGLRenderTarget,
@@ -23,12 +21,10 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { ModelMaterials } from '../copies.ts';
-import { mixesOf } from '../first-draws.ts';
 import type { ObjectModel } from '../objects/model.ts';
 import { SCREEN_VERTEX } from '../shaders/passes.ts';
 import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
-import type { Job, Work } from '../work.ts';
 import { GroundSight } from './ground-sight.ts';
 import { HeatSight } from './heat-sight.ts';
 import type { Moment, Sight } from './sight.ts';
@@ -69,21 +65,7 @@ interface Drawer {
   towns: Set<Town>;
   /** What it draws of the scene, while it is open. */
   drawn: WebGLRenderTarget | null;
-  /** The programs of objects that it has drawn with, each with its way of mixing colors. */
-  met: Set<string>;
-  /** Whether it has drawn its last pass before. */
-  hasLaid: boolean;
-  /** Whether it has left out things in the last picture, because their programs are new to it. */
-  isMeeting: boolean;
 }
-
-/**
- * Stands in where an eye has never drawn with a program. The first real draw with each stops an M1 Pro for 45 to
- * 75 ms, although one out of sight has been done with the very same settings before. An eye that met all five in
- * one picture stood still for a third of a second. So it meets one in each picture. Every model has materials of
- * its own, and a town has many models, but they share these few programs.
- */
-const UNSEEN = new MeshBasicMaterial({ visible: false });
 
 /** All materials that an eye draws with. */
 interface Worn {
@@ -103,20 +85,11 @@ export class Eyes {
   private kind: EyeName | null = null;
   /** Whether something can be drawn with a material without waiting for the card. */
   isReady: (material: Material) => boolean = () => true;
-  /** The number of the program that a material is drawn with, or null if nobody knows it. */
-  programOf: (material: Material) => number | null = () => null;
   /** Called when somebody opens an eye before all that it draws with is ready. */
   onWish: (kind: EyeName) => void = () => {};
   /** What the ordinary picture is drawn with in this world, as far as it is known ahead. */
   private seen: readonly RawShaderMaterial[] = [];
   private look: string | undefined;
-  /** Where long work is done between pictures, for whoever draws them one after the other. */
-  work: Work | null = null;
-  /** Whether somebody has asked for something since the last picture. */
-  private isTouched = false;
-  /** The eye that has all that it needs to tell about the colonies, and the work for the next. */
-  private prepared: EyeName | null = null;
-  private preparing: { kind: EyeName; job: Job<unknown> } | null = null;
   /** Eyes that are at least a little open. A new one opens over the one before. */
   private readonly open: { kind: EyeName; share: number }[] = [];
   /** Two images that take turns as the picture. */
@@ -132,7 +105,7 @@ export class Eyes {
     this.renderer = renderer;
     this.shared = shared;
     this.made = {
-      heat: () => new HeatSight(materials, shared, () => this.work),
+      heat: () => new HeatSight(materials, shared),
       stores: () => new StoresSight(materials, shared),
       ground: () => new GroundSight(),
     };
@@ -143,7 +116,6 @@ export class Eyes {
     const [name, look] = wanted?.split(':') ?? [];
     const kind = (name as EyeName | undefined) ?? null;
     this.kind = kind;
-    this.isTouched = !now;
     if (kind) this.look = look;
     if (kind && !now && !this.canOpen(kind)) this.onWish(kind);
     if (now) this.open.splice(0, Infinity, ...(kind ? [{ kind, share: 1 }] : []));
@@ -165,19 +137,6 @@ export class Eyes {
     return this.kind !== null && !this.open.some(({ kind }) => kind === this.kind);
   }
 
-  /** Whether the picture shows all of what somebody has asked for, be it an eye or none. */
-  get isSettled(): boolean {
-    const [one, ...others] = this.open;
-    if (!this.kind) return !one;
-    if (one?.kind !== this.kind || others.length > 0) return false;
-    return one.share >= 1 && !this.drawer(one.kind).isMeeting;
-  }
-
-  /** Whether the card still builds the programs of the eye that somebody has opened. */
-  get isPreparing(): boolean {
-    return this.isWaiting && !this.canOpen(this.kind!);
-  }
-
   /** Whether an open eye reads the map of prints and pebbles around it. */
   get readsFloor(): boolean {
     return this.open.some(({ kind }) => kind !== 'stores');
@@ -185,19 +144,11 @@ export class Eyes {
 
   /** Lets eyes open or shut further. Returns whether anything changed. */
   advance(seconds: number): boolean {
-    const { open, kind, work } = this;
-    // The page first shows what was touched. The first picture through another eye takes longer.
-    if (work && this.isTouched) {
-      this.isTouched = false;
-      return false;
-    }
+    const { open, kind } = this;
     const step = seconds / OPENING_SECONDS;
     const top = open.at(-1);
     if (top?.kind === kind) {
-      if (!top) return false;
-      // Hardly to be seen yet, it waits for the things that it leaves out.
-      if (this.drawer(top.kind).isMeeting) return true;
-      if (top.share >= 1) return this.isChanging(top.kind);
+      if (!top || top.share >= 1) return false;
       top.share = Math.min(1, top.share + step);
       if (top.share >= 1) {
         open.splice(0, open.length - 1);
@@ -209,7 +160,7 @@ export class Eyes {
     const isBelow = kind === null || open.some((one) => one.kind === kind);
     if (!isBelow) {
       // Opened now, it would stop the picture until the card has made its programs.
-      if (!this.canOpen(kind) || (work && this.prepared !== kind)) return false;
+      if (!this.canOpen(kind)) return false;
       open.push({ kind, share: Math.min(1, step) });
       return true;
     }
@@ -218,11 +169,6 @@ export class Eyes {
     if (top.share <= 0) open.pop();
     this.tidy();
     return true;
-  }
-
-  /** Whether an open eye still learns something that changes its picture. */
-  private isChanging(kind: EyeName): boolean {
-    return this.drawer(kind).sight.isUnfinished ?? false;
   }
 
   /** Gives back what only an open eye needs. Its programs stay, because making them takes longest. */
@@ -241,7 +187,7 @@ export class Eyes {
 
   /** Brings what the open eyes know of each colony to a moment. */
   follow(colonies: readonly ShownColony[], moment: Moment): void {
-    for (const { kind } of this.open) {
+    for (const { kind, share } of this.open) {
       const { sight, towns } = this.drawer(kind);
       if (kind === this.kind) sight.wear?.(this.look);
       sight.look?.(moment);
@@ -251,40 +197,10 @@ export class Eyes {
           towns.delete(town);
         }
       for (const colony of colonies) {
-        // What was true a moment ago stays until somebody has worked out the new state.
-        if (this.work && towns.has(colony.town) && sight.prepare?.(colony, moment)) continue;
-        sight.tell(colony, moment);
+        sight.tell(colony, moment, share >= 1);
         towns.add(colony.town);
       }
     }
-    if (this.work) this.prepare(this.work, colonies, moment);
-  }
-
-  /** Has what the wanted eye needs to know about these colonies worked out between pictures. */
-  private prepare(work: Work, colonies: readonly ShownColony[], moment: Moment): void {
-    const { kind, preparing } = this;
-    if (preparing && preparing.kind !== kind) {
-      this.preparing = null;
-      preparing.job.stop();
-    }
-    if (!kind || this.preparing) return;
-    const { sight } = this.drawer(kind);
-    const open = colonies.flatMap((colony) => sight.prepare?.(colony, moment) ?? []);
-    if (open.length === 0) {
-      this.prepared = kind;
-      return;
-    }
-    this.prepared = null;
-    const does = (function* () {
-      for (const one of open) yield* one;
-    })();
-    const job = work.add({ name: `what the eye for ${kind} needs`, rank: 'now', does });
-    const mine = (this.preparing = { kind, job });
-    void job.done.then(() => {
-      if (this.preparing !== mine) return;
-      this.preparing = null;
-      this.prepared = kind;
-    });
   }
 
   /** Lays the open eyes over the picture, and returns what they have made of it. */
@@ -373,10 +289,7 @@ export class Eyes {
         depthTest: false,
         depthWrite: false,
       });
-      drawer = {
-        ...{ sight, materials: new Map(), over, towns: new Set(), drawn: null },
-        ...{ met: new Set(), hasLaid: false, isMeeting: false },
-      };
+      drawer = { sight, materials: new Map(), over, towns: new Set(), drawn: null };
       this.drawers.set(kind, drawer);
     }
     return drawer;
@@ -391,23 +304,7 @@ export class Eyes {
     const { renderer } = this;
     const before: [Mesh, Material | Material[]][] = [];
     const hidden: Mesh[] = [];
-    const { sight, met } = drawer;
-    // The first picture has the ground and the last pass to meet.
-    let hasMet = !drawer.hasLaid;
-    drawer.hasLaid = true;
-    drawer.isMeeting = false;
-    /** Leaves out what would be the second new thing in this picture. */
-    const meet = (worn: RawShaderMaterial): Material => {
-      const program = `${this.programOf(worn) ?? worn.uuid} ${mixesOf(worn)}`;
-      if (!this.work || met.has(program)) return worn;
-      if (hasMet) {
-        drawer.isMeeting = true;
-        return UNSEEN;
-      }
-      hasMet = true;
-      met.add(program);
-      return worn;
-    };
+    const { sight } = drawer;
     // A thing that is new to this eye stays away until its program is there, as in the ordinary picture.
     const inside = (material: Material): RawShaderMaterial | null => {
       const worn = this.wornFor(drawer, material);
@@ -423,11 +320,7 @@ export class Eyes {
         return;
       }
       before.push([mesh, mesh.material]);
-      const isMany = mesh instanceof InstancedMesh;
-      const swapped = list.map((material, i) => {
-        const other = others[i];
-        return other ? (isMany ? meet(other) : other) : material;
-      });
+      const swapped = list.map((material, i) => others[i] ?? material);
       mesh.material = Array.isArray(mesh.material) ? swapped : swapped[0]!;
     });
     for (const mesh of hidden) mesh.visible = false;

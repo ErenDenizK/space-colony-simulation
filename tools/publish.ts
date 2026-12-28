@@ -5,10 +5,10 @@
  *   npm run publish:pages -- make             builds the commit that lies here, and gives the build a name
  *   npm run publish:pages -- gate [part]      runs what the newest build has not passed yet, or one part
  *   npm run publish:pages -- passed <part> <folder>
- *                                             takes a result of the workshop for `tests`, `shaders`, or a walk
+ *                                             takes a result of the workshop for `tests`, `shaders`, or `walk`
  *   npm run publish:pages -- seen "<words>"   notes who has looked at which pictures
  *   npm run publish:pages -- serve [port]     shows the site here, below the same path as on GitHub
- *   npm run publish:pages -- push             sends everything but builds that have not passed all of it
+ *   npm run publish:pages -- push             sends it, if each new build has passed everything
  *   npm run publish:pages -- lead <name>      lets the address of the site lead to this build
  *   npm run publish:pages -- back [name]      the same, to the build before or to an earlier one
  *   npm run publish:pages -- good <name>      Eren has called it good, so it stays
@@ -20,8 +20,8 @@
  *
  * - `--site <folder>`, `--remote <address>`: another folder, another repository. For trials.
  *
- * The parts of the gate are `words` (types, rules, format), `tests`, `shaders`, `walk` (somebody who comes
- * back), `first-walk` (on a card that is new to all programs), and `seen`. A new build can be entered at its own address once it is pushed. The address of the site goes on leading to the one before
+ * The parts of the gate are `words` (types, rules, format), `tests`, `shaders`, `walk`, and `seen`. A new build
+ * can be entered at its own address once it is pushed. The address of the site goes on leading to the one before
  * until `lead`, so that somebody can walk through the new one there first. Section 4 of
  * `docs/working/builds.md` says why.
  */
@@ -29,22 +29,11 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { AllLimits } from './flow/numbers.ts';
+import type { Limits } from './flow/numbers.ts';
 import { serveBuild } from './flow/serve.ts';
 import type { Written } from './flow/written.ts';
 import { Branch } from './publish/branch.ts';
-import {
-  faultOf,
-  faultsOf,
-  isWalk,
-  missingIn,
-  PARTS,
-  WALKS,
-  type Part,
-  type Passed,
-  type Result,
-  type WalkPart,
-} from './publish/gate.ts';
+import { faultsOf, missingIn, PARTS, type Part, type Passed } from './publish/gate.ts';
 import {
   builtIn,
   buildsIn,
@@ -55,12 +44,11 @@ import {
   nextName,
   readJson,
   settle,
-  without,
   writeBuilt,
   type Builds,
   type Built,
 } from './publish/site.ts';
-import { checkedOf, cleanCommit, sourcesOf } from './publish/sources.ts';
+import { cleanCommit, sourcesOf } from './publish/sources.ts';
 
 /** The path of the site on GitHub, which is the name of the repository. */
 const PATH = '/space-colony-simulation/';
@@ -118,9 +106,9 @@ async function makeOne(): Promise<void> {
     logLevel: 'error',
     build: { outDir: made, emptyOutDir: true, sourcemap: 'hidden' },
   });
-  const [sources, checked] = [sourcesOf(here), checkedOf(here)];
+  const sources = sourcesOf(here);
   layOut(site, made, join(here, 'start'), join(work, 'maps', name), {
-    ...{ name, commit, at, sources, checked, tablet: 'not tried on an iPad', gate: {} },
+    ...{ name, commit, at, sources, tablet: 'not tried on an iPad', gate: {} },
   });
   rmSync(made, { recursive: true });
   branch.commit(`build ${name} from ${commit}`);
@@ -136,13 +124,13 @@ function pass(part: Part, passed: Passed): void {
 }
 
 /** Reads the walk that lies in a folder, and lets it pass or says why not. */
-function passWalk(part: WalkPart, folder: string): void {
+function passWalk(folder: string): void {
   const walk = readJson<Written>(join(folder, 'flow.json'));
-  const limits = readJson<AllLimits>(join(here, 'tools', 'flow', 'limits.json'));
-  const faults = faultsOf(walk, limits, newest().sources, WALKS[part]);
+  const limits = readJson<Limits>(join(here, 'tools', 'flow', 'limits.json'));
+  const faults = faultsOf(walk, limits, newest().sources);
   if (faults.length > 0) throw new Error(`The walk does not pass.\n${faults.join('\n')}`);
   const { at, card, machine, steps } = walk;
-  pass(part, { ...{ at, how: `${walk.browser} on ${machine}` }, ...{ card, machine, steps } });
+  pass('walk', { ...{ at, how: `${walk.browser} on ${machine}` }, ...{ card, machine, steps } });
 }
 
 /** The workshop also runs single files, and its result does not say so. */
@@ -162,21 +150,20 @@ function runPart(part: Part): void {
     throw new Error(`${name} comes from ${commit}. Its gate needs that commit without a change.`);
   if (part === 'seen')
     throw new Error('Somebody has to look at the pictures, and then say `seen "<words>"`.');
-  if (isWalk(part)) {
-    const folder = join(work, part);
+  if (part === 'walk') {
+    const folder = join(work, 'walk');
     const at = `builds/${name}/`;
     rmSync(folder, { recursive: true, force: true });
     try {
-      const visitor = ['--visitor', WALKS[part], '--query', FACE];
-      run('node', 'tools/flow.ts', folder, '--build', site, '--at', at, ...visitor);
+      run('node', 'tools/flow.ts', folder, '--build', site, '--at', at, '--query', FACE);
     } catch (error) {
       if ((error as { status?: number }).status === NOT_YET)
-        throw new Error(`The walk goes on by itself. After it: passed ${part} ${folder}`, {
+        throw new Error(`The walk goes on by itself. After it: passed walk ${folder}`, {
           cause: error,
         });
       // In any other case it has said why, and `passWalk` says it once more.
     }
-    passWalk(part, folder);
+    passWalk(folder);
     return;
   }
   const all: Record<typeof part, string[]> = {
@@ -199,27 +186,21 @@ function partFrom(word: string | undefined): Part {
   return word as Part;
 }
 
-/** Sends what is ready. A build that still waits for its gate stays here and holds up nothing else. */
 function push(): void {
   const all = builds();
   const out = JSON.parse(branch.sent('builds.json') ?? '{"builds":[]}') as Pick<Builds, 'builds'>;
   const isOut = new Set(out.builds.map(({ name }) => name));
-  const held = namesOf(all).flatMap((name) => {
+  const held = all.builds.flatMap(({ name }) => {
     const missing = isOut.has(name) ? [] : missingIn(builtIn(site, name).gate);
-    return missing.length > 0 ? [{ name, why: `${name} misses ${missing.join(', ')}.` }] : [];
+    return missing.length > 0 ? [`${name} misses ${missing.join(', ')}.`] : [];
   });
-  const stays = held.map(({ name }) => name);
-  const why = held.map((one) => ` ${one.why}`).join('');
-  if (stays.includes(all.current))
-    throw new Error(`Nothing was sent, because the address would lead to ${all.current}.${why}`);
-  const commit = branch.commitAfter(`the site leads to ${all.current}`, () => without(site, stays));
-  if (branch.isOut(commit)) {
-    console.log(`Nothing new can go out.${why}`);
+  if (held.length > 0) throw new Error(`Nothing was sent. ${held.join(' ')}`);
+  if (!branch.isAhead) {
+    console.log('Nothing is new.');
     return;
   }
-  branch.push(commit);
+  branch.push();
   console.log(`Sent. The address of the site leads to ${all.current} within ten minutes.`);
-  if (stays.length > 0) console.log(`Still only here:${why}`);
 }
 
 const orders: Record<string, () => void | Promise<void>> = {
@@ -231,13 +212,14 @@ const orders: Record<string, () => void | Promise<void>> = {
   },
   passed: () => {
     const part = partFrom(first);
-    if (!second) throw new Error('Usage: passed <tests | shaders | walk | first-walk> <folder>');
-    if (isWalk(part)) return passWalk(part, second);
+    if (!second) throw new Error('Usage: passed <tests | shaders | walk> <folder>');
+    if (part === 'walk') return passWalk(second);
     const kind = { tests: 'test', shaders: 'shaders', words: null, seen: null }[part];
-    if (kind === null) throw new Error(`The workshop does not check ${part}.`);
-    const result = readJson<Result>(join(second, 'result.json'));
-    const fault = faultOf(result, kind, newest().checked);
-    if (fault) throw new Error(fault);
+    const result = readJson<{ id: string; kind: string; code: number }>(
+      join(second, 'result.json'),
+    );
+    if (result.kind !== kind) throw new Error(`That is no result for ${part}.`);
+    if (result.code !== 0) throw new Error(`That ended with ${result.code}.`);
     if (part === 'tests') isWholeSuite(readFileSync(join(second, 'log.txt'), 'utf8'));
     pass(part, { at: now(), how: `workshop, job ${result.id}` });
   },
@@ -285,11 +267,7 @@ const orders: Record<string, () => void | Promise<void>> = {
       console.log(`${name}  ${commit}  ${marks.join(', ')}`);
     }
     tellGate();
-    if (branch.isLost)
-      console.log(
-        'The server has lost the branch. This is the only copy, and `push` sends it again.',
-      );
-    else console.log(branch.isAhead ? 'Something here is not out yet.' : 'All of this is out.');
+    console.log(branch.isAhead ? 'Something here is not out yet.' : 'All of this is out.');
   },
 };
 

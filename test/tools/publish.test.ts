@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { STEPS } from '../../tools/flow/steps.ts';
 import type { Written } from '../../tools/flow/written.ts';
 import { Branch } from '../../tools/publish/branch.ts';
-import { faultOf, faultsOf, missingIn, type Gate } from '../../tools/publish/gate.ts';
+import { faultsOf, missingIn } from '../../tools/publish/gate.ts';
 import { goneTo, leadingTo } from '../../tools/publish/pages.ts';
 import {
   buildsIn,
@@ -26,7 +26,6 @@ import {
   namesOf,
   nextName,
   settle,
-  type Builds,
 } from '../../tools/publish/site.ts';
 
 const folder = (): string => mkdtempSync(join(tmpdir(), 'publish-test-'));
@@ -47,12 +46,12 @@ function made(own: string): string {
   return place;
 }
 
-function add(site: string, name: string, gate: Gate = {}): void {
+function add(site: string, name: string): void {
   const start = folder();
   writeFileSync(join(start, 'index.html'), START);
   writeFileSync(join(start, 'maren.jpg'), 'picture');
   layOut(site, made(name), start, join(folder(), 'maps'), {
-    ...{ name, commit: 'abc', at: name, sources: 's', checked: 'c', tablet: 'not tried', gate },
+    ...{ name, commit: 'abc', at: name, sources: 's', tablet: 'not tried', gate: {} },
   });
 }
 
@@ -140,90 +139,13 @@ describe('the site', () => {
   });
 });
 
-const git = (place: string, ...words: string[]): string =>
-  execFileSync('git', words, { cwd: place, encoding: 'utf8' }).trim();
-
-function server(): string {
-  const place = folder();
-  git(place, 'init', '--quiet', '--bare');
-  return place;
-}
-
-describe('orders', () => {
-  const once = { at: '', how: 'x' };
-  const passed: Gate = {
-    ...{ words: once, tests: once, shaders: once, seen: once },
-    walk: { ...once, card: '', machine: '', steps: [] },
-    'first-walk': { ...once, card: '', machine: '', steps: [] },
-  };
-  /** Two builds that are out, and the address leads to the second. */
-  function published() {
-    const [site, remote] = [folder(), server()];
-    const order = (...words: string[]): string => {
-      const all = ['tools/publish.ts', ...words, '--site', site, '--remote', remote];
-      const { stdout, stderr } = spawnSync('node', all, { encoding: 'utf8' });
-      return stdout + stderr;
-    };
-    const branch = new Branch(site, remote);
-    for (const name of ['1-a', '1-b']) add(site, name, passed);
-    lead(site, '1-b');
-    branch.commit('two builds');
-    expect(order('push')).toContain('leads to 1-b');
-    const there = (): Builds => JSON.parse(git(remote, 'show', 'pages:builds.json')) as Builds;
-    return { site, remote, branch, order, there };
-  }
-
-  it('goes back while a newer build still waits for its gate', () => {
-    const { site, remote, branch, order, there } = published();
-    add(site, '1-c');
-    branch.commit('one that is not ready');
-    expect(order('push')).toContain('Nothing new can go out. 1-c misses');
-    order('back');
-    expect(order('push')).toContain('Still only here: 1-c misses words');
-    expect(there()).toMatchObject({ current: '1-a', before: '1-b' });
-    expect(namesOf(there())).toEqual(['1-a', '1-b']);
-    expect(git(remote, 'ls-tree', '-r', '--name-only', 'pages')).not.toContain('1-c');
-    // It is still here, with its mesh, and may go on through its gate.
-    expect(order('list')).toContain('1-c: misses');
-    expect(existsSync(join(site, 'models', '1-c.bin'))).toBe(true);
-    // Nobody may be led to it before.
-    order('lead', '1-c');
-    expect(order('push')).toContain('Nothing was sent');
-    expect(there().current).toBe('1-a');
-  }, 60_000);
-
-  it('keeps the only copy when the server has lost the branch', () => {
-    const { site, remote, order, there } = published();
-    git(remote, 'update-ref', '-d', 'refs/heads/pages');
-    expect(order('list')).toContain('only copy');
-    expect(namesOf(buildsIn(site))).toEqual(['1-a', '1-b']);
-    expect(order('push')).toContain('Sent');
-    expect(there().current).toBe('1-b');
-    expect(order('list')).toContain('All of this is out');
-  }, 60_000);
-
-  it('does not mix the folder of one server with another one', () => {
-    const { site } = published();
-    expect(() => new Branch(site, server())).toThrow('--site');
-    expect(namesOf(buildsIn(site))).toEqual(['1-a', '1-b']);
-  });
-
-  it('keeps out of a folder in which something else lies, and leaves it as it is', () => {
-    const remote = server();
-    const site = folder();
-    writeFileSync(join(site, 'letter.md'), 'mine');
-    expect(() => new Branch(site, remote)).toThrow('--site');
-    expect(readdirSync(site)).toEqual(['letter.md']);
-    // Another repository is no site either.
-    git(site, 'init', '--quiet');
-    expect(() => new Branch(site, remote)).toThrow('--site');
-    expect(readdirSync(site).sort()).toEqual(['.git', 'letter.md']);
-  }, 60_000);
-});
-
 describe('the branch', () => {
   it('is one commit, is never taken from somebody else, and can be fetched anew', () => {
-    const remote = server();
+    const remote = folder();
+    const git = (place: string, ...words: string[]): string =>
+      execFileSync('git', words, { cwd: place, encoding: 'utf8' }).trim();
+    git(remote, 'init', '--quiet', '--bare');
+    git(remote, 'config', 'user.name', 'test');
     const write = (branch: Branch, text: string): void => {
       writeFileSync(join(branch.site, 'a.txt'), text);
       branch.commit(text);
@@ -266,47 +188,18 @@ describe('the gate', () => {
   });
   const walk = (more: Partial<Written> = {}): Written => ({
     ...{ commit: 'x', sources: 's', at: '', machine: 'Mac', card: 'Apple M1 Pro', browser: '1' },
-    ...{ wish: { query: 'ui=edges', device: 'laptop', isBlind: false, visitor: 'comes back' } },
-    steps: STEPS.map(step),
+    ...{ wish: { query: 'ui=edges', device: 'laptop', isBlind: false }, steps: STEPS.map(step) },
     ...{ freezes: [], answers: [], largest: [], troubles: [], ...more },
   });
 
-  const limits = {
-    both: { '*': { longest: 250 }, open: { still: 1 } },
-    'new card': { open: { firstSeconds: 35 } },
-    'comes back': { open: { firstSeconds: 9 } },
-  };
-
   it('lets a whole walk through the same page pass', () => {
-    expect(faultsOf(walk(), limits, 's', 'comes back')).toEqual([]);
-    expect(missingIn({})).toEqual(['words', 'tests', 'shaders', 'walk', 'first-walk', 'seen']);
-  });
-
-  it('holds a visit on a new card and a later one to limits of their own', () => {
-    const steps = STEPS.map(step).map((one) => ({
-      ...one,
-      firstSeconds: one.name === 'open' ? 30 : null,
-    }));
-    const wish = { ...walk().wish, visitor: 'new card' };
-    expect(faultsOf(walk({ steps, wish }), limits, 's', 'new card')).toEqual([]);
-    expect(faultsOf(walk({ steps }), limits, 's', 'comes back')).toEqual([
-      'open: firstSeconds is 30 and may be 9',
-    ]);
-    expect(faultsOf(walk(), limits, 's', 'new card').join()).toContain('kind "new card"');
-  });
-
-  it('takes a result of the workshop only for the same sources', () => {
-    const result = { id: 'x', kind: 'shaders', code: 0, checked: 'c' };
-    expect(faultOf(result, 'shaders', 'c')).toBeNull();
-    expect(faultOf(result, 'shaders', 'd')).toContain('other sources');
-    expect(faultOf({ id: 'x', kind: 'shaders', code: 0 }, 'shaders', 'c')).toContain('sources');
-    expect(faultOf(result, 'test', 'c')).toContain('not for test');
-    expect(faultOf({ ...result, code: 1 }, 'shaders', 'c')).toContain('ended with 1');
+    expect(faultsOf(walk(), { '*': { longest: 250 } }, 's')).toEqual([]);
+    expect(missingIn({})).toEqual(['words', 'tests', 'shaders', 'walk', 'seen']);
   });
 
   it('holds back every other one, and says why', () => {
-    const faults = (more: Partial<Written>): string =>
-      faultsOf(walk(more), limits, 's', 'comes back').join(' ');
+    const limits = { '*': { longest: 250 } };
+    const faults = (more: Partial<Written>): string => faultsOf(walk(more), limits, 's').join(' ');
     expect(faults({ sources: 'other' })).toContain('other sources');
     expect(faults({ card: 'ANGLE (Google, SwiftShader)' })).toContain('real card');
     expect(faults({ wish: { ...walk().wish, isBlind: true } })).toContain('real card');
