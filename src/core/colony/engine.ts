@@ -45,6 +45,7 @@ import { nitrogenSystem } from './systems/nitrogen.ts';
 import { powerSystem, sharePower } from './systems/power.ts';
 import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
+import { seaSystem } from './systems/sea.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
 import { tiesSystem } from './systems/ties.ts';
@@ -68,6 +69,7 @@ export const RULES_VERSION = 20;
 export const SYSTEMS: readonly ColonySystem[] = [
   interventionSystem,
   environmentSystem,
+  seaSystem,
   giantSystem,
   supplySystem,
   laborSystem,

@@ -45,6 +45,8 @@ export function stormWind(mean: number, strength: number): number {
 /** The wind now, in meters per second. */
 export function windNow({ facts, state }: ColonyContext): number {
   const { windMetersPerSecond: mean } = facts.site;
+  // Ice swallows the waves within a few kilometers.
+  if (state.sea?.shut) return 0;
   const { storm } = state.environment;
   return storm ? stormWind(mean, storm.opticalDepth / facts.stormOpticalDepth) : mean;
 }

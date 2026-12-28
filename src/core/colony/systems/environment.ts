@@ -191,7 +191,7 @@ function runStorms(context: ColonyContext): void {
   // How long it will last is written in the record, and nobody there knows it. So nothing that the
   // log says today may follow from it.
   const heavy = matters && strength > GREAT_STORM;
-  const waves = atSea ? describeWaves(context, strength) : null;
+  const waves = atSea && !state.sea?.shut ? describeWaves(context, strength) : null;
   const ordinary = matters && strength > STRONG_STORM ? 1 : 0;
   const weight = yours ? 2 : waves ? waves.weight : heavy ? 2 : ordinary;
   const event = record(state, {
@@ -527,7 +527,7 @@ export function isDusty(context: ColonyContext): boolean {
 export const environmentSystem: ColonySystem = {
   id: 'environment',
   purpose: 'Decides what the planet and its star do to the colony.',
-  reads: ['clock', 'people', 'structures', 'rules', 'air'],
+  reads: ['clock', 'people', 'structures', 'rules', 'air', 'sea'],
   writes: ['environment', 'structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);

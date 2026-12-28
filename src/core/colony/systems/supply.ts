@@ -30,6 +30,7 @@ import {
 } from '../types.ts';
 import { tellWhoStays, whoGoes, whyTheFirstGoes } from './ties.ts';
 import { YOURS } from '../events.ts';
+import { canComeDown } from '../sea.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
@@ -435,6 +436,31 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
   takeLeavers(context, seatsOf(capacity), event);
 }
 
+/** Days that a ship can circle and wait for the sea (invented). */
+const WAITS_DAYS = 200;
+
+/** A ship finds neither water nor ice that carries it. It waits for a while and then turns back. */
+function waitAbove(context: ColonyContext): void {
+  const { state } = context;
+  const { supply } = state;
+  if (state.clock.day - supply.nextShipDay! < WAITS_DAYS) return;
+  const { sea } = state;
+  // Ships that leave while nothing can come down are not news every time.
+  const isNews = !state.log.some(
+    ({ kind, day }) => kind === 'ship-missed' && day >= (sea?.winters.at(-1)?.from ?? 0),
+  );
+  record(state, {
+    kind: 'ship-missed',
+    weight: isNews ? 2 : 0,
+    text: 'The ship circles above the ice, finds no water to come down on, and flies home.',
+    causes: [
+      ...(sea?.told == null ? [] : [{ event: sea.told }]),
+      { fact: `The ice is ${(sea?.iceMeters ?? 0).toFixed(1)} meters thick.` },
+    ],
+  });
+  scheduleNext(context);
+}
+
 export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
@@ -449,6 +475,7 @@ export const supplySystem: ColonySystem = {
     'shortages',
     'projects',
     'ties',
+    'sea',
   ],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {
@@ -456,6 +483,10 @@ export const supplySystem: ColonySystem = {
     if (living(state).length === 0) return;
     updateSupport(context);
     if (state.supply.nextShipDay === null || state.clock.day < state.supply.nextShipDay) return;
+    if (!canComeDown(context)) {
+      waitAbove(context);
+      return;
+    }
     const left = departureDay(context, state.supply.window);
     scheduleNext(context);
     receiveShip(context, left);

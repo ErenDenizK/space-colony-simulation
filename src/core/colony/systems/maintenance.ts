@@ -174,6 +174,7 @@ export const maintenanceSystem: ColonySystem = {
     'supply',
     'air',
     'metal',
+    'sea',
   ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {

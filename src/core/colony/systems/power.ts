@@ -23,6 +23,7 @@ import {
 import { mainLoss, raysAbove } from '../burden.ts';
 import { watchFuel } from '../fuel.ts';
 import { heatingLeft } from '../heat.ts';
+import { seaPower, waterEnergy } from '../sea.ts';
 import { shipPower } from '../home-ship.ts';
 import { kitePower } from '../kites.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
@@ -148,8 +149,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const waterPlants = structuresOf(state, 'water-plant').length;
   const oxygenPlants = structuresOf(state, 'oxygen-plant').length;
   // Poor ground makes a plant win less, not use more: it still digs and heats the same mass.
-  const waterPower =
-    (waterPlants * WATER_PLANT_OUTPUT * 0.6 * facts.waterKilowattHoursPerKilogram) / 24;
+  const waterPower = (waterPlants * WATER_PLANT_OUTPUT * 0.6 * waterEnergy(context)) / 24;
   const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
   const nitrogenPower =
     nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
@@ -181,6 +181,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
       steady.lifeSupport,
     farming:
       steady.farming +
+      seaPower(state) +
       structuresOf(state, 'greenhouse').length * (6 + lamps * (1 - naturalCropLight(context))),
     industry,
   };
@@ -307,6 +308,7 @@ export const powerSystem: ColonySystem = {
     'clock',
     'supply',
     'projects',
+    'sea',
     'ship',
   ],
   writes: ['power', 'shortages', 'log'],

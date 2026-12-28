@@ -787,6 +787,25 @@ export interface TiesState {
   common: number;
 }
 
+/** The sea beside a town or under it, on this day. */
+export interface SeaState {
+  waterKelvin: number;
+  iceMeters: number;
+  /** Whether ice stops waves, boats, and light. */
+  shut: boolean;
+  /** The thickest ice of the last winter. */
+  thickestMeters: number;
+  /** Sets of lines in the water, each for as much food as a greenhouse. */
+  lines: number;
+  /** How far what hangs on them has grown, from 0 to 1. */
+  grown: number;
+  /** Whether nothing is left to begin again with. */
+  seedLost: boolean;
+  /** The event of the last freezing. */
+  told: number | null;
+  winters: { from: number; until: number | null }[];
+}
+
 /** A town at sea. */
 export interface AfloatState {
   /** Height of the waves in open water now, in meters: the mean of the highest third. */
@@ -878,6 +897,8 @@ export interface ColonyState {
   metal: MetalState | null;
   /** What the sea does to the town, or null where nobody lives on rafts. */
   afloat: AfloatState | null;
+  /** The sea at the town. Missing where there is none. */
+  sea?: SeaState;
   labor: LaborState;
   /** Null where the town was finished on the day of the landing. */
   ship: HomeShip | null;

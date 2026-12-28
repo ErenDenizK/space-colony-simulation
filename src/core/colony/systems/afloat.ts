@@ -75,6 +75,7 @@ export const afloatSystem: ColonySystem = {
     'shortages',
     'air',
     'society',
+    'sea',
   ],
   writes: [
     'afloat',
