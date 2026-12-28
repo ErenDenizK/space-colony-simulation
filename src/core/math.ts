@@ -145,6 +145,20 @@ export function acos(x: number): number {
   return atan2(Math.sqrt((1 - c) * (1 + c)), c);
 }
 
+/** Returns the arcsine of `x` in radians. Values outside [-1, 1] are clamped. */
+export function asin(x: number): number {
+  return PI / 2 - acos(x);
+}
+
+/** Length of an arrow with two or three parts. `Math.hypot` differs between engines. */
+export function hypot(x: number, y: number, z = 0): number {
+  return Math.sqrt(x * x + y * y + z * z);
+}
+
+export function squared(x: number): number {
+  return x * x;
+}
+
 export function clamp(value: number, minimum: number, maximum: number): number {
   return value < minimum ? minimum : value > maximum ? maximum : value;
 }
