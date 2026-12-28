@@ -1,39 +1,300 @@
-open: longest gap 123 ms
-land on Maren: longest gap 151 ms
-another luck: longest gap 128 ms
-a deed: longest gap 117 ms
+TRACE   long at 6064: 73 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6148: 71 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6229: 71 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6310: 71 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6390: 71 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6471: 74 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6555: 70 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   long at 6721: 117 ms CrGpuMain / GpuChannel::ExecuteDeferredRequest {}
+TRACE   long at 6721: 117 ms CrGpuMain / WebGL {}
+TRACE   no picture from 760 for 283 ms
+TRACE       760+68 CrGpuMain/Scheduler::RunTask {}
+TRACE       760+68 CrGpuMain/SkiaOutputSurfaceImplOnGpu::SwapBuffers {}
+TRACE       760+67 CrGpuMain/Graphics.Pipeline {"chrome_graphics_pipeline":{"display_trace_id":-3147761299241677300,"step":"STEP_BUFFER_SWAP_POST_SUBMIT"},"current_tas
+TRACE       760+67 CrGpuMain/SkiaOutputDevice->ScheduleOverlays() {"num_overlays":1}
+TRACE       760+67 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE       760+67 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn {}
+TRACE       829+209 CrGpuMain/Scheduler::RunTask {}
+TRACE       829+209 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       829+209 CrGpuMain/RendererRasterWorker {}
+TRACE       829+209 CrGpuMain/CommandBuffer::Flush {}
+TRACE       829+209 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":261}
+TRACE       829+209 CrGpuMain/CommandBufferService:PutChanged {"handler":".RendererRasterWorker-0x10400b63600","put_offset":261}
+TRACE       829+208 CrGpuMain/RasterDecoderImpl::DoEndRasterCHROMIUM {}
+TRACE       829+208 CrGpuMain/RasterDecoderImpl::DoEndRasterCHROMIUM::Flush {}
+TRACE       1043+77 CrGpuMain/Scheduler::RunTask {}
+TRACE       sums 359 Scheduler::RunTask, 215 GpuChannel::ExecuteDeferredRequest, 214 CommandBuffer::Flush, 214 CommandBufferStub::OnAsyncFlush, 214 CommandBufferService:PutChanged, 209 RendererRasterWorker, 209 RasterDecoderImpl::DoEndRasterCHROMIUM, 209 RasterDecoderImpl::DoEndRasterCHROMIUM::Flush, 68 Graphics.Pipeline, 68 SkiaOutputSurfaceImplOnGpu::SwapBuffers, 67 SkiaOutputDevice->ScheduleOverlays(), 67 IOSurfaceImageBacking::WaitForCommandsToBeScheduled, 67 IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn, 5 WebGL
+TRACE   no picture from 1944 for 391 ms
+TRACE       1944+70 CrGpuMain/Scheduler::RunTask {}
+TRACE       1944+70 CrGpuMain/SkiaOutputSurfaceImplOnGpu::SwapBuffers {}
+TRACE       1944+70 CrGpuMain/Graphics.Pipeline {"chrome_graphics_pipeline":{"display_trace_id":-3147761299241677300,"step":"STEP_BUFFER_SWAP_POST_SUBMIT"},"current_tas
+TRACE       1944+69 CrGpuMain/SkiaOutputDevice->ScheduleOverlays() {"num_overlays":1}
+TRACE       1944+69 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE       1944+69 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn {}
+TRACE       2021+74 CrGpuMain/Scheduler::RunTask {}
+TRACE       2021+74 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       2021+74 CrGpuMain/WebGL {}
+TRACE       2021+74 CrGpuMain/CommandBuffer::Flush {}
+TRACE       2021+74 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":13595}
+TRACE       2021+74 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":13595}
+TRACE       2097+46 CrGpuMain/Scheduler::RunTask {}
+TRACE       2097+46 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       2097+46 CrGpuMain/WebGL {}
+TRACE       2097+46 CrGpuMain/CommandBuffer::Flush {}
+TRACE       2097+46 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":13595}
+TRACE       2097+46 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":13595}
+TRACE       2147+61 CrGpuMain/Scheduler::RunTask {}
+TRACE       2147+61 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       2147+61 CrGpuMain/WebGL {}
+TRACE       2147+61 CrGpuMain/CommandBuffer::Flush {}
+TRACE       2147+61 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":39578}
+TRACE       2147+61 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":39578}
+TRACE       2208+67 CrGpuMain/Scheduler::RunTask {}
+TRACE       2208+67 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       2208+67 CrGpuMain/WebGL {}
+TRACE       2208+67 CrGpuMain/CommandBuffer::Flush {}
+TRACE       2208+67 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":39578}
+TRACE       2208+67 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":39578}
+TRACE       2276+55 CrGpuMain/Scheduler::RunTask {}
+TRACE       2276+55 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       2276+55 CrGpuMain/WebGL {}
+TRACE       2276+55 CrGpuMain/CommandBuffer::Flush {}
+TRACE       2276+55 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":39578}
+TRACE       2276+55 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":39578}
+TRACE       2334+21 CrGpuMain/Scheduler::RunTask {}
+TRACE       sums 410 Scheduler::RunTask, 318 GpuChannel::ExecuteDeferredRequest, 317 WebGL, 317 CommandBuffer::Flush, 316 CommandBufferStub::OnAsyncFlush, 316 CommandBufferService:PutChanged, 71 Graphics.Pipeline, 70 SkiaOutputSurfaceImplOnGpu::SwapBuffers, 69 SkiaOutputDevice->ScheduleOverlays(), 69 IOSurfaceImageBacking::WaitForCommandsToBeScheduled, 69 IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn, 1 DisplayScheduler::OnBeginFrameDeadline, 1 DisplayScheduler::DrawAndSwap, 1 Display::DrawAndSwap
+TRACE   no picture from 6660 for 357 ms
+TRACE       6660+51 CrGpuMain/Scheduler::RunTask {}
+TRACE       6660+51 CrGpuMain/SkiaOutputSurfaceImplOnGpu::SwapBuffers {}
+TRACE       6660+50 CrGpuMain/Graphics.Pipeline {"chrome_graphics_pipeline":{"display_trace_id":-3147761299241677000,"step":"STEP_BUFFER_SWAP_POST_SUBMIT"},"current_tas
+TRACE       6660+50 CrGpuMain/SkiaOutputDevice->ScheduleOverlays() {"num_overlays":1}
+TRACE       6660+50 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE       6660+50 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn {}
+TRACE       6721+117 CrGpuMain/Scheduler::RunTask {}
+TRACE       6721+117 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       6721+117 CrGpuMain/WebGL {}
+TRACE       6721+117 CrGpuMain/CommandBuffer::Flush {}
+TRACE       6721+117 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":9266}
+TRACE       6721+117 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":9266}
+TRACE       6838+177 CrGpuMain/Scheduler::RunTask {}
+TRACE       6838+177 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       6838+177 CrGpuMain/WebGL {}
+TRACE       6838+177 CrGpuMain/CommandBuffer::Flush {}
+TRACE       6838+177 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":33284}
+TRACE       6838+177 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":33284}
+TRACE       7017+25 CrGpuMain/Scheduler::RunTask {}
+TRACE       sums 382 Scheduler::RunTask, 306 GpuChannel::ExecuteDeferredRequest, 306 WebGL, 306 CommandBuffer::Flush, 306 CommandBufferStub::OnAsyncFlush, 306 CommandBufferService:PutChanged, 51 Graphics.Pipeline, 51 SkiaOutputSurfaceImplOnGpu::SwapBuffers, 50 SkiaOutputDevice->ScheduleOverlays(), 50 IOSurfaceImageBacking::WaitForCommandsToBeScheduled, 50 IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn, 0 DisplayScheduler::OnBeginFrameDeadline, 0 DisplayScheduler::DrawAndSwap, 0 Display::DrawAndSwap
+TRACE   no picture from 10381 for 407 ms
+TRACE       10381+102 CrGpuMain/Scheduler::RunTask {}
+TRACE       10381+102 CrGpuMain/SkiaOutputSurfaceImplOnGpu::SwapBuffers {}
+TRACE       10381+102 CrGpuMain/Graphics.Pipeline {"chrome_graphics_pipeline":{"display_trace_id":-3147761299241652000,"step":"STEP_BUFFER_SWAP_POST_SUBMIT"},"current_tas
+TRACE       10381+102 CrGpuMain/SkiaOutputDevice->ScheduleOverlays() {"num_overlays":1}
+TRACE       10381+102 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE       10381+102 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn {}
+TRACE       10491+72 CrGpuMain/Scheduler::RunTask {}
+TRACE       10491+72 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       10491+72 CrGpuMain/WebGL {}
+TRACE       10491+72 CrGpuMain/CommandBuffer::Flush {}
+TRACE       10491+72 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":115866}
+TRACE       10491+72 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":115866}
+TRACE       10564+43 CrGpuMain/Scheduler::RunTask {}
+TRACE       10564+43 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       10564+43 CrGpuMain/WebGL {}
+TRACE       10564+43 CrGpuMain/CommandBuffer::Flush {}
+TRACE       10564+43 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":115866}
+TRACE       10564+43 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":115866}
+TRACE       10611+57 CrGpuMain/Scheduler::RunTask {}
+TRACE       10611+57 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       10611+57 CrGpuMain/WebGL {}
+TRACE       10611+57 CrGpuMain/CommandBuffer::Flush {}
+TRACE       10611+57 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":138764}
+TRACE       10611+57 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":138764}
+TRACE       10668+62 CrGpuMain/Scheduler::RunTask {}
+TRACE       10668+62 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       10668+62 CrGpuMain/WebGL {}
+TRACE       10668+62 CrGpuMain/CommandBuffer::Flush {}
+TRACE       10668+62 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":138764}
+TRACE       10668+62 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":138764}
+TRACE       10731+54 CrGpuMain/Scheduler::RunTask {}
+TRACE       10731+54 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       10731+54 CrGpuMain/WebGL {}
+TRACE       10731+54 CrGpuMain/CommandBuffer::Flush {}
+TRACE       10731+54 CrGpuMain/CommandBufferStub::OnAsyncFlush {"put_offset":146278}
+TRACE       10731+54 CrGpuMain/CommandBufferService:PutChanged {"handler":".WebGL-0x10400b67800","put_offset":146278}
+TRACE       10787+24 CrGpuMain/Scheduler::RunTask {}
+TRACE       sums 429 Scheduler::RunTask, 302 GpuChannel::ExecuteDeferredRequest, 301 WebGL, 301 CommandBuffer::Flush, 300 CommandBufferStub::OnAsyncFlush, 300 CommandBufferService:PutChanged, 102 Graphics.Pipeline, 102 SkiaOutputSurfaceImplOnGpu::SwapBuffers, 102 SkiaOutputDevice->ScheduleOverlays(), 102 IOSurfaceImageBacking::WaitForCommandsToBeScheduled, 102 IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn, 0 DisplayScheduler::OnBeginFrameDeadline, 0 DisplayScheduler::DrawAndSwap, 0 Display::DrawAndSwap
+each eye: longest gap 342 ms
+panels: longest gap 77 ms
+turn the page: longest gap 274 ms
+away and back: longest gap 81 ms
+a third world: longest gap 140 ms
 
-8c9b0896 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+TRACE back again: 107172 events, 5.1 s
+TRACE   2366 ms in 986, at most 308.5: CrGpuMain / Scheduler::RunTask
+TRACE   1848 ms in 223, at most 308.4: CrGpuMain / SkiaOutputSurfaceImplOnGpu::SwapBuffers
+TRACE   1792 ms in 447, at most 308.2: CrGpuMain / Graphics.Pipeline
+TRACE   1762 ms in 223, at most 308.0: CrGpuMain / SkiaOutputDevice->ScheduleOverlays()
+TRACE   1760 ms in 621, at most 308.0: CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled
+TRACE   1759 ms in 223, at most 308.0: CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn
+TRACE   486 ms in 526, at most 37.0: CrGpuMain / GpuChannel::ExecuteDeferredRequest
+TRACE   443 ms in 36, at most 33.8: ThreadPoolForegroundWorker / ShaderTranslateTask::run
+TRACE   298 ms in 496, at most 11.3: CrGpuMain / CommandBuffer::Flush
+TRACE   298 ms in 496, at most 11.3: CrGpuMain / CommandBufferStub::OnAsyncFlush
+TRACE   297 ms in 496, at most 11.3: CrGpuMain / CommandBufferService:PutChanged
+TRACE   265 ms in 394, at most 11.3: CrGpuMain / WebGL
+TRACE   164 ms in 35, at most 29.1: CrGpuMain / CompileEvent::wait
+TRACE   86 ms in 1441, at most 2.2: VizCompositorThread / Graphics.Pipeline
+TRACE   64 ms in 265, at most 2.2: VizCompositorThread / DisplayScheduler::OnBeginFrameDeadline
+TRACE   63 ms in 225, at most 2.2: VizCompositorThread / DisplayScheduler::DrawAndSwap
+TRACE   63 ms in 225, at most 2.2: VizCompositorThread / Display::DrawAndSwap
+TRACE   48 ms in 225, at most 2.1: VizCompositorThread / DirectRenderer::DrawFrame
+TRACE   44 ms in 559, at most 2.1: VizCompositorThread / DirectRenderer::DrawRenderPass
+TRACE   31 ms in 97, at most 1.4: CrGpuMain / RendererRasterWorker
+TRACE   28 ms in 224, at most 0.2: CrGpuMain / ImageTransportSurfaceOverlayMac::Present
+TRACE   27 ms in 224, at most 0.2: CrGpuMain / CommitPresentedFrameToCA
+TRACE   24 ms in 318, at most 0.3: CrGpuMain / SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass
+TRACE   23 ms in 787, at most 12.6: CrGpuMain / CommandBufferStub::PerformWork
+TRACE   20 ms in 124, at most 0.4: CrGpuMain / RasterDecoderImpl::DoEndRasterCHROMIUM
+TRACE   19 ms in 124, at most 0.4: CrGpuMain / RasterDecoderImpl::DoEndRasterCHROMIUM::Flush
+TRACE   19 ms in 20, at most 17.4: CrGpuMain / SharedImageStub::OnDestroySharedImage
+TRACE   17 ms in 4, at most 17.3: CrGpuMain / GLContextEGL::MakeCurrent
+TRACE   10 ms in 265, at most 0.3: VizCompositorThread / ExternalBeginFrameSource::OnBeginFrame
+TRACE   9 ms in 18, at most 3.3: CrGpuMain / GLES2DecoderPassthroughImpl::DoLinkProgram
+TRACE   8 ms in 124, at most 0.2: CrGpuMain / RasterDecoderImpl::DoRasterCHROMIUM
+TRACE   7 ms in 124, at most 0.2: CrGpuMain / RasterDecoderImpl::DoRasterCHROMIUM::Deserializing
+TRACE   5 ms in 224, at most 0.0: CrGpuMain / CARendererLayerTree::CommitScheduledCALayers
+TRACE   4 ms in 228, at most 0.0: VizCompositorThread / Surface::CommitFrame
+TRACE   3 ms in 228, at most 0.0: VizCompositorThread / Surface::ActivateFrame
+TRACE   3 ms in 225, at most 0.2: VizCompositorThread / SkiaRenderer::SwapBuffers
+TRACE   3 ms in 265, at most 0.3: VizCompositorThread / DisplayScheduler::BeginFrame
+TRACE   3 ms in 463, at most 0.5: Chrome_ChildIOThread / GpuChannelMessageFilter::FlushDeferredRequests
+TRACE   2 ms in 319, at most 0.0: VizCompositorThread / auto viz::SkiaRenderer::FlushOutputSurface()::(lambda)::operator()()::(lambda)::operator()(uint32_t) const
+TRACE   2 ms in 9, at most 1.3: CrGpuMain / BrowserRasterWorker
+TRACE   2 ms in 294, at most 0.2: CrGpuMain / SkiaOutputSurfaceImplOnGpu::BeginAccessImages
+TRACE   2 ms in 447, at most 0.0: VizCompositorThread / SkiaOutputSurfaceImpl::FlushGpuTasks
+TRACE   1 ms in 124, at most 0.0: CrGpuMain / RasterDecoderImpl::DoBeginRasterCHROMIUM
+TRACE   1 ms in 225, at most 0.0: VizCompositorThread / DirectRenderer::DrawFrame ProcessForOverlays
+TRACE   1 ms in 629, at most 0.0: VizCompositorThread / DisplayScheduler::ScheduleBeginFrameDeadline
+TRACE   long at 3092: 308 ms CrGpuMain / IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE   no picture from 3092 for 312 ms
+TRACE       3092+309 CrGpuMain/Scheduler::RunTask {}
+TRACE       3092+308 CrGpuMain/SkiaOutputSurfaceImplOnGpu::SwapBuffers {}
+TRACE       3092+308 CrGpuMain/Graphics.Pipeline {"chrome_graphics_pipeline":{"display_trace_id":-3147761299241654300,"step":"STEP_BUFFER_SWAP_POST_SUBMIT"},"current_tas
+TRACE       3092+308 CrGpuMain/SkiaOutputDevice->ScheduleOverlays() {"num_overlays":1}
+TRACE       3092+308 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE       3092+308 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn {}
+TRACE       3403+42 CrGpuMain/Scheduler::RunTask {}
+TRACE       sums 353 Scheduler::RunTask, 309 Graphics.Pipeline, 308 SkiaOutputSurfaceImplOnGpu::SwapBuffers, 308 SkiaOutputDevice->ScheduleOverlays(), 308 IOSurfaceImageBacking::WaitForCommandsToBeScheduled, 308 IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn, 3 GpuChannel::ExecuteDeferredRequest, 3 CommandBuffer::Flush, 3 CommandBufferStub::OnAsyncFlush, 3 CommandBufferService:PutChanged, 2 WebGL, 1 DisplayScheduler::OnBeginFrameDeadline, 1 DisplayScheduler::DrawAndSwap, 1 Display::DrawAndSwap
+TRACE   no picture from 3635 for 232 ms
+TRACE       3635+43 CrGpuMain/Scheduler::RunTask {}
+TRACE       3635+43 CrGpuMain/SkiaOutputSurfaceImplOnGpu::SwapBuffers {}
+TRACE       3635+42 CrGpuMain/Graphics.Pipeline {"chrome_graphics_pipeline":{"display_trace_id":-3147761299241654300,"step":"STEP_BUFFER_SWAP_POST_SUBMIT"},"current_tas
+TRACE       3635+42 CrGpuMain/SkiaOutputDevice->ScheduleOverlays() {"num_overlays":1}
+TRACE       3635+42 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled {}
+TRACE       3635+42 CrGpuMain/IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn {}
+TRACE       3679+18 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define BLOCK 1\n#define CRATER
+TRACE       3682+37 CrGpuMain/Scheduler::RunTask {}
+TRACE       3682+37 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       3682+15 CrGpuMain/CompileEvent::wait {}
+TRACE       3698+20 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n#define ALL_AFA
+TRACE       3698+20 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n#define CRATERS
+TRACE       3699+19 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define CRATERS 1\n\nprecision 
+TRACE       3700+17 CrGpuMain/CompileEvent::wait {}
+TRACE       3700+20 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define FINE 1\n#define CRATERS
+TRACE       3719+13 CrGpuMain/Scheduler::RunTask {}
+TRACE       3719+13 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       3720+12 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n\nprecision highp float;\n\npre
+TRACE       3732+14 CrGpuMain/Scheduler::RunTask {}
+TRACE       3732+14 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       3733+12 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n\nprecision hig
+TRACE       3733+12 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define FINE 1\n\nprecision hig
+TRACE       3746+37 CrGpuMain/Scheduler::RunTask {}
+TRACE       3746+37 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       3746+13 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n#define ALL_AFA
+TRACE       3747+33 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define BLOCK 1\n#define CRATER
+TRACE       3748+34 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n#define ALL_AFA
+TRACE       3750+33 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n#define CRATERS
+TRACE       3759+21 CrGpuMain/CompileEvent::wait {}
+TRACE       3783+34 CrGpuMain/Scheduler::RunTask {}
+TRACE       3783+34 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       3784+32 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define CRATERS 1\n\nprecision 
+TRACE       3785+32 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define FINE 1\n#define CRATERS
+TRACE       3786+26 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n\nprecision highp float;\n\npre
+TRACE       3786+29 CrGpuMain/CompileEvent::wait {}
+TRACE       3816+25 CrGpuMain/Scheduler::RunTask {}
+TRACE       3816+25 CrGpuMain/GpuChannel::ExecuteDeferredRequest {}
+TRACE       3817+23 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define AFAR 1\n\nprecision hig
+TRACE       3818+23 ThreadPoolForegroundWorker/ShaderTranslateTask::run {"source":"#version 300 es\n#define SHADER_TYPE RawShaderMaterial\n#define SHADER_NAME \n#define FINE 1\n\nprecision hig
+TRACE       3819+21 CrGpuMain/CompileEvent::wait {}
+TRACE       sums 443 ShaderTranslateTask::run, 283 Scheduler::RunTask, 189 GpuChannel::ExecuteDeferredRequest, 164 CompileEvent::wait, 43 Graphics.Pipeline, 43 SkiaOutputSurfaceImplOnGpu::SwapBuffers, 42 SkiaOutputDevice->ScheduleOverlays(), 42 IOSurfaceImageBacking::WaitForCommandsToBeScheduled, 42 IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn, 23 CommandBuffer::Flush, 23 CommandBufferStub::OnAsyncFlush, 23 CommandBufferService:PutChanged, 23 WebGL, 9 GLES2DecoderPassthroughImpl::DoLinkProgram
+back again: longest gap 292 ms
+second visit: longest gap 65 ms
+
+05e3e05b on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
 
                    first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                   5.3     5.3      21    1249       -       -      83     123       2     175       1      27      54     1.0     0.0       0      74     473
-land on Maren            -       -       -       -    2668      21     0.0     151      60    3990       4      60      35     1.0      11     135     200     674
-another luck             -       -       -       -     979      41     0.0     128     101    7110       1      82      21     1.0     1.0      12     220     680
-a deed                   -       -       -       -       -      72     0.0     117     196   11850       0      77      17     1.0     1.3       9     237     702
+open                   6.7     6.7      28    1533       -       -      81      97       1      97       0      22      53     1.5     0.0       0      88     632
+land on Maren            -       -       -       -    3031      22     0.0     145     110    7777       6      81      28     1.5      11     129     214     728
+another luck             -       -       -       -    1089      47     0.0     132     105    7610       4      97      19     1.0     1.1      13     236     703
+a deed                   -       -       -       -       -      51     0.0     144     170   12733       0     104      14     1.0     1.3       9     251     726
+another world          5.9     5.9    5903    1158       -      84      36     224      44    3725       2      89      19     1.0     0.2       8     245     717
+land                     -       -       -       -    6732      21     0.0     157       4     345       1      35      49     1.0     1.3      20     305     683
+first days               -       -       -       -       -       -     0.0     197     363   23091       2      72      21     1.0     5.9      49     469     769
+to a street              -       -       -       -       -     414     0.0     164      69    5737       0     142      13     1.0     3.3      10     506     899
+walk                     -       -       -       -       -      77     0.0     104      91    6568       0      99      16     1.0     0.0       1     503     775
+turn                     -       -       -       -       -      48     0.0      86      88    5578       0      79      17     1.0     0.3       3     508     772
+ten years                -       -       -       -       -      59     0.0     131      69    4384       2      68      21     1.0     0.0       0     527     789
+a hundred years          -       -       -       -       -     147     0.0     198      72    5331       1     114      15     1.0     0.0       0     468     737
+up to space              -       -       -       -       -      32     0.0      91      26    1894       0      87      14     1.0     0.0       0     470     739
+down to a window         -       -       -       -       -     114     0.0     149     220   16321      10     107      19     1.0     2.7      31     512     805
+each eye                 -       -       -       -       -     117     0.0     342     209   18074       4      90      12     1.0     0.0       0     521     805
+panels                   -       -       -       -       -      63     0.0      77     107    7686       0      75      14     1.0     0.0       0     521     805
+turn the page            -       -       -       -       -       -     0.0     274      19    1747       3      92      18     1.0     0.0       0     521     805
+away and back            -       -       -       -       -       -     0.0      81      41    2948       0      74      15     1.0     0.0       0     520     805
+a third world          5.1     5.1    5075     919       -      58      40     140      31    2324       2      74      30     1.0     0.0       0     431     795
+back again             3.4     3.4    3399    1148       -      17      24     292       2     532       2      46      37     1.0     0.0       0     437     838
+second visit           6.6     6.6      28    1550       -       -      81      65       2     118       0      23      53     1.5     0.0       0      88     632
 Times without an s are in milliseconds. A stall stands out of the pace.
 
-   151 ms  land on Maren, after 3.2 s: visit.frame > view.render > stage.render 110; visit.frame > face.update 7.2; script without a mark: FrameRequestCallback 7.1
-   129 ms  land on Maren, after 11.0 s: the browser: layout, memory, or a card that is behind 107; visit.frame > view.render > stage.render 5.4
-   128 ms  another luck, after 12.1 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 58; the browser: layout, memory, or a card that is behind 57; visit.frame > view.render > stage.render 6.8
-   123 ms  open, after 6.6 s: the browser: layout, memory, or a card that is behind 120
-   117 ms  a deed, after 8.3 s: the browser: layout, memory, or a card that is behind 80; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 22; visit.frame > view.render > stage.render 7.6
-   110 ms  land on Maren, after 9.0 s: the browser: layout, memory, or a card that is behind 90; the page waits, for the card or the screen 12; visit.frame > view.render > stage.render 4.5
-   109 ms  a deed, after 9.5 s: the browser: layout, memory, or a card that is behind 96; the page waits, for the card or the screen 8.3
-   109 ms  a deed, after 9.0 s: the browser: layout, memory, or a card that is behind 69; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 26; visit.frame > view.render > stage.render 7.4; script without a mark: FrameRequestCallback 5.1
-   108 ms  a deed, after 8.6 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 62; the browser: layout, memory, or a card that is behind 29; visit.frame > view.render > stage.render 7.8; script without a mark: FrameRequestCallback 4.5
-   108 ms  a deed, after 9.1 s: the browser: layout, memory, or a card that is behind 66; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 29; visit.frame > view.render > stage.render 6.4; script without a mark: FrameRequestCallback 5.2
-   107 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 61; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 33; visit.frame > view.render > stage.render 7.0; script without a mark: FrameRequestCallback 4.9
-   106 ms  a deed, after 9.3 s: the browser: layout, memory, or a card that is behind 92; the page waits, for the card or the screen 9.0
+   342 ms  each eye, after 2.0 s: the browser: layout, memory, or a card that is behind 315; visit.frame 14
+   329 ms  each eye, after 10.5 s: the browser: layout, memory, or a card that is behind 318
+   328 ms  each eye, after 6.7 s: the browser: layout, memory, or a card that is behind 314
+   292 ms  back again, after 3.1 s: the browser: layout, memory, or a card that is behind 288
+   289 ms  each eye, after 0.8 s: the browser: layout, memory, or a card that is behind 281
+   274 ms  turn the page, after 0.3 s: visit.frame > visit.resize > stage.resize 245; the page waits, for the card or the screen 12
+   240 ms  back again, after 3.7 s: the browser: layout, memory, or a card that is behind 236
+   224 ms  another world, after 5.7 s: the browser: layout, memory, or a card that is behind 220
+   198 ms  a hundred years, after 2.1 s: visit.frame > visit.moveTo > view.setMoment > view.refresh 197
+   197 ms  first days, after 32.9 s: the browser: layout, memory, or a card that is behind 178; the page waits, for the card or the screen 11
+   164 ms  to a street, after 0.7 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 119; visit.frame > view.render > stage.render 32; the browser: layout, memory, or a card that is behind 6.6
+   163 ms  turn the page, after 2.3 s: visit.frame > visit.resize > stage.resize 145; visit.frame > view.render > stage.render 8.1
 
 The slowest answers:
-    72 ms  a deed, click on "Stop the years"
-    68 ms  a deed, click on "Year 1"
-    44 ms  a deed, click on "Step in"
-    41 ms  another luck, click on "Maren"
-    34 ms  another luck, click on "Other luck"
-    21 ms  land on Maren, click on "Settle here"
-    18 ms  a deed, click on "Storm"
+   414 ms  to a street, wheel on "The planet and its settlement"
+   191 ms  to a street, click on "Stop the years"
+   147 ms  a hundred years, click on "Year 18 Nobody knows"
+   117 ms  each eye, click on "See"
+   114 ms  down to a window, click on "Window"
+    84 ms  another world, click on "Mars"
+    83 ms  each eye, click on "DaylightAs a person would see it."
+    77 ms  walk, key on "KeyW"
+    77 ms  each eye, click on "See"
+    70 ms  each eye, click on "GroundWhat the ground is made of."
+    64 ms  each eye, click on "See"
+    63 ms  panels, click on "What if"
 
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 42 MB in 1 of 1520 x 864 of 0x881a with 4 samples; 42 MB in 4 of 1520 x 864 of 0x881a
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 78 MB in 1 of 2064 x 1174 of 0x881a with 4 samples; 78 MB in 4 of 2064 x 1174 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+land on Maren: stalls is 6.0 and may be 5
+a deed: slow is 104 and may be 100
+to a street: answer is 414 and may be 200
+to a street: slow is 142 and may be 100
+to a street: cardMegabytes is 899 and may be 850
+a hundred years: slow is 114 and may be 100
+down to a window: stalls is 10 and may be 5
+down to a window: slow is 107 and may be 100
+each eye: longest is 342 and may be 250
+turn the page: longest is 274 and may be 250
+back again: longest is 292 and may be 250
 
 .-out/flow.json
