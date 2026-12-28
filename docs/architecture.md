@@ -240,7 +240,7 @@ The simulation fixes the latitude and leaves the longitude open. `site.ts` looks
 
 A town whose people build it themselves is planned before anybody lands. `src/view/survey/lay.ts` draws streets and a lot for each building that may ever come, and `node tools/survey.ts` writes the sheet for the trial into `shared/founding-trial.json`. `places.ts` says which building stands on which lot, and `town.ts` turns the state and the sheet into the same plan that `settlement.ts` makes for every other town. See [decision 0073](decisions/0073-a-survey-before-the-landing.md) and [decision 0078](decisions/0078-the-first-picture-of-a-founding.md).
 
-In such a town, a site is known by its plot, so its name, its look, and its place stay the same when it becomes a building. While people sleep aboard, the ship is a house for `errands.ts` (`ABOARD`), so whoever has a turn at the hold or at a site walks there from its stair and back. `aboard.ts` lights the ship, `survey/panels.ts` counts the wall panels that lie in the yard and at the sites, and `tripod.ts` puts the eye where the surveyors stood. All of it begins with `state.ship`. Where that is null, nothing of it runs.
+In such a town, a site is known by its plot, so its name, its look, and its place stay the same when it becomes a building. While people sleep aboard, the ship is a house for `errands.ts` (`ABOARD`), so whoever has a turn at the hold or at a site walks there from its stair and back. `aboard.ts` lights the ship, `survey/panels.ts` counts the wall panels that lie in the yard and at the sites, and `tripod.ts` puts the eye where the surveyors stood. In front of the quiet window, `works.ts` tells the people at a house where to go next: to an act of the scaffold, to a cart, or to the pile. `routes.ts` leads them around what stands there, and `moving-out.ts` keeps a family aboard until it has walked over ([decision 0079](decisions/0079-one-act-at-a-time.md)). All of it begins with `state.ship`. Where that is null, nothing of it runs.
 
 `homes.ts` says how each house was built. It asks `objects/src/homes/plan.ts` with the facts of the world and with the first people of the house, so the answer never changes.
 
@@ -333,10 +333,6 @@ A world without land has no ground to stand on, so other files lay out its town.
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.
-
-Where storms are cloud and something liquid can fall, a storm brings showers. `src/core/planet/showers.ts` works out how much one holds, how long it lasts, and how far they lie apart from the heat, the air, and the sunlight of the planet and from the liquid. The seed and the day then decide by lot, so everybody sees the same shower at the same moment, and nothing about it is stored. A cloud takes the strength that the storm has when it gathers, so it never tells when the storm ends. `rains.ts` follows these showers on the page. While years pass, it shows how wet the ground is and no single shower. `rain.ts` turns a rate into drops, and `rainfall.ts` draws them: each has a place in a box that repeats all over the world, and the eye only chooses which box it sees. A map from above, along the way of the rain, says what stays dry and where water leaves the roofs.
-
-All shallow water, from rain, damp soil, or a sea that has left its bed, goes through one account in the shaders (`wetness` in `wet.ts`) and one mirror (`waterMirror` in `passes.ts`). The programs of the ground and of the objects have no room for one more number, so `uRain` packs two numbers each into two of its four, see `rained.ts`.
 
 ### Where the eye rests
 
