@@ -2,6 +2,7 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
+import type { KnownStorm } from '../core/planet/weather-course.ts';
 import { buildAirTables, type AirTable, type AirTables } from './air.ts';
 import type { Look, Medium, Rgb } from './look.ts';
 
@@ -10,6 +11,8 @@ const DEPTHS = [1.3, 4, 10] as const;
 /** Days in which a storm rises, and in which its dust settles. */
 const RISE_DAYS = 4;
 const SETTLE_DAYS = 14;
+/** Days after which nothing of its cloud is left anywhere near. */
+const LINGER_DAYS = 30;
 
 /** The air of one planet in several storms, the thinnest one first. */
 export type StormAir = readonly AirTables[];
@@ -85,6 +88,44 @@ export function stormDepthOn({ environment }: StormRecord, day: number): number 
     depth = Math.max(depth, storm.opticalDepth * risen * settled);
   }
   return depth;
+}
+
+/** Strength from which on a storm has all of its cloud. See `wetStorm`. */
+const STORM_WHOLE = 0.45;
+/** How much of the cloud of a storm belongs over the settlement, from 0 to 1. */
+export const stormCover = (look: Look, depth: number): number =>
+  smoothstep(0, STORM_WHOLE, wetStorm(look, depth));
+
+/**
+ * What the storms of the record are as weather, by a day: when the cloud of each comes to the settlement
+ * and, once it has ended, when that leaves. The picture may not tell the end of a storm before that day
+ * has passed, so nobody finds it here (`docs/decisions/0074`).
+ */
+export function knownStorms(look: Look, { environment }: StormRecord, day: number): KnownStorm[] {
+  if (look.stormFog <= 0) return [];
+  return environment.storms.flatMap(({ startDay, endDay, opticalDepth }) => {
+    if (startDay > day || endDay + SETTLE_DAYS + LINGER_DAYS < day) return [];
+    if (stormCover(look, opticalDepth) < 0.5) return [];
+    /** Day on which half of its cloud is there, while it comes or goes for so many days. */
+    const half = (from: number, days: number, rises: boolean): number => {
+      let [early, late] = [0, days];
+      for (let i = 0; i < 24; i += 1) {
+        const middle = (early + late) / 2;
+        const share = smoothstep(0, days, middle);
+        const covers = stormCover(look, opticalDepth * (rises ? share : 1 - share));
+        if (covers < 0.5 === rises) early = middle;
+        else late = middle;
+      }
+      return from + (early + late) / 2;
+    };
+    return [
+      {
+        begins: startDay,
+        comes: half(startDay, RISE_DAYS, true),
+        leaves: day > endDay ? { ends: endDay, day: half(endDay, SETTLE_DAYS, false) } : null,
+      },
+    ];
+  });
 }
 
 function mixTables(a: AirTable, b: AirTable, share: number, falls: boolean): AirTable {

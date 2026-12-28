@@ -1,0 +1,168 @@
+import type { WebGLRenderTarget } from 'three';
+import { describe, expect, it } from 'vitest';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { buildCloudMap } from '../../src/view/clouds.ts';
+import { createLook } from '../../src/view/look.ts';
+import { frameAt } from '../../src/view/terrain.ts';
+import { rankOf } from '../../src/view/weather-ranks.ts';
+import { around, WeatherField } from '../../src/view/weather-field.ts';
+import { WeatherMap, type Runs, type WeatherMoment } from '../../src/view/weather-map.ts';
+import { planetNamed } from '../../tools/look/from-orbit.ts';
+
+const planet = planetNamed('maren');
+const facts = derivePlanet(planet.parameters);
+const look = createLook(planet, facts);
+const frame = frameAt([0.6, 0.36, Math.sqrt(1 - 0.6 ** 2 - 0.36 ** 2)], look.radius);
+const clouds = buildCloudMap(look, planet.parameters, facts, frame, 1)!;
+
+const at = (day: number, seconds: number, runs: Runs): WeatherMoment => ({
+  ...{ day, seconds, runs, seed: 1 },
+  stormsOn: (on) => (on > 300 ? [{ begins: 300, comes: 301, leaves: null }] : []),
+});
+/** Weather over the town and beside it, as a day by itself would have it. */
+const PLACES = [frame.up, around(frame.up, 0.4), around(frame.up, -0.3)];
+const exactly = (day: number): number[] => {
+  const map = new WeatherMap({ value: null }, 64);
+  map.setWorld(clouds, facts, look.radius);
+  map.leap(at(day, 0, 'stands'));
+  return PLACES.map((place) => map.rankAt(place));
+};
+
+/** A page that draws pictures, without a card. */
+function page(first: number) {
+  const map = new WeatherMap({ value: null }, 64);
+  map.setWorld(clouds, facts, look.radius);
+  const halves: (0 | 1 | undefined)[] = [];
+  const draw = (_: unknown, __: WebGLRenderTarget, half?: 0 | 1): void => void halves.push(half);
+  map.follow(at(first, 0, 'stands'));
+  map.draw(draw);
+  let most = 0;
+  let seen = PLACES.map((place) => map.rankAt(place));
+  return {
+    map,
+    halves,
+    /** The largest change from one picture to the next since the last question. */
+    leap(): number {
+      const answer = most;
+      most = 0;
+      return answer;
+    },
+    show(day: number, seconds: number, runs: Runs): void {
+      const [share, turn] = [map.share, map.turn];
+      map.follow(at(day, seconds, runs));
+      halves.length = 0;
+      if (map.isDrawing) map.draw(draw, map.stripsNow);
+      // Nobody may see a half of the map while it is drawn.
+      for (const half of halves) if (half !== undefined) expect(map.share).toBe(1 - half);
+      expect(Math.abs(map.share - share)).toBeLessThan(0.25);
+      const turned = Math.abs(Math.sin((map.turn - turn) / 2)) * 2;
+      expect(turned).toBeLessThan(0.0301 * seconds + 1e-9);
+      const now = PLACES.map((place) => map.rankAt(place));
+      most = Math.max(most, ...now.map((value, i) => Math.abs(value - seen[i]!)));
+      seen = now;
+    },
+    get seen() {
+      return seen;
+    },
+  };
+}
+
+const WEEK_AN_HOUR = 7 / 3600;
+const YEAR_AN_HOUR = 365 / 3600;
+
+describe('the map of the weather', () => {
+  it('shows a day at once to whoever wants a single picture', () => {
+    const map = new WeatherMap({ value: null }, 64);
+    map.setWorld(clouds, facts, look.radius);
+    for (const day of [320.4, 12.1]) {
+      map.leap(at(day, 0, 'stands'));
+      expect(map.isDrawn).toBe(false);
+      map.draw(() => {});
+      expect(map.isDrawn).toBe(true);
+      expect(PLACES.map((place) => map.rankAt(place))).toEqual(exactly(day));
+    }
+  });
+
+  it('goes on with the clock and stays true to the day', () => {
+    for (const [pace, off, leap] of [
+      [WEEK_AN_HOUR, 0.02, 0.01],
+      [YEAR_AN_HOUR, 0.12, 0.05],
+    ] as const) {
+      const shown = page(299.5);
+      let day = 299.5;
+      for (let picture = 0; picture < 1200; picture += 1) {
+        day += pace / 30;
+        shown.show(day, 1 / 30, 'lives');
+        if (picture % 100 === 99)
+          exactly(day).forEach((value, i) =>
+            expect(Math.abs(shown.seen[i]! - value), `day ${day}`).toBeLessThan(off),
+          );
+      }
+      expect(shown.leap()).toBeLessThan(leap);
+    }
+  });
+
+  it('rests with a clock that stands', () => {
+    const shown = page(100);
+    let day = 100;
+    for (let i = 0; i < 300; i += 1) shown.show((day += WEEK_AN_HOUR / 30), 1 / 30, 'lives');
+    shown.leap();
+    for (let i = 0; i < 300; i += 1) shown.show(day, 1 / 30, 'stands');
+    expect(shown.leap()).toBeLessThan(0.01);
+    expect(shown.map.isChanging).toBe(false);
+    const rests = shown.seen;
+    for (let i = 0; i < 30; i += 1) shown.show(day, 1 / 30, 'stands');
+    expect(shown.seen).toEqual(rests);
+    exactly(day).forEach((value, i) => expect(shown.seen[i]).toBeCloseTo(value, 1));
+  });
+
+  it('melts into a day far away, and then shows exactly that', () => {
+    const shown = page(100);
+    for (let i = 0; i < 120; i += 1) shown.show(640.3, 1 / 30, 'stands');
+    expect(shown.leap()).toBeLessThan(0.08);
+    expect(shown.map.isChanging).toBe(false);
+    exactly(640.3).forEach((value, i) => expect(shown.seen[i]).toBeCloseTo(value, 6));
+  });
+
+  it('melts from weather to weather while years race by, and ends on the last day', () => {
+    const shown = page(0);
+    let day = 0;
+    // The page passes on days only now and then.
+    for (let i = 0; i < 600; i += 1) {
+      if (i % 3 === 0) day += 40;
+      shown.show(day, 1 / 30, 'races');
+    }
+    expect(shown.leap()).toBeLessThan(0.08);
+    for (let i = 0; i < 200; i += 1) shown.show(day, 1 / 30, 'stands');
+    exactly(day).forEach((value, i) => expect(shown.seen[i]).toBeCloseTo(value, 6));
+  });
+
+  it('keeps up with few pictures in a second', () => {
+    const shown = page(50);
+    let day = 50;
+    for (let i = 0; i < 240; i += 1) shown.show((day += WEEK_AN_HOUR / 12), 1 / 12, 'lives');
+    exactly(day).forEach((value, i) => expect(Math.abs(shown.seen[i]! - value)).toBeLessThan(0.02));
+  });
+
+  it('gives its room on the card back', () => {
+    const map = new WeatherMap({ value: null }, 64);
+    map.setWorld(clouds, facts, look.radius);
+    map.leap(at(1, 0, 'stands'));
+    let disposed = 0;
+    map.draw((_, target) => {
+      target.addEventListener('dispose', () => (disposed += 1));
+    }, 5);
+    map.setWorld(null, null, 1);
+    expect(disposed).toBeGreaterThan(1);
+    expect(map.isDrawn).toBe(true);
+    expect(map.isChanging).toBe(false);
+  });
+});
+
+it('asks for one place in far less than a millisecond', () => {
+  const kind = { ...clouds.kind, key: ['pace'] };
+  const field = new WeatherField(kind, 4.2, [], clouds.ranks);
+  const start = performance.now();
+  for (let i = 0; i < 2000; i += 1) rankOf(field.normalAt(around(frame.up, i / 100)));
+  expect((performance.now() - start) / 2000).toBeLessThan(0.2);
+});
