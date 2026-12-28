@@ -1,1 +1,1 @@
-{"kind":"flow","walk":{"query":"ui=edges"},"id":"flow-my7um8nu-71f"}
+{"kind":"flow","walk":{"query":"ui=edges","visitor":"new card","until":"land on Maren"},"id":"flow-my7utdbd-8b4"}
