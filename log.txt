@@ -1,0 +1,8 @@
+file://./tools/shoot.ts:64
+  const width = job.load.width ?? 960;
+                         ^
+
+TypeError: Cannot read properties of undefined (reading 'width')
+    at file://./tools/shoot.ts:64:26
+
+Node.js v26.15.0
