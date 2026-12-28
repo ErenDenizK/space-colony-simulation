@@ -64,7 +64,7 @@ import {
   lightBeneath,
   tornOver,
   turnedBy,
-  type Front,
+  type Front as StormFront,
 } from '../core/planet/weather-systems.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, type AirTables } from './air.ts';
@@ -721,7 +721,7 @@ export class Stage {
   private moltenShows = MOLTEN_SHOWS.usual;
   private storms: StormAir = [];
   /** The front of the storms of this planet. */
-  private front: Front | null = null;
+  private stormFront: StormFront | null = null;
   /** What the weather follows from at this moment. */
   private moment: WeatherMoment = {
     ...{ day: 0, seconds: 0, runs: 'stands', seed: 0 },
@@ -1327,7 +1327,7 @@ export class Stage {
     const thick = this.shared.uCloudColor!.value as Vector4;
     thick.set(...cloud.color, thick.w);
     set('uBrightBelow', 1 - openSeaShare(look));
-    this.front = null;
+    this.stormFront = null;
     this.weatherMap.setWorld(world.clouds, null, look.radius);
     set('uPlain', vector(look.ground.plain));
     set(
@@ -2083,7 +2083,7 @@ export class Stage {
   setPlanet({ parameters }: Planet, facts: PlanetFacts): void {
     const { world } = this;
     if (!world) return;
-    this.front = frontOf(parameters, facts);
+    this.stormFront = frontOf(parameters, facts);
     this.weatherMap.setWorld(world.clouds, facts, world.look.radius);
     // Without the fog of a storm, its cloud is dust, and that only sparks.
     this.lightning = new LightningSky(facts, this.mayRain ? world.surface.footing.liquid : null);
@@ -2242,8 +2242,8 @@ export class Stage {
   }
 
   /** The front with which the shower over a town turns: that of the low that was nearest when it began. */
-  private bandOver(town: Town): { front: Front; way: number } | null {
-    const { front, world, weatherMap, moment } = this;
+  private bandOver(town: Town): { front: StormFront; way: number } | null {
+    const { stormFront: front, world, weatherMap, moment } = this;
     if (!front || !world) return null;
     const { begins } = this.rainfall.showerOver(town) ?? {};
     // No shower lasts for days. Whoever skims through them sees the one of another day dissolve.
