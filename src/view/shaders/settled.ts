@@ -505,8 +505,10 @@ void main() {
   float gauge = abs(abs(dot(q, vec2(-to.y, to.x)) + sway) - 0.95);
   float beyond = max(abs(ahead - 0.5 * long_) - 0.5 * long_, 0.0);
   float rut = max(0.2, 0.8 * texel);
+  float wheeled = smoothstep(0.08, 0.6, vSize.z) * uTread.w;
   float wheels = 0.8 * smoothstep(0.08, 0.6, vSize.z) * trampled(uPress.y * 0.6 * vSize.z) * exp(-0.5 * gauge * gauge / (rut * rut)) * smoothstep(0.4, 0.1, beyond) * 0.2 / rut;
-  trodden(1.0 - (1.0 - feet) * (1.0 - wheels));
+  // Between the ruts lies what the wheels threw there, and nobody walks where rovers go if they can help it.
+  trodden(1.0 - (1.0 - feet * mix(1.0, 0.45, wheeled)) * (1.0 - wheels));
 #endif
 #elif defined(THAWED)
   // Two warm things together clear a wider place than each alone.

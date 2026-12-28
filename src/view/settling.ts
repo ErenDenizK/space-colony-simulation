@@ -11,15 +11,16 @@ import { DAYS_PER_YEAR } from '../core/colony/types.ts';
 import { clamp, exp, lerp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 
-import { contactOf, isExact, type Touching } from './contact.ts';
+import { contactOf, isExact } from './contact.ts';
 import { doorstepOf } from './doors.ts';
-import { footOf, guessedFoot, wallEndsOf, type Foot } from './foot.ts';
+import { footOf, guessedFoot, wallEndsOf } from './foot.ts';
 import { blastsOf } from './landing.ts';
 import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
+import { outlineOf, type Contact, type Foot } from './objects/outline.ts';
 import type { Placement } from './settlement.ts';
-import { indoorsOf, sillsOf, type OpenGround, type Sill } from './sills.ts';
+import { indoorsOf, sillsOf, type Indoors, type OpenGround, type Sill } from './sills.ts';
 import type { Lying } from './traces.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
@@ -79,6 +80,21 @@ export interface Pad {
   isCleared?: boolean;
 }
 
+/** What stands on the ground, and how that ground is used. */
+export interface Touching {
+  x: number;
+  z: number;
+  heading: number;
+  scale: number;
+  contact: Contact;
+  /** How far its drifts have grown, from 0 to 1. */
+  grown: number;
+  /** How often somebody walks around it, against the ways of one house to the square. */
+  visited: number;
+  /** How high the ground may come inside its walls, or null if it has no floor of its own. */
+  indoors: Indoors | null;
+}
+
 export interface Settling {
   /** For each placement, how much is left of the last prints before it. See `Traces`. */
   fresh: number[];
@@ -92,8 +108,10 @@ export interface Settling {
   traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
-  /** Models whose mesh is still too coarse to say exactly where they touch the ground. */
+  /** Models of which it is not known yet exactly where they touch the ground. */
   vague: ObjectModel[];
+  /** How many different models can touch the ground here, also those that nobody has built yet. */
+  kinds: number;
 }
 
 /** What the picture knows about a thing on one day. */
@@ -128,6 +146,8 @@ const PASSING = new Set<ObjectKind>([
   'person',
   // It is part of the house on the same spot, which has settled already.
   'grown',
+  // Its feet stand in the ground that is there.
+  'beside',
   'walker',
   'rover',
   'sitter',
@@ -278,14 +298,35 @@ const heapsAt = (p: Placement, model: ObjectModel, wall: Obstacle): Obstacle[] =
   wallEndsOf(model).map(([side, ahead]) => {
     const right = side - Math.sign(side) * WALL_END.halfWidth;
     const [sin, cos] = [Math.sin(p.heading), Math.cos(p.heading)];
+    // No two people heap alike, and the wind has not left two heaps the same since.
+    const lot = Math.abs(Math.sin(right * 7.13 + wall.chance * 91.7) * 4375.85) % 1;
+    const size = 0.55 + 0.8 * lot;
     return {
       ...wall,
-      ...WALL_END,
+      halfWidth: WALL_END.halfWidth * (1.3 - 0.5 * lot),
+      halfDepth: WALL_END.halfDepth * size,
+      height: WALL_END.height * size,
+      chance: lot,
       x: p.x + (cos * right + sin * ahead) * p.scale,
       z: p.z + (cos * ahead - sin * right) * p.scale,
       banked: 1,
     };
   });
+
+/** Room that people keep free around their things beside a house, and how high soil lies there. */
+const CLEARED = { around: 0.05, ahead: 0.25, most: 0.18, left: 0.5 };
+
+/** Whoever keeps something beside the house clears the drift of the house away from it. */
+const clearedAround = (p: Placement, model: ObjectModel, used: number): Sill => ({
+  x: p.x + 0.5 * CLEARED.ahead * Math.sin(p.heading),
+  z: p.z + 0.5 * CLEARED.ahead * Math.cos(p.heading),
+  heading: p.heading,
+  halfWidth: model.width / 2 + CLEARED.around,
+  halfDepth: model.depth / 2 + CLEARED.around + 0.5 * CLEARED.ahead,
+  most: CLEARED.most + CLEARED.left * (1 - used),
+  slope: [0, 0],
+  heap: 0,
+});
 
 /** Where the foot of a thing is, and how large. */
 function standingOn(
@@ -343,6 +384,7 @@ export function settlingOf(
   const sills: Sill[] = [];
   const fresh = placements.map(() => 1);
   const vague = new Set<ObjectModel>();
+  const kinds = new Set<ObjectModel>();
   const { walks, sink } = treadOf(footing);
   // As high as snow and dust lie everywhere along a wall that nobody shovels free.
   const kept = 0.6 * (bankOf(footing).height + sink);
@@ -354,10 +396,16 @@ export function settlingOf(
   placements.forEach((p, row) => {
     const { risen, years, neglect, slope } = standing(row);
     // A piece that stands on another one does not touch the ground.
-    if (risen < SETTLES_FROM || (p.up ?? 0) > 0) return;
+    if ((p.up ?? 0) > 0) return;
     const isStone = p.kind === 'boulder';
-    lying.push(...blastsOf(p, years, footing));
     const model = objectModel(p.kind, p.variant);
+    if (!isStone && !PASSING.has(p.kind) && !kinds.has(model)) {
+      kinds.add(model);
+      // Long before somebody builds it, or the ground would change a moment after it stands.
+      if (outlineOf(model)?.contact === undefined) outlineOf(model)?.request();
+    }
+    if (risen < SETTLES_FROM) return;
+    lying.push(...blastsOf(p, years, footing));
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
     isRough ||= measured === undefined;
     const door = doorOf(p);
@@ -367,6 +415,7 @@ export function settlingOf(
     // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
     if (door) doorsteps.push({ ...door, used, worn: left.bowl * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
+    if (p.kind === 'beside') sills.push(clearedAround(p, model, used));
     if (PASSING.has(p.kind)) return;
     const grown = driftAfter(years, footing) * risen;
     const contact = isStone ? null : contactOf(model);
@@ -411,6 +460,7 @@ export function settlingOf(
     ...{ fresh, pads, obstacles, doorsteps, touching, sills, isRough },
     traces: lying,
     vague: [...vague],
+    kinds: kinds.size,
   };
 }
 
@@ -488,8 +538,8 @@ export function bankOf(footing: Footing): Bank {
   // Where sand flies, the lowest edge of every wall lies under it after some years.
   const blown = driftAfter(Infinity, footing) * (1 - snow);
   return {
-    height: clamp(0.1 + 0.09 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.45),
-    reach: 0.4 + 0.12 * blown + 0.9 * snow + 0.4 * crusted,
+    height: clamp(0.1 + 0.32 * blown + 0.2 * snow + 0.13 * deep, 0.08, 0.5),
+    reach: 0.4 + 0.7 * blown + 0.9 * snow + 0.4 * crusted,
     snow,
   };
 }

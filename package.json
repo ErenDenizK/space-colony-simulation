@@ -19,6 +19,8 @@
     "land": "node tools/landing.ts",
     "measure": "node tools/measure.ts",
     "cost": "node tools/cost.ts",
+    "flow": "node tools/flow.ts",
+    "publish:pages": "node tools/publish.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
   },
   "engines": {
