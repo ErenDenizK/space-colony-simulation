@@ -100,9 +100,7 @@ scope.onmessage = ({ data }) => {
         ...[positions, normals, ground, cover, sea, holes, indices].map(({ buffer }) => buffer),
         ...(world.mesh.farIndices ? [world.mesh.farIndices.buffer] : []),
         ...(land ? [land.reached.buffer, land.holding.buffer] : []),
-        ...(world.clouds
-          ? [world.clouds.data.buffer, world.clouds.origins.buffer, world.clouds.even.buffer]
-          : []),
+        ...(world.clouds ? [world.clouds.ranks.normals.buffer, world.clouds.even.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
         ...(world.layHalves ? [world.layHalves.buffer] : []),
       ]);
