@@ -1,0 +1,32 @@
+{
+  "r-bow2": {
+    "ms": 32,
+    "eye": [
+      9956,
+      33178,
+      25596
+    ],
+    "star": 0.18,
+    "clock": 0.708,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2194423,
+    "calls": 126,
+    "textures": 10
+  },
+  "m-open": {
+    "ms": 142,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.08,
+    "clock": 0.735,
+    "rain": 3,
+    "error": 0,
+    "triangles": 4063704,
+    "calls": 648,
+    "textures": 15
+  }
+}
