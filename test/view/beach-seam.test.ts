@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { LAND_FRAGMENT } from '../../src/view/shaders/land.ts';
-import { PAGE_RADIAN } from '../../src/view/shaders/pages.ts';
+import { PAGE_RADIAN } from '../../src/view/page-sizes.ts';
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from '../../src/view/shaders/terrain.ts';
 import { climbAt, coastAt, type Surf } from '../../src/view/shore.ts';
 import { Stage } from '../../src/view/stage.ts';
@@ -247,7 +247,7 @@ describe('a paged slope beside the sea', () => {
   const text = preprocessed(LAND_FRAGMENT, { DRY: '1' });
   const [lines] = /vec3 held = broad;[^]*?page\.rises \+= .*;/.exec(text)!;
   const given = 'vec3 vPosition, float vSea, float away, vec3 broad, vec3 up';
-  const start = 'Page page = Page(vec3(0.0), 0.0, 0.0, kept_, 1.0, 0.0);';
+  const start = 'Page page = Page(vec3(0.0), 0.0, 0.0, kept_, 1.0, 0.0, 1.0);';
   const paged = onCoast(
     `${text}
 vec2 rises_(${given}, vec2 kept_) { ${start} ${lines} return page.rises; }
@@ -329,6 +329,7 @@ vec3 held_(${given}) { vec2 kept_ = vec2(0.0); ${start} ${lines} return held; }`
   it('keeps its pages as they are on a planet without a sea', () => {
     const dry = preprocessed(LAND_FRAGMENT, {});
     expect(dry).not.toMatch(/evenedBySea|coastAt|page\.rises [+*]?=/);
-    expect(dry).toContain('dot(held, key.to)');
+    expect(dry).toContain('vec3 even = held;');
+    expect(dry).toContain('dot(even, key.to)');
   });
 });

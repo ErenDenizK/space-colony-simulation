@@ -473,7 +473,7 @@ describe.each(WORLDS)('dry land beside the sea of %s', (name, world) => {
 
 describe.each(['maren', 'trappist-1e'])('a bed that the tide has bared on %s', (name) => {
   it('leaves no mark of the last high water on dry land, or a step would show at its border', () => {
-    const world = buildWorld(planetOf(name), 160, { fallen: 1 });
+    const world = buildWorld(planetOf(name), 160, { tide: { fallen: 1 } });
     const { values, size, middle, half } = world.bed!;
     const marks = marksOf(waterOf(world, 1.25));
     // The shader asks the bed only well inside of its map. See `bedShare`.

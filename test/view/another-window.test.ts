@@ -8,7 +8,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import type { Flotilla } from '../../src/view/flotilla.ts';
 import { MOST_TURNING } from '../../src/view/camera/turning.ts';
-import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import { MAX_LAMPS, type ObjectModel } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { TargetWindow } from '../../src/view/town.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -23,6 +23,8 @@ import { Told } from './living.ts';
 /** A town that nobody draws. It knows where its windows are, and counts how often it is laid out. */
 class Plain extends Told {
   laid = 0;
+  /** What stands in the room that the eye comes to. */
+  room: readonly ObjectModel[] = [];
 
   override setSettlement(...told: Parameters<Told['setSettlement']>): void {
     this.laid += 1;
@@ -37,8 +39,8 @@ class Plain extends Told {
       .multiplyScalar(scale)
       .add(new Vector3(x, y, z));
   }
-  modelsAt(): [] {
-    return [];
+  modelsAt(): readonly ObjectModel[] {
+    return this.room;
   }
 }
 
@@ -164,21 +166,32 @@ function turnsOf(
 
 /** What the tests know about the inside of a town. */
 interface Inside {
-  rooms: { rooms: Map<number, { key: string }> };
+  rooms: { rooms: Map<number, { key: string; people: readonly { key: string; house: number }[] }> };
+  households(): { house: number }[];
   traffic: { people: ReadonlySet<number> };
   staysNow: readonly { person: number; house: number; from: number; to: number }[];
   lights: Float32Array;
 }
 
+/** What a visitor sees behind the window that they leave. */
+interface Left {
+  /** Just before they ask for another window. */
+  before: string;
+  /** In every picture of the turn, although everybody there goes out meanwhile. */
+  during: Set<string>;
+  /** Some seconds after the turn. */
+  after: string;
+  /** The darkest that the lamp has been since it was lit on the way down. */
+  darkest: number;
+  /** Those who are in a room and outside at once, before the turn. */
+  twice: string[];
+}
+
 /**
- * What a visitor sees behind their window just before they ask for another one, and in every picture
- * of the turn. They come down from orbit to a home of which somebody was outside when they arrived,
- * and look into it for some `seconds`.
+ * Leaves a window. The visitor comes down from orbit to a home of which somebody was outside when they
+ * arrived, and looks into it for some `seconds`. The hour stands still from then on.
  */
-function roomLeft(
-  { planetId, years }: { planetId: string; years: number },
-  seconds: number,
-): { before: string; during: Set<string> } {
+function roomLeft({ planetId, years }: { planetId: string; years: number }, seconds: number): Left {
   const planet = findPreset(planetId);
   const facts = derivePlanet(planet.parameters);
   const { state } = runColony(createExperiment(planet, 3, {}, years + 10));
@@ -211,34 +224,90 @@ function roomLeft(
   view.furnished = true;
   view.retarget();
   expect(colony.house).toBe(house);
+  const lamp = (): number => inside.lights[colony.rowOf(house)! * MAX_LAMPS]!;
+  let [wasLit, darkest] = [false, 1];
   const begun = view.position;
   for (let i = 0; i < seconds * PICTURES; i += 1) {
     view.position = Math.min(1, begun + ((1 - begun) * i) / (16 * PICTURES));
     view.advance(1 / PICTURES);
+    wasLit ||= lamp() > 0.99;
+    if (wasLit) darkest = Math.min(darkest, lamp());
   }
-  const shown = (): string => {
-    const lamp = inside.lights[colony.rowOf(house)! * MAX_LAMPS]!;
-    return `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp.toFixed(2)}`;
-  };
+  const shown = (): string =>
+    `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp().toFixed(2)}`;
   const before = shown();
+  const twice = [...inside.rooms.rooms.values()]
+    .flatMap((room) => room.people.map(({ key }) => key))
+    .filter((key) => inside.traffic.people.has(Number(key.replace('person ', ''))));
   const during = new Set<string>();
   visited.clear();
   visited.add(house);
   view.retarget(true);
+  const { households } = inside;
+  vi.spyOn(inside, 'households').mockImplementation(() =>
+    households.call(inside).filter((one) => one.house !== house),
+  );
+  view.setMoment(day, eveningClock(planet.parameters, facts, -0.1));
   do {
     view.advance(1 / PICTURES);
     during.add(shown());
   } while (view.isTurning);
-  return { before, during };
+  for (let i = 0; i < 5 * PICTURES; i += 1) view.advance(1 / PICTURES);
+  return { before, during, after: shown(), darkest, twice };
 }
 
+/** How long a turn takes to a window whose room is there, or never comes. */
+function secondsTo(isThere: boolean): number {
+  const planet = findPreset('undine');
+  const { state } = runColony(createExperiment(planet, 3, {}, 20));
+  const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
+  view.setWorld(planet, buildWorld(planet, 60));
+  view.setRun(state);
+  view.furnished = true;
+  view.position = 1;
+  view.setMoment(20 * DAYS_PER_YEAR, 0.85);
+  const { colonies } = view as unknown as { colonies: readonly [ShownColony] };
+  const nothing = { levels: [{ error: 0.001, mesh: null, request: () => {} }] };
+  if (!isThere) (colonies[0].town as unknown as Plain).room = [nothing as unknown as ObjectModel];
+  view.retarget(true);
+  let seconds = 0;
+  for (; view.isTurning && seconds < 30; seconds += 1 / PICTURES) {
+    view.advance(1 / PICTURES);
+    view.pose(1.6);
+  }
+  return seconds;
+}
+
+describe('a room that is not there yet', () => {
+  it('lets the eye come slowly, but not wait forever', () => {
+    const late = secondsTo(false) - secondsTo(true);
+    expect(late).toBeGreaterThan(3);
+    expect(late).toBeLessThan(7);
+  }, 120_000);
+});
+
 describe('the room that the eye leaves', () => {
-  it('stays the same one until nobody can look in', () => {
-    // In orbit, nobody plans anew who is outside. Somebody who has come home since was missing.
-    const { before, during } = roomLeft({ planetId: 'mars', years: 90 }, 32);
-    expect(before).toContain('person');
-    expect([...during]).toEqual([before]);
+  let left: Left;
+
+  beforeAll(() => {
+    left = roomLeft({ planetId: 'mars', years: 90 }, 32);
   }, 240_000);
+
+  it('holds everybody from the beginning, and nobody who is outside', () => {
+    // In orbit, nobody plans anew who is outside. Somebody who has come home since was missing.
+    expect(left.before).toContain('person');
+    expect(left.darkest).toBeGreaterThan(0.99);
+    // Neighbors who go out as the eye comes down once stayed behind their window as well.
+    expect(left.twice).toEqual([]);
+  });
+
+  it('stays the same one until nobody can look in', () => {
+    expect([...left.during]).toEqual([left.before]);
+  });
+
+  it('changes like all others once the eye has come to the next window', () => {
+    expect(left.after).toMatch(/^ with a lamp of 1/);
+  });
 });
 
 describe('a turn to another window', () => {

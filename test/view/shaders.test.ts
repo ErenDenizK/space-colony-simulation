@@ -124,7 +124,9 @@ describe('programs for the graphics card', () => {
 
   it('are looked at in each way in which pages of the land are drawn', () => {
     const shared = { uPageTable: {}, uPageColor: {}, uPageShape: {} } as never;
-    const { materials } = new GroundPages({} as WebGLRenderer, shared, 1);
+    const gl = { getParameter: () => 1 };
+    const renderer = { getContext: () => gl } as unknown as WebGLRenderer;
+    const { materials } = new GroundPages(renderer, shared, 1);
     const linked = links().map(({ name }) => name);
     for (const { defines, fragmentShader } of Object.values(materials)) {
       const words = Object.keys(defines as object);

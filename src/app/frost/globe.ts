@@ -7,41 +7,42 @@ import type { Planet } from '../../core/planet/parameters.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
 import { createLook } from '../../view/look.ts';
 import type { Vector } from '../../view/terrain.ts';
+import { atOnce, type Job, type Work } from '../../view/work.ts';
 import { make } from '../dom.ts';
 import { likelySide, starOver, type Side } from './globe-eye.ts';
 import { GlobePicture } from './globe-picture.ts';
 
 /** More pixels than this for one of the page would cost much and show nothing. */
 const MOST_DENSITY = 2;
-/**
- * A new planet is drawn coarsely at once and finely a moment later, in milliseconds. So no step holds
- * up the page, and a globe follows whoever moves a value of the planet.
- */
-const SHARP_AFTER = 50;
 /** Turn of the star, in pixels at the edge of the globe, below which nobody would see a change. */
 const LEAST_TURN = 0.3;
 
-/** What the globe was last asked to show. */
 interface Scene {
   planet: Planet;
   facts: PlanetFacts;
   clock: number;
   side: Side;
+  /** The planet with its side and the size of the picture, in one line of text. */
+  key: string;
+  pixels: number;
 }
 
 export class Globe {
   readonly node: HTMLCanvasElement;
   private readonly size: number;
-  private scene: Scene | null = null;
+  private readonly work: Work;
+  /** What the globe was last asked to show, and what its picture shows by now. */
+  private asked: Scene | null = null;
+  private shown: Scene | null = null;
   private picture: GlobePicture | null = null;
-  /** The planet in the picture, in one line of text, and where the star stood when it was lit. */
-  private shown = '';
+  /** Where the star stood when the picture was lit. */
   private star: Vector | null = null;
-  private sharpening = 0;
+  private job: Job<GlobePicture> | null = null;
 
-  /** `size` is its width on the page, in pixels. */
-  constructor(size: number) {
+  /** `size` is its width on the page, in pixels. `work` draws it between the large pictures. */
+  constructor(size: number, work: Work) {
     this.size = size;
+    this.work = work;
     this.node = make('canvas', { class: 'globe', attributes: { 'aria-hidden': 'true' } });
     this.node.style.width = this.node.style.height = `${size}px`;
   }
@@ -49,6 +50,7 @@ export class Globe {
   /**
    * Shows a planet at an hour of the day at its settlement, from 0 at midnight to 1. Another hour
    * takes about a millisecond, and the same hour nothing, so this can be called for every picture.
+   * Another planet comes a few pictures later, or at once with `now`.
    *
    * `side` is what the large picture has chosen (`ColonyView.sideOf`). It has to look for the place
    * of the settlement, which takes seconds. With it, the globe shows the same coasts and the same
@@ -59,38 +61,64 @@ export class Globe {
     facts: PlanetFacts,
     clock: number,
     side: Side = likelySide(planet.parameters),
+    now = false,
   ): void {
-    this.scene = { planet, facts, clock, side };
-    const density = Math.min(MOST_DENSITY, devicePixelRatio);
-    const wanted = JSON.stringify([planet.id, planet.parameters, side, density]);
-    if (wanted === this.shown) {
+    const pixels = Math.round(this.size * Math.min(MOST_DENSITY, devicePixelRatio));
+    const key = JSON.stringify([planet.id, planet.parameters, side, pixels]);
+    const scene = { planet, facts, clock, side, key, pixels };
+    this.asked = scene;
+    if (key === this.shown?.key) {
+      this.shown = scene;
       this.light();
-      return;
-    }
-    this.shown = wanted;
-    this.look(1);
-    clearTimeout(this.sharpening);
-    if (density > 1) this.sharpening = window.setTimeout(() => this.look(density), SHARP_AFTER);
+    } else if (now) {
+      this.job?.stop();
+      this.job = null;
+      this.take(scene, atOnce(pictureOf(scene)));
+    } else if (!this.job) this.draw(scene);
   }
 
-  /** Looks at the planet anew, with so many pixels for each of the page. */
-  private look(density: number): void {
-    const { planet, facts, side } = this.scene!;
-    const pixels = Math.round(this.size * density);
-    this.picture = new GlobePicture(createLook(planet, facts), planet.parameters, side, pixels);
-    this.node.width = this.node.height = pixels;
+  /**
+   * Draws a planet in pieces. Whoever moves one of its values asks for the next long before this
+   * one is there. It still comes to its end, so that the globe follows the hand.
+   */
+  private draw(scene: Scene): void {
+    const job = this.work.add({ name: 'globe', rank: 'now', does: pictureOf(scene) });
+    this.job = job;
+    void job.done.then((picture) => {
+      if (!picture || this.job !== job) return;
+      this.job = null;
+      const asked = this.asked!;
+      // Somebody has gone back to what is there.
+      if (asked.key === this.shown?.key) return;
+      // Meanwhile, only its hour may have changed.
+      const isLast = asked.key === scene.key;
+      this.take(isLast ? asked : scene, picture);
+      if (!isLast) this.draw(asked);
+    });
+  }
+
+  private take(scene: Scene, picture: GlobePicture): void {
+    const { node } = this;
+    this.picture = picture;
+    this.shown = scene;
+    // A canvas that takes on a size makes the page wait until the card is done with the large
+    // picture, for up to 0.4 s, even if it takes on the one that it has.
+    if (node.width !== picture.pixels) node.width = node.height = picture.pixels;
     this.light(true);
   }
 
   /** Lights the planet, if the star has turned so far that one can see it. */
   private light(always = false): void {
-    const { planet, facts, clock, side } = this.scene!;
+    const { planet, facts, clock, side } = this.shown!;
     const { data, pixels } = this.picture!;
     const star = facts.star ? starOver(side.site, planet.parameters, facts, clock) : null;
     if (!always && !this.hasTurned(star, pixels)) return;
     this.star = star;
     this.picture!.light(star);
-    this.node.getContext('2d')!.putImageData(new ImageData(data, pixels, pixels), 0, 0);
+    // Its pixels come from the page. On the graphics card, each of these pictures would wait until the
+    // card is done with the large one, which took up to half a second.
+    const paper = this.node.getContext('2d', { willReadFrequently: true })!;
+    paper.putImageData(new ImageData(data, pixels, pixels), 0, 0);
   }
 
   private hasTurned(star: Vector | null, pixels: number): boolean {
@@ -98,4 +126,9 @@ export class Globe {
     const [x, y, z] = [0, 1, 2].map((i) => star[i]! - this.star![i]!) as [number, number, number];
     return Math.hypot(x, y, z) * pixels > 2 * LEAST_TURN;
   }
+}
+
+function* pictureOf({ planet, facts, side, pixels }: Scene): Generator<void, GlobePicture> {
+  const look = createLook(planet, facts);
+  return yield* GlobePicture.making(look, planet.parameters, side, pixels);
 }
