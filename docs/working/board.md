@@ -149,7 +149,7 @@ In this order. Each step is small, somebody looks at the result, and only then t
 
 1. **Gather what the sessions made.** Done on 2026-12-26: the objects are merged and in the page, a search for losses found nine, all are repaired or listed, and [kept work](kept-work.md) names the branches that are not in. The table below says what is built and still out of reach.
 2. **The quiet colony in a small window**, scene 1: one week in an hour on Maren, no words, one place to stand, and the last two days as a film. The rules stay as they are. Built as `?ui=window` ([decision 0064](../decisions/0064-a-small-window-beside-the-work.md)), and waiting for a real computer and for Eren's verdict.
-3. **A founding that takes time, then days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. The founding is in work: people live in their ship, and homes open one after another, each built by people with names. After it come the days: see decision 0063 for what a trial has shown. What families add to their houses belongs here too: today only the view knows it (`additionsTo` in `src/view/homes.ts`), and the record says nothing about it, although it knows who lives there. In the first film of two days, thirteen houses grew.
+3. **A founding that takes time, then days instead of ten-day steps while the colony is small**, and a record that says who repaired, nursed, and built what. The founding is in work: people live in their ship, and homes open one after another, each built by people with names. The houses are built by hand in the picture ([decision 0079](../decisions/0079-one-act-at-a-time.md)). Greenhouses, the oxygen plant, the clinic, the foundry, and heat wells still follow the labor without anybody at them. After it come the days: see decision 0063 for what a trial has shown. What families add to their houses belongs here too: today only the view knows it (`additionsTo` in `src/view/homes.ts`), and the record says nothing about it, although it knows who lives there. In the first film of two days, thirteen houses grew.
 4. **The storm**, scene 3: one wind that everything answers to, with people who struggle against it.
 5. **The planet in its system**, scene 5: what its place causes, and moving the orbit before the colony is founded.
 
@@ -168,7 +168,7 @@ In this order. Each step is small, somebody looks at the result, and only then t
 | The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
 | Finding a person, a building, or a told moment by a few letters | `src/app/play/find.ts` | It had its place in a layout that is gone. The edges have none for it yet | Scene 1 |
 | Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
-| Land from pages | `?land=pages` | Off until somebody has looked at it on a real Mac | Speed |
+| Pictures that get smaller while the eye moves, and land from pages | `?pace`, `?land=pages` | Off until somebody has looked at them on a real Mac | Speed |
 
 ### After that
 
@@ -228,7 +228,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0078 are taken as well, some of them by work in progress. The next free one is 0079.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0078 are taken as well, some of them by work in progress. 0079 is taken too ([one act at a time](../decisions/0079-one-act-at-a-time.md)). The next free one is 0080.
 
 ## For Eren
 

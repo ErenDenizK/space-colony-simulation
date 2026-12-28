@@ -20,12 +20,31 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
-import { scaffoldCount, scaffoldFrame } from './scaffold.ts';
-import { scaffoldCloth } from './site-cloth.ts';
+import { MOST_STICKS, scaffoldCount, scaffoldFrame, scaffoldStick } from './scaffold.ts';
+import {
+  cart,
+  clothRoll,
+  gearRolls,
+  gearSticks,
+  gearWagon,
+  MOST_ROLLS,
+  MOST_STICKS_LYING,
+  FORK_PARTS,
+  forkPart,
+  rake,
+  ROLL_STEPS,
+  BUNDLE_VARIANTS,
+  bundle,
+  dolly,
+  rammer,
+} from './haulage.ts';
+import { MOST_ACTS } from './raising.ts';
+import { porch } from './porch.ts';
+import { clothAct, scaffoldCloth } from './site-cloth.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
-import { LOAD_VARIANTS, panelStack, stakedPlots, stakes } from './plots.ts';
+import { LOAD_VARIANTS, loosePiece, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
 import { beside, BESIDE_VARIANTS } from './beside.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
@@ -74,7 +93,22 @@ export type SceneryKind =
   | 'scaffold'
   | 'site-cloth'
   | 'panels'
-  | 'stakes';
+  | 'stakes'
+  // What people have in their hands while they build. See `src/view/works.ts`.
+  | 'scaffold-stick'
+  | 'cloth-act'
+  | 'porch'
+  | 'cart'
+  | 'loose-piece'
+  | 'gear-wagon'
+  | 'gear-sticks'
+  | 'gear-rolls'
+  | 'cloth-roll'
+  | 'rake'
+  | 'rammer'
+  | 'dolly'
+  | 'bundle'
+  | 'fork-part';
 export type ObjectKind = StructureKind | SceneryKind;
 
 export interface CatalogEntry {
@@ -197,6 +231,32 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   // One for each shape that a site has asked for. `src/view/sites.ts` chooses.
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
+  // The cloth that goes up just now, apart from all that hangs. See `actVariant`.
+  'cloth-act': {
+    get variants() {
+      return scaffoldCount() * MOST_ACTS;
+    },
+    create: clothAct,
+  },
+  porch: { variants: 1, create: porch },
+  cart: { variants: 1, create: cart },
+  'scaffold-stick': {
+    get variants() {
+      return scaffoldCount() * MOST_ACTS * MOST_STICKS;
+    },
+    create: scaffoldStick,
+  },
+  // What a site is put up with, see `works.ts`. The versions count what lies there.
+  'gear-wagon': { variants: 1, create: gearWagon },
+  'gear-sticks': { variants: MOST_STICKS_LYING + 1, create: gearSticks },
+  'gear-rolls': { variants: MOST_ROLLS + 1, create: gearRolls },
+  'cloth-roll': { variants: ROLL_STEPS, create: clothRoll },
+  rake: { variants: 1, create: rake },
+  rammer: { variants: 1, create: rammer },
+  dolly: { variants: 1, create: dolly },
+  bundle: { variants: BUNDLE_VARIANTS, create: bundle },
+  'fork-part': { variants: FORK_PARTS, create: forkPart },
+  'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.
   panels: { variants: LOAD_VARIANTS, create: panelStack },
   // One for each piece of ground that people have staked out. `src/view/survey/town.ts` chooses.
@@ -216,13 +276,16 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'stores-rack': designed(...Array.from({ length: RACK_STEPS + 1 }, (_, i) => `stores-rack-${i}`)),
 };
 
-/** By kind and version. No name is put together here, because a town asks 100,000 times a second. */
-const models = new Map<ObjectKind, ObjectModel[]>();
+const models = new Map<string, ObjectModel>();
 
 export function objectModel(kind: ObjectKind, variant = 0): ObjectModel {
   const entry = CATALOG[kind];
   const version = variant % entry.variants;
-  let own = models.get(kind);
-  if (!own) models.set(kind, (own = []));
-  return (own[version] ??= entry.create(version));
+  const key = `${kind}/${version}`;
+  let model = models.get(key);
+  if (!model) {
+    model = entry.create(version);
+    models.set(key, model);
+  }
+  return model;
 }
