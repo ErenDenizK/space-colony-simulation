@@ -33,10 +33,12 @@ export type Kind = 'draw' | 'test' | 'shaders' | 'flow';
 /** For a walk through the built page: what `tools/flow.ts` may be told, by the names of its options. */
 export const WALK_WORDS = {
   query: /^[\w=&.*-]{1,200}$/,
-  device: /^(laptop|tablet)$/,
+  device: /^(laptop|tablet|large-tablet)$/,
   engine: /^(chromium|webkit)$/,
   net: /^[\d.]{1,8}(\/\d{1,5})?$/,
-  until: /^[a-z ]{1,40}$/,
+  until: /^[a-zA-Z ]{1,40}$/,
+  // Only our own page, so that nobody can send the browser of the Mac anywhere else.
+  address: /^https:\/\/erendenizk\.github\.io\/space-colony-simulation\/[\w/-]{0,60}$/,
 } as const;
 export type Walk = Partial<Record<keyof typeof WALK_WORDS, string>> & { profile?: boolean };
 
@@ -68,7 +70,7 @@ const LARGE = 512 * 1024 * 1024;
  * On Eren's Mac, plain git stops at a question for a password, and the command line of GitHub knows it. So
  * git asks there, for each command alone and without a change to any setting.
  */
-const SIGN_IN =
+export const SIGN_IN =
   process.platform === 'darwin'
     ? ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']
     : [];
