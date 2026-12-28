@@ -10,8 +10,9 @@ import { planHome, type HomeWorld } from '../../objects/src/homes/plan.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Site } from '../core/colony/types.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
-import { CRATES, GROWN_IDS, homeVariant } from './objects/homes.ts';
+import { CRATES, GROWN_IDS, homeVariant, outlinesFor } from './objects/homes.ts';
 import type { Placement } from './settlement.ts';
+import { wishesOf } from './wishes.ts';
 
 /** Ages at which people found a household of their own and need a house, in days. */
 const FOUNDING_DAYS = [18 * DAYS_PER_YEAR, 36 * DAYS_PER_YEAR] as const;
@@ -60,13 +61,22 @@ export function homesOf(state: ColonyState, facts: PlanetFacts): Map<number, num
   const crew = state.people.filter(({ arrivedDay }) => arrivedDay <= 0).length;
   const houses = state.structures.filter(({ kind }) => kind === 'house');
   const crates: number[] = [];
+  const wishOn = wishesOf(state);
   return new Map(
     houses.map(({ id, builtDay }, number) => {
       const lot = new RandomStream('home', id);
       const bornHere = lot.chance(bornHereOn(builtDay, state)) ? 1 : 0;
       const plan = planHome(world, { number, crew, bornHere });
       const { way } = plan;
-      if (way !== 'crate') return [id, homeVariant({ ...plan, way }, number)];
+      if (way !== 'crate')
+        return [
+          id,
+          homeVariant(
+            { ...plan, way },
+            number,
+            way === 'coil' ? wishOn(builtDay, outlinesFor({ ...plan, way })) : undefined,
+          ),
+        ];
       const crate = nextCrate(id, crates);
       crates.push(crate);
       return [id, crate];
@@ -88,6 +98,7 @@ export function versionsOnPlots(state: ColonyState, facts: PlanetFacts): Map<num
     decision === null ? 0 : state.log[decision]!.day;
   const all = [...state.structures, ...state.projects].sort((a, b) => a.plot - b.plot);
   const crates: number[] = [];
+  const wishOn = wishesOf(state);
   let number = 0;
   return new Map(
     all.map((site) => {
@@ -98,7 +109,15 @@ export function versionsOnPlots(state: ColonyState, facts: PlanetFacts): Map<num
       const plan = planHome(world, { number, crew, bornHere });
       number += 1;
       const { way } = plan;
-      if (way !== 'crate') return [plot, homeVariant({ ...plan, way }, number - 1)];
+      if (way !== 'crate')
+        return [
+          plot,
+          homeVariant(
+            { ...plan, way },
+            number - 1,
+            way === 'coil' ? wishOn(stakedOn(site), outlinesFor({ ...plan, way })) : undefined,
+          ),
+        ];
       const crate = nextCrate(plot, crates);
       crates.push(crate);
       return [plot, crate];

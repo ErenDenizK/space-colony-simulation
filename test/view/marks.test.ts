@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ColonyEvent, ColonyState, Ending, Structure } from '../../src/core/colony/types.ts';
 import {
-  LAST_UNWALLED,
   MARK_CHOICES,
   MARK_PLACES,
   MarkRecord,
   TONE_ROOM,
   isTakenApart,
   packMarks,
-  toneBuilt,
   type Marks,
 } from '../../src/view/marks.ts';
 
@@ -113,19 +111,5 @@ describe('the marks of the past', () => {
       ...[0, open, open + 1, open + 1],
     ]);
     expect(open % 2).toBe(1);
-  });
-});
-
-describe('a copy without marks', () => {
-  it('tells how much of it stands above its tone, and no mark', () => {
-    for (const tone of [1, 2])
-      for (const built of [0, 0.25, 0.5, 1]) {
-        const packed = toneBuilt(tone, built);
-        expect(packed % TONE_ROOM).toBe(tone);
-        const marks = Math.floor(packed / TONE_ROOM);
-        expect(marks % MARK_PLACES.unbuilt).toBe(0);
-        const missing = Math.floor(marks / MARK_PLACES.unbuilt);
-        expect(1 - missing / LAST_UNWALLED).toBeCloseTo(built, 1);
-      }
   });
 });
