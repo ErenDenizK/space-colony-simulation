@@ -1,0 +1,16 @@
+{"name":"Monyn","worldMs":5616,"runMs":73,"outcome":{"kind":"alive","day":2920,"event":167},"structures":65}
+d-bow {"ms":118,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":2328505,"calls":409,"textures":15}
+d-all {"ms":2935,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3084431,"calls":768,"textures":15}
+{"name":"Vemuta","worldMs":3322,"runMs":58,"outcome":{"kind":"alive","day":3290,"event":132},"structures":38}
+v-bow {"ms":143,"eye":[5969,39836,32384],"star":0.04,"clock":0.744,"rain":0,"error":0,"triangles":3098916,"calls":262,"textures":15}
+v-bow2 {"ms":377,"eye":[5969,39836,32384],"star":0.04,"clock":0.744,"rain":0,"error":0,"triangles":3552659,"calls":288,"textures":15}
+{"name":"Titan","worldMs":3418,"runMs":40,"outcome":{"kind":"alive","day":1830,"event":64},"structures":30}
+t-hill {"ms":209,"eye":[-55672,9486,-34436],"star":0.25,"clock":0.4,"rain":0,"error":0,"triangles":3776612,"calls":629,"textures":14}
+t-eve {"ms":191,"eye":[-55672,9486,-34436],"star":0.06,"clock":0.72,"rain":0,"error":0,"triangles":3664471,"calls":617,"textures":14}
+{"name":"Maren","worldMs":5565,"runMs":89,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+w1 {"ms":122,"eye":[-61,0,46],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":4546181,"calls":710,"textures":15}
+w2 {"ms":240,"eye":[-228,5,-91],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":4573400,"calls":808,"textures":15}
+w3 {"ms":231,"eye":[-84357,12220,1726],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":4318064,"calls":682,"textures":15}
+m-c0 {"ms":148,"eye":[-84357,12220,1726],"star":0.21,"clock":0.713,"rain":19.9,"error":0,"triangles":4429285,"calls":566,"textures":15}
+{"name":"Ebve","worldMs":2739,"runMs":96,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
+r-open {"ms":57,"eye":[9956,33178,25596],"star":0.18,"clock":0.708,"rain":0,"error":0,"triangles":2811060,"calls":353,"textures":14}
