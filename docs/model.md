@@ -171,19 +171,6 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Long dunes | Rows from east to west, 1.7 km apart and 45 to 110 m high, on plains where the wind lifts loose grains and the air has more than about 0.1 bar. Not where seas cover half of the planet, nor under snow | Measured on Titan: [about 100 m high][long-dunes], and [2.7 km apart on average][dune-rows], or 1 to 3 km in an older survey (excerpts). We keep the shorter distance, so that the small planet in the picture does not hide them. The limits of wind and air, and the use on other worlds, are invented. So is how much darker the sand is: up to half as bright where smog rains down grains, and a tenth darker elsewhere |
 | Rise of the plain toward a wall | The foot of a wall stands at least 4.5% of its distance above the town | Invented, so that the small planet in the picture doesn't hide it |
 
-### Places that the program proposes
-
-`src/core/land/proposals.ts`, `outlook.ts`, and `why.ts`. [Decision 0083](decisions/0083-places-that-the-program-proposes.md) says why. Distances are those of the picture, whose planet is small.
-
-| What | Rule | How sure |
-| --- | --- | --- |
-| Level enough for a town | At most 16 m between the lowest and the highest ground within 170 m | Invented, close to what `site.ts` puts up with |
-| Water near | A sea within 450 m, frost on more than 40% of the ground, or at least 5% of ice in the ground | Invented |
-| What an impact lays open | Rock from a depth of a tenth of the width of the crater | From memory, after Melosh 1989, for simple craters. For the widest it is too much |
-| Sight | Haze leaves 5% of what lies one sight away. Land counts less the farther away it is | Derived from the haze of the picture. The weight is invented |
-| A beautiful view | A sum of seven parts, listed in `bestOutlook` | Invented, and set by looking at pictures |
-| Height of the star at noon | For the middle between summer and winter | Derived |
-
 ### What stands in the wind, in the picture only
 
 `src/view/settling.ts`, `src/view/ways.ts`, and `src/view/shaders/settled.ts`. The simulation doesn't know them. `Footing` in `src/core/planet/footing.ts` says how loose, wet, snowy, or frozen the ground is, and how far gusts exceed the wind that lifts sand.

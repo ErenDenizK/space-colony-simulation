@@ -10,7 +10,15 @@
  */
 
 import { execFile, execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -33,10 +41,13 @@ export type Kind = 'draw' | 'test' | 'shaders' | 'flow';
 /** For a walk through the built page: what `tools/flow.ts` may be told, by the names of its options. */
 export const WALK_WORDS = {
   query: /^[\w=&.*-]{1,200}$/,
-  device: /^(laptop|tablet)$/,
+  device: /^(laptop|tablet|large-tablet)$/,
   engine: /^(chromium|webkit)$/,
+  visitor: /^(new card|comes back)$/,
   net: /^[\d.]{1,8}(\/\d{1,5})?$/,
-  until: /^[a-z ]{1,40}$/,
+  until: /^[a-zA-Z ]{1,40}$/,
+  // Only our own page, so that nobody can send the browser of the Mac anywhere else.
+  address: /^https:\/\/erendenizk\.github\.io\/space-colony-simulation\/[\w/-]{0,60}$/,
 } as const;
 export type Walk = Partial<Record<keyof typeof WALK_WORDS, string>> & { profile?: boolean };
 
@@ -68,7 +79,7 @@ const LARGE = 512 * 1024 * 1024;
  * On Eren's Mac, plain git stops at a question for a password, and the command line of GitHub knows it. So
  * git asks there, for each command alone and without a change to any setting.
  */
-const SIGN_IN =
+export const SIGN_IN =
   process.platform === 'darwin'
     ? ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']
     : [];
@@ -148,7 +159,13 @@ export function treeWith(folder: string, job: Job): string {
   const env = { GIT_INDEX_FILE: join(aside, 'index') };
   try {
     const index = resolve(folder, local(folder, ['rev-parse', '--git-path', 'index']));
-    if (existsSync(index)) copyFileSync(index, env.GIT_INDEX_FILE);
+    if (existsSync(index)) {
+      copyFileSync(index, env.GIT_INDEX_FILE);
+      // With the time of the copy, git would take a file for unchanged that was edited after the index was
+      // written, in the same second, and to the same length.
+      const { atime, mtime } = statSync(index);
+      utimesSync(env.GIT_INDEX_FILE, atime, mtime);
+    }
     local(folder, ['add', '-u'], { env });
     const there = SENT.filter((name) => existsSync(join(folder, name)));
     if (there.length > 0) local(folder, ['add', '--', ...there], { env });
