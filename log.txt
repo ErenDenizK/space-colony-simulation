@@ -1,8 +1,26 @@
-{"name":"Orgovel","worldMs":5175,"runMs":91,"outcome":{"kind":"alive","day":4380,"event":196},"structures":65}
-a1 {"ms":73,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":2500254,"calls":462,"textures":15,"pages":{"kept":488,"drawn":532}}
-a2 {"ms":69,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":880274,"calls":195,"textures":15,"pages":{"kept":488,"drawn":532}}
-other {"ms":57,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":514275,"calls":132,"textures":15,"pages":{"kept":1014,"drawn":1058}}
-a3 {"ms":132,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":968280,"calls":228,"textures":15,"pages":{"kept":1014,"drawn":1058}}
-town-pages {"ms":133,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":2761355,"calls":593,"textures":15,"pages":{"kept":1024,"drawn":1170}}
-{"name":"Orgovel","worldMs":5201,"runMs":99,"outcome":{"kind":"alive","day":4380,"event":196},"structures":65}
-town-pixels {"ms":135,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":2721359,"calls":585,"textures":15}
+{"name":"Veduras","worldMs":3398,"runMs":85,"outcome":{"kind":"alive","day":4380,"event":230},"structures":62}
+c-048 {"ms":102,"eye":[6321,35589,28732],"star":0.15,"clock":0.726,"rain":0,"error":0,"triangles":3027326,"calls":236,"textures":15}
+c-049 {"ms":90,"eye":[6295,35589,28737],"star":0.15,"clock":0.726,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-050 {"ms":90,"eye":[6269,35589,28743],"star":0.14,"clock":0.727,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-051 {"ms":92,"eye":[6243,35589,28749],"star":0.14,"clock":0.727,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-052 {"ms":89,"eye":[6218,35589,28754],"star":0.13,"clock":0.728,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-053 {"ms":92,"eye":[6192,35589,28760],"star":0.13,"clock":0.728,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-054 {"ms":91,"eye":[6166,35589,28766],"star":0.13,"clock":0.729,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-055 {"ms":96,"eye":[6140,35589,28771],"star":0.12,"clock":0.73,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-056 {"ms":90,"eye":[6114,35589,28777],"star":0.12,"clock":0.73,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-057 {"ms":91,"eye":[6088,35589,28782],"star":0.12,"clock":0.731,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-058 {"ms":94,"eye":[6062,35589,28787],"star":0.11,"clock":0.731,"rain":0,"error":0,"triangles":3026851,"calls":242,"textures":15}
+c-059 {"ms":92,"eye":[6037,35589,28793],"star":0.11,"clock":0.732,"rain":0,"error":0,"triangles":3011913,"calls":241,"textures":15}
+{"name":"Monyn","worldMs":5688,"runMs":68,"outcome":{"kind":"alive","day":2920,"event":167},"structures":65}
+d-000 {"ms":140,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":1.9,"error":0,"triangles":2990293,"calls":720,"textures":15}
+d-001 {"ms":125,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0.9,"error":0,"triangles":996661,"calls":285,"textures":15}
+d-002 {"ms":121,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0.2,"error":0,"triangles":995269,"calls":285,"textures":15}
+d-003 {"ms":119,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":994743,"calls":281,"textures":15}
+d-004 {"ms":120,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":1048415,"calls":291,"textures":15}
+d-005 {"ms":125,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":2869864,"calls":618,"textures":15}
+d-006 {"ms":120,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":993395,"calls":281,"textures":15}
+d-007 {"ms":115,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":1008307,"calls":282,"textures":15}
+d-008 {"ms":117,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":1007234,"calls":282,"textures":15}
+d-009 {"ms":119,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":1007054,"calls":282,"textures":15}
+d-010 {"ms":118,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":1006964,"calls":282,"textures":15}
+d-011 {"ms":113,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":1006814,"calls":282,"textures":15}
