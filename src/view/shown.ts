@@ -232,8 +232,12 @@ export class ShownColony {
   private reading: Reading;
   /** The window that the descent ends at. */
   target: TargetWindow | null = null;
-  /** The window that the eye just turns away from. Until it is far, everything there stays. */
+  /** The window that the eye turns away from. Everything around it stays until nobody sees that. */
   private leaving: TargetWindow | null = null;
+  /** Whether the eye is nearer to the next window than to the one that it leaves. */
+  private isBehind = false;
+  /** How the lamps burn in the picture. */
+  private burnsNow = new Float32Array(0);
   /** Who has the front window of every home of theirs: whoever is followed, or was until now. */
   private atFront: number | null = null;
   /** The place that a free eye looks at. People are drawn around it, and not around the target. */
@@ -820,14 +824,25 @@ export class ShownColony {
     this.giveFront(person);
   }
 
+  /**
+   * The eye is nearer to the next window now, so the lamp there throws the shadows. The rooms that it
+   * comes from stay as they are, because their lamps would go out for whoever is let go, and all of
+   * the town would be laid out anew while the eye flies.
+   */
+  passMiddle(): void {
+    this.isBehind = true;
+    this.town.setLights(this.burnsNow, this.target);
+  }
+
   /** The eye turns away from a window, or has left it with null. */
   leave(window: TargetWindow | null): void {
     this.leaving = window;
+    this.isBehind = false;
     if (!window && this.atFront !== this.followed) this.giveFront(this.followed);
   }
 
   get isLeaving(): boolean {
-    return this.leaving !== null;
+    return this.leaving !== null && !this.isBehind;
   }
 
   private giveFront(person: number | null): void {
@@ -887,6 +902,8 @@ export class ShownColony {
     // For a tool, no time passes from one picture to the next.
     const seconds = this.isExact || (moved === 0 && !playing && passed === 0) ? null : moved;
     if (seconds === null) this.isNewPicture = true;
+    // Everything in the picture changes now, so what the eye has left may change as well.
+    if (this.isBehind && (seconds === null || playing)) this.leave(null);
     this.isPlaying = playing;
     this.isJump ||= seconds === null || playing;
     if (this.isJump) this.movingOut.jump();
@@ -1094,7 +1111,8 @@ export class ShownColony {
         kind === 'house' && isEarthen(variant) ? this.reading.ages.toneAt(structure, this.day) : 1,
       ),
     );
-    this.town.setLights(allLights, this.leaving ?? this.target);
+    this.burnsNow = allLights;
+    this.town.setLights(allLights, this.isBehind ? this.target : (this.leaving ?? this.target));
     this.sendOut(closeUp, watch);
     this.move(watch.walked, true, !watch.playing);
   }
@@ -1992,6 +2010,28 @@ export class ShownColony {
     return found;
   }
 
+  /** Whether the eye could go to a house: one that stands, and that suits whoever asks. */
+  private isHome(row: number, suits: (structure: number) => boolean): boolean {
+    const { kind, structure } = this.plan.placements[row]!;
+    const stands = kind === 'house' && this.growthOf(row) >= 1 && suits(structure!);
+    return stands && !this.isTakenApart(structure);
+  }
+
+  private isLit(row: number): boolean {
+    return (this.due[row * MAX_LAMPS] ?? 0) > 0;
+  }
+
+  /** Whether there is a lit window that somebody who knows the `visited` houses has not seen. */
+  hasNew(visited: ReadonlySet<number>, suits: (structure: number) => boolean): boolean {
+    return this.plan.placements.some(
+      ({ structure }, row) =>
+        this.isHome(row, suits) &&
+        this.isLit(row) &&
+        !visited.has(structure!) &&
+        !this.isUnderCloth(row),
+    );
+  }
+
   /**
    * Picks a lit front window with a free view, so that the eye can come close.
    * Once nobody is left, it prefers a home of the last people alive.
@@ -2001,7 +2041,7 @@ export class ShownColony {
     visited: ReadonlySet<number>,
     suits: (structure: number) => boolean = () => true,
   ): TargetWindow | null {
-    const { plan, due: lights } = this;
+    const { plan } = this;
     const { planet, facts } = this.place;
     const stands = (row: number): boolean => this.growthOf(row) >= 1;
     const star = facts.star
@@ -2015,11 +2055,10 @@ export class ShownColony {
       const { width, depth } = objectModel(kind, variant);
       return [{ other, kind, x, z, scale, reach: Math.max(width, depth) * 0.5 * scale }];
     });
-    const rated: { row: number; score: number }[] = [];
+    const rated: { row: number; score: number; isNew: boolean }[] = [];
     plan.placements.forEach((p, row) => {
-      if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
-      if (this.isTakenApart(p.structure)) return;
-      const lit = (lights[row * MAX_LAMPS] ?? 0) > 0;
+      if (!this.isHome(row, suits)) return;
+      const lit = this.isLit(row);
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
@@ -2047,12 +2086,14 @@ export class ShownColony {
         facing * 2 +
         shade * 1.5 -
         Math.hypot(p.x, p.z) * 0.002;
-      rated.push({ row, score });
+      rated.push({ row, score, isNew: visited.size > 0 && lit && !visited.has(p.structure!) });
     });
     // Before a house at work, the eye would end at bare cloth.
     const open = rated.filter(({ row }) => !this.isUnderCloth(row));
     if (open.length > 0) rated.splice(0, rated.length, ...open);
-    rated.sort((a, b) => b.score - a.score);
+    // Where every home stands behind another, a poor view of a new one is still worth more than the
+    // best view of one that the visitor has seen.
+    rated.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.score - a.score);
     // Of the best ones, the eye takes the first that it can reach. On the ground, it always can.
     const reached = plan.aloft
       ? rated.slice(0, 12).find(({ row }) => this.bendTo(row) !== null)
