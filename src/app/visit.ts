@@ -94,8 +94,11 @@ const SKY_SINE = 0.12;
 
 /** Milliseconds that the still picture waits at most for a slow card to finish the first live one. */
 const MOST_FOR_CARD = 60_000;
-/** Milliseconds for which a still picture may stay longer, so that less has to be made ready after it. */
-const WARMING_MILLISECONDS = 1200;
+/**
+ * Milliseconds for which a still picture may stay longer, so that less has to be made ready after it. A card that
+ * has been here before needs far less.
+ */
+const WARMING_MILLISECONDS = 3000;
 /** A face may say more than the usual two sides. */
 const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 

@@ -423,6 +423,11 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
 const LONGEST_DRAW = 10_000;
 /** So many pictures come between two first draws while somebody does something. */
 const PICTURES_OF_REST = 12;
+/**
+ * What can wait leaves the card alone for so many times as long as its last draw took. A town that somebody only
+ * watches would stutter for half a minute otherwise.
+ */
+const TIMES_OF_REST = 4;
 
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
@@ -700,6 +705,8 @@ export class Stage {
   private readonly firstDraws: FirstDraws;
   /** Tiny images of each kind that something is drawn into, and tiny corners of each layout. */
   private tiny: ReturnType<Stage['tinyThings']> | null = null;
+  /** Until when what can wait leaves the card alone, by the clock of the page. */
+  private restsUntil = 0;
   /** Pictures for which `warmUp` still leaves the card alone. */
   private rest = 0;
   /** Whether the last picture has left something out that has yet to draw for the first time. */
@@ -1483,8 +1490,8 @@ export class Stage {
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
-    const { now, later } = this.groundPrograms(world);
-    this.eyes.expect([...now, ...later, ...this.samples, this.tornSample]);
+    const { first, now, later } = this.groundPrograms(world);
+    this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
     this.eyes.onWish = (kind) => this.askForEyes(kind);
@@ -1496,20 +1503,27 @@ export class Stage {
    * Draws out of sight with one program that no picture has used yet. The page calls it after each
    * picture. Each of these draws holds the card for a moment, so the next one waits until the card is done
    * with the last. They come one after another only while nobody would notice, or while somebody waits
-   * for them. What the way down does without, and then the other eyes, always wait for calm.
+   * for them. What the way down does without, and then the other eyes, always wait for calm, and
+   * leave pauses between them.
    */
   warmUp(pace: 'awaited' | 'calm' | 'busy'): void {
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
     const isAwaited = pace === 'awaited' || this.isMissing || this.eyes.isWaiting;
     if (pace === 'busy' && !isAwaited && this.rest > 0) return;
+    const start = performance.now();
+    if (!isAwaited && !this.firstDraws.isCold && start < this.restsUntil) return;
     if (this.firstDraws.draw(1, pace === 'calm') === 0) {
       if (pace === 'calm') this.askForEyes();
       return;
     }
     this.rest = PICTURES_OF_REST;
     this.isWarming = true;
-    void this.drawn(LONGEST_DRAW).then(() => (this.isWarming = false));
+    void this.drawn(LONGEST_DRAW).then(() => {
+      const now = performance.now();
+      this.restsUntil = now + TIMES_OF_REST * (now - start);
+      this.isWarming = false;
+    });
   }
 
   /** Does as much of the same as fits into `most` milliseconds, while a still picture covers the page. */
@@ -1603,9 +1617,10 @@ export class Stage {
       ...{ material, into, corners: copies },
       way: 'many',
     });
-    const { now, later } = this.groundPrograms(world);
+    const { first, now, later } = this.groundPrograms(world);
     const onGround = (one: RawShaderMaterial): Use => alone(one, this.tinyGround(one), scene);
     return [
+      ...first.map(onGround),
       alone(look.cloudWorld ? this.deckMaterial : this.airMaterial, screen, tiny.air),
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
@@ -1627,34 +1642,40 @@ export class Stage {
   }
 
   /**
-   * What draws the ground of a world, from far away and from nearby: what the way down needs now, and what
-   * is cheaper, or for two towns side by side, and comes later. See `drawersOf`.
+   * What draws the ground of a world, from far away and from nearby: what takes the
+   * card longest, what else the way down needs, and what is cheaper, or for two towns side by side, and
+   * comes later. See `drawersOf`.
    */
   private groundPrograms({
     look,
     sea,
     pageMap,
-  }: WorldData): Record<'now' | 'later', RawShaderMaterial[]> {
-    if (look.cloudWorld) return { now: [], later: [] };
+  }: WorldData): Record<'first' | 'now' | 'later', RawShaderMaterial[]> {
+    if (look.cloudWorld) return { first: [], now: [], later: [] };
     const { materials: own } = this;
     const isPaged = this.pages !== null && pageMap !== null;
     const [ground, near] = sea ? [own.dryLand, own.nearDryLand] : [own.terrain, own.nearTerrain];
     const [far, close] = isPaged ? [own.land, own.nearLand] : [ground, near];
     const { some, all } = this.afar.get(ground)!;
     const shore = this.afar.get(own.shore)!;
+    // The shore holds land, water, waves, and ice. The first draw of its program takes a Mac 1.5 to 2 s,
+    // four times as long as any other. The one with the land from far above in it can draw all of the way
+    // down, and the finer ground around the eye shares the part that takes so long.
     const now = [
       ...[own.blocks, all, this.afar.get(far)!.some, far],
-      ...(sea ? [shore.all, shore.some, own.shore, own.surf, own.openSea] : []),
-      ...[close, ...(sea ? [own.nearShore, own.nearSea] : [])],
+      ...(sea ? [shore.all, own.surf, own.openSea] : []),
+      ...[close, ...(sea ? [this.afar.get(own.nearShore)!.some, own.nearSea] : [])],
     ];
     const smooth = (one: RawShaderMaterial): RawShaderMaterial[] => [one, this.afar.get(one)!.some];
     const later = [
       ...(sea ? [] : isPaged ? [...smooth(own.smoothLand), own.nearSmoothLand] : []),
-      ...(sea ? [] : [this.afar.get(own.smooth)!.all]),
+      ...(sea ? [own.shore, own.nearShore] : [this.afar.get(own.smooth)!.all]),
       ...[ground, some, near],
       ...(sea ? [] : [...smooth(own.smooth), own.nearSmooth]),
     ];
-    return { now, later: later.filter((one) => !now.includes(one)) };
+    // Behind the still picture of the opening, there is time for little more than the longest of them.
+    const first = sea ? [shore.some] : [];
+    return { first, now, later: later.filter((one) => !now.includes(one)) };
   }
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
@@ -1750,7 +1771,8 @@ export class Stage {
   /** What draws the finer ground around the eye. */
   private nearPrograms({ sea }: WorldData): Material[] {
     const { nearShore, nearDryLand, nearSea, nearTerrain, nearSmooth } = this.materials;
-    return sea ? [nearShore, nearDryLand, nearSea] : [nearTerrain, nearSmooth];
+    if (!sea) return [nearTerrain, nearSmooth];
+    return [this.afar.get(nearShore)!.some, nearShore, nearDryLand, nearSea];
   }
 
   /** The same and all else that this planet can need, in the order in which the eye comes to it. */
@@ -2909,9 +2931,9 @@ export class Stage {
     const wide = half * NEAR_MESH;
     const { nearLand, nearDryLand, nearTerrain, nearShore, nearSea } = materials;
     const isDrawable = [
-      isPaged ? nearLand : sea ? nearDryLand : nearTerrain,
-      ...(sea ? [nearShore, nearSea] : []),
-    ].every((one) => this.canTake(one));
+      [isPaged ? nearLand : sea ? nearDryLand : nearTerrain],
+      ...(sea ? [[nearShore, this.afar.get(nearShore)!.some], [nearSea]] : []),
+    ].every((any) => any.some((one) => this.canTake(one)));
     if (
       !isNear ||
       !isDrawable ||
