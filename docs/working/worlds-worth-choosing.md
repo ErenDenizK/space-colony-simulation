@@ -104,6 +104,7 @@ Up to the halt it is about 18 scaffolds, and nearly 70 in all. Ruins rank first 
 
 | | Step | What one sees or tries | It stops if | Size |
 |---|---|---|---|---|
+| 0 | **Why did it end?** | Touch one event in the past, and the town lives again many times without it. Also the scale for every rule below | Nobody understands the answer without help | 1 |
 | 1 | **Marrow's last nights** | The same days from one spot, with today's lamps and with true ones. One day of work | Fewer than 7 of 10 strangers say who was last and why | ¼ |
 | 2 | **The last lamp,** whole | The eye, the last nights, questions after the end, a mark, clean stones | The lit town looks alive to more than 3 of 10 | 2 |
 | 3 | **Stand there,** and **the sun keeps the date** | Ten stands on two worlds. One shore in two seasons | Fewer than 5 of 10 stands are worth it | 1¼ |
@@ -122,6 +123,8 @@ Up to the halt it is about 18 scaffolds, and nearly 70 in all. Ruins rank first 
 | 15 | **Native life** | A year of color from space | Over 3 of 10 take it for a wrong sea | 4 |
 | 16 | **Under the ice** | One still from below, then the shaft | It loses to the town above in half of the pairs | 6 |
 | 17 | **A second town,** then the one that follows the dawn | Two towns of one star, then three on a circle | A dug-in town on warm ground does as well | 11 to 13 |
+
+**Changed by [five trials](five-trials.md) on the same day.** Step 0 is new. Where ships come, the visitor soon loads the next one, a step of its own after step 4. In step 6, a dangerous place also has to give something that no other has, because blows alone only kill. In step 7, a town makes one great choice that one can see from above, and the council may not repair what it gave up. A sea that turns green after a leak joins step 15.
 
 A stop ends a form, not a wish: the feature comes back to Eren in another form. **Side by side:** step 1, the stands of step 3, and step 4. Later 7 and the choosing in 6, and the pages of 9 and 11.
 

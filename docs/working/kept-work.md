@@ -16,3 +16,4 @@ Do not merge these branches again, because Git takes them for merged. Take a cha
 | `eef0276` | A common hall where a town meets | It looked like a second school | Give it a design of its own if it is wanted |
 | `fb82347`, `d268e07` | Fine dust in people's lungs, and a water main that freezes and bursts | Their effect was no larger than chance in 96 paired runs | Nothing. They are kept as a record |
 | `d67657f`, `320547a` | Diary of the extension drill | Its findings are in decision 0028 and in `docs/opportunities.md` | Nothing |
+| `21454b56`, `bfb2533e`, `731849f1`, `c2bf7836` | Four trials in the rules: a land that strikes, votes that follow from what a town lived through, loads for the ships, a sea that turns green | Each holds only in part, and three call themselves rules 21 | Take the parts named in [five trials](five-trials.md), one after the other |
