@@ -10,6 +10,7 @@ import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/door
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
 import { shadeIn } from '../../src/view/shades.ts';
+import { bondsOn, STRANGERS } from '../../src/view/stance.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { MOST_WALKERS, Traffic, type Outsider, type Plan } from '../../src/view/traffic.ts';
 import { Places } from '../../src/view/places.ts';
@@ -65,7 +66,7 @@ function crowdOn(): {
       traffic.plan(
         {
           ...{ outings, seconds, anew, fast },
-          near: { x: 0, z: 0 },
+          ...{ near: { x: 0, z: 0 }, bondOf: bondsOn(state, day) },
           stands: (row) => {
             // What a test adds to the town stands from the first moment.
             const { structure = null, until } = plan.placements[row] ?? {};
@@ -148,6 +149,7 @@ describe('people outside', () => {
       {
         outings: new ErrandRecord(nobody, []).on(12_000, 0.5),
         ...{ seconds: 2, near: { x: 0, z: 0 }, anew: false, fast: true, stands: () => true },
+        bondOf: () => STRANGERS,
       },
       () => ({ ageYears: 30, height: 1, shade: 0.5 }),
     );
@@ -321,6 +323,7 @@ describe('two who live in different houses', () => {
           {
             ...{ outings: { errands, homes, idle, living }, seconds, anew: seconds === 0 },
             ...{ near: { x: 0, z: 0 }, fast: false, stands: () => true },
+            bondOf: bondsOn(state, day),
           },
           looksOn(day),
         );
@@ -432,7 +435,7 @@ describe('somebody in front of a door', () => {
         traffic.plan(
           {
             ...{ outings: record.on(day, 0.4), seconds, anew: false, fast: true },
-            ...{ near: { x: 0, z: 0 }, stands: () => true, ...more },
+            ...{ near: { x: 0, z: 0 }, stands: () => true, bondOf: bondsOn(state, day), ...more },
           },
           looksOn(day),
         );

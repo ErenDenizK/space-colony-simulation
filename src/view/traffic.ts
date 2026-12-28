@@ -13,7 +13,9 @@
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
-import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
+import { apartInLine, apartOnTheWay, STRANGERS, type BondOf } from './stance.ts';
+import { standsFor } from './arriving.ts';
+import { companyFor, IN_LINE, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
@@ -33,7 +35,6 @@ import {
   leadsPast,
   metersLeft,
   NO_SHIFT,
-  regroup,
   slowDown,
   spotsOf,
   stageOf,
@@ -54,12 +55,8 @@ const MOST_STARTS = 2;
 const START_SECONDS = 25;
 /** Nobody goes aside closer to a door than this, in meters. */
 const ROOM_FROM = 0.8;
-/** Those who go together stand this far apart at their goal, in meters. */
-const STAND_APART = 0.8;
-/** Whoever mends something stands this far beside its door, in meters. */
-const BESIDE_DOOR = 1.4;
-/** Two may stand this close to each other, in meters. */
-const LEAST_APART = 0.7;
+/** Nobody is put somewhere along their way closer to others than this, in meters. */
+const FREE = 0.8;
 /** How much wider than a body a cart is on each side, in meters. */
 const CART_WIDER = 0.3;
 /** What one figure's walk is ahead of the next one's, in meters. */
@@ -104,6 +101,8 @@ export interface Plan {
   fast: boolean;
   /** Whether a building stands and is used on this day. */
   stands: (row: number) => boolean;
+  /** What two people are to each other on this day. */
+  bondOf: BondOf;
 }
 
 /** Tells people who build where to go next. See `works.ts`. */
@@ -142,6 +141,7 @@ export class Traffic {
   foreman: Foreman | null = null;
   /** Which buildings stood and were used on the day of the last plan. */
   private stands: Plan['stands'] = () => true;
+  private bondOf: BondOf = () => STRANGERS;
   private places: Places;
   private readonly height: HeightProbe;
   private rowOf: ReadonlyMap<number, number> = new Map();
@@ -207,48 +207,32 @@ export class Traffic {
   }
 
   /**
-   * Where each of a group stands at its goal: side by side before it, and beside whoever is there
-   * already or on the way there. Whoever mends something does not stand before its door.
+   * Sends a walk from one of its ends to the other, or from where it is. `stood` tells where they
+   * stand before it. Then somebody else may lead, so that nobody walks through the others.
    */
-  private spotsAt(walk: Walk, { key, heading }: Place): Spot[] {
-    const [x, , z] = pointAt(walk.line, lengthOf(walk.line));
-    const taken = this.walks.flatMap((other) => (other === walk ? [] : (other.spots ?? [])));
-    const from = key.startsWith('mend') ? BESIDE_DOOR : 0;
-    // Nobody has to walk through the others to get to a place of their own.
-    const arriving = inCompany(walk.line, lengthOf(walk.line), walk.figures.length);
-    const last = (walk.figures.length - 1) / 2;
-    const spotsFrom = (beside: number): Spot[] => {
-      const row = walk.figures.map((_, i): Spot => {
-        const right = beside + (i - last) * STAND_APART;
-        return [x - Math.cos(heading) * right, z + Math.sin(heading) * right];
-      });
-      return shortestOrder(arriving, row).map((i) => row[i]!);
-    };
-    let spots = spotsFrom(from);
-    for (let step = 0; step < 8; step += 1) {
-      const beside = (from + Math.ceil(step / 2) * STAND_APART) * (step % 2 === 0 ? 1 : -1);
-      spots = spotsFrom(beside);
-      const isFree = spots.every(([a, b]) =>
-        taken.every(([c, d]) => Math.hypot(a - c, b - d) > LEAST_APART),
-      );
-      if (isFree) break;
-    }
-    return spots;
-  }
-
-  /** Sends a walk from one of its ends to the other, or from where it is. */
   private setOut(
     walk: Walk,
     from: Place,
     to: Place,
     seconds: number,
-    here?: { corners: number[]; moving: boolean },
+    { here, stood }: From = {},
   ): void {
     const corners = here?.corners ?? this.places.between(from.path, to.path, this.stands);
     walk.from = from;
     walk.to = to;
     walk.turn = null;
     walk.line = this.lineBetween(corners, here ? null : from, to);
+    const companyOf = (order: readonly number[]): Walk['company'] => {
+      const people = order.map((row) => walk.figures[row]!.person);
+      return companyFor(people.length, (one, other) =>
+        apartOnTheWay(this.bondOf(people[one]!, people[other]!)),
+      );
+    };
+    if (stood) {
+      const order = shortestOrder(stood, (one) => inCompany(walk.line, 0, companyOf(one)));
+      walk.figures = order.map((row) => walk.figures[row]!);
+    }
+    walk.company = companyOf(walk.figures.map((_, row) => row));
     const inside = (place: Place): number => {
       const points = place.passage?.points ?? [];
       return points.slice(1).reduce((sum, [x, y, z], i) => {
@@ -271,14 +255,15 @@ export class Traffic {
       inOpens: to.passage?.openSeconds ?? 0,
       innerOpens: to.passage?.innerSeconds ?? 0,
       moving: here?.moving ?? false,
-      gaps: walk.figures.map((_, i) => COMPANY[i]!.behind),
+      gaps: walk.company.map((_, i) => i * IN_LINE),
       staySeconds: this.stayAt(walk, to, luck),
     };
-    walk.spots = to.passage
+    const others = this.walks.filter((other) => other !== walk);
+    walk.stands = to.passage
       ? null
       : to.isExact
-        ? [[to.path[0]!, to.path[1]!]]
-        : this.spotsAt(walk, to);
+        ? [{ x: to.path[0]!, z: to.path[1]!, heading: to.heading }]
+        : standsFor(walk, to, others, this.bondOf);
     walk.began = seconds;
   }
 
@@ -316,8 +301,9 @@ export class Traffic {
 
   /** Fits the figures to a day. `looksOf` tells what a person looks like on it. */
   plan(plan: Plan, looksOf: (person: number) => Appearance): void {
-    const { outings, seconds, near, anew, fast, stands } = plan;
+    const { outings, seconds, near, anew, fast, stands, bondOf } = plan;
     this.stands = stands;
+    this.bondOf = bondOf;
     this.pending = [];
     if (anew) this.walks = [];
     else this.at(seconds);
@@ -404,7 +390,16 @@ export class Traffic {
       ...{ home, goal, fetches, from: home, to: goal },
       line: { points: new Float32Array(6), along: new Float32Array(2) },
       trip: {} as Trip,
-      ...{ began: 0, spots: null, pace: 1, stood: 0, waits: null, file: 0, turn: null },
+      ...{
+        began: 0,
+        company: [],
+        stands: null,
+        pace: 1,
+        stood: 0,
+        waits: null,
+        file: 0,
+        turn: null,
+      },
       ...{ isOutdated: false, isOver: false },
     };
     const luck = new RandomStream('round', errand.people[0]!, goal.key);
@@ -642,13 +637,14 @@ export class Traffic {
   }
 
   /** Sends a walk another way from where it is, on the path of `from`. */
-  private redirect(walk: Walk, from: Place, to: Place, seconds: number): void {
+  private redirect(walk: Walk, from: Place, to: Place, seconds: number, stood?: Spot[]): void {
     const { atMeters, pace } = momentOf(walk.trip, seconds - walk.began);
     const [x, , z] = pointAt(walk.line, atMeters);
     const cornersFrom = (atX: number, atZ: number): number[] =>
       this.places.between(restOf(from.path, atX, atZ), to.path, this.stands);
     if (pace * walk.pace < MOVES) {
-      this.setOut(walk, from, to, seconds, { corners: cornersFrom(x, z), moving: false });
+      const here = { corners: cornersFrom(x, z), moving: false };
+      this.setOut(walk, from, to, seconds, { here, stood });
       return;
     }
     // Whoever walks goes on for a step, and then takes the bend.
@@ -660,7 +656,10 @@ export class Traffic {
     const [cx = x, cz = z] = corners.slice(2);
     const isBack = (cx - x - dx) * dx + (cz - z - dz) * dz < 0;
     if (isBack && walk.figures.length > 1) walk.turn = { from, to };
-    else this.setOut(walk, from, to, seconds, { corners: [x, z, ...corners], moving: true });
+    else
+      this.setOut(walk, from, to, seconds, {
+        here: { corners: [x, z, ...corners], moving: true },
+      });
   }
 
   /** Leads a walk around what was built on the rest of its way after it had begun. */
@@ -686,7 +685,7 @@ export class Traffic {
     }
     const isMoving = pace * walk.pace >= MOVES;
     this.smoothly(walk, seconds, () => {
-      this.setOut(walk, from, to, seconds, { corners: led.flat(), moving: isMoving });
+      this.setOut(walk, from, to, seconds, { here: { corners: led.flat(), moving: isMoving } });
     });
   }
 
@@ -695,8 +694,7 @@ export class Traffic {
     this.smoothly(walk, seconds, () => {
       const stood = spotsOf(walk, seconds);
       walk.pace = 0;
-      this.redirect(walk, from, to, seconds);
-      regroup(walk, stood);
+      this.redirect(walk, from, to, seconds, stood);
     });
   }
 
@@ -791,12 +789,11 @@ export class Traffic {
             : this.foreman?.next(figures[0]!.person, errand.to, to);
         if (step) {
           const { place, corners } = step;
-          this.setOut(walk, to, place, at, to.passage ? undefined : { corners, moving: false });
-          if (stood) regroup(walk, stood);
+          const here = to.passage ? undefined : { corners, moving: false };
+          this.setOut(walk, to, place, at, { here, stood });
           return;
         }
-        this.setOut(walk, to, isHome || to.key === fetches?.key ? goal : back, at);
-        if (stood) regroup(walk, stood);
+        this.setOut(walk, to, isHome || to.key === fetches?.key ? goal : back, at, { stood });
       });
     }
     return true;
@@ -808,7 +805,7 @@ export class Traffic {
     const spots = spotsOf(walk, seconds);
     return this.walks.some((other) =>
       spotsOf(other, seconds).some(([x, z]) =>
-        spots.some(([a, b]) => Math.hypot(a - x, b - z) < STAND_APART),
+        spots.some(([a, b]) => Math.hypot(a - x, b - z) < FREE),
       ),
     );
   }
@@ -821,7 +818,14 @@ export class Traffic {
       if (!isAboutTo || walk.began < this.roomMade) continue;
       if (!this.doorways.maySetOut(walk, this.walks, seconds)) walk.began = seconds + ASKS_AGAIN;
     }
-    this.doorways.lineUp(this.walks, seconds);
+    const isAtWork = ({ errand, to, goal }: Walk): boolean =>
+      errand?.kind === 'work' && to.key === goal.key;
+    this.doorways.lineUp(this.walks, seconds, (one, other) =>
+      apartInLine(
+        this.bondOf(one.figures[0]!.person, other.figures[0]!.person),
+        isAtWork(one) && isAtWork(other),
+      ),
+    );
   }
 
   /** Lets everybody make room for everybody else since the last moment. */
@@ -947,6 +951,12 @@ export class Traffic {
     }
     return moves;
   }
+}
+
+/** Where people are who set out from where they stand or walk, and not from the end of a way. */
+interface From {
+  here?: { corners: number[]; moving: boolean } | undefined;
+  stood?: Spot[] | null | undefined;
 }
 
 /** An errand whose places are known. */

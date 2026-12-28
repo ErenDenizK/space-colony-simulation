@@ -6,6 +6,7 @@ import { PRESETS } from '../../src/core/planet/presets.ts';
 import type { Errand, ErrandKind, Goal } from '../../src/view/errands.ts';
 import { Places } from '../../src/view/places.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
+import { STRANGERS } from '../../src/view/stance.ts';
 import { Traffic, type Outsider } from '../../src/view/traffic.ts';
 import { PICTURE_SECONDS } from './living.ts';
 
@@ -39,7 +40,7 @@ function everybody(
     {
       outings: { errands, idle: new Map(), homes: new Map(), living: 500 },
       ...{ seconds: 0, anew, fast: false },
-      ...{ near: { x: 0, z: 0 }, stands: () => true },
+      ...{ near: { x: 0, z: 0 }, stands: () => true, bondOf: () => STRANGERS },
     },
     () => ({ ageYears: 30, height: 1, shade: 0.5 }),
   );

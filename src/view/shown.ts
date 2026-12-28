@@ -67,6 +67,7 @@ import { outdoorsOn } from './signs.ts';
 import { isByHand, panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { shadesOn, type Shades } from './shades.ts';
+import { bondsOn } from './stance.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
 import { ABOARD, type Outings } from './errands.ts';
@@ -1334,6 +1335,7 @@ export class ShownColony {
         },
         seconds: walked,
         near: this.middleOfInterest,
+        bondOf: bondsOn(state, day),
         anew,
         fast: playing && planned !== null && Math.abs(day - planned.day) > FAST_DAYS,
         stands: (row) => {

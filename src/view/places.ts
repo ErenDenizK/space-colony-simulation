@@ -7,6 +7,7 @@ import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
+import type { Stance } from './stance.ts';
 import type { Spot } from './together.ts';
 import { Net, waysOf } from './ways.ts';
 import { spotsOf, Yards } from './yards.ts';
@@ -23,6 +24,14 @@ export interface Place {
   readonly passage: Passage | null;
   /** Direction in which they look while they stand here, as an angle around y. */
   readonly heading: number;
+  /** What people do here with each other, or `work` where nothing is told. */
+  readonly stance?: Stance;
+  /** The one thing that everybody here looks at, as x and z, wherever they stand. */
+  readonly looksAt?: Spot;
+  /** Direction across which they stand in a row, where they do not look straight ahead. */
+  readonly across?: number;
+  /** Meters that are free to the left and to the right of here. Without it, there is enough. */
+  readonly room?: readonly [left: number, right: number];
   /** Seconds that they spend here. */
   readonly staySeconds: number;
   /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
@@ -172,8 +181,11 @@ export class Places {
     const key = `rail ${row}`;
     const known = this.known.get(key);
     if (known) return known;
-    const { path, heading, rafts } = rail[row]!;
-    const place = { key, path, passage: null, heading, staySeconds: STAY.rail, rafts };
+    const { path, heading, rafts, across, room } = rail[row]!;
+    const place: Place = {
+      ...{ key, path, passage: null, heading, staySeconds: STAY.rail, rafts },
+      ...{ stance: 'rail', across, room },
+    };
     this.known.set(key, place);
     return place;
   }
@@ -219,7 +231,10 @@ export class Places {
     if (!stone || !this.field) return null;
     const heading = this.plan.lookout?.heading ?? stone.heading;
     const path = amongStones(this.field.path, this.field.stones, stone, heading);
-    return { key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone };
+    return {
+      ...{ key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone },
+      ...{ stance: 'stone', looksAt: [stone.x, stone.z] },
+    };
   }
 }
 
@@ -238,12 +253,16 @@ function before(
   return { key, path, passage: null, heading: Math.atan2(x - nextX, z - nextZ), staySeconds };
 }
 
+/** Somewhere on the square, where people look at each other and at its middle. */
 function square(key: string, person: number): Place {
   const luck = new RandomStream('square', person);
   const angle = luck.between(0, 2 * Math.PI);
   const away = luck.between(...SQUARE);
   const [x, z] = [Math.sin(angle) * away, Math.cos(angle) * away];
-  return { key, path: [x, z, 0, 0], passage: null, heading: angle, staySeconds: STAY.other };
+  return {
+    ...{ key, path: [x, z, 0, 0], passage: null, heading: angle + Math.PI },
+    ...{ stance: 'meet', staySeconds: STAY.other },
+  };
 }
 
 /**
