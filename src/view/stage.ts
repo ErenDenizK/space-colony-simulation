@@ -73,7 +73,8 @@ import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import { cloudGrowth, openToward, tornRank } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import { openedFor, openSeaShare } from './exposure.ts';
+import { adaptedBy, openedFor, openSeaShare } from './exposure.ts';
+import { deepOver, letsBy, lid, lidColor, lineAhead } from './lid.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
@@ -973,7 +974,6 @@ export class Stage {
       uVeil: value(new Vector4()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
-      uBend: value(1),
       uFar: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
@@ -1122,6 +1122,10 @@ export class Stage {
       uCloses: value(0),
       uShower: value(new Vector4(0, 0, 0, 1)),
       uShowerSky: value(new Vector4()),
+      uLid: value(new Vector4()),
+      uLidSky: value(new Vector3()),
+      uLidTint: value(new Vector3(1, 1, 1)),
+      uLidMist: value(new Vector2()),
       uThrough: value(new Vector4(1, 1, 1, 0)),
       uBow: value(new Vector4()),
       uSecondBow: value(new Vector4(0, 0, 0, 1)),
@@ -1221,7 +1225,6 @@ export class Stage {
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
       uContrast: value(new Vector2(1, 0)),
-      uHold: value(0),
       uColorfulness: value(1),
       uPivot: value(0.2),
       uHalo: value(new Vector3()),
@@ -1434,7 +1437,6 @@ export class Stage {
       ),
     );
     set('uGas', vector(look.gas.extinction));
-    this.shared.uBend!.value = (globalThis as any).__try?.flat ? Math.min(1, look.radius / look.gas.scaleHeight / (look.radiusKilometers / look.scaleHeightKilometers)) : 1;
     (this.shared.uStrata!.value as Texture | null)?.dispose();
     this.layTexture?.dispose();
     this.storms = [];
@@ -2682,6 +2684,19 @@ export class Stage {
     return clouds && look.floatHeight <= 0 ? 1 - this.openAt([0, 1, 0]) : 0;
   }
 
+  /** How deep the deck of a gray day stands over the town, and how much of a bright line lies ahead. */
+  private deepAbove(): number {
+    const { clouds, look } = this.world!;
+    return clouds && look.floatHeight <= 0 ? deepOver(this.skyRank(), look) : 0;
+  }
+  private skyRank(): (toward: Vector) => number {
+    const { east, up, south } = this.world!.frame;
+    return ([a, b, c]) => {
+      const along = (axis: 0 | 1 | 2): number => east[axis] * a + up[axis] * b + south[axis] * c;
+      return this.weatherMap.rankAt([along(0), along(1), along(2)]);
+    };
+  }
+
   /** Share of light that finds its way to the town between the clouds from a direction in its sky. */
   private openAt(star: Vector): number {
     const { frame, look } = this.world!;
@@ -3052,7 +3067,7 @@ export class Stage {
         const closed = (star.irradiance * share * below) / airs.length;
         // The cloud before a low star is far brighter than the one above, and an eye turned there closes.
         const faces = smoothstep(0.2, 0.9, toward) * smoothstep(0.65, 0.35, sine);
-        arriving = lerp(open, Math.max(closed, 0.85 * ((globalThis as any).__try?.faces ?? 1) * faces * open), stands);
+        arriving = lerp(open, Math.max(closed, 0.85 * faces * open), stands);
       }
       if (closes > 0) {
         const [r, g, b] = this.lightOnGround();
@@ -3088,11 +3103,7 @@ export class Stage {
     // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
     // Houses then stand dark in front of the glow, and their windows shine.
     const dazzles = smoothstep(-0.4, 0.95, toward) * smoothstep(0.55, 0.1, sine);
-    const TRY = (globalThis as any).__try ?? {};
-    const newLow = lerp(0.6, 1, smoothstep(0.05, 0.38, sine)) * lerp(1, 0.13, dazzles);
-    const oldLow = lerp(lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward)), 1, smoothstep(0.05, 0.38, sine));
-    const lowStar = newLow ** (TRY.close ?? 1) * oldLow ** (1 - (TRY.close ?? 1));
-    (this.developMaterial.uniforms.uHold ??= { value: 0 }).value = TRY.hold ?? 0;
+    const lowStar = lerp(0.6, 1, smoothstep(0.05, 0.38, sine)) * lerp(1, 0.13, dazzles);
     // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
     // and the land lies dark below it.
     const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
@@ -3110,7 +3121,14 @@ export class Stage {
     // A storm darkens the day, and the eye follows only part of the way.
     const follows = lerp(STORM_DIMMING, RAIN_DIMMING, closes);
     const dimmed = Math.pow(Math.min(1, total / (calm + night)), follows);
-    const near = (key * dimmed * Math.PI) / (white * total);
+    // A gray day: the eye follows the lid only a part of the way, and guards a bright line along the horizon.
+    const deep = this.deepAbove() * (1 - aboveClouds);
+    const ahead =
+      deep > 0 ? lineAhead(this.skyRank(), look, [inView.x, inView.y, inView.z]) : 0;
+    const gloomy = lerp(1, Math.pow(letsBy(1), 0.55 - lid.follows * 0.5), deep) *
+      lerp(1, 0.42, lid.guards * smoothstep(0.1, 0.6, ahead) * deep);
+    if (lid.kind !== 'today') lid.seen = [deep, ahead, dimmed, gloomy];
+    const near = (key * dimmed * gloomy * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
     const orbit = star
@@ -3146,8 +3164,7 @@ export class Stage {
     const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
     const contrast = given + 2.7 * veil + flat * (1 - height);
     const lowers = dusk * (1 - toDay);
-    if ((globalThis as any).__try?.curve === 0) (develop.uContrast!.value as Vector2).set(contrast + lowers, 0);
-    else (develop.uContrast!.value as Vector2).set(contrast, lowers);
+    (develop.uContrast!.value as Vector2).set(contrast, lowers);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     develop.uColorfulness!.value =
       1 +
@@ -3211,7 +3228,10 @@ export class Stage {
     (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
     this.shareNight(Math.PI * level * gain);
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
+      vector(
+        WARM.map((c, i) => c * lerp(1, this.world!.adapted[i]!, lid.lampSeen)) as unknown as Rgb,
+        0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height),
+      ),
     );
     // Contrast beyond that of clear air is for the land. A lamp of this strength stays as it is.
     const lampShown = luminance(WARM) * 0.0073 * Math.pow(open, 0.9) * exposure;
@@ -3228,12 +3248,8 @@ export class Stage {
       ) as unknown as Rgb;
       // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
       const gray = luminance(seen);
-      const wb = ((globalThis as any).__try?.wb ?? 0) * (1 - height) * smoothstep(-0.05, 0.1, sine);
-      const now = lightAtSite(look, this.world!.air, look.floatHeight, sine);
-      const noon = lightAtSite(look, this.world!.air, look.floatHeight, 0.5);
-      const ratio = [0, 1, 2].map((i) => (now.direct[i]! * 0.7 + now.sky[i]! + 1e-6) / (noon.direct[i]! * 0.7 + noon.sky[i]! + 1e-6));
-      const mid = luminance(ratio as any);
-      const tint = seen.map((c, i) => lerp(c, gray, closes * CLOSED_WHITE) * Math.pow(mid / ratio[i]!, wb)) as unknown as Rgb;
+      const under = adaptedBy(WARM, lid.lampWhite * deep);
+      const tint = seen.map((c, i) => lerp(c, gray, closes * CLOSED_WHITE) * under[i]!) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
@@ -3356,7 +3372,10 @@ export class Stage {
     const straight = ray * Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine));
     return (
       dome * (1 - overcast) +
-      (falls + dome) * 0.28 * overcast * lerp(1, STORM_LETS, stormCover(look, storm)) +
+      (falls + dome) *
+        0.28 *
+        overcast *
+        Math.min(lerp(1, STORM_LETS, stormCover(look, storm)), letsBy(this.deepAbove())) +
       // An eye settles for the star itself, even if only half of it finds a gap.
       straight * Math.max(Math.exp(-0.55 * depth), 0.8 * Math.sqrt(beneath))
     );
@@ -3583,7 +3602,15 @@ export class Stage {
       shower || isWet ? this.skyNow(closes, this.letBy(shower)) : new Vector3(),
     );
     const cloud = this.shared.uShower!.value as Vector4;
-    const stormy = lerp(1, STORM_LETS, this.stormOver(town));
+    const deep = this.deepAbove();
+    const stormy = Math.min(lerp(1, STORM_LETS, this.stormOver(town)), letsBy(deep));
+    const lidded = this.shared.uLid!.value as Vector4;
+    const { base } = this.world!.look.cloud;
+    lidded.set(deep, lid.lets, Math.max(lid.rolls * base, 420), 0);
+    const unlit = this.skyNow(1, [1, 1, 1]);
+    (this.shared.uLidSky!.value as Vector3).copy(unlit);
+    (this.shared.uLidTint!.value as Vector3).set(...lidColor(this.world!.look.ground.plain));
+    (this.shared.uLidMist!.value as Vector2).set(...lid.mist);
     if (!shower || shown <= 0) {
       cloud.set(0, 0, 0, stormy);
       return;
