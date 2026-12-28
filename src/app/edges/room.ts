@@ -3,25 +3,59 @@
  * them, so that every movement of the page follows one clock.
  */
 
+import { isHeld } from '../fingers.ts';
 import { Fade } from '../frost/fade.ts';
 import { Pane } from '../frost/pane.ts';
 import { advancePresses } from '../frost/press.ts';
 
-/** Distance of the pieces from the edges of the window, in pixels. */
-export const EDGE = 14;
+/** Whether fingers press the keys. Then the keys are larger, and their signs stay as they are. */
+export const HAS_FINGERS = isHeld();
+/** Height and width of a key, in pixels. The style knows both. */
+export const KEY = HAS_FINGERS ? 44 : 28;
 /** Height of a piece at an edge. */
-export const BAR = 30;
+export const BAR = KEY + 2;
+/** What the keys of time are wider where fingers press them. The style knows it as well. */
+export const LONGER = HAS_FINGERS ? 108 : 0;
 /** Distance between a piece and what opens out of it. */
 export const GAP = 6;
-/** What the pieces at the edges take away from the middle. */
-export const INSET = EDGE + BAR + GAP;
+/** Distance of the pieces from the edges of the window. */
+const EDGE = 14;
+/**
+ * The same on each side. A tablet may have a bar of its own at an edge, or the line by which one goes
+ * home, and nothing that can be pressed lies under them.
+ */
+export const edge = { left: EDGE, top: EDGE, right: EDGE, bottom: EDGE };
+/** Distance to what belongs to the tablet. */
+const BESIDE = 4;
+
+/** Asks the browser again which parts of the window belong to the tablet. */
+export function measureEdges(): void {
+  const { style } = document.documentElement;
+  const known = getComputedStyle(document.documentElement);
+  for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+    const taken = parseFloat(known.getPropertyValue(`scroll-padding-${side}`)) || 0;
+    edge[side] = Math.max(EDGE, taken > 0 ? taken + BESIDE : 0);
+    style.setProperty(`--edge-${side}`, `${edge[side]}px`);
+  }
+}
+
+/** What the pieces at an edge take away from the middle. */
+export const inset = {
+  top: (): number => edge.top + BAR + GAP,
+  right: (): number => edge.right + BAR + GAP,
+  bottom: (): number => edge.bottom + BAR + GAP,
+};
 
 /** Whether the pieces of one edge do not fit beside each other, as on a phone held upright. */
 export const isNarrow = (): boolean => innerWidth < 760;
+/** Whether the tools stand over the line of the years, because there is no room beside it. */
+export const isStacked = (): boolean => innerWidth < (HAS_FINGERS ? 1100 : 760);
+/** What the pieces at the lower edge take away, in one row or in two. */
+export const aboveBottom = (): number => inset.bottom() + (isStacked() ? BAR + GAP : 0);
 /** Where the news stands in a narrow window: under the state of the world. */
-export const NEWS_ROW = INSET;
+export const newsRow = (): number => inset.top();
 /** Where a pane begins that opens from the upper edge. */
-export const underTop = (): number => INSET + 1 + (isNarrow() ? BAR + 4 * GAP : 0);
+export const underTop = (): number => inset.top() + 1 + (isNarrow() ? BAR + 4 * GAP : 0);
 
 /** The upper left corner of a piece of glass, in pixels. */
 export interface Corner {
@@ -97,10 +131,10 @@ export class Room {
       .map((corner, aside) => ({ ...corner, aside }))
       .filter(
         (one) =>
-          one.left >= EDGE &&
-          one.left + width <= innerWidth - EDGE &&
-          one.top >= INSET &&
-          one.top + height <= innerHeight - INSET &&
+          one.left >= edge.left &&
+          one.left + width <= innerWidth - edge.right &&
+          one.top >= inset.top() &&
+          one.top + height <= innerHeight - inset.bottom() &&
           isFree(one),
       )
       .sort((a, b) => awayTo(a) - awayTo(b));

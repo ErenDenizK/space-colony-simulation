@@ -9,7 +9,7 @@
   --years: 24px;
   /* Where every entry begins. Between the years and the entries runs the thread of a chain. */
   --entry: 40px;
-  --around: 176px;
+  --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 5 * var(--key) + 8px);
   width: 300px;
   font-size: 13px;
   line-height: 19px;
@@ -32,7 +32,7 @@
 /* In a narrow window the sign stands one row lower. */
 @media (width < 760px) {
   .story-page {
-    --around: 212px;
+    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 6 * var(--key) + 16px);
   }
 }
 
