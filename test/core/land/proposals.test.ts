@@ -29,7 +29,8 @@ import { PRESETS } from '../../../src/core/planet/presets.ts';
 
 const PLANETS = [
   ...PRESETS.filter(({ id }) => ['mars', 'maren', 'trappist-1e'].includes(id)),
-  ...[1, 3, 4, 6, 9, 12].map(generatePlanet),
+  // The last one has no star.
+  ...[1, 3, 4, 6, 9, 12, 108].map(generatePlanet),
 ];
 
 /** The ground made anew, and measured without anything that the search has kept. */
@@ -112,7 +113,8 @@ const TRUE: { [W in Reason['what']]: Check<W> } = {
       expect(highest - own.height).toBeGreaterThan(0.8 * shelter);
     }
     const angle = Math.abs(landedAt(planet, point).parameters.siteAngleDegrees);
-    expect(noon).toBeCloseTo(90 - angle, 6);
+    if (planet.parameters.starMassSolar === 0) expect(noon).toBeNull();
+    else expect(noon).toBeCloseTo(90 - angle, 6);
   },
   wall: ({ height, away }, up, witness) => {
     expect(height).toBeGreaterThanOrEqual(WALL_LEAST);
@@ -225,6 +227,8 @@ describe.each(PLANETS.map((planet) => [planet.id, planet] as const))(
         expect(enterable(point, planet.parameters)).toEqual(point);
         expect(whyWords(place)).toMatch(/^[A-Z][^.]*(\.\d[^.]*)*\.$/);
         expect(whyWords(place)).not.toMatch(/NaN|undefined|Infinity/);
+        if (planet.parameters.starMassSolar === 0)
+          expect(whyWords(place).replace('no star ever rises', '')).not.toMatch(/\bstar\b/);
       }
     });
 

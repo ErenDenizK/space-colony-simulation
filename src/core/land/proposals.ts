@@ -47,8 +47,8 @@ export type Reason =
       uneven: number;
       /** Rise of the highest ground within `SHELTER` meters. 0 if it is no shelter. */
       shelter: number;
-      /** Height of the star at noon in the middle between summer and winter. */
-      noon: number;
+      /** Height of the star at noon in the middle between summer and winter. None where no star shines. */
+      noon: number | null;
       /** Whether the star never moves. */
       isStill: boolean;
       kelvin: number;
@@ -472,7 +472,9 @@ function homes(scout: Scout): Found[] {
     const safe = wet ? safeHeight(look, up[1]) : 0;
     const shelter = highestAround(scout, up, here.height);
     const { latitude } = pointOf(up);
-    const noon = planet.parameters.tidallyLocked ? latitude : 90 - Math.abs(latitude);
+    const { tidallyLocked, starMassSolar } = planet.parameters;
+    const height = tidallyLocked ? latitude : 90 - Math.abs(latitude);
+    const noon = starMassSolar > 0 ? height : null;
     const score =
       easeAt(up) -
       least +

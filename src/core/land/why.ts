@@ -68,7 +68,11 @@ export function whyWords({ because }: Pick<Proposal, 'because'>): string {
     case 'home': {
       const { water, shelter, noon, isStill } = because;
       const wall = shelter > 0 ? `, high ground rises ${lengthWords(shelter)} close by` : '';
-      return `${waterWords(water)}, the ground is level enough for a town${wall}, and the star stands ${Math.round(noon)}° high ${isStill ? 'and never moves' : 'on a spring noon'}.`;
+      const star =
+        noon === null
+          ? 'no star ever rises'
+          : `the star stands ${Math.round(noon)}° high ${isStill ? 'and never moves' : 'on a spring noon'}`;
+      return `${waterWords(water)}, the ground is level enough for a town${wall}, and ${star}.`;
     }
     case 'wall':
       return `A wall ${lengthWords(because.height)} high lays the ${because.laid} bare ${lengthWords(because.away)} from here, and what breaks off falls this way.`;

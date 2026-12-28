@@ -496,3 +496,4 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A tilted slope counted as a fine skyline.** Only what is left after a straight line is taken away makes one.
 - **The hour has to come with the star that was judged.** The search rated a view by the evening star, and the picture took the morning, behind a hill. Two halves of one answer belong into one result.
 - **Craters asked for one by one cost most of the time.** Remembering the last 4,096 cells gave the same places to the last digit, in about a third less time.
+- **A sentence praised the star of a planet that has none.** Every number in it was checked, on nine planets that all had a star. One drawn planet in ten has none. A sample for a test needs one of each kind, not only many.
