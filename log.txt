@@ -1,0 +1,13 @@
+{"name":"Maren","worldMs":5380,"runMs":3,"outcome":null,"structures":4}
+186a {"ms":207,"eye":[-3,2,3],"star":0.8,"error":0,"triangles":3597162,"calls":554,"textures":15}
+186b {"ms":257,"eye":[-3,2,3],"star":0.8,"error":0,"triangles":3653068,"calls":595,"textures":15}
+186c {"ms":174,"eye":[-3,2,3],"star":0.8,"error":0,"triangles":1140255,"calls":293,"textures":15}
+197a {"ms":208,"eye":[-3,2,3],"star":0.83,"error":0,"triangles":3581682,"calls":587,"textures":15}
+197b {"ms":171,"eye":[-3,2,3],"star":0.83,"error":0,"triangles":1149579,"calls":333,"textures":15}
+197c {"ms":181,"eye":[-3,2,3],"star":0.83,"error":0,"triangles":3602770,"calls":568,"textures":15}
+208a {"ms":218,"eye":[-3,2,3],"star":0.84,"error":0,"triangles":3580322,"calls":588,"textures":15}
+208b {"ms":219,"eye":[-3,2,3],"star":0.85,"error":0,"triangles":3632017,"calls":622,"textures":15}
+208c {"ms":183,"eye":[-3,2,3],"star":0.85,"error":0,"triangles":1139977,"calls":300,"textures":15}
+219a {"ms":169,"eye":[-3,2,3],"star":0.86,"error":0,"triangles":3549425,"calls":571,"textures":15}
+219b {"ms":176,"eye":[-3,2,3],"star":0.86,"error":0,"triangles":1150048,"calls":330,"textures":15}
+219c {"ms":183,"eye":[-3,2,3],"star":0.86,"error":0,"triangles":3582206,"calls":555,"textures":15}
