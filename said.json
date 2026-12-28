@@ -1,6 +1,6 @@
 {
   "wind-home": {
-    "ms": 61,
+    "ms": 43,
     "eye": [
       32784,
       40295,
@@ -13,7 +13,7 @@
     "textures": 15
   },
   "wind-low-sun": {
-    "ms": 167,
+    "ms": 101,
     "eye": [
       32784,
       40295,
@@ -26,7 +26,7 @@
     "textures": 15
   },
   "wind-hill": {
-    "ms": 37,
+    "ms": 21,
     "eye": [
       32784,
       40295,
@@ -39,7 +39,7 @@
     "textures": 15
   },
   "shore-bench": {
-    "ms": 64,
+    "ms": 38,
     "eye": [
       12,
       12,
@@ -52,7 +52,7 @@
     "textures": 15
   },
   "shore-walk": {
-    "ms": 98,
+    "ms": 78,
     "eye": [
       27703,
       33928,
@@ -65,7 +65,7 @@
     "textures": 15
   },
   "home-mars": {
-    "ms": 35,
+    "ms": 37,
     "eye": [
       13516,
       25866,
@@ -78,7 +78,7 @@
     "textures": 15
   },
   "home-trappist-1e": {
-    "ms": 24,
+    "ms": 25,
     "eye": [
       27753,
       33929,
@@ -91,7 +91,7 @@
     "textures": 15
   },
   "home-titan": {
-    "ms": 25,
+    "ms": 27,
     "eye": [
       -55464,
       9485,
@@ -104,7 +104,7 @@
     "textures": 15
   },
   "home-maren": {
-    "ms": 27,
+    "ms": 28,
     "eye": [
       -84408,
       12220,
@@ -117,7 +117,7 @@
     "textures": 15
   },
   "home-starless": {
-    "ms": 26,
+    "ms": 29,
     "eye": [
       32394,
       39860,
@@ -130,7 +130,7 @@
     "textures": 15
   },
   "night-round-window": {
-    "ms": 31,
+    "ms": 30,
     "eye": [
       32394,
       39860,
@@ -143,7 +143,7 @@
     "textures": 15
   },
   "home-venus": {
-    "ms": 19,
+    "ms": 17,
     "eye": [
       8121,
       33961,
@@ -156,7 +156,7 @@
     "textures": 15
   },
   "neral-window-night": {
-    "ms": 23,
+    "ms": 33,
     "eye": [
       -15999,
       38753,
@@ -169,7 +169,7 @@
     "textures": 16
   },
   "trappist-1e-town-dusk": {
-    "ms": 39,
+    "ms": 41,
     "eye": [
       27714,
       33928,
@@ -182,7 +182,7 @@
     "textures": 15
   },
   "volcano-morning": {
-    "ms": 36,
+    "ms": 38,
     "eye": [
       -225,
       7,
@@ -195,7 +195,7 @@
     "textures": 15
   },
   "volcano-noon": {
-    "ms": 33,
+    "ms": 35,
     "eye": [
       -225,
       7,
@@ -221,7 +221,7 @@
     "textures": 15
   },
   "volcano-night": {
-    "ms": 41,
+    "ms": 42,
     "eye": [
       -225,
       7,
@@ -234,7 +234,7 @@
     "textures": 15
   },
   "mars-space": {
-    "ms": 39,
+    "ms": 40,
     "eye": [
       5731,
       25595,
