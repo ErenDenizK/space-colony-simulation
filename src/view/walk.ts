@@ -305,19 +305,25 @@ export const spotsOf = (walk: Walk, seconds: number): Spot[] =>
 /** Where somebody is on their way, as far as it matters for where they could go instead. */
 export type Stage = 'waiting' | 'door' | 'from' | 'to' | 'there' | 'inside';
 
-export function stageOf({ trip, from, to, line, began }: Walk, seconds: number): Stage {
+export function stageOf(walk: Walk, seconds: number): Stage {
+  const { trip, from, to, line, began } = walk;
   const t = seconds - began;
-  const { out, gathered, there, settled } = timesOf(trip);
-  if (trip.outMeters > 0) {
-    if (t <= 0) return 'waiting';
-    if (t < Math.max(out, gathered)) return 'door';
-  }
+  const { there, settled } = timesOf(trip);
+  if (trip.outMeters > 0 && t <= 0) return 'waiting';
+  if (isComingOut(walk, seconds)) return 'door';
   const isIn = trip.inMeters > 0;
   if (t >= there) return !isIn ? 'there' : t >= settled ? 'inside' : 'door';
   const { atMeters } = momentOf(trip, t);
   if (atMeters >= trip.outMeters + trip.wayMeters - 0.5) return 'door';
   const [x, , z] = pointAt(line, atMeters);
   return nearnessTo(from.path, x, z) <= nearnessTo(to.path, x, z) ? 'from' : 'to';
+}
+
+/** Whether some of a group are still behind the door that they come out of, or in it. */
+export function isComingOut({ trip, began }: Walk, seconds: number): boolean {
+  const { out, gathered } = timesOf(trip);
+  const t = seconds - began;
+  return trip.outMeters > 0 && t > 0 && t < Math.max(out, gathered);
 }
 
 /** Whether the line of a walk leads past a place at some distance, in meters. */
@@ -362,7 +368,8 @@ export function slowDown(
   // Whoever has stood for long goes on, or two could wait for each other all day.
   if (walk.stood > PATIENCE) walk.stood = -PATIENCE;
   if (walk.stood < 0) wanted = 1;
-  if (walk.turn) wanted = 0;
+  // The door shuts behind them first. It would stay open for as long as they stand.
+  if (walk.turn && !isComingOut(walk, seconds)) wanted = 0;
   if (isInLine)
     wanted = Math.min(wanted, clamp((metersLeft(walk, seconds) - place) / STOPS_WITHIN, 0, 1));
   walk.pace = clamp(wanted, walk.pace - PACE_GAIN * passed, walk.pace + PACE_GAIN * passed);

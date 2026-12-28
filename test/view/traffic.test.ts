@@ -254,6 +254,49 @@ describe('a slow day', () => {
       follow(crowd, [10, 60], () => null);
     }
   }, 60_000);
+
+  it('sends everybody home as themselves when the years stop, although no other plan comes', () => {
+    let [reached, renamed] = [0, 0];
+    for (let day = 4000; day <= 14_000; day += 1000) {
+      const crowd = crowdOn();
+      const { traffic } = crowd;
+      crowd.goTo(day, 0, { anew: true, hour: 0.69 });
+      for (let i = 1; i < 40; i += 1) crowd.goTo(day + 60 * i, i / 4, { fast: true, hour: 0.69 });
+      const last = new Map(walkers(traffic, 10).map(({ figure, person }) => [figure, person]));
+      const now = day + 60 * 40;
+      crowd.goTo(now, 10, { hour: 0.69 });
+      const { errands, homes } = record.on(now, 0.69);
+      const wanted = new Set(errands.flatMap(({ people }) => people));
+      const seen = new Map<number, Outsider[]>();
+      for (let seconds = 10; seconds < 400; seconds += 0.25)
+        for (const one of walkers(traffic, seconds))
+          seen.set(one.figure, [...(seen.get(one.figure) ?? []), one]);
+      for (const [figure, way] of seen) {
+        const { person } = way[0]!;
+        const isRenamed = last.has(figure) && last.get(figure) !== person;
+        if (!last.has(figure) || (wanted.has(person) && !isRenamed)) continue;
+        // Whoever was at a door already is behind it before long, and says nothing until then.
+        if (way.length < 60) continue;
+        const text = `${person} on day ${now}`;
+        expect(way.filter(({ errand }) => errand?.kind !== 'home').length, text).toBe(0);
+        expect(way.filter(({ there }) => there !== null).length, text).toBe(0);
+        const end = way.at(-1)!;
+        // A group goes to the door of one of them.
+        const { people, home } = end.errand!;
+        expect(
+          people.map((id) => homes.get(id)),
+          text,
+        ).toContain(home);
+        const { passage } = places.of({ structure: home }, person)!;
+        const away = passage!.points.map(([x, , z]) => Math.hypot(x - end.x, z - end.z));
+        expect(Math.min(...away), text).toBeLessThan(2);
+        reached += 1;
+        if (isRenamed) renamed += 1;
+      }
+    }
+    expect(reached).toBeGreaterThan(20);
+    expect(renamed).toBeGreaterThan(4);
+  }, 60_000);
 });
 
 describe('the height of somebody outside', () => {

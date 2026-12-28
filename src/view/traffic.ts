@@ -15,7 +15,7 @@ import { RandomStream } from '../core/random.ts';
 import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
 import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
-import { INNER_DOOR, momentOf, timesOf, tripSeconds, type Trip } from './doors.ts';
+import { INNER_DOOR, momentOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
 import { ABOARD, RARE, type Errand, type Idle, type Outings } from './errands.ts';
 import type { Movement } from './objects/motions.ts';
@@ -28,6 +28,7 @@ import {
   drawn,
   gait,
   growTo,
+  isComingOut,
   isOnWay,
   leadsPast,
   NO_SHIFT,
@@ -607,14 +608,18 @@ export class Traffic {
     walk.isOver = true;
     if (isStranger) walk.errand = null;
     const goesOn = walk.to.key === home?.key;
-    // Whoever is in a doorway goes through it first.
-    if (!home || (stage === 'door' && !goesOn)) return true;
+    const comesOut = isComingOut(walk, seconds);
+    // Whoever is on their way in is gone behind that door, wherever they live.
+    const goesIn = stage === 'door' && !comesOut && walk.to.passage !== null;
+    if (!home || (goesIn && !goesOn)) return true;
     this.smoothly(walk, seconds, () => {
       const to = { structure: structureOf(home)! };
       const errand: Errand = { kind: 'home', people, home: to.structure, to };
       Object.assign(walk, { errand: isStranger ? null : errand, home, goal: home, fetches: null });
       for (const figure of walk.figures) figure.wanted = looksOf(figure.person);
       if (goesOn) walk.turn = null;
+      // Whoever comes out of a door gets through it first. No other plan may come to tell them then.
+      else if (comesOut) walk.turn = { from: walk.from, to: home };
       else if (walk.turn?.to.key !== home.key)
         this.redirect(walk, stage === 'from' ? walk.from : walk.to, home, seconds);
     });
@@ -660,7 +665,7 @@ export class Traffic {
     const { trip, line, from, to, began, turn } = walk;
     const stage = stageOf(walk, seconds);
     // Whoever comes out of a door is led on as soon as everybody is there.
-    if (stage === 'door' && seconds - began < timesOf(trip).gathered) return;
+    if (isComingOut(walk, seconds)) return;
     walk.isOutdated = false;
     // Those who turn back, or have not set out from where they are, ask for the way anew.
     if (turn || stage === 'door' || stage === 'there' || stage === 'inside') return;
@@ -823,7 +828,7 @@ export class Traffic {
       // Nobody has seen how they got here.
       if (passed !== 0)
         for (const walk of this.walks) {
-          if (walk.turn) this.turnBack(walk, walk.turn, seconds);
+          if (walk.turn && !isComingOut(walk, seconds)) this.turnBack(walk, walk.turn, seconds);
           Object.assign(walk, { pace: 1, stood: 0, waits: null, file: 0 });
           for (const figure of walk.figures) Object.assign(figure, { aside: 0, drift: 0 });
         }
@@ -867,7 +872,8 @@ export class Traffic {
     });
     for (const walk of this.walks) {
       const hasStopped = walk.pace < 0.05 || !isOnWay(walk, seconds);
-      if (walk.turn && hasStopped) this.turnBack(walk, walk.turn, seconds);
+      if (walk.turn && hasStopped && !isComingOut(walk, seconds))
+        this.turnBack(walk, walk.turn, seconds);
       else slowDown(walk, byWalk.get(walk) ?? [], seconds, passed);
     }
     this.rovers.makeRoom(bodies, seconds, passed);
