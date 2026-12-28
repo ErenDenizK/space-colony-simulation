@@ -7,12 +7,16 @@
 
 import { RAY } from './passes.ts';
 import { RAINED } from './rained.ts';
+import { RIDING } from './riding.ts';
 
 /** Places on roofs from which water looks for an edge, one in each pixel of a small picture. */
 export const EAVES = { wide: 120, high: 75 } as const;
 
 /** What the small programs of the rain share: the picture behind it, and the light in a drop. */
 const FALLING = /* glsl */ `
+${RIDING}
+/** Where a place on a raft would be if the sea were calm. The map shows all rafts like that. */
+vec3 rested(vec3 p) { return 2.0 * p - ridden(p.xz, p); }
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
 uniform vec3 uForward;
@@ -74,6 +78,8 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
   float tall = max(runs + thick + blur, wide);
   // A disk that slides along hides each spot for a part of the time only.
   float hides = many * 0.785 * thick * thick / (0.85 * wide * tall);
+  // One that hardly moves meanwhile is seen as it is, and needs no more light than it has.
+  hides *= mix(0.35, 1.0, smoothstep(3.0, 14.0, length(to - from) / meters));
   float soft = max(0.6, 0.45 * blur);
   vSize = vec4(0.5 * wide, 0.5 * tall, soft, min(hides, 0.95));
   vLight = light;
@@ -88,7 +94,7 @@ vec4 streak(vec2 corner, vec3 from, vec3 to, float meters, float many, vec3 ligh
  * How much more of its light a falling drop shows than a clear ball would. A large one wobbles, and
  * gathers the sky in bright spots. Invented, so that a still picture shows what a film shows by motion.
  */
-const GLINT = 3;
+const GLINT = 10;
 
 /** Drops before the eye. Each keeps its place in the world, wherever the eye goes or turns. */
 export const DROP_VERTEX = /* glsl */ `
@@ -117,10 +123,13 @@ void main() {
   if (any(greaterThan(abs(seen.xy), vec2(seen.w + 0.7)))) return;
   vec3 q = p + speed * uFall.z;
   // Rain comes along a line, so what shelters one end of a streak shelters the other.
-  if (!isRainedOn(p)) return;
+  if (!isRainedOn(rested(p))) return;
   // Those within an arm's length pass out of focus, and would be lost without more light. Invented.
-  float near = 1.0 + 0.9 * smoothstep(2.2, 0.6, dot(p - uEye, uForward));
-  gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)} * near, uDropLight + lampsIn(p, p.y - uEye.y + 1.6));
+  float near = 1.0 + 0.3 * smoothstep(2.2, 0.6, dot(p - uEye, uForward));
+  // Some turn toward the bright sky overhead at this moment, and others toward the dark ground. So rain is
+  // seen before a wall and before the sky.
+  float turned = 0.4 + 1.5 * lot.x * lot.x;
+  gl_Position = streak(position.xy, p, q, meters, ${GLINT.toFixed(1)} * near, uDropLight * turned + lampsIn(p, p.y - uEye.y + 1.6));
 }
 `;
 
@@ -152,6 +161,7 @@ void main() {
   vec3 north = (uShelterBack * vec4(at + vec2(0.0, texel), textureLod(uShelter, at + vec2(0.0, texel), 0.0).r, 1.0)).xyz + uShelterMiddle - p;
   vec3 faces = cross(east, north);
   faces *= sign(faces.y);
+  p = ridden(p.xz, p);
   vec4 clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vSize = vec4(0.0);
   vLots = vec3(lot.z, own.yz);
@@ -164,11 +174,13 @@ void main() {
   vec3 ray = rayAt(spot);
   vec3 seen = uEye + ray * axisDistance(textureLod(uDepth, spot, 0.0).r) / dot(ray, uForward);
   // It does not know the mounds in a street at all, but whatever is out in the rain gets hit.
-  if (length(seen - p) > 0.05 * clip.w + 1.2 || !isRainedOn(seen + vec3(0.0, 0.08, 0.0))) return;
+  if (length(seen - p) > 0.05 * clip.w + 1.2 || !isRainedOn(rested(seen) + vec3(0.0, 0.08, 0.0))) return;
   p = seen;
   float meters = min(uDrops.x - log(max(1.0 - lot.z, 1e-6)) * uDrops.y, uDrops.z);
-  // The crown of a drop is about four times as wide and high as the drop, and its droplets fly higher.
-  float high = meters * 18.0;
+  // The crown of a drop is about four times as wide and high as the drop, and its droplets fly higher. No
+  // two are alike: one drop hits a film of water and jumps, and the next one sinks into the mud.
+  float jumps = 0.35 + 0.95 * own.z * own.z;
+  float high = meters * 22.0 * jumps;
   float pixel = clip.w / uPixelsPerRadian;
   float size = max(high, 1.6 * pixel);
   vec2 corner = position.xy + vec2(0.0, 0.5);
@@ -179,7 +191,7 @@ void main() {
   float share = high / size * smoothstep(1.0, 0.6, length(at - uField.xy) / uField.z);
   vAt = corner;
   vSize = vec4(share * share, size / pixel, 0.0, 0.0);
-  vLight = uDropLight + lampsIn(p, 0.0);
+  vLight = (uDropLight + lampsIn(p, 0.0)) * (0.55 + 0.65 * jumps);
   vAway = clip.w - 0.06;
   gl_Position = vec4(clip.xy / clip.w, 0.0, 1.0);
 }
@@ -213,7 +225,7 @@ void main() {
       vec2 off = vAt - vec2((lot.x - 0.5) * (0.3 + 0.9 * vBeat), up * (0.45 + 0.5 * lot.y));
       sum += 0.6 * smoothstep(round_ * 1.8, round_ * 0.4, length(off));
     }
-    spot = mix(spot, min(sum, 1.0) * 0.38, close);
+    spot = mix(spot, min(sum, 1.0) * 0.27, close);
   }
   float hides = spot * vSize.x * smoothstep(0.0, 0.12, vBeat) * smoothstep(1.0, 0.75, vBeat);
   outColor = vec4(vLight * hides, hides);
@@ -308,6 +320,7 @@ void main() {
   float falls = kept.w;
   if (falls <= 0.0) return;
   vec3 rim = uShelterMiddle + kept.xyz;
+  rim = ridden(rim.xz, rim);
   float ground = rim.y - falls;
   vec3 more = lotAt(ivec3(site, 43, 7));
   // Each valley between tiles sheds its own share, in surges.
@@ -336,7 +349,7 @@ void main() {
     lands.y = ground;
     float high = 14.0 * uDrip.z * since * (1.0 - since) * 4.0;
     vec3 side = vec3(-uForward.z, 0.0, uForward.x) * (each.x - 0.5) * 6.0 * uDrip.z;
-    gl_Position = streak(position.xy, lands, lands + vec3(0.0, high, 0.0) + side, 9.0 * uDrip.z, 0.5 * (1.0 - since), uDropLight + lampsIn(lands, 0.0));
+    gl_Position = streak(position.xy, lands, lands + vec3(0.0, high, 0.0) + side, 9.0 * uDrip.z, 0.9 * (1.0 - since), uDropLight + lampsIn(lands, 0.0));
     return;
   }
   if (ends < 0.0 || age > lasts) return;
@@ -344,7 +357,7 @@ void main() {
   ends = clamp(ends, 0.0, lasts);
   vec3 p = rim + vec3(0.0, -0.5 * uFall.w * age * age - 0.03, 0.0) + blown * age * age;
   vec3 q = rim + vec3(0.0, -0.5 * uFall.w * ends * ends - 0.03, 0.0) + blown * ends * ends;
-  gl_Position = streak(position.xy, p, q, uDrip.z * (0.8 + 0.4 * each.y), 0.6 + 1.4 * each.z, uDropLight + lampsIn(p, p.y - ground));
+  gl_Position = streak(position.xy, p, q, uDrip.z * (0.8 + 0.4 * each.y), ${GLINT.toFixed(1)} * (0.6 + 1.4 * each.z), 1.4 * uDropLight + lampsIn(p, p.y - ground));
 }
 `;
 

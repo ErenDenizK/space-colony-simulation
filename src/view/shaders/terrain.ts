@@ -463,7 +463,18 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   vec3 below = mix(uPlain * mix(0.62, 0.55, uSnowFeel.z * (1.0 - wet) * (1.0 - uWindFeel.w)), mix(uPlain * 0.5, color * vec3(0.66, 0.72, 0.79), deep), cover);
   // Where most go, grains are pressed into each other until the ground is smooth and pale again. What
   // feet and wheels have loosened there lies dark and rough along the sides, and ends in prints.
-  float soak = (1.0 - exp(-told / 0.35)) * (1.0 - cover);
+  float soak = 0.0;
+  if (told > 0.0) {
+    // The first drops leave dark spots, more and more of them, until they join.
+    float wets = 1.0 - exp(-told / 0.5);
+    float spots = texture(uNoise, cutAt(at / 0.19 + 5.0)).g * 0.65 + texture(uNoise, cutAt(at / 0.47 + 1.0)).r * 0.35;
+    float each = smoothstep(0.7, 0.62, spots + 0.42 * wets);
+    each = mix(1.0 - each, wets, max(smoothstep(0.004, 0.02, skin.foot), smoothstep(0.75, 1.0, wets)));
+    // Later, the highest places turn pale first, long before the puddles are gone.
+    float high = 14.0 * (here.x - around) * covered + 1.6 * (textureLod(uNoise, cutAt(at / 7.3 + 3.0), 1.5).g - 0.5) + 0.8 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5);
+    float left = smoothstep(-0.7, 0.7, 0.55 * (told - 2.8) - 2.0 * high);
+    soak = mix(left, each, falls) * (1.0 - cover);
+  }
   // Once all of it is wet, freshly trodden soil is hardly darker than the rest.
   float smooth_ = max(firm * mix(0.45, 0.2, cover), 0.55 * soak);
   // A pixel that holds many prints holds the light ground between them as well.
@@ -516,7 +527,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       // Rain that finds no way into the ground runs together, and stands level wherever the ground
       // around it is higher. So the depth of a puddle is its level less the height of the ground, and
       // clods, ruts, and prints draw its edge. All of these are meters.
-      float full = 1.0 - exp(-told / 2.5);
+      // The ground drinks the first of it, so there is none to stand yet.
+      float stays = told * told / (told + 2.0);
+      float full = 1.0 - exp(-stays / 2.5);
       vec2 wideX = vec2(max(1.1, wide), 0.0);
       vec4 round_ = floorAt(at, wideX, wideX.yx);
       rained = 0.085 * (round_.z - mix(0.62, 0.08, full)) - (here.x - round_.x) * 0.9;
@@ -526,7 +539,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       rained += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
       rained -= 0.5 * max(length(tilted) - 0.02, 0.0);
       // The first drops only wet the ground. Then the water rises in what is lowest.
-      rained -= 0.14 * exp(-told / 0.6);
+      rained -= 0.14 * exp(-stays / 0.6);
       soft += 0.012 * smoothstep(0.05, 0.5, wide);
       // Clods break the skin of water between the puddles, so only their banks shine.
       // The same clods keep a skin of water in all that is lower than they are, and it runs off a slope
@@ -535,6 +548,8 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       float runs = smoothstep(0.03, 0.12, length(tilted)) * runnels(at * 4.0, -tilted);
       float speckled = texture(uNoise, cutAt(at / 0.13 + 2.0)).r;
       coats = soak * mix(1.0 - exp(-told / 3.0), 1.0, falls) * lies * min(0.06 + 0.7 * smoothstep(-0.25, 0.55, lower) + 0.6 * runs, 0.75) * mix(0.75, smoothstep(0.15, 0.6, speckled), 1.0 - smoothstep(0.004, 0.03, skin.foot));
+      // On a mound, water finds nothing to stand in. All that is left is a dark, even sheen.
+      coats *= 1.0 - 0.85 * max(smoothstep(0.05, 0.16, length(tilted)), smoothstep(0.02, 0.09, lifted));
       float close = lies * soak * (1.0 - cover) * (1.0 - stone) * (1.0 - smoothstep(0.003, 0.018, skin.foot));
       if (close > 0.0) {
         // Drops beat small pits into bare soil, and wash the fines away from its pebbles.

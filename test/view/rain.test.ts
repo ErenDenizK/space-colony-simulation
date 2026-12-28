@@ -7,6 +7,7 @@ import {
   hitsAbove,
   rippleSpeed,
   showerOf,
+  thinnestOf,
   type RainFacts,
 } from '../../src/view/rain.ts';
 
@@ -39,12 +40,27 @@ describe('showerOf', () => {
     }
   });
 
+  it('draws no more drops than it may, and gives them one size from the first to the last', () => {
+    const wet = { ...DRY, peak: 400, water: 5, part: 0.5, closes: 1 };
+    const sizes = [1, 100, 400].map((rate) => {
+      const rain = fallingNow({ ...wet, rate }, 'water', EARTH);
+      const many = (meters: number): number => dropsAbove(meters, rain) * 5000;
+      const thinnest = thinnestOf(rain, 0.2 * rain.largestDiameter, many, 20_000);
+      expect(many(thinnest)).toBeLessThanOrEqual(20_000);
+      return thinnest;
+    });
+    expect(sizes[0]).toBeGreaterThan(0.2 * 0.0065);
+    for (const size of sizes) expect(size).toBeCloseTo(sizes[0]!, 7);
+    const drizzle = fallingNow({ ...wet, rate: 1, peak: 1 }, 'water', EARTH);
+    expect(thinnestOf(drizzle, 0.003, (meters) => dropsAbove(meters, drizzle), 20_000)).toBe(0.003);
+  });
+
   it('leaves water that runs off to the brim and then dries, and stops falling at once', () => {
     const during = showerOf({ rate: 80, minutes: 30 }, 'water', EARTH);
     const after = showerOf({ rate: 80, minutes: 30, since: 90 }, 'water', EARTH);
     expect(during.water).toBeGreaterThan(HOLDS);
     expect(after.water).toBeLessThan(HOLDS + 0.1);
-    expect(after).toMatchObject({ rate: 0, extinction: 0, closes: 0 });
+    expect(after).toMatchObject({ rate: 0, shown: 0, closes: 0 });
     expect(hitsAbove(0, after)).toBe(0);
   });
 });

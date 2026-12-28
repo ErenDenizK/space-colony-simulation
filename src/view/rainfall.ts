@@ -31,7 +31,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { clamp } from '../core/math.ts';
-import { dropsAbove, fallSpeed, hitsAbove, type Shower } from './rain.ts';
+import { dropsAbove, fallSpeed, hitsAbove, thinnestOf, type Shower } from './rain.ts';
 import {
   DRIP_VERTEX,
   DROP_VERTEX,
@@ -42,6 +42,7 @@ import {
   STREAK_FRAGMENT,
 } from './shaders/rain.ts';
 import { SCREEN_VERTEX } from './shaders/passes.ts';
+import { RIDE_CELLS } from './riding.ts';
 import type { Town } from './town.ts';
 
 /** Texels along each side of the map, and half its width in meters. */
@@ -70,8 +71,15 @@ const BOXES = [
 ] as const;
 /** Splashes reach so far, in meters. Seconds for which one lasts. */
 const FIELD = 13;
-const SPLASH_SECONDS = 0.07;
-const SPLASH_LEAST = 0.2;
+const SPLASH_SECONDS = 0.1;
+const SPLASH_LEAST = 0.3;
+/**
+ * The most drops in one box, and the most splashes, for a picture of 900,000 pixels. Smaller pictures get
+ * fewer. Where it rains harder, the thinnest ones are left to the veil.
+ */
+const MOST = { drops: 70_000, splashes: 20_000, pixels: 900_000 };
+/** For a map in which no raft rides on the waves. */
+const AT_REST = new Float32Array(RIDE_CELLS * 4);
 /** Streaks that the water of each site on a roof has in the air. */
 const FALLING = 8;
 /** Roof that sheds its water into one valley between tiles, in square meters: 4 m long, 0.2 m wide. */
@@ -275,7 +283,12 @@ export class Rainfall {
     camera.updateProjectionMatrix();
     renderer.setRenderTarget(one.images.map);
     renderer.clear(true, true, false);
+    // Rafts ride on the waves, and the map is kept for longer than a wave lasts. So it shows them at rest,
+    // and whoever asks it takes the ride of a place back first.
+    const riding = this.shared.uRide!.value as Float32Array;
+    this.shared.uRide!.value = AT_REST;
     town.drawShelter(camera);
+    this.shared.uRide!.value = riding;
     one.toMap
       .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(camera.projectionMatrix)
@@ -349,29 +362,38 @@ export class Rainfall {
     const isFalling = shower.rate > 0;
     const tall = 2 * Math.tan((camera.fov * Math.PI) / 360);
     const toward = camera.getWorldDirection(new Vector3());
+    const crowded = Math.min(1, Math.sqrt((width * height) / MOST.pixels));
     for (const [i, { from, to, least }] of BOXES.entries()) {
       const { geometry, material } = this.boxes[i]!;
-      const thinnest = least * largest;
       const half = (to - from) / 2;
       // The box holds what the picture shows of it, however the eye turns. Its size may not change with
       // every small change of the lens, or all drops would change their places.
       const side = stepped(2 * Math.hypot(0.5 * to * tall * camera.aspect, half) + 0.6);
       const upright = stepped(2 * Math.hypot(0.5 * to * tall, half) + 0.6);
       (material.uniforms.uBox!.value as Vector3).set(side, upright, side);
+      const room = side * side * upright;
+      const thinnest = thinnestOf(
+        shower,
+        least * largest,
+        (one) => dropsAbove(one, shower) * room,
+        MOST.drops * crowded,
+      );
       const middle = camera.position.clone().addScaledVector(toward, from + half);
       (material.uniforms.uReach!.value as Vector4).set(middle.x, middle.y, middle.z, half);
       material.uniforms.uLeast!.value = thinnest;
-      geometry.instanceCount = isFalling
-        ? Math.round(dropsAbove(thinnest, shower) * side * side * upright)
-        : 0;
+      geometry.instanceCount = isFalling ? Math.round(dropsAbove(thinnest, shower) * room) : 0;
     }
-    const leastSplash = SPLASH_LEAST * largest;
-    (own.uDrops!.value as Vector4).set(leastSplash, meanDiameter, largest, shower.largestSpeed);
     // The map faces the rain, which comes at a slant, so the same drops cross less of it.
+    const landing = (SPLASH_SECONDS * (2 * FIELD) ** 2) / -held.way.y;
+    const leastSplash = thinnestOf(
+      shower,
+      SPLASH_LEAST * largest,
+      (one) => hitsAbove(one, shower) * landing,
+      MOST.splashes * crowded,
+    );
+    (own.uDrops!.value as Vector4).set(leastSplash, meanDiameter, largest, shower.largestSpeed);
     this.splashes.geometry.instanceCount = isFalling
-      ? Math.round(
-          (hitsAbove(leastSplash, shower) * SPLASH_SECONDS * (2 * FIELD) ** 2) / -held.way.y,
-        )
+      ? Math.round(hitsAbove(leastSplash, shower) * landing)
       : 0;
     const field = camera.position
       .clone()

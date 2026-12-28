@@ -80,10 +80,10 @@ const LONGEST = { shower: 8, pause: 96 };
 export const HOLDS = 6;
 /** Share of all water above that which runs off in an hour (estimate for a village). */
 const RUNS_OFF = 4;
-/** Millimeters that such ground lets through in an hour once it is full (estimate for loam). */
-const SEEPS = 0.35;
+/** Millimeters that such ground lets through in an hour once it is full (estimate for trodden loam). */
+export const SEEPS = 1.6;
 /** Hours after which a roof has shed most of what lay on it (estimate). */
-const ROOF_HOURS = 0.2;
+const ROOF_HOURS = 0.3;
 /** Share of the star's light that dries the ground (estimate). */
 const DRYING = 0.6;
 
@@ -132,11 +132,13 @@ export function showerClimate(facts: PlanetFacts, liquid: Liquid): ShowerClimate
   );
   const gathered = (GATHERS * LIFTS * Math.max(panelLight, 1) * 3600) / vaporHeat;
   const hours = clamp((top / rises + top / sinks) / 3600, 0.3, LONGEST.shower);
+  const apart = clamp(fallsOut / gathered, 3 * hours, LONGEST.pause);
   return {
     liquid,
-    millimeters: (fallsOut / kilogramsPerCubicMeter) * 1000,
+    // Where the pause is cut, the storm has gathered less than the air could hold.
+    millimeters: (Math.min(fallsOut, gathered * apart) / kilogramsPerCubicMeter) * 1000,
     hours,
-    apart: clamp(fallsOut / gathered, 3 * hours, LONGEST.pause),
+    apart,
     drying: dryingBy(panelLight, liquid),
   };
 }
@@ -186,25 +188,60 @@ export interface Wetness {
   rate: number;
   /** The same where this shower falls hardest, or fell. */
   peak: number;
+  /**
+   * The hour at which the first drop of this shower falls. It tells one shower from the next, for each
+   * comes with a cloud and with drops of its own.
+   */
+  begins: number;
+  /**
+   * How much of this shower has passed over the town: 0 at its first drop, 1 at its last. Below 0, its
+   * cloud is on the way, and above 1 it is leaving.
+   */
+  part: number;
   /** Millimeters that stand on open ground. */
   water: number;
   /** Millimeters that run off the roofs in an hour. */
   eaves: number;
-  /** How far the cloud of a shower has closed the sky, from 0 to 1. */
+  /** How far the cloud of a shower has closed the sky over the town, from 0 to 1. */
   closes: number;
 }
 
-export const DRY: Wetness = { rate: 0, peak: 1, water: 0, eaves: 0, closes: 0 };
+export const DRY: Wetness = {
+  rate: 0,
+  peak: 1,
+  begins: -Infinity,
+  part: -Infinity,
+  water: 0,
+  eaves: 0,
+  closes: 0,
+};
 
 /** Parts in which the water of a shower is added up. */
 const PARTS = 48;
 /** Mean of `shapeAt` over a shower without gusts. */
 const SHAPE_MEAN = 0.6;
-/** The cloud comes so much before its rain and goes so much after it, as a share of the shower. */
-const CLOSES_BEFORE = 0.45;
-const OPENS_AFTER = 0.7;
-/** Hours before a moment from which nothing is left on the ground. */
+/**
+ * The cloud of a shower drifts over the land with the wind. It rises over the horizon so much before its
+ * first drop and has sunk below it so much after the last, as a share of the shower.
+ */
+export const COMES_BEFORE = 0.8;
+export const LEAVES_AFTER = 0.9;
+/** Parts of a shower between which its cloud takes the light from the town, and gives it back. */
+export const CLOSES = [-0.2, 0.06] as const;
+export const OPENS = [0.94, 1.25] as const;
+/**
+ * Hours that are looked back upon at first to learn what still lies on the ground, how often that time is
+ * doubled at most, and the millimeters by which it may then still be wrong.
+ */
 const REMEMBERS = 60;
+const DOUBLED = 5;
+const AGREES = 0.005;
+/** More water than any shower leaves on open ground, in millimeters. */
+const DROWNED = 200;
+
+/** How far the cloud of a shower closes the sky over the town at a part of it, from 0 to 1. */
+export const closesAt = (part: number): number =>
+  smoothstep(...CLOSES, part) * (1 - smoothstep(...OPENS, part));
 
 /** How hard it falls at a part of a shower, from 0 to about 1: a few drops, two gusts, and the last drops. */
 export function shapeAt(part: number, phase: number): number {
@@ -242,7 +279,7 @@ export class Showers {
     const begins = (span + lot.uniform() * (1 - lasts / apart)) * apart;
     const phase = lot.uniform();
     // Weak storms have fewer showers, and lighter ones.
-    const strength = this.strengthAt((begins - CLOSES_BEFORE * lasts) / 24);
+    const strength = this.strengthAt((begins - COMES_BEFORE * lasts) / 24);
     if (comes >= strength) return null;
     const falls = amount * strength;
     return {
@@ -267,28 +304,34 @@ export class Showers {
     const [before, on] = this.stateAt(span);
     const fall = this.fallIn(span);
     const [water, eaves] = this.passed(before, on, span * apart, now, fall);
-    const near = [this.fallIn(span - 1), fall, this.fallIn(span + 1)];
-    let closes = 0;
-    let last: Fall | null = null;
-    for (const one of near) {
-      if (!one) continue;
-      const { begins, hours } = one;
-      if (now < begins - CLOSES_BEFORE * hours) continue;
-      const ends = begins + hours;
-      closes = Math.max(
-        closes,
-        smoothstep(begins - CLOSES_BEFORE * hours, begins + 0.08 * hours, now) *
-          (1 - smoothstep(ends - 0.25 * hours, ends + OPENS_AFTER * hours, now)),
-      );
-      last = one;
-    }
+    const shown = this.shownOf([this.fallIn(span - 1), fall, this.fallIn(span + 1)], now);
+    if (!shown) return { ...DRY, water, eaves };
+    const part = (now - shown.begins) / shown.hours;
     return {
-      rate: fall ? rateOf(fall, now) : 0,
-      peak: last?.peak ?? 1,
+      rate: rateOf(shown, now),
+      peak: shown.peak,
+      begins: shown.begins,
+      part,
       water,
       eaves,
-      closes,
+      closes: closesAt(part),
     };
+  }
+
+  /**
+   * The shower that one sees at an hour. The one that falls comes first, then the one whose cloud is
+   * about to close the sky. A cloud that leaves hides the next one, which is still far away.
+   */
+  private shownOf(near: readonly (Fall | null)[], now: number): Fall | null {
+    let shown: Fall | null = null;
+    for (const one of near) {
+      if (!one) continue;
+      const part = (now - one.begins) / one.hours;
+      if (part < -COMES_BEFORE || part > 1 + LEAVES_AFTER) continue;
+      if (part >= 0 && part <= 1) return one;
+      if (!shown || part > CLOSES[0]) shown = one;
+    }
+    return shown;
   }
 
   /** What lies on the ground and on the roofs when a span begins. */
@@ -297,9 +340,20 @@ export class Showers {
     if (known) return known;
     const { apart } = this.climate;
     let state: readonly [number, number] = [0, 0];
-    // Always from equally far back, so that nobody's answer depends on what they have looked at before.
-    for (let i = span - Math.ceil(REMEMBERS / apart) - 1; i < span; i += 1)
-      state = this.passed(...state, i * apart, (i + 1) * apart, this.fallIn(i));
+    // Dry ground and drowned ground have the same water in the end. Only then does nothing count that was
+    // before, and two spans that follow each other agree. Nobody's answer depends on what they have
+    // looked at so far, because the way back is always the same.
+    for (let turn = 0, days = REMEMBERS; turn <= DOUBLED; turn += 1, days *= 2) {
+      state = [0, 0];
+      let drowned: readonly [number, number] = [DROWNED, 0];
+      const back = Math.ceil(days / apart) + 1;
+      for (let i = span - back; i < span; i += 1) {
+        const fall = this.fallIn(i);
+        state = this.passed(...state, i * apart, (i + 1) * apart, fall);
+        drowned = this.passed(...drowned, i * apart, (i + 1) * apart, fall);
+      }
+      if (drowned[0] - state[0] < AGREES) break;
+    }
     if (this.known.size > 8) this.known.clear();
     this.known.set(span, state);
     return state;

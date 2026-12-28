@@ -38,7 +38,8 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   at = (at * (SIZE - 1.0) + 0.5) / SIZE;
   at.x /= 3.0;
   vec3 light = textureLod(uMirrored, at, 0.0).rgb;
-  if (uCloud.x <= 0.0) return light;
+  vec3 shut = uShowerSky.rgb * 3.0 / 7.0 * (1.0 + 2.0 * climb);
+  if (uCloud.x <= 0.0) return mix(light, shut, closedOver(from + uCenter));
   // Clouds count as one thin sheet. Waves blur most of all a low, distant one.
   float shell = uRadius + mix(uCloud.z, uCloud.w, 0.35);
   float b = dot(from, ray);
@@ -51,7 +52,8 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   float through = exp(-cover * depth * 0.4);
   vec3 thick = textureLod(uMirrored, at + vec3(1.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   vec3 thin = textureLod(uMirrored, at + vec3(2.0 / 3.0, 0.0, 0.0), 0.0).rgb;
-  return max(light + holds * (thick + through * thin), 0.0);
+  light = max(light + holds * (thick + through * thin), 0.0);
+  return mix(light, shut, closedOver(from + ray * way + uCenter));
 }
 `;
 
