@@ -1,6 +1,6 @@
 /** Where a window goes that somebody has let go of, so that it hides behind no other piece. */
 
-import { EDGE, GAP } from './room.ts';
+import { GAP, edge } from './room.ts';
 
 export interface Box {
   readonly left: number;
@@ -31,10 +31,10 @@ export function asideOf(box: Box, pieces: readonly Box[], width: number, height:
     const [nearest = from] = ways
       .filter(
         (to) =>
-          to.left >= EDGE &&
-          to.top >= EDGE &&
-          to.left + to.width <= width - EDGE &&
-          to.top + to.height <= height - EDGE,
+          to.left >= edge.left &&
+          to.top >= edge.top &&
+          to.left + to.width <= width - edge.right &&
+          to.top + to.height <= height - edge.bottom,
       )
       .sort((a, b) => wayTo(a) - wayTo(b));
     return nearest;
