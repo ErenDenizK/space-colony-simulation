@@ -274,6 +274,8 @@ export class Visit {
   private toldSeconds = 0;
   running = false;
   worldReady = false;
+  /** The planet on which the colony of the address has still to land. */
+  private landsOn: Planet | null = null;
   /**
    * Where the eye is going: 1 is the window, 0 is orbit, -1 is far outside, 'rest' is the lookout,
    * null stays put.
@@ -396,16 +398,27 @@ export class Visit {
     } else {
       const planet = this.planetFromAddress();
       const rules = oldLink ? Number(options.get('rules')) : RULES_VERSION;
+      // A landing would hide the words that an old link may tell another story now.
+      const lands = options.has('settle') && !(oldLink && this.face.canStepIn);
+      if (lands) this.landsOn = planet;
       void this.showPlanet(
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
         oldLink ? OLD_LINK : this.hasEnded ? ENDED : INVITATION,
       );
-      // A landing would hide the words that an old link may tell another story now.
-      const isWarned = oldLink && this.face.canStepIn;
-      if (options.has('settle') && !isWarned) void this.settle();
+      if (lands) void this.landAsAsked();
     }
     requestAnimationFrame((now) => this.frame(now));
+  }
+
+  /** Lands the colony of the address, which keeps all words about it until that has ended. */
+  private async landAsAsked(): Promise<void> {
+    try {
+      await this.settle();
+    } finally {
+      this.landsOn = null;
+      this.rememberInAddress();
+    }
   }
 
   /** Lets the next frame draw the picture again. */
@@ -982,6 +995,7 @@ export class Visit {
 
   /** Stops a run that nobody waits for any more. */
   private stopRunning(): void {
+    if (this.running) this.landsOn = null;
     this.runTicket += 1;
     this.running = false;
     this.curtain?.promise(null);
@@ -1369,14 +1383,18 @@ export class Visit {
       else address.searchParams.delete(name);
     };
     set('planet', this.base.id.replace('random-', 'r'));
-    // The luck belongs to the address only once someone has lived with it.
-    set('seed', this.run && String(this.seed));
-    set('rules', this.run && String(RULES_VERSION));
-    // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
-    if (this.face.canStepIn) set('settle', this.run && 'yes');
-    set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
-    set('if', this.other && writeQuestion(this.other.question));
-    set('life', this.followed && String(this.followed.life.person));
+    // Until the colony that somebody asked for has landed, the address says it best. A page that is loaded anew
+    // during the opening would otherwise begin with an empty planet and other luck.
+    if (this.landsOn !== this.base) {
+      // The luck belongs to the address only once someone has lived with it.
+      set('seed', this.run && String(this.seed));
+      set('rules', this.run && String(RULES_VERSION));
+      // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
+      if (this.face.canStepIn) set('settle', this.run && 'yes');
+      set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
+      set('if', this.other && writeQuestion(this.other.question));
+      set('life', this.followed && String(this.followed.life.person));
+    }
     for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
     const { parameters } = this.planet;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
