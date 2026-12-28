@@ -1,4 +1,10 @@
-{"name":"TRAPPIST-1e","worldMs":5425,"runMs":89,"outcome":{"kind":"alive","day":9130,"event":251},"structures":31}
-trappist-1e-1 {"ms":58,"eye":[27703,33928,5091],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":4324485,"calls":691,"textures":13}
-trappist-1e-2 {"ms":554,"eye":[27703,33928,5091],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3818958,"calls":728,"textures":14}
-trappist-1e-3 {"ms":127,"eye":[27703,33928,5091],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3837115,"calls":708,"textures":14}
+
+ RUN  v5.1.2 .
+
+(node:67142) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  195 passed (195)
+      Tests  3227 passed | 140 skipped (3367)
+   Start at  10:07:55
+   Duration  290.34s (tests 76%, import 23%, transform 1%)
