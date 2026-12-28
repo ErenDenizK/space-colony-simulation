@@ -23,7 +23,7 @@ import type { Visit } from '../visit.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf, yearOf } from './meaning.ts';
 import { key } from './parts.ts';
-import { BAR, type Room, edge, isNarrow, LONGER } from './room.ts';
+import { BAR, EDGE, isNarrow, type Room } from './room.ts';
 import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
@@ -36,10 +36,10 @@ const NARROW_SIDE = 20;
 const LINE = 46;
 const NARROW_LINE = 76;
 /** Height of the middle of the words over the lower edge. On a wide window, it is that of the row. */
-const words = (): number => edge.bottom + BAR / 2;
+const WORDS = EDGE + BAR / 2;
 const NARROW_WORDS = 60;
 /** Where the year begins in the row of the time control, in pixels of the window. */
-const yearInRow = (): number => edge.left + 98 + LONGER;
+const YEAR_IN_ROW = EDGE + 98;
 /** Size of the words in the row, as a share of theirs in the film. */
 const SIZE_IN_ROW = 12 / 13;
 /** How far the shade reaches over the lights, so softly that nobody sees where it begins. */
@@ -122,7 +122,7 @@ export class Film {
       isOpen: () => true,
       isOver: () => true,
       mean: (meant) => this.mean(meant),
-      goTo: (day) => visit.pullTo(day),
+      goTo: (day) => visit.jumpTo(day),
       pick: (light, day) => {
         this.leave();
         visit.jumpTo(day);
@@ -351,9 +351,9 @@ export class Film {
     strip.place(frame, lerp(from.bloom, 1, smoothstep(0.12, 1, value)));
     // The year waits in its row until the beginning of the line has come to it. From there on, both
     // go together.
-    const x = Math.min(yearInRow(), frame.first);
-    const share = clamp((yearInRow() - x) / (yearInRow() - sideOf()), 0, 1);
-    const y = lerp(words(), isNarrow() ? NARROW_WORDS : words(), share);
+    const x = Math.min(YEAR_IN_ROW, frame.first);
+    const share = clamp((YEAR_IN_ROW - x) / (YEAR_IN_ROW - sideOf()), 0, 1);
+    const y = lerp(WORDS, isNarrow() ? NARROW_WORDS : WORDS, share);
     sentence.year.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px) translateY(50%) scale(${lerp(SIZE_IN_ROW, 1, share).toFixed(4)})`;
     sentence.words.style.transform = `translateX(${(x - sideOf()).toFixed(1)}px)`;
   }
