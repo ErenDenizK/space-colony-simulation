@@ -1,4 +1,4 @@
-# 0083: A cause is tried, not only told
+# 0085: A cause is tried, not only told
 
 - **Status:** proposed, on the branch `trial/cause`
 - **Date:** 2026-12-28
