@@ -1,0 +1,4 @@
+{"name":"Orgovel","worldMs":4818,"runMs":84,"outcome":{"kind":"alive","day":4380,"event":196},"structures":65}
+pages {"ms":341,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":32010824,"calls":4518,"textures":15,"pages":{"kept":488,"drawn":1952}}
+{"name":"Orgovel","worldMs":4809,"runMs":86,"outcome":{"kind":"alive","day":4380,"event":196},"structures":65}
+pixels {"ms":158,"eye":[21091,33174,17790],"star":0.65,"error":0,"triangles":2846219,"calls":487,"textures":15}
