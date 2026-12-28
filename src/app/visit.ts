@@ -327,7 +327,7 @@ export class Visit {
   private shape = { width: innerWidth, height: innerHeight };
   private reshapeAt = Infinity;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
-  private clearing: 'waits' | 'done' | null = null;
+  private clearing: { isDone: boolean } | null = null;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -378,7 +378,11 @@ export class Visit {
     const { options, shared } = this;
     // While somebody pulls at the window or turns the tablet, the last picture fills it, cut to its
     // shape. A new size makes all images of the card anew, which is worth doing once.
-    addEventListener('resize', () => (this.reshapeAt = performance.now() + SETTLES));
+    addEventListener('resize', () => {
+      this.reshapeAt = performance.now() + SETTLES;
+      // A hand that goes on pulling after a short rest gets its moving picture back.
+      this.clearing = null;
+    });
     // What may only be needed later waits for a moment in which no hand does anything.
     for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
@@ -1762,12 +1766,12 @@ export class Visit {
    * page would stand still until it is, for a quarter of a second in a town.
    */
   private hasRoom(): boolean {
-    if (this.clearing === 'done') return true;
-    if (this.clearing === null) {
-      this.clearing = 'waits';
-      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (this.clearing = 'done'));
+    if (!this.clearing) {
+      const mine = { isDone: false };
+      this.clearing = mine;
+      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (mine.isDone = true));
     }
-    return false;
+    return this.clearing.isDone;
   }
 
   private resize(): void {
