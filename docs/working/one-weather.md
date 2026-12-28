@@ -71,7 +71,8 @@ Built on 28 December 2026, and built a second time on the same day after a stran
 - **Its size follows from the planet:** from how far cold air flows before rotation turns it aside. On Maren the low lies 0.36 radii from the town and the arm is 11 km wide. Undine turns faster, so its low is smaller. A world that hardly turns gets a straight wall. A soft curve holds the size between 0.16 and 0.46 radii, so worlds keep their order.
 - **The map holds both skies,** the calm one and the one with the storm. The calm one is copied as it is. The strength of the storm blends them, and the map goes when the storm has gone.
 - **A sky that is closed all over the planet stays closed.** There a storm is only deeper cloud. The first version cut holes into such worlds.
-- **The eye reads the same map.** `openToward` asks the weather how much of the star's light gets past the clouds on its way to the town. So a star that stands lower than the edge of the cloud lights houses and wet ground while the sky above is closed.
+- **The eye reads the same map.** `openToward` asks the weather how much of the star's light gets past the clouds on its way to the town. So a star that stands lower than the edge of the cloud lights houses and wet ground while the sky above is closed. The shader asks the same with `openFor`, so rain glows only in front of a real gap. Before, the whole sky on that side turned yellow.
+- **A storm stays shut for an eye above it.** On other days, clouds make way over the town for whoever comes down.
 
 Left open for the next steps:
 

@@ -20,6 +20,8 @@ A first version gave each storm an arm of cloud that passed over the town with e
 
 **Calm days do not change.** The calm map is copied bit by bit.
 
+**A storm makes no way for the eye.** On other days, clouds open over the town for whoever comes down to it. In a storm, that hole told of the eye and not of the weather, so whoever wants to see the town goes through the cloud.
+
 ## What was turned down
 
 - **An arm that passes once in a storm.** It would need to know when the storm ends.
