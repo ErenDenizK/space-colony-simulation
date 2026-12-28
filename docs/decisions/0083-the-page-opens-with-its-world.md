@@ -20,7 +20,7 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 
 **No click is lost.** A colony needs no land to be computed, so "Settle here" begins at once, and the page says that the colony lands by itself. The same holds for an address with `settle`.
 
-**Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Most of it happens behind the still picture, for 1.2 s at most, then one per picture, with a pause when a picture comes late.
+**Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Some of it happens behind the still picture, for 1.2 s at most, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
 
 **The other eyes get their programs when all else is done.** Whoever is faster keeps the ordinary picture until the eye can open by itself.
 

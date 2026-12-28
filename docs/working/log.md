@@ -459,5 +459,6 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A draw that fails can spoil all that follow.** One sample of an object had a number where its shader wants a list. The triangle stayed in the scene, so every later draw failed too, and the numbers at the end still looked right. Read the errors of the page before its results.
 - **A film from a software card shows the card, not the page.** The film still showed the first picture half a minute after the page had moved on. Pictures taken one by one around a held moment showed the fade.
-- **Making something ready can cause the stop that it should prevent.** Two first draws after each picture held the live one for 291 ms. Behind the still picture nobody sees them.
+- **Making something ready can cause the stop that it should prevent.** The first draws went out four at a time. On the Mac, the longest gap at the opening rose from 488 to 788 ms, and at a change of world from 75 to 325. Now there is one at a time, the next waits until the card is done, and nothing extra is drawn unless the page is calm or the eye waits for it.
+- **A number was blamed on the wrong change.** A walk with a gap of 291 ms was sent before the first draws existed, and was still explained with them. Compare the commit of a measurement with the change before naming a cause.
 - **On a slow line, the browser asks for all scripts before it reads the first line of a page.** The small picture then came last. It took 2.1 s, and 0.4 s once the scripts waited for it.

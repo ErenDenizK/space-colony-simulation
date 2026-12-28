@@ -386,12 +386,10 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-/** Milliseconds that a few first draws may take at most before the page goes on without them. */
-const LONGEST_BATCH = 10_000;
-/** Milliseconds after which a picture is late on a screen with 60 of them in a second. */
-const LATE_PICTURE = 24;
-/** So many pictures come between two first draws when one was late. */
-const PICTURES_OF_REST = 6;
+/** Milliseconds that a first draw may take at most before the page goes on without it. */
+const LONGEST_DRAW = 10_000;
+/** So many pictures come between two first draws while somebody does something. */
+const PICTURES_OF_REST = 12;
 
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
@@ -669,6 +667,8 @@ export class Stage {
   private tiny: ReturnType<Stage['tinyThings']> | null = null;
   /** Pictures for which `warmUp` still leaves the card alone. */
   private rest = 0;
+  /** Whether the card is still busy with the last first draw. */
+  private isWarming = false;
   /** Whether the programs of the other eyes have been asked for in this world. */
   private eyesAsked = false;
   /** The noise that all shaders share. It is empty until there is a world. */
@@ -1453,24 +1453,33 @@ export class Stage {
 
   /**
    * Draws out of sight with one program that no picture has used yet. The page calls it after each
-   * picture, with the milliseconds since the one before. When the world is ready, the other eyes follow.
+   * picture. Each of these draws holds the card for a moment, so the next one waits until the card is done
+   * with the last. They come one after another only while nobody would notice, or while the eye waits
+   * for them. When the world is ready, the other eyes follow, and those always wait for calm.
    */
-  warmUp(elapsed: number): void {
-    // A picture that came late may have waited for the last of these draws.
-    if (elapsed > LATE_PICTURE && this.rest === 0) this.rest = PICTURES_OF_REST;
+  warmUp(pace: 'awaited' | 'calm' | 'busy'): void {
+    if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
-    if (this.rest === 0 && this.firstDraws.draw(1) === 0) this.askForEyes();
+    if (pace === 'busy' && (this.rest > 0 || this.eyesAsked)) return;
+    if (this.firstDraws.draw(1) === 0) {
+      if (pace === 'calm') this.askForEyes();
+      return;
+    }
+    this.rest = PICTURES_OF_REST;
+    this.isWarming = true;
+    void this.drawn(LONGEST_DRAW).then(() => (this.isWarming = false));
   }
 
   /** Does as much of the same as fits into `most` milliseconds, while a still picture covers the page. */
   async warmUpBehind(most: number): Promise<void> {
     const end = performance.now() + most;
     while (this.firstDraws.isCold && performance.now() < end) {
-      const drawn = this.firstDraws.draw(4);
+      // One at a time, or the keys of the page would stand still with the card.
+      const drawn = this.firstDraws.draw(1);
       // Programs that no first picture needs may still be on their way.
       if (drawn === 0 && !this.programs.isBusy) return;
       // Unfinished, the last of them would hold up the live picture as it comes.
-      if (!(await this.drawn(LONGEST_BATCH))) return;
+      if (!(await this.drawn(LONGEST_DRAW))) return;
     }
   }
 

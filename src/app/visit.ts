@@ -1669,7 +1669,10 @@ export class Visit {
     this.face.placeOver(now);
     this.view.work.isCovered = this.curtain?.isUp ?? false;
     this.view.work.spend(elapsed);
-    if (this.worldReady && !this.curtain?.isUp) this.view.stage.warmUp(elapsed);
+    if (this.worldReady && !this.curtain?.isUp) {
+      const usual = this.view.work.isCalm() ? 'calm' : 'busy';
+      this.view.stage.warmUp(this.wayIsFree() < 1 ? 'awaited' : usual);
+    }
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */
