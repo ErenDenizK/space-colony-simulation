@@ -24,7 +24,10 @@ import { key } from './parts.ts';
 const ACTS = { fills: 0.3, rests: 0.6, films: 2.1, returns: 2.4, closes: 2.5, ends: 2.8 };
 /** A picture of the page counts as no more than this, in seconds, so that no act is passed over. */
 const LONGEST = 0.034;
-/** Nobody waits longer than this for it, in milliseconds, such as behind other windows. */
+/**
+ * Nobody waits longer than this for the picture, and then for what happens behind it, in milliseconds, such as on a
+ * line that has died, or behind other windows.
+ */
 const MOST = 6000;
 const ROWS = 14;
 /** The edges of the picture that let something through, as a share of it. The style of the arrival knows more. */
@@ -61,12 +64,19 @@ function hiddenBy(picture: DOMRect): DOMRect | null {
 /** Runs behind a picture, and resolves when all has been drawn, or when the picture hides nothing any more. */
 export async function rehearse(picture: HTMLImageElement): Promise<void> {
   const { src } = picture;
+  // The page takes `arriving` away as the picture begins to fade, also when something has gone wrong.
   const hides = (): boolean =>
-    picture.src === src && !picture.hidden && !picture.classList.contains('goes');
-  try {
-    // Until then, it would be seen: the picture may still be on its way over the line or into the window.
+    picture.src === src &&
+    !picture.hidden &&
+    !picture.classList.contains('goes') &&
+    document.documentElement.classList.contains('arriving');
+  /** Until then, it would be seen: the picture may still be on its way over the line or into the window. */
+  const comes = async (): Promise<void> => {
     await picture.decode();
     await Promise.all(picture.getAnimations().map((one) => one.finished));
+  };
+  try {
+    await Promise.race([comes(), new Promise((_, fail) => setTimeout(fail, MOST))]);
   } catch {
     return;
   }

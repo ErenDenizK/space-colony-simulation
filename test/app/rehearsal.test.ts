@@ -1,7 +1,8 @@
 /** What the opening draws once behind its still picture, so that no first use of it stops the page. */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { rehearse } from '../../src/app/edges/rehearsal.ts';
 
 const styles = 'src/app/edges/css/';
 const read = (file: string): string => readFileSync(file, 'utf8');
@@ -32,5 +33,15 @@ describe('the rehearsal of the glass', () => {
         .filter((selector) => !(selector in ALIKE) && !isRehearsed(selector)),
     );
     expect(unknown).toEqual([]);
+  });
+
+  it('lets nobody wait for a picture that never comes', async () => {
+    vi.useFakeTimers();
+    const picture = { src: 'maren.webp', decode: () => new Promise(() => {}) };
+    let isOver = false;
+    void rehearse(picture as unknown as HTMLImageElement).then(() => (isOver = true));
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    expect(isOver).toBe(true);
   });
 });
