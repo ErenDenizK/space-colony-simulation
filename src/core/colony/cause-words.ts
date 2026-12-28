@@ -1,6 +1,6 @@
 /** Says in plain words what decided an end, how often it was tried, and how sure that is. */
 
-import { spokenDays } from './colony.ts';
+import { listOf, spokenDays } from './colony.ts';
 import { LONGER_DAYS, whatDecided, type Findings, type Odds, type TriedCause } from './causes.ts';
 import { HOW_THEY_DIE } from './report.ts';
 import { DAYS_PER_YEAR } from './types.ts';
@@ -88,6 +88,16 @@ export function sayFindings(findings: Findings, endDay: number): string[] {
       ];
     }
     case 'open':
-      return ['Nobody can tell yet what decided it.'];
+      return ['Nobody can tell yet what decided it.', soFar(findings, long)].filter(Boolean);
   }
+}
+
+/** How the chance fell, as far as a few lives from a few moments show it. */
+function soFar({ chances }: Findings, long: string): string {
+  if (chances.length < 2) return '';
+  const told = chances.slice(0, 5).map(({ day, livedOn, of }) => {
+    const since = day === 0 ? 'from the landing on' : `from year ${yearOf(day)} on`;
+    return `${livedOn} of ${of} ${since}`;
+  });
+  return `So many of them lasted ${long} so far: ${listOf(told)}.`;
 }

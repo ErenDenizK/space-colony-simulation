@@ -525,7 +525,9 @@ export class Inquiry {
     // Where does the chance fall?
     if (this.moments.size === 0)
       for (const share of [0, 1 / 4, 1 / 2, 3 / 4]) this.momentAt(this.partOf(share));
-    for (const moment of this.moments.values()) if (this.live(moment, GLANCE)) return true;
+    // A few lives from every moment come first, so that something can be said at once.
+    for (const lives of [GLANCE / 3, GLANCE])
+      for (const moment of this.moments.values()) if (this.live(moment, lives)) return true;
     const steepest = this.steepest();
     if (steepest && this.moments.size < MOMENTS) {
       const { before, after } = steepest;

@@ -144,6 +144,18 @@ describe('the answer in words', () => {
     expect(sayFindings(nothing, 5000)).toEqual(['Nobody can tell yet what decided it.']);
   });
 
+  it('tells what a few lives show so far, without calling it an answer', () => {
+    const few = (day: number, livedOn: number) => ({ day, livedOn, of: 2 });
+    const [first, second] = sayFindings(
+      { ...nothing, chances: [few(0, 2), few(900, 1), few(1800, 0)] },
+      3700,
+    );
+    expect(first).toBe('Nobody can tell yet what decided it.');
+    expect(second).toBe(
+      'So many of them lasted 10 years longer than year 10 so far: 2 of 2 from the landing on, 1 of 2 from year 2 on, and 0 of 2 from year 4 on.',
+    );
+  });
+
   it('goes back to the landing where hardly any such town lasts', () => {
     const [first, second] = sayFindings(
       { ...nothing, chances: [chance(0, 0), chance(900, 0)] },
