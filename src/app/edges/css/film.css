@@ -94,8 +94,8 @@
 .key.leave-film {
   position: absolute;
   font-size: 13px;
-  right: 30px;
-  bottom: 15px;
+  right: calc(var(--edge-right, 14px) + 16px);
+  bottom: calc(var(--edge-bottom, 14px) + 1px);
   color: var(--quiet);
 }
 
@@ -164,8 +164,8 @@
   }
 
   .key.leave-film {
-    top: 14px;
-    right: 10px;
+    top: var(--edge-top, 14px);
+    right: calc(var(--edge-right, 14px) - 4px);
     bottom: auto;
   }
 }
