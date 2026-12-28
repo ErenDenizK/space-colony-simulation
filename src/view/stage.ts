@@ -598,8 +598,12 @@ function rockRow(look: Look): Uint8Array<ArrayBuffer> {
 
 /** So many strips of the map of the weather are drawn before the page gets its turn. */
 const WEATHER_STRIPS = 4;
-/** Part of the arm of a front that lies over the town between two showers, and where nothing liquid falls. */
-const FRONT_RESTS = { gone: 1.6, over: 0.5 };
+/**
+ * Part of the arm of a front that lies over the town while no shower says it: between two of them, and
+ * where nothing liquid falls. There it stands upwind, as a wall that does not reach the town, because
+ * nothing says yet when it would pass. It hides a star that stands low on that side.
+ */
+const FRONT_RESTS = { rains: 1.6, snows: -0.35 };
 /** Strength from which on a storm has all of its cloud. See `wetStorm`. */
 const FRONT_WHOLE = 0.45;
 /** What `uSpray` holds on a planet without a sea. */
@@ -2084,7 +2088,7 @@ export class Stage {
     if (!front) return;
     const shower = this.rainfall.showerOver(town);
     const isRaining = shower !== null && shower.shown > 0;
-    const part = isRaining ? shower.part : this.mayRain ? FRONT_RESTS.gone : FRONT_RESTS.over;
+    const part = isRaining ? shower.part : this.mayRain ? FRONT_RESTS.rains : FRONT_RESTS.snows;
     const strength = wetStorm(this.world!.look, this.airOver(town).depth);
     if (this.weatherMap.showsStorm) map.w = smoothstep(0, FRONT_WHOLE, strength);
     const shape = shared.uVeil!.value as Vector4;
