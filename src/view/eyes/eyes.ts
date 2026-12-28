@@ -6,8 +6,10 @@
 import {
   GLSL3,
   HalfFloatType,
+  InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MeshBasicMaterial,
   NearestFilter,
   RawShaderMaterial,
   WebGLRenderTarget,
@@ -66,7 +68,18 @@ interface Drawer {
   towns: Set<Town>;
   /** What it draws of the scene, while it is open. */
   drawn: WebGLRenderTarget | null;
+  /** Materials of objects that it has drawn with. */
+  met: WeakSet<Material>;
+  /** Whether it has left out things in the last picture, because their materials are new to it. */
+  isMeeting: boolean;
 }
+
+/**
+ * Stands in for the materials of objects that an eye has never drawn with. The first real draw with each stops an
+ * M1 Pro for 45 to 75 ms, although one out of sight has been done with the very same settings before. An eye that
+ * met all five in one picture stood still for a third of a second. So it meets one in each picture.
+ */
+const UNSEEN = new MeshBasicMaterial({ visible: false });
 
 /** All materials that an eye draws with. */
 interface Worn {
@@ -167,7 +180,10 @@ export class Eyes {
     const step = seconds / OPENING_SECONDS;
     const top = open.at(-1);
     if (top?.kind === kind) {
-      if (!top || top.share >= 1) return top ? this.isChanging(top.kind) : false;
+      if (!top) return false;
+      // Hardly to be seen yet, it waits for the things that it leaves out.
+      if (this.drawer(top.kind).isMeeting) return true;
+      if (top.share >= 1) return this.isChanging(top.kind);
       top.share = Math.min(1, top.share + step);
       if (top.share >= 1) {
         open.splice(0, open.length - 1);
@@ -343,7 +359,10 @@ export class Eyes {
         depthTest: false,
         depthWrite: false,
       });
-      drawer = { sight, materials: new Map(), over, towns: new Set(), drawn: null };
+      drawer = {
+        ...{ sight, materials: new Map(), over, towns: new Set(), drawn: null },
+        ...{ met: new WeakSet(), isMeeting: false },
+      };
       this.drawers.set(kind, drawer);
     }
     return drawer;
@@ -358,7 +377,20 @@ export class Eyes {
     const { renderer } = this;
     const before: [Mesh, Material | Material[]][] = [];
     const hidden: Mesh[] = [];
-    const { sight } = drawer;
+    const { sight, met } = drawer;
+    let hasMet = false;
+    drawer.isMeeting = false;
+    /** Leaves out what would be the second new thing in this picture. */
+    const meet = (worn: RawShaderMaterial): Material => {
+      if (!this.work || met.has(worn)) return worn;
+      if (hasMet) {
+        drawer.isMeeting = true;
+        return UNSEEN;
+      }
+      hasMet = true;
+      met.add(worn);
+      return worn;
+    };
     // A thing that is new to this eye stays away until its program is there, as in the ordinary picture.
     const inside = (material: Material): RawShaderMaterial | null => {
       const worn = this.wornFor(drawer, material);
@@ -374,7 +406,11 @@ export class Eyes {
         return;
       }
       before.push([mesh, mesh.material]);
-      const swapped = list.map((material, i) => others[i] ?? material);
+      const isMany = mesh instanceof InstancedMesh;
+      const swapped = list.map((material, i) => {
+        const other = others[i];
+        return other ? (isMany ? meet(other) : other) : material;
+      });
       mesh.material = Array.isArray(mesh.material) ? swapped : swapped[0]!;
     });
     for (const mesh of hidden) mesh.visible = false;
