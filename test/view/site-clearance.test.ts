@@ -355,6 +355,8 @@ describe.each([
       const corners = cornersOf(cover);
       const near = bodies.filter((other, i) => {
         if (!other || i === row || i === own.on) return false;
+        // What a household keeps outside comes years after the scaffold of its house has gone.
+        if (other.at.kind === 'beside' && other.at.on === row) return false;
         const away = Math.hypot(other.at.x - own.x, other.at.z - own.z);
         return away > 0.5 && away < body.reach + other.reach + 4;
       });
