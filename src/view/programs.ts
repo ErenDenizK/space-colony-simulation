@@ -82,14 +82,6 @@ export class Programs {
     this.go();
   }
 
-  /** The same for what may only be needed later, behind all that waits already. */
-  prepareLast(materials: readonly Material[]): void {
-    const before = this.queue;
-    this.queue = [];
-    this.prepare(materials.filter((one) => !before.includes(one)));
-    this.queue = [...before, ...this.queue];
-  }
-
   /** The same for materials that a picture has met and left out. */
   catchUp(materials: readonly Material[]): void {
     const missed = materials.filter((one) => !this.isKnown(one));

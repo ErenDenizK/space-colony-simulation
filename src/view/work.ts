@@ -151,15 +151,10 @@ export class Work {
     for (const rank of RANKS) while (this.piece(rank));
   }
 
-  /** Whether nobody has touched anything for so many milliseconds. */
-  isUntouched(milliseconds: number, now = this.clock()): boolean {
-    return now - this.touchedAt >= milliseconds;
-  }
-
   /** Whether nobody has touched anything for a while, and pictures come evenly. */
   isCalm(now = this.clock()): boolean {
     const { pictures } = this;
-    if (!this.isUntouched(UNTOUCHED, now) || pictures.length < EVEN.pictures) return false;
+    if (now - this.touchedAt < UNTOUCHED || pictures.length < EVEN.pictures) return false;
     const usual = pictures.toSorted((a, b) => a - b)[pictures.length >> 1]!;
     return Math.max(...pictures) <= EVEN.most * usual;
   }

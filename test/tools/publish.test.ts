@@ -154,7 +154,6 @@ describe('orders', () => {
   const passed: Gate = {
     ...{ words: once, tests: once, shaders: once, seen: once },
     walk: { ...once, card: '', machine: '', steps: [] },
-    'first-walk': { ...once, card: '', machine: '', steps: [] },
   };
   /** Two builds that are out, and the address leads to the second. */
   function published() {
@@ -266,33 +265,13 @@ describe('the gate', () => {
   });
   const walk = (more: Partial<Written> = {}): Written => ({
     ...{ commit: 'x', sources: 's', at: '', machine: 'Mac', card: 'Apple M1 Pro', browser: '1' },
-    ...{ wish: { query: 'ui=edges', device: 'laptop', isBlind: false, visitor: 'comes back' } },
-    steps: STEPS.map(step),
+    ...{ wish: { query: 'ui=edges', device: 'laptop', isBlind: false }, steps: STEPS.map(step) },
     ...{ freezes: [], answers: [], largest: [], troubles: [], ...more },
   });
 
-  const limits = {
-    both: { '*': { longest: 250 }, open: { still: 1 } },
-    'new card': { open: { firstSeconds: 35 } },
-    'comes back': { open: { firstSeconds: 9 } },
-  };
-
   it('lets a whole walk through the same page pass', () => {
-    expect(faultsOf(walk(), limits, 's', 'comes back')).toEqual([]);
-    expect(missingIn({})).toEqual(['words', 'tests', 'shaders', 'walk', 'first-walk', 'seen']);
-  });
-
-  it('holds a visit on a new card and a later one to limits of their own', () => {
-    const steps = STEPS.map(step).map((one) => ({
-      ...one,
-      firstSeconds: one.name === 'open' ? 30 : null,
-    }));
-    const wish = { ...walk().wish, visitor: 'new card' };
-    expect(faultsOf(walk({ steps, wish }), limits, 's', 'new card')).toEqual([]);
-    expect(faultsOf(walk({ steps }), limits, 's', 'comes back')).toEqual([
-      'open: firstSeconds is 30 and may be 9',
-    ]);
-    expect(faultsOf(walk(), limits, 's', 'new card').join()).toContain('kind "new card"');
+    expect(faultsOf(walk(), { '*': { longest: 250 } }, 's')).toEqual([]);
+    expect(missingIn({})).toEqual(['words', 'tests', 'shaders', 'walk', 'seen']);
   });
 
   it('takes a result of the workshop only for the same sources', () => {
@@ -305,8 +284,8 @@ describe('the gate', () => {
   });
 
   it('holds back every other one, and says why', () => {
-    const faults = (more: Partial<Written>): string =>
-      faultsOf(walk(more), limits, 's', 'comes back').join(' ');
+    const limits = { '*': { longest: 250 } };
+    const faults = (more: Partial<Written>): string => faultsOf(walk(more), limits, 's').join(' ');
     expect(faults({ sources: 'other' })).toContain('other sources');
     expect(faults({ card: 'ANGLE (Google, SwiftShader)' })).toContain('real card');
     expect(faults({ wish: { ...walk().wish, isBlind: true } })).toContain('real card');

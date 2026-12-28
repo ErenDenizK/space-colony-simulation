@@ -437,8 +437,6 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
 
 /** Milliseconds that a first draw may take at most before the page goes on without it. */
 const LONGEST_DRAW = 10_000;
-/** A first draw that takes this long beside a live picture shows that the card is new. In milliseconds. */
-const STOPS = 200;
 /** So many pictures come between two first draws while somebody does something. */
 const PICTURES_OF_REST = 12;
 /**
@@ -446,12 +444,6 @@ const PICTURES_OF_REST = 12;
  * watches would stutter for half a minute otherwise.
  */
 const TIMES_OF_REST = 4;
-
-/**
- * What goes on while a first draw may come: somebody waits for it, nobody would see the picture stop, nobody
- * does anything while the picture goes on, or anything else.
- */
-export type Occasion = 'awaited' | 'quiet' | 'calm' | 'busy';
 
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
@@ -744,8 +736,6 @@ export class Stage {
   private isWarming = false;
   /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
   warmsBehind = false;
-  /** Whether a first draw has shown that the card is new to these programs, so that each is a stop. */
-  private isNewCard = false;
   /** Whether the programs of the other eyes have been asked for in this world. */
   private eyesAsked = false;
   /** The noise that all shaders share. It is empty until there is a world. */
@@ -1551,7 +1541,6 @@ export class Stage {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
     this.warmsBehind = false;
-    this.isNewCard = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
     const { first, now, later } = this.groundPrograms(world);
@@ -1564,59 +1553,34 @@ export class Stage {
   }
 
   /**
-   * Whether the card takes long to build a program. It is then spared those that only save some time, and it has to
-   * hear of it on every visit: a card that has built all others in an earlier one looks quick until it meets these.
-   */
-  get isSlowCard(): boolean {
-    return this.firstDraws.isSlow;
-  }
-  set isSlowCard(isSlow: boolean) {
-    this.firstDraws.isSlow = isSlow;
-  }
-
-  /**
    * Draws out of sight with one program that no picture has used yet. The page calls it after each
    * picture. Each of these draws holds the card for a moment, so the next one waits until the card is done
-   * with the last. What the way down does without, and then the other eyes, always wait for calm, and
+   * with the last. They come one after another only while nobody would notice, or while somebody waits
+   * for them. What the way down does without, and then the other eyes, always wait for calm, and
    * leave pauses between them.
-   *
-   * A card that has built the program before is done within some milliseconds. On one that has not, the whole page
-   * stands still for up to half a second. Then nothing is drawn ahead under anybody's eyes any more, except what
-   * they wait for.
    */
-  warmUp(occasion: Occasion): void {
+  warmUp(pace: 'awaited' | 'calm' | 'busy'): void {
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
-    const isAwaited = occasion === 'awaited' || this.isMissing || this.eyes.isWaiting;
-    const isCalm = occasion === 'calm' || occasion === 'quiet';
-    if (!isAwaited) {
-      if (this.isNewCard ? occasion !== 'quiet' : !isCalm && this.rest > 0) return;
-      if (!this.firstDraws.isCold && performance.now() < this.restsUntil) return;
-      if (isCalm && this.firstDraws.isEmpty) this.askForEyes();
-    }
-    if (this.firstDraws.isEmpty) return;
-    this.isWarming = true;
-    void this.warmOne(isCalm, isAwaited).finally(() => (this.isWarming = false));
-  }
-
-  private async warmOne(all: boolean, isAwaited: boolean): Promise<void> {
-    // Behind a picture that the card still works on, nobody could tell how long the draw itself takes.
-    if (!isAwaited) await this.drawn(LONGEST_DRAW);
+    const isAwaited = pace === 'awaited' || this.isMissing || this.eyes.isWaiting;
+    if (pace === 'busy' && !isAwaited && this.rest > 0) return;
     const start = performance.now();
-    if (this.firstDraws.draw(1, all) === 0) return;
+    if (!isAwaited && !this.firstDraws.isCold && start < this.restsUntil) return;
+    if (this.firstDraws.draw(1, pace === 'calm') === 0) {
+      if (pace === 'calm') this.askForEyes();
+      return;
+    }
     this.rest = PICTURES_OF_REST;
-    await this.drawn(LONGEST_DRAW);
-    const took = performance.now() - start;
-    this.restsUntil = start + (1 + TIMES_OF_REST) * took;
-    if (isAwaited) return;
-    this.firstDraws.took(took);
-    this.isNewCard ||= took > STOPS;
+    this.isWarming = true;
+    void this.drawn(LONGEST_DRAW).then(() => {
+      const now = performance.now();
+      this.restsUntil = now + TIMES_OF_REST * (now - start);
+      this.isWarming = false;
+      this.firstDraws.took(now - start);
+    });
   }
 
-  /**
-   * Does the same before the first picture of a world, while nobody sees it, and tells how far it has come on a
-   * card that is new to these programs. See `FirstDraws.drawBehind`.
-   */
+  /** Does the same while a still picture covers the page. See `FirstDraws.drawBehind`. */
   async warmUpBehind(
     { least, most }: { least: number; most: number },
     tell: (progress: Progress) => void,
@@ -1627,16 +1591,8 @@ export class Stage {
       (await this.drawn(LONGEST_DRAW)) && world === this.world;
     const isBusy = (): boolean => this.programs.isBusy;
     this.warmsBehind = true;
-    // No picture has given the shaders a town yet, and three.js cannot send what is not there.
-    this.town.hold();
     try {
-      await this.firstDraws.drawBehind({
-        ...{ least, most, drawn, isBusy, tell },
-        onNew: () => {
-          this.isNewCard = true;
-          this.askForEyes();
-        },
-      });
+      await this.firstDraws.drawBehind({ least, most, drawn, isBusy, tell });
     } finally {
       this.warmsBehind = false;
     }
@@ -1647,7 +1603,7 @@ export class Stage {
     const { world, firstDraws, programs, eyes } = this;
     if (!world || !this.foresees) return;
     if (!wished) {
-      if (this.eyesAsked) return;
+      if (this.eyesAsked || programs.isBusy || !firstDraws.isEmpty) return;
       this.eyesAsked = true;
     }
     const { eye, laid, copies, screen } = (this.tiny ??= this.tinyThings());
@@ -1655,9 +1611,7 @@ export class Stage {
     const isLater = !wished;
     for (const { kind, inside, extra, over } of eyes.foreseen()) {
       if (wished && kind !== wished) continue;
-      const own = [...inside, ...extra.materials, over];
-      if (wished) programs.prepare(own);
-      else programs.prepareLast(own);
+      programs.prepare([...inside, ...extra.materials, over]);
       for (const material of inside) {
         const isThing = material.vertexShader.includes('in vec4 trait;');
         const corners = isThing ? copies : this.tinyGround(material);
@@ -1698,10 +1652,6 @@ export class Stage {
       spray: tinySquares({ place: 4, chance: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
-      sky: [this.stars, this.galaxy, this.bodies.mesh].map((thing) => ({
-        thing,
-        corners: tinyLike(thing.geometry),
-      })),
       layers: new Map(
         this.town.settledLayers.map((one) => [one.material as Material, tinyLike(one.geometry)]),
       ),
@@ -1728,20 +1678,9 @@ export class Stage {
     });
     const { first, now, later } = this.groundPrograms(world);
     const onGround = (one: RawShaderMaterial): Use => alone(one, this.tinyGround(one), scene);
-    const inSky = tiny.sky.map(({ thing, corners }): Use => ({
-      ...alone(thing.material as Material, corners, scene),
-      way: thing instanceof Points ? 'points' : 'one',
-    }));
     return [
       ...first.map(onGround),
-      // The first picture of all is drawn with these. Met all at once, they would stop the page for seconds.
       alone(look.cloudWorld ? this.deckMaterial : this.airMaterial, screen, tiny.air),
-      alone(this.composeMaterial, screen, composed),
-      ...inSky,
-      ...[this.shadeMaterial, this.downMaterial, this.upMaterial].map((one) =>
-        alone(one, screen, laid),
-      ),
-      ...[this.developMaterial, this.gatherMaterial].map((one) => alone(one, screen, laid)),
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
       ...(pages && pageMap ? [alone(pages.materialFor(pageMap), tiny.land, tiny.page)] : []),
@@ -3453,7 +3392,7 @@ export class Stage {
       this.spray.geometry.instanceCount > 0 &&
       this.spray.geometry.instanceCount < Infinity &&
       (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
-    this.solids.visible = near;
+    this.solids.visible = near && !location.search.includes('skip=things');
     this.lines.visible = near;
 
     // Two towns share every image, each in its own part. The later steps look a little over the
@@ -3502,7 +3441,7 @@ export class Stage {
       .copy(shared.uHaze!.value as Vector3)
       .multiplyScalar(thinHaze)
       .add(vector(gas.extinction, thinGas));
-    if (near) each(this.airTarget!, () => this.draw(air, this.airTarget));
+    if (near && !location.search.includes('skip=air')) each(this.airTarget!, () => this.draw(air, this.airTarget));
     this.composeMaterial.uniforms.uAway!.value = near ? 0 : 1;
 
     const compose = this.composeMaterial.uniforms;

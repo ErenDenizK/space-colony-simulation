@@ -1435,6 +1435,7 @@ export class Town {
     isBusy: boolean,
     atOnce: boolean,
   ): void {
+    if (location.search.includes('skip=shadows') && this.hasShadows) return;
     const { shared } = this.tools;
     const { turns, drawn } = this;
     const all = [...SHADOW_HALVES.keys()];

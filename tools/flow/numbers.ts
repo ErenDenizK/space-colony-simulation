@@ -174,23 +174,6 @@ export function paceOf(
   };
 }
 
-/**
- * Whether the card meets every program for the first time, or knows them from a visit before. One number for both
- * would hide the one behind the other.
- */
-export const VISITORS = ['new card', 'comes back'] as const;
-export type VisitorKind = (typeof VISITORS)[number];
-
-/** The limits that hold for everybody, and what each kind of visitor has beside them. */
-export type AllLimits = Record<'both' | VisitorKind, Limits>;
-
-export function limitsFor({ both, ...own }: AllLimits, visitor: VisitorKind): Limits {
-  const names = new Set([both, own[visitor]].flatMap((one) => Object.keys(one)));
-  return Object.fromEntries(
-    [...names].map((name) => [name, { ...both[name], ...own[visitor][name] }]),
-  );
-}
-
 /** Says for each number over its limit where that was. */
 export function broken(steps: readonly Step[], limits: Limits): string[] {
   const megabytes = steps.reduce((sum, step) => sum + step.megabytes, 0);

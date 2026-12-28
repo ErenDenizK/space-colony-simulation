@@ -21,7 +21,6 @@ import {
   usesIn,
   type Freeze,
   type Step,
-  type VisitorKind,
 } from './numbers.ts';
 import { GAP_MS, hideProbe, probeFor, type FirstUse, type Flow, type Noted } from './probe.ts';
 import { hotIn, namerFor, type Profile } from './profile.ts';
@@ -36,6 +35,8 @@ export const DEVICES = {
   'large-tablet': { width: 1376, height: 988, sharpness: 2, touch: true },
 } as const;
 export type Device = keyof typeof DEVICES;
+export const VISITORS = ['new card', 'comes back'] as const;
+export type VisitorKind = (typeof VISITORS)[number];
 
 export interface Wish {
   /** The folder of the build, or of a site with several, and the way from there to the page. */
@@ -496,7 +497,18 @@ class Visitor {
     if (wish.visitor === 'comes back') await this.comeBefore(address.href);
     await this.enter();
     const { page } = this;
+    const shown: number[] = [];
+    if (wish.query.includes('screencast') && this.devtools) {
+      const cast = this.devtools;
+      cast.on('Page.screencastFrame', ({ sessionId, metadata }) => {
+        shown.push((metadata.timestamp ?? 0) * 1000);
+        void cast.send('Page.screencastFrameAck', { sessionId });
+      });
+      await cast.send('Page.startScreencast', { format: 'jpeg', quality: 20, maxWidth: 300, maxHeight: 200 });
+    }
     await this.step('open', () => page.goto(address.href), { opens: true });
+    (result as never as { shown: number[] }).shown = shown;
+    (result as never as { origin: number }).origin = await page.evaluate(() => performance.timeOrigin);
     result.card = await page.evaluate(() => {
       const gl = document.querySelector('canvas')!.getContext('webgl2')!;
       const more = gl.getExtension('WEBGL_debug_renderer_info');

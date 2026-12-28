@@ -9,7 +9,7 @@
 
 import { make, svg } from '../dom.ts';
 import type { Pane, Place } from '../frost/pane.ts';
-import { remember, remembered } from '../memory.ts';
+import { remember, remembered } from './memory.ts';
 import { GAP, type Room, aboveBottom } from './room.ts';
 
 type Step = 'moved' | 'turned' | 'nearer';

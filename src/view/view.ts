@@ -460,11 +460,6 @@ export class ColonyView {
     this.stage.eyes.set(kind, now);
   }
 
-  /** Whether the eye that somebody has opened still waits for its programs. Until then, the picture stays. */
-  get isEyePreparing(): boolean {
-    return this.stage.eyes.isPreparing;
-  }
-
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
   setMoment(day: number, clock: number): void {
     this.day = day;

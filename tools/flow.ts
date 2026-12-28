@@ -38,16 +38,20 @@ import {
   broken,
   comparisonOf,
   freezesIn,
-  limitsFor,
   tableOf,
   unknownIn,
-  VISITORS,
-  type AllLimits,
-  type VisitorKind,
+  type Limits,
 } from './flow/numbers.ts';
 import type { Road } from './flow/serve.ts';
 import { STEPS } from './flow/steps.ts';
-import { DEVICES, walk, type Device, type Engine } from './flow/walk.ts';
+import {
+  DEVICES,
+  VISITORS,
+  walk,
+  type Device,
+  type Engine,
+  type VisitorKind,
+} from './flow/walk.ts';
 import type { Written } from './flow/written.ts';
 import { sourcesOf } from './publish/sources.ts';
 import { takeTurn } from './turns.ts';
@@ -105,9 +109,7 @@ async function go(): Promise<number> {
     throw new Error(`--until can be ${STEPS.join(', ')}.`);
   const [at, address] = [textAfter('at'), textAfter('address')];
   const [draws, isBlind, profiles] = [flag('card'), flag('blind'), flag('profile')];
-  const visitor = oneOf<VisitorKind>('visitor', VISITORS, profiles ? 'new card' : 'comes back');
-  const all = read<AllLimits>(textAfter('limits') ?? `${here}/tools/flow/limits.json`);
-  const limits = limitsFor(all, visitor);
+  const limits = read<Limits>(textAfter('limits') ?? `${here}/tools/flow/limits.json`);
   const slips = unknownIn(limits, STEPS);
   if (slips.length > 0) throw new Error(`Unknown names in the limits: ${slips.join(', ')}.`);
   const wish = {
@@ -115,7 +117,7 @@ async function go(): Promise<number> {
     device: oneOf<Device>('device', Object.keys(DEVICES) as Device[], 'laptop'),
     query: textAfter('query') ?? '',
     isBlind: isBlind || (!isMac && !draws),
-    visitor,
+    visitor: oneOf<VisitorKind>('visitor', VISITORS, profiles ? 'new card' : 'comes back'),
     profiles,
     ...(net && { road: roadFrom(net) }),
     ...(until && { until }),
