@@ -15,6 +15,7 @@ import { packMarks, TONE_ROOM } from '../../src/view/marks.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
 import type { Arrival } from '../../src/view/objects/library.ts';
 import { REST } from '../../src/view/objects/manifest.ts';
+import { setOutline } from '../../src/view/objects/outline.ts';
 import type { ModelJoints, ObjectModel } from '../../src/view/objects/model.ts';
 
 function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
@@ -275,7 +276,9 @@ describe('copies that show meshes for near and far', () => {
       request: () => asked.push(error),
     }));
     const copies = new Copies(() => materials);
-    copies.set([{ ...copyOf({ ...modelWith(null), levels }, 0, 0), motion: undefined }]);
+    const model = { ...modelWith(null), levels };
+    setOutline(model, { foot: null, ends: [], contact: null, request: () => {} });
+    copies.set([{ ...copyOf(model, 0, 0), motion: undefined }]);
     const look = (z: number): number[] => {
       const eye = camera.clone();
       eye.position.set(0, 1, z);

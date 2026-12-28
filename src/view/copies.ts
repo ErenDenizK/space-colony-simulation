@@ -27,6 +27,7 @@ import { BAR_MOST } from './objects/corners.ts';
 import { meshesOnTheWay, type Arrival } from './objects/library.ts';
 import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
+import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 import type { RaisedModel } from './objects/raising.ts';
 
@@ -474,6 +475,8 @@ export class Copies {
     closer.sort((a, b) => a.finest - b.finest);
     for (const { model, finest } of closer) {
       if (meshesOnTheWay() >= MOST_ON_THE_WAY) return;
+      // What the page builds itself is there as soon as it is asked for, and this picture would wait.
+      if (!outlineOf(model)) continue;
       wantedOf(model, finest * AHEAD).request();
     }
   }
