@@ -1,63 +1,15 @@
-open: longest gap 42 ms
-land on Maren: longest gap 131 ms
-another luck: longest gap 285 ms
-a deed: longest gap 210 ms
-
-4fd6ec4e on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
-
-                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                   6.7     6.7      25    1535       -       -     326      42       0     0.0       0      21      58     0.8     0.0       0      88     436
-land on Maren            -       -       -       -    2637      24     0.0     131      58    3860       3      57      41     0.8      11     132     214     631
-another luck             -       -       -       -     784      31     0.0     285      99    7229       9      75      26     0.8     0.9      14     232     636
-a deed                   -       -       -       -       -     154     0.0     210     163   10347       4     101      17     0.8     1.5      11     254     659
-Times without an s are in milliseconds. A stall stands out of the pace.
-
-   326 ms  open, after 5.4 s, behind the still picture: visit.frame > view.render > stage.render > card.bufferData 307
-   285 ms  another luck, after 6.7 s: the browser: layout, memory, or a card that is behind 268
-   210 ms  a deed, after 2.6 s: the browser: layout, memory, or a card that is behind 204
-   210 ms  a deed, after 4.7 s: the browser: layout, memory, or a card that is behind 203
-   208 ms  another luck, after 5.4 s: the browser: layout, memory, or a card that is behind 183; the page waits, for the card or the screen 14
-   203 ms  a deed, after 11.1 s: the browser: layout, memory, or a card that is behind 182; visit.frame > view.render > stage.render 9.4
-   173 ms  another luck, after 10.9 s: the browser: layout, memory, or a card that is behind 154
-   172 ms  another luck, after 9.0 s: the browser: layout, memory, or a card that is behind 154
-   171 ms  a deed, after 6.5 s: the browser: layout, memory, or a card that is behind 156; visit.frame 8.9
-   163 ms  another luck, after 12.7 s: the browser: layout, memory, or a card that is behind 152; the page waits, for the card or the screen 7.8
-   131 ms  land on Maren, after 11.0 s: the browser: layout, memory, or a card that is behind 111; visit.frame > view.render > stage.render 6.6
-   127 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 86; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 25; visit.frame > view.render > stage.render 8.0
-
-The slowest answers:
-   154 ms  a deed, click on "Step in"
-    58 ms  a deed, click on "Stop the years"
-    38 ms  a deed, click on "Year 1"
-    31 ms  another luck, click on "Other luck"
-    26 ms  another luck, click on "Maren"
-    24 ms  land on Maren, click on "Settle here"
-    17 ms  a deed, click on "Storm"
-
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 38 MB in 1 of 768 x 768 x 6 of 0x881a; 34 MB in 1 of 4096 x 2048 of 0x81a6
-
-error: mirrors undefined, shades undefined
-error: numbers in each of 200 pictures: sent 0, spared 0, draws 0
-error: mirrors 1, shades 1
-error: numbers in each of 200 pictures: sent 4, spared 8, draws 0
-error: numbers in each of 200 pictures: sent 7, spared 23, draws 1
-error: numbers in each of 200 pictures: sent 6, spared 15, draws 1
-error: numbers in each of 200 pictures: sent 7, spared 18, draws 1
-error: numbers in each of 200 pictures: sent 5, spared 10, draws 0
-error: numbers in each of 200 pictures: sent 6, spared 13, draws 0
-error: mirrors 144, shades 1
-error: numbers in each of 200 pictures: sent 25, spared 60, draws 14
-error: mirrors 944, shades 1
-error: numbers in each of 200 pictures: sent 140, spared 338, draws 75
-error: mirrors 1744, shades 1
-error: numbers in each of 200 pictures: sent 196, spared 438, draws 174
-error: mirrors 2544, shades 1
-error: numbers in each of 200 pictures: sent 157, spared 359, draws 83
-error: mirrors 3344, shades 1
-error: numbers in each of 200 pictures: sent 199, spared 436, draws 142
-error: mirrors 4140, shades 1
-another luck: longest is 285 and may be 250
-another luck: stalls is 9.0 and may be 5
-a deed: slow is 101 and may be 100
-
-.-out/flow.json
+{"name":"Maren","worldMs":5623,"runMs":87,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+street-70-bow {"ms":147,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":15.6,"error":0,"triangles":4068694,"calls":533,"textures":15}
+hill-70-bow {"ms":1090,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":15.6,"error":0,"triangles":4338438,"calls":741,"textures":15}
+street-76-bow {"ms":221,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":11.2,"error":0,"triangles":4128669,"calls":634,"textures":15}
+hill-76-bow {"ms":135,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":11.2,"error":0,"triangles":1452832,"calls":388,"textures":15}
+{"name":"Maren","worldMs":5592,"runMs":86,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+street-70-water {"ms":149,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":15.6,"error":0,"triangles":4068694,"calls":533,"textures":15}
+hill-70-water {"ms":445,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":15.6,"error":0,"triangles":4338438,"calls":741,"textures":15}
+street-76-water {"ms":225,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":11.2,"error":0,"triangles":4128669,"calls":634,"textures":15}
+hill-76-water {"ms":135,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":11.2,"error":0,"triangles":1452832,"calls":388,"textures":15}
+{"name":"Maren","worldMs":5587,"runMs":85,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+street-70-flash {"ms":146,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":15.6,"error":0,"triangles":4068694,"calls":533,"textures":15}
+hill-70-flash {"ms":447,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":15.6,"error":0,"triangles":4338438,"calls":741,"textures":15}
+street-76-flash {"ms":219,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":11.2,"error":0,"triangles":4128669,"calls":634,"textures":15}
+hill-76-flash {"ms":136,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":11.2,"error":0,"triangles":1452832,"calls":388,"textures":15}
