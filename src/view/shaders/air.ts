@@ -15,7 +15,6 @@ import {
 } from '../clouds.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
-import { DEEP_REACH } from './weather-map.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
 const place = (name: keyof typeof AIR_TABLES.places): string => {
@@ -163,6 +162,7 @@ uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how 
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
+uniform vec3 uLidLit; // color that the light below the deck of a gray day has on the ground, 1 where there is none
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
@@ -322,7 +322,6 @@ vec2 cloudRead(vec2 uv, float level) {
   float eighths = floor(0.5 * uShadeLeft.w);
   float share = uShadeLeft.w - 2.0 * eighths;
   vec2 mean = mix(both.rg, both.ba, share);
-  mean.y = ${2 * DEEP_REACH}.0 * (mean.y - 0.5);
   if (eighths <= 0.0) return mean;
   float less = min(share, 1.0 - share);
   float more = 1.0 - less;
@@ -565,7 +564,7 @@ Weather weatherAt(vec3 p, float sine) {
   float thin = 0.0;
   // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
   // bit by bit, or a line would run around every summit.
-  float below = clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0);
+  float below = max(clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0), 1.0 - uFar);
   if (below > 0.0) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
     float climb = max(0.5 * (uCloud.z + uCloud.w) - height, 0.0) / max(sine, 0.12);
@@ -614,7 +613,7 @@ Weather weatherAt(vec3 p, float sine) {
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
   // The cloud of a storm is many times as deep as any other, and its gaps are few.
   float stormy = mix(uShower.w, 1.0, uFar);
-  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy, weather.overcast);
+  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy * uLidLit, weather.overcast);
   return shutBy(weather, shut, through, p);
 }
 

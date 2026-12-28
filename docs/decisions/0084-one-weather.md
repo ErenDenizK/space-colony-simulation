@@ -52,8 +52,6 @@ Added on the same day. Eren was shown three pictures and wanted all of them: "Al
 
 **The deck tears behind some showers.** Air sinks behind a front. That is what lets a low star in, and nothing else in the page was changed for the bow. It is not staged for the eye.
 
-**One eye for the glow and for a person in the shade.** An eye that closed until the sky around a low star was whole left people black. So it closes less, the land sinks by contrast, and the bright sky is held back by as much. Under an open sky it also gets used to the light of a low star and forgets four tenths of its color (chosen by eye), as the white balance of a camera does. In the last minutes before sunset and under a storm it does not, because the color is what one came to see.
-
 **Safety before drama.** WCAG 2.3.1 allows three flashes in a second. Here it is one flash in two seconds with two peaks. Whoever asks for less motion gets a faint glow that rests.
 
 ### Where the numbers come from
@@ -82,7 +80,7 @@ From memory: how much light water takes (Pope and Fry 1997), and that a quarter 
 
 ## Consequences
 
-- Storms are darker than before, and evenings are redder, on every world with air. Mornings with a star a few degrees up are nearly as cool as they were.
+- Storms are darker than before, and evenings are redder, on every world with air.
 - A bow is very rare, because rain belongs to the storms of the record. [One weather](../working/one-weather.md#the-light-of-a-storm) says how rare, and what would change it.
 - Snowy worlds have the standing arm as well, without bands.
 - Calm days look different from before step 2. The bar was that a still picture looks at least as good, and Eren has to judge that.
