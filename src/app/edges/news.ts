@@ -11,7 +11,7 @@ import type { Pane } from '../frost/pane.ts';
 import type { Visit } from '../visit.ts';
 import { Layers } from './layers.ts';
 import { key, mark } from './parts.ts';
-import { BAR, EDGE, NEWS_ROW, isNarrow, type Room } from './room.ts';
+import { BAR, type Room, edge, isNarrow, newsRow } from './room.ts';
 
 export class News {
   readonly pane: Pane;
@@ -63,7 +63,7 @@ export class News {
   }
 
   private get place(): { left: number; top: number; x: number; y: number } {
-    return { left: innerWidth - EDGE, top: isNarrow() ? NEWS_ROW : EDGE, x: 1, y: 0 };
+    return { left: innerWidth - edge.right, top: isNarrow() ? newsRow() : edge.top, x: 1, y: 0 };
   }
 
   private toggleStory(): void {

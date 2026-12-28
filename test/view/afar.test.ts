@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { AFAR, afarPart, afarShare, AIM, LIE_STEPS, lieOf, toneAt } from '../../src/view/afar.ts';
+import {
+  AFAR,
+  afarPart,
+  afarShare,
+  AIM,
+  drawersOf,
+  LIE_STEPS,
+  lieOf,
+  toneAt,
+} from '../../src/view/afar.ts';
 import { LAND_AFAR } from '../../src/view/shaders/afar.ts';
 import { directionFromSite, Terrain } from '../../src/view/terrain.ts';
 import { buildWorld } from '../../src/view/world.ts';
@@ -209,5 +218,34 @@ describe('the land from far above', () => {
       if (value === 255) blocks += 1;
     }
     expect(blocks).toBeGreaterThan(0);
+  });
+});
+
+describe('what draws a part of the ground', () => {
+  const twinsOf = (one: string): Record<'some' | 'all', string> => ({
+    some: `${one}+some`,
+    all: `${one}+all`,
+  });
+  const [paged, grounds] = [
+    ['smooth page', 'page'],
+    ['smooth', 'rough'],
+  ];
+
+  it('is the smallest program that will do, and then those that can do more', () => {
+    expect(drawersOf('none', paged!, grounds!, twinsOf).slice(0, 4)).toEqual([
+      ...['smooth page', 'page', 'smooth page+some', 'page+some'],
+    ]);
+    expect(drawersOf('some', paged!, grounds!, twinsOf)[0]).toBe('smooth page+some');
+  });
+
+  it('is the same from orbit, whether the land has pages or not', () => {
+    const first = (pages: string[]): string[] =>
+      drawersOf('all', pages, grounds!, twinsOf).slice(0, 2);
+    expect(first(paged!)).toEqual(['smooth+all', 'rough+all']);
+    expect(first(paged!)).toEqual(first([]));
+  });
+
+  it('is itself where no eye sees it from far above', () => {
+    expect(drawersOf('some', [], ['blocks'], () => undefined)).toEqual(['blocks']);
   });
 });

@@ -26,6 +26,8 @@ export interface PageRequest {
 export interface PageShot {
   /** Seconds since the last picture. Long times pass in steps, as on a slow computer. */
   passes: number;
+  /** What a visitor asks for before it. */
+  press?: 'window' | 'another';
   /** An eye beside a thing, in its space. Without it, the page looks where it wants to. */
   beside?: Wanted & {
     from: [number, number, number];
@@ -128,7 +130,7 @@ export class FilmedPage {
   }
 
   /** Lets some time pass, and copies the last picture. */
-  async shoot({ passes, beside }: PageShot): Promise<Record<string, unknown>> {
+  async shoot({ passes, beside, press }: PageShot): Promise<Record<string, unknown>> {
     const { visit, view } = this.page.page;
     const { width, height } = this.size;
     const driven = visit as never as Driven;
@@ -137,10 +139,12 @@ export class FilmedPage {
     let pose: EyePose | undefined;
     const steps = Math.max(1, Math.ceil(passes / STEP - 1e-6));
     const started = performance.now();
+    const asked = visit as never as { goTo(place: string): void; goToAnotherWindow(): void };
+    if (press === 'window') asked.goTo('window');
+    if (press === 'another') asked.goToAnotherWindow();
     for (let i = 0; i < steps; i += 1) {
       const seconds = passes / steps;
       this.passed += seconds * 1000;
-      if (!visit.shared) this.liveOn();
       if (beside) {
         // The eye is at the end of its way down, whatever the page has in mind.
         view.position = 1;

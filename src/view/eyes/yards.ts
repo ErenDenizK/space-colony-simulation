@@ -226,13 +226,13 @@ const FIRST = 0.62;
 const EDGE = 0.2;
 const REACH = { side: 330, back: 60, far: 520, step: 3 };
 
-function onGround(
+function* onGround(
   { placements, lookout, front }: SettlementPlan,
   most: Kilograms,
   heightAt: (x: number, z: number) => number,
   key: string,
   kept?: Spots,
-): Yards {
+): Generator<void, Yards> {
   const random = new RandomStream(key, 'yards');
   const yards = nothing();
   const heading = lookout?.heading ?? front;
@@ -260,7 +260,8 @@ function onGround(
   for (const spot of old.flat()) if (spot) crowd.add({ x: spot.x, z: spot.z, r: YARD + APART });
 
   const free: { x: number; z: number; far: number; store: Store }[] = [];
-  for (let ahead = first - REACH.back; ahead < first + REACH.far; ahead += REACH.step)
+  for (let ahead = first - REACH.back; ahead < first + REACH.far; ahead += REACH.step) {
+    yield;
     for (let right = -REACH.side; right <= REACH.side; right += REACH.step) {
       const [atRight, atAhead] = [right + random.between(-1, 1), ahead + random.between(-1, 1)];
       const [store, far] = STORES.map(
@@ -282,8 +283,10 @@ function onGround(
         far: far + WORTH * (1 - room / OPEN) + (isBehind || far >= LOOKED ? SEEN : 0),
       });
     }
+  }
   free.sort((a, b) => a.far - b.far);
-  STORES.forEach((store, kind) => {
+  for (const [kind, store] of STORES.entries()) {
+    yield;
     const others = free.filter((one) => one.store === store);
     let next = 0;
     for (let n = 0; isWanted(store); n += 1) {
@@ -306,7 +309,7 @@ function onGround(
         rows: own.chance(0.4) ? 5 : 6,
       });
     }
-  });
+  }
   return yards;
 }
 
@@ -479,13 +482,13 @@ function inNets(
  * Lays out a place for every crate that a town ever has. `most` is that much of each. `kept` are the
  * yards of the same colony as it was laid out before.
  */
-export function layYards(
+export function* layingYards(
   plan: SettlementPlan,
   most: Kilograms,
   heightAt: (x: number, z: number) => number,
   key: string,
   kept?: Spots,
-): Yards {
+): Generator<void, Yards> {
   if (plan.fleet) {
     const rafts = plan.fleet.rafts
       .filter(({ until }) => until === Infinity)
@@ -502,5 +505,5 @@ export function layYards(
       .sort((a, b) => a.from - b.from);
     return inNets(decks, most, key, plan.watch?.deck ?? { x: 0, z: 0 });
   }
-  return onGround(plan, most, heightAt, key, kept);
+  return yield* onGround(plan, most, heightAt, key, kept);
 }
