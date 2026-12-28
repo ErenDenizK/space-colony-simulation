@@ -160,11 +160,6 @@ export class FilmedPage {
       programs: view.stage.renderer.info.programs?.length ?? 0,
       unforeseen: view.stage.programs.unforeseen,
       exposure: (view.stage as never as { exposureNow: number }).exposureNow,
-      all: Object.fromEntries(
-        Object.entries((view.stage as never as { shared: Record<string, { value: unknown }> }).shared)
-          .map(([k, { value }]) => [k, typeof value === 'number' ? [value] : (value as { toArray?: () => number[] } | null)?.toArray?.()])
-          .filter(([, v]) => Array.isArray(v) && (v as number[]).length <= 4),
-      ),
       // Each of them is a second look at the town from above.
       maps: (view.stage as never as { rainfall: { mapsDrawn: number } }).rainfall.mapsDrawn,
     };
