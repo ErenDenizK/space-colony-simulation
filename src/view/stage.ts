@@ -222,7 +222,10 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     name: 'medium',
     pixelRatio: 1.5,
     megapixels: 3.6,
-    samples: 4,
+    // The ground out to the horizon is made of triangles thinner than a pixel, and each of them is worked out for
+    // every pixel that one of its samples touches. Two samples bring a fifth more pictures in a town than four,
+    // and once the eye rests, many pictures add up anyway.
+    samples: 2,
     airScale: 0.5,
     airSteps: 22,
     cloudSteps: 9,
