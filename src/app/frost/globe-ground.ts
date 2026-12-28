@@ -16,7 +16,7 @@ import { cloudFieldOf } from '../../view/clouds.ts';
 import { climateAt, type Look, type Rgb } from '../../view/look.ts';
 import { Noise } from '../../view/noise.ts';
 import { Terrain, type GroundSample, type Vector } from '../../view/terrain.ts';
-import { atOnce } from '../../view/work.ts';
+import { around } from '../../view/weather-field.ts';
 import { cratersUnder, raysOf } from './globe-craters.ts';
 import { lookAt, type Eye, type Place } from './globe-eye.ts';
 
@@ -52,9 +52,6 @@ const CLOUD_RELIEF = 0.07;
 const SMOOTH_EDGE = 0.45;
 /** From how many places the share of the sky under clouds is counted. */
 const SKY_SAMPLES = 300;
-/** So many corners of the net, or pixels, are one piece of work. */
-const CORNERS_IN_PIECE = 300;
-const PIXELS_IN_PIECE = 1500;
 const FRESH_ROCK: Rgb = [0.022, 0.02, 0.021];
 /** Radius of the glow of a volcano, as a share of the volcano. */
 const GLOWING = 0.16;
@@ -99,15 +96,12 @@ function rankedClouds(
   finest: number,
 ): (d: Vector) => number {
   const field = cloudFieldOf(look, parameters);
-  const sorted = Float32Array.from({ length: SKY_SAMPLES }, (_, i) =>
-    field(
-      Math.asin(1 - (2 * (i + 0.5)) / SKY_SAMPLES),
-      (i * 2.399963229728653) % (Math.PI * 2),
-      finest,
-    ),
-  ).sort();
+  const sorted = Float32Array.from({ length: SKY_SAMPLES }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / SKY_SAMPLES;
+    return field(around([Math.sqrt(1 - y * y), y, 0], i * 2.399963229728653), finest);
+  }).sort();
   return (d) => {
-    const value = field(Math.asin(clamp(d[1], -1, 1)), Math.atan2(d[2], d[0]) + turn, finest);
+    const value = field(around(d, turn), finest);
     let low = 0;
     let high = SKY_SAMPLES;
     while (low < high) {
@@ -203,13 +197,13 @@ class Paint {
   }
 }
 
-function* castNet(
+function castNet(
   terrain: Terrain,
   parameters: PlanetParameters,
   cloudTurn: number,
   eye: Eye,
   radius: number,
-): Generator<void, Net> {
+): Net {
   const { look } = terrain;
   const { sea, climate, cloud, cloudWorld } = look;
   const side = Math.round(clamp((2 * radius) / PIXELS_PER_MESH, FEWEST_CORNERS, MOST_CORNERS)) + 3;
@@ -236,14 +230,12 @@ function* castNet(
     cloud.coverage > 0.01 ? rankedClouds(look, parameters, cloudTurn, 1 / radius) : null;
   const smoggy = isSmoggy(look);
   const d: Place = [0, 0, 0];
-  let asked = 0;
   for (let row = 0; row < side; row += 1)
     for (let column = 0; column < side; column += 1) {
       const x = (column - 1) * step - 1;
       const y = (row - 1) * step - 1;
       // Nobody reads the corners of the square.
       if (Math.sqrt(x * x + y * y) > 1 + 2 * step) continue;
-      if ((asked += 1) % CORNERS_IN_PIECE === 0) yield;
       lookAt(eye, x, y, d);
       const at = row * side + column;
       // Asked for a little less detail than the net could hold, walls do not end in single corners.
@@ -356,22 +348,16 @@ function face(
 const LEVEL: Vector = [0, 0, 0];
 
 /** Looks at the planet once. `radius` is that of its solid disc in a square picture, in pixels. */
-export function groundUnder(...eyes: Parameters<typeof lookingAtGround>): Ground {
-  return atOnce(lookingAtGround(...eyes));
-}
-
-/** The same in pieces, for a page that has pictures to draw meanwhile. */
-export function* lookingAtGround(
+export function groundUnder(
   look: Look,
   parameters: PlanetParameters,
   cloudTurn: number,
   eye: Eye,
   pixels: number,
   radius: number,
-): Generator<void, Ground> {
+): Ground {
   const terrain = new Terrain(look);
-  yield;
-  const net = yield* castNet(terrain, parameters, cloudTurn, eye, radius);
+  const net = castNet(terrain, parameters, cloudTurn, eye, radius);
   const places = placesIn(pixels, radius);
   const count = places.length;
   const { sea, cloud } = look;
@@ -389,8 +375,7 @@ export function* lookingAtGround(
           normals: new Float32Array(count * 3),
         }
       : null;
-  yield;
-  const dug = yield* cratersUnder(terrain, eye, pixels, radius);
+  const dug = cratersUnder(terrain, eye, pixels, radius);
   const rays = raysOf(terrain);
   const hot = terrain.vents.length > 0;
   const middle = pixels / 2;
@@ -401,7 +386,6 @@ export function* lookingAtGround(
   const d: Place = [0, 0, 0];
   const crater: Place = [0, 0, 0];
   for (let k = 0; k < count; k += 1) {
-    if (k % PIXELS_IN_PIECE === 0) yield;
     const place = places[k]!;
     const at = k * 3;
     let x = ((place % pixels) + 0.5 - middle) * pixel;
