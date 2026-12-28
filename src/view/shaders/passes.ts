@@ -1,7 +1,7 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
-import { AIR, CLOUDS, LAY, SHOWER_LENGTH, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
@@ -177,7 +177,7 @@ float hazePattern(vec3 p, float high, float share) {
 float shaftsAt(vec3 site, float t) {
   vec2 way = showerWay();
   // The town goes by the gusts in \`showers.ts\`, and what lies far away has its own.
-  float along = showerPart(site) * ${SHOWER_LENGTH.toFixed(1)} + site.y * 0.8;
+  float along = showerPart(site) * showerLength() + site.y * 0.8;
   float dense = texture(uNoise, vec3(along / 9000.0, 0.83, dot(site.xz, vec2(-way.y, way.x)) / 2600.0)).g;
   return mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, dense), smoothstep(200.0, 2500.0, t));
 }
@@ -319,7 +319,6 @@ Spot cloudSpot(vec3 from, float grain) {
   if (uFair.x * uFair.y > 0.0) border = max(border, uFair.y - 0.28 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
   border += (0.5 - TORN_AWAY) * TORN * tearing();
   if (uCloud.x > 0.98) border = 1.0;
-  if (showsShower) border = max(border, 2.0 * closedOver(spot.onSphere + uCenter));
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = min(mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 1.0, over) + max(heaped(spot.weather.y), 0.0), 1.0);
   spot.most = cloudScale(vec3(border, (1.0 - spot.height / top) / mix(0.55, 0.3, over), 0.0), 1.0).xy;
@@ -1033,10 +1032,11 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   vec2 base = sphere(from, ray, uRadius + uCloud.z);
   if (base.y <= 0.0 || base.y > t1) return cloud;
   vec3 site = from + ray * base.y + uCenter;
-  if (showerNear(site) <= 0.0) return cloud;
+  vec2 low = fromLow(site);
+  if (showerNear(low) <= 0.0) return cloud;
   // It drifts with its shower and not with the other clouds. Folds lie across the wind.
   vec2 way = showerWay();
-  float along = -showerPart(site) * ${SHOWER_LENGTH.toFixed(1)};
+  float along = -armPart(low) * showerLength();
   float beside = dot(site.xz, vec2(-way.y, way.x));
   float level = log2(max(pixelAt(from + ray * base.y) * base.y / (uCloud.z * 30.0), 1.0));
   vec4 wide = noiseLevel(vec3(along / 5200.0, 0.37, beside / 9000.0), level - 2.4);
@@ -1045,10 +1045,10 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   along += (wide.r - 0.5) * 900.0 * dot(ray.xz, way);
   vec4 folds = noiseLevel(vec3(along / 1500.0, 0.61, dot(near.xz, vec2(-way.y, way.x)) / 2900.0), level - 0.6);
   vec4 fine = noiseLevel(vec3(along / 520.0, 0.13, beside / 700.0), level + 0.9);
-  float part = -along / ${SHOWER_LENGTH.toFixed(1)};
+  float part = -along / showerLength();
   float torn = 0.10 * (wide.g - 0.5) + 0.045 * (folds.g - 0.5) + 0.02 * (fine.b - 0.5);
   float cover = smoothstep(-0.13, -0.10, part + torn) * (1.0 - smoothstep(1.03, 1.10, part + torn));
-  cover *= showerNear(site) * seen;
+  cover *= showerNear(low) * seen;
   if (cover <= 0.0) return cloud;
   float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
   float lumps = 0.5 * wide.b + 0.33 * folds.r + 0.17 * fine.g;
@@ -1093,7 +1093,6 @@ void main() {
   first.at = 1e8; first.light = vec3(0.0); first.kept = 1.0;
   second = first;
   Cloud shower = underShower(from, ray, t1);
-  showsShower = uShower.z > 0.0 && length(from) - uRadius > 0.7 * uCloud.z;
   // Behind it nobody sees any other cloud, and steps through the air end there too.
   if (shower.kept < 1.0) t1 = mix(min(t1, shower.at + 300.0), t1, shower.kept);
   if (uCloud.x > 0.0 && shower.kept > 0.01) {
