@@ -55,6 +55,7 @@ import type { Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
+import { frontOf, spellOn } from '../core/planet/weather-systems.ts';
 import { Rains } from './rains.ts';
 import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
@@ -362,6 +363,7 @@ export class ColonyView {
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world, survey !== null);
+    this.stage.setFront(frontOf(planet.parameters, facts));
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
@@ -965,9 +967,18 @@ export class ColonyView {
       if (depth === before && this.storms[i] !== undefined) return;
       this.storms[i] = depth;
       this.stage.setStorm(town, depth);
+      if (depth > 0) this.bringFront(this.recordOver(colony));
       changed = true;
     });
     return changed;
+  }
+
+  /** Where a storm is made of clouds, it is a front that one sees from space. */
+  private bringFront({ environment }: StormRecord): void {
+    const { facts, planet, world } = this.place!;
+    if (world.look.stormFog <= 0) return;
+    if (spellOn(environment.storms, this.day, planet.parameters, facts))
+      this.stage.bringFront(planet.parameters);
   }
 
   /**
@@ -988,7 +999,7 @@ export class ColonyView {
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
-  private letRain(seconds: number): boolean {
+  letRain(seconds: number): boolean {
     this.rains.isMoving = false;
     if (!this.place || !this.stage.mayRain) return false;
     let changed = false;
