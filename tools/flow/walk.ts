@@ -225,7 +225,7 @@ class Visitor {
     this.page.on('console', (message) => {
       // The server itself says which files are missing.
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
-        this.complain(`error: ${message.text().slice(0, 300)}`);
+        this.complain(`error: ${message.text().slice(0, 1300)}`);
     });
     // The browser stands in for a tablet with a single finger, and no tablet feels only one.
     if (DEVICES[wish.device].touch)
@@ -698,9 +698,11 @@ class Visitor {
     for (const [name, does, more] of later) if (this.wants(name)) await this.step(name, does, more);
     if (this.wants('second visit')) {
       // Another day: the browser was closed, and has kept what it wrote down.
-      await this.leave();
-      await this.enter();
-      await this.step('second visit', () => this.page.goto(address.href), { opens: true });
+      for (let i = 0; i < 5; i += 1) {
+        await this.leave();
+        await this.enter();
+        await this.step('second visit', () => this.page.goto(address.href), { opens: true });
+      }
     }
     for (const name of new Set(this.served.sent.missing))
       this.complain(`not in the build: ${name}`);

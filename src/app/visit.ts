@@ -1270,6 +1270,9 @@ export class Visit {
 
   private async raiseLand(chosen: boolean, placed: () => void): Promise<void> {
     const { view, shared, curtain } = this;
+    const T: string[] = ((window as any).TT = []);
+    const mark = ((window as any).MM = (w: string): void => void T.push(`${w} ${Math.round(performance.now())}`));
+    mark('raise');
     // An edit of a planet that is still on its way has to bring it into the picture as well.
     const arriving = chosen || this.slideEnd === 1;
     this.worldReady = false;
@@ -1278,7 +1281,7 @@ export class Visit {
     // Nobody may see one world under the name of another.
     if (curtain?.isUp && !this.hasStill) curtain.cover(null);
     if (curtain?.isUp && this.hasStill)
-      this.rehearsed ??= this.face.rehearse?.(curtain.picture) ?? null;
+      this.rehearsed ??= this.face.rehearse?.(curtain.picture)?.then(() => mark('rehearsed')) ?? null;
     let world: WorldData | null;
     let survey: Survey | null;
     try {
@@ -1299,6 +1302,7 @@ export class Visit {
         await this.nextPicture();
       }
       world = await raised;
+      mark('raised');
       await this.patterns;
     } catch (error) {
       this.fail('This planet could not be built. Change a value or choose another one.', error);
@@ -1312,17 +1316,20 @@ export class Visit {
     if (arriving) this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts);
     view.setMoment(0, this.clock);
     placed();
+    mark('placed');
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
     const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
     tell();
     const telling = setInterval(tell, 400);
     await view.stage.ready();
     clearInterval(telling);
+    mark('ready');
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
       // It would be taken for the time that a first draw needs.
       await this.rehearsed;
+      mark('warm');
       // The first picture needs many of these programs, and would stop the page for seconds without a sign.
       const count = (progress: Progress): void =>
         curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
@@ -1331,6 +1338,7 @@ export class Visit {
       await view.stage
         .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted }, count)
         .catch(console.error);
+      mark('warmed slow=' + view.stage.isSlowCard);
       if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
       if (wanted !== this.planet) return;
       view.slide = 0;
@@ -1340,6 +1348,8 @@ export class Visit {
       this.catchesUp = true;
       await view.stage.drawn(MOST_FOR_CARD).finally(() => (this.catchesUp = false));
       if (wanted !== this.planet) return;
+      mark('drawn');
+      console.error(`TT ${location.search} ${T.join(' | ')}`.slice(0, 1200));
       await curtain.leave();
       if (wanted !== this.planet) return;
     } else if (arriving) this.slideTo(-1, 0);
