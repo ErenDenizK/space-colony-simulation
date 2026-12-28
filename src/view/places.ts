@@ -2,6 +2,7 @@
 
 import type { Stone } from '../core/colony/stones.ts';
 import { RandomStream } from '../core/random.ts';
+import type { AtRail } from './deck-ways.ts';
 import { passageOf, type Passage } from './doors.ts';
 import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
@@ -20,6 +21,8 @@ export interface Place {
   readonly key: string;
   /** x and z of every corner of the path from here to the square. */
   readonly path: ArrayLike<number>;
+  /** The same path from another spot here. Without it, the rest stays as it is. */
+  readonly pathFrom?: (x: number, z: number) => ArrayLike<number>;
   /** The door that they go through, or null where they stay outside. */
   readonly passage: Passage | null;
   /** Direction in which they look while they stand here, as an angle around y. */
@@ -34,6 +37,8 @@ export interface Place {
   readonly room?: readonly [left: number, right: number];
   /** The same ahead of here and behind. Without it, all stand in one row. */
   readonly depth?: readonly [ahead: number, behind: number];
+  /** The same place on another side, for whoever finds no room here. */
+  readonly elsewhere?: Place;
   /** Seconds that they spend here. */
   readonly staySeconds: number;
   /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
@@ -195,11 +200,13 @@ export class Places {
     const key = `rail ${row}`;
     const known = this.known.get(key);
     if (known) return known;
-    const { path, heading, rafts, across, room } = rail[row]!;
-    const place: Place = {
-      ...{ key, path, passage: null, heading, staySeconds: STAY.rail, rafts },
-      ...{ stance: 'rail', across, room },
-    };
+    const placeAt = ({ rafts, ...at }: AtRail): Place => ({
+      ...{ key, passage: null, staySeconds: STAY.rail, rafts, stance: 'rail' },
+      ...{ path: at.path, pathFrom: at.pathFrom, heading: at.heading, across: at.across },
+      room: at.room,
+    });
+    const other = rail.find(({ across }) => across !== rail[row]!.across);
+    const place = { ...placeAt(rail[row]!), ...(other && { elsewhere: placeAt(other) }) };
     this.known.set(key, place);
     return place;
   }
@@ -251,6 +258,16 @@ export class Places {
     };
   }
 }
+
+/**
+ * The same place for a group that stands at another spot of it, because others have taken the usual
+ * one. The path begins there, so that they walk to where they stand instead of gliding there.
+ */
+export const movedTo = (place: Place, [x, z]: Spot): Place => ({
+  ...place,
+  // Nobody walks to the usual spot first. They leave the path at the corner before it.
+  path: place.pathFrom?.(x, z) ?? [x, z, ...Array.from(place.path).slice(2)],
+});
 
 /** Where people come to the site on a plot, at the end of the way from it. */
 export const siteAt = (plot: number, way: ArrayLike<number> | undefined): Place | null =>

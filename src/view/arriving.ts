@@ -2,7 +2,7 @@
 
 import { clamp } from '../core/math.ts';
 import type { Errand } from './errands.ts';
-import type { Place } from './places.ts';
+import { movedTo, type Place } from './places.ts';
 import {
   apartAt,
   apartOnTheWay,
@@ -15,7 +15,7 @@ import {
 } from './stance.ts';
 import { inCompany, shortestOrder, type Spot } from './together.ts';
 import type { Stand, Walk } from './walk.ts';
-import { lengthOf, pointAt } from './walk-line.ts';
+import { lengthOf } from './walk-line.ts';
 
 /** Whoever mends something stands at least this far beside its door, in meters. */
 const BESIDE_DOOR = 1;
@@ -27,22 +27,19 @@ const ROWS = 0.85;
 /** Whether an errand leads to somebody who has died, at a stone or at a rail. */
 const isMourning = (errand: Errand | null): errand is Errand => !!errand && 'stone' in errand.to;
 
-/**
- * Where each of a group stands at the end of its line, and where they look: as close to each other
- * as their ties say, and as far from `others` who are there already or on the way there.
- */
-export function standsFor(
+/** How a group stands around some spot of a place, and which way right and ahead are there. */
+function groupAt(
   { line, figures, company, errand }: Walk,
-  place: Place,
-  others: readonly Walk[],
+  { stance = 'work', heading, across = heading, looksAt }: Place,
   bondOf: BondOf,
-): Stand[] {
-  const { stance = 'work', key, heading, across = heading, looksAt } = place;
-  const [x, , z] = pointAt(line, lengthOf(line));
+): {
+  group: readonly Standing[];
+  toward: (right: number, ahead: number) => Spot;
+  standsAround: (x: number, z: number) => Stand[];
+} {
   const people = figures.map(({ person }) => person);
   // Those who mourn stand close together, also at a rail.
   const closeness = isMourning(errand) ? 'stone' : stance;
-  /** From the middle of the group to somewhere, as x and z. */
   const toward = (right: number, ahead: number): Spot => [
     Math.sin(across) * ahead - Math.cos(across) * right,
     Math.cos(across) * ahead + Math.sin(across) * right,
@@ -64,15 +61,56 @@ export function standsFor(
     inOrder(one).map(({ right, ahead }) => toward(right, ahead)),
   );
   const group = inOrder(order);
-  const standBeside = (beside: number, behind: number): Stand[] => {
+  const standsAround = (x: number, z: number): Stand[] => {
     const stands: Stand[] = [];
     group.forEach(({ right, ahead, turn }, i) => {
-      const [dx, dz] = toward(right + beside, ahead - behind);
+      const [dx, dz] = toward(right, ahead);
       const at = { x: x + dx, z: z + dz };
       const looks = looksAt ? Math.atan2(looksAt[0] - at.x, looksAt[1] - at.z) : heading + turn;
       stands[order[i]!] = { ...at, heading: looks };
     });
     return stands;
+  };
+  return { group, toward, standsAround };
+}
+
+/**
+ * Where each of a group stands around the spot at which the path of a place begins, and where they
+ * look: as close to each other as their ties say.
+ */
+export const standsFor = (walk: Walk, place: Place, bondOf: BondOf): Stand[] =>
+  groupAt(walk, place, bondOf).standsAround(place.path[0]!, place.path[1]!);
+
+/**
+ * The place around whose first corner a group has room, as far as their ties say from `others` who
+ * are there already or on the way there. It is the place itself, or another spot of it.
+ */
+export function placeFor(walk: Walk, place: Place, others: readonly Walk[], bondOf: BondOf): Place {
+  const usual = roomAround(walk, place, others, bondOf);
+  const { elsewhere } = place;
+  const other = usual.room < 0 && elsewhere ? roomAround(walk, elsewhere, others, bondOf) : null;
+  const [{ spot }, at] = other && other.room > usual.room ? [other, elsewhere!] : [usual, place];
+  const isUsual = Math.hypot(spot[0] - place.path[0]!, spot[1] - place.path[1]!) < 1e-3;
+  return isUsual ? place : movedTo(at, spot);
+}
+
+/**
+ * The spot of a place where a group has most room, and how much that is: below 0 where it is less
+ * than their ties ask for, and up to 1 the farther away those are to whom they do not speak.
+ */
+function roomAround(
+  walk: Walk,
+  place: Place,
+  others: readonly Walk[],
+  bondOf: BondOf,
+): { spot: Spot; room: number } {
+  const { figures, errand } = walk;
+  const { stance = 'work', key } = place;
+  const people = figures.map(({ person }) => person);
+  const { group, toward, standsAround } = groupAt(walk, place, bondOf);
+  const spotAt = (beside: number, behind: number): Spot => {
+    const [dx, dz] = toward(beside, -behind);
+    return [place.path[0]! + dx, place.path[1]! + dz];
   };
 
   const taken = others.flatMap((other) => {
@@ -102,8 +140,8 @@ export function standsFor(
   const [left, right] = place.room ?? [Infinity, Infinity];
   const isMending = key.startsWith('mend');
   const from = isMending ? BESIDE_DOOR - least : clamp(0, -left - least, right - farthest);
-  let best = standBeside(from, 0);
-  let most = roomAt(best);
+  let best = spotAt(from, 0);
+  let most = roomAt(standsAround(...best));
   // Where it is known what is free, they may go as far as that.
   const reach = place.room ? left + right : LOOKS_BESIDE.most;
   const [ahead, back] = place.depth ?? [0, 0];
@@ -115,10 +153,10 @@ export function standsFor(
       // Whoever mends something finds room on the other side of the door as well.
       for (const beside of [isMending ? -from - away : from - away, from + away]) {
         if (least + beside < -left - 1e-6 || farthest + beside > right + 1e-6) continue;
-        const stands = standBeside(beside, behind);
-        const room = roomAt(stands);
+        const spot = spotAt(beside, behind);
+        const room = roomAt(standsAround(...spot));
         if (room <= most) continue;
-        [best, most] = [stands, room];
+        [best, most] = [spot, room];
       }
-  return best;
+  return { spot: best, room: most };
 }

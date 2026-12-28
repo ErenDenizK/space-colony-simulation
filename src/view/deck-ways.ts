@@ -71,6 +71,8 @@ export interface AtRail {
   room: readonly [left: number, right: number];
   /** x and z of every corner of the way from here to the first raft. */
   path: Float32Array;
+  /** The same from another place along the rail, around whatever stands on the deck. */
+  pathFrom: (x: number, z: number) => Float32Array;
   /** Rows of all rafts that ever lie there. */
   rafts: readonly number[];
 }
@@ -205,8 +207,10 @@ export function planDeckWays(
     const heading = angle + (side === 1 ? RAIL_TURN : -RAIL_TURN);
     const [least, most] = RAIL_ENDS[side]!;
     const room = [most - along, along - least] as const;
+    const pathFrom = (fromX: number, fromZ: number): Float32Array =>
+      wayFrom(raft, outBy, fromX, fromZ);
     return [
-      { x, z, heading, across: angle, room, path: wayFrom(raft, outBy, x, z), rafts: outermost },
+      { x, z, heading, across: angle, room, path: pathFrom(x, z), pathFrom, rafts: outermost },
     ];
   });
   return { paths, rail, crossed };

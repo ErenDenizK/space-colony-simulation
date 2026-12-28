@@ -14,7 +14,7 @@ import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
 import { apartInLine, apartOnTheWay, STRANGERS, type BondOf } from './stance.ts';
-import { standsFor } from './arriving.ts';
+import { placeFor, standsFor } from './arriving.ts';
 import { companyFor, IN_LINE, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, tripSeconds, type Trip } from './doors.ts';
@@ -208,20 +208,25 @@ export class Traffic {
 
   /**
    * Sends a walk from one of its ends to the other, or from where it is. `stood` tells where they
-   * stand before it. Then somebody else may lead, so that nobody walks through the others.
+   * stand before it. Then somebody else may lead, so that nobody walks through the others. Where
+   * they stay outside, they look for room among those who are there, unless they keep to the spot
+   * that they have found before.
    */
   private setOut(
     walk: Walk,
     from: Place,
-    to: Place,
+    goal: Place,
     seconds: number,
-    { here, stood }: From = {},
+    { here, stood, keepsSpot = false }: From = {},
   ): void {
-    const corners = here?.corners ?? this.places.between(from.path, to.path, this.stands);
+    let to = goal;
+    const lead = (): void => {
+      const corners = here?.cornersTo(to) ?? this.places.between(from.path, to.path, this.stands);
+      walk.line = this.lineBetween(corners, here ? null : from, to);
+    };
     walk.from = from;
-    walk.to = to;
     walk.turn = null;
-    walk.line = this.lineBetween(corners, here ? null : from, to);
+    lead();
     const companyOf = (order: readonly number[]): Walk['company'] => {
       const people = order.map((row) => walk.figures[row]!.person);
       return companyFor(people.length, (one, other) =>
@@ -233,6 +238,14 @@ export class Traffic {
       walk.figures = order.map((row) => walk.figures[row]!);
     }
     walk.company = companyOf(walk.figures.map((_, row) => row));
+    // Whoever is led on at once needs no spot of their own among the things of a site.
+    if (!to.passage && !to.isExact && !keepsSpot && !this.isLed(walk, to)) {
+      const others = this.walks.filter((other) => other !== walk);
+      to = placeFor(walk, goal, others, this.bondOf);
+      // The way itself leads there, or they would shoot to the side in its last meters.
+      if (to !== goal) lead();
+    }
+    walk.to = to;
     const inside = (place: Place): number => {
       const points = place.passage?.points ?? [];
       return points.slice(1).reduce((sum, [x, y, z], i) => {
@@ -258,19 +271,24 @@ export class Traffic {
       gaps: walk.company.map((_, i) => i * IN_LINE),
       staySeconds: this.stayAt(walk, to, luck),
     };
-    const others = this.walks.filter((other) => other !== walk);
     walk.stands = to.passage
       ? null
       : to.isExact
         ? [{ x: to.path[0]!, z: to.path[1]!, heading: to.heading }]
-        : standsFor(walk, to, others, this.bondOf);
+        : standsFor(walk, to, this.bondOf);
     walk.began = seconds;
   }
 
+  /** Whether somebody is told what to do as soon as they come to a site. */
+  private isLed({ errand, figures, isOver }: Walk, to: Place): boolean {
+    const isAlone = !!errand && !isOver && figures.length === 1;
+    const isSite = !to.isExact && !to.passage && to.key.startsWith('site');
+    return isAlone && isSite && !!this.foreman?.leads(errand.to);
+  }
+
   /** Seconds that a group stays at a place. Where somebody leads them, they begin at once. */
-  private stayAt({ errand, figures, isOver }: Walk, to: Place, luck: RandomStream): number {
-    const isLed = !!errand && !isOver && figures.length === 1 && this.foreman?.leads(errand.to);
-    if (isLed && !to.isExact && !to.passage && to.key.startsWith('site')) return ARRIVES;
+  private stayAt(walk: Walk, to: Place, luck: RandomStream): number {
+    if (this.isLed(walk, to)) return ARRIVES;
     return to.staySeconds * (to.isExact ? 1 : luck.between(0.8, 1.2));
   }
 
@@ -640,10 +658,10 @@ export class Traffic {
   private redirect(walk: Walk, from: Place, to: Place, seconds: number, stood?: Spot[]): void {
     const { atMeters, pace } = momentOf(walk.trip, seconds - walk.began);
     const [x, , z] = pointAt(walk.line, atMeters);
-    const cornersFrom = (atX: number, atZ: number): number[] =>
-      this.places.between(restOf(from.path, atX, atZ), to.path, this.stands);
+    const cornersFrom = (atX: number, atZ: number, goal = to): number[] =>
+      this.places.between(restOf(from.path, atX, atZ), goal.path, this.stands);
     if (pace * walk.pace < MOVES) {
-      const here = { corners: cornersFrom(x, z), moving: false };
+      const here = { cornersTo: (goal: Place) => cornersFrom(x, z, goal), moving: false };
       this.setOut(walk, from, to, seconds, { here, stood });
       return;
     }
@@ -658,7 +676,10 @@ export class Traffic {
     if (isBack && walk.figures.length > 1) walk.turn = { from, to };
     else
       this.setOut(walk, from, to, seconds, {
-        here: { corners: [x, z, ...corners], moving: true },
+        here: {
+          cornersTo: (goal) => [x, z, ...cornersFrom(x + dx, z + dz, goal)],
+          moving: true,
+        },
       });
   }
 
@@ -680,12 +701,13 @@ export class Traffic {
     const led = this.places.onward(rest);
     if (led === rest) return;
     if (stage === 'waiting') {
-      this.setOut(walk, from, to, began);
+      this.setOut(walk, from, to, began, { keepsSpot: true });
       return;
     }
     const isMoving = pace * walk.pace >= MOVES;
     this.smoothly(walk, seconds, () => {
-      this.setOut(walk, from, to, seconds, { here: { corners: led.flat(), moving: isMoving } });
+      const here = { cornersTo: () => led.flat(), moving: isMoving };
+      this.setOut(walk, from, to, seconds, { here, keepsSpot: true });
     });
   }
 
@@ -789,7 +811,7 @@ export class Traffic {
             : this.foreman?.next(figures[0]!.person, errand.to, to);
         if (step) {
           const { place, corners } = step;
-          const here = to.passage ? undefined : { corners, moving: false };
+          const here = to.passage ? undefined : { cornersTo: () => corners, moving: false };
           this.setOut(walk, to, place, at, { here, stood });
           return;
         }
@@ -955,8 +977,11 @@ export class Traffic {
 
 /** Where people are who set out from where they stand or walk, and not from the end of a way. */
 interface From {
-  here?: { corners: number[]; moving: boolean } | undefined;
+  /** x and z of every corner from where they are to a place. */
+  here?: { cornersTo: (to: Place) => number[]; moving: boolean } | undefined;
   stood?: Spot[] | null | undefined;
+  /** Whether they go to the very spot that they have found before. */
+  keepsSpot?: boolean;
 }
 
 /** An errand whose places are known. */
