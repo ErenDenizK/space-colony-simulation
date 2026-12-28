@@ -55,6 +55,7 @@ import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
 import {
+  FIRST_PICTURE,
   LANDS_BY_ITSELF,
   ONLY_ONCE,
   standsSince,
@@ -202,6 +203,8 @@ export class Visit {
   private readonly jobs = new Jobs();
   /** What covers for the picture until the first one is there, on pages that have it. */
   private readonly curtain: Arrival | null;
+  /** What the face has drawn behind the first still picture, or null as long as there was none. */
+  private rehearsed: Promise<void> | null = null;
   /** The noise and the waves that all worlds share. They are only made once. */
   private readonly patterns = this.jobs.patterns().then(takePatterns, (error: unknown) => {
     // They are made on the page then, which takes longer.
@@ -273,6 +276,8 @@ export class Visit {
   private toldSeconds = 0;
   running = false;
   worldReady = false;
+  /** The planet on which the colony of the address has still to land. */
+  private landsOn: Planet | null = null;
   /**
    * Where the eye is going: 1 is the window, 0 is orbit, -1 is far outside, 'rest' is the lookout,
    * null stays put.
@@ -324,7 +329,12 @@ export class Visit {
   private shape = { width: innerWidth, height: innerHeight };
   private reshapeAt = Infinity;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
-  private clearing: 'waits' | 'done' | null = null;
+  private clearing: { isDone: boolean } | null = null;
+  /**
+   * Whether the card finishes the pictures behind the still one. They are never shown, so the browser does not wait
+   * for them: the page would ask for one after another, and the first live one would stand behind all of them.
+   */
+  private catchesUp = false;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -375,7 +385,11 @@ export class Visit {
     const { options, shared } = this;
     // While somebody pulls at the window or turns the tablet, the last picture fills it, cut to its
     // shape. A new size makes all images of the card anew, which is worth doing once.
-    addEventListener('resize', () => (this.reshapeAt = performance.now() + SETTLES));
+    addEventListener('resize', () => {
+      this.reshapeAt = performance.now() + SETTLES;
+      // A hand that goes on pulling after a short rest gets its moving picture back.
+      this.clearing = null;
+    });
     // What may only be needed later waits for a moment in which no hand does anything.
     for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
@@ -395,16 +409,27 @@ export class Visit {
     } else {
       const planet = this.planetFromAddress();
       const rules = oldLink ? Number(options.get('rules')) : RULES_VERSION;
+      // A landing would hide the words that an old link may tell another story now.
+      const lands = options.has('settle') && !(oldLink && this.face.canStepIn);
+      if (lands) this.landsOn = planet;
       void this.showPlanet(
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
         oldLink ? OLD_LINK : this.hasEnded ? ENDED : INVITATION,
       );
-      // A landing would hide the words that an old link may tell another story now.
-      const isWarned = oldLink && this.face.canStepIn;
-      if (options.has('settle') && !isWarned) void this.settle();
+      if (lands) void this.landAsAsked();
     }
     requestAnimationFrame((now) => this.frame(now));
+  }
+
+  /** Lands the colony of the address, which keeps all words about it until that has ended. */
+  private async landAsAsked(): Promise<void> {
+    try {
+      await this.settle();
+    } finally {
+      this.landsOn = null;
+      this.rememberInAddress();
+    }
   }
 
   /** Lets the next frame draw the picture again. */
@@ -981,6 +1006,7 @@ export class Visit {
 
   /** Stops a run that nobody waits for any more. */
   private stopRunning(): void {
+    if (this.running) this.landsOn = null;
     this.runTicket += 1;
     this.running = false;
     this.curtain?.promise(null);
@@ -1252,6 +1278,8 @@ export class Visit {
     const wanted = this.planet;
     // Nobody may see one world under the name of another.
     if (curtain?.isUp && !this.hasStill) curtain.cover(null);
+    if (curtain?.isUp && this.hasStill)
+      this.rehearsed ??= this.face.rehearse?.(curtain.picture) ?? null;
     let world: WorldData | null;
     let survey: Survey | null;
     try {
@@ -1294,13 +1322,16 @@ export class Visit {
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
+      // It would be taken for the time that a first draw needs.
+      await this.rehearsed;
       // The first picture needs many of these programs, and would stop the page for seconds without a sign.
       const count = (progress: Progress): void =>
         curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
       // Without it, the page only stops more often. Nobody may be left behind the still picture for that.
       const isWanted = (): boolean => wanted === this.planet;
+      const onBegin = (): void => curtain.say(FIRST_PICTURE);
       await view.stage
-        .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted }, count)
+        .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted, onBegin }, count)
         .catch(console.error);
       if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
       if (wanted !== this.planet) return;
@@ -1308,7 +1339,8 @@ export class Visit {
       this.slideEnd = 0;
       this.redraw();
       await this.nextPicture();
-      await view.stage.drawn(MOST_FOR_CARD);
+      this.catchesUp = true;
+      await view.stage.drawn(MOST_FOR_CARD).finally(() => (this.catchesUp = false));
       if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
@@ -1368,14 +1400,18 @@ export class Visit {
       else address.searchParams.delete(name);
     };
     set('planet', this.base.id.replace('random-', 'r'));
-    // The luck belongs to the address only once someone has lived with it.
-    set('seed', this.run && String(this.seed));
-    set('rules', this.run && String(RULES_VERSION));
-    // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
-    if (this.face.canStepIn) set('settle', this.run && 'yes');
-    set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
-    set('if', this.other && writeQuestion(this.other.question));
-    set('life', this.followed && String(this.followed.life.person));
+    // Until the colony that somebody asked for has landed, the address says it best. A page that is loaded anew
+    // during the opening would otherwise begin with an empty planet and other luck.
+    if (this.landsOn !== this.base) {
+      // The luck belongs to the address only once someone has lived with it.
+      set('seed', this.run && String(this.seed));
+      set('rules', this.run && String(RULES_VERSION));
+      // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
+      if (this.face.canStepIn) set('settle', this.run && 'yes');
+      set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
+      set('if', this.other && writeQuestion(this.other.question));
+      set('life', this.followed && String(this.followed.life.person));
+    }
     for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
     const { parameters } = this.planet;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
@@ -1743,12 +1779,12 @@ export class Visit {
    * page would stand still until it is, for a quarter of a second in a town.
    */
   private hasRoom(): boolean {
-    if (this.clearing === 'done') return true;
-    if (this.clearing === null) {
-      this.clearing = 'waits';
-      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (this.clearing = 'done'));
+    if (!this.clearing) {
+      const mine = { isDone: false };
+      this.clearing = mine;
+      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (mine.isDone = true));
     }
-    return false;
+    return this.clearing.isDone;
   }
 
   private resize(): void {
@@ -1837,6 +1873,7 @@ export class Visit {
     const isHidden =
       stage.warmsBehind ||
       this.clearing !== null ||
+      this.catchesUp ||
       (!this.worldReady && this.curtain?.isUp === true);
     if (this.dirty && !isHidden) {
       Object.assign(this.view.covered, this.face.covered());

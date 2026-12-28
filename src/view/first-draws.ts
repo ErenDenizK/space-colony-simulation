@@ -150,8 +150,14 @@ export interface Behind {
   most: number;
   /** Resolves when the card is done, and tells whether it is. */
   drawn: () => Promise<boolean>;
+  /** Resolves as soon as the page is in front. Behind others, a browser makes every wait a second long. */
+  inFront: () => Promise<void>;
+  /** Whether the page has been in front since a time of its clock. */
+  wasInFront: (since: number) => boolean;
   /** Whether the card is still busy with programs. */
   isBusy: () => boolean;
+  /** Called once before the first draw, when the card is through with the programs that it was sent. */
+  onBegin: () => void;
   /** Called once as soon as the card proves to be new. Whoever knows of more programs adds them now. */
   onNew: () => void;
   tell: (progress: Progress) => void;
@@ -167,12 +173,23 @@ export const SEEN_DRAW = 120;
  */
 const NEW_AFTER = 250;
 /**
+ * Milliseconds in which a card that knows its programs is through with those that it was sent. Until then, a draw
+ * would wait for all of them, and that was taken for a new card: 0.4 to 0.6 s on an M1 Pro, and 2 s on a new one.
+ */
+const TAKES_IN = 1000;
+/**
  * Milliseconds that the browser gets after a draw of more than `quick`, to show the words that count them, and
  * between two long ones. While the card builds a program, nothing on the page moves, not even what the browser moves by itself.
  */
 const BREATH = { quick: 40, usual: 20, long: 100 };
 /** Programs with fewer letters than this take the card little time. */
 const SHORT = 40_000;
+
+/** How a material mixes its colors with what is there. The card builds a program for each such way. */
+export const mixesOf = (material: Material): string => {
+  const { blending, blendSrc, blendDst, blendEquation, colorWrite } = material;
+  return [blending, blendSrc, blendDst, blendEquation, colorWrite].join();
+};
 
 const isUrgent = (use: Use): boolean => !use.isLater;
 const isShort = ({ material }: Use): boolean =>
@@ -308,40 +325,60 @@ export class FirstDraws {
 
   /**
    * Draws one after another while a still picture covers the page. A card that has built the programs before is
-   * done at once. One that has not would stop the live picture with each of them, so the still one stays until
-   * all are done, also those that could wait. A long draw then never follows a long one, as far as there are
+   * done with each in some milliseconds. It also draws with those that could wait: it may know the way down from
+   * other worlds, and not what only this one needs later. In the live picture, that was a stop of half a second.
+   *
+   * A card that has not built them would stop the live picture with each of them, so the still one stays until
+   * all are done, also those of the eyes. A long draw then never follows a long one, as far as there are
    * short ones to come between them, so the page gives a sign after each.
    */
-  async drawBehind({ least, most, drawn, isBusy, onNew, tell }: Behind): Promise<void> {
+  async drawBehind(behind: Behind): Promise<void> {
+    const { least, most, drawn, inFront, wasInFront, isBusy, onBegin, onNew, tell } = behind;
+    await inFront();
     const start = performance.now();
     let all = 0;
     let isNew = false;
     let wasLong = false;
     let stood = 0;
+    const count = (before = 0): void => {
+      const { left } = this;
+      all = Math.max(all, left + before);
+      tell({ done: all - left, all });
+    };
+    const learn = (): void => {
+      isNew = true;
+      onNew();
+    };
+    const takesIn = (): boolean => performance.now() - start < TAKES_IN;
+    do if (!(await drawn())) return;
+    while (isBusy() && takesIn());
+    onBegin();
+    if (!takesIn() && wasInFront(start)) {
+      learn();
+      // The first draw may be a long one as well, and the page gives a sign before it.
+      count();
+      await pause(BREATH.usual);
+    }
     const hasTime = (): boolean => performance.now() - start < (isNew ? most : least);
-    while (hasTime() && (isNew ? !this.isEmpty || isBusy() : this.isCold)) {
+    while (hasTime() && (!this.isEmpty || (isNew && isBusy()))) {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
       if (wasLong && !this.cold.some(isShort)) await pause(BREATH.long);
+      await inFront();
       const began = performance.now();
       // One at a time, or the keys of the page would stand still with the card.
-      const count = (wanted && this.draw(1, true, wanted)) || this.draw(1, isNew);
+      const isDrawn = ((wanted && this.draw(1, true, wanted)) || this.draw(1)) > 0;
       // Programs that the card has not finished yet may still be on their way.
-      if (count === 0 && !isBusy()) return;
+      if (!isDrawn && !isBusy()) return;
       // Unfinished, the last of them would hold up the live picture as it comes.
       if (!(await drawn())) return;
-      if (count === 0) continue;
-      const took = performance.now() - began;
+      if (!isDrawn) continue;
+      const took = wasInFront(began) ? performance.now() - began : 0;
       this.took(took);
       wasLong = took > SEEN_DRAW;
       if (wasLong) stood += took;
-      if (!isNew && stood > NEW_AFTER) {
-        isNew = true;
-        onNew();
-      }
+      if (!isNew && stood > NEW_AFTER) learn();
       if (!isNew) continue;
-      const { left } = this;
-      all = Math.max(all, left + 1);
-      tell({ done: all - left, all });
+      count(1);
       if (took > BREATH.quick) await pause(BREATH.usual);
     }
   }
@@ -367,14 +404,12 @@ export class FirstDraws {
   }
 
   private keyOf({ material, corners, way, into }: Use): string {
-    const { blending, blendSrc, blendDst, blendEquation } = material;
-    const mixes = [blending, blendSrc, blendDst, blendEquation, material.colorWrite].join();
     return [
       this.programOf(material) ?? material.uuid,
       corners.uuid,
       way,
       into.texture.uuid,
-      mixes,
+      mixesOf(material),
     ].join(' ');
   }
 }

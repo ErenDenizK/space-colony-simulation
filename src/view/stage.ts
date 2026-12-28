@@ -69,6 +69,8 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
+import { standsOnShore } from './open-sea.ts';
+import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { lotsOf } from './shaders/cut.ts';
@@ -114,6 +116,7 @@ import {
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
+import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
@@ -126,6 +129,7 @@ import {
   tinySquares,
   type Progress,
   type Use,
+  type Behind,
 } from './first-draws.ts';
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
@@ -185,7 +189,10 @@ export interface Quality {
   shadowSize: number;
   /** Width of the maps that hold the skin of the ground. */
   floorSize: number;
-  /** The same where the land has its pages, and only heaped soil and the shore still read the maps. */
+  /**
+   * The same where the land has its pages, and only heaped soil and a shore beside the town still read the maps.
+   * They have no footprints or tracks beyond the closest ones, so a town that stands on the shore needs the others.
+   */
   soilSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
@@ -222,7 +229,10 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     name: 'medium',
     pixelRatio: 1.5,
     megapixels: 3.6,
-    samples: 4,
+    // The ground out to the horizon is made of triangles thinner than a pixel, and each of them is worked out for
+    // every pixel that one of its samples touches. Two samples bring a fifth more pictures in a town than four,
+    // and once the eye rests, many pictures add up anyway.
+    samples: 2,
     airScale: 0.5,
     airSteps: 22,
     cloudSteps: 9,
@@ -295,6 +305,17 @@ export interface EyePose {
   outside?: number;
   /** Only for an eye that a visitor moves. The film stays above its town. */
   hand?: HandPose;
+  /**
+   * Only for the eye of the film: the places with which it rises and falls where a town lies on the
+   * sea. Their shares come to 1. Without them it rides whatever floats below it.
+   */
+  ridesWith?: readonly RidesWith[];
+}
+
+/** A place that an eye rides with, and how much of the motion it takes from there. */
+export interface RidesWith {
+  at: Vector3;
+  share: number;
 }
 
 /** What a free eye tells about itself, because its distance does not say how large things look. */
@@ -710,6 +731,8 @@ export class Stage {
   private nearMaterial: Material | Material[] | null = null;
   /** The middle of the fine mesh for which it was chosen. */
   private nearFits = '';
+  /** Whether the town stands so low that its ways lead over the shore, which has no pages. */
+  private isOnShore = false;
   /** Where the clouds of this planet are. */
   private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
@@ -744,6 +767,7 @@ export class Stage {
   private isWarming = false;
   /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
   warmsBehind = false;
+  private readonly front = new Front();
   /** Whether a first draw has shown that the card is new to these programs, so that each is a stop. */
   private isNewCard = false;
   /** Whether the programs of the other eyes have been asked for in this world. */
@@ -848,7 +872,7 @@ export class Stage {
       (one) => this.programs.numberOf(one),
     );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
-    takeFirstCorner(this.renderer.getContext());
+    this.prepareContext();
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -862,7 +886,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
-      takeFirstCorner(this.renderer.getContext());
+      this.prepareContext();
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
       this.mirroredSky.forget();
@@ -1546,18 +1570,27 @@ export class Stage {
     askForPlainest();
   }
 
+  /** What a new context has to be told once, at the start and after the card has dropped everything. */
+  private prepareContext(): void {
+    const { renderer } = this;
+    takeFirstCorner(renderer.getContext());
+    rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
+  }
+
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
     this.warmsBehind = false;
     this.isNewCard = false;
+    this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
     const { first, now, later } = this.groundPrograms(world);
     this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
+    this.eyes.programOf = (one) => this.programs.numberOf(one);
     this.eyes.onWish = (kind) => this.askForEyes(kind);
     // An eye that is open goes over from one world to the next.
     if (this.eyes.wished) this.askForEyes(this.eyes.wished);
@@ -1585,6 +1618,7 @@ export class Stage {
    * they wait for.
    */
   warmUp(occasion: Occasion): void {
+    this.programs.isSeen = true;
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
     const isAwaited = occasion === 'awaited' || this.isMissing || this.eyes.isWaiting;
@@ -1609,6 +1643,7 @@ export class Stage {
     const took = performance.now() - start;
     this.restsUntil = start + (1 + TIMES_OF_REST) * took;
     if (isAwaited) return;
+    if (!this.front.wasSince(start)) return;
     this.firstDraws.took(took);
     this.isNewCard ||= took > STOPS;
   }
@@ -1618,7 +1653,10 @@ export class Stage {
    * card that is new to these programs. See `FirstDraws.drawBehind`.
    */
   async warmUpBehind(
-    { least, most, isWanted }: { least: number; most: number; isWanted: () => boolean },
+    {
+      isWanted,
+      ...behind
+    }: Pick<Behind, 'least' | 'most' | 'onBegin'> & { isWanted: () => boolean },
     tell: (progress: Progress) => void,
   ): Promise<void> {
     // Another world has draws of its own, and needs a first picture before them.
@@ -1629,7 +1667,9 @@ export class Stage {
     this.town.hold();
     try {
       await this.firstDraws.drawBehind({
-        ...{ least, most, drawn, isBusy, tell },
+        ...{ ...behind, drawn, isBusy, tell },
+        inFront: () => this.front.comes(),
+        wasInFront: (since) => this.front.wasSince(since),
         onNew: () => {
           this.isNewCard = true;
           this.askForEyes();
@@ -1835,7 +1875,11 @@ export class Stage {
   async drawn(most: number): Promise<boolean> {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!mark) return true;
+    if (!mark) {
+      // Safari may give no mark on a lost card. Whoever asks again and again has to let the page live meanwhile.
+      await new Promise((done) => setTimeout(done));
+      return !gl.isContextLost();
+    }
     gl.flush();
     let isDone = false;
     const end = performance.now() + most;
@@ -1995,6 +2039,7 @@ export class Stage {
 
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
+    this.isOnShore = standsOnShore(world.mesh);
     if (!this.pages || !world.pageMap) return;
     const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
     const geometry = new BufferGeometry();
@@ -3340,7 +3385,8 @@ export class Stage {
         this.canTake(one),
       );
     const { floorSize, soilSize } = this.quality;
-    const mapSize = !isPaged ? floorSize : this.readsFloor(eye.position, ground) ? soilSize : 0;
+    const usual = isPaged && !this.isOnShore ? soilSize : floorSize;
+    const mapSize = !isPaged || this.readsFloor(eye.position, ground) ? usual : 0;
     for (const { town } of parts) {
       town.hold();
       this.float(town);

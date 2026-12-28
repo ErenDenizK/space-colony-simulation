@@ -1,1 +1,1 @@
-{"kind":"draw","shots":[{"load":{"planet":"r48213","seed":77,"years":5,"width":1100,"height":640},"shots":[{"name":"r-window","s":1,"year":4,"clock":0.5},{"name":"ridge","year":4,"clock":0.5,"eye":{"from":[6,12,16],"to":[0,0,-14]}},{"name":"ridge-top","year":4,"clock":0.5,"eye":{"from":[0,60,1],"to":[0,0,-10]}}]}],"pictures":"jpg","id":"draw-my7ma3ro-7zh"}
+{"kind":"flow","walk":{"query":"ui=edges"},"id":"flow-my7mbd7z-8gn"}

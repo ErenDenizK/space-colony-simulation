@@ -31,6 +31,9 @@ export function wordsForCard({ done, all }: { done: number; all: number }): stri
   return done < all ? `${words}: ${done} of ${all}` : words;
 }
 
+/** The last step for a card that knows its programs. */
+export const FIRST_PICTURE = 'Drawing the first picture';
+
 /**
  * A card that is new to these programs draws once with each of them, before a visitor could see it stop for
  * them. Browsers keep the result, so this is mostly said on a first visit.

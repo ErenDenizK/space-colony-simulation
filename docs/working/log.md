@@ -4,6 +4,43 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: Stops that looked random
+
+- **Stops at random moments stood at fixed places.** A table of 16 walks, by the seconds after each step, showed the same eight places. Which of them stopped changed from walk to walk, because it depended on what the browser had drawn before. A commit had looked guilty of the slow "Step in" only because of that.
+- **A profile of the page could not name them, and a trace of the browser named them at once.** The categories `gpu.dawn` and `disabled-by-default-gpu.dawn` tell every program that Chrome builds for its own drawing, with its time. They cost little enough for a whole walk.
+- **Whoever waits for the card must also stop asking it.** Behind the still picture, the page waited for its first picture and went on drawing more. Nothing there holds it back, so the live one came last in a queue of 0.3 s. A trial that waited after every draw made the stop vanish, and that was the proof.
+- **A repair looked guilty of a new stop, and was not.** Four walks in a row stopped for 0.5 s at the third world, and no older one had. Three trials, one without each suspect and one of the old code, showed the same expensive programs everywhere. They were drawn behind the still picture or in the live one, depending on whether two others had taken more than 250 ms together. A list of all first draws with their times then named the program.
+
+## 2026-12-28: Two repairs of one turn, and what neither side had asked
+
+- **"While the eye leaves" had a beginning and no end.** The rule that keeps a room as it is asked whether the last window was still remembered, and the page remembers it after the turn as well. So rooms there never changed again, and one person stood behind a window and in the street. All tests were about the turn, and none about the half minute after it.
+- **A page that stands still is a case of its own.** A lamp that went out so that people could change stayed dark for as long as the hour stood still, because only the next moment would have lit it. While a colony lives on, a moment always comes, so nobody had seen it.
+- **Break each repair alone.** Two of them covered for each other, so the test for the room passed with either one gone. One more, the slow approach to a room that is not there yet, had no test at all.
+
+## 2026-12-28: Three faults of a turn, and a score that lost
+
+- **The fault was seen at the press and made half a minute earlier.** People in a room on Mars changed right after "Another window", so the press looked guilty. The room had been filled on the way down with a plan of people outside that was still from orbit, and one resident was missing from it. The press only made the page look again. Ask since when a thing is wrong, and not when it shows.
+- **A guess that fits the film can still name the wrong thing.** The eye jumped on Undine, and the letter guessed at a guard that keeps it clear of roofs. A log of its path, without one picture, showed that it rode on whatever floated below it, and changed its mount at each edge, by up to four meters. No test had ever asked where the sea carries the eye.
+- **The first test for the room passed without the repair.** It set the clock in another way than the film did, so the old plan was never old. Only a test that fails on the old code says anything.
+- **Two soft starts, one inside the other, are a stand-still.** Each was right alone. Together they moved the eye by two centimeters in the first half second.
+- **A score that says what makes a picture lost to one bench.** Over 12 worlds by lot, blind judges put the found place before today's view of rest in 8 of 24 pairs, and the gate was 18. A place 14 m before a lit home beat it in 18 of 24. Two people on a bench who look at their town tell a story, and a score of layers, light, and lines does not know one. Side by side, though, the twelve views of rest look like one place in twelve colors, and the found ones do not.
+
+## 2026-12-28: Places to look from, before the proof
+
+- **A doubter before the first picture was worth more than ten pictures.** The score for places looked right, and one side wall of every house had its light the wrong way round. On 8 of 30 worlds the "low star" stood behind the land. Both would have been blamed on the taste of the judges.
+- **A rule from loved pictures holds only where they were taken.** All of them had air, so the score looked past the star. On worlds without air, that shows the black side of every home. Five drawn worlds showed it at once.
+- **The room was pale because of its lamps, and not because years ran.** A film showed a room on Mars go pale while years passed, and the report blamed the years and the same smog that burned a window on Titan white. It was neither. More people had moved in. One lamp burned at first and four later, each added its full light, and only the first threw a shadow. What changes at the same time as a fault is not yet its cause.
+
+## 2026-12-28: What a town costs, and who covers a new world
+
+- **Two parts of the page used one class for two things.** `arriving` meant "a still picture covers the page" to one, and "a small globe flies to the corner" to the other, which took the class away when it had landed. So a new world was built in plain sight, with an empty sky that stood still for 0.4 s. Five walks had named the stop, and none its cause. A list of what is on the page, written down every 30 ms, showed it in two minutes.
+- **A likely cause fitted all numbers and was wrong again.** Smaller pictures came hardly faster in towns, and three.js sends lists of numbers for every thing, most of them unchanged. Sparing them made clicks answer three times faster and did nothing for the rate. Only leaving out one part of the picture after another, for 100 s each, found the ground.
+- **A trace of the graphics process says at once who waits for whom.** Of 18 s with the other eyes, that process waited 15 for the card and worked 2.6. That would have ruled out the wrong cause before anything was built.
+- **A limit in milliseconds needs a second opinion.** One draw of a known program took a little more than 120 ms, the page took the card for new, and the second visit opened after 11 s instead of 6.6.
+- **A repair that made the pictures four times faster had only fooled the tool.** The page held back a picture while the card still had one to do, and the walk showed 58 pictures a second instead of 18. It counted how often the browser asked for a picture, not how often it got one. Counted rightly, the rate was the same and the pictures came less evenly, so the repair is gone. A number that is too good is a question about the tool.
+- **One more step behind the still picture made things worse, and one walk did not prove it.** The first walk with it was disturbed, so its numbers could have been chance. The second had the same 0.8 s in the same place.
+- **A trial that reads its switch in one place may leave the other as it was.** A finer mesh was asked for from two places, and two walks measured nothing. Print what a trial has changed before sending it.
+
 ## 2026-12-28: What waits for the graphics card
 
 - **A Mac remembers programs from one walk to the next.** The first walk with new shaders stood still for 1.3 s over Maren, and the next one on the same code for 0.13 s. Metal keeps finished programs on the machine, so each walk but the first measured somebody who had been there before. A walk with `--profile` makes all programs new now.
@@ -553,4 +590,24 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Joining two good branches made each stop longer.** Rain added a few thousand letters to the programs of the ground and of all objects. No test noticed, but the first draw with each took about 0.2 s more on the M1 Pro. Whoever adds to a shared shader adds to the first visit.
 - **A picture that nobody sees still costs the card.** The page went on drawing behind the still picture. Each of 25 small programs waited 0.35 s for those pictures, and takes 0.04 s without them. Ask what else the card does before blaming the draw.
 - **The workshop drops a job that it does not know, without a word.** Its process had started before the walk learned `large-tablet`. Twice it seemed to be away, while it took every other job. If only one job stays, compare its words with those of the process that runs there, and start the workshop anew after a change to `tools/workshop/`.
+- **An eye waited for materials and called them programs.** It let in one kind of object in each picture, well over a hundred of them in a test, while the card had three programs to learn. Count what the card counts.
+- **A page that nobody looks at gives slow draws.** Someone who switched to another tab while the town opened came back to a page that took the computer for a slow one. Times count only while the page is in front.
+- **An address is lost while its town is on the way.** The page wrote the address anew as soon as the world stood, and the town that was asked for came later. A reload in between ended on an empty world. A test that reloads only at the end does not find it.
+- **What moves nothing in the picture can still take an evening.** Stones for the dead without shadows looked like a wrong limit in one line. Lifting the limit changed the stones and not the ground. The picture said so within a minute, the code did not.
 - **A walk with the wrong device ran nowhere, and an older file looked like its result.** The only earlier walk of a tablet was a blind one, on a software card, that ended at the opening. Read `card` and `wish` in `flow.json` before using it as a "before".
+
+## 2026-12-28: What a repair of the clouds costs
+
+- **A repair can be right and still not be worth its price.** Between 5 and 1 km, clouds show thin slices. The version that looks right costs 3.3 to 4.3 ms for each picture on the owner's Mac, where the gate was 1 ms. A cheaper one has no slices, but it cuts pieces off a cloud while the eye comes closer, which is worse than the fault. Three versions in between cost 1.5 to 3.5 ms. So the slices stay, and the gate was written down before anybody saw a picture.
+- **Films find what paths of the eye do not.** The turns between windows had passed every test of speed and height. On a film, the room behind the old window changed its people while one still looked at it.
+
+## 2026-12-28: Fewer triangles for the ground
+
+- **Try the bound before building the thing.** A list of triangles so coarse that one sees it needs no tests against cracks and no dozen pairs of pictures. It showed what the most is that a careful one could bring.
+- **Leave out one kind at a time.** "The ground" had been named as the cause, and the land was meant. On Maren and on a drawn world, most of the ground's time went to the shore, which nobody had measured alone.
+- **An empty trial looks like a gain.** One trial had no list for a world without a sea, so Mars was drawn without its ground and came out a third faster. Look at the picture of a trial before believing its number.
+
+## 2026-12-28: What a second pair of eyes found on the ground
+
+- **Views of the usual worlds do not show an unusual town.** Narrow maps of the ground had passed twelve pairs on Maren and Mars. On a drawn world whose town stands on the shore itself, they took the tracks out of the streets. A change to the ground needs at least one drawn world in its pairs, at the height of a person.
+- **When two ways to draw should differ and do not, ask what is drawn.** Pages and pixels agreed there to 0.05 of 255. The cause was not good pages, but that the ground was no land and had none.

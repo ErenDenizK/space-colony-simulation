@@ -30,7 +30,7 @@ class Early implements Arrival {
   private still: Still | null = null;
   private margins: Margins = guessMargins();
   private readonly root = document.documentElement;
-  private readonly picture = find<HTMLImageElement>('first-picture');
+  readonly picture = find<HTMLImageElement>('first-picture');
   private readonly line = find('first-words');
   private readonly step = this.line.querySelector('b')!;
   private readonly after = this.line.querySelector('i')!;
