@@ -1,0 +1,5 @@
+{"name":"Maren","worldMs":6423,"runMs":109,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+a-1-hill {"ms":320,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":14.1,"error":0,"triangles":4275111,"calls":734,"textures":15}
+a-2-street {"ms":298,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":14.1,"error":0,"triangles":4545096,"calls":830,"textures":15}
+a-3-house {"ms":280,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":14.1,"error":0,"triangles":4762891,"calls":783,"textures":15}
+a-4-coast {"ms":105,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":14.1,"error":0,"triangles":4863247,"calls":715,"textures":15}
