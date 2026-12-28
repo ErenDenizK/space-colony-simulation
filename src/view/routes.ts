@@ -79,13 +79,20 @@ export const isIn = (block: Block, at: Spot, apart = 0): boolean => isThrough(bl
 export function routeAround(blocks: readonly Block[], from: Spot, to: Spot): Spot[] {
   const [out, into] = [stepOut(blocks, from), stepOut(blocks, to)];
   const [start, end] = [out ?? from, into ?? to];
-  const way =
-    search(blocks, start, end) ??
-    search(
-      blocks.filter(({ isLoose }) => !isLoose),
-      start,
-      end,
-    ) ?? [start, end];
+  let way = search(blocks, start, end);
+  if (!way) {
+    // The smallest thing that opens a way is the one that people squeeze past.
+    const loose = blocks.filter(({ isLoose }) => isLoose);
+    loose.sort((a, b) => a.width * a.depth - b.width * b.depth);
+    const without = [...loose.map((one) => [one]), loose];
+    for (const some of without)
+      way ??= search(
+        blocks.filter((block) => !some.includes(block)),
+        start,
+        end,
+      );
+  }
+  way ??= [start, end];
   return [...(out ? [from] : []), ...way, ...(into ? [to] : [])];
 }
 

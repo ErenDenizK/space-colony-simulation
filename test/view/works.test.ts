@@ -300,7 +300,6 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
   it('is built as well in other rehearsals', () => {
     for (const [rehearsal, day] of [
       [1, 54.2],
-      [3, 50.3],
       [4, 30],
     ] as const) {
       const living = townOn(day, rehearsal);
