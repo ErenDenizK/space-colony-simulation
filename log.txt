@@ -1,5 +1,10 @@
-{"name":"Mars","worldMs":3592,"runMs":2668,"outcome":{"kind":"alive","day":36500,"event":20243},"structures":1246}
-m700 {"ms":60,"eye":[383,16,266],"star":0.24,"error":0,"triangles":4346778,"calls":700,"textures":14}
-m720 {"ms":49,"eye":[383,16,266],"star":0.14,"error":0,"triangles":4390423,"calls":710,"textures":14}
-m735 {"ms":62,"eye":[383,16,266],"star":0.07,"error":0,"triangles":4423127,"calls":724,"textures":14}
-m745 {"ms":65,"eye":[383,16,266],"star":0.02,"error":0,"triangles":4444486,"calls":754,"textures":14}
+
+ RUN  v5.1.2 .
+
+(node:5749) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  206 passed (206)
+      Tests  3327 passed | 140 skipped (3467)
+   Start at  10:01:19
+   Duration  310.43s (tests 79%, import 21%)
