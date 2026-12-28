@@ -975,7 +975,9 @@ export class ColonyView {
 
   /** Lets the clouds of the planet go on to the moment of the next picture. */
   private blowClouds(seconds: number): void {
-    const { place, lead, playing, skims, calm } = this;
+    const { place, playing, skims, calm } = this;
+    // Two futures share one sky. It never changes to that of the other one, however they grow.
+    const [first] = this.colonies;
     if (!place) return;
     const { look } = place.world;
     const lives = calm ? undefined : this.livesAt?.();
@@ -984,7 +986,7 @@ export class ColonyView {
       seconds,
       runs: calm ? 'stands' : lives !== undefined ? 'lives' : playing || skims ? 'races' : 'stands',
       seed: this.seed,
-      stormsOn: (day) => (lead ? knownStorms(look, this.recordOver(lead), day) : []),
+      stormsOn: (day) => (first ? knownStorms(look, this.recordOver(first), day) : []),
     });
   }
 
