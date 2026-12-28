@@ -18,6 +18,8 @@ You choose a place because you have stood in it, and the sky above it decides wh
 
 ## The landing place
 
+The details, with what the core holds, stand in [where the ship comes down](landing-place.md).
+
 The planet turns, and three small lights lie on it. The crew proposes them for reasons that differ and that one sees at once: open water, a view, warm ground, old walls. You touch one, or any other spot, fall through the clouds, stand there, and watch one day in 20 seconds. Then you compare a second place, and say "Here".
 
 - **What light shows is free and true.** What lies below is a range until a probe or a well finds it, and the range should hold the truth in 8 of 10 cases.
