@@ -298,7 +298,7 @@ export function sayPhase(phase: Phase, { chances }: Findings): string {
     case 'other landings':
       return 'Now it lands with more cargo, and with more or fewer people.';
     case 'years':
-      return `${landing ? `${first(oddsOf(landing.lives).livedOn)} of ${landing.lives.length} held on, so it was not lost at the landing. ` : ''}Now they start again from later years.`;
+      return `${landing ? `${first(oddsOf(landing.lives).livedOn)} of ${landing.lives.length} held on, so it was not lost at the landing. ` : ''}Now they start again from year ${yearOf(phase.from)}.`;
     case 'event':
       return `Now one thing after another is taken out of the past. ${phase.undoing.question}`;
   }

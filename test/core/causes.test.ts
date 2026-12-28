@@ -197,7 +197,7 @@ describe('the answer in words', () => {
       ...sayCause(cause(3, 9, 'part'), town),
       ...sayFindings({ ...nothing, chances: [chance(0, 18), chance(3650, 2)] }, town, true).lines,
       ...sayFindings({ ...nothing, chances: [chance(0, 0)] }, town, true).lines,
-      sayPhase({ kind: 'years' }, { ...nothing, chances: [chance(0, 18)] }),
+      sayPhase({ kind: 'years', from: 3650 }, { ...nothing, chances: [chance(0, 18)] }),
     ];
     for (const told of all) {
       const line = typeof told === 'string' ? told : `${told.text} ${told.counts}`;

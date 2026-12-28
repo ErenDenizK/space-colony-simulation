@@ -88,6 +88,11 @@ const FALL = 0.25;
 const CLOSE_DAYS = 120;
 /** Events that are tried without anybody asking for them, at most. */
 const TRIALS = 14;
+/**
+ * Events that are tried however long a life takes. The first one is often the vote at the end, and
+ * whoever stops there says nothing of the storm that led to it.
+ */
+const LEAST_TRIALS = 4;
 /** What promises more than this is tried at once. */
 const LIKELY = 0.4;
 /** What promises less than this is never tried unless somebody asks. */
@@ -120,8 +125,8 @@ export type Phase =
   | { kind: 'landing' }
   /** It lands with something else. */
   | { kind: 'other landings' }
-  /** It starts from later days of its past. */
-  | { kind: 'years' }
+  /** It starts from a later day of its past. */
+  | { kind: 'years'; from: number }
   /** One event is taken out. */
   | { kind: 'event'; undoing: Undoing };
 
@@ -130,7 +135,7 @@ export interface Aims {
   goalOf?: (day: number) => number;
   /** The most pairs that one question may cost. */
   most?: number;
-  /** After so many lives, the open search tries nothing new. */
+  /** After so many lives, the open search tries nothing new, unless it has tried hardly anything. */
   patience?: number;
 }
 
@@ -225,18 +230,24 @@ export class Inquiry {
     // Where hardly any such town lasts, nothing that came later decided it.
     if (shareOf(landing.lives) <= LOST) return this.tryLandings();
 
-    this.phase = { kind: 'years' };
     const { day } = this.town.state.clock;
     for (const share of [1 / 4, 1 / 2, 3 / 4])
       this.momentAt(Math.floor((day * share) / STEP_DAYS) * STEP_DAYS);
-    const begun = this.past().flatMap((moment) => moment.upTo(FEW));
-    if (begun.length > 0) return begun;
+    // One day after another, so that whoever watches can see from which one they start.
+    const next = (moment: Moment): Errand[] => {
+      this.phase = { kind: 'years', from: moment.from.day };
+      return moment.upTo(FEW);
+    };
+    const begun = this.past().find((moment) => moment.upTo(FEW).length > 0);
+    if (begun) return next(begun);
     const between = this.steepest();
-    if (between !== null && this.past().length < MOMENTS) return this.momentAt(between).upTo(FEW);
+    if (between !== null && this.past().length < MOMENTS) return next(this.momentAt(between));
 
     return (
-      this.tryEvents() ??
-      (shareOf(landing.lives) < DECIDES ? this.tryLandings() : []).concat(this.lookAtFall())
+      this.tryEvents() ?? [
+        ...this.lookAtFall(),
+        ...(shareOf(landing.lives) < DECIDES ? this.tryLandings() : []),
+      ]
     );
   }
 
@@ -257,7 +268,7 @@ export class Inquiry {
         const errands = about(trial, this.further(trial));
         if (errands) return errands;
       }
-    if (this.lived >= this.patience) return null;
+    if (this.lived >= this.patience && this.trials.size >= LEAST_TRIALS) return null;
     const likely = tryBest(LIKELY) ?? tryBest(SUSPECT);
     if (likely) return likely;
     for (const trial of this.trials.values())
@@ -290,7 +301,10 @@ export class Inquiry {
   /** Every number that somebody may read rests on enough lives. */
   private lookAtFall(): Errand[] {
     const fall = fallOf(this.chances());
-    return fall ? [fall.from, fall.to].flatMap(({ day }) => this.momentAt(day).upTo(SURE)) : [];
+    if (!fall) return [];
+    const errands = [fall.from, fall.to].flatMap(({ day }) => this.momentAt(day).upTo(SURE));
+    if (errands[0]) this.phase = { kind: 'years', from: errands[0].day };
+    return errands;
   }
 
   /** The moments of the past as it was, the first one first. */

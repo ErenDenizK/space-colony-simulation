@@ -160,6 +160,14 @@ describe('the search for what decided an end', () => {
     );
   });
 
+  it('tries more than the last thing that happened, however long a life takes', () => {
+    const inquiry = new Inquiry(past.whole, { patience: 1 });
+    pretend(inquiry, (errand) =>
+      (errand.day < storm.day || errand.without === storm.id ? goes : ends)(errand),
+    );
+    expect(inquiry.findings().causes).toHaveLength(4);
+  });
+
   it('comes to an end where nothing makes a difference', () => {
     const inquiry = new Inquiry(past.whole, { patience: 200 });
     const asked = pretend(inquiry, (errand) => (errand.luck % 2 ? goes : ends)(errand));

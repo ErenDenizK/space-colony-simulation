@@ -318,7 +318,12 @@ export class Why {
         );
       } else {
         const [landing] = findings.chances;
-        const later = answer.kind === 'slowly' ? answer.to : undefined;
+        const later =
+          answer.kind === 'slowly'
+            ? answer.to
+            : !isDone && phase.kind === 'years' && phase.from > 0
+              ? findings.chances.find(({ day }) => day === phase.from)
+              : undefined;
         question.draw(
           [
             ['From the landing on', landing?.lives ?? [], 0],
