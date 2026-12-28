@@ -1,0 +1,124 @@
+open: longest gap 93 ms
+land on Maren: longest gap 144 ms
+another luck: longest gap 134 ms
+a deed: longest gap 162 ms
+another world: longest gap 159 ms
+land: longest gap 146 ms
+first days: longest gap 120 ms
+to a street: longest gap 113 ms
+walk: longest gap 77 ms
+turn: longest gap 87 ms
+ten years: longest gap 155 ms
+a hundred years: longest gap 281 ms
+up to space: longest gap 94 ms
+down to a window: longest gap 148 ms
+TRACE eye heat: 6
+TRACE   175118 144 ms texSubImage2D 3553,0,768,8,54,1,6408,5126,  307:SHADER_TYPE SHADER_NAME 1583:SHADER_TYPE SHADER_NAME
+TRACE   176170 72 ms drawElementsInstanced 4,144,5123,0,3  25289:SHADER_TYPE SHADER_NAME NEAR FAR EASE LAID SOILED 21979:SHADER_TYPE SHADER_NAME WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   176246 45 ms drawElementsInstanced 4,30336,5123,0,1  25306:SHADER_TYPE SHADER_NAME HOSTED NEAR FAR EASE LAID SOILED 21996:SHADER_TYPE SHADER_NAME HOSTED WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   176309 61 ms drawElementsInstanced 4,936,5123,60672,1  25338:SHADER_TYPE SHADER_NAME BAR TORN HOSTED NEAR FAR EASE LAID SOILED 22028:SHADER_TYPE SHADER_NAME BAR TORN HOSTED WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR
+TRACE   176370 67 ms drawElementsInstanced 4,6588,5123,21060,1  25321:SHADER_TYPE SHADER_NAME BAR TORN NEAR FAR EASE LAID SOILED 22011:SHADER_TYPE SHADER_NAME BAR TORN WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   176438 55 ms drawElementsInstanced 4,222,5123,17598,25  25319:SHADER_TYPE SHADER_NAME FILM TORN NEAR FAR EASE LAID SOILED 22009:SHADER_TYPE SHADER_NAME FILM TORN WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE eye stores: 9
+TRACE   179788 151 ms texSubImage2D 3553,0,768,8,54,1,6408,5126,  307:SHADER_TYPE SHADER_NAME 1583:SHADER_TYPE SHADER_NAME
+TRACE   180885 6 ms drawElementsInstanced 4,90,5123,0,8  12523:SHADER_TYPE SHADER_NAME EASE LAID 261:SHADER_TYPE SHADER_NAME
+TRACE   181169 8 ms drawArraysInstanced 4,0,1536,345  958:SHADER_TYPE SHADER_NAME 2395:SHADER_TYPE SHADER_NAME
+TRACE   181178 8 ms drawArraysInstanced 4,0,36,730  958:SHADER_TYPE SHADER_NAME 2161:SHADER_TYPE SHADER_NAME
+TRACE   181382 66 ms drawElementsInstanced 4,144,5123,0,3  25225:SHADER_TYPE SHADER_NAME NEAR FAR EASE LAID SOILED 3396:SHADER_TYPE SHADER_NAME WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   181452 48 ms drawElementsInstanced 4,30336,5123,0,1  25242:SHADER_TYPE SHADER_NAME HOSTED NEAR FAR EASE LAID SOILED 3413:SHADER_TYPE SHADER_NAME HOSTED WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   181514 61 ms drawElementsInstanced 4,936,5123,60672,1  25274:SHADER_TYPE SHADER_NAME BAR TORN HOSTED NEAR FAR EASE LAID SOILED 3445:SHADER_TYPE SHADER_NAME BAR TORN HOSTED WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR
+TRACE   181575 68 ms drawElementsInstanced 4,6588,5123,21060,1  25257:SHADER_TYPE SHADER_NAME BAR TORN NEAR FAR EASE LAID SOILED 3428:SHADER_TYPE SHADER_NAME BAR TORN WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   181644 55 ms drawElementsInstanced 4,63,5123,15234,2  25255:SHADER_TYPE SHADER_NAME FILM TORN NEAR FAR EASE LAID SOILED 3426:SHADER_TYPE SHADER_NAME FILM TORN WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE eye ground: 6
+TRACE   184719 131 ms texSubImage2D 3553,0,768,8,54,1,6408,5126,  307:SHADER_TYPE SHADER_NAME 1583:SHADER_TYPE SHADER_NAME
+TRACE   185663 69 ms drawElementsInstanced 4,144,5123,0,3  25225:SHADER_TYPE SHADER_NAME NEAR FAR EASE LAID SOILED 29848:SHADER_TYPE SHADER_NAME WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   185735 44 ms drawElementsInstanced 4,30336,5123,0,1  25242:SHADER_TYPE SHADER_NAME HOSTED NEAR FAR EASE LAID SOILED 29865:SHADER_TYPE SHADER_NAME HOSTED WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   185795 59 ms drawElementsInstanced 4,936,5123,60672,1  25274:SHADER_TYPE SHADER_NAME BAR TORN HOSTED NEAR FAR EASE LAID SOILED 29897:SHADER_TYPE SHADER_NAME BAR TORN HOSTED WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR
+TRACE   185854 65 ms drawElementsInstanced 4,6588,5123,21060,1  25257:SHADER_TYPE SHADER_NAME BAR TORN NEAR FAR EASE LAID SOILED 29880:SHADER_TYPE SHADER_NAME BAR TORN WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE   185920 57 ms drawElementsInstanced 4,222,5123,17598,25  25255:SHADER_TYPE SHADER_NAME FILM TORN NEAR FAR EASE LAID SOILED 29878:SHADER_TYPE SHADER_NAME FILM TORN WETTED LAID CUT_AT CUT_AT CUT_AT CUT_AT NEAR FAR
+TRACE eye day: 2
+TRACE   189180 137 ms texSubImage2D 3553,0,768,8,54,1,6408,5126,  307:SHADER_TYPE SHADER_NAME 1583:SHADER_TYPE SHADER_NAME
+TRACE   190053 59 ms bufferSubData 34962,0,,0,48  12523:SHADER_TYPE SHADER_NAME EASE LAID 261:SHADER_TYPE SHADER_NAME
+each eye: longest gap 784 ms
+panels: longest gap 76 ms
+turn the page: longest gap 248 ms
+away and back: longest gap 83 ms
+a third world: longest gap 141 ms
+back again: longest gap 329 ms
+second visit: longest gap 71 ms
+
+51ee82ee on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.6     6.6      20    1550       -       -      77      93       1      93       0      24      52     1.5     0.0       0      96     632
+land on Maren            -       -       -       -    2921      27     0.0     144     104    7331       7      79      29     1.5      11     128     223     727
+another luck             -       -       -       -    1136      41     0.0     134     107    7751      10      94      19     1.0     1.2      16     239     561
+a deed                   -       -       -       -       -      64     0.0     162     172   12812       0     123      14     1.0     1.5      11     269     725
+another world          7.9     7.9    7925    1173       -     120      32     159      43    3524       9     125      24     0.8     0.2       6     265     666
+land                     -       -       -       -    6689      22     0.0     146       3     270       1      27      54     0.8     1.3      20     323     632
+first days               -       -       -       -       -       -     0.0     120     242   15114      11      68      25     0.9     3.5      33     425     785
+to a street              -       -       -       -       -     241     0.0     113      42    2784       0      78      19     1.0     6.0      42     480     820
+walk                     -       -       -       -       -      13     0.0      77      87    5146       0      68      19     1.0     0.9       5     498     831
+turn                     -       -       -       -       -      30     0.0      87      91    5607       0      75      17     1.0     0.9       4     505     835
+ten years                -       -       -       -       -      94     0.0     155      76    4993       3      72      21     1.0     0.1       3     488     787
+a hundred years          -       -       -       -       -     202     0.0     281      73    5450       2     105      14     1.0     1.9       7     496     774
+up to space              -       -       -       -       -      58     0.0      94      25    1962       0      91      13     1.0     0.0       0     496     776
+down to a window         -       -       -       -       -     138     0.0     148     209   15381       3     104      19     1.0     4.0      31     548     841
+each eye                 -       -       -       -       -     501     0.0     784     121   18934       6     281     7.3     1.5     0.0       0     558     818
+panels                   -       -       -       -       -     130     0.0      76     109    7600       0      73      15     1.0     0.0       0     557     842
+turn the page            -       -       -       -       -       -     0.0     248      21    1894       3      87      18     1.0     0.0       0     557     842
+away and back            -       -       -       -       -       -     0.0      83      42    2955       0      73      16     1.0     0.0       0     556     842
+a third world          5.1     5.1    5059    1011       -      70      41     141      29    2236       3      72      31     1.0     0.0       0     475     831
+back again             3.5     3.5    3490    1181       -      16      31     329       3     618       2      45      37     1.0     0.0       0     482     875
+second visit            11      11      25    1666       -       -     105      71       1      71       0      23      52     1.5     0.0       0     101     632
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   784 ms  each eye, after 10.2 s: visit.frame > view.render > stage.render > card.texSubImage2D 673; visit.frame > view.render > stage.render > card.draw 65
+   659 ms  each eye, after 14.8 s: visit.frame > view.render > stage.render > card.texSubImage2D 545; visit.frame > view.render > stage.render > card.draw 69
+   519 ms  each eye, after 11.5 s: visit.frame > view.render > stage.render > card.draw 368; visit.frame > view.render > stage.render > card.clear 114
+   486 ms  each eye, after 5.6 s: visit.frame > view.render > stage.render > card.texSubImage2D 401; visit.frame > view.render > stage.render > card.draw 60
+   455 ms  each eye, after 2.1 s: visit.frame > view.render > stage.render > card.draw 368; visit.frame 34; visit.frame > view.render > stage.render > card.bufferSubData 23; visit.frame > view.render > stage.render 19
+   444 ms  each eye, after 7.3 s: visit.frame > view.render > stage.render > card.draw 389; visit.frame > view.render > stage.render > card.bufferSubData 23; visit.frame > view.render > stage.render 21
+   329 ms  back again, after 3.2 s: the browser: layout, memory, or a card that is behind 325
+   281 ms  a hundred years, after 0.2 s: the browser: layout, memory, or a card that is behind 168; visit.frame > visit.moveTo > view.setMoment > view.refresh 112
+   281 ms  each eye, after 0.9 s: the browser: layout, memory, or a card that is behind 272
+   281 ms  each eye, after 11.3 s: visit.frame > view.render > stage.render > card.draw 104; visit.frame > view.render > stage.render > card.texSubImage2D 89; visit.frame > view.render > stage.render > card.bufferSubData 32; visit.frame > view.render > stage.render 24
+   280 ms  each eye, after 1.2 s: visit.frame > view.render > stage.render > card.texSubImage2D 226; visit.frame > view.render > stage.render > card.draw 34
+   248 ms  turn the page, after 0.4 s: visit.frame > visit.resize > stage.resize 224
+
+The slowest answers:
+   501 ms  each eye, click on "GroundWhat the ground is made of."
+   446 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+   381 ms  each eye, click on "DaylightAs a person would see it."
+   241 ms  to a street, wheel on "The planet and its settlement"
+   217 ms  each eye, click on "HeatHow warm each wall, window, and pers"
+   202 ms  a hundred years, click on "Year 18 Nobody knows"
+   138 ms  down to a window, click on "Window"
+   130 ms  panels, click on "See"
+   126 ms  panels, click on "See"
+   120 ms  another world, click on "Another world"
+   118 ms  to a street, click on "Stop the years"
+   114 ms  another world, click on "Maren"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 78 MB in 1 of 2064 x 1174 of 0x881a with 4 samples; 67 MB in 1 of 4096 x 4096 of 0x81a6; 58 MB in 3 of 2064 x 1174 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+land on Maren: stalls is 7.0 and may be 5
+another luck: stalls is 10 and may be 5
+a deed: slow is 123 and may be 100
+another world: stalls is 9.0 and may be 5
+another world: slow is 125 and may be 100
+first days: stalls is 11 and may be 5
+to a street: answer is 241 and may be 200
+a hundred years: answer is 202 and may be 200
+a hundred years: longest is 281 and may be 250
+a hundred years: slow is 105 and may be 100
+down to a window: slow is 104 and may be 100
+each eye: answer is 501 and may be 200
+each eye: longest is 784 and may be 250
+each eye: stalls is 6.0 and may be 5
+each eye: slow is 281 and may be 100
+back again: longest is 329 and may be 250
+back again: cardMegabytes is 875 and may be 850
+second visit: firstSeconds is 11 and may be 9
+
+.-out/flow.json
