@@ -24,7 +24,6 @@ import {
   type VisitorKind,
 } from './numbers.ts';
 import { GAP_MS, hideProbe, probeFor, type FirstUse, type Flow, type Noted } from './probe.ts';
-import { tellTrace } from './trace.ts';
 import { hotIn, namerFor, type Profile } from './profile.ts';
 import { countAt, serveBuild, type Road, type Served } from './serve.ts';
 import { STEPS } from './steps.ts';
@@ -233,60 +232,6 @@ class Visitor {
       await this.page.addInitScript(() =>
         Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }),
       );
-    if (wish.query.includes('slowly'))
-      await this.page.addInitScript(() => {
-        const p = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
-        const w = window as unknown as { slowly: boolean; slow: string[] };
-        w.slowly = false;
-        w.slow = [];
-        const error = p.getError!;
-        let program: object | null = null;
-        const sources = new WeakMap<object, string>();
-        const texts = new WeakMap<object, string>();
-        const own = { ...{ use: p.useProgram!, attach: p.attachShader!, source: p.shaderSource! } };
-        p.shaderSource = function (...a) { texts.set(a[0] as object, String(a[1])); return own.source.apply(this, a); };
-        p.attachShader = function (...a) { const t = texts.get(a[1] as object) ?? ''; sources.set(a[0] as object, `${sources.get(a[0] as object) ?? ''} ${t.length}:${(t.match(/#define [A-Z_]+/g) ?? []).slice(0, 12).join(' ').replaceAll('#define ', '')}`); return own.attach.apply(this, a); };
-        p.useProgram = function (...a) { program = a[0] as object; return own.use.apply(this, a); };
-        const tried = new WeakMap<object, string>();
-        const state = (gl: WebGL2RenderingContext): string => {
-          const g = gl as unknown as Record<string, number>;
-          const names = ['CULL_FACE', 'CULL_FACE_MODE', 'FRONT_FACE', 'SAMPLE_ALPHA_TO_COVERAGE', 'SAMPLE_COVERAGE', 'POLYGON_OFFSET_FILL', 'DEPTH_TEST', 'DEPTH_FUNC', 'DEPTH_WRITEMASK', 'STENCIL_TEST', 'BLEND', 'BLEND_SRC_RGB', 'BLEND_DST_RGB', 'BLEND_SRC_ALPHA', 'BLEND_DST_ALPHA', 'BLEND_EQUATION_RGB', 'RASTERIZER_DISCARD', 'SCISSOR_TEST', 'DITHER', 'DRAW_BUFFER0', 'DRAW_BUFFER1', 'SAMPLES', 'DEPTH_BITS', 'STENCIL_BITS', 'RED_BITS', 'COLOR_WRITEMASK', 'ELEMENT_ARRAY_BUFFER_BINDING'];
-          const words = names.map((one) => { const v = gl.getParameter(g[one]!) as unknown; return `${one}=${v !== null && typeof v === 'object' ? (Array.isArray(v) ? v.join('') : 'there') : String(v)}`; });
-          for (let i = 0; i < 16; i += 1) {
-            const on = gl.getVertexAttrib(i, gl.VERTEX_ATTRIB_ARRAY_ENABLED) as boolean;
-            words.push(`a${i}=${on ? [gl.VERTEX_ATTRIB_ARRAY_SIZE, gl.VERTEX_ATTRIB_ARRAY_TYPE, gl.VERTEX_ATTRIB_ARRAY_NORMALIZED, gl.VERTEX_ATTRIB_ARRAY_STRIDE, gl.VERTEX_ATTRIB_ARRAY_DIVISOR, gl.VERTEX_ATTRIB_ARRAY_INTEGER].map((k) => String(gl.getVertexAttrib(i, k))).join('/') + '/' + String(gl.getVertexAttribOffset(i, gl.VERTEX_ATTRIB_ARRAY_POINTER)) : 'off'}`);
-          }
-          return words.join(' ');
-        };
-        (window as unknown as { tellTried: unknown }).tellTried = 0;
-        for (const name of ['drawElementsInstanced', 'drawElements']) {
-          const was = p[name]!;
-          p[name] = function (...a) {
-            const gl = this as unknown as WebGL2RenderingContext;
-            const box = gl.getParameter(gl.VIEWPORT) as Int32Array;
-            if (box[2] === 8 && program) { const t = performance.now(); const out = was.apply(this, a); error.call(this); tried.set(program, `${name} ${a.join()} took ${(performance.now() - t).toFixed(0)} ${state(gl)}`); return out; }
-            return was.apply(this, a);
-          };
-        }
-        for (const name of ['clear', 'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'blitFramebuffer', 'bufferData', 'bufferSubData', 'texSubImage2D', 'texSubImage3D', 'texImage2D', 'renderbufferStorageMultisample', 'invalidateFramebuffer', 'useProgram', 'checkFramebufferStatus', 'getProgramParameter', 'clearBufferfv', 'framebufferTexture2D']) {
-          const was = p[name]!;
-          p[name] = function (...a) {
-            if (!w.slowly) return was.apply(this, a);
-            error.call(this);
-            const t = performance.now();
-            const out = was.apply(this, a);
-            error.call(this);
-            const ms = performance.now() - t;
-            if (ms > 25 && name.startsWith('draw') && program) {
-              const [now, before] = [state(this as unknown as WebGL2RenderingContext), tried.get(program) ?? 'NEVER TRIED'];
-              const had = new Set(before.split(' '));
-              w.slow.push(`   differs: ${now.split(' ').filter((one) => !had.has(one)).join(' ')} || tried: ${before.slice(0, before === 'NEVER TRIED' ? 20 : 60)} || ${before.split(' ').filter((one) => !now.split(' ').includes(one)).join(' ').slice(0, 500)}`);
-            }
-            if (ms > 6) w.slow.push(`${Math.round(t)} ${ms.toFixed(0)} ms ${name} ${a.map((one) => (typeof one === 'object' ? '' : String(one))).join(',')} ${program ? sources.get(program) : ''}`.slice(0, 330));
-            return out;
-          };
-        }
-      });
     await this.page.addInitScript(hideProbe, probeFor(wish.isBlind, wish.profiles, this.newness));
     this.devtools = isChromium ? await this.context.newCDPSession(this.page) : null;
     if (wish.profiles && this.devtools) {
@@ -317,14 +262,6 @@ class Visitor {
     const before = { ...this.served.sent };
     const isProfiled = wish.profiles && devtools !== null;
     if (isProfiled) await devtools.send('Profiler.start');
-    const asked = /trace=([\w-]+)/.exec(wish.query)?.[1]?.split('-') ?? [];
-    const traces = asked.includes(name.split(' ').pop()!);
-    const browser = this.page.context().browser()!;
-    if (traces)
-      await browser.startTracing(this.page, {
-        path: '/tmp/flow-trace.json',
-        categories: ['gpu', 'gpu.angle', 'viz', 'disabled-by-default-gpu.service', 'disabled-by-default-gpu.decoder', 'disabled-by-default-gpu.angle', '__metadata'],
-      } as never);
     if (!opens)
       await this.page.evaluate(
         ([step, leaves]) => (window as never as FlowWindow).flow.begin(step, leaves),
@@ -339,14 +276,6 @@ class Visitor {
       this.complain(`${name}: ${String(error).split('\n')[0]!.slice(0, 200)}`);
     }
     const noted = await this.page.evaluate(() => (window as never as FlowWindow).flow.noted());
-    if (traces) {
-      await browser.stopTracing();
-      try {
-        tellTrace('/tmp/flow-trace.json', name);
-      } catch (error) {
-        console.log(`TRACE failed: ${String(error)}`);
-      }
-    }
     let profile: Profile | null = null;
     let synced = 0;
     if (isProfiled) {
@@ -729,12 +658,8 @@ class Visitor {
                 for (const eye of EYES) {
                   await this.press(eyes);
                   await page.waitForTimeout(600);
-                  await page.evaluate(() => ((window as unknown as { slowly: boolean }).slowly = true));
                   await this.press(`button[data-tool="${eye}"]`);
                   await page.waitForTimeout(2500);
-                  const slow = await page.evaluate(() => { const w = window as unknown as { slowly: boolean; slow: string[] }; w.slowly = false; return w.slow.splice(0); });
-                  console.log(`TRACE eye ${eye}: ${slow.length}`);
-                  for (const one of slow.slice(0, 60)) console.log(`TRACE   ${one}`);
                 }
               },
             ] as [string, () => Promise<unknown>],

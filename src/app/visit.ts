@@ -76,6 +76,10 @@ const WAITS_AT = 0.5;
 const IN_TOWN = 0.5;
 /** Milliseconds after the last change of the window until the picture takes on its size. */
 const SETTLES = 200;
+/** So many pictures of a world are drawn behind the still one, until one takes less than `quick` milliseconds. */
+const FIRST_PICTURES = { most: 5, quick: 120 };
+/** For so long, a window of a new size waits for the last picture of the old one, in milliseconds. */
+const LONGEST_PICTURE = 1000;
 /** From here to there it slows down to this share of its pace, until the room at the end is ready. */
 const LINGERS = { from: 0.6, to: 0.8, pace: 0.15 };
 /** From this place down, it turns its look by no more than this, in radians per second. */
@@ -322,6 +326,8 @@ export class Visit {
   /** The size of the window as the picture has it, and when it takes on that of today. */
   private shape = { width: innerWidth, height: innerHeight };
   private reshapeAt = Infinity;
+  /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
+  private clearing: 'waits' | 'done' | null = null;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -1303,10 +1309,15 @@ export class Visit {
       if (wanted !== this.planet) return;
       view.slide = 0;
       this.slideEnd = 0;
-      this.redraw();
-      await this.nextPicture();
-      await view.stage.drawn(MOST_FOR_CARD);
-      if (wanted !== this.planet) return;
+      // The first pictures of a world still fetch pages, shadows, and weather. Nobody has to watch that.
+      for (let i = 0; i < FIRST_PICTURES.most; i += 1) {
+        const asked = performance.now();
+        this.redraw();
+        await this.nextPicture();
+        await view.stage.drawn(MOST_FOR_CARD);
+        if (wanted !== this.planet) return;
+        if (performance.now() - asked < FIRST_PICTURES.quick) break;
+      }
       await curtain.leave();
       if (wanted !== this.planet) return;
     } else if (arriving) this.slideTo(-1, 0);
@@ -1735,8 +1746,22 @@ export class Visit {
     return this.shape.width / this.shape.height;
   }
 
+  /**
+   * Whether the card is done with all pictures, so that the canvas can take another size. Asked too early, the
+   * page would stand still until it is, for a quarter of a second in a town.
+   */
+  private hasRoom(): boolean {
+    if (this.clearing === 'done') return true;
+    if (this.clearing === null) {
+      this.clearing = 'waits';
+      void this.view.stage.drawn(LONGEST_PICTURE).finally(() => (this.clearing = 'done'));
+    }
+    return false;
+  }
+
   private resize(): void {
     const { stage } = this.view;
+    this.clearing = null;
     this.reshapeAt = Infinity;
     this.shape = { width: innerWidth, height: innerHeight };
     stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, this.quality.pixelRatio));
@@ -1790,7 +1815,7 @@ export class Visit {
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
     // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
-    if (now >= this.reshapeAt) this.resize();
+    if (now >= this.reshapeAt && this.hasRoom()) this.resize();
     this.attend(now);
     if (this.pulled === 'shown') {
       // Both together would be one long stop, so the next picture draws the town.
@@ -1817,7 +1842,10 @@ export class Visit {
     const { stage } = this.view;
     // Nobody sees a picture behind the still one, and each of them would hold up the card. The very first would
     // also stop it for seconds, before anything has been tried out.
-    const isHidden = stage.warmsBehind || (!this.worldReady && this.curtain?.isUp === true);
+    const isHidden =
+      stage.warmsBehind ||
+      this.clearing !== null ||
+      (!this.worldReady && this.curtain?.isUp === true);
     if (this.dirty && !isHidden) {
       Object.assign(this.view.covered, this.face.covered());
       if (this.other) {

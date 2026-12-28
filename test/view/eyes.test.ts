@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { RawShaderMaterial, type WebGLRenderer } from 'three';
+import {
+  BufferGeometry,
+  InstancedMesh,
+  PerspectiveCamera,
+  RawShaderMaterial,
+  Scene,
+  Texture,
+  type WebGLRenderer,
+} from 'three';
 import { Eyes, OPENING_SECONDS } from '../../src/view/eyes/eyes.ts';
 import { BODY_WATTS } from '../../src/view/eyes/heat.ts';
 import type { Moment, Sight } from '../../src/view/eyes/sight.ts';
@@ -110,6 +118,44 @@ describe('changing from one eye to another', () => {
     expect(forgotten).toHaveLength(0);
     eyes.advance(OPENING_SECONDS);
     expect(forgotten).toEqual([town]);
+  });
+});
+
+describe('an eye that has never drawn an object', () => {
+  it('meets one material in each picture, and stays faint until it has met them all', () => {
+    const shown: string[][] = [];
+    const scene = new Scene();
+    const things = ['wall', 'glass', 'post'].map((name) => {
+      const thing = new InstancedMesh(new BufferGeometry(), new RawShaderMaterial({ name }), 1);
+      scene.add(thing);
+      return thing;
+    });
+    const nothing = (): void => undefined;
+    const renderer = {
+      ...{ setRenderTarget: nothing, setClearColor: nothing, clear: nothing },
+      render: () =>
+        shown.push(things.flatMap(({ material }) => (material.visible ? [material.name] : []))),
+    };
+    const eyes = new Eyes(renderer as unknown as WebGLRenderer, {}, new Map(), 0);
+    const sight: Sight = {
+      tell: nothing,
+      forget: nothing,
+      hold: () => true,
+      materialFor: ({ name }) => new RawShaderMaterial({ name }),
+      over: '',
+      uniforms: {},
+    };
+    Object.assign(eyes, { made: { stores: () => sight }, work: new Work() });
+    const camera = new PerspectiveCamera();
+    const image = Object.assign(new Texture(), { image: { width: 8, height: 8 } });
+    const draw = (): Texture =>
+      eyes.draw({ scene, camera, image, each: (_, step) => step({} as Town) }, nothing);
+    eyes.set('stores', true);
+    for (let i = 0; i < 2; i += 1) draw();
+    expect(eyes.advance(1)).toBe(true);
+    for (let i = 0; i < 2; i += 1) draw();
+    expect(eyes.advance(1)).toBe(false);
+    expect(shown.map((one) => one.length)).toEqual([1, 2, 3, 3]);
   });
 });
 
