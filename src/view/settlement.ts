@@ -95,6 +95,8 @@ export interface SettlementPlan {
   crossed?: ReadonlyMap<number, readonly number[]>;
   /** The same place on a town in the air, with everything that hangs around it. */
   aloft?: Watch;
+  /** The middle of the edge of the yard from which people come, with the direction into it. */
+  gate?: { spot: readonly [x: number, z: number]; heading: number };
   /** Ground that people leveled for more than one thing, or around it. */
   leveled?: readonly Pad[];
 }
