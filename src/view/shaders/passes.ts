@@ -1289,7 +1289,7 @@ void main() {
   outKept = vec4(1.0);
   if (t1 <= t0) return;
 
-  float cosine = dot(ray, uStarDirection);
+  float cosine = dot(ray, uTrue.xyz);
   vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
@@ -1414,6 +1414,14 @@ void main() {
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
+  // The drawn planet is far too round for its air, so the shadow that it throws into the sky would rise as a
+  // wall. Whoever looks past the land looks through air that bends as slowly as over the real planet.
+  bool trueRound = open && uTrue.w > uRadius * 1.01;
+  vec3 wide = normalize(from) * (uTrue.w + height0);
+  if (trueRound && first.kept >= 1.0) {
+    // A ray between the two horizons would soon meet the ground of that larger planet. It goes on along it.
+    t1 = sphere(wide, ray, uTrue.w + uAirShape.x).y;
+  }
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
   vec3 gasBelow = uGas * uThin.x;
   vec3 hazeBelow = uHaze * uThin.x;
@@ -1443,6 +1451,20 @@ void main() {
     float height = max(r - uRadius, 0.0);
     float sine = dot(p, uStarDirection) / r;
     vec3 site = p + uCenter;
+    vec3 ozone = vec3(1.0);
+    if (trueRound) {
+      vec3 q = wide + ray * t;
+      r = length(q);
+      height = max(r - uTrue.w, 0.0);
+      sine = dot(q, uTrue.xyz) / r;
+      if (uPace.y > 0.0) {
+        // Ozone swallows orange. A star near the horizon shines through its thin layer at a flat angle, and one
+        // that has set for this place even twice. Without it, no dusk would be blue.
+        float flat_ = inversesqrt(sine * sine + uPace.z);
+        ozone = exp(-vec3(0.041, 0.027, 0.003) * uPace.y * (sine > 0.0 ? flat_ : 2.0 * inversesqrt(uPace.z) - flat_));
+      }
+      if (sine < 0.0) sine = -sin(1.5708 * (1.0 - exp(-uPace.x * asin(min(-sine, 1.0)) / 1.5708)) / (1.0 - exp(-uPace.x)));
+    }
     float high = airHeight(height);
     vec3 gas = gasBelow * exp(-high / uAirShape.y);
     vec3 haze = hazeBelow * exp(-high / uAirShape.z);
@@ -1496,7 +1518,7 @@ void main() {
       grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
       dims *= mix(1.0, uShower.w, grays);
     }
-    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides);
+    vec3 direct = starlightAt(height, sine) * ozone * farShadow(site) * (1.0 - hides);
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.
@@ -2148,9 +2170,11 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform vec2 uContrast; // more from orbit, where no air lies in between; and by how much a low star lowers the land, and the sky with it
+uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
+uniform float uVivid; // contrast that is left even above that, so that a star burns in the brightest sky
+uniform vec4 uFilm; // under a low star: share of all this, stops above that brightness which the brightest light may reach, contrast above it, and contrast below
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
 uniform vec3 uShade; // color that dark places take on beside colored light
 in vec2 vUv;
@@ -2184,10 +2208,12 @@ void main() {
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
   float stops = log2(max(light, 1e-5) / uPivot);
-  // Before a low star the land sinks, and the sky there is held back as an eye does it, which sees both a
-  // person in the shade and the glow behind. The bend at the middle is round, or it would draw a line.
-  float away = sqrt(stops * stops + 0.04) - 0.2;
-  color *= exp2(stops * (uContrast.x - 1.0) - away / (stops > 0.0 ? 1.0 + away : 1.0) * uContrast.y);
+  // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
+  // third of it would be white.
+  float raised = stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y;
+  // A camera that is set for the light itself: the brighter, the closer the shades lie.
+  float held = stops > 0.0 ? uFilm.y * (1.0 - exp(-stops * uFilm.z / uFilm.y)) + uVivid * stops : stops * uFilm.w;
+  color *= exp2(mix(raised, held - stops, uFilm.x));
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));

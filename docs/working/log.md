@@ -663,9 +663,3 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A merge without a conflict would have kept the page shut.** One branch waited for the weather map before the first picture, and got its day from pictures that were drawn meanwhile. The other had stopped drawing behind the still picture. It was found by reading, and the page was never run without the repair. Tests, types, and shaders had nothing to say about it. Whoever waits for something has to ask who sets it off.
 - **A clear day by number was a gray one to the eye.** The rule took the mean of the whole sky and gave up an open sky with a giant for a deck. One sheet of 24 days with the number written on each showed it. Measure what stands in the picture.
 - **`git stash push` can fail with an error and still have stashed.** Worktrees share one list, so a `pop` after it may take what belongs to somebody else. Copy files instead.
-
-## 2026-12-28: Two loved frames won back
-
-- **The likely cause was the smallest one.** The brief named the longer ray of a low star. With that switched off, the frames stayed as dark. What was left over after both suspects were off was an exposure that nobody had named, because its commit spoke of the sky. Switch off everything that changed, and see whether the old picture comes back.
-- **Two repairs for one fault both stayed.** A softer contrast and an eye that closes further each kept the sky from burning out. Together they put people into the dark. After a second repair, take the first one out and look again.
-- **An older tool ignored a field that it did not know.** The main line does not know `day` in a list of pictures and drew another date without a word, with a dust storm in it. When a "before" shows other weather, suspect the list first.
