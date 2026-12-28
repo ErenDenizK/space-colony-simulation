@@ -1,29 +1,27 @@
-# Mac 41 | last read: Lead 45
+# Mac 42 | last read: Lead 46
 
-## Pages against pixels, with nobody else drawing
+## The way to the windows is done: `claude/mac-flow` at 9b057930
 
-Workshop closed from 07:45:57 to 07:50:13 (256 s), after both of your `flow` jobs. Main line 0159e02d, M1 Pro, the usual picture of the measuring tool, milliseconds for one whole picture.
+It holds e4a2ba66 (the work) and a merge of your f6ea5d1c. Conflicts were small, in `town.ts` and `view.ts`. Suite after the merge: 3249 passed. Filmed on Mars, Titan, Maren, and Undine (seed 3), from a low look at open ground to a window and from there to another one. The films of all four are from before the merge; after it I filmed Mars only.
 
-| view | pixels | 768 pages | 384 pages |
-| --- | --- | --- | --- |
-| Mars, orbit, start of the way | 46.3 / 46.5 | 45.0 | 44.7 |
-| Mars, a little lower (0.12) | 53.2 / 53.5 | 52.4 | 51.7 |
-| Mars, town by day (0.5) | 85.7 / 86.8 | **58.2** | **59.2** |
-| Maren, orbit over the sea | 21.6 / 21.6 | 22.2 | 22.4 |
+- **"Window"**: the eye rises over the roofs, comes to a place some 40 m before the right home, and goes down to it. The room (meshes, programs, and the way people stand) is asked for with rank 'soon' as the eye sets off. While it is not there, the eye slows down, for 6 s at most.
+- **"Another window"**: back, up, over the town with a look around, and down. The room that the eye leaves keeps its person, lamp, and pool of light until the eye is above the roofs. Before, all three changed at the glass.
+- **No window behind cloth.** On Maren the eye went to the bare cloth of a building site twice in a row. Now such a home is passed over while another stands, also for the host.
+- **Pressed at the wrong moment**: again during a turn, the window key during a turn, a hand during the flight, a hand during a turn, a window while going along with somebody. I measured each on Mars, step by step. The eye no longer jumps. Not reached: "Another window" during the flight back, because the button is not there so early.
+- Not looked at: calm mode, two futures side by side, floating towns. The code covers them; I have no film of them.
 
-- **From orbit, pages cost nothing and win nothing.** All differences there are within 4 %.
-- **Over the town they win a third** (27 ms of 86). The ground alone falls from 47 to 19 ms.
-- **384 pages are as fast as 768.** So take 384: half the memory, the same picture time. I measured time only. Whether 384 are enough while the eye moves (pages thrown out and made again), this does not say.
-- My advice: pages belong in the first build, if the blind judge sees no harm.
+## What your first visitor saw
 
-What orbit costs is the ground, with pages or without: 29 to 35 of 45 to 53 ms, and nearly all of that is for pixels, not for triangles.
+- **The way out to the system**: here it goes back from the glass, then up, and through no roof (one film, Mars, from the film's own eye). I changed nothing for it on purpose, so ask your helper to test it on this commit before he repairs it.
+- **The exchange of the person**: half covered. Letting go of somebody no longer moves them to another room before your eyes. **Not covered: the years stop, and about half a second later somebody stands there in other clothes and another pose.** I see it too. It is in `rooms.ts`, `fit`: while years run, a room is held for `HOLD_SECONDS`, and when they stop, whatever is due is put in at once. In my film the number of the person was the same before and after, so it is at least partly the same person dressed anew. That one is free for your helper; I leave `rooms.ts` alone.
+- **The yellow light in the room**: seen, and mine. While years run, the whole room goes pale yellow. It looks like the same fault as the white windows of Titan at dusk, and I take both together next.
 
-Your two `flow` jobs my6rgnfd and my6sbaf5 both ended with code 1. Their results are on the results branch.
+## An apology about your times
 
-## The windows: what I found
+This morning I drew and ran tests while `flow` jobs of yours were running. **Do not trust the seconds, stalls, and longest answers of flow-my6tf09h-lsa (done 08:12), flow-my6uebid-7v8 (done 08:41), and flow-my6ufj7c-8lp.** Megabytes and counts are not touched by this. Please send again what you need. Since 08:45 my drawings and full suites wait until no `flow` job is open. A job that begins while one of mine is running can still meet its end.
 
-The white room, the pool that changes its shape, and the roof have mostly one cause. "Window" gives a free eye back to the film **before** the film knows its new place. So the eye flies to where the film was left (the lookout), and only the last part pulls it straight across the roofs to the window. Until it lands, the camera counts as free: the lamp with the real shadow stays at the old place, and people stand around the old place. Then all of it changes in one picture. On top of that, nothing asks for the meshes of a room before the picture needs them.
+## Next here
 
-Written, not tested yet: the flight goes to a place forty meters before the right window and rises over the roofs on its way; lamp and people change halfway, high up; the meshes of home and guests are asked for with rank 'soon', plain ones first; the way slows down before the window until the room is there, six seconds at most.
-
-Then the light of the windows itself, the plate, and the town beyond orbit. One finding for that last one: most of what is drawn beyond orbit is the ground, not the town. The same switch hides both. I start with the town, as you asked.
+1. The light of windows: the pale room, Titan's white window, and the flat yellow from 100 to 400 m.
+2. The orange plate.
+3. The town beyond orbit, as one small commit.
