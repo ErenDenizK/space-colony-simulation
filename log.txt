@@ -1,0 +1,24 @@
+open: longest gap 28 ms
+
+3a8205dd6 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    37      37      37    2469       -       -    2340      28       0     0.0       0      22      55     1.5     1.7      17      91     562
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  2340 ms  open, after 9.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 2340
+    84 ms  open, after 12.0 s, behind the still picture: stage.askForEyes 67; the browser: layout, memory, or a card that is behind 16
+    80 ms  open, after 0.2 s, behind the still picture: script without a mark: import.then 72; the browser: layout, memory, or a card that is behind 7.7
+    72 ms  open, after 8.8 s, behind the still picture: the browser: layout, memory, or a card that is behind 72
+    71 ms  open, after 5.3 s, behind the still picture: view.setWorld 31; the browser: layout, memory, or a card that is behind 15; view.setWorld > stage.setWorld 8.0; script without a mark: Worker.onmessage 4.2
+    56 ms  open, after 0.3 s, behind the still picture: visit.frame 24; script without a mark: FrameRequestCallback 14; the page waits, for the card or the screen 13; visit.frame > face.update > face.updateState 2.3
+    55 ms  open, after 36.3 s, behind the still picture: visit.frame > view.render > stage.render 29; visit.frame > view.render > stage.render > card.bufferData 18; script without a mark: FrameRequestCallback 7.3
+
+The slowest answers:
+
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 117 MB in 5 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x881a with 2 samples; 45 MB in 1 of 4096 x 2048 of 0x822f; 23 MB in 1 of 2268 x 1290 of 0x8cac with 2 samples
+
+open: firstSeconds is 37 and may be 35
+
+.-out/flow.json
