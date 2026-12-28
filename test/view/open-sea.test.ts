@@ -4,6 +4,7 @@ import { PRESETS } from '../../src/core/planet/presets.ts';
 import { climateAt } from '../../src/view/look.ts';
 import { NearGround } from '../../src/view/near-ground.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from '../../src/view/shaders/open-sea.ts';
+import { SHORE, standsOnShore } from '../../src/view/open-sea.ts';
 import { buildWorld } from '../../src/view/world.ts';
 
 const SEAS = PRESETS.filter(({ id }) => ['maren', 'trappist-1e'].includes(id));
@@ -38,6 +39,17 @@ describe('the ground, sorted by what the sea does to it', () => {
       if (planet.id === 'maren') expect(water).toBeGreaterThan(0);
     },
   );
+});
+
+describe('a town so low that waves reach its ground', () => {
+  const byId = (id: string) => PRESETS.find((one) => one.id === id)!;
+
+  it('is told from one beside the sea, and from one without a sea', () => {
+    const { mesh } = buildWorld(byId('maren'), 160);
+    expect(standsOnShore(mesh)).toBe(false);
+    expect(standsOnShore({ ...mesh, kinds: mesh.kinds!.map(() => SHORE) })).toBe(true);
+    expect(standsOnShore(buildWorld(byId('mars'), 160).mesh)).toBe(false);
+  });
 });
 
 describe('the finer ground around the eye', () => {
