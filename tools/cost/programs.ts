@@ -21,6 +21,7 @@ import * as object from '../../src/view/shaders/object.ts';
 import * as openSea from '../../src/view/shaders/open-sea.ts';
 import * as pages from '../../src/view/shaders/pages.ts';
 import * as passes from '../../src/view/shaders/passes.ts';
+import * as rain from '../../src/view/shaders/rain.ts';
 import * as rimSpray from '../../src/view/shaders/rim-spray.ts';
 import * as settled from '../../src/view/shaders/settled.ts';
 import * as spray from '../../src/view/shaders/spray.ts';
@@ -53,6 +54,7 @@ export const PROGRAMS: ReadonlyMap<string, string> = new Map([
     openSea,
     pages,
     passes,
+    rain,
     rimSpray,
     settled,
     spray,
@@ -104,6 +106,13 @@ export function variantsOf(source: string): Defines[] {
   const planets: Defines[] = asks('CRATERS')
     ? [{}, { CRATERS: '1' }, { VENTS: '1' }, { CRATERS: '1', VENTS: '1' }]
     : [{}];
+  // Water that a shower or the tide has brought. Objects have it built in, and no page keeps it.
+  if (
+    /#if.*\bWETTED\b/.test(source) &&
+    !source.includes('#define WETTED') &&
+    !BORROWED.some(([, text]) => text === source)
+  )
+    planets.push(...planets.map((planet) => ({ ...planet, WETTED: '1' })));
   // Blocks and pages are never drawn as from orbit, and neither is what an eye sees.
   if (asks('AFAR') && !BORROWED.some(([, text]) => text === source))
     shapes.push(
@@ -115,9 +124,14 @@ export function variantsOf(source: string): Defines[] {
         ]),
     );
   const hosts = asks('HOSTED') ? [{}, { HOSTED: '1' }] : [{}];
-  return shapes.flatMap((shape) =>
-    planets.flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
+  const all: Defines[] = shapes.flatMap((shape) =>
+    planets
+      .filter((planet) => !('PAGE' in shape && 'WETTED' in planet))
+      .flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
   );
+  // Methane only changes two numbers of the water, so one program for it is enough.
+  if (asks('METHANE')) all.push({ ...planets.at(-1), METHANE: '1' });
+  return all;
 }
 
 /**
@@ -130,6 +144,8 @@ const CORNERS: Readonly<Record<string, readonly string[]>> = {
   LAND_FRAGMENT: ['TERRAIN_VERTEX'],
   QUIET_FRAGMENT: ['OBJECT_VERTEX'],
   SHADES_FRAGMENT: ['FLOOR_VERTEX'],
+  SPLASH_FRAGMENT: ['SPLASH_VERTEX'],
+  STREAK_FRAGMENT: ['DROP_VERTEX', 'DRIP_VERTEX'],
   SPRAY_FRAGMENT: ['SPRAY_VERTEX', 'RIM_SPRAY_VERTEX'],
   TERRAIN_FRAGMENT: ['TERRAIN_VERTEX', 'PAGE_VERTEX'],
   THING_EYE_FRAGMENT: ['OBJECT_VERTEX'],
