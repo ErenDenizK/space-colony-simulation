@@ -1,0 +1,67 @@
+
+ RUN  v5.1.2 .
+
+
+== rehearsal 0 from 2.3 for 1200s to 4.63
+ms per picture 1.62 of 14400
+  person in cart pulled (builders): n 38 worst 0.49 [there null 59 build job plot 5 task true at -73.0,-26.9 day 3.1656] first [there null 59 build job plot 5 task true at -73.1,-26.8 day 3.1624]
+  person in cart pulled (others): n 36 worst 0.45 [there null 44 home no job at -71.3,-24.8 day 3.1598] first [there null 44 home no job at -71.3,-24.8 day 3.1551]
+  person in gear-wagon (others): n 6 worst 0.19 [there null 14 work no job at -72.7,-23.2 day 2.6077] first [there null 14 work no job at -72.8,-23.6 day 2.6071]
+  pile changes alone other plot: n 1 worst 82.04 [4 51.2 14.5 0->1 day 4.4624] first [4 51.2 14.5 0->1 day 4.4624]
+  pile differs from state: n 2245 worst 2.00 [plot 5 state 2 pile 0 loose 1 day 2.9271] first [plot 5 state 2 pile 0 loose 1 day 2.9271]
+  two in one walking: n 34 worst 0.90 [56 work no job & 70 work no job d 0.10 at 73.6,-37.7 day 2.9572] first [62 build no job & 14 work no job d 0.34 at -62.4,-34.3 day 2.3301]
+
+== rehearsal 1 from 54 for 1500s to 56.92
+ms per picture 1.67 of 18000
+  act late, seconds: n 5841 worst 250.00 [plot 6 done 0.080 due 3 over 1 doing 1 jobs 3 wagon true day 54.9918] first [plot 5 done 0.970 due 100 over 97 doing 97 jobs 1 wagon true day 54.1402]
+  appears alone scaffold-stick: n 13 worst 10.95 [scaffold-stick 144 at -52.4,-9.3 day 54.0638] first [scaffold-stick 144 at -52.4,-9.3 day 54.0638]
+  person in gear-wagon (builders): n 25 worst 0.44 [there null 65 build job plot 5 task true at -56.2,3.1 day 54.3779] first [there null 65 build job plot 5 task true at -56.5,2.8 day 54.3771]
+  person is another figure elsewhere: n 2 worst 96.10 [69 undefined -> work no job 32.3,1.1 -> -55.3,-38.3 day 54.8428] first [69 undefined -> work no job 32.3,1.1 -> -55.3,-38.3 day 54.8428]
+  person twice: n 358 worst 121.97 [69 undefined undefined 43.1,15.4 and work {"structure":4} -70.2,-29.7 no job day 54.8899] first [69 undefined undefined 32.4,1.2 and work {"structure":4} -55.3,-38.3 no job day 54.8428]
+  pile differs from state: n 11553 worst 2.00 [plot 6 state 9 pile 7 loose 1 day 54.8168] first [plot 6 state 9 pile 7 loose 1 day 54.8168]
+  two in one walking: n 11 worst 0.81 [79 build job plot 5 task true & 65 build job plot 5 task true d 0.19 at -57.3,-3.2 day 54.4787] first [79 build job plot 5 task true & 65 build job plot 5 task true d 0.35 at -57.1,-3.0 day 54.4780]
+
+== rehearsal 3 from 53 for 1500s to 55.92
+ms per picture 1.70 of 18000
+  act late, seconds: n 15345 worst 451.08 [plot 6 done 0.080 due 3 over 0 doing 0,1 jobs 4 wagon true day 54.9895] first [plot 5 done 0.950 due 83 over 81 doing 81,82 jobs 4 wagon true day 53.1714]
+  acts late: n 6397 worst 12.00 [plot 5 due 101 over 89 doing 3 jobs 3 wagon true day 54.1668] first [plot 5 due 90 over 83 doing 1 jobs 4 wagon true day 53.5291]
+  appears alone scaffold-stick: n 72 worst 9.78 [scaffold-stick 144 at -52.4,-9.3 day 54.5374] first [scaffold-stick 528 at -51.1,-7.4 day 53.0595]
+  moves alone scaffold-stick: n 86 worst 2.99 [scaffold-stick 483 step 0.000 at -58.1,-7.9 day 53.4119] first [scaffold-stick 531 step 0.008 at -55.3,-4.2 day 53.1526]
+  person in gear-wagon pulled (builders): n 8 worst 0.50 [there null 28 build job plot 6 task true at -69.3,-18.3 day 55.7943] first [there null 28 build job plot 6 task true at -69.8,-18.4 day 55.7937]
+  person is another figure elsewhere: n 12 worst 38.74 [47 work -> work no job -70.7,-28.6 -> -33.0,-19.7 day 55.4657] first [51 undefined -> work no job 42.7,17.3 -> 22.6,-3.2 day 53.1340]
+  person twice: n 1075 worst 37.68 [51 work {"structure":4} 7.6,-2.3 and undefined undefined 43.8,8.2 no job day 53.1013] first [51 work {"structure":4} 7.6,-2.3 and undefined undefined 43.8,8.2 no job day 53.1013]
+  pile differs from state: n 13612 worst 3.00 [plot 6 state 9 pile 6 loose 2 day 54.8168] first [plot 6 state 7 pile 5 loose 1 day 53.6835]
+  two in one walking: n 71 worst 0.97 [34 work no job & 47 work no job d 0.03 at -34.6,-19.9 day 55.4693] first [62 build no job & 1 home no job d 0.32 at -63.0,-34.1 day 53.0248]
+  vanishes alone scaffold-stick: n 1 worst 3.47 [scaffold-stick 816 at -22.5,37.8 day 55.3683] first [scaffold-stick 816 at -22.5,37.8 day 55.3683]
+
+== rehearsal 5 from 120 for 1500s to 122.92
+ms per picture 1.80 of 18000
+  act late, seconds: n 5040 worst 135.25 [plot 7 done 0.933 due 70 over 65 doing 65,66 jobs 2 wagon true day 122.2465] first [plot 7 done 0.918 due 58 over 55 doing 55 jobs 2 wagon true day 121.5168]
+  appears alone scaffold-stick: n 8 worst 6.92 [scaffold-stick 552 at -20.4,15.7 day 122.8736] first [scaffold-stick 576 at -21.7,14.1 day 122.8298]
+  leaps cloth-roll: n 7 worst 14.64 [cloth-roll 0 at -12.7,20.5 day 121.8931] first [cloth-roll 0 at -12.7,20.5 day 121.8931]
+  moves alone scaffold-stick: n 14 worst 3.00 [scaffold-stick 579 step 0.000 at -17.4,10.9 day 122.8515] first [scaffold-stick 579 step 0.000 at -17.4,10.9 day 122.8515]
+  person in cart pulled (others): n 13 worst 0.52 [there null 10 carry no job at -71.5,-24.6 day 122.8122] first [there null 10 carry no job at -71.6,-24.6 day 122.3304]
+  person in gear-wagon (builders): n 4 worst 0.18 [there null 71 build job plot 7 task true at -15.3,4.6 day 120.5788] first [there null 71 build job plot 7 task true at -15.5,4.6 day 120.5785]
+  person is another figure elsewhere: n 4 worst 74.19 [69 undefined -> work no job -61.8,-20.5 -> 10.3,-3.1 day 122.3568] first [1 home -> home no job -32.0,32.4 -> -70.3,-20.7 day 120.7546]
+  person twice: n 503 worst 74.11 [69 work {"structure":4} 10.3,-3.0 and undefined undefined -61.8,-20.5 no job day 122.3567] first [69 undefined undefined -26.9,-16.9 and work {"structure":4} -55.3,-38.3 no job day 122.2753]
+  pile differs from state: n 10913 worst 2.00 [plot 9 state 2 pile 0 loose 1 day 120.8500] first [plot 9 state 2 pile 0 loose 1 day 120.8500]
+  scaffold leaps: n 2 worst 0.24 [plot 7 1.000/0.000 -> 0.762/0.000 day 122.8298] first [plot 7 1.000/1.000 -> 1.000/0.794 day 121.2945]
+  two in one walking: n 335 worst 0.98 [31 build job plot 7 task true & 76 build job plot 7 task true d 0.02 at -23.7,11.9 day 120.4996] first [21 carry no job & 36 build no job d 0.31 at -68.9,-19.2 day 120.0595]
+
+== rehearsal 4 from 29.5 for 900s to 31.25
+ms per picture 1.77 of 10800
+  person in gear-wagon pulled (others): n 97 worst 0.54 [there null 49 home no job at -69.3,-23.0 day 30.8295] first [there null 18 home no job at -69.4,-23.3 day 30.8256]
+  person is another figure elsewhere: n 10 worst 122.64 [12 work -> undefined no job 67.4,-37.5 -> -55.3,-38.3 day 30.5118] first [58 undefined -> work no job -61.6,-35.0 -> -55.3,-38.3 day 29.7047]
+  person twice: n 4475 worst 122.56 [12 work {"structure":0} 67.3,-37.5 and undefined undefined -55.3,-38.3 no job day 30.5118] first [58 undefined undefined -61.7,-35.0 and work {"structure":0} -55.3,-38.3 no job day 29.7047]
+  pile differs from state: n 2469 worst 2.00 [plot 6 state 2 pile 0 loose 0 day 30.8501] first [plot 6 state 2 pile 0 loose 0 day 30.8501]
+  two in one walking: n 55 worst 1.00 [12 work no job & 70 work no job d 0.00 at 56.5,-36.2 day 30.5344] first [6 carry no job & 28 carry no job d 0.29 at -78.9,-27.7 day 29.6534]
+
+== rehearsal 0 from 33 for 900s to 34.75
+ms per picture 1.51 of 10800
+  person is another figure elsewhere: n 2 worst 120.61 [13 build -> carry no job 45.7,12.7 -> -63.3,-39.0 day 33.0857] first [19 carry -> carry no job -37.7,-21.2 -> -62.9,-38.3 day 33.0857]
+  two in one walking: n 33 worst 0.90 [15 build job plot 5 task true & 31 build job plot 5 task true d 0.10 at -47.9,-3.6 day 34.6988] first [36 home no job & 23 home no job d 0.28 at 45.5,11.4 day 33.0950]
+
+ Test Files  6 passed (6)
+      Tests  6 passed (6)
+   Start at  03:44:59
+   Duration  56.24s (tests 91%, import 7%, transform 2%)
