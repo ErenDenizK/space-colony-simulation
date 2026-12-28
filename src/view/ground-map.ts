@@ -31,8 +31,8 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { smoothstep } from '../core/math.ts';
-import { ContactImages } from './contact.ts';
+import { clamp, smoothstep } from '../core/math.ts';
+import { ContactImages } from './contact-images.ts';
 import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
 import { TRACE_CODES } from './traces.ts';
@@ -65,6 +65,7 @@ export const NOTHING: Settling = {
   traces: [],
   isRough: false,
   vague: [],
+  kinds: 0,
 };
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -72,6 +73,8 @@ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 /** Smallest x and z, and largest x and z, in meters. */
 export type Area = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
 const EVERYWHERE: Area = [-Infinity, -Infinity, Infinity, Infinity];
+/** Some texels of a square of the ground: the first ones, and how many. */
+type Part = readonly [left: number, low: number, wide: number, high: number];
 /** Whether an area reaches into a square around a place. */
 export const touches = (
   [minX, minZ, maxX, maxZ]: Area,
@@ -134,8 +137,9 @@ export class GroundMap {
   private changes: { version: number; areas: readonly Area[] }[] = [
     { version: 1, areas: [EVERYWHERE] },
   ];
-  private townStale = true;
-  private nearStale = true;
+  /** The version that each half shows, or null if it has to be drawn as a whole. */
+  private townShows: number | null = null;
+  private nearShows: number | null = null;
 
   constructor(renderer: WebGLRenderer, shared: Record<string, IUniform>, size: number) {
     this.renderer = renderer;
@@ -222,6 +226,11 @@ export class GroundMap {
     this.indoors = layer(9, { CONTACT: 1, INDOORS: 1 }, 'limits');
   }
 
+  /** Everything that draws the map, for whoever draws with it ahead of time. */
+  get layers(): readonly Mesh[] {
+    return this.scene.children as Mesh[];
+  }
+
   /** All programs that draw the map. */
   get programs(): RawShaderMaterial[] {
     return this.scene.children.map((one) => (one as Mesh).material as RawShaderMaterial);
@@ -253,7 +262,7 @@ export class GroundMap {
     { height, reach, snow }: Bank,
     { sink, pressing, bowl }: Treading,
   ): void {
-    const { pads, obstacles, doorsteps, touching, sills, traces } = settling;
+    const { pads, obstacles, doorsteps, touching, sills, traces, kinds } = settling;
     const before = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
       one.toArray(),
     );
@@ -307,7 +316,11 @@ export class GroundMap {
         ...[d.used, d.worn, 0, 0],
       ]),
     );
-    const images = this.contacts.numbers(touching.map(({ contact }) => contact));
+    const images = this.contacts.numbers(
+      touching.map(({ contact }) => contact),
+      // Shapes that the page builds itself, such as scaffolds, come and go beside them.
+      kinds + 8,
+    );
     this.contactImages.value = this.contacts.texture;
     this.lay(
       this.sills,
@@ -348,7 +361,7 @@ export class GroundMap {
   /** Takes the stones around the eye. */
   setStones(stones: readonly Obstacle[]): void {
     fill([this.strewn], stones.map(rowOf));
-    this.nearStale = true;
+    this.nearShows = null;
   }
 
   /** Takes the ways on which people go. */
@@ -403,7 +416,6 @@ export class GroundMap {
   }
 
   private change(areas: readonly Area[]): void {
-    this.townStale = this.nearStale = true;
     this.changes.push({ version: this.version + 1, areas });
     if (this.changes.length > KNOWN_CHANGES) this.changes.shift();
   }
@@ -434,12 +446,7 @@ export class GroundMap {
     const { uSettledTown: town } = this.uniforms;
     if (town.z === wide && town.w === (isEmpty ? 0 : 1)) return;
     town.set(0, 0, wide, isEmpty ? 0 : 1);
-    this.townStale = this.nearStale = true;
-  }
-
-  /** Whether anything on the map has changed since it was last drawn. */
-  get isStale(): boolean {
-    return this.townStale;
+    this.townShows = this.nearShows = null;
   }
 
   /** The next frame draws the map anew. */
@@ -447,19 +454,52 @@ export class GroundMap {
     this.change([EVERYWHERE]);
   }
 
-  /** Brings the map up to date for an eye that needs a part of the ground in more detail. */
-  prepare({ x, z, half }: Pick<NearPatch, 'x' | 'z' | 'half'>): void {
+  /** Whether the last frame still showed an older map, because images are on their way. */
+  isBehind = false;
+
+  /**
+   * Brings the map up to date for an eye that needs a part of the ground in more detail. Returns
+   * where it has changed. Many new images take some frames, unless all have to be there `atOnce`,
+   * and until then the last map stays.
+   */
+  prepare({ x, z, half }: Pick<NearPatch, 'x' | 'z' | 'half'>, atOnce = true): readonly Area[] {
     const { uSettledNear: near, uSettledTown: town } = this.uniforms;
+    this.isBehind = !this.contacts.send(this.renderer, atOnce);
+    if (this.isBehind) return [];
     const isUseful = town.w > 0 && half < WIDEST_NEAR * town.z;
     if (!isUseful) near.w = 0;
     else {
-      if (near.w === 0 || near.x !== x || near.y !== z || near.z !== half) this.nearStale = true;
+      if (near.w === 0 || near.x !== x || near.y !== z || near.z !== half) this.nearShows = null;
       near.set(x, z, half, 1);
     }
-    if (this.townStale && town.w > 0) this.drawTile(this.target, town, 0, false);
-    if (this.nearStale && isUseful) this.drawTile(this.target, near, 1, true);
-    this.townStale = false;
-    if (isUseful) this.nearStale = false;
+    const changed = this.townShows === null ? [EVERYWHERE] : this.changedSince(this.townShows);
+    if (town.w > 0) this.renew(town, 0, false, changed);
+    this.townShows = this.version;
+    if (isUseful) {
+      const beside = this.nearShows === null ? [EVERYWHERE] : this.changedSince(this.nearShows);
+      this.renew(near, 1, true, beside);
+      this.nearShows = this.version;
+    }
+    return changed;
+  }
+
+  /** Draws the part of a tile in which all of these areas lie. */
+  private renew(tile: Vector4, right: 0 | 1, withStones: boolean, areas: readonly Area[]): void {
+    const { x, y: z, z: half } = tile;
+    const near = areas.filter((area) => touches(area, x, z, half));
+    if (near.length === 0) return;
+    const size = this.target.height;
+    const texel = (2 * half) / size;
+    /** The texel at a place, with some more around it, because the light reads their neighbors. */
+    const from = (least: number, middle: number): number =>
+      clamp(Math.floor((least - middle + half) / texel) - 2, 0, size);
+    const to = (most: number, middle: number): number =>
+      clamp(Math.ceil((most - middle + half) / texel) + 2, 0, size);
+    const left = from(Math.min(...near.map(([minX]) => minX)), x);
+    const low = from(Math.min(...near.map(([, minZ]) => minZ)), z);
+    const wide = to(Math.max(...near.map(([, , maxX]) => maxX)), x) - left;
+    const high = to(Math.max(...near.map(([, , , maxZ]) => maxZ)), z) - low;
+    this.drawTile(this.target, tile, right, withStones, [left, low, wide, high]);
   }
 
   /**
@@ -490,8 +530,10 @@ export class GroundMap {
     const isKept = tile.x === x && tile.y === z && tile.z === half;
     tile.set(x, z, half, uniforms.uSettledTown.w);
     const isTouched = this.changedSince(square.drawn).some((area) => touches(area, x, z, half));
-    if (tile.w > 0 && (!isKept || isTouched))
+    if (tile.w > 0 && (!isKept || isTouched)) {
+      this.contacts.send(this.renderer, true);
       this.drawTile(square.target, tile, square.right, false);
+    }
     square.drawn = this.version;
     return square;
   }
@@ -501,12 +543,13 @@ export class GroundMap {
     { x, y, z }: Vector4,
     right: 0 | 1,
     withStones: boolean,
+    [left, low, wide, high]: Part = [0, 0, target.width / 2, target.height],
   ): void {
     const { renderer, tile } = this;
     tile.set(x, y, z, right);
     this.strewn.visible = withStones;
     target.scissorTest = true;
-    target.scissor.set((right * target.width) / 2, 0, target.width / 2, target.height);
+    target.scissor.set((right * target.width) / 2 + left, low, wide, high);
     renderer.setRenderTarget(target);
     renderer.setClearColor(0x000000, 0);
     renderer.clear(true, false, false);
@@ -593,19 +636,28 @@ export function changedBetween(
       ...([Math.max(x, toX) + far, Math.max(z, toZ) + far] as const),
     ];
   };
-  const others: (readonly number[])[] = [];
-  for (let i = 0; i < Math.max(before.length, after.length); i += 1) {
-    const [old, now] = [before[i], after[i]];
-    if (old && now && isSame(old, now)) continue;
-    if (old) others.push(old);
-    if (now) others.push(now);
+  // Most lists only grow or lose some rows, so what comes before and after those is the same.
+  const least = Math.min(before.length, after.length);
+  let first = 0;
+  while (first < least && isSame(before[first]!, after[first]!)) first += 1;
+  let last = 0;
+  while (last < least - first && isSame(before.at(-1 - last)!, after.at(-1 - last)!)) last += 1;
+  // In which order rows are drawn makes no difference. So one that has only moved in the list is
+  // found again here, and has not changed.
+  /** By their place from west to east, which few rows share. */
+  const gone = new Map<number, (readonly number[])[]>();
+  for (const row of before.slice(first, before.length - last)) {
+    const beside = gone.get(row[0]!);
+    if (beside) beside.push(row);
+    else gone.set(row[0]!, [row]);
   }
-  if (reach) return others.map(areaOf);
-  // In which order ways are drawn makes no difference. So one that has only moved up in the list is
-  // here twice, and has not changed.
-  const times = new Map<string, number>();
-  for (const row of others) times.set(row.join(), (times.get(row.join()) ?? 0) + 1);
-  return others.filter((row) => times.get(row.join()) === 1).map(areaOf);
+  const come = after.slice(first, after.length - last).filter((row) => {
+    const beside = gone.get(row[0]!) ?? [];
+    const at = beside.findIndex((old) => isSame(old, row));
+    if (at >= 0) beside.splice(at, 1);
+    return at < 0;
+  });
+  return [...gone.values()].flat().concat(come).map(areaOf);
 }
 
 // How far from its place a row changes the ground, never less than `SETTLING_VERTEX` has it.

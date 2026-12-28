@@ -24,15 +24,24 @@ import {
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { isCut, wreckIn } from './neglect.ts';
 import { BAR_MOST } from './objects/corners.ts';
-import type { ObjectMesh, ObjectModel } from './objects/model.ts';
+import { meshesOnTheWay, type Arrival } from './objects/library.ts';
+import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
+import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 import type { PieceModel } from './objects/raising.ts';
+import type { Work } from './work.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
 /** Largest error of a mesh in a map of shadows, in points of the map. */
 const CAST_TEXELS = 0.8;
+/**
+ * While the eye comes closer, the mesh that it will ask for at this share of the way is on its way
+ * already, unless so many others are.
+ */
+const AHEAD = 0.5;
+const MOST_ON_THE_WAY = 4;
 /** A program that can leave holes comes later, so that whatever is whole can hide things from it. */
 const AFTER_WHOLE = 1;
 /** What `rests` holds for a copy that stands still. */
@@ -57,6 +66,13 @@ export interface ModelMaterials {
   films: RawShaderMaterial;
   depth: RawShaderMaterial;
   hidden: RawShaderMaterial;
+}
+
+/** The plainest of these meshes that is good enough, or the finest one. */
+export function wantedLevel(levels: ObjectModel['levels'], error: number): number {
+  let wanted = 0;
+  while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+  return wanted;
 }
 
 export interface Copy {
@@ -119,6 +135,9 @@ interface Batch {
   levels: (Shown | null)[];
   /** Which mesh each copy showed last. */
   last: Int8Array;
+  /** Largest error that the nearest copy in the picture may have, in meters, and the one before it. */
+  finest: number;
+  before: number;
   stale: boolean;
 }
 
@@ -133,6 +152,12 @@ export class Copies {
   private readonly frustum = new Frustum();
   /** Triangles that the last frame drew, for tools. */
   triangles = 0;
+  /** Where meshes that the page builds itself are made between pictures. Without it, at once. */
+  work: Work | null = null;
+  /** Hears of such a mesh once it is there. */
+  onBuilt: (level: Level) => void = () => {};
+  /** Those that are waited for. */
+  private readonly building = new Set<Level>();
 
   private readonly materialsFor: (model: ObjectModel) => ModelMaterials;
 
@@ -140,8 +165,13 @@ export class Copies {
     this.materialsFor = materialsFor;
   }
 
-  /** Takes a new set of copies. */
-  set(copies: readonly Copy[]): void {
+  /** Takes a new set of copies. Returns where one stands that has come, gone, or changed its shape. */
+  set(copies: readonly Copy[]): Sphere[] {
+    const changed: Sphere[] = [];
+    /** Tells of copies that a batch had, from one number up to another. */
+    const lose = ({ spheres }: Batch, from: number, to: number): void => {
+      for (let i = from; i < to; i += 1) changed.push(sphereAt(spheres, i));
+    };
     const groups = new Map<ObjectModel, { copy: Copy; number: number }[]>();
     copies.forEach((copy, number) => {
       const group = groups.get(copy.model);
@@ -151,6 +181,7 @@ export class Copies {
     this.movers.clear();
     for (const batch of this.batches.values())
       if (!groups.has(batch.model)) {
+        lose(batch, 0, batch.count);
         batch.count = 0;
         batch.stale = true;
         // Hardly two sites are alike, and nobody builds twice at the same one.
@@ -161,7 +192,10 @@ export class Copies {
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
+      const old = this.batches.get(model);
+      const had = old?.count ?? 0;
       const batch = this.batchFor(model, group.length);
+      if (old) lose(old, group.length, had);
       batch.count = group.length;
       batch.size = 0;
       batch.stale = true;
@@ -170,6 +204,8 @@ export class Copies {
       const strays = model.joints?.strays ?? 0;
       batch.posesStale = true;
       group.forEach(({ copy: { matrix, state, scale, motion }, number }, i) => {
+        const isNew = !old || i >= had || !isSameShape(old, i, matrix, state);
+        if (isNew && i < had) lose(old!, i, i + 1);
         matrix.toArray(batch.matrices.array, i * 16);
         batch.state.setXYZW(i, ...state);
         place.setFromMatrixPosition(matrix);
@@ -177,6 +213,7 @@ export class Copies {
           [place.x, place.y + (model.height * scale) / 2, place.z, (half + strays) * scale + 1],
           i * 4,
         );
+        if (isNew) changed.push(sphereAt(batch.spheres, i));
         batch.scales[i] = scale;
         batch.size = Math.max(batch.size, side * scale);
         if (!model.joints) return;
@@ -184,6 +221,7 @@ export class Copies {
         this.movers.set(number, { batch, row: i });
       });
     }
+    return changed;
   }
 
   /** Lets one copy move, by its number in the last call of `set`. Cheap enough for every frame. */
@@ -231,8 +269,7 @@ export class Copies {
         // Where a whole map is drawn anew, a jump from one moment to another is no movement.
         if (anew && before >= RESTED) rests[i] = STILL;
         else if (hasMoved) {
-          if (before >= RESTED)
-            left.push(new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]));
+          if (before >= RESTED) left.push(sphereAt(spheres, i));
           rests[i] = 0;
         } else if (before !== STILL) {
           rests[i] = before >= RESTED ? STILL : before + 1;
@@ -241,6 +278,27 @@ export class Copies {
       }
     }
     return { left, hasRested };
+  }
+
+  /**
+   * Whether a shadow map shows any copy differently since something `arrived`. The other values are
+   * those of `chooseCasters`.
+   */
+  castsAnew(arrived: ReadonlySet<Arrival>, beam: Frustum, least: number, texel: number): boolean {
+    for (const batch of this.batches.values()) {
+      const { levels, joints } = batch.model;
+      const hasTracks = joints !== null && arrived.has(joints);
+      if (batch.size < least || !(hasTracks || levels.some((level) => arrived.has(level))))
+        continue;
+      for (let i = 0; i < batch.count; i += 1) {
+        const sphere = sphereAt(batch.spheres, i);
+        if (2 * sphere.radius < texel || !beam.intersectsSphere(sphere)) continue;
+        const level = levels[this.available(batch, (texel * CAST_TEXELS) / batch.scales[i]!, true)];
+        // If it is there and not new, the map shows it already.
+        if (level && (hasTracks || arrived.has(level))) return true;
+      }
+    }
+    return false;
   }
 
   private batchFor(model: ObjectModel, count: number): Batch {
@@ -266,6 +324,8 @@ export class Copies {
       seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
       levels: model.levels.map(() => null),
       last: new Int8Array(capacity),
+      finest: Infinity,
+      before: Infinity,
       stale: true,
     };
     this.batches.set(model, batch);
@@ -368,13 +428,39 @@ export class Copies {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
     if (joints && REST in joints.motions && joints.address === null) return -1;
-    let wanted = 0;
-    while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+    const wanted = wantedLevel(levels, error);
     if (levels[wanted]!.mesh) return wanted;
-    if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) levels[wanted]!.request();
+    if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) this.ask(model, wanted);
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
     for (let i = wanted - 1; i >= 0; i -= 1) if (levels[i]!.mesh) return i;
     return -1;
+  }
+
+  /**
+   * Asks for a mesh. The page builds scaffolds and their cloth itself, which takes many milliseconds
+   * for each. While a plainer one stands in, that is done between pictures, one after the other.
+   */
+  private ask(model: ObjectModel, index: number): void {
+    const level = model.levels[index]!;
+    const { work, building } = this;
+    if (!work || !('forget' in model) || !model.levels.some(({ mesh }) => mesh)) {
+      level.request();
+      return;
+    }
+    if (building.has(level)) return;
+    building.add(level);
+    const build = (): void => {
+      building.delete(level);
+      // The work on the site may be over by now.
+      if (!this.batches.has(model)) return;
+      level.request();
+      this.onBuilt(level);
+    };
+    // eslint-disable-next-line require-yield -- A mesh is one piece of work.
+    const does = (function* (): Generator<void, void> {
+      build();
+    })();
+    void work.add({ name: 'scaffold', rank: 'soon', does }).done;
   }
 
   /** Chooses the mesh of every copy for this eye. `perRadian` is in device pixels. */
@@ -390,14 +476,17 @@ export class Copies {
       this.settle(batch);
       let changed = batch.stale;
       const nearest = model.levels.map(() => Infinity);
+      batch.before = batch.finest;
+      batch.finest = Infinity;
       for (let i = 0; i < batch.count; i += 1) {
         sphere.center.fromArray(spheres, i * 4);
         sphere.radius = spheres[i * 4 + 3]!;
         const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
-        const level = this.frustum.intersectsSphere(sphere)
-          ? this.available(batch, (ERROR_PIXELS * away) / (perRadian * scales[i]!), false)
-          : -1;
+        const error = (ERROR_PIXELS * away) / (perRadian * scales[i]!);
+        const isSeen = this.frustum.intersectsSphere(sphere);
+        if (isSeen) batch.finest = Math.min(batch.finest, error);
+        const level = isSeen ? this.available(batch, error, false) : -1;
         if (level >= 0)
           nearest[level] = Math.min(nearest[level]!, Math.max(middle - sphere.radius, 0));
         if (last[i] !== level) {
@@ -415,6 +504,21 @@ export class Copies {
         if (shown && count > 0) dress(shown, batch.materials, nearest[i]! / perRadian);
         this.triangles += (count * (model.levels[i]!.mesh?.geometry.index?.count ?? 0)) / 3;
       });
+    }
+  }
+
+  /**
+   * Asks for finer meshes of what the eye has come closer to since the last picture, the nearest
+   * first. Call it after `choose`.
+   */
+  askAhead(): void {
+    const closer = [...this.batches.values()].filter(({ finest, before }) => finest < before);
+    closer.sort((a, b) => a.finest - b.finest);
+    for (const { model, finest } of closer) {
+      if (meshesOnTheWay() >= MOST_ON_THE_WAY) return;
+      // What the page builds itself is there as soon as it is asked for, and this picture would wait.
+      if (!outlineOf(model)) continue;
+      wantedOf(model, finest * AHEAD).request();
     }
   }
 
@@ -477,6 +581,29 @@ export class Copies {
     }
     return isAny;
   }
+}
+
+/** The plainest level that is good enough for some error, in meters. */
+const wantedOf = ({ levels }: ObjectModel, error: number): Level =>
+  levels.findLast((level) => level.error <= error) ?? levels[0]!;
+
+const sphereAt = (spheres: Float32Array, i: number): Sphere =>
+  new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]);
+
+/** Whether a copy stands where it stood, and as far built and worn. Its tone makes no shadow. */
+function isSameShape(
+  { matrices, state }: Batch,
+  i: number,
+  matrix: Matrix4,
+  [row, wear, , tone]: Copy['state'],
+): boolean {
+  for (let k = 0; k < 16; k += 1)
+    if (matrices.array[i * 16 + k] !== Math.fround(matrix.elements[k]!)) return false;
+  return (
+    state.getX(i) === Math.fround(row) &&
+    state.getY(i) === Math.fround(wear) &&
+    Math.floor(state.getW(i) / TONE_ROOM) === Math.floor(tone / TONE_ROOM)
+  );
 }
 
 function isWanted(which: Casters, rests: number): boolean {
