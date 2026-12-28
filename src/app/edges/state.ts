@@ -15,7 +15,7 @@ import { Glance } from './glance.ts';
 import { key, mark, say, show } from './parts.ts';
 import type { ReadingKey, Shown } from './reading.ts';
 import type { Readings } from './readings.ts';
-import { type Room, edge, underTop } from './room.ts';
+import { EDGE, underTop, type Room } from './room.ts';
 
 /** Parts of a day after which the light on the small planet is drawn anew. */
 const HOURS = 48;
@@ -78,7 +78,7 @@ export class State {
     );
     this.detail = new Detail(room, reach, () => this.fitPast());
     this.past = new Flyout(room, 'below', (box) => {
-      const left = Math.max(edge.left, box.left);
+      const left = Math.max(EDGE, box.left);
       return { left, top: underTop(), x: 0, y: 0 };
     });
     this.past.onClose = () => (this.open = null);
@@ -92,7 +92,7 @@ export class State {
   }
 
   settle(): void {
-    this.pane.stand({ left: edge.left, top: edge.top, x: 0, y: 0 });
+    this.pane.stand({ left: EDGE, top: EDGE, x: 0, y: 0 });
     this.past.settle();
     this.all.settle();
   }

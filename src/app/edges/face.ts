@@ -70,16 +70,7 @@ import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
 import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
-import {
-  HAS_FINGERS,
-  Room,
-  aboveBottom,
-  edge,
-  inset,
-  isNarrow,
-  isStacked,
-  measureEdges,
-} from './room.ts';
+import { BAR, EDGE, GAP, INSET, Room, isNarrow } from './room.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
@@ -115,7 +106,6 @@ export class Edges extends PlayFace {
     super(visit);
     const { classList } = document.documentElement;
     classList.add('with-glass', 'edges');
-    classList.toggle('fingers', HAS_FINGERS);
     if (visit.options.get('glass') === 'off') classList.add('without-glass');
     const { play } = this;
     this.room = new Room(visit.view.calm);
@@ -161,8 +151,6 @@ export class Edges extends PlayFace {
 
   /** Puts every piece at its edge. Runs again when the window has changed. */
   private settle(): void {
-    measureEdges();
-    document.documentElement.classList.toggle('stacked', isStacked());
     this.state.settle();
     this.told.settle();
     this.dock.settle();
@@ -306,14 +294,14 @@ export class Edges extends PlayFace {
   /** The border between two futures ends over the tools, and words over the system keep off. */
   override drawOver(): void {
     const room = {
-      left: edge.left * 2,
-      right: innerWidth - edge.right * 2,
-      top: inset.top() + edge.top,
+      left: EDGE * 2,
+      right: innerWidth - EDGE * 2,
+      top: INSET + EDGE,
       // In a narrow window the tools stand in a row of their own, over the line of the years.
-      bottom: innerHeight - aboveBottom() - edge.bottom,
+      bottom: innerHeight - INSET - EDGE - (isNarrow() ? BAR + GAP : 0),
     };
     this.over.chart.hush(this.visit.playing);
-    this.over.draw(room, `${inset.bottom()}px`);
+    this.over.draw(room, `${INSET}px`);
   }
 
   // -------------------------------------------------------------------------
