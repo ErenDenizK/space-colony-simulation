@@ -117,121 +117,44 @@ const chosen = links().filter(({ name }) =>
 );
 if (chosen.length === 0) throw new Error(`No program is called ${words.join(' ')}.`);
 
+const start = performance.now();
+const places = readLines();
+const waiting = [...chosen];
+let most = 0;
+let failed = 0;
+let busy = 0;
 
-/** Runs in the browser. */
-async function measure([all, cases]: [{ name: string; vertex: string; fragment: string }[], [string, string, [string, string][]][]]): Promise<string[]> {
-  const out: string[] = [];
-  const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance' })!;
-  const KHR = gl.getExtension('KHR_parallel_shader_compile')!;
-  gl.getExtension('EXT_color_buffer_float');
-  const image = (inner: number, samples: number) => {
-    const fb = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    for (const [at, format] of [[gl.COLOR_ATTACHMENT0, inner], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT32F]] as const) {
-      const rb = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, 8, 8);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, rb);
-    }
-    return fb;
-  };
-  const scene = image(gl.RGBA16F, 4);
-  const salted = (text: string): string => {
-    const run = 1e5 + Math.floor(Math.random() * 9e5);
-    const isCorner = /gl_Position\s*=/.test(text);
-    const first = isCorner ? 'gl_Position' : /^[^/\n]*\bout \w+ (\w+);/m.exec(text)?.[1];
-    const start = text.lastIndexOf('void main(');
-    const never = isCorner ? `gl_VertexID < -${run}` : `gl_FragCoord.x < -${run}.0`;
-    return text.slice(0, start) + text.slice(start).replace('void main(', 'void mainOfAll(') + `\nvoid main() { mainOfAll(); if (${never}) ${first} *= 0.5; }\n`;
-  };
-  const send = (name: string, cuts: [string, string][] = []): WebGLProgram => {
-    const link = all.find((one) => one.name === name);
-    if (!link) throw new Error('no ' + name);
-    const program = gl.createProgram();
-    let fragment = link.fragment;
-    for (const [from, to] of cuts) {
-      if (from === 'loops') {
-        let n = 0;
-        const only = new RegExp(to);
-        fragment = fragment.replace(/for \((int|float) (\w+) = ([^;]+); \2 (<=?) ([^;]+);/g, (all, type, name, start, how, end) => {
-          if (/&&/.test(end) || /^u[A-Z]/.test(end) || !only.test(all)) return all;
-          n += 1;
-          return `for (${type} ${name} = ${start}; ${name} ${how} ${end} + ${type === 'int' ? 'uZero' : 'float(uZero)'};`;
-        });
-        fragment = fragment.replace('precision highp float;', 'precision highp float;\nuniform highp int uZero;');
-        out.push(`${n} loops`);
-        continue;
-      }
-      const parts = fragment.split(from);
-      if (parts.length !== 2) out.push(`${parts.length - 1} times: ${from}`);
-      fragment = parts.join(to);
-    }
-    for (const [type, text] of [[gl.VERTEX_SHADER, link.vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, salted(text));
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    return program;
-  };
-  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-  const isDone = (one: WebGLProgram): boolean => gl.getProgramParameter(one, KHR.COMPLETION_STATUS_KHR) as boolean;
-  const units = (program: WebGLProgram): void => {
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? '');
-    gl.useProgram(program);
-    let unit = 0;
-    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i += 1) {
-      const { type, size, name } = gl.getActiveUniform(program, i)!;
-      if (type < 0x8b5e || (type > 0x8b62 && type < 0x8dc1) || [0x8dc6, 0x8dc7, 0x8dc8, 0x8dc5].includes(type) && type < 0x8dc4) continue;
-      const isSampler = [0x8b5e, 0x8b5f, 0x8b60, 0x8b62, 0x8dc1, 0x8dc4, 0x8dc5, 0x8dca, 0x8dcb, 0x8dcc, 0x8dcf, 0x8dd2, 0x8dd3, 0x8dd4, 0x8dd7].includes(type);
-      if (!isSampler) continue;
-      gl.uniform1iv(gl.getUniformLocation(program, name), Array.from({ length: size }, () => unit++));
-    }
-  };
-  const draw = async (program: WebGLProgram, add = false): Promise<number> => {
-    units(program);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene);
-    gl.viewport(0, 0, 8, 8);
-    if (add) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
-    gl.finish();
-    const start = performance.now();
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const wrong = gl.getError();
-    if (wrong) out.push('error ' + wrong);
-    gl.finish();
-    gl.readPixels(0, 0, 0, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
-    gl.getError();
-    return Math.round(performance.now() - start);
-  };
-  for (const [label, name, cuts] of cases) {
-    const said: string[] = [];
-    for (let i = 0; i < 2; i += 1) {
-      const from = performance.now();
-      const program = send(name, cuts);
-      while (!isDone(program)) await wait(5);
-      const took = Math.round(performance.now() - from);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        const logs = gl.getAttachedShaders(program)!.map((one) => gl.getShaderInfoLog(one) ?? '');
-        said.push('FAILS ' + logs.join(' ').slice(0, 300));
-        break;
-      }
-      said.push(`${took} + ${await draw(program)}`);
-    }
-    out.push(`${label.padEnd(44)} ${said.join('   ')}`);
+/** One browser that takes programs until none is left. */
+async function serve(): Promise<void> {
+  // On a Mac, the browser that people use asks the real card, which refuses what software lets pass.
+  const browser = await chromium.launch(
+    process.platform === 'darwin'
+      ? { channel: 'chrome', args: ['--ignore-gpu-blocklist'] }
+      : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+  );
+  const page = await browser.newPage();
+  for (let link = waiting.shift(); link; link = waiting.shift()) {
+    const { textures, faults, milliseconds } = await page.evaluate(compile, link);
+    most = Math.max(most, textures);
+    busy += milliseconds;
+    if (words.length > 0)
+      console.log(`${link.name}: ${textures} textures, ${Math.round(milliseconds)} ms`);
+    if (faults.length === 0 && textures <= MOST_TEXTURES) continue;
+    failed += 1;
+    const lines = [`${link.name} fails.`];
+    if (textures > MOST_TEXTURES)
+      lines.push(`    It reads ${textures} textures, and ${MOST_TEXTURES} is the most.`);
+    for (const { part, log } of faults)
+      lines.push(explain(log, part === 'vertex' ? link.vertex : link.fragment, places));
+    console.log(lines.join('\n'));
   }
-  return out;
+  await browser.close();
 }
-const browser = await chromium.launch(
-  process.platform === 'darwin'
-    ? { channel: 'chrome', args: ['--ignore-gpu-blocklist'] }
-    : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+
+// A browser compiles one program after another, so each core gets a browser.
+const lanes = Math.min(4, availableParallelism(), chosen.length);
+await Promise.all(Array.from({ length: lanes }, serve));
+console.log(
+  `${chosen.length - failed} of ${chosen.length} programs compile and link, with ${most} textures at most, in ${Math.round((performance.now() - start) / 1000)} s (${Math.round(busy / 1000)} s for ${lanes} browsers together).`,
 );
-const page = await browser.newPage();
-const { cases } = (await import('./cases.ts')) as { cases: never };
-const all = chosen.map(({ name, vertex, fragment }) => ({ name, vertex, fragment }));
-console.log(((await page.evaluate(measure, [all, cases] as never)) as string[]).join('\n'));
-await browser.close();
-void [readLines, explain, compile, MOST_TEXTURES];
-process.exit(0);
+process.exit(failed > 0 ? 1 : 0);

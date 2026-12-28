@@ -26,7 +26,6 @@ import type { PlanetFacts } from '../../core/planet/physics.ts';
 import type { ModelMaterials } from '../copies.ts';
 import { CATALOG, objectModel, type ObjectKind } from '../objects/catalog.ts';
 import type { ObjectModel } from '../objects/model.ts';
-import { tinyLike } from '../first-draws.ts';
 import { DECK_HEIGHT } from '../objects/rafts.ts';
 import type { Placement } from '../settlement.ts';
 import type { ColonyState } from '../../core/colony/types.ts';
@@ -207,8 +206,6 @@ export class StoresSight implements Sight {
   private readonly things = quietFragment();
   private readonly crate: RawShaderMaterial;
   private readonly trace: RawShaderMaterial;
-  readonly drawsExtra: readonly RawShaderMaterial[];
-  readonly extraCorners = tinyLike(ropeOf());
 
   /** `materials` holds what draws the light of each object that has been drawn so far. */
   constructor(
@@ -239,8 +236,6 @@ export class StoresSight implements Sight {
       blendSrc: OneFactor,
       blendDst: OneFactor,
     });
-    this.drawsExtra = [this.crate, this.trace];
-    this.extraCorners.setAttribute('crate', new InstancedBufferAttribute(new Float32Array(4), 4));
   }
 
   tell(colony: ShownColony, { place, day }: Moment): void {
