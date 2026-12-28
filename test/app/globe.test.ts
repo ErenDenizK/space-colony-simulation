@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { eyeOver, likelySide, seenFrom, starOver } from '../../src/app/frost/globe-eye.ts';
 import { GlobeAir } from '../../src/app/frost/globe-air.ts';
+import { Globe } from '../../src/app/frost/globe.ts';
 import { groundUnder } from '../../src/app/frost/globe-ground.ts';
 import { GlobePicture } from '../../src/app/frost/globe-picture.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
@@ -9,6 +10,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 import { createLook } from '../../src/view/look.ts';
 import type { Vector } from '../../src/view/terrain.ts';
+import { Work } from '../../src/view/work.ts';
 
 /** A globe of 44 pixels on a screen with two pixels for each. */
 const PIXELS = 88;
@@ -242,5 +244,96 @@ describe('the planet instead of an icon', () => {
     const hour = fastest(60, (run) => picture.light(starAt(planet, run / 60, side.site)));
     expect(first / measure).toBeLessThan(5);
     expect(hour / measure).toBeLessThan(0.4);
+  });
+});
+
+describe('a small planet on the page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A canvas that counts how often it takes on a size, and keeps what was drawn last. */
+  function globeOnPage(): {
+    globe: Globe;
+    work: Work;
+    paper: { sizes: number; drawn: Uint8ClampedArray | null };
+    settle: () => Promise<void>;
+  } {
+    const paper = { sizes: 0, drawn: null as Uint8ClampedArray | null };
+    let width = 300;
+    const canvas = {
+      style: {},
+      setAttribute: () => {},
+      get width() {
+        return width;
+      },
+      set width(wanted: number) {
+        width = wanted;
+        paper.sizes += 1;
+      },
+      getContext: () => ({
+        putImageData: ({ data }: { data: Uint8ClampedArray }) => (paper.drawn = data.slice()),
+      }),
+    };
+    vi.stubGlobal('document', { createElement: () => canvas });
+    vi.stubGlobal('devicePixelRatio', 2);
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        readonly data: Uint8ClampedArray;
+        constructor(data: Uint8ClampedArray) {
+          this.data = data;
+        }
+      },
+    );
+    const work = new Work();
+    const settle = async (): Promise<void> => {
+      while (work.has()) {
+        work.finish();
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+    };
+    return { globe: new Globe(PIXELS / 2, work), work, paper, settle };
+  }
+  const show = (globe: Globe, id: string, now = false): void => {
+    const planet = findPreset(id);
+    globe.show(planet, derivePlanet(planet.parameters), EVENING, undefined, now);
+  };
+
+  it('comes between two pictures, and gives its canvas a size only once', async () => {
+    const { globe, paper, settle } = globeOnPage();
+    show(globe, 'mars');
+    expect(paper.drawn).toBeNull();
+    await settle();
+    expect(paper.drawn).toEqual(draw(findPreset('mars')));
+    show(globe, 'maren');
+    await settle();
+    expect(paper.drawn).toEqual(draw(findPreset('maren')));
+    show(globe, 'titan', true);
+    expect(paper.drawn).toEqual(draw(findPreset('titan')));
+    expect(paper.sizes).toBe(1);
+  });
+
+  it('follows a hand that never rests, and ends with what was asked for last', async () => {
+    const { globe, work, paper, settle } = globeOnPage();
+    show(globe, 'mars');
+    show(globe, 'maren');
+    show(globe, 'undine');
+    work.finish();
+    await Promise.resolve();
+    expect(paper.drawn).toEqual(draw(findPreset('mars')));
+    await settle();
+    expect(paper.drawn).toEqual(draw(findPreset('undine')));
+  });
+
+  it('is worked out in pieces that no picture waits for', () => {
+    for (const planet of planets) {
+      const { parameters } = planet;
+      const look = createLook(planet, derivePlanet(parameters));
+      const making = GlobePicture.making(look, parameters, likelySide(parameters), PIXELS);
+      let pieces = 1;
+      while (!making.next().done) pieces += 1;
+      // All of it takes about ten milliseconds.
+      expect(pieces, planet.id).toBeGreaterThan(6);
+    }
   });
 });

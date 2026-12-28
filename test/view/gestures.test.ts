@@ -19,6 +19,8 @@ const WALKER: Answering = {
 /** The page around a camera over flat land with one house and one person, without a browser. */
 function page() {
   vi.stubGlobal('addEventListener', () => {});
+  const sheet = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', sheet);
   const walker = { ...WALKER };
   const things = [HOUSE, walker];
   const camera = new ViewCamera();
@@ -73,9 +75,14 @@ function page() {
   });
 
   let now = 0;
-  const send = (type: string, x: number, y: number): void => {
+  const send = (type: string, x: number, y: number, finger = 0): void => {
     const event = new Event(type, { cancelable: true });
-    const values = { clientX: x, clientY: y, pointerId: 1, button: 0, pointerType: 'mouse' };
+    const values = {
+      ...{ clientX: x, clientY: y, button: 0 },
+      ...(finger > 0
+        ? { pointerId: finger, pointerType: 'touch', isPrimary: finger % 10 === 1 }
+        : { pointerId: 1, pointerType: 'mouse', isPrimary: true }),
+    };
     for (const [name, value] of Object.entries({ ...values, timeStamp: now }))
       Object.defineProperty(event, name, { value });
     canvas.dispatchEvent(event);
@@ -83,6 +90,12 @@ function page() {
   return {
     camera,
     walker,
+    send,
+    hide: (): void => {
+      sheet.hidden = true;
+      sheet.dispatchEvent(new Event('visibilitychange'));
+      sheet.hidden = false;
+    },
     pass: (seconds: number): void => {
       for (let t = 0; t < seconds; t += 1 / 60) camera.advance(1 / 60);
     },
@@ -138,5 +151,53 @@ describe('a double click', () => {
     expect(awayFrom(camera, { x: 20, z: 60 })).toBeLessThan(2);
     expect(camera.at.size).toBeLessThan(140);
     expect(camera.at.followed).toBeNull();
+  });
+});
+
+describe('fingers', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Whether one finger slides the land and leaves its size alone, as it must whenever it is alone. */
+  const slides = ({ camera, send, pass }: ReturnType<typeof page>, finger: number): boolean => {
+    const { x, z } = camera.focus!;
+    const { size } = camera.at;
+    send('pointerdown', 400, 300, finger);
+    for (let i = 1; i <= 10; i += 1) send('pointermove', 400 - 12 * i, 300, finger);
+    pass(0.5);
+    const isAlone = Math.abs(camera.at.size / size - 1) < 0.02;
+    send('pointerup', 280, 300, finger);
+    return isAlone && awayFrom(camera, { x, z }) > 10;
+  };
+
+  it('come nearer with two and slide with one', () => {
+    const own = page();
+    const { size } = own.camera.at;
+    own.send('pointerdown', 400, 300, 1);
+    own.send('pointerdown', 500, 300, 2);
+    for (let i = 1; i <= 10; i += 1) own.send('pointermove', 500 + 10 * i, 300, 2);
+    own.pass(1);
+    expect(own.camera.at.size).toBeLessThan(size * 0.8);
+    own.send('pointerup', 600, 300, 2);
+    own.send('pointerup', 400, 300, 1);
+    expect(slides(own, 11)).toBe(true);
+  });
+
+  it('that the system has taken away are forgotten with the next touch', () => {
+    const own = page();
+    own.send('pointerdown', 700, 100, 1);
+    own.send('pointerdown', 750, 100, 2);
+    // Nobody says that they are gone.
+    expect(slides(own, 11)).toBe(true);
+  });
+
+  it('are gone when the page is hidden, and when the canvas loses them', () => {
+    const own = page();
+    own.send('pointerdown', 700, 100, 1);
+    own.hide();
+    // The next one is not the first of its kind, so nothing else could tell.
+    expect(slides(own, 12)).toBe(true);
+    own.send('pointerdown', 700, 100, 21);
+    own.send('lostpointercapture', 700, 100, 21);
+    expect(slides(own, 22)).toBe(true);
   });
 });
