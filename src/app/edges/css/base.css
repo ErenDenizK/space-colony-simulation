@@ -5,7 +5,13 @@
 
 .edges {
   --key: 28px;
+  --bar: calc(var(--key) + 2px);
   --radius: 15px;
+  /* Where the year begins in the row of time, after its keys. */
+  --year: 98px;
+  /* What belongs to the tablet at each side. `room.ts` reads it, and says where pieces stand. */
+  scroll-padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   --fill: rgb(255 255 255 / 0.1);
   --press: rgb(255 255 255 / 0.17);
   --line: rgb(255 255 255 / 0.13);
@@ -42,7 +48,7 @@
   gap: 6px;
   min-width: var(--key);
   height: var(--key);
-  border-radius: 14px;
+  border-radius: calc(var(--key) / 2);
   color: var(--quiet);
   white-space: nowrap;
   transition:
@@ -125,6 +131,50 @@
 }
 
 /* ---------------------------------------------------------------------------------------------- */
+/* Fingers */
+
+/* They need more room than a mouse. The keys grow, and the signs in them stay as small as they are. */
+.fingers {
+  --key: 44px;
+  --radius: 23px;
+  --year: 206px;
+}
+
+/* A phone held upright has no room for so many worlds in a row. */
+@media (width < 760px) {
+  .fingers {
+    --pitch: 28px;
+  }
+}
+
+/* A long press belongs to the page, and marks no words. */
+.edges body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Safari lets nobody write where nothing may be marked. */
+.edges :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.fingers .key.small {
+  position: relative;
+}
+
+.fingers .key.small::after {
+  content: '';
+  position: absolute;
+  inset: -11px;
+}
+
+.fingers .key.line {
+  height: auto;
+  min-height: 40px;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
 /* Pieces at the edges */
 
 /* Whatever opens comes out from behind the piece that called it. */
@@ -144,7 +194,7 @@
 .bar {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: var(--bar);
   padding: 1px;
   white-space: nowrap;
 }
