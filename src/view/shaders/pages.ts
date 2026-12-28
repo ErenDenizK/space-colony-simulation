@@ -128,7 +128,7 @@ float farFrom(vec3 p) { return uPage.w * ${PAGE_RADIAN.toFixed(1)}; }
 
 /** What a page tells about a place. */
 export const PAGES = /* glsl */ `
-uniform sampler2D uPageTable; // for each level and place: which layer, how fresh its shade is, which page it is, and how much it shows
+uniform sampler2D uPageTable; // for each level and place: which layer, which page it is, and how much it shows
 uniform highp sampler2DArray uPageColor; // root of the color; snow above a half, and standing water below it
 uniform highp sampler2DArray uPageShape; // rise along x and z, how much of the sky is open, and the horizon toward the star
 uniform float uPageBias; // levels by which all pages are read coarser
@@ -140,12 +140,10 @@ struct Page {
   vec2 rises; // meters per meter, on level ground
   float open;
   float horizon; // how steeply one has to look up from here toward the light to see past the ground
-  float fresh; // how much that still counts, although the light has moved on since
 };
 
 /** Finds the finest page there is from a level on. Returns what it holds, and how much of it shows. */
-float pageAt(inout int level, vec2 at, vec2 dx, vec2 dy, out vec4 color, out vec4 shape, out float fresh) {
-  fresh = 0.0;
+float pageAt(inout int level, vec2 at, vec2 dx, vec2 dy, out vec4 color, out vec4 shape) {
   color = vec4(0.25, 0.25, 0.25, 0.5);
   shape = vec4(0.0, 0.0, 1.0, -1.0);
   for (; level < ${PAGE_LEVELS}; level++) {
@@ -157,8 +155,7 @@ float pageAt(inout int level, vec2 at, vec2 dx, vec2 dy, out vec4 color, out vec
     ivec4 entry = ivec4(texelFetch(uPageTable, ivec2(row.x, row.y + level * ${TABLE_SIDE}), 0) * 255.0 + 0.5);
     ivec2 tag = (cell >> ${Math.log2(TABLE_SIDE)}) & 15;
     if (entry.a == 0 || entry.b != (tag.x | (tag.y << 4))) continue;
-    vec3 uv = vec3(((q - home) * ${PAGE_TEXELS.toFixed(1)} + ${PAGE_GUTTER.toFixed(1)}) / ${PAGE_SIDE.toFixed(1)}, float(entry.r | ((entry.g & 3) << 8)));
-    fresh = float(entry.g >> 2) / 63.0;
+    vec3 uv = vec3(((q - home) * ${PAGE_TEXELS.toFixed(1)} + ${PAGE_GUTTER.toFixed(1)}) / ${PAGE_SIDE.toFixed(1)}, float(entry.r | (entry.g << 8)));
     float scale = ${(PAGE_TEXELS / PAGE_SIDE).toFixed(6)} / size;
     color = textureGrad(uPageColor, uv, dx * scale, dy * scale);
     shape = textureGrad(uPageShape, uv, dx * scale, dy * scale);
@@ -179,22 +176,19 @@ Page landOf(vec2 at, vec2 dx, vec2 dy) {
   int wanted = level;
   vec4 color;
   vec4 shape;
-  float fresh;
-  float shown = pageAt(level, at, dx, dy, color, shape, fresh);
+  float shown = pageAt(level, at, dx, dy, color, shape);
   // Halfway to the next level it begins to mix in, and a new page appears little by little.
   float share = level == wanted ? smoothstep(0.65, 1.0, fine - float(wanted)) : 0.0;
   share = max(share, 1.0 - shown);
   if (share > 0.0 && level < ${PAGE_LEVELS - 1}) {
     vec4 color2;
     vec4 shape2;
-    float fresh2;
     level++;
-    pageAt(level, at, dx, dy, color2, shape2, fresh2);
-    fresh = mix(fresh, fresh2, share);
+    pageAt(level, at, dx, dy, color2, shape2);
     color = mix(color, color2, share);
     shape = mix(shape, shape2, share);
   }
   float lies = color.a * 2.0 - 1.0;
-  return Page(color.rgb * color.rgb, max(lies, 0.0), max(-lies, 0.0), shape.xy, shape.z, shape.w, fresh);
+  return Page(color.rgb * color.rgb, max(lies, 0.0), max(-lies, 0.0), shape.xy, shape.z, shape.w);
 }
 `;
