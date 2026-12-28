@@ -94,7 +94,7 @@ interface Held {
   /** How far the map has been turned beside the place to which the wind would have brought it. */
   offset: number;
   field: WeatherField;
-  /** What else it follows from than the day. */
+  /** What else it follows from than the day, see `causesOn`. */
   causes: string;
   /** How many strips are drawn. */
   drawn: number;
@@ -340,8 +340,7 @@ export class WeatherMap {
       coming !== null &&
       coming.drawn >= ALL_STRIPS &&
       !this.isMelting &&
-      isNear(shown, coming) &&
-      coming.causes === this.causesOn(this.moment.day) &&
+      this.isNext(shown, coming) &&
       shown.day <= this.moment.day &&
       coming.day >= this.moment.day
     );
@@ -366,7 +365,7 @@ export class WeatherMap {
     if (this.gone === 0) {
       const { shown, moment, pace } = this;
       const until = pace > 0 ? (coming.day - moment.day) / pace : 0;
-      this.isMelting = !isNear(shown!, coming) || until < AHEAD.soonest / 4;
+      this.isMelting = !this.isNext(shown!, coming) || until < AHEAD.soonest / 4;
       this.melts = this.isMelting ? MELTS_SECONDS : until;
     } else if (this.pace === 0 && !this.isMelting) {
       // The clock leapt while the picture was between two moments.
@@ -392,9 +391,10 @@ export class WeatherMap {
     }
     if (coming) {
       // What nobody has seen yet can still become another day.
-      const isLate = pace > 0 ? coming.day < moment.day : !this.fits(coming, day);
+      const isLate =
+        pace > 0 ? coming.day < moment.day || !this.isTrue(coming) : !this.fits(coming, day);
       if (this.gone > 0 || this.isHeld || !isLate || coming.drawn >= ALL_STRIPS) return;
-      if (pace === 0 && isNear(shown!, coming) && coming.day >= day) return;
+      if (pace === 0 && this.isNext(shown!, coming) && coming.day >= day) return;
     } else if (pace === 0 && this.fits(shown!, day)) return;
     // By then the map has turned on, and what is over the town has to be what the day says.
     const step = -this.drift * pace * seconds;
@@ -431,6 +431,16 @@ export class WeatherMap {
 
   private fits(held: Held, day: number): boolean {
     return Math.abs(held.day - day) < 1e-5 && held.causes === this.causesOn(day);
+  }
+
+  /** Whether it is still the weather of its day. Another luck or another record makes it old. */
+  private isTrue(held: Held): boolean {
+    return held.causes === this.causesOn(held.day);
+  }
+
+  /** Whether one moment becomes the other as days pass, so that a picture may stand between them. */
+  private isNext(shown: Held, coming: Held): boolean {
+    return isNear(shown, coming) && this.isTrue(shown) && this.isTrue(coming);
   }
 
   /** Tells the shaders about a moment. */

@@ -15,16 +15,17 @@ const look = createLook(planet, facts);
 const frame = frameAt([0.6, 0.36, Math.sqrt(1 - 0.6 ** 2 - 0.36 ** 2)], look.radius);
 const clouds = buildCloudMap(look, planet.parameters, facts, frame, 1)!;
 
-const at = (day: number, seconds: number, runs: Runs): WeatherMoment => ({
-  ...{ day, seconds, runs, seed: 1 },
+const at = (day: number, seconds: number, runs: Runs, seed = 1): WeatherMoment => ({
+  ...{ day, seconds, runs, seed },
   stormsOn: (on) => (on > 300 ? [{ begins: 300, comes: 301, leaves: null }] : []),
 });
 /** Weather over the town and beside it, as a day by itself would have it. */
 const PLACES = [frame.up, around(frame.up, 0.4), around(frame.up, -0.3)];
-const exactly = (day: number): number[] => {
+const exactly = (day: number, seed = 1, earlier?: WeatherMoment['stormsOn']): number[] => {
   const map = new WeatherMap({ value: null }, 64);
   map.setWorld(clouds, facts, look.radius);
-  map.leap(at(day, 0, 'stands'));
+  const moment = at(day, 0, 'stands', seed);
+  map.leap({ ...moment, stormsOn: earlier ?? moment.stormsOn });
   return PLACES.map((place) => map.rankAt(place));
 };
 
@@ -47,9 +48,9 @@ function page(first: number) {
       most = 0;
       return answer;
     },
-    show(day: number, seconds: number, runs: Runs): void {
+    show(day: number, seconds: number, runs: Runs, more: Partial<WeatherMoment> = {}): void {
       const [share, turn] = [map.share, map.turn];
-      map.follow(at(day, seconds, runs));
+      map.follow({ ...at(day, seconds, runs), ...more });
       halves.length = 0;
       if (map.isDrawing) map.draw(draw, map.stripsNow);
       // Nobody may see a half of the map while it is drawn.
@@ -132,6 +133,26 @@ describe('the map of the weather', () => {
     for (let i = 0; i < 30; i += 1) shown.show(day, 1 / 30, 'stands');
     expect(shown.seen).toEqual(rests);
     exactly(day).forEach((value, i) => expect(shown.seen[i]).toBeCloseTo(value, 1));
+  });
+
+  it('melts into the sky of another luck or record while the clock stands', () => {
+    const day = 100.3;
+    const stormy: WeatherMoment['stormsOn'] = () => [{ begins: 90, comes: 91, leaves: null }];
+    // After days that have passed slowly, the picture stands between two moments.
+    for (const passes of [0, 300]) {
+      const shown = page(day - passes * (WEEK_AN_HOUR / 30));
+      for (let i = passes - 1; i >= 0; i -= 1)
+        shown.show(day - i * (WEEK_AN_HOUR / 30), 1 / 30, 'lives');
+      for (const [seed, record] of [[2], [1], [1, stormy], [1]] as const) {
+        const more = { seed, ...(record && { stormsOn: record }) };
+        for (let i = 0; i < 240; i += 1) shown.show(day, 1 / 30, 'stands', more);
+        exactly(day, seed, record).forEach((value, i) =>
+          expect(shown.seen[i], `luck ${seed}, ${passes}`).toBeCloseTo(value, 6),
+        );
+        expect(shown.map.isChanging).toBe(false);
+      }
+      expect(shown.leap()).toBeLessThan(0.08);
+    }
   });
 
   it('melts into a day far away, and then shows exactly that', () => {
