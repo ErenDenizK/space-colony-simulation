@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: The turn between two windows, after a review
+
+- **A single pair of homes proves nothing about a turn.** The flight had been checked on some pairs and looked right. A run over some hundred pairs in each of several towns found the ones that pass right over the hill or face nearly the same way. Then the same run after each repair found what the repair had broken: once a jump of 99 m, once a jolt over the hill.
+- **A guard for the last moment must not take part in the plan.** The eye was held above the ground also while its way was worked out. So the search for the rise saw no hill, and the eye scraped over the top.
+- **A test for a rare fault has to be tried against the fault.** The first test for the hill passed with the repair taken out, on five pairs that had failed elsewhere, because the town in the test was built on coarser ground and stood in another place. It now puts up a hill of its own.
+
 ## 2026-12-28: One house, after a doubter had looked
 
 - **The tests were green, and people walked through the house.** Every rehearsal but the one in the tests had it, and some 1,500 pictures of one stretch showed somebody in a cart. The tests asked what the builder had thought of. The doubter asked what the promise says, in six rehearsals, and wrote a probe that looks at every picture. All repairs were then measured with that probe.
