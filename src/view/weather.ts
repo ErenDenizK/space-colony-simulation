@@ -3,7 +3,7 @@
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import { buildAirTables, type AirTable, type AirTables } from './air.ts';
-import type { Look, Medium, Rgb } from './look.ts';
+import type { CloudLook, Look, Medium, Rgb } from './look.ts';
 
 /** Depths of a storm overhead for which the air is worked out ahead of time. */
 const DEPTHS = [1.3, 4, 10] as const;
@@ -32,6 +32,24 @@ export function wetStorm(look: Look, depth: number): number {
   return look.stormFog > 0 ? -Math.expm1(-0.55 * depth) : 0;
 }
 
+/**
+ * Clouds in a storm. Where storms carry dust, they stay as they are. Elsewhere they are the storm:
+ * they grow, thicken, and drift over the gap that a calm day leaves around the town.
+ */
+export function cloudsIn(
+  look: Look,
+  depth: number,
+): Pick<CloudLook, 'coverage' | 'opticalDepth' | 'fair'> {
+  const { coverage, opticalDepth, fair } = look.cloud;
+  const strength = coverage > 0 ? wetStorm(look, depth) : 0;
+  if (strength === 0) return { coverage, opticalDepth, fair };
+  return {
+    coverage: 1 - (1 - coverage) * (1 - 0.5 * strength),
+    opticalDepth: opticalDepth * (1 + 0.6 * strength),
+    fair: lerp(fair, 1.25, strength),
+  };
+}
+
 /** The haze of a planet with a storm in it. The storm carries what hangs there in calm weather. */
 export function hazeIn(look: Look, depth: number): Medium {
   const { haze, storm, stormFog } = look;
@@ -42,7 +60,7 @@ export function hazeIn(look: Look, depth: number): Medium {
     const extinction = channels.map((c) => haze.extinction[c] + stormFog * wet);
     const share = channels.map((c) => (stormFog * wet) / extinction[c]!);
     return {
-      scaleHeight: haze.scaleHeight * lerp(1, 0.4, wet * smoothstep(0.3, 0.8, share[1]!)),
+      scaleHeight: haze.scaleHeight * lerp(1, 0.4, wet),
       extinction: extinction as unknown as Rgb,
       albedo: channels.map((c) => lerp(haze.albedo[c], 0.99, share[c]!)) as unknown as Rgb,
       forward: channels.map((c) => lerp(haze.forward[c], 0.72, share[c]!)) as unknown as Rgb,
@@ -72,11 +90,8 @@ export function buildStormAir(look: Look): StormAir {
   return DEPTHS.map((depth) => buildAirTables({ ...look, haze: hazeIn(look, depth) }));
 }
 
-/** Where storms are written down. */
-export type StormRecord = Pick<ColonyState, 'environment'>;
-
 /** How deep the storm over the settlement is on a day. 0 in calm weather. */
-export function stormDepthOn({ environment }: StormRecord, day: number): number {
+export function stormDepthOn({ environment }: ColonyState, day: number): number {
   let depth = 0;
   for (const storm of environment.storms) {
     if (day < storm.startDay || day > storm.endDay + SETTLE_DAYS) continue;
