@@ -23,7 +23,6 @@ import { MIRRORED, MIRRORED_SKY_FRAGMENT } from './shaders/mirrored-sky.ts';
 const CAUSES = [
   'uRadius',
   'uAirShape',
-  'uBend',
   'uGas',
   'uHaze',
   'uHazeAlbedo',

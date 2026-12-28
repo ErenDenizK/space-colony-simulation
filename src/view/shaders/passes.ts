@@ -1289,7 +1289,7 @@ void main() {
   outKept = vec4(1.0);
   if (t1 <= t0) return;
 
-  float cosine = dot(ray, uStarDirection);
+  float cosine = dot(ray, uTrue.xyz);
   vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
@@ -1414,6 +1414,15 @@ void main() {
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
+  // The drawn planet is far too round for its air, so the shadow that it throws into the sky would rise as a
+  // wall. Whoever looks past the land looks through air that bends as slowly as over the real planet.
+  bool trueRound = open && uTrue.w > uRadius * 1.01;
+  vec3 wide = normalize(from) * (uTrue.w + height0);
+  if (trueRound && first.kept >= 1.0) {
+    t1 = sphere(wide, ray, uTrue.w + uAirShape.x).y;
+    vec2 hit = sphere(wide, ray, uTrue.w);
+    if (hit.x > 0.0 && hit.x < hit.y) t1 = min(t1, hit.x);
+  }
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
   vec3 gasBelow = uGas * uThin.x;
   vec3 hazeBelow = uHaze * uThin.x;
@@ -1427,8 +1436,6 @@ void main() {
   float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
   vec3 bow = uBow.w > 0.0 ? bowOf(cosine) : vec3(0.0);
   // What clouds leave of a light behind them. The march below forgets where they were.
-  float mine = dot(normalize(from), uStarDirection);
-  float bends = mix(uBend, 1.0, max(uFar, smoothstep(0.02, -0.06, mine)));
   vec4 hang = vec4(first.at, first.kept, second.at, second.kept);
   float before = 0.0;
   vec3 along[STEPS + 1];
@@ -1443,8 +1450,15 @@ void main() {
     vec3 p = from + ray * t;
     float r = length(p);
     float height = max(r - uRadius, 0.0);
-    float sine = mix(mine, dot(p, uStarDirection) / r, bends);
+    float sine = dot(p, uStarDirection) / r;
     vec3 site = p + uCenter;
+    if (trueRound) {
+      vec3 q = wide + ray * t;
+      r = length(q);
+      height = max(r - uTrue.w, 0.0);
+      sine = dot(q, uTrue.xyz) / r;
+      if (sine < 0.0) sine = -sin(1.5708 * (1.0 - exp(-uPace * asin(min(-sine, 1.0)) / 1.5708)) / (1.0 - exp(-uPace)));
+    }
     float high = airHeight(height);
     vec3 gas = gasBelow * exp(-high / uAirShape.y);
     vec3 haze = hazeBelow * exp(-high / uAirShape.z);
@@ -2150,10 +2164,10 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform float uHold;
 uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
+uniform vec4 uFilm; // under a low star: share of all this, stops above that brightness which the brightest light may reach, contrast above it, and contrast below
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
 uniform vec3 uShade; // color that dark places take on beside colored light
 in vec2 vUv;
@@ -2189,7 +2203,10 @@ void main() {
   float stops = log2(max(light, 1e-5) / uPivot);
   // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
   // third of it would be white.
-  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y * (stops > 0.0 ? 1.0 - 2.0 * uHold : 1.0));
+  float raised = stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y;
+  // A camera that is set for the light itself: the brighter, the closer the shades lie.
+  float held = stops > 0.0 ? uFilm.y * (1.0 - exp(-stops * uFilm.z / uFilm.y)) : stops * uFilm.w;
+  color *= exp2(mix(raised, held - stops, uFilm.x));
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
