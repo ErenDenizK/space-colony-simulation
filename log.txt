@@ -1,48 +1,7 @@
-{"name":"Orris","worldMs":3881,"runMs":0}
-61-b {"ms":383,"eye":[7594,26272,-20346],"star":0.14,"error":0,"triangles":3868866,"calls":278,"textures":10}
-{"name":"Orris","worldMs":4138,"runMs":0}
-61-a {"ms":370,"eye":[2653,26272,21554],"star":0.14,"error":0,"triangles":3829194,"calls":285,"textures":10}
-{"name":"Damulara","worldMs":3604,"runMs":0}
-64-a {"ms":325,"eye":[19205,23612,3479],"star":0.33,"error":0,"triangles":3901295,"calls":288,"textures":10}
-{"name":"Damulara","worldMs":3517,"runMs":0}
-64-b {"ms":318,"eye":[19205,23612,3479],"star":0.4,"error":0,"triangles":3767751,"calls":278,"textures":10}
-{"name":"Ilshashask","worldMs":3738,"runMs":0}
-65-b {"ms":332,"eye":[10719,39081,-30476],"star":0.14,"error":0,"triangles":3848948,"calls":274,"textures":10}
-{"name":"Ilshashask","worldMs":3669,"runMs":0}
-65-a {"ms":346,"eye":[15072,39081,28574],"star":0.14,"error":0,"triangles":3825626,"calls":263,"textures":10}
-{"name":"Moveta","worldMs":3419,"runMs":0}
-66-b {"ms":333,"eye":[5965,24136,19038],"star":0.14,"error":0,"triangles":3916931,"calls":288,"textures":10}
-{"name":"Moveta","worldMs":3416,"runMs":0}
-66-a {"ms":320,"eye":[3761,24136,-19593],"star":0.14,"error":0,"triangles":3984105,"calls":295,"textures":10}
-{"name":"Veteve","worldMs":3584,"runMs":0}
-68-a {"ms":378,"eye":[9679,29058,21983],"star":0.14,"error":0,"triangles":4066620,"calls":295,"textures":10}
-{"name":"Veteve","worldMs":3521,"runMs":0}
-68-b {"ms":452,"eye":[6402,29058,23151],"star":0.14,"error":0,"triangles":3393100,"calls":280,"textures":10}
-{"name":"Orlis","worldMs":4088,"runMs":0}
-69-a {"ms":413,"eye":[8763,32988,-25822],"star":0.14,"error":0,"triangles":3997810,"calls":284,"textures":10}
-{"name":"Orlis","worldMs":4042,"runMs":0}
-69-b {"ms":412,"eye":[9484,32988,-25566],"star":0.14,"error":0,"triangles":4092268,"calls":281,"textures":10}
-{"name":"Rononon","worldMs":3722,"runMs":0}
-70-a {"ms":382,"eye":[-17556,47515,10541],"star":0.14,"error":0,"triangles":3943715,"calls":290,"textures":10}
-{"name":"Rononon","worldMs":3542,"runMs":0}
-70-b {"ms":381,"eye":[8828,24150,17904],"star":0.14,"error":0,"triangles":4062561,"calls":297,"textures":10}
-{"name":"Lililask","worldMs":3491,"runMs":0}
-71-a {"ms":1758,"eye":[29199,35897,5289],"star":0.6,"error":0,"triangles":3493330,"calls":249,"textures":10}
-{"name":"Lililask","worldMs":3381,"runMs":0}
-71-b {"ms":381,"eye":[29199,35897,5289],"star":0.93,"error":0,"triangles":3326506,"calls":240,"textures":10}
-{"name":"Ysnyra","worldMs":3454,"runMs":0}
-72-b {"ms":408,"eye":[-16301,20041,2953],"star":0.45,"error":0,"triangles":3834657,"calls":287,"textures":10}
-{"name":"Ysnyra","worldMs":3472,"runMs":0}
-72-a {"ms":377,"eye":[-16301,20041,2953],"star":0.99,"error":0,"triangles":3323633,"calls":249,"textures":10}
-{"name":"Negotema","worldMs":3737,"runMs":0}
-73-b {"ms":448,"eye":[-30359,37323,5499],"star":0.48,"error":0,"triangles":3831786,"calls":275,"textures":10}
-{"name":"Negotema","worldMs":3689,"runMs":0}
-73-a {"ms":452,"eye":[30359,37323,5499],"star":0.75,"error":0,"triangles":3643944,"calls":258,"textures":10}
-{"name":"Ulrashara","worldMs":4111,"runMs":0}
-78-a {"ms":378,"eye":[8356,29060,-22522],"star":0.14,"error":0,"triangles":3942779,"calls":288,"textures":10}
-{"name":"Ulrashara","worldMs":3900,"runMs":0}
-78-b {"ms":398,"eye":[7874,29060,22695],"star":0.14,"error":0,"triangles":3806951,"calls":277,"textures":10}
-{"name":"Ysteth","worldMs":3547,"runMs":0}
-79-b {"ms":358,"eye":[4172,23689,19132],"star":0.14,"error":0,"triangles":3993275,"calls":294,"textures":10}
-{"name":"Ysteth","worldMs":3617,"runMs":0}
-79-a {"ms":353,"eye":[6299,23689,-18540],"star":0.14,"error":0,"triangles":4003103,"calls":295,"textures":10}
+{"name":"Maren","worldMs":6168,"runMs":141,"outcome":{"kind":"alive","day":12780,"event":474},"structures":45}
+maren-hill {"ms":75,"eye":[-246,6,-108],"star":0.75,"error":0,"triangles":3751495,"calls":610,"textures":15,"pages":{"kept":938,"drawn":1080}}
+maren-way4 {"ms":94,"eye":[-231,4,-93],"star":0.75,"error":0,"triangles":3892976,"calls":651,"textures":15,"pages":{"kept":972,"drawn":1114}}
+maren-s0.72 {"ms":62,"eye":[-122,5,15],"star":0.75,"error":0,"triangles":3952525,"calls":556,"textures":15,"pages":{"kept":1024,"drawn":1709}}
+{"name":"Mars","worldMs":4685,"runMs":265,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
+mars-evening-hill {"ms":59,"eye":[214,17,-13],"star":0.08,"error":0,"triangles":6587206,"calls":898,"textures":15,"pages":{"kept":908,"drawn":1161}}
+mars-s0.95 {"ms":68,"eye":[116,3,68],"star":0.62,"error":0,"triangles":5840394,"calls":755,"textures":15,"pages":{"kept":1024,"drawn":1944}}
