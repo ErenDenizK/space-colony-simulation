@@ -31,6 +31,7 @@ import { MarkRecord } from './marks.ts';
 import { namesOf } from './names.ts';
 import { NearStones, type Start } from './near-stones.ts';
 import { NeglectRecord } from './neglect.ts';
+import { objectModel } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
 import { touchdownsOf } from './pad.ts';
 import { Places, type HeightProbe } from './places.ts';
@@ -296,7 +297,7 @@ function* layOut(
   if (!planned.fleet) plan.paths = yield* pathsInSteps(yards, planned.paths);
   // Above the clouds, they hang on decks.
   if (before && drawn)
-    plan.paths = keepStreets(
+    plan.paths = yield* keepStreets(
       { placements: before.plan.placements, names: before.names, paths: before.plan.paths },
       { placements, names, paths: plan.paths },
       yards,
@@ -379,7 +380,27 @@ function* layOut(
   };
   yield;
   yield* layout.sites.prepare();
+  // Settling asks for all of them at once in the first picture of a town: 60 ms on a large one.
+  if (!world.look.cloudWorld && !world.look.landless)
+    for (const [row, p] of placements.entries()) {
+      if (p.structure === null || layout.slopes.has(names[row]!)) continue;
+      layout.slopes.set(names[row]!, slopeBelow({ world, terrain }, p));
+      yield;
+    }
   return { layout, traces };
+}
+
+/** How steeply the open ground rises below a thing along x and z. */
+export function slopeBelow(
+  { world, terrain }: Pick<Place, 'world' | 'terrain'>,
+  { kind, variant, x, z, scale }: Placement,
+): readonly [number, number] {
+  const { width, depth } = objectModel(kind, variant);
+  const half = 0.25 * (width + depth) * scale;
+  const rise = (dx: number, dz: number): number =>
+    (groundAt(world, terrain, x + dx, z + dz) - groundAt(world, terrain, x - dx, z - dz)) /
+    (2 * half);
+  return [rise(half, 0), rise(0, half)];
 }
 
 /**

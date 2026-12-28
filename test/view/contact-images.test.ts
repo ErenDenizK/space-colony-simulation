@@ -6,11 +6,12 @@ import { ContactImages } from '../../src/view/contact-images.ts';
 import {
   CONTACT_LAYERS,
   CONTACT_SIZE,
-  decodeLayers,
+  decodingLayers,
   encodeChannels,
   layersOf,
   type Contact,
 } from '../../src/view/objects/outline.ts';
+import { atOnce } from '../../src/view/work.ts';
 
 const LENGTH = CONTACT_LAYERS * CONTACT_SIZE * CONTACT_SIZE * 4;
 /** A contact whose image holds one number everywhere. */
@@ -81,7 +82,7 @@ describe('the images of a town', () => {
         return Math.hypot(u - 64 - channel, v - 50) / 7 - 1;
       }),
     );
-    const [before, after] = [layersOf(channels), decodeLayers(encodeChannels(channels))];
+    const [before, after] = [layersOf(channels), atOnce(decodingLayers(encodeChannels(channels)))];
     // Steps of half floats are finer the smaller the number, so both are compared in meters.
     const { fromHalfFloat } = DataUtils;
     for (let i = 0; i < before.length; i += 97)

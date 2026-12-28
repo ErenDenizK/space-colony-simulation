@@ -68,6 +68,12 @@ export function atOnce<T>(work: Generator<void, T>): T {
   return step.value;
 }
 
+/** Work that cannot be cut, for whoever wants it to take its turn. */
+// eslint-disable-next-line require-yield -- It is a single piece.
+export function* inOnePiece<T>(does: () => T): Generator<void, T> {
+  return does();
+}
+
 export class Work {
   /** Whether a still picture covers the page. Nobody sees then whether pictures come evenly. */
   isCovered = false;
