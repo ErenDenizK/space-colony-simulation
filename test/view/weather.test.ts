@@ -5,7 +5,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { buildAirTables, lightAtSite } from '../../src/view/air.ts';
 import { createLook } from '../../src/view/look.ts';
-import { airIn, buildStormAir, cloudsIn, hazeIn, stormDepthOn } from '../../src/view/weather.ts';
+import { airIn, buildStormAir, hazeIn, stormDepthOn } from '../../src/view/weather.ts';
 
 const mars = PRESETS.find(({ id }) => id === 'mars')!;
 const look = createLook(mars, derivePlanet(mars.parameters));
@@ -48,22 +48,23 @@ describe('a storm where the simulation knows no dust', () => {
   const maren = PRESETS.find(({ id }) => id === 'maren')!;
   const wet = createLook(maren, derivePlanet(maren.parameters));
 
-  it('is made of clouds and of fog so low that hills rise out of it', () => {
-    const fog = hazeIn(wet, 4);
+  // Its cloud is a front that has a place. See `clouds.test.ts`.
+  it('leaves the air clear enough to see its edge where it brings rain', () => {
+    const extinction = hazeIn(wet, 4).extinction[1];
+    expect(extinction).toBeGreaterThan(wet.haze.extinction[1]);
+    // From the town, that edge is up to 10 km away.
+    expect((extinction - wet.haze.extinction[1]) * 10_000).toBeLessThan(1);
+  });
+
+  it('is a fog so low that hills rise out of it where only snow can fall', () => {
+    const cold = { ...wet, stormFog: 0.0013 };
+    const fog = hazeIn(cold, 4);
     expect(fog.extinction[1]).toBeGreaterThan(4 * wet.haze.extinction[1]);
     expect(fog.scaleHeight).toBeLessThan(0.6 * wet.haze.scaleHeight);
-    expect(cloudsIn(wet, 4).coverage).toBeGreaterThan(wet.cloud.coverage + 0.1);
-    expect(cloudsIn(wet, 4).coverage).toBeLessThan(1);
   });
 
   it('leaves calm days and dusty worlds as they are', () => {
     expect(hazeIn(wet, 0)).toEqual(wet.haze);
-    expect(cloudsIn(wet, 0)).toEqual({
-      coverage: wet.cloud.coverage,
-      opticalDepth: wet.cloud.opticalDepth,
-      fair: wet.cloud.fair,
-    });
-    expect(cloudsIn(look, 8).coverage).toBeCloseTo(look.cloud.coverage, 10);
     expect(hazeIn(look, 8).scaleHeight).toBeGreaterThan(look.haze.scaleHeight);
   });
 });
