@@ -1,5 +1,10 @@
 
-> space-colony-simulation@0.0.0 shaders
-> node tools/shaders.ts
+ RUN  v5.1.2 .
 
-268 of 268 programs compile and link, with 15 textures at most, in 23 s (84 s for 4 browsers together).
+(node:98574) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  189 passed (189)
+      Tests  3197 passed | 140 skipped (3337)
+   Start at  07:41:56
+   Duration  234.73s (tests 75%, import 25%, transform 1%)
