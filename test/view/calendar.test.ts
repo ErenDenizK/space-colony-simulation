@@ -6,7 +6,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { foundShared, rehearsalOf, SharedLife, TRIAL } from '../../src/core/shared.ts';
-import { atOnce, Reading, type Grounds, type Place } from '../../src/view/reading.ts';
+import { Reading, type Grounds, type Place } from '../../src/view/reading.ts';
+import { atOnce } from '../../src/view/work.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { nameOf, stretchesOf, waysOf } from '../../src/view/ways.ts';

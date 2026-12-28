@@ -90,8 +90,11 @@ export function buildStormAir(look: Look): StormAir {
   return DEPTHS.map((depth) => buildAirTables({ ...look, haze: hazeIn(look, depth) }));
 }
 
+/** Where storms are written down. */
+export type StormRecord = Pick<ColonyState, 'environment'>;
+
 /** How deep the storm over the settlement is on a day. 0 in calm weather. */
-export function stormDepthOn({ environment }: ColonyState, day: number): number {
+export function stormDepthOn({ environment }: StormRecord, day: number): number {
   let depth = 0;
   for (const storm of environment.storms) {
     if (day < storm.startDay || day > storm.endDay + SETTLE_DAYS) continue;
@@ -132,5 +135,6 @@ export function airIn(calm: AirTables, storms: StormAir, depth: number): AirTabl
     scatter: mixTables(low.scatter, high.scatter, share, false),
     scatterOverDark: mixTables(low.scatterOverDark, high.scatterOverDark, share, false),
     sky: mixTables(low.sky, high.sky, share, false),
+    sides: mixTables(low.sides, high.sides, share, false),
   };
 }
