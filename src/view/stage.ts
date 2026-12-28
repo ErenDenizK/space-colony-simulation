@@ -69,7 +69,6 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
-import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { lotsOf } from './shaders/cut.ts';
@@ -129,6 +128,7 @@ import {
   type Progress,
   type Use,
 } from './first-draws.ts';
+import { trialList } from './trial-lists.ts';
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
@@ -854,7 +854,7 @@ export class Stage {
       (one) => this.programs.numberOf(one),
     );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
-    this.prepareContext();
+    takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -868,7 +868,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
-      this.prepareContext();
+      takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
       this.mirroredSky.forget();
@@ -1491,18 +1491,22 @@ export class Stage {
     const { corners, index } = landCorners(mesh);
     // A deck of clouds is no surface. The pass that draws the air draws it.
     const { terrain, smooth, blocks, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
-    for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
-      const isBlocks = i >= GROUND_PATCHES;
+    const trial = look.cloudWorld ? mesh : trialList(mesh);
+    const trialIndex = trial === mesh ? index : new BufferAttribute(trial.indices, 1);
+    for (const [pass, patches] of [look.cloudWorld ? [] : mesh.patches, trial === mesh ? [] : trial.patches].entries())
+    for (const [i, patch] of patches.entries()) {
+      const isBlocks = pass === 0 ? i >= GROUND_PATCHES : Boolean((patch as { isBlocks?: boolean }).isBlocks);
       const [x, , z] = patch.center;
       const dry = world.sea ? dryLand : this.isCratered(x, z, patch.radius) ? terrain : smooth;
       const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
       const ball = new Sphere(new Vector3(...patch.center), patch.radius);
       const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
         if (count === 0) return;
+        if (trial !== mesh && (to === this.terrain) !== (pass === 1)) return;
         const geometry = new BufferGeometry();
         for (const [attribute, values] of Object.entries(corners))
           geometry.setAttribute(attribute, values);
-        geometry.setIndex(index);
+        geometry.setIndex(pass === 0 ? index : trialIndex);
         geometry.setDrawRange(patch.start + from, count);
         // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
         geometry.boundingSphere = ball;
@@ -1552,20 +1556,12 @@ export class Stage {
     askForPlainest();
   }
 
-  /** What a new context has to be told once, at the start and after the card has dropped everything. */
-  private prepareContext(): void {
-    const { renderer } = this;
-    takeFirstCorner(renderer.getContext());
-    rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
-  }
-
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
     this.warmsBehind = false;
     this.isNewCard = false;
-    this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
     const { first, now, later } = this.groundPrograms(world);
@@ -1600,7 +1596,6 @@ export class Stage {
    * they wait for.
    */
   warmUp(occasion: Occasion): void {
-    this.programs.isSeen = true;
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
     const isAwaited = occasion === 'awaited' || this.isMissing || this.eyes.isWaiting;
@@ -2019,7 +2014,7 @@ export class Stage {
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
     if (!this.pages || !world.pageMap) return;
-    const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
+    const { attributes, index } = (this.terrainDepth.children[0] as Mesh).geometry;
     const geometry = new BufferGeometry();
     geometry.attributes = attributes;
     geometry.setIndex(index);
@@ -3469,6 +3464,10 @@ export class Stage {
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
+    if (location.search.includes('skip=near')) {
+      this.nearGround.mesh.visible = false;
+      (this.shared.uNearGround!.value as Vector4).w = 0;
+    }
     // From far away, spray is part of the white line along the shore.
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
