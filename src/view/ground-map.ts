@@ -32,7 +32,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { smoothstep } from '../core/math.ts';
-import { ContactImages } from './contact.ts';
+import { ContactImages } from './contact-images.ts';
 import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
 import { TRACE_CODES } from './traces.ts';
@@ -65,6 +65,7 @@ export const NOTHING: Settling = {
   traces: [],
   isRough: false,
   vague: [],
+  kinds: 0,
 };
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -253,7 +254,7 @@ export class GroundMap {
     { height, reach, snow }: Bank,
     { sink, pressing, bowl }: Treading,
   ): void {
-    const { pads, obstacles, doorsteps, touching, sills, traces } = settling;
+    const { pads, obstacles, doorsteps, touching, sills, traces, kinds } = settling;
     const before = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
       one.toArray(),
     );
@@ -307,7 +308,11 @@ export class GroundMap {
         ...[d.used, d.worn, 0, 0],
       ]),
     );
-    const images = this.contacts.numbers(touching.map(({ contact }) => contact));
+    const images = this.contacts.numbers(
+      touching.map(({ contact }) => contact),
+      // Shapes that the page builds itself, such as scaffolds, come and go beside them.
+      kinds + 8,
+    );
     this.contactImages.value = this.contacts.texture;
     this.lay(
       this.sills,
@@ -503,6 +508,7 @@ export class GroundMap {
     withStones: boolean,
   ): void {
     const { renderer, tile } = this;
+    this.contacts.send(renderer, true);
     tile.set(x, y, z, right);
     this.strewn.visible = withStones;
     target.scissorTest = true;
