@@ -6,7 +6,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SIGN_IN } from '../workshop/post.ts';
 
@@ -15,6 +15,8 @@ const BRANCH = 'refs/heads/pages';
 const SENT = 'refs/sent/pages';
 /** Under this name the folder remembers its server. A trial with another one would empty it. */
 const HOME = 'pages.home';
+const FOREIGN =
+  'holds something else. Name an empty folder with --site, or one that does not exist.';
 
 export class Branch {
   readonly site: string;
@@ -29,9 +31,14 @@ export class Branch {
       const known = this.home();
       if (known !== null && known !== remote)
         throw new Error(`${site} belongs to ${known}. Give ${remote} another folder with --site.`);
-      if (known === null) this.git('config', HOME, remote);
+      if (known === null) {
+        if (!this.at(BRANCH) && !this.at(SENT)) throw new Error(`${site} ${FOREIGN}`);
+        this.git('config', HOME, remote);
+      }
       return;
     }
+    // Everything in the folder goes out, and what does not belong to the site is deleted here.
+    if (existsSync(site) && readdirSync(site).length > 0) throw new Error(`${site} ${FOREIGN}`);
     mkdirSync(site, { recursive: true });
     this.git('init', '--quiet', '--initial-branch=pages');
     this.git('config', 'core.logAllRefUpdates', 'false');

@@ -205,6 +205,18 @@ describe('orders', () => {
     const { site } = published();
     expect(() => new Branch(site, server())).toThrow('--site');
     expect(namesOf(buildsIn(site))).toEqual(['1-a', '1-b']);
+  });
+
+  it('keeps out of a folder in which something else lies, and leaves it as it is', () => {
+    const remote = server();
+    const site = folder();
+    writeFileSync(join(site, 'letter.md'), 'mine');
+    expect(() => new Branch(site, remote)).toThrow('--site');
+    expect(readdirSync(site)).toEqual(['letter.md']);
+    // Another repository is no site either.
+    git(site, 'init', '--quiet');
+    expect(() => new Branch(site, remote)).toThrow('--site');
+    expect(readdirSync(site).sort()).toEqual(['.git', 'letter.md']);
   }, 60_000);
 });
 
