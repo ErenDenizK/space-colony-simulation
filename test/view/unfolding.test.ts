@@ -175,6 +175,8 @@ describe('people at home', () => {
     expect(rooms.isWaiting(7)).toBe(true);
     expect(rooms.fit([woman], 2, () => 0, watch)).toEqual([woman]);
     expect(rooms.isWaiting(7)).toBe(false);
+    // Without another look, the lamp would stay out for as long as the hour stands still.
+    expect(rooms.isSettled).toBe(false);
     expect(rooms.fit([], 3, () => null, watch)).toEqual([]);
     expect(rooms.isSettled).toBe(true);
   });
@@ -195,6 +197,18 @@ describe('people at home', () => {
       expect(rooms.isWaiting(7)).toBe(false);
     }
     rooms.fit([somebody(4)], 61, () => 1, rests!);
+    expect(rooms.isWaiting(7)).toBe(true);
+  });
+
+  it('stay as they are while the eye turns away from them', () => {
+    const rooms = new Rooms();
+    const watch = { atOnce: false, playing: false };
+    const [child, woman] = [somebody(1), somebody(2)];
+    rooms.fit([child], 0, () => 1, watch);
+    expect(rooms.fit([woman], 1, () => 1, { ...watch, isLeft: () => true })).toEqual([child]);
+    expect([rooms.isWaiting(7), rooms.hasKept]).toEqual([false, true]);
+    rooms.fit([woman], 2, () => 1, watch);
+    expect(rooms.hasKept).toBe(false);
     expect(rooms.isWaiting(7)).toBe(true);
   });
 

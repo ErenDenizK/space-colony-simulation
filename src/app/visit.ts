@@ -202,8 +202,6 @@ export class Visit {
   private readonly jobs = new Jobs();
   /** What covers for the picture until the first one is there, on pages that have it. */
   private readonly curtain: Arrival | null;
-  /** What the face has drawn behind the first still picture, or null as long as there was none. */
-  private rehearsed: Promise<void> | null = null;
   /** The noise and the waves that all worlds share. They are only made once. */
   private readonly patterns = this.jobs.patterns().then(takePatterns, (error: unknown) => {
     // They are made on the page then, which takes longer.
@@ -329,11 +327,6 @@ export class Visit {
   private reshapeAt = Infinity;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
   private clearing: { isDone: boolean } | null = null;
-  /**
-   * Whether the card finishes the pictures behind the still one. They are never shown, so the browser does not wait
-   * for them: the page would ask for one after another, and the first live one would stand behind all of them.
-   */
-  private catchesUp = false;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -1277,8 +1270,6 @@ export class Visit {
     const wanted = this.planet;
     // Nobody may see one world under the name of another.
     if (curtain?.isUp && !this.hasStill) curtain.cover(null);
-    if (curtain?.isUp && this.hasStill)
-      this.rehearsed ??= this.face.rehearse?.(curtain.picture) ?? null;
     let world: WorldData | null;
     let survey: Survey | null;
     try {
@@ -1321,8 +1312,6 @@ export class Visit {
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
-      // It would be taken for the time that a first draw needs.
-      await this.rehearsed;
       // The first picture needs many of these programs, and would stop the page for seconds without a sign.
       const count = (progress: Progress): void =>
         curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
@@ -1337,8 +1326,7 @@ export class Visit {
       this.slideEnd = 0;
       this.redraw();
       await this.nextPicture();
-      this.catchesUp = false;
-      await view.stage.drawn(MOST_FOR_CARD).finally(() => (this.catchesUp = false));
+      await view.stage.drawn(MOST_FOR_CARD);
       if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
@@ -1871,7 +1859,6 @@ export class Visit {
     const isHidden =
       stage.warmsBehind ||
       this.clearing !== null ||
-      this.catchesUp ||
       (!this.worldReady && this.curtain?.isUp === true);
     if (this.dirty && !isHidden) {
       Object.assign(this.view.covered, this.face.covered());
