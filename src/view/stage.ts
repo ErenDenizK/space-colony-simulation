@@ -311,7 +311,8 @@ const GLOW_ON_FILM = 3.2;
  */
 const FAIR_ENDS = [4000, 22_000] as const;
 /** Stops above the adapted eye that the sky around a low star may reach. */
-const ROOM_AT_DUSK = 2.2;
+const DULL = 0;
+const ROOM_AT_DUSK = 1.7;
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
@@ -2280,7 +2281,7 @@ export class Stage {
     develop.uColorfulness!.value =
       1 +
       (contrast - 1 - 2.4 * veil) * CONTRAST_COLORS -
-      (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
+      (dusk * DULL + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
