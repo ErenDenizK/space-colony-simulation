@@ -4,6 +4,7 @@ import type { Planet } from '../../src/core/planet/parameters.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { ringsOf, triangleAt } from '../../src/view/drawn-ground.ts';
 import { LAND, SHORE, icesNear, kindsOf, type SeaWork } from '../../src/view/open-sea.ts';
+import { KNOWN_ABOVE } from '../../src/view/sea-bed.ts';
 import { highestMark } from '../../src/view/sea-marks.ts';
 import { ICE } from '../../src/view/shaders/ice.ts';
 import { BEACH, SURF, SWELL, WATER } from '../../src/view/shaders/sea.ts';
@@ -422,5 +423,29 @@ describe.each(WORLDS)('dry land beside the sea of %s', (name, world) => {
     );
     expect(lowest).toBeGreaterThan(border);
     expect(lowest).toBeLessThan(border + 0.3);
+  });
+});
+
+describe.each(['maren', 'trappist-1e'])('a bed that the tide has bared on %s', (name) => {
+  it('leaves no mark of the last high water on dry land, or a step would show at its border', () => {
+    const world = buildWorld(planetOf(name), 160, { fallen: 1 });
+    const { values, size, middle, half } = world.bed!;
+    const marks = marksOf(waterOf(world, 1.25));
+    // The shader asks the bed only well inside of its map. See `bedShare`.
+    const on = (place: number, axis: 0 | 1): number => (place - middle[axis]) / half;
+    const cell = (along: number): number => Math.round((along * 0.5 + 0.5) * size - 0.5);
+    let asked = 0;
+    let marked = 0;
+    for (const { x, z, kind } of cornersOf(world)) {
+      if (kind !== LAND || Math.max(Math.abs(on(x, 0)), Math.abs(on(z, 1))) > 0.95) continue;
+      // The height that `aboveHighAt` gives to the program of the shore.
+      const above = -values[(cell(on(z, 1)) * size + cell(on(x, 0))) * 4 + 3]! - 0.5;
+      asked += 1;
+      if (Math.max(...marks(above, 1)) > 0) marked += 1;
+    }
+    expect(asked).toBeGreaterThan(5000);
+    // At the foot of a cliff the map can lie lower than the triangles.
+    expect(marked).toBeLessThan(0.001 * asked);
+    expect(workOf(world).highestMark).toBeLessThan(KNOWN_ABOVE);
   });
 });
