@@ -50,6 +50,7 @@ const LEAST_SEGMENTS = 24;
 const EVENING_HOUR = 0.76;
 
 export interface WorldData {
+  facts: PlanetFacts;
   look: Look;
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
@@ -159,8 +160,9 @@ export function buildWorld(
     ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
     : mesh;
   tell('clouds');
-  const clouds = buildCloudMap(look, planet.parameters, frame);
+  const clouds = buildCloudMap(look, planet.parameters, facts, frame, surface.wind);
   return {
+    facts,
     look,
     air,
     adapted: adaptedTo(look, air),

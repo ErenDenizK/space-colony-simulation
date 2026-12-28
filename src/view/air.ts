@@ -90,9 +90,30 @@ class AirModel {
 const T_WIDTH = 160;
 const T_HEIGHT = 48;
 
+/**
+ * How many times as much air the ray of a star crosses as one from straight above. `round` is the radius
+ * of the planet over the scale height of its air. This is Chapman's function, with a close bound for the
+ * error function in it (Abramowitz and Stegun 7.1.13).
+ */
+export function airOnWay(sine: number, round: number): number {
+  const t = Math.max(sine, 0) * Math.sqrt(round / 2);
+  return Math.sqrt(2 * round) / (t + Math.sqrt(t * t + 4 / Math.PI));
+}
+
+/**
+ * How much of a star's light arrives at each height.
+ *
+ * The planet of the picture is far smaller than the real one, and its air is nearly as deep. So the ray of
+ * a low star leaves that air after a part of its real way: on Maren after four tenths. Every evening would
+ * be yellow. So the gas on a low ray counts as often as it does over the real planet. Haze stays as it is
+ * drawn, because its depth was chosen by looking along the ground and not upward.
+ */
 function transmittanceTable(model: AirModel): AirTable {
   const data = new Float32Array(T_WIDTH * T_HEIGHT * 4);
   const { bottom, top } = model;
+  const { gas, radiusKilometers, scaleHeightKilometers } = model.look;
+  const real = radiusKilometers / Math.max(scaleHeightKilometers, 1e-3);
+  const drawn = bottom / gas.scaleHeight;
   const horizon = Math.sqrt(top * top - bottom * bottom);
   for (let y = 0; y < T_HEIGHT; y += 1) {
     const rho = (horizon * y) / (T_HEIGHT - 1);
@@ -105,13 +126,15 @@ function transmittanceTable(model: AirModel): AirTable {
         d < 1e-6
           ? 1
           : Math.min(1, Math.max(-1, (horizon * horizon - rho * rho - d * d) / (2 * r * d)));
+      const longer = Math.max(1, airOnWay(mu, real) / airOnWay(mu, drawn)) - 1;
       const depth: Triple = [0, 0, 0];
       const steps = 48;
       for (let i = 0; i < steps; i += 1) {
         const t = (d * (i + 0.5)) / steps;
         const height = Math.sqrt(r * r + t * t + 2 * r * mu * t) - bottom;
         model.sample(height);
-        for (let c = 0; c < 3; c += 1) depth[c]! += (model.lost[c]! * d) / steps;
+        for (let c = 0; c < 3; c += 1)
+          depth[c]! += ((model.lost[c]! + model.gasShare[c]! * longer) * d) / steps;
       }
       const at = (y * T_WIDTH + x) * 4;
       for (let c = 0; c < 3; c += 1) data[at + c] = Math.exp(-depth[c]!);
@@ -344,6 +367,8 @@ function hazePhase(forward: number, cosine: number): number {
 
 const K_WIDTH = 48;
 const K_HEIGHT = 8;
+/** Share of the drawn air up to which the light of the sky is known. */
+const SKY_REACHES = 0.6;
 /** Half of them count, because the sky is the same on both sides of the star. */
 const K_DIRECTIONS = 80;
 
@@ -412,7 +437,7 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
   const { bottom, top } = model;
   const glance = glancer(model, transmittance, scatter);
   for (let y = 0; y < K_HEIGHT; y += 1) {
-    const r = bottom + (top - bottom) * Math.pow(y / (K_HEIGHT - 1), 2) * 0.6 + 1;
+    const r = bottom + (top - bottom) * Math.pow(y / (K_HEIGHT - 1), 2) * SKY_REACHES + 1;
     for (let x = 0; x < K_WIDTH; x += 1) {
       const sine = LOWEST_SINE + ((1 - LOWEST_SINE) * x) / (K_WIDTH - 1);
       const total: Triple = [0, 0, 0];
@@ -530,6 +555,24 @@ export function sidesOf({ sides }: AirTables, sine: number): Record<keyof typeof
     away: readRow(sides, sine, SIDES.away),
     beside: readRow(sides, sine, SIDES.beside),
   };
+}
+
+/**
+ * What falls on the top of a closed cloud, per unit of starlight. Both the star and the sky are asked up
+ * there. By a low star, the sky of the ground is yellow and that above the clouds still blue, so the light
+ * that comes through a storm would turn olive.
+ */
+export function lightOnClouds(look: Look, tables: AirTables, sine: number): Triple {
+  const model = new AirModel(look);
+  const direct: Triple = [0, 0, 0];
+  starlightAt(model, tables.transmittance, model.bottom + look.cloud.top, sine, direct);
+  const row = Math.sqrt(look.cloud.top / ((model.top - model.bottom) * SKY_REACHES));
+  const at = Math.min(row, 1) * (K_HEIGHT - 1);
+  const low = Math.min(Math.floor(at), K_HEIGHT - 2);
+  const [below, above] = [readRow(tables.sky, sine, low), readRow(tables.sky, sine, low + 1)];
+  return direct.map(
+    (c, i) => c * Math.max(sine, 0) + below[i]! * (1 - (at - low)) + above[i]! * (at - low),
+  ) as unknown as Triple;
 }
 
 /** Starlight and skylight at the settlement, for choosing an exposure. */
