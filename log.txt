@@ -1,0 +1,30 @@
+
+ RUN  v5.1.2 .
+
+ ❯ test/view/objects.test.ts (382 tests | 2 failed) 344ms
+   ❯ the catalog (73)
+     × has a model for each version: cloth-act 3ms
+     × has a model for each version: scaffold-stick 6ms
+(node:42886) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/view/objects.test.ts > the catalog > has a model for each version: cloth-act
+ FAIL  test/view/objects.test.ts > the catalog > has a model for each version: scaffold-stick
+AssertionError: expected -Infinity to be greater than 0
+ ❯ test/view/objects.test.ts:98:29
+     96|       for (let variant = 0; variant < variants; variant += 1) {
+     97|         const model = create(variant);
+     98|         expect(model.width).toBeGreaterThan(0);
+       |                             ^
+     99|         expect(model.levels.length).toBeGreaterThan(0);
+    100|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 184 passed (185)
+      Tests  2 failed | 3177 passed | 140 skipped (3319)
+   Start at  08:24:45
+   Duration  259.88s (tests 78%, import 22%)
