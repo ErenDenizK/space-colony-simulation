@@ -119,6 +119,7 @@ import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
+import { FirstDraws, tinyCopies, tinyLike, type Use } from './first-draws.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
@@ -649,6 +650,12 @@ export class Stage {
   /** Makes programs while the page goes on. */
   readonly programs: Programs;
   private foresees = false;
+  /** Draws once with each program before a picture needs it. */
+  private readonly firstDraws: FirstDraws;
+  /** Tiny images of each kind that something is drawn into, and tiny corners of each layout. */
+  private tiny: ReturnType<Stage['tinyThings']> | null = null;
+  /** Whether the programs of the other eyes have been asked for in this world. */
+  private eyesAsked = false;
   /** The noise that all shaders share. It is empty until there is a world. */
   private readonly noise: Data3DTexture;
   private readonly towns = new Set<Town>();
@@ -737,6 +744,11 @@ export class Stage {
     });
     this.programs = new Programs(this.renderer);
     this.programs.onReady = () => this.onChange();
+    this.firstDraws = new FirstDraws(
+      this.renderer,
+      (one) => this.programs.isReady(one),
+      (one) => this.programs.numberOf(one),
+    );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
     takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
@@ -759,7 +771,8 @@ export class Stage {
       MOTIONS.forget();
       this.pages?.forget();
       this.programs.forget();
-      if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
+      this.firstDraws.forget();
+      if (this.foresees && this.world) this.getReadyFor(this.world);
     });
 
     const noise = new Data3DTexture(null, NOISE_SIDE, NOISE_SIDE, NOISE_SIDE);
@@ -1391,7 +1404,7 @@ export class Stage {
           : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
-    if (this.foresees) this.programs.prepare(this.allPrograms(world));
+    if (this.foresees) this.getReadyFor(world);
   }
 
   /**
@@ -1404,6 +1417,103 @@ export class Stage {
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
+  }
+
+  /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
+  private getReadyFor(world: WorldData): void {
+    this.programs.prepare(this.allPrograms(world));
+    this.firstDraws.expect(this.firstUses(world));
+    this.eyes.expect([...this.groundPrograms(world), ...this.samples]);
+    this.eyesAsked = false;
+    this.eyes.isReady = (one) => this.canDraw(one);
+    this.eyes.onWish = (materials) => this.programs.prepare(materials);
+  }
+
+  /**
+   * Draws out of sight with up to so many programs that no picture has used yet. The page calls it after
+   * each picture, once the first one is there. When the world is ready, the other eyes follow.
+   */
+  warmUp(most: number): void {
+    const { world, firstDraws, programs, eyes } = this;
+    if (!world || !this.foresees) return;
+    if (firstDraws.draw(most) > 0 || this.eyesAsked || programs.isBusy || firstDraws.isCold) return;
+    this.eyesAsked = true;
+    const { eye, laid, ground, copies, screen } = (this.tiny ??= this.tinyThings());
+    const uses: Use[] = [];
+    for (const { inside, over } of eyes.foreseen()) {
+      programs.prepare([...inside, over]);
+      const isThing = (one: RawShaderMaterial): boolean =>
+        one.vertexShader.includes('in vec4 trait;');
+      for (const material of inside)
+        for (const corners of isThing(material) ? copies : [ground])
+          uses.push({ material, corners, way: isThing(material) ? 'many' : 'one', into: eye });
+      uses.push({ material: over, corners: screen, way: 'one', into: laid });
+    }
+    firstDraws.expect(uses);
+  }
+
+  private tinyThings() {
+    const picture = { type: HalfFloatType, depthBuffer: false };
+    const { nearGround, quality } = this;
+    return {
+      scene: new WebGLRenderTarget(8, 8, {
+        type: HalfFloatType,
+        samples: quality.samples,
+        depthTexture: new DepthTexture(8, 8, FloatType),
+      }),
+      eye: this.eyes.imageForScene(8, 8),
+      laid: new WebGLRenderTarget(8, 8, picture),
+      composed: new WebGLRenderTarget(8, 8, { ...picture, depthBuffer: true }),
+      shadow: this.depthTarget(8, 8),
+      ground: tinyLike(nearGround.mesh.geometry),
+      copies: tinyCopies(),
+      screen: tinyLike(wholeScreen()),
+      layers: new Map(
+        this.town.settledLayers.map((one) => [one.material as Material, tinyLike(one.geometry)]),
+      ),
+    };
+  }
+
+  /** How each program of a world is used, in the order in which the eye comes to it. */
+  private firstUses(world: WorldData): Use[] {
+    const { scene, laid, composed, shadow, ground, copies, screen, layers } = (this.tiny ??=
+      this.tinyThings());
+    const { terrainDepth } = this.materials;
+    const things = [...this.samples, this.depthSample];
+    const isLine = (one: Material): boolean => (one as RawShaderMaterial).defines?.BAR === 'FAR';
+    return [
+      ...this.groundPrograms(world).map((material): Use => ({
+        material,
+        corners: ground,
+        way: 'one',
+        into: scene,
+      })),
+      { material: terrainDepth, corners: ground, way: 'one', into: shadow },
+      ...things.flatMap((material) =>
+        copies.map((corners): Use => ({
+          ...{ material, corners, way: 'many' },
+          into: material === this.depthSample ? shadow : isLine(material) ? composed : scene,
+        })),
+      ),
+      ...[...layers].map(([material, corners]): Use => ({
+        material,
+        corners,
+        way: 'one',
+        into: laid,
+      })),
+      { material: this.lensMaterial, corners: screen, way: 'one', into: composed },
+    ];
+  }
+
+  /** What draws the ground of a world, from far away and from nearby. */
+  private groundPrograms(world: WorldData): Material[] {
+    const all = this.allPrograms(world) as RawShaderMaterial[];
+    const { terrainDepth } = this.materials;
+    return all.filter(
+      (one) =>
+        one !== terrainDepth &&
+        (one.vertexShader === TERRAIN_VERTEX || one.vertexShader === OPEN_SEA_VERTEX),
+    );
   }
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
@@ -1445,6 +1555,12 @@ export class Stage {
       !this.foresees ||
       this.allPrograms(this.world).every((one) => this.canDraw(one))
     );
+  }
+
+  /** Whether each of those programs has also drawn once, so that no picture on the way waits for one. */
+  get isWarm(): boolean {
+    // The other eyes may still be on their way.
+    return !this.foresees || this.eyesAsked || !this.firstDraws.isCold;
   }
 
   /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */

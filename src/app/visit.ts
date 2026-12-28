@@ -85,6 +85,8 @@ const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
 
+/** With so many programs, the page draws out of sight after each picture. See `Stage.warmUp`. */
+const FIRST_DRAWS = 2;
 /** A face may say more than the usual two sides. */
 const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
@@ -1664,6 +1666,7 @@ export class Visit {
     this.face.placeOver(now);
     this.view.work.isCovered = this.curtain?.isUp ?? false;
     this.view.work.spend(elapsed);
+    if (this.worldReady && !this.curtain?.isUp) this.view.stage.warmUp(FIRST_DRAWS);
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */
@@ -1753,7 +1756,7 @@ export class Visit {
    */
   private wayIsFree(): number {
     const { position, stage } = this.view;
-    if (position > WAITS_AT || stage.isComplete) return 1;
+    if (position > WAITS_AT || (stage.isComplete && stage.isWarm)) return 1;
     return clamp((WAITS_AT - position) / 0.12, 0, 1);
   }
 
