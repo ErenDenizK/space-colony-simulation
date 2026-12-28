@@ -1,0 +1,25 @@
+{"name":"Maren","worldMs":5534,"runMs":90,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+a-000 {"ms":185,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":9.1,"error":0,"triangles":3611932,"calls":443,"textures":15}
+a-001 {"ms":145,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":8.6,"error":0,"triangles":3579003,"calls":401,"textures":15}
+a-002 {"ms":107,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":8.2,"error":0,"triangles":3571787,"calls":401,"textures":15}
+a-003 {"ms":80,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":7.7,"error":0,"triangles":3564917,"calls":401,"textures":15}
+a-004 {"ms":79,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":7.3,"error":0,"triangles":3558293,"calls":401,"textures":15}
+a-005 {"ms":81,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":6.9,"error":0,"triangles":3539573,"calls":400,"textures":15}
+a-006 {"ms":79,"eye":[-84313,12219,1767],"star":0.1,"clock":0.734,"rain":6.5,"error":0,"triangles":3533463,"calls":400,"textures":15}
+a-007 {"ms":78,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":6.1,"error":0,"triangles":3527483,"calls":400,"textures":15}
+a-008 {"ms":78,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":5.7,"error":0,"triangles":3521957,"calls":400,"textures":15}
+a-009 {"ms":76,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":5.4,"error":0,"triangles":3516141,"calls":400,"textures":15}
+a-010 {"ms":76,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":5.1,"error":0,"triangles":3511165,"calls":400,"textures":15}
+a-011 {"ms":75,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":4.7,"error":0,"triangles":3506447,"calls":400,"textures":15}
+a-012 {"ms":75,"eye":[-84313,12219,1767],"star":0.09,"clock":0.734,"rain":4.5,"error":0,"triangles":3502015,"calls":400,"textures":15}
+a-013 {"ms":78,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":4.2,"error":0,"triangles":3497779,"calls":400,"textures":15}
+a-014 {"ms":75,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":3.9,"error":0,"triangles":3493805,"calls":400,"textures":15}
+a-015 {"ms":75,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":3.7,"error":0,"triangles":3490077,"calls":400,"textures":15}
+a-016 {"ms":75,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":3.4,"error":0,"triangles":3486577,"calls":400,"textures":15}
+a-017 {"ms":75,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":3.2,"error":0,"triangles":3483223,"calls":400,"textures":15}
+a-018 {"ms":75,"eye":[-84313,12219,1767],"star":0.08,"clock":0.735,"rain":3,"error":0,"triangles":3480087,"calls":400,"textures":15}
+a-019 {"ms":74,"eye":[-84313,12219,1767],"star":0.08,"clock":0.736,"rain":2.8,"error":0,"triangles":3477131,"calls":400,"textures":15}
+a-020 {"ms":75,"eye":[-84313,12219,1767],"star":0.08,"clock":0.736,"rain":2.6,"error":0,"triangles":3474289,"calls":399,"textures":15}
+a-021 {"ms":74,"eye":[-84313,12219,1767],"star":0.08,"clock":0.736,"rain":2.5,"error":0,"triangles":3471679,"calls":399,"textures":15}
+a-022 {"ms":74,"eye":[-84313,12219,1767],"star":0.08,"clock":0.736,"rain":2.3,"error":0,"triangles":3454705,"calls":398,"textures":15}
+a-023 {"ms":74,"eye":[-84313,12219,1767],"star":0.08,"clock":0.736,"rain":2.2,"error":0,"triangles":3452333,"calls":398,"textures":15}
