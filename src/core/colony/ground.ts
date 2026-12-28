@@ -71,6 +71,8 @@ export function yieldAt(context: ColonyContext, kind: StructureKind, cell: numbe
   if (kind === 'wind-turbine') {
     // The power of wind grows with the cube of its speed, up to what the machine can take.
     const speed = Math.min(context.facts.site.windMetersPerSecond, 14);
+    // Without any wind, no place is better than another.
+    if (speed <= 0) return 1;
     const here = Math.min(speed * land.windiness[cell]!, 14);
     return (here * here * here) / (speed * speed * speed);
   }
