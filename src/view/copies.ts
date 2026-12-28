@@ -14,6 +14,7 @@ import {
   InstancedBufferAttribute,
   InstancedInterleavedBuffer,
   InstancedMesh,
+  InterleavedBufferAttribute,
   Matrix4,
   Sphere,
   Vector3,
@@ -22,7 +23,6 @@ import {
 } from 'three';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { isCut, wreckIn } from './neglect.ts';
-import { dropMesh, layPoses, layRest } from './objects/at-rest.ts';
 import { BAR_MOST } from './objects/corners.ts';
 import { meshesOnTheWay, type Arrival } from './objects/library.ts';
 import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
@@ -330,7 +330,7 @@ export class Copies {
       for (const mesh of shown ? [...shown.seen, shown.depth] : []) {
         mesh.removeFromParent();
         mesh.dispose();
-        if ('forget' in batch.model) dropMesh(mesh.geometry);
+        if ('forget' in batch.model) mesh.geometry.dispose();
       }
   }
 
@@ -347,8 +347,10 @@ export class Copies {
         geometry.setAttribute(name, attribute);
       geometry.setIndex(mesh.geometry.index);
       geometry.setAttribute('state', state);
-      if (poses) layPoses(geometry, poses);
-      layRest(geometry, capacity);
+      if (poses) {
+        geometry.setAttribute('pose', new InterleavedBufferAttribute(poses, 4, 0));
+        geometry.setAttribute('other', new InterleavedBufferAttribute(poses, 4, 4));
+      }
       for (const { start, count, materialIndex } of mesh.geometry.groups)
         geometry.addGroup(start, count, materialIndex);
       return geometry;

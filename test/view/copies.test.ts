@@ -158,17 +158,12 @@ describe('copies of a moving object', () => {
     expect(copies.triangles).toBe(1);
   });
 
-  it('take no memory of their own for motions if nothing moves', () => {
-    const [one, other] = [0, 1].map(() => {
-      const copies = new Copies(() => materials);
-      copies.set([copyOf(modelWith(null), 0, 0)]);
-      copies.choose(camera, 1000);
-      return (copies.solids.children[0] as InstancedMesh).geometry.attributes;
-    });
-    const buffer = (rows: unknown): unknown => (rows as { data?: unknown }).data ?? rows;
-    for (const name of ['joint', 'origin', 'pose', 'other'])
-      expect(buffer(one![name]), name).toBe(buffer(other![name]));
-    expect(one!.state).not.toBe(other!.state);
+  it('take no more memory than before if nothing moves', () => {
+    const copies = new Copies(() => materials);
+    copies.set([copyOf(modelWith(null), 0, 0)]);
+    copies.choose(camera, 1000);
+    const { attributes } = (copies.solids.children[0] as InstancedMesh).geometry;
+    expect(Object.keys(attributes).sort()).toEqual(['position', 'state']);
   });
 
   it('take the program with holes only where parts are gone, and thick bars only up close', () => {

@@ -9,7 +9,13 @@
  */
 
 import { clamp } from '../core/math.ts';
-import { FINEST_TEXEL, PAGE_LEVELS, PAGE_STRETCH, PAGE_TEXELS, TABLE_SIDE } from './page-sizes.ts';
+import {
+  FINEST_TEXEL,
+  PAGE_LEVELS,
+  PAGE_STRETCH,
+  PAGE_TEXELS,
+  TABLE_SIDE,
+} from './shaders/pages.ts';
 
 type Triple = readonly [x: number, y: number, z: number];
 
@@ -93,13 +99,9 @@ export function widthOf(level: number): number {
   return PAGE_TEXELS * texelOf(level);
 }
 
-/** The number by which a square is known. */
-export function keyAt(level: number, x: number, z: number): number {
-  return (level * 2 * HALF_KEYS + x + HALF_KEYS) * 2 * HALF_KEYS + z + HALF_KEYS;
-}
-
 export function squareAt(level: number, x: number, z: number): Square {
-  return { key: keyAt(level, x, z), level, x, z };
+  const key = (level * 2 * HALF_KEYS + x + HALF_KEYS) * 2 * HALF_KEYS + z + HALF_KEYS;
+  return { key, level, x, z };
 }
 
 /** The square twice as wide that a square is part of. */

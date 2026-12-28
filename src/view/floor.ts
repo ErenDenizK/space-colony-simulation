@@ -35,7 +35,6 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
-import { tinyLike, tinySquares } from './first-draws.ts';
 import { lookedAt } from './ground-map.ts';
 import { comesTo, Tracks, walksOf, type InUse, type Square, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -72,8 +71,6 @@ const SHARP_FROM = 3800;
  * sees it, and the maps are still those of a place that the eye has left.
  */
 const SEEN_FROM = [420, 260] as const;
-/** Pictures for which the maps stay on the graphics card although none of them reads them. */
-const KEPT_FOR = 120;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Writes the footing of a world into the uniforms of `FEEL` in the shaders. */
@@ -91,9 +88,6 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
     ),
   ];
 }
-
-/** From high above, a pixel is wider, and the maps grow with it. */
-const widerFrom = (height: number): number => 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
 
 /** One square for each thing that is drawn into a map. */
 function squares(): InstancedBufferGeometry {
@@ -142,8 +136,6 @@ export class Floor {
     uTexel: { value: 1 },
   };
   private stale = true;
-  /** Pictures in a row that have not read the maps. */
-  private unread = 0;
   /** Every print that somebody has looked for. */
   private readonly tracks = new Tracks();
   /** Squares that `sketch` has drawn without prints, by their middle, and those whose prints are there now. */
@@ -244,18 +236,6 @@ export class Floor {
     }
   }
 
-  /** How each of those programs is used, for its first draw. See `first-draws.ts`. */
-  tinyUses(): { material: RawShaderMaterial; corners: BufferGeometry }[] {
-    const [skin, prints, contacts, shades] = this.programs as RawShaderMaterial[];
-    const screen = tinyLike((this.scene.children[0] as Mesh).geometry);
-    return [
-      { material: skin!, corners: screen },
-      { material: shades!, corners: screen },
-      { material: contacts!, corners: tinySquares({ stone: 3 }) },
-      { material: prints!, corners: tinySquares({ spot: 4, press: 4 }) },
-    ];
-  }
-
   /** Something on the ground has changed. */
   forget(): void {
     this.stale = true;
@@ -315,49 +295,23 @@ export class Floor {
   }
 
   /**
-   * How far from the eye the widest map can show anything, in meters, for an eye so high above the
-   * ground. It looks ahead, so it does not reach as far behind.
-   */
-  static reach(height: number): number {
-    return HALVES.at(-1)! * widerFrom(height) * 1.55 + height * 2.6;
-  }
-
-  /**
    * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
-   * `target`, and `ground` is the height of the ground below it. The maps are so many texels wide. With none,
-   * because nothing in the picture reads them, there are none, and after a while their room goes back to
-   * the graphics card.
+   * `target`, and `ground` is the height of the ground below it.
    */
-  prepare(
-    renderer: WebGLRenderer,
-    eye: Vector3,
-    target: Vector3,
-    ground: number,
-    size = this.size,
-  ): void {
+  prepare(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
     const height = Math.max(eye.y - ground, 1);
-    this.left = size > 0 ? smoothstep(...SEEN_FROM, height) : 0;
-    if (size === 0) {
-      this.unread += 1;
-      if (this.unread === KEPT_FOR) this.target.dispose();
-      for (const tile of this.tiles) tile.z = 0;
-      return;
-    }
-    this.unread = 0;
+    this.left = smoothstep(...SEEN_FROM, height);
     if (this.left === 0) return;
-    if (size !== this.target.width) {
-      this.target.setSize(size, size, this.target.depth);
-      this.stale = true;
-    }
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
-    const wider = widerFrom(height);
+    // From high above, a pixel is wider, and the maps grow with it.
+    const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
     const looked = lookedAt(eye, target, height);
     const due: { layer: number; texel: number }[] = [];
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
-      const texel = (2 * half) / size;
+      const texel = (2 * half) / this.size;
       // From high above, a pixel holds so many texels that the next map says the same.
       if (layer + 1 < HALVES.length && height > SHARP_FROM * texel) {
         tile.z = 0;
