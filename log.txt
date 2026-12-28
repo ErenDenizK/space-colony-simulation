@@ -1,17 +1,10 @@
 
-> space-colony-simulation@0.0.0 shaders
-> node tools/shaders.ts
+ RUN  v5.1.2 .
 
-ground                                       616 + 455   555 + 457
-shore                                        954 + 1711   902 + 1707
-without the early water                      904 + 1586   922 + 1558
-without any water                            856 + 1369   841 + 1386
-without shoreAt                              894 + 1475   881 + 1486
-without iceLook                              820 + 1389   853 + 1399
-without wash                                 916 + 1696   890 + 1673
-without rafts                                891 + 1676   928 + 1718
-without mirror on ice                        892 + 1640   836 + 1572
-without film                                 846 + 1493   842 + 1559
-without all of these                         606 + 734   583 + 723
-shore from afar                              830 + 1353   827 + 1380
-afar                                         511 + 244   495 + 243
+(node:21060) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  206 passed (206)
+      Tests  3327 passed | 140 skipped (3467)
+   Start at  09:36:13
+   Duration  312.49s (tests 77%, import 22%, transform 1%)
