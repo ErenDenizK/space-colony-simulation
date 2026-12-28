@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: What waits for the graphics card
+
+- **A Mac remembers programs from one walk to the next.** The first walk with new shaders stood still for 1.3 s over Maren, and the next one on the same code for 0.13 s. Metal keeps finished programs on the machine, so each walk but the first measured somebody who had been there before. A walk with `--profile` makes all programs new now.
+- **What is drawn ahead stops the browser as well.** With only the missing first draws added, a visitor would have met the same stops a moment earlier. The repair was to need fewer programs: of 289 first uses in a walk, 102 were a program that had drawn into the same kind of image before, mostly with corners that lay in memory in another way.
+- **A list of readers from reading the code was one short.** Soil on houses reads the map of the ground through the shader of objects. The pictures before and after found it in a minute.
+
 ## 2026-12-28: The ground from pages, judged
 
 - **Two good reasons and two pictures that did not change.** Lines in smooth snow and a net on a crater had a clear cause on paper, twice: the pattern that hides eight bits, and then half floats. Neither repair changed the picture on the Mac. Drawing the crop once with all slopes at zero took a minute and showed that the crater lies in the relief of the floor. Switch a part off before repairing it.

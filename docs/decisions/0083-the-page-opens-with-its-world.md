@@ -20,9 +20,19 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 
 **No click is lost.** A colony needs no land to be computed, so "Settle here" begins at once, and the page says that the colony lands by itself. The same holds for an address with `settle`.
 
-**Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Some of it happens behind the still picture, for 1.2 s at most, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
+**Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Some of it happens behind the still picture, for about 3 s at most, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
 
-**The other eyes get their programs when all else is done.** Whoever is faster keeps the ordinary picture until the eye can open by itself.
+**Such a draw is as long as the one that it spares, so there are few of them.** The card builds the program while the whole browser waits, also when nobody sees the triangle. Three things keep their number low:
+
+- All objects lay out their corners in one way, whether they stay, move, or go up piece by piece (`src/view/objects/at-rest.ts`). Those without joints share the numbers that say so. Before, each program was built twice or three times.
+- Only what a picture can use is drawn. People have no films and do not fall apart, no fine ground around the eye is ever seen from orbit, and from there, the land looks the same with its pages and without.
+- What another program can stand in for waits for a calm moment (`isLater`): ground without craters, parts that are gone, the ground of two towns side by side. They leave the card alone for four times as long as they held it.
+
+**The shore goes first.** Its program holds land, waves, water, and ice, and its first draw takes an M1 Pro 1.7 s, while plain ground takes 0.46 s and an object 0.8. Nothing that runs beside it makes it longer, and no single part of it is to blame: without the light of the water, it would still take 1.4 s. So it is drawn behind the still picture. The one with the land from far above in it does all of the way down, and the smaller ones come later. Whoever puts more into this program should measure that time.
+
+**Until a program is warm, a picture does without it.** The ground takes the next larger program (`drawersOf` in `src/view/afar.ts`), the maps of the town stay as they were, and things of the town are left out as long as the eye waits high above them.
+
+**The other eyes get their programs when all else is done.** Whoever is faster keeps the ordinary picture until the eye can open by itself, and its programs then come before all others.
 
 ## What else was considered
 
@@ -38,4 +48,5 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 ## What is not known
 
 - Nothing of this was seen on an iPad or in Safari.
-- Contacts, prints, sparks, and spray still draw for the first time in the picture.
+- Sparks still draw for the first time in the picture. Their program is small.
+- On another machine, the same program may take the card longer. Nothing can split a single one.
