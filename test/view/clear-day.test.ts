@@ -3,13 +3,12 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { clearDayFrom, opennessOn, type Sky } from '../../src/view/clear-day.ts';
 import { buildCloudMap } from '../../src/view/clouds.ts';
 import { createLook } from '../../src/view/look.ts';
-import { frameAt, type Vector } from '../../src/view/terrain.ts';
+import { frameAt } from '../../src/view/terrain.ts';
 import type { StormRecord } from '../../src/view/weather.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
 
 const storms = (...all: object[]): StormRecord =>
   ({ environment: { storms: all } }) as unknown as StormRecord;
-const LOW: Vector = [0.99, -0.1, 0.1];
 
 function skyOf(name: string, seed: number, record = storms()): Sky {
   const planet = planetNamed(name);
@@ -17,12 +16,9 @@ function skyOf(name: string, seed: number, record = storms()): Sky {
   const look = createLook(planet, facts);
   const frame = frameAt([0.6, 0.36, Math.sqrt(1 - 0.6 ** 2 - 0.36 ** 2)], look.radius);
   const clouds = buildCloudMap(look, planet.parameters, facts, frame, 1);
-  return { world: { look, clouds }, facts, seed, record, star: LOW };
+  return { world: { look, clouds }, facts, seed, record, heading: 0.8 };
 }
-const isOpen = (sky: Sky, day: number): boolean => {
-  const { sky: above, light } = opennessOn(sky, day);
-  return above >= 0.6 && light >= 0.6;
-};
+const isOpen = (sky: Sky, day: number): boolean => opennessOn(sky, day) >= 0.5;
 
 describe('the day of a first visit', () => {
   it('has an open sky, and is the first one that does', () => {
@@ -43,6 +39,14 @@ describe('the day of a first visit', () => {
     // Skies are neither always open nor always closed, or this test would say nothing.
     expect(stayed).toBeGreaterThan(5);
     expect(went).toBeGreaterThan(15);
+  });
+
+  it('goes by the part of the sky that the eye sees', () => {
+    const sky = skyOf('maren', 1);
+    const days = Array.from({ length: 24 }, (_, i) => i / 4);
+    const turned = { ...sky, heading: sky.heading + Math.PI };
+    const apart = days.map((day) => Math.abs(opennessOn(sky, day) - opennessOn(turned, day)));
+    expect(Math.max(...apart)).toBeGreaterThan(0.5);
   });
 
   it('stays the day that would be shown where no clear one is near', () => {
