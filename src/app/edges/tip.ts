@@ -6,7 +6,7 @@
 
 import { make } from '../dom.ts';
 import type { Pane, Place } from '../frost/pane.ts';
-import { INSET, type Room } from './room.ts';
+import { type Room, inset } from './room.ts';
 
 /** Milliseconds that somebody rests on a key before its name comes, and before it goes. */
 const PATIENCE = 420;
@@ -118,7 +118,7 @@ function beside(key: HTMLElement): Place {
   if (card) {
     // On the card it would hide what somebody is reading. Under it, or over it, it keeps to one
     // edge, so that it does not wander from key to key.
-    const isLow = card.bottom + INSET > innerHeight;
+    const isLow = card.bottom + inset.bottom() > innerHeight;
     const isRight = card.left + WIDEST > innerWidth;
     return {
       left: Math.round(isRight ? card.right : card.left),

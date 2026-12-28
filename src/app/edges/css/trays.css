@@ -63,7 +63,20 @@
   --radius: 13px;
 }
 
-.tray-list.questions {
+.fingers .tray-list {
+  width: 176px;
+}
+
+.fingers .told-list {
+  width: max-content;
+}
+
+.fingers .deeds-list {
+  width: 320px;
+}
+
+.tray-list.questions,
+.fingers .tray-list.questions {
   width: 292px;
 }
 
