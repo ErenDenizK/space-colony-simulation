@@ -9,7 +9,13 @@
  */
 
 import { clamp } from '../core/math.ts';
-import { FINEST_TEXEL, PAGE_LEVELS, PAGE_STRETCH, PAGE_TEXELS, TABLE_SIDE } from './page-sizes.ts';
+import {
+  FINEST_TEXEL,
+  PAGE_LEVELS,
+  PAGE_STRETCH,
+  PAGE_TEXELS,
+  TABLE_SIDE,
+} from './shaders/pages.ts';
 
 type Triple = readonly [x: number, y: number, z: number];
 
@@ -41,10 +47,6 @@ export interface Page extends Square {
   born: number;
   /** The last picture that wanted it. */
   used: number;
-  /** The last picture that drew it. */
-  drawn: number;
-  /** How much of the shade in it still counts, from 0 to 1. Light that has moved on makes it old. */
-  fresh: number;
   /** Has to be drawn anew. Until then it shows what was there before. */
   isStale: boolean;
 }
@@ -78,8 +80,6 @@ const LEAST_BIAS = 0.4;
 const APPEARS = 0.25;
 /** Nobody sees more of a planet than this below its smooth surface, as a share of its radius. */
 const DEEP = 0.985;
-/** Steps in which the table says how much of the shade in a page counts. */
-const FRESH_STEPS = 63;
 
 const HALF_KEYS = 2 ** 20;
 const TABLE_BITS = Math.log2(TABLE_SIDE);
@@ -93,13 +93,9 @@ export function widthOf(level: number): number {
   return PAGE_TEXELS * texelOf(level);
 }
 
-/** The number by which a square is known. */
-export function keyAt(level: number, x: number, z: number): number {
-  return (level * 2 * HALF_KEYS + x + HALF_KEYS) * 2 * HALF_KEYS + z + HALF_KEYS;
-}
-
 export function squareAt(level: number, x: number, z: number): Square {
-  return { key: keyAt(level, x, z), level, x, z };
+  const key = (level * 2 * HALF_KEYS + x + HALF_KEYS) * 2 * HALF_KEYS + z + HALF_KEYS;
+  return { key, level, x, z };
 }
 
 /** The square twice as wide that a square is part of. */
@@ -118,10 +114,7 @@ export function onMap(x: number, y: number, z: number, distance: number): [x: nu
 }
 
 export class PageBook {
-  /**
-   * For each level and cell: the layer in ten bits, how much of its shade counts in six, which page it
-   * is, and how much of it shows.
-   */
+  /** For each level and cell: layer in two bytes, which page it is, and how much of it shows. */
   readonly table = new Uint8Array(TABLE_SIDE * TABLE_SIDE * PAGE_LEVELS * 4);
   /** Changes whenever the table does. */
   version = 0;
@@ -133,8 +126,6 @@ export class PageBook {
   private readonly places = new Map<number, Place | null>();
   private ground: Ground | null = null;
   private picture = 0;
-  /** When the last picture was, in seconds. */
-  private before = 0;
   /** Whether the last picture had all of its pages, and none was still appearing. */
   isWhole = false;
 
@@ -159,26 +150,15 @@ export class PageBook {
   }
 
   /**
-   * Says which pages to draw for a picture, the widest first, and at most `most` of them: so many in all, and
-   * those that have worn only as long as there are fewer than `most.worn`. They count as
-   * drawn. `isWorn` finds pages that need to be drawn anew, and `now` is a time in seconds. `lightOf`
-   * says how much of the shade in a page should count, which then changes little by little.
+   * Says which pages to draw for a picture, at most `most` of them, the widest first. They count as
+   * drawn. `isWorn` finds pages that need to be drawn anew, and `now` is a time in seconds.
    */
-  turn(
-    sight: Sight,
-    now: number,
-    most: Readonly<Record<'missing' | 'worn', number>>,
-    isWorn: (page: Page) => boolean,
-    lightOf: (page: Page) => number = () => 1,
-  ): Page[] {
+  turn(sight: Sight, now: number, most: number, isWorn: (page: Page) => boolean): Page[] {
     this.picture += 1;
-    const isPatient = most.missing === Infinity;
-    const step = isPatient ? 1 : clamp((now - this.before) / APPEARS, 0, 1);
-    this.before = now;
     let wanted = this.wanted(sight);
     // More than there is room for would push each other out. So texels grow a little, and shrink again.
     const full = this.room * 0.96;
-    if (isPatient) {
+    if (most === Infinity) {
       this.bias = LEAST_BIAS;
       while ((wanted = this.wanted(sight)).length > full) this.bias += 0.1;
     } else if (wanted.length > full) this.bias = Math.min(this.bias + 0.08, 6);
@@ -198,30 +178,22 @@ export class PageBook {
     missing.sort((a, b) => b.level - a.level);
     const drawn: Page[] = [];
     for (const { key, level, x, z } of missing) {
-      if (drawn.length >= most.missing) break;
+      if (drawn.length >= most) break;
       const layer = this.free.pop() ?? this.makeRoom();
       if (layer === null) break;
-      const born = isPatient ? -Infinity : now;
-      const page: Page = {
-        ...{ key, level, x, z, layer, born, used: this.picture },
-        ...{ drawn: this.picture, fresh: 1, isStale: false },
-      };
+      const born = most === Infinity ? -Infinity : now;
+      const page = { key, level, x, z, layer, born, used: this.picture, isStale: false };
       this.pages.set(key, page);
       drawn.push(page);
     }
     // Whatever waits longest comes first, or the same few would be drawn again and again.
-    worn.sort((a, b) => a.drawn - b.drawn || b.level - a.level);
+    worn.sort((a, b) => a.born - b.born || b.level - a.level);
     for (const page of worn) {
-      if (drawn.length >= most.worn) break;
+      if (drawn.length >= most) break;
       page.isStale = false;
-      page.drawn = this.picture;
       drawn.push(page);
     }
-    const isSettled = this.write(wanted, now, (page) => {
-      const light = page.drawn === this.picture ? 1 : lightOf(page);
-      page.fresh += clamp(light - page.fresh, -step, step);
-      return page.fresh === light;
-    });
+    const isSettled = this.write(wanted, now);
     this.isWhole = isSettled && drawn.length === missing.length + worn.length;
     return drawn;
   }
@@ -234,18 +206,15 @@ export class PageBook {
     if (!oldest) return null;
     this.pages.delete(oldest.key);
     const at = cellOf(oldest);
-    if (this.table[at]! + (this.table[at + 1]! & 3) * 256 === oldest.layer) {
+    if (this.table[at]! + this.table[at + 1]! * 256 === oldest.layer) {
       this.table[at + 3] = 0;
       this.version += 1;
     }
     return oldest.layer;
   }
 
-  /**
-   * Brings the table up to date. Returns whether all pages have fully appeared. `freshen` changes how much
-   * the shade of a page counts, and says whether that is done.
-   */
-  private write(wanted: readonly Square[], now: number, freshen: (page: Page) => boolean): boolean {
+  /** Brings the table up to date. Returns whether all pages have fully appeared. */
+  private write(wanted: readonly Square[], now: number): boolean {
     const { table } = this;
     let changed = false;
     let isSettled = true;
@@ -255,9 +224,8 @@ export class PageBook {
       const at = cellOf(page);
       const tag = ((page.x >> TABLE_BITS) & 15) | (((page.z >> TABLE_BITS) & 15) << 4);
       const shown = Math.round(clamp((now - page.born) / APPEARS, 0, 1) * 254) + 1;
-      isSettled = freshen(page) && shown === 255 && isSettled;
-      const fresh = Math.round(page.fresh * FRESH_STEPS);
-      const entry = [page.layer & 255, (page.layer >> 8) | (fresh << 2), tag, shown];
+      isSettled &&= shown === 255;
+      const entry = [page.layer & 255, page.layer >> 8, tag, shown];
       for (let i = 0; i < 4; i += 1)
         if (table[at + i] !== entry[i]) {
           table[at + i] = entry[i]!;
