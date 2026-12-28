@@ -1,0 +1,25 @@
+{"name":"Maren","worldMs":5341,"runMs":10,"outcome":null,"structures":4}
+1-95 {"ms":125,"eye":[-3,2,3],"star":0.11,"error":0,"triangles":4034696,"calls":562,"textures":15}
+1-130 {"ms":133,"eye":[-3,2,3],"star":-0.12,"error":0,"triangles":3950623,"calls":561,"textures":15}
+1-160 {"ms":43,"eye":[-3,2,3],"star":-0.39,"error":0,"triangles":989026,"calls":261,"textures":15}
+1-190 {"ms":57,"eye":[-3,2,3],"star":-0.62,"error":0,"triangles":3944604,"calls":547,"textures":15}
+{"name":"Maren","worldMs":5290,"runMs":9,"outcome":null,"structures":4}
+2-204 {"ms":137,"eye":[-3,2,3],"star":0.64,"error":0,"triangles":3898875,"calls":560,"textures":15}
+2-208 {"ms":43,"eye":[-3,2,3],"star":0.65,"error":0,"triangles":3834259,"calls":539,"textures":15}
+{"name":"Maren","worldMs":5332,"runMs":2,"outcome":null,"structures":4}
+3-60 {"ms":101,"eye":[-3,2,3],"star":-0.88,"error":0,"triangles":4040467,"calls":601,"textures":15}
+3-95 {"ms":103,"eye":[-3,2,3],"star":-0.93,"error":0,"triangles":4050568,"calls":602,"textures":15}
+3-130 {"ms":99,"eye":[-3,2,3],"star":-0.96,"error":0,"triangles":4066127,"calls":604,"textures":15}
+3-160 {"ms":81,"eye":[-3,2,3],"star":-0.98,"error":0,"triangles":4044004,"calls":665,"textures":15}
+{"name":"Maren","worldMs":5270,"runMs":2,"outcome":null,"structures":4}
+5-20 {"ms":95,"eye":[-3,2,3],"star":0.48,"error":0,"triangles":4006440,"calls":559,"textures":15}
+5-45 {"ms":98,"eye":[-3,2,3],"star":0.59,"error":0,"triangles":3839054,"calls":546,"textures":15}
+5-70 {"ms":95,"eye":[-3,2,3],"star":0.67,"error":0,"triangles":3693456,"calls":528,"textures":15}
+5-95 {"ms":36,"eye":[-3,2,3],"star":0.74,"error":0,"triangles":3508057,"calls":496,"textures":15}
+{"name":"Maren","worldMs":5234,"runMs":2,"outcome":null,"structures":6}
+6-96a {"ms":102,"eye":[-58,1,-1],"star":0.89,"error":0,"triangles":3564887,"calls":581,"textures":15}
+6-96b {"ms":147,"eye":[-58,1,-1],"star":0.88,"error":0,"triangles":3718863,"calls":672,"textures":15}
+6-104a {"ms":113,"eye":[-58,1,-1],"star":0.88,"error":0,"triangles":3597836,"calls":595,"textures":15}
+6-104b {"ms":108,"eye":[-58,1,-1],"star":0.87,"error":0,"triangles":3559782,"calls":649,"textures":15}
+6-110a {"ms":96,"eye":[-58,1,-1],"star":0.87,"error":0,"triangles":3661078,"calls":601,"textures":15}
+6-110b {"ms":109,"eye":[-58,1,-1],"star":0.87,"error":0,"triangles":1205967,"calls":373,"textures":15}
