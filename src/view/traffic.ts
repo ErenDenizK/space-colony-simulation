@@ -365,6 +365,7 @@ export class Traffic {
         const wanted = looks[i]!;
         return {
           ...{ id, person, wanted, height: wanted.height, growth: growthOf(wanted) },
+          shade: wanted.shade,
           // Nobody walks in step.
           ...{ shift: NO_SHIFT, walked: id * STRIDE_APART, aside: 0, drift: 0, facing: null },
         };
@@ -775,12 +776,13 @@ export class Traffic {
         const most = TURNS * passed;
         const heading = isNew ? wanted : facing + clamp(turnTo(facing, wanted), -most, most);
         figure.facing = hidden ? null : heading;
+        if (hidden || isNew) figure.shade = figure.wanted.shade;
         growTo(figure, hidden || isNew ? Infinity : GROWTH * passed, walked);
         if (hidden) return;
         // A child has a figure of its own, with a large head and short legs.
         const { variant, size } = figureFor(figure.growth, figure.height);
         seen.push({
-          ...{ structure: null, variant },
+          ...{ structure: null, variant, shade: figure.shade },
           ...{ kind: 'walker', x, y: y ?? this.height(x, z), z, heading, scale: size },
           motion: gait((walked + figure.walked - before) / size, pace, variant),
           figure: id,

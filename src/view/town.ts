@@ -56,6 +56,7 @@ import type { Movement } from './objects/motions.ts';
 import type { WornPath } from './paths.ts';
 import { ownerOrSpot } from './names.ts';
 import { Streets } from './streets.ts';
+import { PLAIN_SHADE } from './suits.ts';
 import type { Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
@@ -234,18 +235,6 @@ export interface StageTools {
 
 function vector(color: Rgb, factor = 1): Vector3 {
   return new Vector3(color[0] * factor, color[1] * factor, color[2] * factor);
-}
-
-/** Tells people in suits apart. Everybody keeps the same one, whether they walk or sit. */
-const lucks = new Map<number, number>();
-function luckOf({ person }: Placement): number {
-  if (person === undefined || person < 0) return 0.5;
-  let luck = lucks.get(person);
-  if (luck === undefined) {
-    luck = new RandomStream('suit', person).uniform();
-    lucks.set(person, luck);
-  }
-  return luck;
 }
 
 /** Where a thing stands and how it is turned, for the graphics card. */
@@ -753,7 +742,7 @@ export class Town {
       state: [
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
-        luckOf(p),
+        p.shade ?? PLAIN_SHADE,
         toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,

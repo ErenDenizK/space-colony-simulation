@@ -93,12 +93,12 @@ describe('the marks of a building under work', () => {
 
 describe('the bench on the heap', () => {
   const seat = { x: 0, y: 0, z: 0, heading: 0, scale: 1 } as Placement;
-  const sitters = [{ person: 3, look: 0 }];
+  const sitters = [{ person: 3, look: 0, shade: 0.1 }];
   const walking = (visit: BenchVisit, seconds: number) =>
     visit.walking(
       seconds,
       () => seat,
-      () => ({ ageYears: 30, height: 1 }),
+      () => ({ ageYears: 30, height: 1, shade: 0.5 }),
       () => 0,
     );
 
@@ -119,13 +119,26 @@ describe('the bench on the heap', () => {
     expect(visit.seated).toEqual(sitters);
   });
 
+  it('leaves everybody in the suit in which they came, whoever they live with by now', () => {
+    const visit = new BenchVisit();
+    const [guest] = sitters;
+    visit.fit(sitters, 0, false);
+    const moved = [{ ...guest!, shade: 0.9 }];
+    visit.fit(moved, 1, false);
+    expect(walking(visit, 1)[0]!.shade).toBe(0.1);
+    visit.fit(moved, 8, false);
+    expect(visit.seated).toEqual(sitters);
+    visit.fit([], 9, false);
+    expect(walking(visit, 10)[0]!.shade).toBe(0.1);
+  });
+
   it('lets nobody walk through whoever sits beside them', () => {
     const [near, far] = [0.3, -0.3];
     for (const seats of [
       [near, far],
       [far, near],
     ]) {
-      const two = seats.map((_, i) => ({ person: i, look: i }));
+      const two = seats.map((_, i) => ({ person: i, look: i, shade: 0.1 }));
       const visit = new BenchVisit();
       const least = (from: number): number =>
         Math.min(
@@ -133,7 +146,7 @@ describe('the bench on the heap', () => {
             const [one, other] = visit.walking(
               from + i / 12,
               (look) => ({ ...seat, x: seats[look]! }),
-              () => ({ ageYears: 30, height: 1 }),
+              () => ({ ageYears: 30, height: 1, shade: 0.5 }),
               () => 0,
             );
             return one && other ? Math.hypot(one.x - other.x, one.z - other.z) : Infinity;

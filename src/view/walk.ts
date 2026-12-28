@@ -92,6 +92,8 @@ export interface Figure {
   /** How tall it is, and how far it has grown up. See `appearance.ts`. */
   height: number;
   growth: number;
+  /** The suit that it wears. Nobody changes that in sight, whoever they become. */
+  shade: number;
   shift: Shift;
   /** Meters that it had walked before this way, as its legs count them. See `growTo`. */
   walked: number;

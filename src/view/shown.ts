@@ -66,6 +66,7 @@ import { SHIP_DAYS, shipAwayOn, shipHeightAt } from './pad.ts';
 import { outdoorsOn } from './signs.ts';
 import { isByHand, panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
+import { shadesOn, type Shades } from './shades.ts';
 import { Traffic, type Outsider } from './traffic.ts';
 import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
 import { ABOARD, type Outings } from './errands.ts';
@@ -297,6 +298,7 @@ export class ShownColony {
   /** Who comes to the bench on the heap in these evenings. */
   private sitters: Sitter[] = [];
   private readonly visit = new BenchVisit();
+  private shades: { state: ColonyState; day: number; of: Shades } | null = null;
   /** Whether the next picture has nothing to do with the last one. */
   private isNewPicture = true;
   /** Those who sit there just now, as last drawn. */
@@ -1704,7 +1706,8 @@ export class ShownColony {
       shadows,
     );
     const { heap } = this;
-    this.visit.fit(this.watched.playing ? [] : this.sittersNow, walked, this.isNewPicture);
+    const guests = this.sittersNow.map((one) => ({ ...one, shade: this.shadesNow(one.person) }));
+    this.visit.fit(this.watched.playing ? [] : guests, walked, this.isNewPicture);
     this.isNewPicture = false;
     const onHeap = (x: number, z: number): number =>
       lookout ? heightWithHeap(lookout, heap, x, z, this.ground) : this.floor(x, z);
@@ -1790,7 +1793,7 @@ export class ShownColony {
       if (thing.kind !== 'sitter') return thing;
       const sitter = seated[next];
       next += 1;
-      return sitter ? { ...thing, person: sitter.person } : thing;
+      return sitter ? { ...thing, shade: sitter.shade } : thing;
     });
   }
 
@@ -1810,7 +1813,16 @@ export class ShownColony {
   private readonly looksOf = (person: number): Appearance => ({
     ageYears: (this.day - this.state.people[person]!.bornDay) / DAYS_PER_YEAR,
     height: this.walkers.heightOf(person),
+    shade: this.shadesNow(person),
   });
+
+  /** The shades of the suits on this day. */
+  private get shadesNow(): Shades {
+    const { state, day, shades } = this;
+    if (shades?.state !== state || shades.day !== day)
+      this.shades = { state, day, of: shadesOn(state, day) };
+    return this.shades!.of;
+  }
 
   /** What is left of the ship that brought everyone, on a world without land. */
   private ship(): Placement | null {

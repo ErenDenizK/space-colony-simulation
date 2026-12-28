@@ -193,7 +193,7 @@ A new kind of structure can start the same way, as a plain shape of the right si
 
 `buildings/resident/` makes the people at home. `src/view/objects/people.ts` lists them by age, build, and what they do, and gives every person their own skin, hair, and clothes ([decision 0010](decisions/0010-people-with-a-face.md)). `src/view/household.ts` decides who is in the room and what each of them does there, from the state of the colony: the partner first, then the children.
 
-People outside wear suits: `walker`, who walks and stands, and `sitter` for those on the bench. Their cloth is designed in undyed canvas, and `src/view/suits.ts` gives it the dye of the world ([decision 0066](decisions/0066-suits-that-can-be-found.md)).
+People outside wear suits: `walker`, who walks and stands, and `sitter` for those on the bench. Their cloth is designed in undyed canvas, and `src/view/suits.ts` gives it the dye of the world ([decision 0066](decisions/0066-suits-that-can-be-found.md)). `src/view/shades.ts` gives each household one shade of it. `src/view/appearance.ts` picks the figure by age alone, and scales it to the height of the person.
 
 ## Building sites
 

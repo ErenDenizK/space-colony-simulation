@@ -9,6 +9,7 @@ import type { Appearance } from '../../src/view/appearance.ts';
 import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
+import { shadeIn } from '../../src/view/shades.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { MOST_WALKERS, Traffic, type Outsider, type Plan } from '../../src/view/traffic.ts';
 import { Places } from '../../src/view/places.ts';
@@ -41,7 +42,7 @@ const looksOn =
     const { bornDay, bornHere, female } = state.people[id]!;
     const ageYears = (day - bornDay) / 365;
     const self = { key: id, female, ageYears, bornHere } as BodySelf;
-    return { ageYears, height: heightOf(self, 3.7) };
+    return { ageYears, height: heightOf(self, 3.7), shade: shadeIn(`${day}`, id) };
   };
 
 interface How {
@@ -146,7 +147,7 @@ describe('people outside', () => {
         outings: new ErrandRecord(nobody, []).on(12_000, 0.5),
         ...{ seconds: 2, near: { x: 0, z: 0 }, anew: false, fast: true, stands: () => true },
       },
-      () => ({ ageYears: 30, height: 1 }),
+      () => ({ ageYears: 30, height: 1, shade: 0.5 }),
     );
     expect(traffic.at(2)).toEqual([]);
     expect(traffic.at(1e5)).toEqual([]);
@@ -208,6 +209,33 @@ describe('the height of somebody outside', () => {
       before = now;
     }
     expect(grew).toBeGreaterThan(100);
+  });
+});
+
+describe('the suit of somebody outside', () => {
+  it('stays the same in sight, even if they move house, and is a new one after that', () => {
+    const { traffic, goTo } = crowdOn();
+    goTo(12_000, 0, { anew: true });
+    const worn = new Map<number, number>();
+    let [kept, changed] = [0, 0];
+    // Each day has other households here. See `looksOn`.
+    for (let frame = 0; frame < 3000; frame += 1) {
+      const seconds = frame / 10;
+      if (frame === 20) goTo(12_001, seconds, {});
+      const seen = walkers(traffic, seconds);
+      const now = new Set(seen.map(({ figure }) => figure));
+      for (const figure of worn.keys()) if (!now.has(figure)) worn.delete(figure);
+      for (const { figure, person, shade } of seen) {
+        const before = worn.get(figure);
+        if (before !== undefined) expect(shade).toBe(before);
+        worn.set(figure, shade!);
+        if (frame <= 20) continue;
+        if (shade === looksOn(12_001)(person).shade) changed += 1;
+        else kept += 1;
+      }
+    }
+    expect(kept).toBeGreaterThan(100);
+    expect(changed).toBeGreaterThan(100);
   });
 });
 
