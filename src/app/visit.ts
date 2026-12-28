@@ -202,6 +202,8 @@ export class Visit {
   private readonly jobs = new Jobs();
   /** What covers for the picture until the first one is there, on pages that have it. */
   private readonly curtain: Arrival | null;
+  /** What the face has drawn behind the first still picture, or null as long as there was none. */
+  private rehearsed: Promise<void> | null = null;
   /** The noise and the waves that all worlds share. They are only made once. */
   private readonly patterns = this.jobs.patterns().then(takePatterns, (error: unknown) => {
     // They are made on the page then, which takes longer.
@@ -1275,6 +1277,8 @@ export class Visit {
     const wanted = this.planet;
     // Nobody may see one world under the name of another.
     if (curtain?.isUp && !this.hasStill) curtain.cover(null);
+    if (curtain?.isUp && this.hasStill)
+      this.rehearsed ??= this.face.rehearse?.(curtain.picture) ?? null;
     let world: WorldData | null;
     let survey: Survey | null;
     try {
@@ -1317,6 +1321,8 @@ export class Visit {
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
+      // It would be taken for the time that a first draw needs.
+      await this.rehearsed;
       // The first picture needs many of these programs, and would stop the page for seconds without a sign.
       const count = (progress: Progress): void =>
         curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
