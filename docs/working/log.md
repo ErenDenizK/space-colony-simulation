@@ -573,3 +573,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A repair can be right and still not be worth its price.** Between 5 and 1 km, clouds show thin slices. The version that looks right costs 3.3 to 4.3 ms for each picture on the owner's Mac, where the gate was 1 ms. A cheaper one has no slices, but it cuts pieces off a cloud while the eye comes closer, which is worse than the fault. Three versions in between cost 1.5 to 3.5 ms. So the slices stay, and the gate was written down before anybody saw a picture.
 - **Films find what paths of the eye do not.** The turns between windows had passed every test of speed and height. On a film, the room behind the old window changed its people while one still looked at it.
+
+## 2026-12-28: Fewer triangles for the ground
+
+- **Try the bound before building the thing.** A list of triangles so coarse that one sees it needs no tests against cracks and no dozen pairs of pictures. It showed what the most is that a careful one could bring.
+- **Leave out one kind at a time.** "The ground" had been named as the cause, and the land was meant. On Maren and on a drawn world, most of the ground's time went to the shore, which nobody had measured alone.
+- **An empty trial looks like a gain.** One trial had no list for a world without a sea, so Mars was drawn without its ground and came out a third faster. Look at the picture of a trial before believing its number.

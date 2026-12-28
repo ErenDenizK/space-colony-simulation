@@ -72,4 +72,45 @@ At half a pixel for each point, leaving out the shadows of the star, all objects
 - **Holding back a picture while the card still has one or two to do,** so that clicks and cards do not stand in line behind them. With two in line, the rate stayed the same and one picture in twenty took 165 ms instead of 107. With one, it fell from 31 to 25 on Maren, and from 56 to 27 in orbit.
 - **A mesh with fewer segments.** Hills would have other shapes, and everything that stands on the ground would stand elsewhere.
 
-**Next:** a second list of triangles over the same corners, which leaves out every other ring from a few hundred meters on and most segments right around the middle of the town, where they are centimeters wide. The picture would hardly change, but edges where two steps meet need triangles of their own, so it takes a day and a look at every kind of land.
+**Next was** a second list of triangles over the same corners, which leaves out rings and segments where they are thin. It has been tried and is rejected, see below.
+
+## A second list of triangles: tried, and not built
+
+**The question** was whether fewer triangles over the same corners bring a fifth more pictures while nobody sees a difference. They do not. Two trials gave the bounds:
+
+- **A careful list.** It keeps every corner within 260 m of the middle, apart from segments that are centimeters wide, and all of the shore. Farther out it leaves out corners if that moves the ground by less than 0.0004 of the way to an eye in the town.
+- **A bold list.** It leaves out corners of dry land everywhere, also in the town. With the shore, it treats the sea and the beach in the same way, and so it flattens the waves.
+
+Time for one picture on the M1 Pro in milliseconds, 1512 by 860 pixels, middle of 16 to 24 pictures. "Town" is an eye 60 m up and 200 m away, "hill" one 220 m up and 530 m away. A dash means not measured.
+
+| | All | Careful | Bold | Bold, with the shore | Without the shore | Without the ground of the planet |
+|---|---|---|---|---|---|---|
+| Mars, at rest | 31 | 30 | 30 | no sea | no sea | 25 |
+| Mars, town | 34 | 28 | 24 | no sea | no sea | 19 |
+| Mars, hill | 40 | 34 | 25 | no sea | no sea | 15 |
+| Titan, town | 27 | 23 | 20 | - | - | 16 |
+| Maren, at rest | 58 | 54 | 53 | 41 | 38 | 32 |
+| Maren, town | 49 | 46 | 43 | 34 | 29 | 22 |
+| Maren, hill | 83 | 81 | 76 | 39 | 27 | 19 |
+| TRAPPIST-1e, town | 54 | - | 51 | 31 | 24 | 21 |
+| Drawn world 45, with walls, town | 106 | - | 107 | 52 | 25 | 23 |
+
+Pictures a second in walks, at one pixel for each point:
+
+| | Maren | Another luck | A deed | Mars | First days on Mars |
+|---|---|---|---|---|---|
+| All, two walks | 36, 36 | 23, 23 | 16, 16 | 23, 22 | 25, 25 |
+| Careful | 36 | 23 | 16 | - | - |
+| Bold | 37 | 24 | 17 | 27 | 27 |
+| Bold, with the shore | 39 | 25 | 23 | 31 | 27 |
+| Without the ground of the planet | - | - | - | 31 | 33 |
+
+Mars has no shore, so its two bold walks drew the same list. The 27 and 31 show how far walks differ.
+
+**The careful list cannot be seen, and brings too little.** At most 0.05 % of the pixels change by more than 24 of 255. It saves 2 to 17 % of a picture, and nothing in the walks on Maren.
+
+**The bold list brings more, and can be seen.** Drifts are lifted at the corners of the triangles. Without those corners, the sand banks at the shelves on Mars are gone and the shelves float, and a hollow on Maren has another shape.
+
+**Where there is a sea, the shore is dear, not the land.** The program of the shore knows land, water, waves, and ice, and reads no pages. By a rough estimate from these times, a pixel of it costs four times as much as one of paged land. It draws everything up to at least 4.1 m above the sea, so much of a low town counts as shore.
+
+**Next:** the program of the shore. Drawing the shore above two meters as paged land took the picture of the town on Maren from 49 to 33 ms, the hill from 83 to 78, and rest from 58 to 51. On TRAPPIST-1e it took 3 to 15 % off. That was a trial for the time alone. Storms and tides reach higher than two meters, and nobody has compared the pictures. A list for the shore that keeps its waves is open as well.
