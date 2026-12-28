@@ -1,5 +1,11 @@
-
-> space-colony-simulation@0.0.0 shaders
-> node tools/shaders.ts
-
-269 of 269 programs compile and link, with 15 textures at most, in 28 s (104 s for 4 browsers together).
+{"name":"Maren","worldMs":5971,"runMs":100,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+maren-lamps-porch-today {"ms":148,"eye":[-84378,12220,1695],"lid":[],"star":0.45,"clock":0.669,"rain":0,"error":0,"triangles":4432589,"calls":663,"textures":15,"pages":{"kept":738,"drawn":941}}
+maren-lamps-house-today {"ms":125,"eye":[-84378,12220,1695],"lid":[],"star":0.45,"clock":0.669,"rain":0,"error":0,"triangles":4385871,"calls":617,"textures":15,"pages":{"kept":1024,"drawn":1707}}
+maren-lid-porch-today {"ms":572,"eye":[-84378,12220,1695],"lid":[],"star":0.45,"clock":0.669,"rain":0,"error":0,"triangles":23016874,"calls":5650,"textures":15,"pages":{"kept":1024,"drawn":2368}}
+{"name":"Ulshama","worldMs":6215,"runMs":262,"outcome":{"kind":"alive","day":14600,"event":1162},"structures":132}
+r156-lamps-house-today {"ms":90,"eye":[32201,39547,5946],"lid":[],"star":0.17,"clock":0.5,"rain":0,"error":0,"triangles":6196730,"calls":631,"textures":15,"pages":{"kept":937,"drawn":1355}}
+r156-lid-porch-today {"ms":98,"eye":[32201,39547,5946],"lid":[],"star":0.17,"clock":0.5,"rain":0,"error":0,"triangles":6433555,"calls":735,"textures":15,"pages":{"kept":1024,"drawn":1826}}
+{"name":"Daveshan","worldMs":6971,"runMs":221,"outcome":{"kind":"alive","day":14600,"event":684},"structures":98}
+r18-lamps-house-today {"ms":146,"eye":[5917,34125,27671],"lid":[],"star":0.24,"clock":0.711,"rain":0,"error":0,"triangles":4364202,"calls":774,"textures":15,"pages":{"kept":251,"drawn":284}}
+{"name":"Titan","worldMs":3903,"runMs":309,"outcome":{"kind":"alive","day":14600,"event":1504},"structures":143}
+titan-lamps-house-today {"ms":125,"eye":[-55656,9487,-34511],"lid":[],"star":0.31,"clock":0.5,"rain":0,"error":0,"triangles":6136132,"calls":709,"textures":14,"pages":{"kept":919,"drawn":1338}}
