@@ -64,8 +64,8 @@ export function icesNear({ ice }: Pick<ClimateLook, 'ice'>, along: number): numb
 }
 
 /**
- * Whether ice can float anywhere in a ball around a part of the ground, with all that weather and chance
- * add to its border. Where it cannot, the shore needs no program that knows ice.
+ * Whether ice could float anywhere in a ball around a part of the ground if chance did its utmost there.
+ * Where it could not, nobody has to ask the noise itself. See `ice-border.ts`.
  */
 export function canFreeze(
   { ice }: Pick<ClimateLook, 'ice'>,
@@ -93,13 +93,9 @@ export function canFreeze(
 export type ShoreIce = 'none' | 'some' | 'all';
 
 /** How much of the shore of a world can freeze, by the patches that hold some of it. */
-export function shoreIceOf(
-  patches: readonly TerrainPatch[],
-  climate: Pick<ClimateLook, 'ice'>,
-  frame: SiteFrame,
-): ShoreIce {
+export function shoreIceOf(patches: readonly TerrainPatch[]): ShoreIce {
   const shores = patches.filter(({ kinds }) => (kinds?.[1] ?? 0) > 0);
-  const frozen = shores.filter((patch) => canFreeze(climate, frame, patch)).length;
+  const frozen = shores.filter(({ freezes }) => freezes).length;
   return frozen === 0 ? 'none' : frozen === shores.length ? 'all' : 'some';
 }
 

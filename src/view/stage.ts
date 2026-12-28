@@ -69,7 +69,7 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
-import { canFreeze, shoreIceOf, standsOnShore, type ShoreIce } from './open-sea.ts';
+import { shoreIceOf, standsOnShore, type ShoreIce } from './open-sea.ts';
 import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
@@ -699,8 +699,11 @@ function wholeScreen(): BufferGeometry {
   return triangle;
 }
 
-/** What people see of the shore from their town lies within so many meters. */
-const SHORE_OF_TOWN = 1500;
+/**
+ * What people see of the shore from their town lies within so many meters. The balls around its parts reach
+ * farther than the ground in them, so more would only ask for a program that few pixels use.
+ */
+const SHORE_OF_TOWN = 1000;
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
 const FARTHEST_SMOOTH = 700;
 
@@ -1468,7 +1471,7 @@ export class Stage {
     craters.settle(frame.up);
     this.craters = craters;
     this.nearFits = '';
-    this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches, look.climate, frame) : 'none';
+    this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches) : 'none';
     this.freezesAtTown = this.canFreezeAround(world, 0, 0, SHORE_OF_TOWN);
     this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
@@ -1540,7 +1543,7 @@ export class Stage {
         to.add(part);
       };
       draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
-      const coast = canFreeze(look.climate, frame, patch) ? shore : mildShore;
+      const coast = patch.freezes ? shore : mildShore;
       draw(this.terrain, 'ground', isBlocks ? blocks : coast, land, edge);
       draw(this.terrain, 'open sea', surf, land + edge, near);
       draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
@@ -2000,10 +2003,13 @@ export class Stage {
     return { town, near, whole, nearWhole, others };
   }
 
-  /** Whether ice can form on the sea within so many meters of a place on the plane of the town. */
-  private canFreezeAround({ look, frame }: WorldData, x: number, z: number, wide: number): boolean {
+  /** Whether ice can show on a shore within so many meters of a place on the plane of the town. */
+  private canFreezeAround({ mesh, frame }: WorldData, x: number, z: number, wide: number): boolean {
     const y = Math.sqrt(Math.max(frame.distance ** 2 - x * x - z * z, 0)) - frame.distance;
-    return canFreeze(look.climate, frame, { center: [x, y, z], radius: wide });
+    return mesh.patches.some(
+      ({ freezes, center, radius }) =>
+        freezes && Math.hypot(center[0] - x, center[1] - y, center[2] - z) < radius + wide,
+    );
   }
 
   /** What stands in for a shore without ice on a world that has ice elsewhere. */
@@ -2432,7 +2438,7 @@ export class Stage {
         uniforms: this.shared,
         defines: { SEA: 1 },
       }),
-      /** The same without anything of ice, for a shore where none can form. See `canFreeze`. */
+      /** The same without anything of ice, for a shore where none can form. See `ice-border.ts`. */
       mildShore: new RawShaderMaterial({
         glslVersion,
         vertexShader: TERRAIN_VERTEX,

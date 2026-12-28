@@ -8,7 +8,7 @@ import {
   cutThrough,
   lotsOf,
 } from '../../src/view/shaders/cut.ts';
-import { buildNoiseBlock } from '../../src/view/world.ts';
+import { buildNoiseBlock } from '../../src/view/noise.ts';
 import { shaderFunctions } from './glsl.ts';
 
 const SIZE = 64;

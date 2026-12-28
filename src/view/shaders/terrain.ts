@@ -1089,7 +1089,7 @@ void main() {
   float sea = coast.x;
   float edge = max(fwidth(sea), 0.02);
 #ifdef MILD
-  // On this part of the ground no ice can form, whatever chance adds. See \`canFreeze\`.
+  // On this part of the ground no ice can form, whatever chance adds. See ice-border.ts.
   const float ice = 0.0;
 #else
   float ice = iceOnSea(planet);

@@ -54,6 +54,8 @@ export interface TerrainPatch {
   radius: number;
   /** How many of the indices belong to each kind, in the order of `open-sea.ts`. */
   kinds?: readonly [land: number, shore: number, surf: number, deep: number];
+  /** Whether ice can show on its shore. See `ice-border.ts`. */
+  freezes?: boolean;
 }
 
 /** Loose ground is stored from as far below 0 as above it, in meters. Below 0, rock stands out. */
