@@ -1,5 +1,6 @@
 /** Small helpers that every system shares: stocks, events, people, structures. */
 
+import { chooseGround } from './ground.ts';
 import { clamp, exp, smoothstep } from '../math.ts';
 import { RandomStream, openKey, type KeyPart } from '../random.ts';
 import { stakeOut } from './sites.ts';
@@ -349,7 +350,7 @@ export function endStructure(
 export function addStructure(
   context: ColonyContext,
   kind: StructureKind,
-  site: Site = stakeOut(context.state, kind),
+  site: Site = stakeOut(context.state, kind, null, chooseGround(context, kind)),
   doneDay = context.state.clock.day,
 ): Structure {
   const { state } = context;
@@ -358,6 +359,7 @@ export function addStructure(
     kind,
     plot: site.plot,
     number: site.number,
+    ground: site.ground,
     decision: site.decision,
     begunDay: site.begunDay,
     builtDay: state.clock.day,

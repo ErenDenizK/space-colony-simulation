@@ -60,6 +60,7 @@ import {
   type EventCause,
   type StructureKind,
 } from '../types.ts';
+import { chooseGround, hasGround, waterWay, whyHere, yieldOfNext } from '../ground.ts';
 import { partyOf } from '../settlers.ts';
 import { stakeOut } from '../sites.ts';
 import {
@@ -107,7 +108,7 @@ function countOwned(context: ColonyContext, kind: StructureKind): number {
  */
 function plannedOutput(context: ColonyContext, kind: StructureKind): number {
   const { facts, state } = context;
-  const output = generatorOutput(facts, kind);
+  const output = generatorOutput(facts, kind) * yieldOfNext(context, kind);
   if (kind !== 'solar-field') return output;
   const { winterLight } = facts.site.seasons;
   // Even the careless see a winter coming in which nothing would run at all.
@@ -238,8 +239,10 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const waterUse = daily.water + daily.oxygen * 1.125;
   add(
     'water-plant',
-    Math.ceil((waterUse * growth * margin * state.site.waterEffort) / (WATER_PLANT_OUTPUT * 0.75)) +
-      (caution > 0.5 ? 1 : 0),
+    Math.ceil(
+      (waterUse * growth * margin * state.site.waterEffort * waterWay(context)) /
+        (WATER_PLANT_OUTPUT * 0.75),
+    ) + (caution > 0.5 ? 1 : 0),
     5.5,
     `The colony uses ${Math.round(waterUse)} kg of water a day.`,
     shortageCause(state, 'water'),
@@ -635,6 +638,17 @@ function isCrowded(state: ColonyState): boolean {
   return living(state).length > standing(state, 'house').length * HOUSE_CAPACITY;
 }
 
+/** Says once that every place within reach is taken, or too steep, or under water. */
+function tellGroundIsFull({ state }: ColonyContext): void {
+  if (!state.land || state.land.full !== null) return;
+  state.land.full = record(state, {
+    kind: 'milestone',
+    weight: 2,
+    text: 'There is no ground left on which anybody could build. The town cannot grow any more.',
+    causes: [{ fact: 'Every place within reach is taken, too steep, or under water.' }],
+  });
+}
+
 export const plannerSystem: ColonySystem = {
   id: 'planner',
   purpose: 'Decides what to build next, and says why.',
@@ -653,7 +667,7 @@ export const plannerSystem: ColonySystem = {
     'power',
     'farm',
   ],
-  writes: ['ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
+  writes: ['land', 'ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
   step(context) {
     const { state } = context;
     // A council that still builds its first town also meets when people stand idle.
@@ -717,6 +731,12 @@ export const plannerSystem: ColonySystem = {
         if (urgent || (need.kind === 'house' && isCrowded(state))) break;
         continue;
       }
+      const cell = chooseGround(context, need.kind);
+      if (cell === null && hasGround(context)) {
+        tellGroundIsFull(context);
+        continue;
+      }
+      const reason = whyHere(context, cell);
       move(state, 'building', {
         material: -material * count,
         parts: -type.parts * count,
@@ -737,12 +757,18 @@ export const plannerSystem: ColonySystem = {
             ? `${count}${first ? '' : ' more'} ${pluralOf(type.label)}`
             : `${first ? (before ? 'a new' : 'the first') : 'another'} ${type.label.toLowerCase()}`
         }.`,
-        causes: [...answeredBy(context, need.kind, left), ...need.causes, { fact: need.reason }],
+        causes: [
+          ...answeredBy(context, need.kind, left),
+          ...need.causes,
+          { fact: need.reason },
+          ...(reason ? [{ fact: reason }] : []),
+        ],
       });
       chosen.push({ kind: need.kind, decision });
       for (let i = 0; i < count; i += 1) {
+        const ground = i === 0 ? cell : chooseGround(context, need.kind);
         state.projects.push({
-          ...stakeOut(state, need.kind, decision),
+          ...stakeOut(state, need.kind, decision, ground),
           id: state.counters.project,
           laborDone: 0,
           haul: haulTo(state, material, type.parts + electronics),

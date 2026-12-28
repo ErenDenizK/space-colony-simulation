@@ -1,5 +1,6 @@
 /** Aging, illness, accidents, and radiation, for every person separately. */
 
+import { skyOverHomes, windAtHomes } from '../ground.ts';
 import { clamp, exp, smoothstep } from '../../math.ts';
 import { chanceWithin, happensWithin } from '../../random.ts';
 import { HOURS_OUTSIDE, HOURS_OUTSIDE_OTHERS, coverAt, doseShare } from '../../planet/rays.ts';
@@ -180,10 +181,14 @@ export const healthSystem: ColonySystem = {
     const years = STEP_DAYS / DAYS_PER_YEAR;
     const { site } = facts;
     const cover = coverAt(site.kind);
+    // A wall beside the town stands in the way of the rays from half the sky.
+    const sky = skyOverHomes(context);
     const [doseAtWork, doseAtHome] = [
-      site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE * site.outsideShare, cover) +
+      sky *
+        site.radiationMilliSievertPerYear *
+        doseShare(HOURS_OUTSIDE * site.outsideShare, cover) +
         site.beltAtWorkMilliSievertPerYear,
-      site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE_OTHERS, cover) +
+      sky * site.radiationMilliSievertPerYear * doseShare(HOURS_OUTSIDE_OTHERS, cover) +
         site.beltForOthersMilliSievertPerYear,
     ];
     const outsideDanger =
@@ -192,7 +197,7 @@ export const healthSystem: ColonySystem = {
       { ground: 0, floating: 0.8, sea: 0.4 }[facts.site.kind] +
       0.45 * clamp(Math.abs(facts.site.temperatureKelvin - 285) / 100 - 0.2, 0, 2) +
       clamp((facts.gravity - 9.8) / 10, 0, 1.2);
-    const force = state.environment.storm?.force ?? 0;
+    const force = (state.environment.storm?.force ?? 0) * windAtHomes(context);
     const learned = safetyFromKnowledge(state);
     const fatigue = 1 + 1.5 * (1 - state.labor.coverage.engineer);
     const watched = ruleOf(state, 'never-alone') ? WATCHED_ACCIDENTS : 1;

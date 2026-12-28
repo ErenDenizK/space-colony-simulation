@@ -1,5 +1,6 @@
 /** Weather, flares, quakes, impacts, and the slow changes of the climate. */
 
+import { shakenAt } from '../ground.ts';
 import { chanceWithin } from '../../random.ts';
 import { clamp, exp, log, smoothstep } from '../../math.ts';
 import type { PlanetParameters } from '../../planet/parameters.ts';
@@ -462,7 +463,7 @@ function runQuakes(context: ColonyContext): void {
   const cracked = state.structures.filter((structure) => {
     if (structure.status !== 'working') return false;
     const weakness = (0.5 + (1 - structure.condition)) * typeOf(structure).quakeWeakness;
-    const chance = clamp(0.03 * strength * weakness, 0, 0.5);
+    const chance = clamp(0.03 * strength * weakness * shakenAt(context, structure), 0, 0.5);
     return luck(context, 'quake-damage', structure.id).chance(chance);
   });
   const isViolent = strength > VIOLENT_QUAKE;

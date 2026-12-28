@@ -135,6 +135,7 @@ describe('the record for the picture', () => {
       struck: /meteorite/,
       'cut loose': /cuts loose/,
       sunk: /sinks/,
+      buried: /lies under|stays in the mud|carries .* away/,
     };
     const seen = new Set<Ending>();
     for (let i = 0; i < 8; i += 1) {

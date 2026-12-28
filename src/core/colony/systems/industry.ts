@@ -1,5 +1,6 @@
 /** Turns ground or air into building material, material into parts, and parts into electronics. */
 
+import { rockNearby } from '../ground.ts';
 import { clamp } from '../../math.ts';
 import { electronicsFor, living, move, structureIndex, structuresOf } from '../colony.ts';
 import {
@@ -65,7 +66,8 @@ function fullOutput(context: ColonyContext, kind: IndustryKind, perDay: number):
 function outputOf(context: ColonyContext, kind: IndustryKind, perDay: number): number {
   const { power, labor } = context.state;
   const hands = kind === 'workshop' ? labor.workshops : labor.industry;
-  return fullOutput(context, kind, perDay) * power.industry * hands;
+  const rock = kind === 'foundry' ? rockNearby(context) : 1;
+  return fullOutput(context, kind, perDay) * power.industry * hands * rock;
 }
 
 export type IndustryKind = 'foundry' | 'workshop' | 'electronics-works';

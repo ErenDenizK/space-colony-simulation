@@ -4,6 +4,7 @@ import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
+import { dayLeft } from '../ground.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
@@ -50,14 +51,18 @@ function emptyShares(): Record<Occupation, number> {
 }
 
 /** What holds for everybody's work now. */
-function commonEffort({ state, facts }: ColonyContext): number {
+function commonEffort(context: ColonyContext): number {
+  const { state, facts } = context;
+  const way = dayLeft(context);
   return (
     (state.society.strike ? 0.5 : 1) *
     // Knowledge turns into machines that do part of the work.
     (0.9 + 0.7 * state.society.technology) *
     (ruleOf(state, 'distance') ? 1 - DISTANCE_SHARE : 1) *
     // Every step and every load is heavier where gravity is strong.
-    clamp(1 - (facts.gravity - 10) / 35, 0.55, 1)
+    clamp(1 - (facts.gravity - 10) / 35, 0.55, 1) *
+    // Whoever lives far from their work spends the day on the way.
+    way
   );
 }
 

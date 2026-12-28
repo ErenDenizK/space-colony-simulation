@@ -1,5 +1,6 @@
 /** Air, water, food, and warmth: what is made, what is used, and who goes without. */
 
+import { waterByHand, waterWay } from '../ground.ts';
 import { clamp } from '../../math.ts';
 import { dailyLeak, OXYGEN_PER_CUBIC_METER } from '../air.ts';
 import {
@@ -107,8 +108,12 @@ function winWater(context: ColonyContext, daily: DailyNeeds): void {
   }
   output *=
     (state.power.lifeSupport * (0.2 + 0.8 * state.labor.coverage.miner) * STEP_DAYS) /
-    state.site.waterEffort;
-  const won = Math.min(room + daily.water * STEP_DAYS, output);
+    (state.site.waterEffort * waterWay(context));
+  // When the plants stand still and the tanks are nearly empty, everybody takes a bucket.
+  const need = daily.water * STEP_DAYS;
+  if (output < need && state.stocks.water < 2 * need)
+    output = Math.max(output, need * waterByHand(context) * state.power.lifeSupport);
+  const won = Math.min(room + need, output);
   if (won > 0) {
     move(state, 'water won', { water: won });
     state.site.waterTaken += won;

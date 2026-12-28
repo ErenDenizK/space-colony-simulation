@@ -36,6 +36,7 @@ function townOf(counts: Partial<Record<StructureKind, number>>): Structure[] {
     kind,
     number,
     plot: id,
+    ground: null,
     decision: null,
     begunDay: null,
     lead: null,

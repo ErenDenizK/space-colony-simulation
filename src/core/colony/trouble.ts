@@ -75,6 +75,17 @@ export function breakStructure(
   return event;
 }
 
+/** Takes a structure out of service from outside: its line is gone, or nobody can reach it. */
+export function cutLine(
+  context: ColonyContext,
+  structure: Structure,
+  causes: EventCause[],
+  text: string,
+  weight: 0 | 1 | 2 = 0,
+): number {
+  return stopStructure(context, structure, causes, text, weight);
+}
+
 /** Ends the life of a structure. It stays in the landscape as a ruin. */
 export function ruinStructure(
   context: ColonyContext,

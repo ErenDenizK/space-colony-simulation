@@ -27,6 +27,7 @@ export function stakeOut(
   state: ColonyState,
   kind: StructureKind,
   decision: number | null = null,
+  ground: number | null = null,
 ): Site {
   const same = ({ kind: other }: Site): boolean => other === kind;
   const plot = state.counters.plot;
@@ -35,6 +36,7 @@ export function stakeOut(
     kind,
     plot,
     number: 1 + state.structures.filter(same).length + state.projects.filter(same).length,
+    ground,
     decision,
     begunDay: null,
     lead: null,

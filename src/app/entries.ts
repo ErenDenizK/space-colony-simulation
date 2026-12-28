@@ -26,6 +26,7 @@ export const IN_NUMBERS: Record<DeathCause, string> = {
   suffocation: 'for want of air',
   cold: 'of cold',
   heat: 'of heat',
+  burial: 'under a slope that came down',
   decompression: 'behind broken walls',
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',

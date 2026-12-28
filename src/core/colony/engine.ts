@@ -32,6 +32,7 @@ import { farmSystem } from './systems/farm.ts';
 import { healthSystem } from './systems/health.ts';
 import { assignHomes } from './systems/homes.ts';
 import { industrySystem, yearlyUpkeep } from './systems/industry.ts';
+import { groundSystem } from './systems/ground.ts';
 import { fireSystem } from './systems/fire.ts';
 import { giantSystem } from './systems/giant.ts';
 import { interventionSystem } from './systems/interventions.ts';
@@ -62,12 +63,13 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 20;
+export const RULES_VERSION = 21;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
   interventionSystem,
   environmentSystem,
+  groundSystem,
   giantSystem,
   supplySystem,
   laborSystem,
@@ -130,6 +132,8 @@ function blankState(experiment: Experiment): ColonyState {
       fields: [],
       sealed: false,
     },
+    // An experiment can name any place where a ship comes down, but not in the air or at sea.
+    land: facts.site.kind === 'ground' ? { soak: 0, drifts: 0, lessons: [], full: null } : null,
     air: {
       origin: null,
       filling: 1,

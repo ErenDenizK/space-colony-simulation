@@ -22,6 +22,7 @@ import {
 } from '../content.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
 import { watchFuel } from '../fuel.ts';
+import { clearOfDrifts, windAtHomes, yieldAt } from '../ground.ts';
 import { heatingLeft } from '../heat.ts';
 import { shipPower } from '../home-ship.ts';
 import { kitePower } from '../kites.ts';
@@ -119,7 +120,10 @@ export function climateKilowatts(outside: number, airDensity: number): number {
 
 /** Heating or cooling for one house now, in kilowatts. */
 export function houseClimatePower(context: ColonyContext): number {
-  return climateKilowatts(outsideKelvin(context), context.facts.site.airDensity);
+  // Behind a wall of rock, the wind takes less of the heat.
+  const { airDensity } = context.facts.site;
+  const chill = clamp(airDensity, 0, 1) * 0.35 * (windAtHomes(context) - 1);
+  return climateKilowatts(outsideKelvin(context), airDensity) * (1 + chill);
 }
 
 /** Share of a greenhouse's light that the star supplies for free. */
@@ -199,14 +203,16 @@ export function measurePowerSupply(context: ColonyContext): PowerSupply {
   const care = 0.75 + 0.25 * hands;
   // Dust settles on panels that nobody wipes.
   const wiped = isDusty(context) && facts.site.pressureBar > 0.001 ? 0.55 + 0.45 * hands : care;
+  const light = state.environment.lightFactor * clearOfDrifts(state);
   let solar = 0;
   let steady = 0;
   for (const kind of GENERATORS) {
-    const output = generatorOutput(facts, kind) * (1 + 0.15 * state.society.technology);
+    const most = generatorOutput(facts, kind) * (1 + 0.15 * state.society.technology);
     for (const generator of structuresOf(state, kind)) {
       const { condition } = generator;
+      const output = most * yieldAt(context, kind, generator.ground);
       if (kind === 'solar-field') {
-        solar += output * (0.65 + 0.35 * condition) * wiped * state.environment.lightFactor;
+        solar += output * (0.65 + 0.35 * condition) * wiped * light;
       } else if (kind === 'heat-well') {
         // The rock around a well cools as it gives up its heat, until someone drills deeper.
         steady += output * (0.3 + 0.7 * condition) * care;
@@ -297,6 +303,7 @@ export const powerSystem: ColonySystem = {
   purpose: 'Compares power made with power needed, and sheds load in a fixed order.',
   reads: [
     'environment',
+    'land',
     'people',
     'structures',
     'labor',

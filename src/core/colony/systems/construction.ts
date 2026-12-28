@@ -2,7 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import { addStructure, countOf, record, spokenDays, structureName } from '../colony.ts';
-import { STRUCTURE_TYPES } from '../content.ts';
+import { laborFor } from '../ground.ts';
 import { HAULING_PER_TONNE, unload } from '../home-ship.ts';
 import { firstKite } from '../kites.ts';
 import type { ColonyState, ColonySystem, Project } from '../types.ts';
@@ -35,8 +35,7 @@ function emptyHold({ ship }: ColonyState, hands: number): Shift | null {
 }
 
 /** Work on one site in one step. What it is built of has to be there first. */
-function workOn(project: Project, hands: number): Shift {
-  const { labor } = STRUCTURE_TYPES[project.kind];
+function workOn(project: Project, hands: number, labor: number): Shift {
   const carried = Math.min(hands, project.haul);
   // Only so many people can work on one site at a time.
   const most = Math.min(hands, carried + 40 + labor * 0.12);
@@ -45,6 +44,17 @@ function workOn(project: Project, hands: number): Shift {
   project.laborDone += built;
   const { laborDone: done, spells } = project;
   return { site: project, spells, days: carried + built, done, most };
+}
+
+/** The most free hands that shovel dust or snow out of the yards, as a share (invented). */
+const SHOVELERS = 0.4;
+
+/** Clears what the wind has left against the walls. Returns the person-days that it took. */
+function clearYards({ land }: ColonyState, hands: number): number {
+  if (!land || land.drifts <= 0) return 0;
+  const days = Math.min(land.drifts, hands * SHOVELERS);
+  land.drifts -= days;
+  return days;
 }
 
 /** Says who begins to build, on the first site of a town that nobody has prepared. */
@@ -76,11 +86,12 @@ export const constructionSystem: ColonySystem = {
   id: 'construction',
   purpose: 'Spends the hands that are left on the projects that the council started.',
   reads: ['labor', 'projects', 'clock', 'society', 'people', 'rules'],
-  writes: ['projects', 'structures', 'counters', 'labor', 'ship', 'log'],
+  writes: ['land', 'projects', 'structures', 'counters', 'labor', 'ship', 'log'],
   step(context) {
     const { state } = context;
     forgetLargeCrews(state);
     let hands = state.labor.spare;
+    hands -= clearYards(state, hands);
     const shifts: Shift[] = [];
     const unloading = emptyHold(state, hands);
     if (unloading) {
@@ -89,7 +100,7 @@ export const constructionSystem: ColonySystem = {
     }
     for (const project of state.projects) {
       if (hands <= 0) break;
-      const shift = workOn(project, hands);
+      const shift = workOn(project, hands, laborFor(context, project));
       hands -= shift.days;
       shifts.push(shift);
     }
@@ -98,7 +109,7 @@ export const constructionSystem: ColonySystem = {
     tellOfFirstSite(state, shifts);
     const finished = shifts.flatMap(({ site }, index) => {
       const project = state.projects.find((other) => other === site);
-      return project && project.laborDone >= STRUCTURE_TYPES[project.kind].labor - 1e-9
+      return project && project.laborDone >= laborFor(context, project) - 1e-9
         ? [{ project, doneDay: ends[index] }]
         : [];
     });

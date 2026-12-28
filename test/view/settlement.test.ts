@@ -24,6 +24,7 @@ function houses(count: number): Structure[] {
     kind: 'house' as const,
     number: id + 1,
     plot: id,
+    ground: null,
     decision: null,
     begunDay: null,
     lead: null,

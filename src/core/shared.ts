@@ -187,7 +187,7 @@ export function withWorkUnderWay(context: ColonyContext): ColonyState {
 
 /** A site at the end of the next step. If it is finished by then, all of its work is done. */
 function siteAfter({ projects, structures }: ColonyState, project: Project): Project {
-  const { plot, id, decision } = project;
+  const { plot, id, decision, ground } = project;
   const open = projects.find((other) => other.plot === plot);
   if (open) return open;
   const done = structures.findLast((other) => other.plot === plot);
@@ -195,7 +195,7 @@ function siteAfter({ projects, structures }: ColonyState, project: Project): Pro
   const { kind, number, begunDay, lead, crew, spells, growth } = done;
   const laborDone = STRUCTURE_TYPES[kind].labor;
   const rest = { begunDay, lead, crew, spells, growth, laborDone, haul: 0 };
-  return { id, kind, plot, number, decision, ...rest };
+  return { id, kind, plot, number, ground, decision, ...rest };
 }
 
 export function foundShared(plan: SharedPlan): ColonyContext {

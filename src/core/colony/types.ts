@@ -1,6 +1,7 @@
 /** The state of a colony: plain data that every system reads and writes. */
 
 import type { PlanetFacts } from '../planet/physics.ts';
+import type { Landing } from '../land/places.ts';
 import type { Planet } from '../planet/parameters.ts';
 
 /** The simulation advances in steps of this many Earth days. */
@@ -76,6 +77,8 @@ export interface Experiment {
    * gradual one, people live in their ship and build it themselves. Missing means finished.
    */
   founding?: Founding;
+  /** Where the ship comes down. Missing means the place with the best view. */
+  landing?: Landing;
 }
 
 export type Founding = 'finished' | 'gradual';
@@ -135,7 +138,7 @@ export type StructureStatus = 'working' | 'broken' | 'ruined';
  * a raft sinks with all that stands on it, and the rest falls to age, fire, or a meteorite.
  */
 export type Ending =
-  'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose' | 'sunk';
+  'taken apart' | 'spent' | 'fallen' | 'burned' | 'struck' | 'cut loose' | 'sunk' | 'buried';
 
 export interface StatusChange {
   day: number;
@@ -179,6 +182,8 @@ export interface Site {
   plot: number;
   /** Counts structures of one kind, for names such as "Greenhouse 3". */
   number: number;
+  /** Its cell on the map of the land. Null where there is no ground. See `core/land/around.ts`. */
+  ground: number | null;
   /** The log entry of the council's decision. Null for what stood when the first people came. */
   decision: number | null;
   /** The day on which work began. Null while nobody has come yet, and where nobody wrote it down. */
@@ -253,6 +258,7 @@ export type DeathCause =
   | 'impact'
   | 'fire'
   | 'drowning'
+  | 'burial'
   | 'the fall of the platform';
 
 export interface HomeChange {
@@ -339,6 +345,10 @@ export type EventKind =
   | 'flare'
   | 'quake'
   | 'impact'
+  /** The land itself strikes: a slope comes down, water rises, sand or snow buries. */
+  | 'slide'
+  | 'flood'
+  | 'drift'
   | 'climate'
   | 'season'
   | 'deposit'
@@ -474,6 +484,32 @@ export interface Field {
   meters: number;
   /** Direction, clockwise from north. */
   degrees: number;
+}
+
+/** A way in which the land strikes. */
+export type LandBlow = 'slide' | 'flood' | 'drift';
+
+/** What a blow of the land has taught those who saw it. */
+export interface Lesson {
+  blow: LandBlow;
+  event: number;
+  day: number;
+  /** How hard it was, from 0 to 1. */
+  weight: number;
+  /** The event that told of its line on the map, and the one that told that nobody knows it any more. */
+  line: number | null;
+  forgotten: number | null;
+}
+
+/** What people and weather have to do with the ground. Null where there is none. */
+export interface LandState {
+  /** Rain that the slopes still hold, in millimeters. */
+  soak: number;
+  /** Dust or snow that lies against the walls, in the person-days that it takes to clear. */
+  drifts: number;
+  lessons: Lesson[];
+  /** The event that told that there is no level ground left. */
+  full: number | null;
 }
 
 export interface SiteState {
@@ -864,6 +900,7 @@ export interface Outcome {
 export interface ColonyState {
   clock: { step: number; day: number };
   environment: EnvironmentState;
+  land: LandState | null;
   site: SiteState;
   air: AirState;
   farm: FarmState;

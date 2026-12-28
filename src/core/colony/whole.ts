@@ -91,6 +91,7 @@ const PROJECT: Project = {
   id: 0,
   kind: 'house',
   plot: 0,
+  ground: null,
   number: 1,
   begunDay: 0,
   lead: 0,

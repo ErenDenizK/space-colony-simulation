@@ -39,6 +39,7 @@ export const HOW_THEY_DIE: Record<DeathCause, string> = {
   suffocation: 'when the air runs out',
   cold: 'of cold',
   heat: 'of heat',
+  burial: 'under a slope that comes down',
   decompression: 'behind walls that lose their air',
   radiation: 'of radiation sickness',
   impact: 'under a falling rock',
