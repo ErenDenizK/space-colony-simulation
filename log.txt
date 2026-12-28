@@ -1,32 +1,8 @@
-open: longest gap 470 ms
-another world: longest gap 67 ms
-land: longest gap 7392 ms
-first days: longest gap 455 ms
-to a street: longest gap 430 ms
 
-e8bc6733 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+ RUN  v5.1.2 .
 
-                   first s whole s  answer longest    gaps  frozen  stalls   per s      MB   files heap MB card MB
-open                   6.0     7.0       -     470       2     633       2      56     1.1      16      93     507
-another world          2.7     3.7     6.4      67       1      67       0      53     0.0       0     167     502
-land                     -       -      13    7392       3    7866       2      13     3.7      30     249     535
-first days               -       -       -     455     377   39950      35      10     3.8      39     648     801
-to a street              -       -     829     430      58    6918       3     9.0     3.8      17     452     821
-answer, longest, and frozen are in milliseconds. A stall stands out of the pace.
 
-  7392 ms  land, after 1.9 s: visit.show > visit.build > view.grow 7173
-   470 ms  open, after 0.1 s: script without a mark: import.then 466
-   455 ms  first days, after 13.9 s: visit.frame > view.render > stage.render > card.texSubImage3D 283; visit.frame > view.render 121; visit.frame > view.render > stage.render 45
-   430 ms  to a street, after 2.5 s: visit.frame > view.render > stage.render 225; visit.frame > visit.passRooms > view.refresh 123; visit.frame > view.render 41
-   410 ms  first days, after 5.7 s: visit.frame > view.render > stage.render > card.texSubImage3D 217; visit.frame > view.render 171
-   409 ms  first days, after 12.2 s: visit.frame > view.render > stage.render > card.texSubImage3D 234; visit.frame > view.render 124; visit.frame > view.render > stage.render 46
-   402 ms  first days, after 6.7 s: visit.frame > view.render 260; visit.frame > view.render > stage.render > card.texSubImage3D 117
-   402 ms  first days, after 8.0 s: visit.frame > view.render 194; visit.frame > view.render > stage.render > card.texSubImage3D 183; visit.frame > view.render > stage.render 17
-   399 ms  first days, after 4.0 s: visit.frame > view.render 374
-   398 ms  land, after 9.5 s: visit.frame > view.render 373
-   395 ms  to a street, after 2.1 s: visit.frame > view.render > stage.render 200; visit.frame > view.render 152; visit.frame > view.render > stage.render > card.texSubImage3D 33
-   392 ms  first days, after 15.1 s: visit.frame > view.render > stage.render > card.texSubImage3D 234; visit.frame > view.render 104; visit.frame > view.render > stage.render 48
-
-The most on the card: 151 MB in 1 of 1536 x 1536 x 6 of 0x881a; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 94 MB in 4 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
-
-.-out/flow.json
+ Test Files  10 passed (10)
+      Tests  96 passed (96)
+   Start at  04:45:41
+   Duration  118.31s (tests 92%, import 6%, transform 2%)
