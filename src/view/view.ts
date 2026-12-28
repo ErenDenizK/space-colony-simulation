@@ -32,9 +32,7 @@ import {
   beforeStar,
   clearOf,
   descentPose,
-  ease,
   restOn,
-  uneased,
   type DescentPath,
   type Obstacle,
 } from './descent.ts';
@@ -630,7 +628,6 @@ export class ColonyView {
     this.haste = 1;
     this.turnPlan = null;
     this.lastOfTurn = null;
-    if (!before) for (const colony of this.colonies) colony.arrive();
     // At the end of a turn, the last window is behind the eye already.
     if (!before && this.colonies.some(({ isLeaving }) => isLeaving)) this.leaveWindows(false);
   }
@@ -1081,16 +1078,6 @@ export class ColonyView {
       : descentPose(this.path, this.way, free);
   }
 
-  /** Where on the way down the eye is while it goes back from one window, and then to the next. */
-  private wayBack(far: number, turned: number): number {
-    if (turned > 0.5) return lerp(this.way, far, smoothstep(1, 1 - TURN.back, turned));
-    // The way itself begins softly at the glass. Twice as soft, and nothing would seem to answer
-    // the key for half a second.
-    const s = clamp(turned / TURN.back, 0, 1);
-    const gone = s * s * s * (s * (6 * s - 15) + 10);
-    return uneased(lerp(ease(this.way), ease(far), gone));
-  }
-
   /** The eye while it turns from one window to another. */
   private turnPose(path: DescentPath, before: DescentPath | EyePose, free: number): EyePose {
     // First it goes back from the one, then over to a place before the other, and then down there.
@@ -1100,7 +1087,8 @@ export class ColonyView {
     const rest = rested && 'window' in before ? restOn(before, free) : null;
     const shift = this.turnPlan?.shift ?? (rest === null ? 0 : rest - this.way);
     const sights = (turned: number): { pose: EyePose; old: EyePose } => {
-      const back = rested || this.way < 0 ? 0 : this.way - this.wayBack(far, turned);
+      const gone = smoothstep(0, TURN.back, turned) * smoothstep(1, 1 - TURN.back, turned);
+      const back = rested || this.way < 0 ? 0 : (this.way - far) * gone;
       const pose =
         this.way < 0
           ? outwardPose(this.ways(), descentPose(path, 0, free), -this.way, free)
