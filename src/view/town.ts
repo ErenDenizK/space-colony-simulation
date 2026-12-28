@@ -103,6 +103,8 @@ const AROUND = {
   /** Share of its color that this light keeps for eyes that have opened for the night. */
   color: 0.7,
 };
+/** Nothing of a town stands or flies higher above its middle than this, in meters. */
+const HIGHEST = 600;
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -290,6 +292,8 @@ export class Town {
   private town = 0;
   /** Half the width of the settlement, in meters. */
   reach = 0;
+  /** The whole town is smaller than a point or behind the world, so that at most its lights show. */
+  private isAway = false;
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
   /** The window that is seen from closest up. For the film, that is the target. */
@@ -404,6 +408,21 @@ export class Town {
       for (const one of group.parent?.children ?? []) one.visible = one === group;
   }
 
+  /**
+   * Leaves out all but the lights where nobody could make out the rest: far above the world, or
+   * behind it. `perRadian` is in pixels of the page.
+   */
+  recede({ look: { radius }, frame }: WorldData, eye: Vector3, perRadian: number): void {
+    const away = eye.length();
+    const high = Math.max(0, frame.distance - radius) + HIGHEST;
+    const isSpeck = 2 * this.town * perRadian < away;
+    // How far below the horizon of the middle an eye still sees the roofs at the edge.
+    const dip = this.town / radius + Math.sqrt((2 * high) / radius);
+    this.isAway = away > radius && (isSpeck || -eye.y / away > dip);
+    for (const { solids, lines } of [this.copies, this.traffic, this.strewn])
+      solids.visible = lines.visible = !this.isAway;
+  }
+
   /** Puts it on these rafts, or on land. */
   setFlotilla(flotilla: Flotilla | null): void {
     this.flotilla?.dispose();
@@ -502,7 +521,9 @@ export class Town {
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
-    this.keepShadows(world, eye.hand, this.chooseLamp(eye));
+    const isBusy = this.chooseLamp(eye);
+    // Whatever has moved by then, the maps learn once somebody comes back.
+    if (!this.isAway) this.keepShadows(world, eye.hand, isBusy);
     const above = Math.max(eye.position.y - ground, 1);
     const around =
       lerp(
@@ -535,6 +556,7 @@ export class Town {
 
   /** Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. */
   choose(camera: PerspectiveCamera, perRadian: number): void {
+    if (this.isAway) return;
     this.copies.choose(camera, perRadian);
     this.traffic.choose(camera, perRadian);
     this.strewn.choose(camera, perRadian);
