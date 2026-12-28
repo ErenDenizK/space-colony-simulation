@@ -2043,33 +2043,33 @@ export class ShownColony {
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
     const rated: { row: number; score: number; isNew: boolean }[] = [];
+    // Every home asks about all of these. Whoever has pressed a key waits for the answer.
+    const inTheWay = plan.placements.flatMap((other, row) => {
+      const { kind, variant, scale, x, z } = other;
+      if (kind === 'lifting-envelope' || kind === 'mast' || kind === 'stone' || !stands(row))
+        return [];
+      const { width, depth } = objectModel(kind, variant);
+      return [{ other, kind, scale, x, z, reach: Math.max(width, depth) * 0.5 * scale }];
+    });
     plan.placements.forEach((p, row) => {
       if (!this.isHome(row, suits)) return;
       const lit = this.isLit(row);
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
-      for (const [index, other] of plan.placements.entries()) {
-        if (
-          other === p ||
-          !stands(index) ||
-          other.kind === 'lifting-envelope' ||
-          other.kind === 'mast' ||
-          other.kind === 'stone'
-        )
-          continue;
-        const dx = other.x - p.x;
-        const dz = other.z - p.z;
+      for (const { other, kind, scale, x, z, reach } of inTheWay) {
+        const dx = x - p.x;
+        const dz = z - p.z;
         const ahead = dx * sin + dz * cos;
+        // Nothing behind the house is in the way, and nothing beyond the widest gap between decks.
+        if (ahead <= 4 || ahead >= 420 || other === p) continue;
         const aside = Math.abs(dx * cos - dz * sin);
-        const model = objectModel(other.kind, other.variant);
-        const reach = Math.max(model.width, model.depth) * 0.5 * other.scale;
-        if (other.kind === 'platform') {
+        if (kind === 'platform') {
           // Between decks, the eye needs a wide way in below their envelopes.
           if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
-        } else if (other.kind === 'boulder') {
-          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += other.scale * 0.5;
-        } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+        } else if (kind === 'boulder') {
+          if (ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
+        } else if (ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
       // A lit window shows best in a wall that the star does not reach.
