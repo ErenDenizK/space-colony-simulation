@@ -9,6 +9,7 @@
 import { clamp } from '../core/math.ts';
 import { climateAt, type ClimateLook, type Look } from './look.ts';
 import { coastAt, drawnHeight, type Lay } from './shore.ts';
+import type { CutSurf } from './shore-mesh.ts';
 import type { SiteFrame } from './terrain.ts';
 import type { TerrainMeshData, TerrainPatch } from './terrain-mesh.ts';
 
@@ -189,32 +190,87 @@ export function standsOnShore({
   return shore > all / 4;
 }
 
-/** Puts the triangles of each patch in the order of their kinds. */
-export function sortByWater(mesh: TerrainMeshData, kinds: Uint8Array): TerrainMeshData {
+type Corners = readonly [a: number, b: number, c: number];
+
+/** The kind of a triangle whose corners, and all others that lie in it, are of these kinds. */
+function joined(...kinds: readonly number[]): number {
+  const least = Math.min(...kinds);
+  // Between two kinds, the program that can draw both of them takes over.
+  return least >= SURF || least === Math.max(...kinds) ? least : SHORE;
+}
+
+/** Puts the triangles of each patch in the order of their kinds, those for an eye far away too. */
+export function sortByWater(
+  mesh: TerrainMeshData,
+  kinds: Uint8Array,
+  { far, middle }: Pick<CutSurf, 'far' | 'middle'> = { far: [], middle: () => undefined },
+): TerrainMeshData {
   const { indices, patches } = mesh;
   const sorted = new Uint32Array(indices.length);
-  const kindOf = (at: number): number => {
-    const [a, b, c] = [kinds[indices[at]!]!, kinds[indices[at + 1]!]!, kinds[indices[at + 2]!]!];
-    // Between two kinds, the program that can draw both of them takes over.
-    if (Math.min(a, b, c) >= SURF) return Math.min(a, b, c);
-    return a === b && b === c ? a : SHORE;
+  /** Sorts a run of triangles into another list, and tells how many indices of each kind there are. */
+  const sort = (
+    triangles: Uint32Array,
+    goal: Uint32Array,
+    start: number,
+    kindOf: (corners: Corners) => number,
+  ): readonly [number, number, number, number] => {
+    const found = new Uint8Array(triangles.length / 3);
+    const counts: [number, number, number, number] = [0, 0, 0, 0];
+    for (let i = 0; i < found.length; i += 1) {
+      const kind = kindOf([triangles[i * 3]!, triangles[i * 3 + 1]!, triangles[i * 3 + 2]!]);
+      found[i] = kind;
+      counts[kind]! += 3;
+    }
+    const [land, shore, surf] = counts;
+    const to = [0, land, land + shore, land + shore + surf].map((from) => start + from);
+    for (const [i, kind] of found.entries()) {
+      goal.set(triangles.subarray(i * 3, i * 3 + 3), to[kind]!);
+      to[kind]! += 3;
+    }
+    return counts;
   };
+  const kindOf = ([a, b, c]: Corners): number => joined(kinds[a]!, kinds[b]!, kinds[c]!);
+
+  // The finer cut has corners on a triangle of the coarser one and inside of it. A shoal may lie there.
+  const along = (a: number, b: number): number => {
+    const between = middle(a, b);
+    return between === undefined
+      ? joined(kinds[a]!, kinds[b]!)
+      : joined(along(a, between), along(between, b));
+  };
+  const kindWithin = ([a, b, c]: Corners): number => {
+    const sides = joined(along(a, b), along(b, c), along(c, a));
+    const [ab, bc, ca] = [middle(a, b), middle(b, c), middle(c, a)];
+    if (ab === undefined || bc === undefined || ca === undefined) return sides;
+    const parts: Corners[] = [
+      [a, ab, ca],
+      [ab, b, bc],
+      [ca, bc, c],
+      [ab, bc, ca],
+    ];
+    return joined(sides, ...parts.map(kindWithin));
+  };
+  const farIndices = new Uint32Array(far.reduce((sum, one) => sum + (one?.length ?? 0), 0));
+  let farStart = 0;
   return {
     ...mesh,
     kinds,
     indices: sorted,
-    patches: patches.map((patch) => {
-      const end = patch.start + patch.count;
-      const counts = [0, 0, 0, 0];
-      for (let at = patch.start; at < end; at += 3) counts[kindOf(at)]! += 3;
-      const [land, shore, surf, deep] = counts as [number, number, number, number];
-      const to = [0, land, land + shore, land + shore + surf].map((from) => patch.start + from);
-      for (let at = patch.start; at < end; at += 3) {
-        const kind = kindOf(at);
-        sorted.set(indices.subarray(at, at + 3), to[kind]!);
-        to[kind]! += 3;
-      }
-      return { ...patch, kinds: [land, shore, surf, deep] };
+    ...(farIndices.length > 0 && { farIndices }),
+    patches: patches.map((patch, i) => {
+      const { start, count } = patch;
+      const own = {
+        ...patch,
+        kinds: sort(indices.subarray(start, start + count), sorted, start, kindOf),
+      };
+      const triangles = far[i];
+      if (!triangles) return own;
+      const cut = { start: farStart, count: triangles.length };
+      farStart += cut.count;
+      return {
+        ...own,
+        far: { ...cut, kinds: sort(triangles, farIndices, cut.start, kindWithin) },
+      };
     }),
   };
 }

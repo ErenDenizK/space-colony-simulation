@@ -155,10 +155,15 @@ export function buildWorld(
   const reach = bed
     ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
     : undefined;
-  const mesh = breaks ? refineSurf(rings, lay, reach) : rings;
+  const surf = breaks ? refineSurf(rings, lay, reach) : undefined;
+  const mesh = surf?.mesh ?? rings;
   const ice = seaIce(look.key, facts, look.grain.pits);
   const sorted = sea
-    ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, workOf(sea, lay, ice, look, frame, bed)))
+    ? sortByWater(
+        mesh,
+        kindsOf(mesh, look, frame, lay, workOf(sea, lay, ice, look, frame, bed)),
+        surf,
+      )
     : mesh;
   for (const patch of sorted.patches)
     patch.freezes = shoreFreezes(sorted, patch, look.climate, frame);

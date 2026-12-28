@@ -164,7 +164,7 @@ import type { Work } from './work.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';
 import { Rainfall } from './rainfall.ts';
-import { SURF_STEP } from './shore-mesh.ts';
+import { FAR_CUT, SURF_STEP, surfWidening } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
 import { directionFromSite } from './terrain.ts';
@@ -741,6 +741,12 @@ export class Stage {
   /** How much of the shore can freeze, and whether that at the town can. */
   private shoreIce: ShoreIce = 'none';
   private freezesAtTown = false;
+  /** How much wider than usual the waves at the shore are drawn. See `surfWidening`. */
+  private widening = 1;
+  /** Whether the ground is drawn with the coarser cut of the surf. */
+  private isFarCut = false;
+  /** The step of the mesh in the surf that the shaders hear of. */
+  private readonly surfStep = new Float32Array(2);
   /** Where the clouds of this planet are. */
   private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
@@ -1516,6 +1522,7 @@ export class Stage {
       (patch as Mesh).geometry.dispose();
     this.terrain.clear();
     this.terrainDepth.clear();
+    this.isFarCut = false;
     const { corners, index } = landCorners(mesh);
     // A deck of clouds is no surface. The pass that draws the air draws it.
     const { terrain, smooth, blocks, dryLand, surf, openSea, terrainDepth } = this.materials;
@@ -1524,31 +1531,40 @@ export class Stage {
       const isBlocks = i >= GROUND_PATCHES;
       const [x, , z] = patch.center;
       const dry = world.sea ? dryLand : this.isCratered(x, z, patch.radius) ? terrain : smooth;
-      const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
+      const kinds = patch.kinds ?? ([patch.count, 0, 0, 0] as const);
+      const [land, edge] = kinds;
       const ball = new Sphere(new Vector3(...patch.center), patch.radius);
-      const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
-        if (count === 0) return;
+      type Run = readonly [start: number, count: number];
+      const draw = (to: Group, name: string, material: Material, near: Run, far: Run = near) => {
+        if (near[1] === 0 && far[1] === 0) return;
         const geometry = new BufferGeometry();
         for (const [attribute, values] of Object.entries(corners))
           geometry.setAttribute(attribute, values);
         geometry.setIndex(index);
-        geometry.setDrawRange(patch.start + from, count);
+        geometry.setDrawRange(...near);
         // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
         geometry.boundingSphere = ball;
         const part = new Mesh(geometry, material);
         part.matrixAutoUpdate = false;
         part.name = name;
         part.renderOrder = GROUND_ORDER.wide;
-        part.userData.own = material;
+        part.userData = { own: material, near, far };
         to.add(part);
       };
-      draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
+      // Each kind follows the one before. The coarser cut stands behind all of the finer one.
+      const runs = ({ start }: { start: number }, counts: typeof kinds): Run[] =>
+        counts.map((count, k) => [start + counts.slice(0, k).reduce((a, b) => a + b, 0), count]);
+      const near = runs(patch, kinds);
+      const far = patch.far
+        ? runs({ start: mesh.indices.length + patch.far.start }, patch.far.kinds)
+        : near;
       const coast = patch.freezes ? shore : mildShore;
-      draw(this.terrain, 'ground', isBlocks ? blocks : coast, land, edge);
-      draw(this.terrain, 'open sea', surf, land + edge, near);
-      draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
+      draw(this.terrain, 'ground', isBlocks ? blocks : dry, near[0]!, far[0]);
+      draw(this.terrain, 'ground', isBlocks ? blocks : coast, near[1]!, far[1]);
+      draw(this.terrain, 'open sea', surf, near[2]!, far[2]);
+      draw(this.terrain, 'open sea', openSea, near[3]!, far[3]);
       // Level water throws no shadow that anybody could see.
-      draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
+      draw(this.terrainDepth, 'ground', terrainDepth, [patch.start, land + edge]);
     }
     this.layPages(world);
     this.buildSpray(world);
@@ -2170,6 +2186,29 @@ export class Stage {
     const part = afarPart(share, above, 0, above);
     const chosen = [near ?? []].flat().map((own) => choose(own, part));
     if (near) nearGround.mesh.material = Array.isArray(near) ? chosen : chosen[0]!;
+  }
+
+  /** Widens the waves for an eye far from the surf, and takes its coarser cut once that shows nowhere. */
+  private fitSurf(pixelsPerRadian: number): void {
+    const { surfPlaces, farIndices } = this.world!.mesh;
+    const { position, projectionMatrix, matrixWorldInverse } = this.camera;
+    const [across, , , , , up] = projectionMatrix.elements as [number, ...number[]];
+    this.widening =
+      surfPlaces && farIndices
+        ? surfWidening(surfPlaces, {
+            eye: [position.x, position.y, position.z],
+            toClip: new Matrix4().multiplyMatrices(projectionMatrix, matrixWorldInverse).elements,
+            lens: [across, up!],
+            pixelsPerRadian,
+          })
+        : 1;
+    const isFarCut = this.widening >= FAR_CUT;
+    if (isFarCut === this.isFarCut) return;
+    this.isFarCut = isFarCut;
+    for (const { geometry, userData } of this.terrain.children as Mesh[]) {
+      const { near, far } = userData as Record<'near' | 'far', [start: number, count: number]>;
+      geometry.setDrawRange(...(isFarCut ? far : near));
+    }
   }
 
   /**
@@ -3240,8 +3279,11 @@ export class Stage {
     const stirred = clamp(8 * Math.sqrt(water?.uniforms.uRipple[0] ?? 0.004), 0.25, 1);
     this.rainfall.hold(town, this.seaSeconds, stirred);
     this.veilByRain(town);
-    if (water)
+    if (water) {
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
+      this.surfStep.set(water.uniforms.uSurfStep.map((step) => step * this.widening));
+      this.shared.uSurfStep!.value = this.surfStep;
+    }
     // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
     else this.shared.uSpray!.value = NO_SEA;
     this.shared.uAirTables!.value = texture;
@@ -3527,6 +3569,7 @@ export class Stage {
     camera.updateMatrixWorld();
     this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
+    this.fitSurf(perRadian);
     const { gathering, gathers } = this;
     const sight = {
       toClip: new Matrix4()
