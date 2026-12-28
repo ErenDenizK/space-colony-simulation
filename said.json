@@ -1,0 +1,100 @@
+{
+  "a1": {
+    "ms": 73,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 2500254,
+    "calls": 462,
+    "textures": 15,
+    "pages": {
+      "kept": 488,
+      "drawn": 532
+    }
+  },
+  "a2": {
+    "ms": 69,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 880274,
+    "calls": 195,
+    "textures": 15,
+    "pages": {
+      "kept": 488,
+      "drawn": 532
+    }
+  },
+  "other": {
+    "ms": 57,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 514275,
+    "calls": 132,
+    "textures": 15,
+    "pages": {
+      "kept": 1014,
+      "drawn": 1058
+    }
+  },
+  "a3": {
+    "ms": 132,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 968280,
+    "calls": 228,
+    "textures": 15,
+    "pages": {
+      "kept": 1014,
+      "drawn": 1058
+    }
+  },
+  "town-pages": {
+    "ms": 133,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 2761355,
+    "calls": 593,
+    "textures": 15,
+    "pages": {
+      "kept": 1024,
+      "drawn": 1170
+    }
+  },
+  "town-pixels": {
+    "ms": 135,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 2721359,
+    "calls": 585,
+    "textures": 15
+  }
+}
