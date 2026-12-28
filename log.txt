@@ -1,0 +1,11 @@
+{"name":"Maren","worldMs":5513,"runMs":85,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+k0 {"ms":151,"eye":[-84345,12220,1740],"star":0.26,"clock":0.704,"rain":0,"error":0,"triangles":3564720,"calls":434,"textures":15}
+k30 {"ms":216,"eye":[-84345,12220,1740],"star":0.23,"clock":0.709,"rain":2.2,"error":0,"triangles":3702222,"calls":421,"textures":15}
+k40 {"ms":108,"eye":[-84345,12220,1740],"star":0.22,"clock":0.711,"rain":8.2,"error":0,"triangles":3906639,"calls":443,"textures":15}
+k46 {"ms":96,"eye":[-84345,12220,1740],"star":0.22,"clock":0.712,"rain":13.5,"error":0,"triangles":3857378,"calls":420,"textures":15}
+v3 {"ms":148,"eye":[-84345,12220,1740],"star":-0.91,"clock":0.876,"rain":0.2,"error":0,"triangles":3842559,"calls":721,"textures":15}
+v4 {"ms":114,"eye":[-84345,12220,1740],"star":-0.91,"clock":0.874,"rain":0,"error":0,"triangles":1038041,"calls":345,"textures":15}
+clear {"ms":177,"eye":[-84345,12220,1740],"star":0.88,"clock":0.45,"rain":0,"error":0,"triangles":3010034,"calls":522,"textures":15}
+eve {"ms":78,"eye":[-84345,12220,1740],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":3599205,"calls":556,"textures":15}
+dawn {"ms":49,"eye":[-84345,12220,1740],"star":0.29,"clock":0.3,"rain":0,"error":0,"triangles":3536027,"calls":554,"textures":15}
+gray {"ms":155,"eye":[-84345,12220,1740],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":3110535,"calls":536,"textures":15}
