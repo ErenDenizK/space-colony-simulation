@@ -114,6 +114,7 @@ import {
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
+import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
@@ -747,6 +748,7 @@ export class Stage {
   private isWarming = false;
   /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
   warmsBehind = false;
+  private readonly front = new Front();
   /** Whether a first draw has shown that the card is new to these programs, so that each is a stop. */
   private isNewCard = false;
   /** Whether the programs of the other eyes have been asked for in this world. */
@@ -1612,6 +1614,7 @@ export class Stage {
     const took = performance.now() - start;
     this.restsUntil = start + (1 + TIMES_OF_REST) * took;
     if (isAwaited) return;
+    if (!this.front.wasSince(start)) return;
     this.firstDraws.took(took);
     this.isNewCard ||= took > STOPS;
   }
@@ -1633,6 +1636,8 @@ export class Stage {
     try {
       await this.firstDraws.drawBehind({
         ...{ least, most, drawn, isBusy, tell },
+        inFront: () => this.front.comes(),
+        wasInFront: (since) => this.front.wasSince(since),
         onNew: () => {
           this.isNewCard = true;
           this.askForEyes();
@@ -1838,7 +1843,11 @@ export class Stage {
   async drawn(most: number): Promise<boolean> {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!mark) return true;
+    if (!mark) {
+      // Safari may give no mark on a lost card. Whoever asks again and again has to let the page live meanwhile.
+      await new Promise((done) => setTimeout(done));
+      return !gl.isContextLost();
+    }
     gl.flush();
     let isDone = false;
     const end = performance.now() + most;
