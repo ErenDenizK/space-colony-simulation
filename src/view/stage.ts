@@ -114,7 +114,7 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
-import { fieldOfViewFor } from './descent.ts';
+import { fieldOfViewFor } from './orbit-view.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';

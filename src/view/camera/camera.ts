@@ -8,7 +8,7 @@
 
 import { Quaternion, Matrix4, Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
-import { fieldOfViewFor } from '../descent.ts';
+import { fieldOfViewFor } from '../orbit-view.ts';
 import type { OutwardPath } from '../outward.ts';
 import type { EyePose } from '../stage.ts';
 import { beyond, outsideShare, swing, widest } from './beyond.ts';
