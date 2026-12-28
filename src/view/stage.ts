@@ -230,7 +230,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     shadowSize: 2048,
     floorSize: 1536,
     soilSize: 768,
-    terrainSegments: 560,
+    terrainSegments: Number(new URLSearchParams(globalThis.location?.search ?? '').get('segments')) || 560,
     settledSize: 1024,
     nearStep: 0.3125,
     pages: 768,
@@ -832,8 +832,6 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     if (location.search.includes('skip=samples')) quality = { ...quality, samples: 0 };
-    const segments = Number(new URLSearchParams(location.search).get('segments'));
-    if (segments) quality = { ...quality, terrainSegments: segments };
     this.quality = quality;
     this.gathering = new Gathering(quality.samples > 0);
     this.renderer = new WebGLRenderer({
