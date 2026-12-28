@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Order, Reply } from '../../src/app/second-life-worker.ts';
-import { handsFor, Search, type Progress } from '../../src/app/search.ts';
+import { handsFor, patienceFor, Search, type Progress } from '../../src/app/search.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -71,6 +71,13 @@ describe('the search on the page', () => {
     expect(hands.every(({ orders }) => orders[0]!.kind === 'past')).toBe(true);
     // Nobody holds more than it can soon live, so that a quick one takes over from a slow one.
     expect(hands.every(({ open }) => open === 3)).toBe(true);
+  });
+
+  it('tries less in a town whose lives take long', () => {
+    expect(patienceFor(town)).toBe(400);
+    const history = [{ ...town.state.history[0]!, population: 200 }];
+    const large = { ...town.state, history, clock: { ...town.state.clock, day: 90 * 365 } };
+    expect(patienceFor({ ...town, state: large })).toBe(120);
   });
 
   it('answers once, after enough lives, whoever is quicker', () => {

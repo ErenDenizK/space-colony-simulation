@@ -9,7 +9,7 @@
 import type { Findings, TriedCause } from '../core/colony/causes.ts';
 import { Inquiry, type Phase } from '../core/colony/inquiry.ts';
 import type { Errand } from '../core/colony/second-lives.ts';
-import type { ColonyContext, ColonyEvent } from '../core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyContext, type ColonyEvent } from '../core/colony/types.ts';
 import type { Undoing } from '../core/colony/undo.ts';
 import { clamp } from '../core/math.ts';
 import type { Order, Reply } from './second-life-worker.ts';
@@ -22,8 +22,21 @@ const MOST_HANDS = 6;
 const AT_ONCE = 3;
 /** Pairs of lives that one question may cost here. Beyond them, a visitor would only wait. */
 const PAIRS = 40;
-/** Lives after which the open search tries nothing new. Most answers take 50 to 350. */
-const PATIENCE = 400;
+/**
+ * Lives after which the open search tries nothing new. Most answers take 50 to 350. A town of
+ * many people over many years takes seconds for each life, so it gets fewer of them.
+ */
+const PATIENCE = { least: 120, most: 400 };
+/** So many years of one person's life may be lived for one answer, roughly. */
+const LIVED_YEARS = 1_500_000;
+
+/** The same for everybody who opens a link, however fast their computer is. */
+export function patienceFor({ state }: ColonyContext): number {
+  const { history, clock } = state;
+  const people = history.reduce((sum, { population }) => sum + population, 0) / history.length;
+  const years = Math.max(1, (people * clock.day) / DAYS_PER_YEAR);
+  return Math.round(clamp(LIVED_YEARS / years, PATIENCE.least, PATIENCE.most));
+}
 
 export function handsFor(cores: number | undefined): number {
   return clamp((cores ?? 4) - FREE, 1, MOST_HANDS);
@@ -57,7 +70,7 @@ export class Search {
   /** `town` is the colony on the day of its end. */
   constructor(town: ColonyContext, startWorker: () => Worker) {
     this.town = town;
-    this.inquiry = new Inquiry(town, { most: PAIRS, patience: PATIENCE });
+    this.inquiry = new Inquiry(town, { most: PAIRS, patience: patienceFor(town) });
     this.startWorker = startWorker;
   }
 

@@ -65,8 +65,12 @@ describe('the search for what decided an end', () => {
   it('does not depend on the order in which the lives come back', () => {
     const search = (turn: (errands: Errand[]) => Errand[]): unknown => {
       const inquiry = new Inquiry(past.whole, { most: 20 });
-      for (let i = 0; i < 6; i += 1)
-        for (const errand of turn(inquiry.wanted())) inquiry.learn(errand, past.live(errand));
+      for (let i = 0; i < 12; i += 1)
+        for (const errand of turn(inquiry.wanted()))
+          inquiry.learn(
+            errand,
+            (errand.luck * 7 + errand.day) % 5 > 1 ? goes(errand) : ends(errand),
+          );
       return [inquiry.wanted(), inquiry.findings()];
     };
     expect(search((errands) => errands.toReversed())).toEqual(search((errands) => errands));
