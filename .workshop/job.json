@@ -1,1 +1,1 @@
-{"kind":"test","files":["test/view/works.test.ts","test/view/crowd.test.ts","test/view/founding-town.test.ts"],"id":"test-my6jut89-ca6"}
+{"kind":"draw","shots":[{"load":{"page":{"address":"planet=trappist-1e&change=siteAngleDegrees_25&seed=1&settle&still=26&hour=0.4&ui=bare&quality=high","day":9541.098722222223},"width":1280,"height":720},"shots":[{"name":"deck","page":{"passes":23,"beside":{"kind":"house","nth":10,"day":9541,"from":[-3,1.65,7.5],"to":[3,0.7,1.5],"fov":50}}}]}],"pictures":"jpg","id":"draw-my6jx6fm-czd"}

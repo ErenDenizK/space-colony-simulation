@@ -19,8 +19,6 @@ const ROVER_ASIDE = 1.6;
  * square, where people meet around the mast.
  */
 const BEFORE_SQUARE = 6;
-/** Carts wait at the end of the track to the yard, so rovers turn so far before it, in meters. */
-const BEFORE_YARD = 13;
 /** Half the width of a rover with some room beside it, in meters. */
 const ROVER_HALF = 1.9;
 /**
@@ -67,9 +65,7 @@ export class Rovers {
 
   /** Hands over the tracks as they lie now. */
   lay(tracks: ReadonlyMap<Goal, Float32Array>): void {
-    this.tracks = new Map(
-      [...tracks].map(([to, track]) => [to, to === 'panels' ? fromYard(track) : track]),
-    );
+    this.tracks = tracks;
   }
 
   get isEmpty(): boolean {
@@ -167,13 +163,6 @@ export class Rovers {
 
 /** Two corners of a track, as x and z. */
 type Corners = [ax: number, az: number, bx: number, bz: number];
-
-/** The track from the yard, which begins behind the carts there. */
-function fromYard(track: Float32Array): Float32Array {
-  const turned = (line: Float32Array): Float32Array =>
-    line.map((_, i) => line[line.length - 2 - 2 * (i >> 1) + (i % 2)]!);
-  return turned(withoutEnd(turned(track), BEFORE_YARD));
-}
 
 /** A track that ends some meters earlier. */
 function withoutEnd(track: Float32Array, meters: number): Float32Array {

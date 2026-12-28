@@ -1357,6 +1357,7 @@ export class Visit {
   }
 
   /** The day that the picture shows. Today goes on between two steps of the colony. */
+  private readonly dayNow = (): number => this.dayInView;
   private get dayInView(): number {
     return this.shared && this.isToday ? this.shared.day : this.day;
   }
@@ -1738,6 +1739,9 @@ export class Visit {
       view.follow(this.keepsUp ? this.host : null);
     }
     view.playing = this.playing;
+    view.seed = this.experiment.seed;
+    view.skims = this.recap !== null;
+    view.livesAt = this.shared && this.isToday && !this.recap ? this.dayNow : null;
     return view.advance(seconds);
   }
 
