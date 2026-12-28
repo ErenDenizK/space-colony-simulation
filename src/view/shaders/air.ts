@@ -1,9 +1,18 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
 import { CLOSES, OPENS } from '../../core/planet/showers.ts';
-import { ARM } from '../../core/planet/weather-systems.ts';
+import { ARM, TEAR } from '../../core/planet/weather-systems.ts';
 import { AIR_TABLES } from '../air.ts';
-import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST, UNEVEN, UNEVEN_STEEPER } from '../clouds.ts';
+import {
+  BEAM,
+  HALFWAY,
+  ROUGHNESS,
+  TATTERED,
+  THICKEST,
+  TORN,
+  UNEVEN,
+  UNEVEN_STEEPER,
+} from '../clouds.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
@@ -32,8 +41,11 @@ const float = (value: number): string => value.toFixed(4);
  * as the town sees them.
  */
 export const SHOWER = /* glsl */ `
-uniform vec4 uShower; // angle around the low by which a band of rain has turned past the town, the angle around y toward which it moves there, how much of it is shown, and the share of light that comes through it
+uniform vec4 uShower; // angle around the low by which a band of rain has turned past the town, the angle around y toward which it moves there, how much of it is shown, and the share of light that a deep cloud of a standing storm lets through against a usual one
 uniform vec4 uVeil; // share of the sky under high clouds of ice, and their height; and of a front, reaches in a radius of the planet, below 0 where weather turns to the right, and how tightly its arm winds
+uniform vec4 uThrough; // share of light that comes through the cloud of that band, which keeps red; and how far the deck of the storm is torn behind it
+uniform vec4 uFlash; // the lightning that lights the ground most, in meters as the town sees it, and the height from which its light comes down
+uniform vec3 uFlashLight; // its light one kilometer away, or 0
 /** Direction toward which it moves. */
 vec2 showerWay() { return vec2(sin(uShower.y), cos(uShower.y)); }
 /** Meters of a band that pass over the town, from the first drop to the last. */
@@ -45,16 +57,17 @@ vec2 lowOf(vec3 up) {
   return vec2(dot(at, way), sign(uVeil.z) * dot(at, vec2(way.y, -way.x)) - 1.0);
 }
 vec2 fromLow(vec3 site) { return lowOf(normalize(site - uCenter)); }
-/** Part of the band that has passed over a place. As \`passedOver\` in \`weather-systems.ts\`. */
-float armPart(vec2 low) {
+/** Part of the band that has passed over a place, and the angle by which its edge has. As \`armOver\` in \`weather-systems.ts\`. */
+vec2 armOver(vec2 low) {
   float r = max(length(low), ${float(ARM.core)});
   float inward = max(-log(r), 0.0);
   float outward = max(r - 1.0, 0.0);
   float edge = uVeil.w * ((${float(ARM.lags)} + ${float(ARM.winds)} * inward) * inward - (${float(ARM.lags)} + ${float(ARM.bends)} * outward) * outward);
   float behind = mod(uShower.x + edge - atan(low.x, -low.y) + ${float(ARM.before)}, 2.0 * 3.14159265) - ${float(ARM.before)};
   float width = ${float(ARM.band)} * (r < 1.0 ? pow(r, ${float(ARM.narrows)}) : 1.0 - ${float(ARM.tapers.share)} * smoothstep(${float(ARM.tapers.from)}, ${float(ARM.tapers.to)}, r));
-  return behind * r / width;
+  return vec2(behind * r / width, behind);
 }
+float armPart(vec2 low) { return armOver(low).x; }
 /** Part of the shower that has passed over a place. */
 float showerPart(vec3 site) { return armPart(fromLow(site)); }
 /** How much of it is there at all, for a place that lies so from the low. */
@@ -80,6 +93,21 @@ float starShut(vec3 site) {
   float part = armPart(low);
   return showerNear(low) * smoothstep(-0.16, -0.06, part) * (1.0 - smoothstep(0.98, 1.1, part));
 }
+/** Light of lightning at a place, for a surface that faces it, and the way to it. */
+vec3 flashAt(vec3 site, out vec3 way) {
+  way = vec3(uFlash.x, uFlash.w, uFlash.z) - site;
+  float away = dot(way, way);
+  way /= sqrt(away);
+  return uFlashLight * 1e6 / (away + 2e5);
+}
+/** What of it a smooth surface mirrors in one direction: the cloud glows around it. */
+vec3 flashMirrored(vec3 site, vec3 ray) {
+  if (uFlashLight.g <= 0.0) return vec3(0.0);
+  vec3 way;
+  vec3 light = flashAt(site, way);
+  float near = max(dot(ray, way), 0.0);
+  return light * (0.06 + 0.5 * pow(near, 8.0) + 1.6 * pow(near, 90.0));
+}
 /** How hard it rains at a place, against the hardest of this shower. As \`shapeAt\` in \`showers.ts\`, without gusts. */
 float rainsOver(vec3 site) {
   if (uShower.z <= 0.0) return 0.0;
@@ -93,10 +121,8 @@ float rainsOver(vec3 site) {
 export const AIR = /* glsl */ `
 uniform vec3 uCenter;
 uniform float uRadius;
-uniform float uAirTop;
-uniform float uGasHeight;
+uniform vec4 uAirShape; // heights in meters: of the top of the air, and over which gas and haze thin out; and 1 where a deck of clouds is all that one sees of the planet, or 0
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
-uniform float uHazeHeight;
 uniform vec3 uGas;
 uniform vec3 uHaze;
 uniform vec3 uHazeAlbedo;
@@ -114,7 +140,6 @@ uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds with 2 more for every eighth by which they differ, see \`WeatherMap.apart\`
-uniform float uCloudWorld;
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
@@ -155,8 +180,8 @@ vec3 airTable(vec2 uv, vec4 table) {
 
 /** Share of starlight that reaches a height, for a star at a given sine above the horizon. */
 vec3 starlightAt(float height, float sine) {
-  float r = uRadius + min(airHeight(height), uAirTop - 1.0);
-  float top = uRadius + uAirTop;
+  float r = uRadius + min(airHeight(height), uAirShape.x - 1.0);
+  float top = uRadius + uAirShape.x;
   float horizon = sqrt(max(top * top - uRadius * uRadius, 0.0));
   float rho = sqrt(max(0.0, r * r - uRadius * uRadius));
   float edge = -rho / r;
@@ -174,7 +199,7 @@ vec3 starlightAt(float height, float sine) {
  * the surface below is land and not open sea, because a good part of this light has come from there.
  */
 vec3 scatteredAt(float height, float sine, float bright) {
-  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirTop, 1.0)));
+  vec2 uv = vec2((sine - LOWEST_SINE) / (1.0 - LOWEST_SINE), sqrt(min(airHeight(height) / uAirShape.x, 1.0)));
   vec3 overLand = airTable(uv, ${place('scatter')});
   return bright >= 1.0 ? overLand : mix(airTable(uv, ${place('scatterOverDark')}), overLand, bright);
 }
@@ -183,7 +208,7 @@ vec3 scatteredAt(float height, float sine, float bright) {
 vec3 skyAt(float height, float sine) {
   vec2 uv = vec2(
     (sine - LOWEST_SINE) / (1.0 - LOWEST_SINE),
-    sqrt(min(airHeight(height) / (uAirTop * 0.6), 1.0))
+    sqrt(min(airHeight(height) / (uAirShape.x * 0.6), 1.0))
   );
   return airTable(uv, ${place('sky')});
 }
@@ -296,8 +321,12 @@ vec2 withBand(vec2 weather, vec3 up) {
   vec2 low = lowOf(up);
   float near = showerNear(low);
   if (near <= 0.0) return weather;
-  float part = armPart(low) + 0.5 * (weather.x - 0.5);
+  vec2 over = armOver(low);
+  float part = over.x + 0.5 * (weather.x - 0.5);
   float fills = near * smoothstep(-0.38, 0.08, part) * (1.0 - smoothstep(0.92, 1.38, part));
+  // Behind it, air sinks, and the deck of a storm tears.
+  float torn = near * uThrough.w * smoothstep(${TEAR.from.toFixed(2)}, ${TEAR.open.toFixed(2)}, part) * (1.0 - smoothstep(${TEAR.closing.toFixed(2)}, ${TEAR.shut.toFixed(2)}, over.y));
+  weather.x = mix(weather.x, (1.0 - uCloud.x) * (${float(TORN.share)} + ${float(TORN.left)} * (weather.x - 0.5)), torn);
   return vec2(mix(weather.x, 1.0 - (1.0 - weather.x) * 0.45 * min(uCloud.x, 0.6), fills), weather.y + 0.5 * fills);
 }
 /** The same for a place in the picture, where only what is larger than so many meters counts. */
@@ -501,7 +530,8 @@ vec3 meanShade(vec3 out_, float reach, float depth) {
   return sum / float(SHADE_TAPS);
 }
 Weather shutBy(Weather weather, float shut, vec3 through, vec3 p) {
-  float hides = shut > 0.0 ? starShut(p) : 0.0;
+  // The star is hidden before the sky closes, so its shade does not wait for that and has no edge.
+  float hides = starShut(p);
   return Weather(weather.direct * (1.0 - hides), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
 }
 /** \`sine\` is that of the star above the horizon there. */
@@ -511,7 +541,7 @@ Weather weatherAt(vec3 p, float sine) {
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
   float shut = closedOver(p);
   // Below the cloud of a shower there is one light only. See \`lightOnGround\` in \`stage.ts\`.
-  vec3 through = shut > 0.0 ? (starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky) * uShower.w : vec3(0.0);
+  vec3 through = shut > 0.0 ? (starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky) * uThrough.rgb : vec3(0.0);
   if (uCloud.x <= 0.0) return shutBy(weather, shut, through, p);
   float thin = 0.0;
   // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
@@ -555,7 +585,9 @@ Weather weatherAt(vec3 p, float sine) {
   }
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
-  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin), weather.overcast);
+  // The cloud of a storm is many times as deep as any other, and its gaps are few.
+  float stormy = mix(uShower.w, 1.0, uFar);
+  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy, weather.overcast);
   return shutBy(weather, shut, through, p);
 }
 
@@ -805,6 +837,12 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
+  if (uFlashLight.g > 0.0) {
+    // One part comes straight from the bright place in the cloud, and the other from all of the cloud.
+    vec3 way;
+    vec3 flash = flashAt(p, way);
+    light.sky += flash * (0.75 * max(dot(n, way), 0.0) + 0.3 * dome) * open;
+  }
   light.colony = colonyAt(p, n, upward);
   return light;
 }

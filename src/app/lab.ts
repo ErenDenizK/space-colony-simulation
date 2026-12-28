@@ -83,6 +83,8 @@ export interface LabShot {
    * day follows from it, and it rains if a shower of the record passes over the town then.
    */
   day?: number;
+  /** The day goes on at the pace of the page, a week in an hour, so lightning goes by the day as there. */
+  paced?: boolean;
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
@@ -394,6 +396,7 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
+    view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
     const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;

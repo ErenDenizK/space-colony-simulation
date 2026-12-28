@@ -32,8 +32,38 @@ A first version gave each storm an arm of cloud that passed over the town with e
 
 **A storm makes no way for the eye.** On other days, clouds open over the town for whoever comes down to it. In a storm, that hole told of the eye and not of the weather, so whoever wants to see the town goes through the cloud.
 
+## The light of a storm
+
+Added on the same day. Eren was shown three pictures and wanted all of them: "All three directions are wonderful. We do not have to choose one."
+
+**One course for all worlds, and numbers instead of cases.** Light, lightning, and bow each follow from the planet. A world gets a part of the course only where its causes come together.
+
+**Lightning needs water.** A cloud charges itself where ice and cold drops collide. The rate follows from the speed of rising air, which follows from gravity, heat, and vapor. Its color follows from the gases of the air.
+
+**No lightning where none is known.** Titan has methane storms, and Cassini heard nothing in all its flybys. Sparks in the dust of Mars are a few centimeters long and cannot be seen from a town. Both stay dark.
+
+**A flash belongs to the seconds of the visitor and not to the calendar.** A day of the colony passes in about nine minutes. With the calendar, a storm would flicker without rest. Like the steps of people, a flash keeps its pace.
+
+**The deck tears behind some showers.** Air sinks behind a front. That is what lets a low star in, and nothing else in the page was changed for the bow. It is not staged for the eye.
+
+**Safety before drama.** WCAG 2.3.1 allows three flashes in a second. Here it is one flash in two seconds with two peaks.
+
+### Where the numbers come from
+
+Read as excerpts in a search and not in full, because the servers of the papers cannot be reached from here:
+
+- Lines of lightning in nitrogen, carbon dioxide, and hydrogen: Borucki and others 1996, Icarus 123, 336 ([entry](https://ntrs.nasa.gov/citations/20020038882)). Air of carbon dioxide is ruled by oxygen at 777 nm, and hydrogen glows near 656 nm.
+- Colors of nitrogen, carbon dioxide, and hydrogen in a discharge: [table](https://en.wikipedia.org/wiki/Gas-discharge_lamp). Sources differ for carbon dioxide. The three colors in `lightning.ts` are estimates after these.
+- Flashes for the speed of rising air: Price and Rind 1992. The law was found on Earth.
+- No lightning on Titan: Fischer and others 2020. Sparks in the dust of Mars: Chide and others, Nature, November 2025.
+- Bow of methane at 49 degrees: [Les Cowley, told here](https://www.universetoday.com/articles/rainbows-on-titan). `bowAngles` gives 49.4 for a refraction of 1.286.
+
+From memory: how much light water takes (Pope and Fry 1997), and that a quarter of all flashes reach the ground. Estimates of ours: size of cloud drops, how wide the gap behind a front is, and that every second shower has one.
+
 ## What was turned down
 
+- **One direction for the light, or one for each kind of world.** The three are parts of one storm.
+- **A bow on a day chosen for it.** It would be the same trick as the gap that lay over each town for ever.
 - **An arm that passes once in a storm.** It would need to know when the storm ends.
 - **An arm that moves with each shower and waits out of sight.** That is the first version. The town in a storm has a clear sky for more than nine tenths of the time, while the record takes light from its panels.
 - **A new map for each shower.** Showers pass within a minute. The band is added in the shader, which costs a few lines for each look at the map.
@@ -44,6 +74,8 @@ A first version gave each storm an arm of cloud that passed over the town with e
 
 ## Consequences
 
+- Storms are darker than before, and evenings are redder, on every world with air.
+- A bow is very rare, because rain belongs to the storms of the record. [One weather](../working/one-weather.md#the-light-of-a-storm) says how rare, and what would change it.
 - Snowy worlds have the standing arm as well, without bands.
 - Calm days look different from before step 2. The bar was that a still picture looks at least as good, and Eren has to judge that.
 - The map takes 102 MB on the card at medium and high quality, always. Before, it took 51 MB, and 144 MB in a storm.

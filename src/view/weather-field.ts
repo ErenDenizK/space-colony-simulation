@@ -158,6 +158,10 @@ const direction = (latitude: number, longitude: number): Vector => [
 ];
 const dot = (a: Vector, b: Vector): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** How far a storm can open the sky of a planet with so many clouds. Under a closed deck, it does not. */
+export const opensUnder = (coverage: number): number =>
+  1 - smoothstep(STORM.closed.from, STORM.closed.to, coverage);
+
 /** Adds to the longitude of a direction. */
 export function around([x, y, z]: Vector, longitude: number): Vector {
   const [s, c] = [Math.sin(longitude), Math.cos(longitude)];
@@ -203,7 +207,7 @@ export class WeatherField {
       south: around(frame.south, back),
     };
     this.edge = normalOf(1 - coverage);
-    this.opens = 1 - smoothstep(STORM.closed.from, STORM.closed.to, coverage);
+    this.opens = opensUnder(coverage);
     this.windings = [
       ...lowsOn(key, parameters, winds, day).map(({ latitude, longitude, ...low }) => ({
         ...low,

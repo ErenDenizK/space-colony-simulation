@@ -1,6 +1,6 @@
 # One weather, from space down to the street
 
-The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Steps 1 and 2 are built on the branch `work/front`, and Eren has not seen them.** Nothing else here is built. Where the design below and what was built differ, [what step 2 does](#what-step-2-does) holds. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
+The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Steps 1 and 2 are built on the branch `work/front`, and so is [the light of a storm](#the-light-of-a-storm). Eren has not seen them.** Nothing else here is built. Where the design below and what was built differ, [what step 2 does](#what-step-2-does) holds. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
 
 Eren: whoever looks at the planet has to be able to read the weather there, because it belongs to clouds that move over the whole planet. A simulation has to be one whole, from near and from afar.
 
@@ -145,6 +145,46 @@ Seen and left as it is:
 - **Combed strands** in some decks from space. They come from streaks that were tuned to look like streets of clouds, and without them decks looked like felt.
 - **Small square crumbs** beside clouds from orbit. They are 2 to 3 pixels wide at any size of the picture, so they come from the image of the air, which is drawn at half its size. That is older than this work and belongs to [C16](board.md).
 - **Clouds right overhead** can look smeared.
+
+## The light of a storm
+
+Eren saw three directions for the light of a storm and wanted all three: the storm closes in teal, lightning wakes in the cloud, and a low star comes under the edge with a bow. They are one course now, and numbers decide which part of it comes on a world. The reasons are in [0084](../decisions/0084-one-weather.md).
+
+**It closes.** `throughWater` in `src/view/storm-light.ts` works out what a deep cloud leaves of red, green, and blue. Water keeps red, so a heavy shower on Maren is teal and a light one is gray. The deck of a storm lets 36 percent through, its base is dark where the cloud is deep, and it hangs in folds.
+
+**It flashes.** `src/core/planet/lightning.ts` gives a world its color, its rate, and every single flash. `src/view/lightning.ts` places them: in the band over the town, in the lows of the storm, and in all other lows of the planet, where the map of the clouds has a deep one. The eye in space and the eye in the street get one list.
+
+**It opens.** Behind about half of all showers the deck tears for some hours. Whether a star stands low enough then is up to the day. If rain falls opposite to it, `bowOf` in `shaders/passes.ts` draws both bows at the angle of the liquid.
+
+What stood in the way, and was repaired at its root:
+
+- **A storm was a pale blue sheet.** The air below its deck was lit by the full star, as if there were no deck. It gets none now, and what comes through is gray.
+- **No star could ever come under a storm.** The standing cloud closed the sky from the first day to the last. It tears now.
+- **Evenings were yellow.** The planet of the picture is small, so the ray of a low star left its air after four tenths of the true way on Maren. `airOnWay` in `src/view/air.ts` counts the gas on that ray as over the real planet.
+- **A third of an evening sky was white.** The contrast that lets the land sink before a low star also doubled every bright stop, so the picture got worse the more the eye closed. That contrast now fades above the middle tones.
+- **Clouds right overhead looked like strokes of a brush.** Soft lumps and frayed rims take the place of the creases there.
+
+**How often somebody meets it** who comes for ten minutes every evening, which is 28 hours of the colony each time. `node tools/storm-light.ts` works it out from the same lists that the page asks:
+
+| | Flashes in a minute, at most | Lightning in the sky of the town | A bow |
+| --- | --- | --- | --- |
+| Maren | 15 | one evening in four | one evening in 4,070 |
+| Undine | 3.8 | one evening in four | one evening in 155 |
+| Ebve (r212), drawn by lot | 15 | two evenings in three | one evening in 1,900 |
+| Vemuta (r14), methane | none | never | one evening in 12,400 |
+| Titan, Mars, Venus | none | never | never |
+
+The first column but one comes from 360 visits for each world, so it is good to a few percent. Bows are counted in 80 years for each world. From orbit, lightning is somewhere on the night side of a stormy world in nearly every visit.
+
+**The bow is rarer than a rare thing should be.** Rain falls only in the storms of the record, and Maren has one in about ten years. A strike to the ground near the town needs such a storm as well. Step 4 below, where ordinary lows bring their own weather, would change that by itself. Until then, whoever wants to see a bow has to know its day.
+
+**For people whom flashes harm:** one flash at most in two seconds for all of the sky above a town, two peaks in it, and no picture that turns white. Whoever asks the browser for less motion gets a slow glow instead.
+
+Weak, and left as it is:
+
+- Lightning in a low over the town comes without rain, because rain belongs to the record (step 4).
+- The sound of thunder is missing.
+- Water worlds of red dwarfs in the lot all keep one face to their star, which stands too high or too low there for a good bow. The best red bow is one of methane.
 
 ## What speaks against it
 

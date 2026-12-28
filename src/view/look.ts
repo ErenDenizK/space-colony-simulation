@@ -203,6 +203,8 @@ export interface Look {
   veil: number;
   /** Scale height of the real air, in kilometers. The picture's air is far shallower. */
   scaleHeightKilometers: number;
+  /** Radius of the real planet, in kilometers. That of the picture is far smaller. */
+  radiusKilometers: number;
   /** Share of the light that meets smog on its way to the ground, from 0 to 1. */
   smog: number;
   /** What the dust of a storm adds to the haze for each unit of its optical depth, per meter. */
@@ -482,6 +484,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
         smoothstep(330, 290, kelvin) *
         smoothstep(0.02, 0.3, bar),
     scaleHeightKilometers: facts.scaleHeightKilometers,
+    radiusKilometers: facts.radiusKilometers,
     smog: 1 - exp(-facts.site.smogAbove),
     storm: scale(hazeSlope, overhead / haze.scaleHeight),
     // `isDusty` in the colony's environment draws the same line.

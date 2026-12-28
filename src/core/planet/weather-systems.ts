@@ -9,7 +9,7 @@
  * All lengths of a front count in its reach: the way from the town to the middle of a low that passes.
  */
 
-import { atan2, clamp, DEGREES, exp, log, sin, smoothstep, TAU } from '../math.ts';
+import { atan2, clamp, cos, DEGREES, exp, log, sin, smoothstep, TAU } from '../math.ts';
 import type { PlanetParameters } from './parameters.ts';
 import type { PlanetFacts } from './physics.ts';
 import { COMES_BEFORE, LEAVES_AFTER, OPENS } from './showers.ts';
@@ -78,6 +78,13 @@ export const ARM = {
   ends: { from: 2.2, to: 3 },
 } as const;
 
+/**
+ * Behind a band the deck of a storm tears, because air sinks there. It opens between two parts of the
+ * band, and closes again between two angles around the low, so that it is closed all around before the next
+ * front. Such gaps follow many fronts on Earth. How wide they are is an estimate.
+ */
+export const TEAR = { from: 1, open: 1.45, closing: 2.4, shut: 3.5 } as const;
+
 /** Angle around the low by which a band has turned past the town once this part of it is over the town. */
 export const turnedBy = (part: number): number => part * ARM.band;
 
@@ -86,12 +93,20 @@ export const turnedBy = (part: number): number => part * ARM.band;
  * not come yet. `ahead` and `aside` lie along the way of the wind and toward the low, in reaches, and
  * count from the town. `turned` is how far the band has turned past the town. See `turnedBy`.
  */
-export function passedOver(
+export const passedOver = (
+  front: Pick<Front, 'wound'>,
+  ahead: number,
+  aside: number,
+  turned: number,
+): number => armOver(front, ahead, aside, turned).part;
+
+/** The same, and the angle around the low by which the edge of the band has turned past that place. */
+function armOver(
   { wound }: Pick<Front, 'wound'>,
   ahead: number,
   aside: number,
   turned: number,
-): number {
+): { part: number; behind: number } {
   const away = aside - 1;
   const r = Math.max(Math.sqrt(ahead * ahead + away * away), ARM.core);
   const angle = atan2(ahead, -away);
@@ -105,7 +120,7 @@ export function passedOver(
   const { from, to, share } = ARM.tapers;
   const width =
     ARM.band * (r < 1 ? exp(-ARM.narrows * inward) : 1 - share * smoothstep(from, to, r));
-  return (behind * r) / width;
+  return { part: (behind * r) / width, behind };
 }
 
 /**
@@ -114,6 +129,24 @@ export function passedOver(
  */
 export const bandAt = (part: number): number =>
   smoothstep(-COMES_BEFORE, -0.5, part) * (1 - smoothstep(OPENS[1], 1 + LEAVES_AFTER, part));
+
+/**
+ * How far the deck is torn in a direction from the center of the planet, as the town sees it: east, up,
+ * and south. So much of the band has passed over the town.
+ */
+export function tornOver(
+  { front, way }: { front: Front; way: number },
+  part: number,
+  [x, y, z]: readonly [number, number, number],
+): number {
+  const reaches = Math.sqrt(2 / Math.max(1 + y, 0.05)) / front.reach;
+  const [s, c] = [sin(way), cos(way)];
+  const ahead = (x * s + z * c) * reaches;
+  const aside = front.turns * (x * c - z * s) * reaches;
+  const over = armOver(front, ahead, aside, turnedBy(part));
+  const opens = smoothstep(TEAR.from, TEAR.open, over.part);
+  return bandAt(part) * opens * (1 - smoothstep(TEAR.closing, TEAR.shut, over.behind));
+}
 
 /**
  * Share of a star's light that reaches the town beneath the edge of the cloud above it, where the star
