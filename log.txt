@@ -1,0 +1,7 @@
+{"name":"Maren","worldMs":5465,"runMs":9,"outcome":null,"structures":4}
+y130 {"ms":257,"eye":[-3,2,3],"star":0.92,"error":0,"triangles":3104629,"calls":420,"textures":15}
+y150 {"ms":107,"eye":[-3,2,3],"star":0.91,"error":0,"triangles":2995179,"calls":403,"textures":15}
+y170 {"ms":108,"eye":[-3,2,3],"star":0.88,"error":0,"triangles":3052979,"calls":404,"textures":15}
+y200 {"ms":103,"eye":[-3,2,3],"star":0.84,"error":0,"triangles":3075090,"calls":410,"textures":15}
+y235 {"ms":93,"eye":[-3,2,3],"star":0.75,"error":0,"triangles":3184857,"calls":415,"textures":15}
+y250 {"ms":75,"eye":[-3,2,3],"star":0.71,"error":0,"triangles":3225109,"calls":420,"textures":15}
