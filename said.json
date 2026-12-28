@@ -1,0 +1,291 @@
+{
+  "years00-first": {
+    "ms": 141,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 5401159,
+    "calls": 907,
+    "textures": 16,
+    "pages": {
+      "kept": 96,
+      "drawn": 96
+    }
+  },
+  "years00-moving": {
+    "ms": 3740,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 804458,
+    "calls": 238,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 776
+    }
+  },
+  "years01-moving": {
+    "ms": 356,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 860771,
+    "calls": 263,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 896
+    }
+  },
+  "years02-moving": {
+    "ms": 320,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 859703,
+    "calls": 279,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 976
+    }
+  },
+  "years03-moving": {
+    "ms": 433,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 847683,
+    "calls": 283,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1016
+    }
+  },
+  "years04-moving": {
+    "ms": 408,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 939789,
+    "calls": 298,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1136
+    }
+  },
+  "years05-moving": {
+    "ms": 405,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 1322393,
+    "calls": 633,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1216
+    }
+  },
+  "years06-moving": {
+    "ms": 507,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 994351,
+    "calls": 358,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1296
+    }
+  },
+  "years07-moving": {
+    "ms": 418,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 1097599,
+    "calls": 320,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1376
+    }
+  },
+  "years00-still": {
+    "ms": 1270,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27344957,
+    "calls": 6395,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 2760
+    }
+  },
+  "years01-still": {
+    "ms": 1061,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27345732,
+    "calls": 6401,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 4523
+    }
+  },
+  "years02-still": {
+    "ms": 811,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27366514,
+    "calls": 6409,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 5596
+    }
+  },
+  "years03-still": {
+    "ms": 667,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 16345585,
+    "calls": 5262,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 5979
+    }
+  },
+  "years04-still": {
+    "ms": 811,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27461679,
+    "calls": 6442,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 7728
+    }
+  },
+  "years05-still": {
+    "ms": 807,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27569863,
+    "calls": 6420,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 8801
+    }
+  },
+  "years06-still": {
+    "ms": 842,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27642780,
+    "calls": 6423,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 9874
+    }
+  },
+  "years07-still": {
+    "ms": 945,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27659807,
+    "calls": 6477,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 10933
+    }
+  }
+}

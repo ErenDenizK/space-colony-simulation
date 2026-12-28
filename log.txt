@@ -1,52 +1,19 @@
-open: longest gap 229 ms
-another world: longest gap 149 ms
-land: longest gap 752 ms
-first days: longest gap 434 ms
-to a street: longest gap 380 ms
-walk: longest gap 147 ms
-turn: longest gap 411 ms
-ten years: longest gap 363 ms
-a hundred years: longest gap 443 ms
-up to space: longest gap 415 ms
-down to a window: longest gap 490 ms
-panels: longest gap 365 ms
-a third world: longest gap 791 ms
-back again: longest gap 79 ms
-second visit: longest gap 584 ms
-
-e19fe01d on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
-
-                   first s whole s  answer longest    gaps  frozen  stalls   per s      MB   files heap MB card MB
-open                   7.0     7.0       -     229      11    1265       7      53     1.1      15      92     507
-another world          3.2     3.2      16     149       6     568       3      54     0.0       1     154     502
-land                     -       -      11     752      12    2425       7      36     3.7      30     209     535
-first days               -       -       -     434     370   39692      43      10     3.8      39     573     801
-to a street              -       -     805     380      58    6967       3     9.0     3.6      15     426     816
-walk                     -       -     134     147      86    8551       0      10     0.0       0     523     811
-turn                     -       -     187     411      92   10230       1     9.1     0.5       6     668     812
-ten years                -       -     170     363     113   12466       2     9.2     0.8       4     594     823
-a hundred years          -       -     396     443      53    6825       4     8.2     2.0       7     436     806
-up to space              -       -      54     415      11    1499       1     8.6     0.0       1     531     809
-down to a window         -       -     323     490     141   22403       7     6.9     3.3      34     850     840
-panels                   -       -     456     365      51    7974       2     8.1     0.0       0     532     840
-a third world          4.3     4.3     123     791      26    3462      11      29     0.0       1     587     831
-back again             2.4     2.4      15      79       2     133       0      59     0.0       0     529     837
-second visit           5.4     5.6       -     584       8    1217       5      51     0.0       0      91     507
-answer, longest, and frozen are in milliseconds. A stall stands out of the pace.
-
-   791 ms  a third world, after 2.5 s: the browser: layout, memory, or a card that is behind 790
-   752 ms  land, after 0.0 s: the browser: layout, memory, or a card that is behind 751
-   584 ms  second visit, after 6.6 s: the page waits, for the card or the screen 584
-   490 ms  down to a window, after 3.5 s: visit.frame > view.render > stage.render > card.texSubImage3D 323; visit.frame > view.render 133; visit.frame > view.render > stage.render 28
-   482 ms  down to a window, after 4.6 s: visit.frame > view.render > stage.render > card.texSubImage3D 287; visit.frame > view.render 158; visit.frame > view.render > stage.render 26
-   443 ms  a hundred years, after 3.4 s: visit.frame > view.render 228; visit.frame > view.render > stage.render > card.texSubImage3D 182; visit.frame > view.render > stage.render 25
-   434 ms  first days, after 5.9 s: visit.frame > view.render 263; visit.frame > view.render > stage.render > card.texSubImage3D 135
-   421 ms  down to a window, after 6.0 s: visit.frame > view.render > stage.render > card.texSubImage3D 212; visit.frame > view.render 167; visit.frame > view.render > stage.render 28
-   415 ms  up to space, after 0.6 s: visit.frame > view.render > stage.render > card.texSubImage3D 216; visit.frame > view.render 158; visit.frame > view.render > stage.render 32
-   412 ms  first days, after 6.4 s: visit.frame > view.render > stage.render > card.texSubImage3D 235; visit.frame > view.render 151
-   411 ms  turn, after 0.9 s: visit.frame > view.render > stage.render > card.texSubImage3D 245; visit.frame > view.render 130; visit.frame > view.render > stage.render 18
-   396 ms  land, after 6.0 s: visit.frame > view.render 370
-
-The most on the card: 151 MB in 1 of 1536 x 1536 x 6 of 0x881a; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 94 MB in 4 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
-
-.-out/flow.json
+{"name":"Mars","worldMs":3518,"runMs":412,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+years00-first {"ms":141,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":5401159,"calls":907,"textures":16,"pages":{"kept":96,"drawn":96}}
+years00-moving {"ms":3740,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":804458,"calls":238,"textures":16,"pages":{"kept":704,"drawn":776}}
+years01-moving {"ms":356,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":860771,"calls":263,"textures":16,"pages":{"kept":704,"drawn":896}}
+years02-moving {"ms":320,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":859703,"calls":279,"textures":16,"pages":{"kept":704,"drawn":976}}
+years03-moving {"ms":433,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":847683,"calls":283,"textures":16,"pages":{"kept":704,"drawn":1016}}
+years04-moving {"ms":408,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":939789,"calls":298,"textures":16,"pages":{"kept":704,"drawn":1136}}
+years05-moving {"ms":405,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":1322393,"calls":633,"textures":16,"pages":{"kept":704,"drawn":1216}}
+years06-moving {"ms":507,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":994351,"calls":358,"textures":16,"pages":{"kept":704,"drawn":1296}}
+years07-moving {"ms":418,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":1097599,"calls":320,"textures":16,"pages":{"kept":704,"drawn":1376}}
+{"name":"Mars","worldMs":3512,"runMs":421,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+years00-still {"ms":1270,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27344957,"calls":6395,"textures":16,"pages":{"kept":690,"drawn":2760}}
+years01-still {"ms":1061,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27345732,"calls":6401,"textures":16,"pages":{"kept":690,"drawn":4523}}
+years02-still {"ms":811,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27366514,"calls":6409,"textures":16,"pages":{"kept":690,"drawn":5596}}
+years03-still {"ms":667,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":16345585,"calls":5262,"textures":16,"pages":{"kept":690,"drawn":5979}}
+years04-still {"ms":811,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27461679,"calls":6442,"textures":16,"pages":{"kept":690,"drawn":7728}}
+years05-still {"ms":807,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27569863,"calls":6420,"textures":16,"pages":{"kept":690,"drawn":8801}}
+years06-still {"ms":842,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27642780,"calls":6423,"textures":16,"pages":{"kept":690,"drawn":9874}}
+years07-still {"ms":945,"eye":[15063,25867,15190],"star":0.56,"error":0,"triangles":27659807,"calls":6477,"textures":16,"pages":{"kept":690,"drawn":10933}}
