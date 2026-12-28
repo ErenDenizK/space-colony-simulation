@@ -118,7 +118,7 @@ void main() {
     if (near > 0.0 && isBeforeLamp(vPosition)) skin.lamp = mix(1.0, unshaded(page.horizon, to), near * page.fresh);
   } else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp() * page.fresh * relief);
 
-  vec3 color = vec3(0.12) * grainsAt(at, skin.foot, skin.snow);
+  vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   if (afar > 0.0) {
     Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
 #ifdef CRATERS
