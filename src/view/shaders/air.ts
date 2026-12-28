@@ -15,6 +15,7 @@ import {
 } from '../clouds.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
+import { DEEP_REACH } from './weather-map.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
 const place = (name: keyof typeof AIR_TABLES.places): string => {
@@ -321,6 +322,7 @@ vec2 cloudRead(vec2 uv, float level) {
   float eighths = floor(0.5 * uShadeLeft.w);
   float share = uShadeLeft.w - 2.0 * eighths;
   vec2 mean = mix(both.rg, both.ba, share);
+  mean.y = ${2 * DEEP_REACH}.0 * (mean.y - 0.5);
   if (eighths <= 0.0) return mean;
   float less = min(share, 1.0 - share);
   float more = 1.0 - less;

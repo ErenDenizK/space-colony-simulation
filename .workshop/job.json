@@ -1,1 +1,1 @@
-{"kind":"flow","walk":{"query":"ui=edges","visitor":"new card","until":"open"},"id":"flow-my7u2oe4-3ul"}
+{"kind":"test","files":["test/view/weather-map.test.ts","test/view/shaders.test.ts","test/view/front-shader.test.ts","test/view/weather-goes-on.test.ts","test/view/weather-field.test.ts","test/view/cloud-shade.test.ts"],"id":"test-my7u3z4p-43x"}
