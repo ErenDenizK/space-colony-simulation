@@ -327,8 +327,10 @@ function noteBars(context: ColonyContext, load: LoadState): void {
     wanted.set(best, [
       { fact: `Nothing would give them power more cheaply here than ${oneOf(best)}.` },
     ]);
-  for (const { kind, reason } of assessNeeds(context))
-    if (kind in SET_FOR || (kind in CRAFT_FOR && state.supply.reactorKits > 0))
+  for (const { kind, reason, have } of assessNeeds(context))
+    // One line for chips is enough to live by, so nobody mourns a second one.
+    if (kind === 'electronics-works' && have > 0) continue;
+    else if (kind in SET_FOR || (kind in CRAFT_FOR && state.supply.reactorKits > 0))
       wanted.set(kind, [{ fact: reason }]);
   for (const kind of new Set([
     ...Object.keys(SET_FOR),
