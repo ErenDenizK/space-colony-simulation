@@ -5,6 +5,7 @@
  * shader cuts a lit ball out of it. The air is drawn over it later, like over anything far away.
  */
 
+import { tune } from './tune.ts';
 import {
   CustomBlending,
   DynamicDrawUsage,
@@ -154,7 +155,7 @@ export class Bodies {
       const surface = Math.max(held(white * top) * lit * spread, among) / Math.max(top, 1e-6);
       // Where the whole system is in view, planets are signs for themselves, and easy to see.
       const level = lerp(surface, Math.max(held(white * top), 0.55) / top, outside);
-      const unit = kind === 'star' ? light : (white * eased) / exposure;
+      const unit = kind === 'star' ? light * tune('disc', tune('old', 0) ? 1 : 30) : (white * eased) / exposure;
       const set = (name: string, x: number, y: number, z: number, w: number): void => {
         this.values[name]!.setXYZW(i, x, y, z, w);
       };

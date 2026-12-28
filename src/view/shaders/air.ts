@@ -140,6 +140,8 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec4 uAirShape; // heights in meters: of the top of the air, and over which gas and haze thin out; and 1 where a deck of clouds is all that one sees of the planet, or 0
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
+uniform vec4 uTrue; // direction to the star over the real planet, which sinks slower than the drawn one, and radius of a planet that is as round for this air as the real one
+uniform float uPace; // how many times faster the drawn star sinks
 uniform vec3 uGas;
 uniform vec3 uHaze;
 uniform vec3 uHazeAlbedo;
@@ -162,7 +164,6 @@ uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how 
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
-uniform vec3 uLidLit; // color that the light below the deck of a gray day has on the ground, 1 where there is none
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
@@ -564,7 +565,7 @@ Weather weatherAt(vec3 p, float sine) {
   float thin = 0.0;
   // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
   // bit by bit, or a line would run around every summit.
-  float below = max(clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0), 1.0 - uFar);
+  float below = clamp(1.0 + (uCloud.z - height) / max(uThin.z * (uCloud.w - uCloud.z), 0.01), 0.0, 1.0);
   if (below > 0.0) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
     float climb = max(0.5 * (uCloud.z + uCloud.w) - height, 0.0) / max(sine, 0.12);
@@ -613,7 +614,7 @@ Weather weatherAt(vec3 p, float sine) {
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
   // The cloud of a storm is many times as deep as any other, and its gaps are few.
   float stormy = mix(uShower.w, 1.0, uFar);
-  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy * uLidLit, weather.overcast);
+  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy, weather.overcast);
   return shutBy(weather, shut, through, p);
 }
 

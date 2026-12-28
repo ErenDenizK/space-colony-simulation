@@ -3,9 +3,22 @@
 import { Vector3 } from 'three';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { tune } from './tune.ts';
 
 /** How many times faster twilight passes in the picture than its small planet would let it. */
 const TWILIGHT_PACE = 2.4;
+
+/** Heights of the drawn air and radius of the drawn planet as in `look.ts`, before thin air makes the rim thin. */
+export function rounderBy({
+  radiusKilometers,
+  scaleHeightKilometers,
+}: Pick<PlanetFacts, 'radiusKilometers' | 'scaleHeightKilometers'>): number {
+  const drawn =
+    Math.min(60_000, Math.max(26_000, 46_000 * Math.sqrt(radiusKilometers / 6371))) /
+    Math.min(1500, Math.max(600, 560 + 29 * scaleHeightKilometers));
+  // Heights of the air over the horizon grow with the square of the angle, so all angles of a dusk go with this root.
+  return Math.sqrt(Math.max(1, radiusKilometers / Math.max(scaleHeightKilometers, 1e-3) / drawn));
+}
 
 /**
  * Lowers a star that is below the horizon.
@@ -14,12 +27,12 @@ const TWILIGHT_PACE = 2.4;
  * would reach over the horizon for half of the night. A star that sinks faster
  * gives the length of dusk that the real planet has.
  */
-export function sinkBelowHorizon(direction: Vector3): Vector3 {
+export function sinkBelowHorizon(direction: Vector3, pace = TWILIGHT_PACE): Vector3 {
   if (direction.y >= 0) return direction;
   const depth = Math.asin(Math.min(1, -direction.y));
   const quarter = Math.PI / 2;
   const sunk =
-    (quarter * (1 - Math.exp((-TWILIGHT_PACE * depth) / quarter))) / (1 - Math.exp(-TWILIGHT_PACE));
+    (quarter * (1 - Math.exp((-pace * depth) / quarter))) / (1 - Math.exp(-pace));
   const level = Math.hypot(direction.x, direction.z) || 1e-6;
   const flat = Math.cos(sunk) / level;
   return direction.set(direction.x * flat, -Math.sin(sunk), direction.z * flat);
@@ -34,7 +47,9 @@ export function starDirection(
   facts: PlanetFacts,
   clock: number,
 ): Vector3 {
-  return sinkBelowHorizon(trueDirection(parameters, facts, clock));
+  const pace =
+    tune('old', 0) || facts.site.pressureBar < 1e-3 ? TWILIGHT_PACE : rounderBy(facts);
+  return sinkBelowHorizon(trueDirection(parameters, facts, clock), pace);
 }
 
 export function trueDirection(
