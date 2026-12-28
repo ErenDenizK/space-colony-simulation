@@ -37,7 +37,9 @@ const looksOf = ({ key, placement: { variant, x, z } }: Inside): string =>
 
 export class Rooms {
   private readonly rooms = new Map<number, Room>();
-  private readonly waiting = new Set<number>();
+  private waiting = new Set<number>();
+  /** Whether people have just changed in the dark, so that a lamp has to come on again. */
+  private isRelit = false;
   /** The last moment in which years passed, in the seconds of the visitor. */
   private playedAt = -Infinity;
 
@@ -47,7 +49,7 @@ export class Rooms {
   }
 
   get isSettled(): boolean {
-    return this.waiting.size === 0;
+    return this.waiting.size === 0 && !this.isRelit;
   }
 
   /**
@@ -69,7 +71,9 @@ export class Rooms {
       isLeft = () => false,
     }: { atOnce: boolean; playing: boolean; isLeft?: (house: number) => boolean },
   ): Inside[] {
-    this.waiting.clear();
+    const waited = this.waiting;
+    this.waiting = new Set();
+    this.isRelit = false;
     if (atOnce) this.rooms.clear();
     if (playing) this.playedAt = passed;
     const isStopping = !playing && passed - this.playedAt <= STOPS_FOR;
@@ -84,6 +88,7 @@ export class Rooms {
         continue;
       }
       if (!room || room.key === key || light < DARK) {
+        this.isRelit ||= waited.has(house);
         this.rooms.set(house, {
           key,
           people,

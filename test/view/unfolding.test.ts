@@ -175,6 +175,8 @@ describe('people at home', () => {
     expect(rooms.isWaiting(7)).toBe(true);
     expect(rooms.fit([woman], 2, () => 0, watch)).toEqual([woman]);
     expect(rooms.isWaiting(7)).toBe(false);
+    // Without another look, the lamp would stay out for as long as the hour stands still.
+    expect(rooms.isSettled).toBe(false);
     expect(rooms.fit([], 3, () => null, watch)).toEqual([]);
     expect(rooms.isSettled).toBe(true);
   });
