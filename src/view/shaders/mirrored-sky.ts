@@ -41,7 +41,7 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   float closed = closedOver(from + uCenter);
   // Below the cloud of a shower there is one light only, and it is darkest along the horizon. See \`weatherAt\`.
   vec3 shut = vec3(0.0);
-  if (closed > 0.0) shut = (uStarLight * (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(0.0, sine)) * uThrough.rgb / PI + uNight) * 3.0 / 7.0 * (1.0 + 2.0 * climb);
+  if (closed > 0.0) shut = (uStarLight * (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(uCloud.w, sine)) * throughAt(showerPart(from + uCenter)) / PI + uNight * max(uThrough.g, uThrough.b)) * 3.0 / 7.0 * (1.0 + 2.0 * climb);
   vec3 flash = flashMirrored(from + uCenter, ray);
   if (uCloud.x <= 0.0) return mix(light, shut, closed) + flash;
   // Clouds count as one thin sheet. Waves blur most of all a low, distant one.

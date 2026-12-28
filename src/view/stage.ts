@@ -67,7 +67,7 @@ import {
   type Front,
 } from '../core/planet/weather-systems.ts';
 import { RandomStream } from '../core/random.ts';
-import { AIR_TABLES, lightAtSite, sidesOf, type AirTables } from './air.ts';
+import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
@@ -160,7 +160,7 @@ import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';
 import { Rainfall } from './rainfall.ts';
 import { besideDay, DAY_SECONDS, LightningSky, type Lit } from './lightning.ts';
-import { bowAngles, bowBlur, throughWater } from './storm-light.ts';
+import { bowAngles, bowBlur, deepAt, thinsAt, throughPart, throughWater } from './storm-light.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
@@ -2564,8 +2564,10 @@ export class Stage {
         // Rain between a high eye and the ground hides what that star reaches down there.
         const { w: extinction } = this.shared.uShowerSky!.value as Vector4;
         const clear = Math.exp(-2 * extinction * Math.max(altitude, 0));
-        // An eye settles for the star itself, even if only half of it finds a gap.
-        const shines = 0.85 * Math.sqrt(beneath) * clear;
+        // An eye settles for the star itself, even if only half of it finds a gap. Whoever looks away from
+        // it has the dark storm in view and only a few walls in the sun, so that eye opens wider.
+        const away = lerp(0.74, 0.85, smoothstep(-0.2, 0.7, toward));
+        const shines = away * Math.sqrt(beneath) * clear;
         const closed = lerp(star.irradiance * share * below, open, shines);
         arriving = lerp(arriving, closed, closes);
       }
@@ -2988,11 +2990,10 @@ export class Stage {
   private lightOnGround(): Rgb {
     const { look, air } = this.world!;
     const { y } = this.starDirection;
-    const { direct } = lightAtSite(look, air, look.cloud.top, y);
-    const { sky } = lightAtSite(look, air, look.floatHeight, y);
+    const light = lightOnClouds(look, air, y);
     const toward = 0.5 + (0.5 * (0.55 + y)) / Math.sqrt(1.3025 + 1.1 * y);
     const dome = lerp(1, 1.25 * toward * toward, 0.75 * smoothstep(-0.05, 0.1, y));
-    return [0, 1, 2].map((i) => (direct[i]! * Math.max(y, 0) + sky[i]!) * dome) as unknown as Rgb;
+    return light.map((c) => c * dome) as unknown as Rgb;
   }
 
   /** What the sky sends from each side, as brightness, below a cloud that has closed so far. */
@@ -3004,7 +3005,7 @@ export class Stage {
     return new Vector3(r, g, b)
       .multiply(this.shared.uStarLight!.value as Vector3)
       .divideScalar(Math.PI)
-      .add(this.shared.uNight!.value as Vector3);
+      .addScaledVector(this.shared.uNight!.value as Vector3, lerp(1, Math.max(...lets), closes));
   }
 
   /**
@@ -3018,14 +3019,19 @@ export class Stage {
     return this.skyNow(shower?.closes ?? 0, this.letBy(shower)).multiply(new Vector3(r, g, b));
   }
 
-  /** Share of the light, for each color, that the cloud of a shower lets through. */
-  private letBy(shower: Shower | null): Rgb {
-    const { surface, facts } = this.world!;
-    const { liquid } = surface.footing;
+  /** Share of the light, for each color, that the cloud of a shower lets through where it is deepest. */
+  private coreLets(shower: Shower | null): Rgb {
+    const { liquid } = this.world!.surface.footing;
     if (!shower || !liquid) return [1, 1, 1];
-    return throughWater(facts, liquid, shower.peak).map(
-      (share) => share * shower.cloudLets,
-    ) as unknown as Rgb;
+    return throughWater(liquid, shower.peak).map((c) => c * shower.cloudLets) as unknown as Rgb;
+  }
+
+  /** The same over the town now. */
+  private letBy(shower: Shower | null): Rgb {
+    const core = this.coreLets(shower);
+    if (!shower) return core;
+    const thins = thinsAt(Math.max(...core), shower.part);
+    return throughPart(core, deepAt(shower.part)).map((c) => c * thins) as unknown as Rgb;
   }
 
   /** What the cloud of a shower leaves of the light, and where its rain has a bow. */
@@ -3034,7 +3040,7 @@ export class Stage {
     const second = this.shared.uSecondBow!.value as Vector4;
     const { look, surface } = this.world!;
     const { liquid } = surface.footing;
-    (this.shared.uThrough!.value as Vector4).set(...this.letBy(shower), shower?.tears ?? 0);
+    (this.shared.uThrough!.value as Vector4).set(...this.coreLets(shower), shower?.tears ?? 0);
     bow.w = 0;
     if (!shower || !liquid || !look.star) return;
     const inDegrees = 180 / Math.PI;
@@ -3067,7 +3073,9 @@ export class Stage {
       return;
     }
     cloud.set(turnedBy(shower.part), cloud.y, shown, stormy);
-    const below = this.skyNow(1, this.letBy(shower));
+    // The shaders add its color, which differs from place to place.
+    const lets = Math.max(...this.coreLets(shower));
+    const below = this.skyNow(1, [lets, lets, lets]);
     (this.shared.uShowerSky!.value as Vector4).set(below.x, below.y, below.z, shower.extinction);
   }
 

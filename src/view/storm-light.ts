@@ -3,8 +3,8 @@
  * of its drops. Lightning is in `lightning.ts`. See `docs/decisions/0084-one-weather.md`.
  */
 
-import type { PlanetFacts } from '../core/planet/physics.ts';
-import { LIQUIDS, showerClimate, type Liquid } from '../core/planet/showers.ts';
+import { lerp, smoothstep } from '../core/math.ts';
+import { LIQUIDS, type Liquid } from '../core/planet/showers.ts';
 import type { Rgb } from './look.ts';
 
 /**
@@ -18,8 +18,12 @@ const KEEPS: Record<Liquid, Rgb> = {
 };
 /** Radius of a drop in a deep cloud, in meters (estimate). */
 const CLOUD_DROP = 15e-6;
-/** Mean over a shower of how hard it falls, against its hardest moment. See `showers.ts`. */
-const MEAN_FALL = 0.6;
+/**
+ * A cloud holds as much water at once where it is deepest as falls there in so many hours when it rains
+ * hardest (estimate). A shower brings more than that, because rising air refills it all the time. Storm
+ * clouds on Earth hold 5 to 20 millimeters, and up to 30 in their core (from memory).
+ */
+const HELD_HOURS = 0.85;
 /** Millimeters in an ordinary cloud of rain, and how fast deeper ones get darker (estimates). */
 const ORDINARY = { millimeters: 10, power: 0.4 };
 
@@ -29,14 +33,39 @@ const ORDINARY = { millimeters: 10, power: 0.4 };
  * with the square root of what a drop keeps (diffusion in a thick cloud: x / sinh x). `peak` is what falls
  * in an hour where it falls hardest, in millimeters.
  */
-export function throughWater(facts: PlanetFacts, liquid: Liquid, peak: number): Rgb {
-  const millimeters = peak * MEAN_FALL * showerClimate(facts, liquid).hours;
+export function throughWater(liquid: Liquid, peak: number): Rgb {
+  const millimeters = peak * HELD_HOURS;
   const depth = Math.min(1, (ORDINARY.millimeters / Math.max(millimeters, 1)) ** ORDINARY.power);
   return KEEPS[liquid].map((keeps) => {
     // 3 (1 - g) tau times 1.26 keeps, with tau = 1.5 meters / radius and g = 0.85.
     const x = (millimeters / 1000) * Math.sqrt((3 * 0.15 * 1.26 * 1.5 * keeps) / CLOUD_DROP);
     return depth * (x < 1e-3 ? 1 : x / Math.sinh(x));
   }) as unknown as Rgb;
+}
+
+/**
+ * Parts of a shower between which its cloud gets as deep as it is at all, and between which it gets thin
+ * again. Its color follows from its depth, so its front and its rear are gray and only its core is teal.
+ */
+export const DEEPENS = { from: -0.12, to: 0.32, thins: 0.72, ends: 1.1 } as const;
+/** Power of the depth with which color deepens: a thin cloud has nearly none (between x squared and x). */
+export const DEEPENING = 1.6;
+
+/** How deep the cloud of a shower is at a part of it, from 0 to 1. */
+export const deepAt = (part: number): number =>
+  smoothstep(DEEPENS.from, DEEPENS.to, part) * (1 - smoothstep(DEEPENS.thins, DEEPENS.ends, part));
+
+/**
+ * How many times as much light as in its core gets through a cloud where it gets thin behind. `core` is
+ * the share that its core lets through. Its front is as dark as its core, because fresh cloud is thickest.
+ */
+export const thinsAt = (core: number, part: number): number =>
+  1 / lerp(1, Math.max(core, 0.01), smoothstep(DEEPENS.thins, DEEPENS.ends, part));
+
+/** What is left of a light where the cloud is only `deep` as deep as in its core. */
+export function throughPart(core: Rgb, deep: number): Rgb {
+  const most = Math.max(...core);
+  return core.map((share) => most * (share / most) ** (deep ** DEEPENING)) as unknown as Rgb;
 }
 
 /** Bend of light in a drop, for the three colors, against that of yellow light, as shares of what is above 1. */

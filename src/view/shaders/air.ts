@@ -13,6 +13,7 @@ import {
   UNEVEN,
   UNEVEN_STEEPER,
 } from '../clouds.ts';
+import { DEEPENING, DEEPENS } from '../storm-light.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
@@ -43,7 +44,7 @@ const float = (value: number): string => value.toFixed(4);
 export const SHOWER = /* glsl */ `
 uniform vec4 uShower; // angle around the low by which a band of rain has turned past the town, the angle around y toward which it moves there, how much of it is shown, and the share of light that a deep cloud of a standing storm lets through against a usual one
 uniform vec4 uVeil; // share of the sky under high clouds of ice, and their height; and of a front, reaches in a radius of the planet, below 0 where weather turns to the right, and how tightly its arm winds
-uniform vec4 uThrough; // share of light that comes through the cloud of that band, which keeps red; and how far the deck of the storm is torn behind it
+uniform vec4 uThrough; // share of light that comes through the cloud of that band where it is deepest, which keeps red; and how far the deck of the storm is torn behind it
 uniform vec4 uFlash; // the lightning that lights the ground most, in meters as the town sees it, and the height from which its light comes down
 uniform vec3 uFlashLight; // its light one kilometer away, or 0
 /** Direction toward which it moves. */
@@ -72,13 +73,34 @@ float armPart(vec2 low) { return armOver(low).x; }
 float showerPart(vec3 site) { return armPart(fromLow(site)); }
 /** How much of it is there at all, for a place that lies so from the low. */
 float showerNear(vec2 low) { return uShower.z * (1.0 - smoothstep(${float(ARM.ends.from)}, ${float(ARM.ends.to)}, length(low))); }
-/** How far it has closed the sky over a place, from 0 to 1. The town goes by \`closesAt\` in \`showers.ts\`. */
+/** How far it has closed the sky at a part of it, from 0 to 1. The town goes by \`closesAt\` in \`showers.ts\`. */
+float closesAt(float part) {
+  return smoothstep(${CLOSES[0].toFixed(3)}, ${CLOSES[1].toFixed(3)}, part) * (1.0 - smoothstep(${OPENS[0].toFixed(3)}, ${OPENS[1].toFixed(3)}, part));
+}
+/** The same over a place. */
 float closedOver(vec3 site) {
   if (uShower.z <= 0.0) return 0.0;
   vec2 low = fromLow(site);
-  float part = armPart(low);
-  return showerNear(low) * smoothstep(${CLOSES[0].toFixed(3)}, ${CLOSES[1].toFixed(3)}, part) * (1.0 - smoothstep(${OPENS[0].toFixed(3)}, ${OPENS[1].toFixed(3)}, part));
+  return showerNear(low) * closesAt(armPart(low));
 }
+/** How deep its cloud is at a part of it. As \`deepAt\` in \`storm-light.ts\`. */
+float deepAt(float part) {
+  return smoothstep(${float(DEEPENS.from)}, ${float(DEEPENS.to)}, part) * (1.0 - smoothstep(${float(DEEPENS.thins)}, ${float(DEEPENS.ends)}, part));
+}
+/** Share of its brightest color that a cloud lets through which is so deep, against its core. */
+vec3 tintOf(float deep) {
+  vec3 core = uThrough.rgb / max(uThrough.r, max(uThrough.g, uThrough.b));
+  return pow(core, vec3(pow(deep, ${DEEPENING.toFixed(2)})));
+}
+/** How many times as much light as in its core gets through, where it gets thin behind. As \`thinsAt\` in \`storm-light.ts\`. */
+float thinsAt(float part) {
+  float core = max(uThrough.r, max(uThrough.g, uThrough.b));
+  return 1.0 / mix(1.0, max(core, 0.01), smoothstep(${float(DEEPENS.thins)}, ${float(DEEPENS.ends)}, part));
+}
+/** Share of the light that comes through it at a part of it, against the brightest color in its core. */
+vec3 tintAt(float part) { return thinsAt(part) * tintOf(deepAt(part)); }
+/** Share of the light that comes through it there. */
+vec3 throughAt(float part) { return max(uThrough.r, max(uThrough.g, uThrough.b)) * tintAt(part); }
 /**
  * How far it hides the star from a place below it. Once the star stands so low that one sees it beneath
  * the edge of that cloud, its light comes in below, while the sky above is still closed.
@@ -108,13 +130,8 @@ vec3 flashMirrored(vec3 site, vec3 ray) {
   float near = max(dot(ray, way), 0.0);
   return light * (0.06 + 0.5 * pow(near, 8.0) + 1.6 * pow(near, 90.0));
 }
-/** How hard it rains at a place, against the hardest of this shower. As \`shapeAt\` in \`showers.ts\`, without gusts. */
-float rainsOver(vec3 site) {
-  if (uShower.z <= 0.0) return 0.0;
-  vec2 low = fromLow(site);
-  float part = armPart(low);
-  return showerNear(low) * smoothstep(0.0, 0.3, part) * (1.0 - smoothstep(0.5, 1.0, part));
-}
+/** How hard it rains at a part of it, against the hardest of this shower. As \`shapeAt\` in \`showers.ts\`, without gusts. */
+float rainsAt(float part) { return smoothstep(0.0, 0.3, part) * (1.0 - smoothstep(0.5, 1.0, part)); }
 `;
 
 /** Uniforms and lookups for air. Matches the tables in `src/view/air.ts`. */
@@ -541,7 +558,7 @@ Weather weatherAt(vec3 p, float sine) {
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
   float shut = closedOver(p);
   // Below the cloud of a shower there is one light only. See \`lightOnGround\` in \`stage.ts\`.
-  vec3 through = shut > 0.0 ? (starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky) * uThrough.rgb : vec3(0.0);
+  vec3 through = shut > 0.0 ? (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(uCloud.w, sine)) * throughAt(showerPart(p)) : vec3(0.0);
   if (uCloud.x <= 0.0) return shutBy(weather, shut, through, p);
   float thin = 0.0;
   // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
@@ -550,6 +567,14 @@ Weather weatherAt(vec3 p, float sine) {
   if (below > 0.0) {
     // Where the star's ray crosses the cloud layer decides whether this spot lies in shade.
     float climb = max(0.5 * (uCloud.z + uCloud.w) - height, 0.0) / max(sine, 0.12);
+    // Beneath the edge of a storm a low star comes in from far away. The air asks there as well, see
+    // \`openFor\`. Were the ground to ask nearer, it would burn below a sky that is still dark.
+    float comes = uShower.z * (1.0 - uFar);
+    if (comes > 0.0) {
+      float along = dot(out_, uStarDirection);
+      float shell = uRadius + 0.5 * (uCloud.z + uCloud.w);
+      climb = mix(climb, sqrt(max(along * along + shell * shell - dot(out_, out_), 0.0)) - along, comes);
+    }
     vec2 field = textureLod(uCloudShade, onShade(normalize(out_ + uStarDirection * climb)), 0.0).xy;
     float depth = uCloud.y * (uCloud.w - uCloud.z);
     float open = exp(-field.x * depth * 0.55 * uShadeLeft.x);

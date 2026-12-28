@@ -367,6 +367,8 @@ function hazePhase(forward: number, cosine: number): number {
 
 const K_WIDTH = 48;
 const K_HEIGHT = 8;
+/** Share of the drawn air up to which the light of the sky is known. */
+const SKY_REACHES = 0.6;
 /** Half of them count, because the sky is the same on both sides of the star. */
 const K_DIRECTIONS = 80;
 
@@ -435,7 +437,7 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
   const { bottom, top } = model;
   const glance = glancer(model, transmittance, scatter);
   for (let y = 0; y < K_HEIGHT; y += 1) {
-    const r = bottom + (top - bottom) * Math.pow(y / (K_HEIGHT - 1), 2) * 0.6 + 1;
+    const r = bottom + (top - bottom) * Math.pow(y / (K_HEIGHT - 1), 2) * SKY_REACHES + 1;
     for (let x = 0; x < K_WIDTH; x += 1) {
       const sine = LOWEST_SINE + ((1 - LOWEST_SINE) * x) / (K_WIDTH - 1);
       const total: Triple = [0, 0, 0];
@@ -553,6 +555,24 @@ export function sidesOf({ sides }: AirTables, sine: number): Record<keyof typeof
     away: readRow(sides, sine, SIDES.away),
     beside: readRow(sides, sine, SIDES.beside),
   };
+}
+
+/**
+ * What falls on the top of a closed cloud, per unit of starlight. Both the star and the sky are asked up
+ * there. By a low star, the sky of the ground is yellow and that above the clouds still blue, so the light
+ * that comes through a storm would turn olive.
+ */
+export function lightOnClouds(look: Look, tables: AirTables, sine: number): Triple {
+  const model = new AirModel(look);
+  const direct: Triple = [0, 0, 0];
+  starlightAt(model, tables.transmittance, model.bottom + look.cloud.top, sine, direct);
+  const row = Math.sqrt(look.cloud.top / ((model.top - model.bottom) * SKY_REACHES));
+  const at = Math.min(row, 1) * (K_HEIGHT - 1);
+  const low = Math.min(Math.floor(at), K_HEIGHT - 2);
+  const [below, above] = [readRow(tables.sky, sine, low), readRow(tables.sky, sine, low + 1)];
+  return direct.map(
+    (c, i) => c * Math.max(sine, 0) + below[i]! * (1 - (at - low)) + above[i]! * (at - low),
+  ) as unknown as Triple;
 }
 
 /** Starlight and skylight at the settlement, for choosing an exposure. */

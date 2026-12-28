@@ -4,7 +4,14 @@ import { PRESETS } from '../../src/core/planet/presets.ts';
 import { airOnWay } from '../../src/view/air.ts';
 import { TORN, tornRank } from '../../src/view/clouds.ts';
 import { CLOUDS } from '../../src/view/shaders/air.ts';
-import { bowAngles, bowBlur, throughWater } from '../../src/view/storm-light.ts';
+import {
+  bowAngles,
+  bowBlur,
+  deepAt,
+  thinsAt,
+  throughPart,
+  throughWater,
+} from '../../src/view/storm-light.ts';
 
 const factsOf = (id: string): ReturnType<typeof derivePlanet> =>
   derivePlanet(PRESETS.find((one) => one.id === id)!.parameters);
@@ -39,19 +46,44 @@ describe('bowBlur', () => {
 
 describe('throughWater', () => {
   it('turns light teal below much water, and leaves that of a light shower alone', () => {
-    const maren = factsOf('maren');
-    const [red, green, blue] = throughWater(maren, 'water', 35);
+    const [red, green, blue] = throughWater('water', 35);
     expect(red).toBeLessThan(0.65 * green);
     expect(green).toBeLessThan(blue);
-    const [lightRed, , lightBlue] = throughWater(maren, 'water', 2);
+    const [lightRed, , lightBlue] = throughWater('water', 2);
     expect(lightRed / lightBlue).toBeGreaterThan(0.9);
   });
 
   it('gets darker with every millimeter', () => {
-    const maren = factsOf('maren');
-    const sums = [1, 5, 20, 60].map((peak) => throughWater(maren, 'water', peak)[1]);
+    const sums = [1, 5, 20, 60].map((peak) => throughWater('water', peak)[1]);
     sums.slice(1).forEach((now, i) => expect(now).toBeLessThanOrEqual(sums[i]!));
     expect(sums.at(-1)).toBeLessThan(0.5);
+  });
+});
+
+describe('throughPart', () => {
+  it('leaves the edge of a cloud gray, and gives the core all of its color', () => {
+    const core = throughWater('water', 35);
+    const [red, , blue] = throughPart(core, deepAt(-0.12));
+    expect(red).toBeCloseTo(blue, 5);
+    throughPart(core, deepAt(0.45)).forEach((share, i) => expect(share).toBeCloseTo(core[i]!, 5));
+  });
+
+  it('has no step on the way over the town', () => {
+    const core = throughWater('water', 35);
+    let before = throughPart(core, deepAt(-0.3))[0];
+    for (let part = -0.3; part < 1.3; part += 0.01) {
+      const [now] = throughPart(core, deepAt(part));
+      expect(Math.abs(now - before)).toBeLessThan(0.03);
+      before = now;
+    }
+  });
+});
+
+describe('thinsAt', () => {
+  it('lets all light through where the cloud ends, and no more than its core at its front', () => {
+    expect(0.3 * thinsAt(0.3, 1.2)).toBeCloseTo(1, 5);
+    expect(thinsAt(0.3, 0)).toBe(1);
+    expect(thinsAt(0.3, 0.9)).toBeGreaterThan(1.3);
   });
 });
 
