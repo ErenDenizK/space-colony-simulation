@@ -74,8 +74,6 @@ interface LabRequest {
 }
 
 export interface LabShot {
-  /** Knobs of a sketch. */
-  tune?: Record<string, number>;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -403,7 +401,6 @@ export const lab = {
     }
   },
   shoot(shot: LabShot): Record<string, unknown> {
-    (globalThis as { tune?: unknown }).tune = shot.tune;
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = shot.lives

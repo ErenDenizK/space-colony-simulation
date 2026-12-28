@@ -568,9 +568,11 @@ Cloud plumeOf(vec3 ray, float t1) {
   if (lake <= 0.0 || length(to - ray * ahead) > lake * 14.0) return plume;
   vec3 up = normalize(uCrater.xyz - uCenter);
   float room = max(uCloud.w - length(uCrater.xyz - uCenter) + uRadius, lake);
-  // Below a closed deck, steam is gray. In full light it would stand there like a lamp.
+  // Below the closed deck of a storm, steam is gray. In full light it would stand there like a lamp. On
+  // other days it towers above the clouds, and a low star lights it long after the ground.
   float opens = 1.0;
-  if (uCloud.x > 0.0) opens = mix(min(openFor(uCrater.xyz - uCenter), 1.0 - starShut(uCrater.xyz)), 1.0, uFar);
+  float stormy = min((1.0 - max(uShower.w, 0.0)) * 1.6, 1.0) * (1.0 - uFar);
+  if (uCloud.x > 0.0 && stormy > 0.0) opens = mix(1.0, min(openFor(uCrater.xyz - uCenter), 1.0 - starShut(uCrater.xyz)), stormy);
   float gray = mix(max(uShower.w, 0.0), 1.0, opens);
   float thick = 0.0;
   vec3 light = vec3(0.0);
@@ -1289,7 +1291,7 @@ void main() {
   outKept = vec4(1.0);
   if (t1 <= t0) return;
 
-  float cosine = dot(ray, uTrue.xyz);
+  float cosine = dot(ray, uStarDirection);
   vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
@@ -1414,14 +1416,6 @@ void main() {
 
   // Steps crowd near an eye inside the air and spread evenly for an eye outside it.
   float height0 = length(from) - uRadius;
-  // The drawn planet is far too round for its air, so the shadow that it throws into the sky would rise as a
-  // wall. Whoever looks past the land looks through air that bends as slowly as over the real planet.
-  bool trueRound = open && uTrue.w > uRadius * 1.01;
-  vec3 wide = normalize(from) * (uTrue.w + height0);
-  if (trueRound && first.kept >= 1.0) {
-    // A ray between the two horizons would soon meet the ground of that larger planet. It goes on along it.
-    t1 = sphere(wide, ray, uTrue.w + uAirShape.x).y;
-  }
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
   vec3 gasBelow = uGas * uThin.x;
   vec3 hazeBelow = uHaze * uThin.x;
@@ -1451,13 +1445,6 @@ void main() {
     float height = max(r - uRadius, 0.0);
     float sine = dot(p, uStarDirection) / r;
     vec3 site = p + uCenter;
-    if (trueRound) {
-      vec3 q = wide + ray * t;
-      r = length(q);
-      height = max(r - uTrue.w, 0.0);
-      sine = dot(q, uTrue.xyz) / r;
-      if (sine < 0.0) sine = -sin(1.5708 * (1.0 - exp(-uPace * asin(min(-sine, 1.0)) / 1.5708)) / (1.0 - exp(-uPace)));
-    }
     float high = airHeight(height);
     vec3 gas = gasBelow * exp(-high / uAirShape.y);
     vec3 haze = hazeBelow * exp(-high / uAirShape.z);
@@ -2163,11 +2150,9 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
+uniform vec2 uContrast; // more from orbit, where no air lies in between; and by how much a low star lowers the land, and the sky with it
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
-uniform float uVivid; // what colors gain there
-uniform vec4 uFilm; // under a low star: share of all this, stops above that brightness which the brightest light may reach, contrast above it, and contrast below
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
 uniform vec3 uShade; // color that dark places take on beside colored light
 in vec2 vUv;
@@ -2199,17 +2184,12 @@ void main() {
   color += uHalo * (spread.a * (1.0 - image.a));
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
-  // Before a low star, pale colors gain most, and what is nearly pure already has no room left.
-  float most = max(max(color.r, color.g), max(color.b, 1e-6));
-  float pale = max(min(color.r, min(color.g, color.b)), 0.0) / most;
-  color = max(mix(vec3(light), color, uColorfulness + uVivid * pale), color * 0.55);
+  color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
   float stops = log2(max(light, 1e-5) / uPivot);
-  // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
-  // third of it would be white.
-  float raised = stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y;
-  // A camera that is set for the light itself: the brighter, the closer the shades lie.
-  float held = stops > 0.0 ? uFilm.y * (1.0 - exp(-stops * uFilm.z / uFilm.y)) : stops * uFilm.w;
-  color *= exp2(mix(raised, held - stops, uFilm.x));
+  // Before a low star the land sinks, and the sky there is held back as an eye does it, which sees both a
+  // person in the shade and the glow behind. The bend at the middle is round, or it would draw a line.
+  float away = sqrt(stops * stops + 0.04) - 0.2;
+  color *= exp2(stops * (uContrast.x - 1.0) - away / (stops > 0.0 ? 1.0 + away : 1.0) * uContrast.y);
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
