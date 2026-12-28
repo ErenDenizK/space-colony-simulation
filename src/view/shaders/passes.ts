@@ -170,10 +170,16 @@ float hazePattern(vec3 p, float high, float share) {
   return mix(1.0, mix(0.35 + 1.3 * bank, 0.85 + 0.3 * bank, uWellMixed), low);
 }
 
-/** Rain falls in curtains, some hundred meters wide, that lean with the wind. */
-float curtainAt(vec3 p, float t) {
-  float dense = texture(uNoise, (p + uDrift + vec3(uWind.x, 0.0, uWind.y) * p.y * 0.8) / vec3(1700.0, 9000.0, 1700.0)).g;
-  return mix(1.0, 0.25 + 1.5 * smoothstep(0.3, 0.7, dense), smoothstep(60.0, 500.0, t));
+/**
+ * Rain comes down from the cloud of a shower in shafts. They drift with it, and the page lets a kilometer
+ * pass in a second, so they are long the way that the wind blows. Else the sky would flicker.
+ */
+float shaftsAt(vec3 site, float t) {
+  vec2 way = showerWay();
+  // The town goes by the gusts in \`showers.ts\`, and what lies far away has its own.
+  float along = showerPart(site) * ${SHOWER_LENGTH.toFixed(1)} + site.y * 0.8;
+  float dense = texture(uNoise, vec3(along / 9000.0, 0.83, dot(site.xz, vec2(-way.y, way.x)) / 2600.0)).g;
+  return mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, dense), smoothstep(200.0, 2500.0, t));
 }
 
 float farShadow(vec3 p) {
@@ -1228,7 +1234,7 @@ void main() {
       // falls in curtains, each of which shades what is behind it.
       float under = 1.0 - smoothstep(0.9, 1.3, height / uCloud.z);
       float shut = closedOver(site) * under;
-      float falls = uShowerSky.w * rainsOver(site) * under * curtainAt(site, t);
+      float falls = uShowerSky.w * rainsOver(site) * under * shaftsAt(site, t);
       source = source * mix(1.0, uShower.w, shut) + uShowerSky.rgb * dome * falls;
       lost += falls;
     }
