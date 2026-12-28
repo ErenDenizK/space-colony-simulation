@@ -997,8 +997,8 @@ export class Stage {
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
-    onArrival(() => {
-      for (const town of this.towns) town.forget();
+    onArrival((what) => {
+      if (what) for (const town of this.towns) town.arrive(what);
       this.onChange();
     });
     this.scene.matrixWorldAutoUpdate = false;
@@ -2668,7 +2668,9 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground);
+      if (near) town.prepare(this.world, eye, ground, !this.foresees);
+      // Whoever draws only on demand has to come back for the rest.
+      if (near && town.isBehind) this.onChange();
     }
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);

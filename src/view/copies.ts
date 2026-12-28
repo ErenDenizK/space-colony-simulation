@@ -24,6 +24,7 @@ import {
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { isCut, wreckIn } from './neglect.ts';
 import { BAR_MOST } from './objects/corners.ts';
+import type { Arrival } from './objects/library.ts';
 import type { ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
@@ -140,8 +141,13 @@ export class Copies {
     this.materialsFor = materialsFor;
   }
 
-  /** Takes a new set of copies. */
-  set(copies: readonly Copy[]): void {
+  /** Takes a new set of copies. Returns where one stands that has come, gone, or changed its shape. */
+  set(copies: readonly Copy[]): Sphere[] {
+    const changed: Sphere[] = [];
+    /** Tells of copies that a batch had, from one number up to another. */
+    const lose = ({ spheres }: Batch, from: number, to: number): void => {
+      for (let i = from; i < to; i += 1) changed.push(sphereAt(spheres, i));
+    };
     const groups = new Map<ObjectModel, { copy: Copy; number: number }[]>();
     copies.forEach((copy, number) => {
       const group = groups.get(copy.model);
@@ -151,6 +157,7 @@ export class Copies {
     this.movers.clear();
     for (const batch of this.batches.values())
       if (!groups.has(batch.model)) {
+        lose(batch, 0, batch.count);
         batch.count = 0;
         batch.stale = true;
         // Hardly two sites are alike, and nobody builds twice at the same one.
@@ -161,7 +168,10 @@ export class Copies {
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
+      const old = this.batches.get(model);
+      const had = old?.count ?? 0;
       const batch = this.batchFor(model, group.length);
+      if (old) lose(old, group.length, had);
       batch.count = group.length;
       batch.size = 0;
       batch.stale = true;
@@ -170,6 +180,8 @@ export class Copies {
       const strays = model.joints?.strays ?? 0;
       batch.posesStale = true;
       group.forEach(({ copy: { matrix, state, scale, motion }, number }, i) => {
+        const isNew = !old || i >= had || !isSameShape(old, i, matrix, state);
+        if (isNew && i < had) lose(old!, i, i + 1);
         matrix.toArray(batch.matrices.array, i * 16);
         batch.state.setXYZW(i, ...state);
         place.setFromMatrixPosition(matrix);
@@ -177,6 +189,7 @@ export class Copies {
           [place.x, place.y + (model.height * scale) / 2, place.z, (half + strays) * scale + 1],
           i * 4,
         );
+        if (isNew) changed.push(sphereAt(batch.spheres, i));
         batch.scales[i] = scale;
         batch.size = Math.max(batch.size, side * scale);
         if (!model.joints) return;
@@ -184,6 +197,7 @@ export class Copies {
         this.movers.set(number, { batch, row: i });
       });
     }
+    return changed;
   }
 
   /** Lets one copy move, by its number in the last call of `set`. Cheap enough for every frame. */
@@ -231,8 +245,7 @@ export class Copies {
         // Where a whole map is drawn anew, a jump from one moment to another is no movement.
         if (anew && before >= RESTED) rests[i] = STILL;
         else if (hasMoved) {
-          if (before >= RESTED)
-            left.push(new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]));
+          if (before >= RESTED) left.push(sphereAt(spheres, i));
           rests[i] = 0;
         } else if (before !== STILL) {
           rests[i] = before >= RESTED ? STILL : before + 1;
@@ -241,6 +254,27 @@ export class Copies {
       }
     }
     return { left, hasRested };
+  }
+
+  /**
+   * Whether a shadow map shows any copy differently since something `arrived`. The other values are
+   * those of `chooseCasters`.
+   */
+  castsAnew(arrived: ReadonlySet<Arrival>, beam: Frustum, least: number, texel: number): boolean {
+    for (const batch of this.batches.values()) {
+      const { levels, joints } = batch.model;
+      const hasTracks = joints !== null && arrived.has(joints);
+      if (batch.size < least || !(hasTracks || levels.some((level) => arrived.has(level))))
+        continue;
+      for (let i = 0; i < batch.count; i += 1) {
+        const sphere = sphereAt(batch.spheres, i);
+        if (2 * sphere.radius < texel || !beam.intersectsSphere(sphere)) continue;
+        const level = levels[this.available(batch, (texel * CAST_TEXELS) / batch.scales[i]!, true)];
+        // If it is there and not new, the map shows it already.
+        if (level && (hasTracks || arrived.has(level))) return true;
+      }
+    }
+    return false;
   }
 
   private batchFor(model: ObjectModel, count: number): Batch {
@@ -477,6 +511,25 @@ export class Copies {
     }
     return isAny;
   }
+}
+
+const sphereAt = (spheres: Float32Array, i: number): Sphere =>
+  new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]);
+
+/** Whether a copy stands where it stood, and as far built and worn. Its tone makes no shadow. */
+function isSameShape(
+  { matrices, state }: Batch,
+  i: number,
+  matrix: Matrix4,
+  [row, wear, , tone]: Copy['state'],
+): boolean {
+  for (let k = 0; k < 16; k += 1)
+    if (matrices.array[i * 16 + k] !== Math.fround(matrix.elements[k]!)) return false;
+  return (
+    state.getX(i) === Math.fround(row) &&
+    state.getY(i) === Math.fround(wear) &&
+    Math.floor(state.getW(i) / TONE_ROOM) === Math.floor(tone / TONE_ROOM)
+  );
 }
 
 function isWanted(which: Casters, rests: number): boolean {
