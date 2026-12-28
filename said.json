@@ -1,0 +1,6782 @@
+{
+  "seam": {
+    "ms": 22692,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.817563150497186,
+    "maps": 16
+  },
+  "f0700": {
+    "ms": 59,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.817563150497186,
+    "maps": 16
+  },
+  "f0701": {
+    "ms": 62,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.818442556876258,
+    "maps": 16
+  },
+  "f0702": {
+    "ms": 59,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.818442556876258,
+    "maps": 16
+  },
+  "f0703": {
+    "ms": 57,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.81932366656235,
+    "maps": 16
+  },
+  "f0704": {
+    "ms": 58,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.81932366656235,
+    "maps": 16
+  },
+  "f0705": {
+    "ms": 55,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82020647517966,
+    "maps": 16
+  },
+  "f0706": {
+    "ms": 56,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82020647517966,
+    "maps": 16
+  },
+  "f0707": {
+    "ms": 59,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82109098609483,
+    "maps": 16
+  },
+  "f0708": {
+    "ms": 58,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82109098609483,
+    "maps": 16
+  },
+  "f0709": {
+    "ms": 52,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82197720270053,
+    "maps": 16
+  },
+  "f0710": {
+    "ms": 56,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 29,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82197720270053,
+    "maps": 16
+  },
+  "f0711": {
+    "ms": 58,
+    "day": 2387.726,
+    "clock": 0.558,
+    "rain": 28.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.822865120592144,
+    "maps": 16
+  },
+  "f0712": {
+    "ms": 50,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.822865120592144,
+    "maps": 16
+  },
+  "f0713": {
+    "ms": 62,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82375474315549,
+    "maps": 16
+  },
+  "f0714": {
+    "ms": 61,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82375474315549,
+    "maps": 16
+  },
+  "f0715": {
+    "ms": 58,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82464607380402,
+    "maps": 16
+  },
+  "f0716": {
+    "ms": 53,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.82464607380402,
+    "maps": 16
+  },
+  "f0717": {
+    "ms": 57,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.825539108104229,
+    "maps": 16
+  },
+  "f0718": {
+    "ms": 51,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.825539108104229,
+    "maps": 16
+  },
+  "f0719": {
+    "ms": 54,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.826433849462692,
+    "maps": 16
+  },
+  "f0720": {
+    "ms": 50,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.826433849462692,
+    "maps": 16
+  },
+  "f0721": {
+    "ms": 60,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.827330301308983,
+    "maps": 17
+  },
+  "f0722": {
+    "ms": 51,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.827330301308983,
+    "maps": 17
+  },
+  "f0723": {
+    "ms": 52,
+    "day": 2387.727,
+    "clock": 0.558,
+    "rain": 28.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.828228459191664,
+    "maps": 17
+  },
+  "f0724": {
+    "ms": 60,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 28.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.828228459191664,
+    "maps": 17
+  },
+  "f0725": {
+    "ms": 59,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.829128326533429,
+    "maps": 17
+  },
+  "f0726": {
+    "ms": 59,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.829128326533429,
+    "maps": 17
+  },
+  "f0727": {
+    "ms": 64,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.8300299067768,
+    "maps": 17
+  },
+  "f0728": {
+    "ms": 49,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.8300299067768,
+    "maps": 17
+  },
+  "f0729": {
+    "ms": 55,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.830933195449278,
+    "maps": 17
+  },
+  "f0730": {
+    "ms": 50,
+    "day": 2387.728,
+    "clock": 0.558,
+    "rain": 27.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.830933195449278,
+    "maps": 17
+  },
+  "f0731": {
+    "ms": 56,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.831838195992802,
+    "maps": 18
+  },
+  "f0732": {
+    "ms": 55,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.831838195992802,
+    "maps": 18
+  },
+  "f0733": {
+    "ms": 57,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.832744911870794,
+    "maps": 18
+  },
+  "f0734": {
+    "ms": 49,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.832744911870794,
+    "maps": 18
+  },
+  "f0735": {
+    "ms": 55,
+    "day": 2387.728,
+    "clock": 0.559,
+    "rain": 27,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.833653338584968,
+    "maps": 18
+  },
+  "f0736": {
+    "ms": 58,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 27,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.833653338584968,
+    "maps": 18
+  },
+  "f0737": {
+    "ms": 61,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.834563479594957,
+    "maps": 18
+  },
+  "f0738": {
+    "ms": 62,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.834563479594957,
+    "maps": 18
+  },
+  "f0739": {
+    "ms": 63,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.835475338383507,
+    "maps": 19
+  },
+  "f0740": {
+    "ms": 62,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.835475338383507,
+    "maps": 19
+  },
+  "f0741": {
+    "ms": 69,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.836388910421697,
+    "maps": 19
+  },
+  "f0742": {
+    "ms": 68,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.836388910421697,
+    "maps": 19
+  },
+  "f0743": {
+    "ms": 64,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.837304199194893,
+    "maps": 19
+  },
+  "f0744": {
+    "ms": 56,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.837304199194893,
+    "maps": 19
+  },
+  "f0745": {
+    "ms": 56,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 25.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.83822120820681,
+    "maps": 20
+  },
+  "f0746": {
+    "ms": 57,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 25.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.83822120820681,
+    "maps": 20
+  },
+  "f0747": {
+    "ms": 61,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 25.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.83913993289782,
+    "maps": 20
+  },
+  "f0748": {
+    "ms": 58,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 25.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.83913993289782,
+    "maps": 20
+  },
+  "f0749": {
+    "ms": 62,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 25.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.840060376775916,
+    "maps": 20
+  },
+  "f0750": {
+    "ms": 52,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 25.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.840060376775916,
+    "maps": 20
+  },
+  "f0751": {
+    "ms": 63,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 25.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.84098254336098,
+    "maps": 21
+  },
+  "f0752": {
+    "ms": 67,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 25.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.84098254336098,
+    "maps": 21
+  },
+  "f0753": {
+    "ms": 59,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.84190642806905,
+    "maps": 21
+  },
+  "f0754": {
+    "ms": 55,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.84190642806905,
+    "maps": 21
+  },
+  "f0755": {
+    "ms": 59,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.842832034424317,
+    "maps": 21
+  },
+  "f0756": {
+    "ms": 61,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.842832034424317,
+    "maps": 21
+  },
+  "f0757": {
+    "ms": 79,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.843759365974213,
+    "maps": 22
+  },
+  "f0758": {
+    "ms": 58,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.843759365974213,
+    "maps": 22
+  },
+  "f0759": {
+    "ms": 61,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.844688418105589,
+    "maps": 22
+  },
+  "f0760": {
+    "ms": 54,
+    "day": 2387.73,
+    "clock": 0.559,
+    "rain": 24,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.844688418105589,
+    "maps": 22
+  },
+  "f0761": {
+    "ms": 69,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.845619194355557,
+    "maps": 22
+  },
+  "f0762": {
+    "ms": 59,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.845619194355557,
+    "maps": 22
+  },
+  "f0763": {
+    "ms": 60,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.846551698295931,
+    "maps": 22
+  },
+  "f0764": {
+    "ms": 61,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.846551698295931,
+    "maps": 22
+  },
+  "f0765": {
+    "ms": 58,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.847485925287566,
+    "maps": 22
+  },
+  "f0766": {
+    "ms": 52,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 23.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.847485925287566,
+    "maps": 22
+  },
+  "f0767": {
+    "ms": 67,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.84842187888866,
+    "maps": 22
+  },
+  "f0768": {
+    "ms": 52,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.84842187888866,
+    "maps": 22
+  },
+  "f0769": {
+    "ms": 64,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.849359562690625,
+    "maps": 22
+  },
+  "f0770": {
+    "ms": 61,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.849359562690625,
+    "maps": 22
+  },
+  "f0771": {
+    "ms": 67,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.850298972026614,
+    "maps": 22
+  },
+  "f0772": {
+    "ms": 55,
+    "day": 2387.731,
+    "clock": 0.56,
+    "rain": 22.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.850298972026614,
+    "maps": 22
+  },
+  "f0773": {
+    "ms": 55,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.851240110475993,
+    "maps": 22
+  },
+  "f0774": {
+    "ms": 56,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.851240110475993,
+    "maps": 22
+  },
+  "f0775": {
+    "ms": 62,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.85218298163984,
+    "maps": 22
+  },
+  "f0776": {
+    "ms": 56,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.85218298163984,
+    "maps": 22
+  },
+  "f0777": {
+    "ms": 54,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.853127580836814,
+    "maps": 22
+  },
+  "f0778": {
+    "ms": 56,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 21.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.853127580836814,
+    "maps": 22
+  },
+  "f0779": {
+    "ms": 64,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.854073911665832,
+    "maps": 22
+  },
+  "f0780": {
+    "ms": 55,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.854073911665832,
+    "maps": 22
+  },
+  "f0781": {
+    "ms": 58,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.855021977742574,
+    "maps": 22
+  },
+  "f0782": {
+    "ms": 54,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.855021977742574,
+    "maps": 22
+  },
+  "f0783": {
+    "ms": 57,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.855971774362994,
+    "maps": 22
+  },
+  "f0784": {
+    "ms": 58,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 20.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.855971774362994,
+    "maps": 22
+  },
+  "f0785": {
+    "ms": 57,
+    "day": 2387.732,
+    "clock": 0.56,
+    "rain": 19.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.856923305140578,
+    "maps": 22
+  },
+  "f0786": {
+    "ms": 58,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.856923305140578,
+    "maps": 22
+  },
+  "f0787": {
+    "ms": 60,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.857876573715611,
+    "maps": 22
+  },
+  "f0788": {
+    "ms": 60,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.857876573715611,
+    "maps": 22
+  },
+  "f0789": {
+    "ms": 68,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.858831575354627,
+    "maps": 22
+  },
+  "f0790": {
+    "ms": 53,
+    "day": 2387.733,
+    "clock": 0.56,
+    "rain": 19.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.858831575354627,
+    "maps": 22
+  },
+  "f0791": {
+    "ms": 58,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.859788313695747,
+    "maps": 22
+  },
+  "f0792": {
+    "ms": 52,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.859788313695747,
+    "maps": 22
+  },
+  "f0793": {
+    "ms": 62,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.860746792398938,
+    "maps": 22
+  },
+  "f0794": {
+    "ms": 58,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.860746792398938,
+    "maps": 22
+  },
+  "f0795": {
+    "ms": 59,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.861707006692827,
+    "maps": 22
+  },
+  "f0796": {
+    "ms": 52,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.861707006692827,
+    "maps": 22
+  },
+  "f0797": {
+    "ms": 56,
+    "day": 2387.733,
+    "clock": 0.561,
+    "rain": 18,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.862668960245289,
+    "maps": 22
+  },
+  "f0798": {
+    "ms": 54,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 18,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.862668960245289,
+    "maps": 22
+  },
+  "f0799": {
+    "ms": 53,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.863632656734291,
+    "maps": 22
+  },
+  "f0800": {
+    "ms": 54,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.863632656734291,
+    "maps": 22
+  },
+  "f0801": {
+    "ms": 69,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.864598091363948,
+    "maps": 22
+  },
+  "f0802": {
+    "ms": 53,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.864598091363948,
+    "maps": 22
+  },
+  "f0803": {
+    "ms": 57,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.865565267821925,
+    "maps": 22
+  },
+  "f0804": {
+    "ms": 59,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 17,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.865565267821925,
+    "maps": 22
+  },
+  "f0805": {
+    "ms": 60,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.866534189804169,
+    "maps": 22
+  },
+  "f0806": {
+    "ms": 56,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.866534189804169,
+    "maps": 22
+  },
+  "f0807": {
+    "ms": 65,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.86750485249031,
+    "maps": 22
+  },
+  "f0808": {
+    "ms": 57,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.86750485249031,
+    "maps": 22
+  },
+  "f0809": {
+    "ms": 55,
+    "day": 2387.734,
+    "clock": 0.561,
+    "rain": 16,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.868477259577526,
+    "maps": 22
+  },
+  "f0810": {
+    "ms": 56,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 16,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.868477259577526,
+    "maps": 22
+  },
+  "f0811": {
+    "ms": 65,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.869451414793478,
+    "maps": 22
+  },
+  "f0812": {
+    "ms": 57,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.869451414793478,
+    "maps": 22
+  },
+  "f0813": {
+    "ms": 68,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.870427313291545,
+    "maps": 22
+  },
+  "f0814": {
+    "ms": 54,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.870427313291545,
+    "maps": 22
+  },
+  "f0815": {
+    "ms": 68,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.87140499752101,
+    "maps": 22
+  },
+  "f0816": {
+    "ms": 69,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 15.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.87140499752101,
+    "maps": 22
+  },
+  "f0817": {
+    "ms": 69,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.872384550190704,
+    "maps": 22
+  },
+  "f0818": {
+    "ms": 59,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.872384550190704,
+    "maps": 22
+  },
+  "f0819": {
+    "ms": 59,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.873365848955906,
+    "maps": 22
+  },
+  "f0820": {
+    "ms": 58,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.873365848955906,
+    "maps": 22
+  },
+  "f0821": {
+    "ms": 59,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.874348897555814,
+    "maps": 22
+  },
+  "f0822": {
+    "ms": 66,
+    "day": 2387.735,
+    "clock": 0.561,
+    "rain": 14.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.874348897555814,
+    "maps": 22
+  },
+  "f0823": {
+    "ms": 60,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.875333699748158,
+    "maps": 22
+  },
+  "f0824": {
+    "ms": 56,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.875333699748158,
+    "maps": 22
+  },
+  "f0825": {
+    "ms": 53,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.876320250643431,
+    "maps": 22
+  },
+  "f0826": {
+    "ms": 58,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.876320250643431,
+    "maps": 22
+  },
+  "f0827": {
+    "ms": 61,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.877308553995482,
+    "maps": 22
+  },
+  "f0828": {
+    "ms": 81,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.877308553995482,
+    "maps": 22
+  },
+  "f0829": {
+    "ms": 63,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.878298613580196,
+    "maps": 22
+  },
+  "f0830": {
+    "ms": 55,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 13,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.878298613580196,
+    "maps": 22
+  },
+  "f0831": {
+    "ms": 65,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.87929042448174,
+    "maps": 22
+  },
+  "f0832": {
+    "ms": 55,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.87929042448174,
+    "maps": 22
+  },
+  "f0833": {
+    "ms": 61,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.880283990475602,
+    "maps": 22
+  },
+  "f0834": {
+    "ms": 57,
+    "day": 2387.736,
+    "clock": 0.562,
+    "rain": 12.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.880283990475602,
+    "maps": 22
+  },
+  "f0835": {
+    "ms": 66,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 12.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.881279315359265,
+    "maps": 22
+  },
+  "f0836": {
+    "ms": 52,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 12.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.881279315359265,
+    "maps": 22
+  },
+  "f0837": {
+    "ms": 58,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.882276394190626,
+    "maps": 22
+  },
+  "f0838": {
+    "ms": 53,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.882276394190626,
+    "maps": 22
+  },
+  "f0839": {
+    "ms": 60,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.883275230763305,
+    "maps": 22
+  },
+  "f0840": {
+    "ms": 49,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.883275230763305,
+    "maps": 22
+  },
+  "f0841": {
+    "ms": 56,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.88427582889651,
+    "maps": 22
+  },
+  "f0842": {
+    "ms": 51,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.88427582889651,
+    "maps": 22
+  },
+  "f0843": {
+    "ms": 51,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.885278183611213,
+    "maps": 22
+  },
+  "f0844": {
+    "ms": 52,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 11.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.885278183611213,
+    "maps": 22
+  },
+  "f0845": {
+    "ms": 54,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 10.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.886282298733278,
+    "maps": 22
+  },
+  "f0846": {
+    "ms": 49,
+    "day": 2387.737,
+    "clock": 0.562,
+    "rain": 10.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.886282298733278,
+    "maps": 22
+  },
+  "f0847": {
+    "ms": 52,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.88728817810193,
+    "maps": 22
+  },
+  "f0848": {
+    "ms": 55,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.88728817810193,
+    "maps": 22
+  },
+  "f0849": {
+    "ms": 54,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.888295816706405,
+    "maps": 22
+  },
+  "f0850": {
+    "ms": 54,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.888295816706405,
+    "maps": 22
+  },
+  "f0851": {
+    "ms": 55,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.889305218396144,
+    "maps": 22
+  },
+  "f0852": {
+    "ms": 54,
+    "day": 2387.738,
+    "clock": 0.562,
+    "rain": 10.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.889305218396144,
+    "maps": 22
+  },
+  "f0853": {
+    "ms": 55,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.890316387025079,
+    "maps": 22
+  },
+  "f0854": {
+    "ms": 61,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.890316387025079,
+    "maps": 22
+  },
+  "f0855": {
+    "ms": 60,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.89132931756305,
+    "maps": 22
+  },
+  "f0856": {
+    "ms": 55,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.89132931756305,
+    "maps": 22
+  },
+  "f0857": {
+    "ms": 62,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.892344013870696,
+    "maps": 22
+  },
+  "f0858": {
+    "ms": 63,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.892344013870696,
+    "maps": 22
+  },
+  "f0859": {
+    "ms": 62,
+    "day": 2387.738,
+    "clock": 0.563,
+    "rain": 9.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.89336047983268,
+    "maps": 22
+  },
+  "f0860": {
+    "ms": 63,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 9.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.89336047983268,
+    "maps": 22
+  },
+  "f0861": {
+    "ms": 67,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.894378710388787,
+    "maps": 22
+  },
+  "f0862": {
+    "ms": 65,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.894378710388787,
+    "maps": 22
+  },
+  "f0863": {
+    "ms": 64,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.895398709414387,
+    "maps": 22
+  },
+  "f0864": {
+    "ms": 50,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.895398709414387,
+    "maps": 22
+  },
+  "f0865": {
+    "ms": 62,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.896420480814262,
+    "maps": 22
+  },
+  "f0866": {
+    "ms": 58,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.896420480814262,
+    "maps": 22
+  },
+  "f0867": {
+    "ms": 55,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.897444019507022,
+    "maps": 22
+  },
+  "f0868": {
+    "ms": 49,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.897444019507022,
+    "maps": 22
+  },
+  "f0869": {
+    "ms": 53,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.898469329388146,
+    "maps": 22
+  },
+  "f0870": {
+    "ms": 50,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 8.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.898469329388146,
+    "maps": 22
+  },
+  "f0871": {
+    "ms": 58,
+    "day": 2387.739,
+    "clock": 0.563,
+    "rain": 7.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.89949641438259,
+    "maps": 22
+  },
+  "f0872": {
+    "ms": 63,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.89949641438259,
+    "maps": 22
+  },
+  "f0873": {
+    "ms": 53,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.900525269380624,
+    "maps": 22
+  },
+  "f0874": {
+    "ms": 51,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.900525269380624,
+    "maps": 22
+  },
+  "f0875": {
+    "ms": 55,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.901555898297868,
+    "maps": 22
+  },
+  "f0876": {
+    "ms": 51,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.901555898297868,
+    "maps": 22
+  },
+  "f0877": {
+    "ms": 54,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.902588305074042,
+    "maps": 22
+  },
+  "f0878": {
+    "ms": 52,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.902588305074042,
+    "maps": 22
+  },
+  "f0879": {
+    "ms": 58,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.903622484580064,
+    "maps": 22
+  },
+  "f0880": {
+    "ms": 48,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.903622484580064,
+    "maps": 22
+  },
+  "f0881": {
+    "ms": 69,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.904658440753556,
+    "maps": 22
+  },
+  "f0882": {
+    "ms": 60,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 7.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.904658440753556,
+    "maps": 22
+  },
+  "f0883": {
+    "ms": 51,
+    "day": 2387.74,
+    "clock": 0.563,
+    "rain": 6.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.905696177549014,
+    "maps": 22
+  },
+  "f0884": {
+    "ms": 53,
+    "day": 2387.741,
+    "clock": 0.563,
+    "rain": 6.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.905696177549014,
+    "maps": 22
+  },
+  "f0885": {
+    "ms": 62,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.906735689814427,
+    "maps": 22
+  },
+  "f0886": {
+    "ms": 50,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.906735689814427,
+    "maps": 22
+  },
+  "f0887": {
+    "ms": 58,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.907776981502135,
+    "maps": 22
+  },
+  "f0888": {
+    "ms": 54,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.907776981502135,
+    "maps": 22
+  },
+  "f0889": {
+    "ms": 54,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.9088200565942,
+    "maps": 22
+  },
+  "f0890": {
+    "ms": 70,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.9088200565942,
+    "maps": 22
+  },
+  "f0891": {
+    "ms": 57,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.909864909902817,
+    "maps": 22
+  },
+  "f0892": {
+    "ms": 52,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.909864909902817,
+    "maps": 22
+  },
+  "f0893": {
+    "ms": 68,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.910911545411619,
+    "maps": 22
+  },
+  "f0894": {
+    "ms": 46,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.910911545411619,
+    "maps": 22
+  },
+  "f0895": {
+    "ms": 62,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91195996711928,
+    "maps": 22
+  },
+  "f0896": {
+    "ms": 51,
+    "day": 2387.741,
+    "clock": 0.564,
+    "rain": 6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91195996711928,
+    "maps": 22
+  },
+  "f0897": {
+    "ms": 61,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.913010169805812,
+    "maps": 22
+  },
+  "f0898": {
+    "ms": 59,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.913010169805812,
+    "maps": 22
+  },
+  "f0899": {
+    "ms": 62,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91406215747513,
+    "maps": 22
+  },
+  "f0900": {
+    "ms": 55,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91406215747513,
+    "maps": 22
+  },
+  "f0901": {
+    "ms": 57,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.915115934151812,
+    "maps": 22
+  },
+  "f0902": {
+    "ms": 54,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.915115934151812,
+    "maps": 22
+  },
+  "f0903": {
+    "ms": 51,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.916171494589118,
+    "maps": 22
+  },
+  "f0904": {
+    "ms": 59,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.916171494589118,
+    "maps": 22
+  },
+  "f0905": {
+    "ms": 54,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.917228842813202,
+    "maps": 22
+  },
+  "f0906": {
+    "ms": 58,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.917228842813202,
+    "maps": 22
+  },
+  "f0907": {
+    "ms": 58,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91828798286162,
+    "maps": 22
+  },
+  "f0908": {
+    "ms": 52,
+    "day": 2387.742,
+    "clock": 0.564,
+    "rain": 5.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91828798286162,
+    "maps": 22
+  },
+  "f0909": {
+    "ms": 55,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 5.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91934890946642,
+    "maps": 22
+  },
+  "f0910": {
+    "ms": 54,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 5.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.91934890946642,
+    "maps": 22
+  },
+  "f0911": {
+    "ms": 55,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 5.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.920411626666732,
+    "maps": 22
+  },
+  "f0912": {
+    "ms": 57,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 5.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.920411626666732,
+    "maps": 22
+  },
+  "f0913": {
+    "ms": 57,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 4.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.921476138527956,
+    "maps": 22
+  },
+  "f0914": {
+    "ms": 59,
+    "day": 2387.743,
+    "clock": 0.564,
+    "rain": 4.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.921476138527956,
+    "maps": 22
+  },
+  "f0915": {
+    "ms": 60,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.922542439757242,
+    "maps": 22
+  },
+  "f0916": {
+    "ms": 54,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.922542439757242,
+    "maps": 22
+  },
+  "f0917": {
+    "ms": 64,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.923610534408535,
+    "maps": 22
+  },
+  "f0918": {
+    "ms": 48,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.923610534408535,
+    "maps": 22
+  },
+  "f0919": {
+    "ms": 53,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.924680426571463,
+    "maps": 22
+  },
+  "f0920": {
+    "ms": 50,
+    "day": 2387.743,
+    "clock": 0.565,
+    "rain": 4.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.924680426571463,
+    "maps": 22
+  },
+  "f0921": {
+    "ms": 52,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.925752110920731,
+    "maps": 22
+  },
+  "f0922": {
+    "ms": 51,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.925752110920731,
+    "maps": 22
+  },
+  "f0923": {
+    "ms": 54,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.926825591536359,
+    "maps": 22
+  },
+  "f0924": {
+    "ms": 57,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.926825591536359,
+    "maps": 22
+  },
+  "f0925": {
+    "ms": 55,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.927900872524754,
+    "maps": 22
+  },
+  "f0926": {
+    "ms": 52,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.927900872524754,
+    "maps": 22
+  },
+  "f0927": {
+    "ms": 57,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.928977948539407,
+    "maps": 22
+  },
+  "f0928": {
+    "ms": 50,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.928977948539407,
+    "maps": 22
+  },
+  "f0929": {
+    "ms": 54,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.93005682367896,
+    "maps": 22
+  },
+  "f0930": {
+    "ms": 54,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.93005682367896,
+    "maps": 22
+  },
+  "f0931": {
+    "ms": 71,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.931137502064706,
+    "maps": 22
+  },
+  "f0932": {
+    "ms": 55,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.931137502064706,
+    "maps": 22
+  },
+  "f0933": {
+    "ms": 53,
+    "day": 2387.744,
+    "clock": 0.565,
+    "rain": 4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.932219978323246,
+    "maps": 22
+  },
+  "f0934": {
+    "ms": 54,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.932219978323246,
+    "maps": 22
+  },
+  "f0935": {
+    "ms": 58,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.933304256579458,
+    "maps": 22
+  },
+  "f0936": {
+    "ms": 53,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.933304256579458,
+    "maps": 22
+  },
+  "f0937": {
+    "ms": 65,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.934390340975199,
+    "maps": 22
+  },
+  "f0938": {
+    "ms": 52,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.934390340975199,
+    "maps": 22
+  },
+  "f0939": {
+    "ms": 53,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.935478226112096,
+    "maps": 22
+  },
+  "f0940": {
+    "ms": 49,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.935478226112096,
+    "maps": 22
+  },
+  "f0941": {
+    "ms": 54,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.936567916127983,
+    "maps": 22
+  },
+  "f0942": {
+    "ms": 50,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.936567916127983,
+    "maps": 22
+  },
+  "f0943": {
+    "ms": 53,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.937659415189156,
+    "maps": 22
+  },
+  "f0944": {
+    "ms": 55,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.937659415189156,
+    "maps": 22
+  },
+  "f0945": {
+    "ms": 56,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.938752717868383,
+    "maps": 22
+  },
+  "f0946": {
+    "ms": 53,
+    "day": 2387.746,
+    "clock": 0.565,
+    "rain": 3.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.938752717868383,
+    "maps": 22
+  },
+  "f0947": {
+    "ms": 51,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.939847828326027,
+    "maps": 22
+  },
+  "f0948": {
+    "ms": 55,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.939847828326027,
+    "maps": 22
+  },
+  "f0949": {
+    "ms": 60,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.940944750754854,
+    "maps": 22
+  },
+  "f0950": {
+    "ms": 55,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.940944750754854,
+    "maps": 22
+  },
+  "f0951": {
+    "ms": 59,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.94204347968907,
+    "maps": 23
+  },
+  "f0952": {
+    "ms": 53,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.94204347968907,
+    "maps": 23
+  },
+  "f0953": {
+    "ms": 55,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.943144019321288,
+    "maps": 23
+  },
+  "f0954": {
+    "ms": 49,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.943144019321288,
+    "maps": 23
+  },
+  "f0955": {
+    "ms": 63,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.944246373851481,
+    "maps": 23
+  },
+  "f0956": {
+    "ms": 56,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.944246373851481,
+    "maps": 23
+  },
+  "f0957": {
+    "ms": 57,
+    "day": 2387.746,
+    "clock": 0.566,
+    "rain": 3.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.94535053779839,
+    "maps": 23
+  },
+  "f0958": {
+    "ms": 49,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.94535053779839,
+    "maps": 23
+  },
+  "f0959": {
+    "ms": 59,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.946456515369587,
+    "maps": 23
+  },
+  "f0960": {
+    "ms": 47,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.946456515369587,
+    "maps": 23
+  },
+  "f0961": {
+    "ms": 52,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.947564310791593,
+    "maps": 23
+  },
+  "f0962": {
+    "ms": 58,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.947564310791593,
+    "maps": 23
+  },
+  "f0963": {
+    "ms": 63,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.948673918554167,
+    "maps": 23
+  },
+  "f0964": {
+    "ms": 53,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.948673918554167,
+    "maps": 23
+  },
+  "f0965": {
+    "ms": 58,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.94978534287783,
+    "maps": 23
+  },
+  "f0966": {
+    "ms": 64,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.94978534287783,
+    "maps": 23
+  },
+  "f0967": {
+    "ms": 67,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.950898588015763,
+    "maps": 23
+  },
+  "f0968": {
+    "ms": 50,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.950898588015763,
+    "maps": 23
+  },
+  "f0969": {
+    "ms": 56,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.952013648430626,
+    "maps": 23
+  },
+  "f0970": {
+    "ms": 53,
+    "day": 2387.747,
+    "clock": 0.566,
+    "rain": 2.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.952013648430626,
+    "maps": 23
+  },
+  "f0971": {
+    "ms": 58,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95313052836568,
+    "maps": 23
+  },
+  "f0972": {
+    "ms": 52,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95313052836568,
+    "maps": 23
+  },
+  "f0973": {
+    "ms": 54,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.954249232094968,
+    "maps": 23
+  },
+  "f0974": {
+    "ms": 55,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.954249232094968,
+    "maps": 23
+  },
+  "f0975": {
+    "ms": 60,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95536975405207,
+    "maps": 23
+  },
+  "f0976": {
+    "ms": 56,
+    "day": 2387.748,
+    "clock": 0.566,
+    "rain": 2.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95536975405207,
+    "maps": 23
+  },
+  "f0977": {
+    "ms": 56,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.956492098501062,
+    "maps": 23
+  },
+  "f0978": {
+    "ms": 56,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.956492098501062,
+    "maps": 23
+  },
+  "f0979": {
+    "ms": 58,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.957616269732972,
+    "maps": 23
+  },
+  "f0980": {
+    "ms": 54,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.957616269732972,
+    "maps": 23
+  },
+  "f0981": {
+    "ms": 64,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95874226215613,
+    "maps": 23
+  },
+  "f0982": {
+    "ms": 54,
+    "day": 2387.748,
+    "clock": 0.567,
+    "rain": 2.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95874226215613,
+    "maps": 23
+  },
+  "f0983": {
+    "ms": 66,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.959870080063432,
+    "maps": 23
+  },
+  "f0984": {
+    "ms": 59,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.959870080063432,
+    "maps": 23
+  },
+  "f0985": {
+    "ms": 63,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.960999727758896,
+    "maps": 23
+  },
+  "f0986": {
+    "ms": 58,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.960999727758896,
+    "maps": 23
+  },
+  "f0987": {
+    "ms": 66,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.96213119962963,
+    "maps": 23
+  },
+  "f0988": {
+    "ms": 55,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.96213119962963,
+    "maps": 23
+  },
+  "f0989": {
+    "ms": 62,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.963264499977534,
+    "maps": 23
+  },
+  "f0990": {
+    "ms": 56,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.963264499977534,
+    "maps": 23
+  },
+  "f0991": {
+    "ms": 58,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.96439963313951,
+    "maps": 23
+  },
+  "f0992": {
+    "ms": 52,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.96439963313951,
+    "maps": 23
+  },
+  "f0993": {
+    "ms": 59,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.96553659346946,
+    "maps": 23
+  },
+  "f0994": {
+    "ms": 52,
+    "day": 2387.749,
+    "clock": 0.567,
+    "rain": 1.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.96553659346946,
+    "maps": 23
+  },
+  "f0995": {
+    "ms": 56,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.966675385298242,
+    "maps": 23
+  },
+  "f0996": {
+    "ms": 54,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.966675385298242,
+    "maps": 23
+  },
+  "f0997": {
+    "ms": 62,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.967816012975788,
+    "maps": 23
+  },
+  "f0998": {
+    "ms": 55,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.967816012975788,
+    "maps": 23
+  },
+  "f0999": {
+    "ms": 54,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.968958470826715,
+    "maps": 23
+  },
+  "f1000": {
+    "ms": 56,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.968958470826715,
+    "maps": 23
+  },
+  "f1001": {
+    "ms": 53,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.970102763206887,
+    "maps": 23
+  },
+  "f1002": {
+    "ms": 54,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.970102763206887,
+    "maps": 23
+  },
+  "f1003": {
+    "ms": 58,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.971249071901262,
+    "maps": 23
+  },
+  "f1004": {
+    "ms": 50,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.971249071901262,
+    "maps": 23
+  },
+  "f1005": {
+    "ms": 61,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.972397219446147,
+    "maps": 23
+  },
+  "f1006": {
+    "ms": 57,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.972397219446147,
+    "maps": 23
+  },
+  "f1007": {
+    "ms": 54,
+    "day": 2387.75,
+    "clock": 0.567,
+    "rain": 1.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.973547204825831,
+    "maps": 23
+  },
+  "f1008": {
+    "ms": 49,
+    "day": 2387.751,
+    "clock": 0.567,
+    "rain": 1.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.973547204825831,
+    "maps": 23
+  },
+  "f1009": {
+    "ms": 56,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.974699032431205,
+    "maps": 23
+  },
+  "f1010": {
+    "ms": 58,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.974699032431205,
+    "maps": 23
+  },
+  "f1011": {
+    "ms": 60,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.975852696531437,
+    "maps": 23
+  },
+  "f1012": {
+    "ms": 66,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.975852696531437,
+    "maps": 23
+  },
+  "f1013": {
+    "ms": 51,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.97700820152545,
+    "maps": 23
+  },
+  "f1014": {
+    "ms": 48,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.97700820152545,
+    "maps": 23
+  },
+  "f1015": {
+    "ms": 55,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.978165551827288,
+    "maps": 23
+  },
+  "f1016": {
+    "ms": 49,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.978165551827288,
+    "maps": 23
+  },
+  "f1017": {
+    "ms": 52,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.978926488482948,
+    "maps": 23
+  },
+  "f1018": {
+    "ms": 50,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.978926488482948,
+    "maps": 23
+  },
+  "f1019": {
+    "ms": 56,
+    "day": 2387.751,
+    "clock": 0.568,
+    "rain": 0.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.975365628214925,
+    "maps": 23
+  },
+  "f1020": {
+    "ms": 54,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.975365628214925,
+    "maps": 23
+  },
+  "f1021": {
+    "ms": 52,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.966560679676798,
+    "maps": 23
+  },
+  "f1022": {
+    "ms": 51,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.966560679676798,
+    "maps": 23
+  },
+  "f1023": {
+    "ms": 55,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95262811353324,
+    "maps": 23
+  },
+  "f1024": {
+    "ms": 51,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.95262811353324,
+    "maps": 23
+  },
+  "f1025": {
+    "ms": 70,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.933703263745283,
+    "maps": 23
+  },
+  "f1026": {
+    "ms": 51,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.933703263745283,
+    "maps": 23
+  },
+  "f1027": {
+    "ms": 54,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.909938772834938,
+    "maps": 23
+  },
+  "f1028": {
+    "ms": 66,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.909938772834938,
+    "maps": 23
+  },
+  "f1029": {
+    "ms": 63,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.881503181443286,
+    "maps": 23
+  },
+  "f1030": {
+    "ms": 51,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.881503181443286,
+    "maps": 23
+  },
+  "f1031": {
+    "ms": 54,
+    "day": 2387.752,
+    "clock": 0.568,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.848578736545104,
+    "maps": 23
+  },
+  "f1032": {
+    "ms": 55,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.848578736545104,
+    "maps": 23
+  },
+  "f1033": {
+    "ms": 56,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.811359710666114,
+    "maps": 23
+  },
+  "f1034": {
+    "ms": 56,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.811359710666114,
+    "maps": 23
+  },
+  "f1035": {
+    "ms": 54,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.770050929793483,
+    "maps": 23
+  },
+  "f1036": {
+    "ms": 49,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.770050929793483,
+    "maps": 23
+  },
+  "f1037": {
+    "ms": 50,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.72486526194029,
+    "maps": 23
+  },
+  "f1038": {
+    "ms": 56,
+    "day": 2387.753,
+    "clock": 0.568,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.72486526194029,
+    "maps": 23
+  },
+  "f1039": {
+    "ms": 53,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.676022063364309,
+    "maps": 23
+  },
+  "f1040": {
+    "ms": 52,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.676022063364309,
+    "maps": 23
+  },
+  "f1041": {
+    "ms": 66,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.623745879900635,
+    "maps": 23
+  },
+  "f1042": {
+    "ms": 56,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.623745879900635,
+    "maps": 23
+  },
+  "f1043": {
+    "ms": 54,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.568263881132134,
+    "maps": 23
+  },
+  "f1044": {
+    "ms": 59,
+    "day": 2387.753,
+    "clock": 0.569,
+    "rain": 0.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.568263881132134,
+    "maps": 23
+  },
+  "f1045": {
+    "ms": 59,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.509804629205203,
+    "maps": 23
+  },
+  "f1046": {
+    "ms": 49,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.509804629205203,
+    "maps": 23
+  },
+  "f1047": {
+    "ms": 54,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.448597249785909,
+    "maps": 23
+  },
+  "f1048": {
+    "ms": 49,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.448597249785909,
+    "maps": 23
+  },
+  "f1049": {
+    "ms": 54,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.384868779672793,
+    "maps": 23
+  },
+  "f1050": {
+    "ms": 52,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.384868779672793,
+    "maps": 23
+  },
+  "f1051": {
+    "ms": 53,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.318843252918876,
+    "maps": 23
+  },
+  "f1052": {
+    "ms": 49,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.318843252918876,
+    "maps": 23
+  },
+  "f1053": {
+    "ms": 55,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.250741555559388,
+    "maps": 23
+  },
+  "f1054": {
+    "ms": 51,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.250741555559388,
+    "maps": 23
+  },
+  "f1055": {
+    "ms": 61,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.18077906605225,
+    "maps": 23
+  },
+  "f1056": {
+    "ms": 54,
+    "day": 2387.754,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.18077906605225,
+    "maps": 23
+  },
+  "f1057": {
+    "ms": 51,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.109165323610807,
+    "maps": 23
+  },
+  "f1058": {
+    "ms": 51,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0.1,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.109165323610807,
+    "maps": 23
+  },
+  "f1059": {
+    "ms": 56,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.036103919435124,
+    "maps": 23
+  },
+  "f1060": {
+    "ms": 56,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.036103919435124,
+    "maps": 23
+  },
+  "f1061": {
+    "ms": 57,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.961790599162944,
+    "maps": 23
+  },
+  "f1062": {
+    "ms": 56,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.961790599162944,
+    "maps": 23
+  },
+  "f1063": {
+    "ms": 55,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.886413356739025,
+    "maps": 23
+  },
+  "f1064": {
+    "ms": 57,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.886413356739025,
+    "maps": 23
+  },
+  "f1065": {
+    "ms": 56,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.810152705258494,
+    "maps": 23
+  },
+  "f1066": {
+    "ms": 49,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.810152705258494,
+    "maps": 23
+  },
+  "f1067": {
+    "ms": 52,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.73318374268381,
+    "maps": 23
+  },
+  "f1068": {
+    "ms": 49,
+    "day": 2387.755,
+    "clock": 0.569,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.73318374268381,
+    "maps": 23
+  },
+  "f1069": {
+    "ms": 53,
+    "day": 2387.755,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.655667547794815,
+    "maps": 23
+  },
+  "f1070": {
+    "ms": 51,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.655667547794815,
+    "maps": 23
+  },
+  "f1071": {
+    "ms": 51,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.577756853329968,
+    "maps": 23
+  },
+  "f1072": {
+    "ms": 46,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.577756853329968,
+    "maps": 23
+  },
+  "f1073": {
+    "ms": 57,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.49959678758783,
+    "maps": 23
+  },
+  "f1074": {
+    "ms": 53,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.49959678758783,
+    "maps": 23
+  },
+  "f1075": {
+    "ms": 55,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.421323680276542,
+    "maps": 23
+  },
+  "f1076": {
+    "ms": 50,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.421323680276542,
+    "maps": 23
+  },
+  "f1077": {
+    "ms": 54,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.343065843858053,
+    "maps": 23
+  },
+  "f1078": {
+    "ms": 50,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.343065843858053,
+    "maps": 23
+  },
+  "f1079": {
+    "ms": 49,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.264942338126092,
+    "maps": 23
+  },
+  "f1080": {
+    "ms": 53,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.264942338126092,
+    "maps": 23
+  },
+  "f1081": {
+    "ms": 56,
+    "day": 2387.756,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.187063846488845,
+    "maps": 23
+  },
+  "f1082": {
+    "ms": 53,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.187063846488845,
+    "maps": 23
+  },
+  "f1083": {
+    "ms": 50,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.109533585415425,
+    "maps": 23
+  },
+  "f1084": {
+    "ms": 53,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.109533585415425,
+    "maps": 23
+  },
+  "f1085": {
+    "ms": 57,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.032446190692953,
+    "maps": 23
+  },
+  "f1086": {
+    "ms": 62,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.032446190692953,
+    "maps": 23
+  },
+  "f1087": {
+    "ms": 56,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.955888690321098,
+    "maps": 23
+  },
+  "f1088": {
+    "ms": 52,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.955888690321098,
+    "maps": 23
+  },
+  "f1089": {
+    "ms": 52,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.87994147111384,
+    "maps": 23
+  },
+  "f1090": {
+    "ms": 49,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.87994147111384,
+    "maps": 23
+  },
+  "f1091": {
+    "ms": 52,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.8046772498375985,
+    "maps": 23
+  },
+  "f1092": {
+    "ms": 51,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.8046772498375985,
+    "maps": 23
+  },
+  "f1093": {
+    "ms": 56,
+    "day": 2387.757,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.73016207872754,
+    "maps": 23
+  },
+  "f1094": {
+    "ms": 49,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.73016207872754,
+    "maps": 23
+  },
+  "f1095": {
+    "ms": 60,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.6564563223735,
+    "maps": 23
+  },
+  "f1096": {
+    "ms": 53,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.6564563223735,
+    "maps": 23
+  },
+  "f1097": {
+    "ms": 54,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.583613680984721,
+    "maps": 23
+  },
+  "f1098": {
+    "ms": 51,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.583613680984721,
+    "maps": 23
+  },
+  "f1099": {
+    "ms": 52,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.511682188904157,
+    "maps": 23
+  },
+  "f1100": {
+    "ms": 51,
+    "day": 2387.758,
+    "clock": 0.57,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.511682188904157,
+    "maps": 23
+  },
+  "f1101": {
+    "ms": 63,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.44070516278846,
+    "maps": 23
+  },
+  "f1102": {
+    "ms": 51,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.44070516278846,
+    "maps": 23
+  },
+  "f1103": {
+    "ms": 53,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.370720261781697,
+    "maps": 23
+  },
+  "f1104": {
+    "ms": 50,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.370720261781697,
+    "maps": 23
+  },
+  "f1105": {
+    "ms": 50,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.301760446945601,
+    "maps": 23
+  },
+  "f1106": {
+    "ms": 50,
+    "day": 2387.758,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.301760446945601,
+    "maps": 23
+  },
+  "f1107": {
+    "ms": 59,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.233854881818447,
+    "maps": 23
+  },
+  "f1108": {
+    "ms": 56,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.233854881818447,
+    "maps": 23
+  },
+  "f1109": {
+    "ms": 56,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.167028015860736,
+    "maps": 23
+  },
+  "f1110": {
+    "ms": 51,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.167028015860736,
+    "maps": 23
+  },
+  "f1111": {
+    "ms": 58,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.101300491609791,
+    "maps": 23
+  },
+  "f1112": {
+    "ms": 51,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.101300491609791,
+    "maps": 23
+  },
+  "f1113": {
+    "ms": 62,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.036689981581952,
+    "maps": 23
+  },
+  "f1114": {
+    "ms": 57,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 7.036689981581952,
+    "maps": 23
+  },
+  "f1115": {
+    "ms": 53,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.973210294116332,
+    "maps": 23
+  },
+  "f1116": {
+    "ms": 61,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.973210294116332,
+    "maps": 23
+  },
+  "f1117": {
+    "ms": 57,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.910872216682227,
+    "maps": 23
+  },
+  "f1118": {
+    "ms": 50,
+    "day": 2387.759,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.910872216682227,
+    "maps": 23
+  },
+  "f1119": {
+    "ms": 55,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.849684285310136,
+    "maps": 23
+  },
+  "f1120": {
+    "ms": 49,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.849684285310136,
+    "maps": 23
+  },
+  "f1121": {
+    "ms": 60,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.7896519140037475,
+    "maps": 23
+  },
+  "f1122": {
+    "ms": 50,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.7896519140037475,
+    "maps": 23
+  },
+  "f1123": {
+    "ms": 54,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.7307781689267205,
+    "maps": 23
+  },
+  "f1124": {
+    "ms": 51,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.7307781689267205,
+    "maps": 23
+  },
+  "f1125": {
+    "ms": 53,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.6730644723229755,
+    "maps": 23
+  },
+  "f1126": {
+    "ms": 52,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.6730644723229755,
+    "maps": 23
+  },
+  "f1127": {
+    "ms": 53,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.616509754636007,
+    "maps": 23
+  },
+  "f1128": {
+    "ms": 52,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.616509754636007,
+    "maps": 23
+  },
+  "f1129": {
+    "ms": 53,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.561111164067849,
+    "maps": 23
+  },
+  "f1130": {
+    "ms": 59,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.561111164067849,
+    "maps": 23
+  },
+  "f1131": {
+    "ms": 52,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.506864704150204,
+    "maps": 23
+  },
+  "f1132": {
+    "ms": 59,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.506864704150204,
+    "maps": 23
+  },
+  "f1133": {
+    "ms": 58,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.453764414514535,
+    "maps": 23
+  },
+  "f1134": {
+    "ms": 54,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.453764414514535,
+    "maps": 23
+  },
+  "f1135": {
+    "ms": 56,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.401803017356881,
+    "maps": 23
+  },
+  "f1136": {
+    "ms": 51,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.401803017356881,
+    "maps": 23
+  },
+  "f1137": {
+    "ms": 60,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.3509724930721205,
+    "maps": 23
+  },
+  "f1138": {
+    "ms": 63,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.3509724930721205,
+    "maps": 23
+  },
+  "f1139": {
+    "ms": 60,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.301263292915081,
+    "maps": 23
+  },
+  "f1140": {
+    "ms": 53,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.301263292915081,
+    "maps": 23
+  },
+  "f1141": {
+    "ms": 57,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.2526649264089365,
+    "maps": 23
+  },
+  "f1142": {
+    "ms": 47,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.2526649264089365,
+    "maps": 23
+  },
+  "f1143": {
+    "ms": 52,
+    "day": 2387.761,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.205166481248127,
+    "maps": 23
+  },
+  "f1144": {
+    "ms": 53,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.205166481248127,
+    "maps": 23
+  },
+  "f1145": {
+    "ms": 61,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.1587558697187665,
+    "maps": 24
+  },
+  "f1146": {
+    "ms": 55,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.1587558697187665,
+    "maps": 24
+  },
+  "f1147": {
+    "ms": 60,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.113420362129064,
+    "maps": 24
+  },
+  "f1148": {
+    "ms": 57,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.113420362129064,
+    "maps": 24
+  },
+  "f1149": {
+    "ms": 55,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.069147055879526,
+    "maps": 24
+  },
+  "f1150": {
+    "ms": 52,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.069147055879526,
+    "maps": 24
+  },
+  "f1151": {
+    "ms": 53,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.025922158011134,
+    "maps": 24
+  },
+  "f1152": {
+    "ms": 51,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.025922158011134,
+    "maps": 24
+  },
+  "f1153": {
+    "ms": 59,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.9837314695061785,
+    "maps": 24
+  },
+  "f1154": {
+    "ms": 52,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.9837314695061785,
+    "maps": 24
+  },
+  "f1155": {
+    "ms": 56,
+    "day": 2387.762,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.942560809475116,
+    "maps": 24
+  },
+  "f1156": {
+    "ms": 58,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.942560809475116,
+    "maps": 24
+  },
+  "f1157": {
+    "ms": 56,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.902395333954993,
+    "maps": 24
+  },
+  "f1158": {
+    "ms": 51,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.902395333954993,
+    "maps": 24
+  },
+  "f1159": {
+    "ms": 58,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.863219977300699,
+    "maps": 24
+  },
+  "f1160": {
+    "ms": 53,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.863219977300699,
+    "maps": 24
+  },
+  "f1161": {
+    "ms": 54,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.825019834031905,
+    "maps": 24
+  },
+  "f1162": {
+    "ms": 50,
+    "day": 2387.763,
+    "clock": 0.572,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.825019834031905,
+    "maps": 24
+  },
+  "f1163": {
+    "ms": 50,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.7877795174816775,
+    "maps": 24
+  },
+  "f1164": {
+    "ms": 52,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.7877795174816775,
+    "maps": 24
+  },
+  "f1165": {
+    "ms": 66,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.751483560182663,
+    "maps": 24
+  },
+  "f1166": {
+    "ms": 54,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.751483560182663,
+    "maps": 24
+  },
+  "f1167": {
+    "ms": 59,
+    "day": 2387.763,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.7161167596612525,
+    "maps": 24
+  },
+  "f1168": {
+    "ms": 50,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.7161167596612525,
+    "maps": 24
+  },
+  "f1169": {
+    "ms": 61,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.681663575676045,
+    "maps": 24
+  },
+  "f1170": {
+    "ms": 52,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.681663575676045,
+    "maps": 24
+  },
+  "f1171": {
+    "ms": 55,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.648108421612505,
+    "maps": 24
+  },
+  "f1172": {
+    "ms": 49,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.648108421612505,
+    "maps": 24
+  },
+  "f1173": {
+    "ms": 51,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.615436183187307,
+    "maps": 24
+  },
+  "f1174": {
+    "ms": 59,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.615436183187307,
+    "maps": 24
+  },
+  "f1175": {
+    "ms": 58,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.583631476853073,
+    "maps": 24
+  },
+  "f1176": {
+    "ms": 52,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.583631476853073,
+    "maps": 24
+  },
+  "f1177": {
+    "ms": 58,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.552679011721111,
+    "maps": 24
+  },
+  "f1178": {
+    "ms": 60,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.552679011721111,
+    "maps": 24
+  },
+  "f1179": {
+    "ms": 59,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.5225638873036855,
+    "maps": 24
+  },
+  "f1180": {
+    "ms": 55,
+    "day": 2387.764,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.5225638873036855,
+    "maps": 24
+  },
+  "f1181": {
+    "ms": 54,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.493271069285537,
+    "maps": 24
+  },
+  "f1182": {
+    "ms": 56,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.493271069285537,
+    "maps": 24
+  },
+  "f1183": {
+    "ms": 53,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.464785690404606,
+    "maps": 24
+  },
+  "f1184": {
+    "ms": 52,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.464785690404606,
+    "maps": 24
+  },
+  "f1185": {
+    "ms": 53,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.437093306977199,
+    "maps": 24
+  },
+  "f1186": {
+    "ms": 49,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.437093306977199,
+    "maps": 24
+  },
+  "f1187": {
+    "ms": 76,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.41017941277044,
+    "maps": 24
+  },
+  "f1188": {
+    "ms": 56,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.41017941277044,
+    "maps": 24
+  },
+  "f1189": {
+    "ms": 59,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.3840297134130175,
+    "maps": 24
+  },
+  "f1190": {
+    "ms": 53,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.3840297134130175,
+    "maps": 24
+  },
+  "f1191": {
+    "ms": 55,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.3586303575951,
+    "maps": 24
+  },
+  "f1192": {
+    "ms": 50,
+    "day": 2387.765,
+    "clock": 0.573,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.3586303575951,
+    "maps": 24
+  },
+  "f1193": {
+    "ms": 71,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.333967489095549,
+    "maps": 24
+  },
+  "f1194": {
+    "ms": 57,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.333967489095549,
+    "maps": 24
+  },
+  "f1195": {
+    "ms": 55,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.310027495784066,
+    "maps": 24
+  },
+  "f1196": {
+    "ms": 51,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.310027495784066,
+    "maps": 24
+  },
+  "f1197": {
+    "ms": 54,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.286797219389424,
+    "maps": 24
+  },
+  "f1198": {
+    "ms": 52,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.286797219389424,
+    "maps": 24
+  },
+  "f1199": {
+    "ms": 62,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.264263543028787,
+    "maps": 24
+  },
+  "f1200": {
+    "ms": 55,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.264263543028787,
+    "maps": 24
+  },
+  "f1201": {
+    "ms": 52,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.2424136182604775,
+    "maps": 24
+  },
+  "f1202": {
+    "ms": 50,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.2424136182604775,
+    "maps": 24
+  },
+  "f1203": {
+    "ms": 51,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.221235054301599,
+    "maps": 24
+  },
+  "f1204": {
+    "ms": 54,
+    "day": 2387.766,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.221235054301599,
+    "maps": 24
+  },
+  "f1205": {
+    "ms": 61,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.200715540752214,
+    "maps": 24
+  },
+  "f1206": {
+    "ms": 55,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.200715540752214,
+    "maps": 24
+  },
+  "f1207": {
+    "ms": 52,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.180843053600484,
+    "maps": 24
+  },
+  "f1208": {
+    "ms": 51,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.180843053600484,
+    "maps": 24
+  },
+  "f1209": {
+    "ms": 52,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.161606026753965,
+    "maps": 24
+  },
+  "f1210": {
+    "ms": 51,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.161606026753965,
+    "maps": 24
+  },
+  "f1211": {
+    "ms": 57,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.142993007493761,
+    "maps": 24
+  },
+  "f1212": {
+    "ms": 49,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.142993007493761,
+    "maps": 24
+  },
+  "f1213": {
+    "ms": 53,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.12499284439929,
+    "maps": 24
+  },
+  "f1214": {
+    "ms": 88,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.12499284439929,
+    "maps": 24
+  },
+  "f1215": {
+    "ms": 90,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.107594841626089,
+    "maps": 24
+  },
+  "f1216": {
+    "ms": 54,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.107594841626089,
+    "maps": 24
+  },
+  "f1217": {
+    "ms": 63,
+    "day": 2387.767,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.090788446709885,
+    "maps": 24
+  },
+  "f1218": {
+    "ms": 54,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.090788446709885,
+    "maps": 24
+  },
+  "f1219": {
+    "ms": 56,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.0745634211195565,
+    "maps": 24
+  },
+  "f1220": {
+    "ms": 52,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.0745634211195565,
+    "maps": 24
+  },
+  "f1221": {
+    "ms": 56,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.058909979079438,
+    "maps": 24
+  },
+  "f1222": {
+    "ms": 51,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.058909979079438,
+    "maps": 24
+  },
+  "f1223": {
+    "ms": 57,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.043818506767655,
+    "maps": 24
+  },
+  "f1224": {
+    "ms": 51,
+    "day": 2387.768,
+    "clock": 0.574,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.043818506767655,
+    "maps": 24
+  },
+  "f1225": {
+    "ms": 53,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.029279716295786,
+    "maps": 24
+  },
+  "f1226": {
+    "ms": 58,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.029279716295786,
+    "maps": 24
+  },
+  "f1227": {
+    "ms": 54,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.015284770862118,
+    "maps": 24
+  },
+  "f1228": {
+    "ms": 58,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.015284770862118,
+    "maps": 24
+  },
+  "f1229": {
+    "ms": 58,
+    "day": 2387.768,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.001825033440997,
+    "maps": 24
+  },
+  "f1230": {
+    "ms": 53,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.001825033440997,
+    "maps": 24
+  },
+  "f1231": {
+    "ms": 51,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.988892206390811,
+    "maps": 24
+  },
+  "f1232": {
+    "ms": 58,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.988892206390811,
+    "maps": 24
+  },
+  "f1233": {
+    "ms": 55,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.976478443129592,
+    "maps": 24
+  },
+  "f1234": {
+    "ms": 50,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.976478443129592,
+    "maps": 24
+  },
+  "f1235": {
+    "ms": 54,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.964576126057919,
+    "maps": 24
+  },
+  "f1236": {
+    "ms": 53,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.964576126057919,
+    "maps": 24
+  },
+  "f1237": {
+    "ms": 57,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.953177992313516,
+    "maps": 24
+  },
+  "f1238": {
+    "ms": 56,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.953177992313516,
+    "maps": 24
+  },
+  "f1239": {
+    "ms": 53,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.942277233447134,
+    "maps": 24
+  },
+  "f1240": {
+    "ms": 58,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.942277233447134,
+    "maps": 24
+  },
+  "f1241": {
+    "ms": 54,
+    "day": 2387.769,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.931867301155933,
+    "maps": 24
+  },
+  "f1242": {
+    "ms": 50,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.931867301155933,
+    "maps": 24
+  },
+  "f1243": {
+    "ms": 61,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.921942020844768,
+    "maps": 24
+  },
+  "f1244": {
+    "ms": 54,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.921942020844768,
+    "maps": 24
+  },
+  "f1245": {
+    "ms": 57,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.912495679546659,
+    "maps": 24
+  },
+  "f1246": {
+    "ms": 48,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.912495679546659,
+    "maps": 24
+  },
+  "f1247": {
+    "ms": 57,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.903522859426103,
+    "maps": 24
+  },
+  "f1248": {
+    "ms": 51,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.903522859426103,
+    "maps": 24
+  },
+  "f1249": {
+    "ms": 53,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.895018539547466,
+    "maps": 24
+  },
+  "f1250": {
+    "ms": 47,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.895018539547466,
+    "maps": 24
+  },
+  "f1251": {
+    "ms": 57,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.886978173311175,
+    "maps": 24
+  },
+  "f1252": {
+    "ms": 49,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.886978173311175,
+    "maps": 24
+  },
+  "f1253": {
+    "ms": 52,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.879397548810774,
+    "maps": 24
+  },
+  "f1254": {
+    "ms": 53,
+    "day": 2387.77,
+    "clock": 0.575,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.879397548810774,
+    "maps": 24
+  },
+  "f1255": {
+    "ms": 59,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.872272879981521,
+    "maps": 24
+  },
+  "f1256": {
+    "ms": 49,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.872272879981521,
+    "maps": 24
+  },
+  "f1257": {
+    "ms": 57,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.865600874311954,
+    "maps": 24
+  },
+  "f1258": {
+    "ms": 49,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.865600874311954,
+    "maps": 24
+  },
+  "f1259": {
+    "ms": 50,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.859378619766017,
+    "maps": 24
+  },
+  "f1260": {
+    "ms": 55,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.859378619766017,
+    "maps": 24
+  },
+  "f1261": {
+    "ms": 53,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.853603666187916,
+    "maps": 24
+  },
+  "f1262": {
+    "ms": 49,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.853603666187916,
+    "maps": 24
+  },
+  "f1263": {
+    "ms": 51,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.848274084039856,
+    "maps": 24
+  },
+  "f1264": {
+    "ms": 47,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.848274084039856,
+    "maps": 24
+  },
+  "f1265": {
+    "ms": 59,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.843388377816197,
+    "maps": 24
+  },
+  "f1266": {
+    "ms": 49,
+    "day": 2387.771,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.843388377816197,
+    "maps": 24
+  },
+  "f1267": {
+    "ms": 56,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.838945558744741,
+    "maps": 24
+  },
+  "f1268": {
+    "ms": 51,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.838945558744741,
+    "maps": 24
+  },
+  "f1269": {
+    "ms": 56,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.834945195217804,
+    "maps": 24
+  },
+  "f1270": {
+    "ms": 50,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.834945195217804,
+    "maps": 24
+  },
+  "f1271": {
+    "ms": 50,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.83138735311911,
+    "maps": 24
+  },
+  "f1272": {
+    "ms": 47,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.83138735311911,
+    "maps": 24
+  },
+  "f1273": {
+    "ms": 54,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.828272660695621,
+    "maps": 24
+  },
+  "f1274": {
+    "ms": 61,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.828272660695621,
+    "maps": 24
+  },
+  "f1275": {
+    "ms": 52,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8256023513653,
+    "maps": 24
+  },
+  "f1276": {
+    "ms": 50,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8256023513653,
+    "maps": 24
+  },
+  "f1277": {
+    "ms": 53,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.823378231916078,
+    "maps": 24
+  },
+  "f1278": {
+    "ms": 53,
+    "day": 2387.772,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.823378231916078,
+    "maps": 24
+  },
+  "f1279": {
+    "ms": 50,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.821602740367061,
+    "maps": 24
+  },
+  "f1280": {
+    "ms": 51,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.821602740367061,
+    "maps": 24
+  },
+  "f1281": {
+    "ms": 59,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.820278982179471,
+    "maps": 24
+  },
+  "f1282": {
+    "ms": 55,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.820278982179471,
+    "maps": 24
+  },
+  "f1283": {
+    "ms": 61,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819410727421559,
+    "maps": 24
+  },
+  "f1284": {
+    "ms": 62,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819410727421559,
+    "maps": 24
+  },
+  "f1285": {
+    "ms": 57,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819002462933033,
+    "maps": 24
+  },
+  "f1286": {
+    "ms": 48,
+    "day": 2387.773,
+    "clock": 0.576,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819002462933033,
+    "maps": 24
+  },
+  "f1287": {
+    "ms": 52,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819059422772901,
+    "maps": 24
+  },
+  "f1288": {
+    "ms": 51,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819059422772901,
+    "maps": 24
+  },
+  "f1289": {
+    "ms": 64,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819586137022186,
+    "maps": 24
+  },
+  "f1290": {
+    "ms": 50,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.819586137022186,
+    "maps": 24
+  },
+  "f1291": {
+    "ms": 50,
+    "day": 2387.773,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.820315100308089,
+    "maps": 24
+  },
+  "f1292": {
+    "ms": 52,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.820315100308089,
+    "maps": 24
+  },
+  "f1293": {
+    "ms": 52,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.821045068594553,
+    "maps": 24
+  },
+  "f1294": {
+    "ms": 54,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.821045068594553,
+    "maps": 24
+  },
+  "f1295": {
+    "ms": 52,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.82177604477835,
+    "maps": 24
+  },
+  "f1296": {
+    "ms": 53,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.82177604477835,
+    "maps": 24
+  },
+  "f1297": {
+    "ms": 59,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.822508031769252,
+    "maps": 24
+  },
+  "f1298": {
+    "ms": 51,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.822508031769252,
+    "maps": 24
+  },
+  "f1299": {
+    "ms": 53,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.823241026045065,
+    "maps": 24
+  },
+  "f1300": {
+    "ms": 51,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.823241026045065,
+    "maps": 24
+  },
+  "f1301": {
+    "ms": 52,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8239750305150135,
+    "maps": 24
+  },
+  "f1302": {
+    "ms": 50,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8239750305150135,
+    "maps": 24
+  },
+  "f1303": {
+    "ms": 51,
+    "day": 2387.774,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.824710048101362,
+    "maps": 24
+  },
+  "f1304": {
+    "ms": 49,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.824710048101362,
+    "maps": 24
+  },
+  "f1305": {
+    "ms": 56,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.825446075269059,
+    "maps": 24
+  },
+  "f1306": {
+    "ms": 46,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.825446075269059,
+    "maps": 24
+  },
+  "f1307": {
+    "ms": 52,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.826183114937245,
+    "maps": 24
+  },
+  "f1308": {
+    "ms": 49,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.826183114937245,
+    "maps": 24
+  },
+  "f1309": {
+    "ms": 52,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.826921170041988,
+    "maps": 24
+  },
+  "f1310": {
+    "ms": 52,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.826921170041988,
+    "maps": 24
+  },
+  "f1311": {
+    "ms": 61,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.827660237031493,
+    "maps": 24
+  },
+  "f1312": {
+    "ms": 50,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.827660237031493,
+    "maps": 24
+  },
+  "f1313": {
+    "ms": 51,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8284003188438955,
+    "maps": 24
+  },
+  "f1314": {
+    "ms": 58,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8284003188438955,
+    "maps": 24
+  },
+  "f1315": {
+    "ms": 52,
+    "day": 2387.775,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.829141418423938,
+    "maps": 24
+  },
+  "f1316": {
+    "ms": 48,
+    "day": 2387.776,
+    "clock": 0.577,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.829141418423938,
+    "maps": 24
+  },
+  "f1317": {
+    "ms": 53,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.829883532204327,
+    "maps": 24
+  },
+  "f1318": {
+    "ms": 52,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.829883532204327,
+    "maps": 24
+  },
+  "f1319": {
+    "ms": 53,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.830626663135767,
+    "maps": 24
+  },
+  "f1320": {
+    "ms": 50,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.830626663135767,
+    "maps": 24
+  },
+  "f1321": {
+    "ms": 53,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8313708141769,
+    "maps": 24
+  },
+  "f1322": {
+    "ms": 54,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8313708141769,
+    "maps": 24
+  },
+  "f1323": {
+    "ms": 51,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.832115981747499,
+    "maps": 24
+  },
+  "f1324": {
+    "ms": 49,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.832115981747499,
+    "maps": 24
+  },
+  "f1325": {
+    "ms": 54,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.832862132643489,
+    "maps": 24
+  },
+  "f1326": {
+    "ms": 49,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.832862132643489,
+    "maps": 24
+  },
+  "f1327": {
+    "ms": 57,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.833609301073048,
+    "maps": 24
+  },
+  "f1328": {
+    "ms": 48,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.833609301073048,
+    "maps": 24
+  },
+  "f1329": {
+    "ms": 54,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.834357488324575,
+    "maps": 24
+  },
+  "f1330": {
+    "ms": 48,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.834357488324575,
+    "maps": 24
+  },
+  "f1331": {
+    "ms": 53,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.835106697369937,
+    "maps": 24
+  },
+  "f1332": {
+    "ms": 52,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.835106697369937,
+    "maps": 24
+  },
+  "f1333": {
+    "ms": 57,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.835856931198143,
+    "maps": 24
+  },
+  "f1334": {
+    "ms": 53,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.835856931198143,
+    "maps": 24
+  },
+  "f1335": {
+    "ms": 58,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.836608186198026,
+    "maps": 24
+  },
+  "f1336": {
+    "ms": 55,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.836608186198026,
+    "maps": 24
+  },
+  "f1337": {
+    "ms": 58,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.837360465354119,
+    "maps": 25
+  },
+  "f1338": {
+    "ms": 48,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.837360465354119,
+    "maps": 25
+  },
+  "f1339": {
+    "ms": 54,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8381137716694775,
+    "maps": 25
+  },
+  "f1340": {
+    "ms": 48,
+    "day": 2387.777,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.8381137716694775,
+    "maps": 25
+  },
+  "f1341": {
+    "ms": 55,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.838868101515981,
+    "maps": 25
+  },
+  "f1342": {
+    "ms": 51,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.838868101515981,
+    "maps": 25
+  },
+  "f1343": {
+    "ms": 59,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.839623457892188,
+    "maps": 25
+  },
+  "f1344": {
+    "ms": 49,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.839623457892188,
+    "maps": 25
+  },
+  "f1345": {
+    "ms": 50,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.840379843811259,
+    "maps": 25
+  },
+  "f1346": {
+    "ms": 51,
+    "day": 2387.778,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.840379843811259,
+    "maps": 25
+  },
+  "f1347": {
+    "ms": 52,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.84113725563737,
+    "maps": 25
+  },
+  "f1348": {
+    "ms": 56,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.84113725563737,
+    "maps": 25
+  },
+  "f1349": {
+    "ms": 50,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.841895696379175,
+    "maps": 25
+  },
+  "f1350": {
+    "ms": 51,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.841895696379175,
+    "maps": 25
+  },
+  "f1351": {
+    "ms": 49,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.842655169057295,
+    "maps": 25
+  },
+  "f1352": {
+    "ms": 54,
+    "day": 2387.778,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.842655169057295,
+    "maps": 25
+  },
+  "f1353": {
+    "ms": 54,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.843415670025555,
+    "maps": 25
+  },
+  "f1354": {
+    "ms": 53,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.843415670025555,
+    "maps": 25
+  },
+  "f1355": {
+    "ms": 57,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.84417720230538,
+    "maps": 25
+  },
+  "f1356": {
+    "ms": 58,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.84417720230538,
+    "maps": 25
+  },
+  "f1357": {
+    "ms": 51,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.844939768931541,
+    "maps": 25
+  },
+  "f1358": {
+    "ms": 54,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.844939768931541,
+    "maps": 25
+  },
+  "f1359": {
+    "ms": 56,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.845703366243502,
+    "maps": 25
+  },
+  "f1360": {
+    "ms": 52,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.845703366243502,
+    "maps": 25
+  },
+  "f1361": {
+    "ms": 51,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.846467997274174,
+    "maps": 25
+  },
+  "f1362": {
+    "ms": 51,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.846467997274174,
+    "maps": 25
+  },
+  "f1363": {
+    "ms": 53,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.847233665071166,
+    "maps": 25
+  },
+  "f1364": {
+    "ms": 50,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.847233665071166,
+    "maps": 25
+  },
+  "f1365": {
+    "ms": 52,
+    "day": 2387.779,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.848000365955526,
+    "maps": 25
+  },
+  "f1366": {
+    "ms": 52,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.848000365955526,
+    "maps": 25
+  },
+  "f1367": {
+    "ms": 52,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.848768102978387,
+    "maps": 25
+  },
+  "f1368": {
+    "ms": 49,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.848768102978387,
+    "maps": 25
+  },
+  "f1369": {
+    "ms": 53,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.84953687920159,
+    "maps": 25
+  },
+  "f1370": {
+    "ms": 50,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.84953687920159,
+    "maps": 25
+  },
+  "f1371": {
+    "ms": 55,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.850306690927722,
+    "maps": 25
+  },
+  "f1372": {
+    "ms": 49,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.850306690927722,
+    "maps": 25
+  },
+  "f1373": {
+    "ms": 52,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.851077541223522,
+    "maps": 25
+  },
+  "f1374": {
+    "ms": 51,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.851077541223522,
+    "maps": 25
+  },
+  "f1375": {
+    "ms": 64,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.851849433159693,
+    "maps": 25
+  },
+  "f1376": {
+    "ms": 53,
+    "day": 2387.78,
+    "clock": 0.579,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.851849433159693,
+    "maps": 25
+  }
+}
