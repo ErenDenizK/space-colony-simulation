@@ -21,8 +21,21 @@ import {
   whileStepping,
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
+import { candidatesOf } from './candidates.ts';
 import { describeLanding, packAgain, whoLands } from './founding.ts';
 import { landFamilies, partyOf } from './settlers.ts';
+import {
+  BASE_FOOD_DAYS,
+  ROOM_TO_CHOOSE,
+  beginLoad,
+  carryAboard,
+  isBase,
+  landChosen,
+  tellLoad,
+  waterLuckOf,
+} from './loading.ts';
+import { BERTH_KILOGRAMS } from './cargo.ts';
+import { trueFacts } from './survey.ts';
 import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem, takeSample } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
@@ -45,6 +58,7 @@ import { nitrogenSystem } from './systems/nitrogen.ts';
 import { powerSystem, sharePower } from './systems/power.ts';
 import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
+import { craftsSystem } from './systems/crafts.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
 import { tiesSystem } from './systems/ties.ts';
@@ -86,6 +100,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   populationSystem,
   shipSystem,
   tiesSystem,
+  craftsSystem,
   societySystem,
   councilSystem,
   rulesSystem,
@@ -106,7 +121,9 @@ function blankState(experiment: Experiment): ColonyState {
   const facts = derivePlanet(planet.parameters);
   // Only what lies hidden in the ground can surprise anyone.
   const waterLuck = isDug(facts.water)
-    ? clamp(exp(fate(experiment, 'ground').normal(0, 0.22)), 0.65, 1.6)
+    ? colony.load
+      ? waterLuckOf(experiment)
+      : clamp(exp(fate(experiment, 'ground').normal(0, 0.22)), 0.65, 1.6)
     : 1;
   return {
     clock: { step: 0, day: 0 },
@@ -242,26 +259,80 @@ function landCrew(context: ColonyContext): void {
   }
 }
 
+/** Lands the people whom the program sends when nobody else chooses. */
+function landUnasked(context: ColonyContext): void {
+  if (partyOf(context.experiment.colony) === 'families') landFamilies(context);
+  else landCrew(context);
+}
+
+/** A year of spare parts for what stands there, and then whatever somebody has chosen. */
+function openHold(context: ColonyContext, cargo: number): ReturnType<typeof carryAboard> {
+  const { state } = context;
+  const missing = Math.max(0, yearlyUpkeep(context).parts - state.stocks.parts);
+  const parts = Math.min(cargo, missing);
+  move(state, 'first cargo', { parts });
+  state.load = beginLoad(state);
+  return carryAboard(context, state.load, cargo - parts);
+}
+
+const holds = new WeakMap<Experiment, number>();
+
+/**
+ * What the ship can carry: what nobody lands without, for as many people as it was planned for,
+ * and some room to choose. Never more than what the planet lets anybody land.
+ */
+export function holdKilograms(experiment: Experiment): number {
+  const known = holds.get(experiment);
+  if (known !== undefined) return known;
+  const { colony, planet } = experiment;
+  const facts = derivePlanet(planet.parameters);
+  const landed = colony.cargoTonnes * 1000 * landedShare(facts);
+  const people = candidatesOf(experiment)
+    .slice(0, colony.crew)
+    .map(({ id }) => id);
+  // One that is so large that everything fits, with nothing chosen, so the rest is what is left.
+  const trial: Experiment = {
+    ...experiment,
+    colony: { ...colony, load: { name: 'on paper', people, crates: [] } },
+  };
+  holds.set(trial, landed);
+  const { state } = foundColony(trial);
+  const rest = state.flows[LEFT_OVER]?.parts ?? 0;
+  const base = landed - rest / LEFT_OVER_PARTS;
+  const room = ROOM_TO_CHOOSE.kilograms + ROOM_TO_CHOOSE.perPerson * colony.crew;
+  const hold = Math.min(landed, base + room);
+  holds.set(experiment, hold);
+  return hold;
+}
+
+/** Room that nobody asked for is filled with spare parts, and booked apart. */
+const LEFT_OVER = 'the last corners of the hold';
+const LEFT_OVER_PARTS = 0.92;
+
 /** Lands the first ship: people, a base that robots have prepared, and the rest of the cargo. */
 export function foundColony(experiment: Experiment): ColonyContext {
   const facts = derivePlanet(experiment.planet.parameters);
   const state = blankState(experiment);
   const context: ColonyContext = { experiment, facts, state };
   const { colony } = experiment;
+  const isChosen = colony.load !== undefined;
 
-  if (partyOf(colony) === 'families') landFamilies(context);
-  else landCrew(context);
+  const partings = isChosen ? landChosen(context) : [];
+  if (!isChosen) landUnasked(context);
+  const crew = state.people.length;
 
-  let cargo = colony.cargoTonnes * 1000 * landedShare(facts);
+  let cargo = isChosen
+    ? holdKilograms(experiment) - crew * BERTH_KILOGRAMS
+    : colony.cargoTonnes * 1000 * landedShare(facts);
   landHull(context, cargo);
   // Stores first: food, water, and air for the first years, then spares. Too many people
   // on too small a ship land with less of everything.
   const stores = {
-    food: colony.crew * FOOD_USE * 640,
-    water: colony.crew * 130,
-    oxygen: facts.breathable ? 0 : colony.crew * OXYGEN_USE * 70,
-    parts: 3_000 + colony.crew * 110,
-    electronics: 420 + colony.crew * 26,
+    food: crew * FOOD_USE * (isChosen ? BASE_FOOD_DAYS : 640),
+    water: crew * 130,
+    oxygen: facts.breathable ? 0 : crew * OXYGEN_USE * 70,
+    parts: 3_000 + crew * 110,
+    electronics: 420 + crew * 26,
   };
   const heavy = Object.values(stores).reduce((sum, value) => sum + value, 0);
   const packed = Math.min(1, (cargo * 0.6) / heavy);
@@ -300,17 +371,19 @@ export function foundColony(experiment: Experiment): ColonyContext {
   if (darkestLight < 60 || isPoorInPower(context)) {
     // Where nothing else will ever make power, the reactors have to carry the whole colony.
     const kilowatts = bestGenerator(context) === null ? 17 : 11;
-    const wanted = clamp(Math.round((colony.crew * kilowatts) / 150), 1, 12);
+    const wanted = clamp(Math.round((crew * kilowatts) / 150), 1, 12);
     const kits = Math.min(wanted, Math.floor((cargo * 0.7) / FIRST_KIT_KILOGRAMS));
     state.supply.reactorKits = kits;
     cargo -= kits * FIRST_KIT_KILOGRAMS;
   }
   for (let guard = 0; guard < 400; guard += 1) {
     // Two years of spare parts matter more than one more building.
-    const spares = Math.max(0, yearlyUpkeep(context).parts * 2 - state.stocks.parts);
+    const years = isChosen ? 1 : 2;
+    const spares = Math.max(0, yearlyUpkeep(context).parts * years - state.stocks.parts);
     const room = cargo - spares / 0.55;
     const need = assessNeeds(context).find(
-      ({ kind }) => massOf(kind) <= room && berthsFor(context, kind) > 0,
+      ({ kind, have }) =>
+        massOf(kind) <= room && berthsFor(context, kind) > 0 && (!isChosen || isBase(kind, have)),
     );
     if (!need) break;
     if (need.kind === 'reactor') state.supply.reactorKits -= 1;
@@ -318,6 +391,8 @@ export function foundColony(experiment: Experiment): ColonyContext {
     addStructure(context, need.kind);
     moor(state);
   }
+  const pier = isChosen ? openHold(context, cargo) : null;
+  if (pier) cargo = pier.room;
   // Now that it is known what there is, homes go to the middle, and what needs wind to the rim.
   for (const structure of state.structures) structure.raft = null;
   moor(state);
@@ -325,7 +400,12 @@ export function foundColony(experiment: Experiment): ColonyContext {
   if (source === 'none') move(state, 'first cargo', { nitrogen: filled });
   else move(state, 'nitrogen won', { nitrogen: filled * 1.25 });
   if (reserve > 0) move(state, 'first cargo', { nitrogen: reserve });
-  if (cargo > 0) {
+  if (cargo > 0 && isChosen)
+    move(state, LEFT_OVER, {
+      parts: cargo * LEFT_OVER_PARTS,
+      electronics: cargo * (1 - LEFT_OVER_PARTS),
+    });
+  else if (cargo > 0) {
     move(state, 'first cargo', {
       parts: cargo * 0.55,
       electronics: cargo * 0.05,
@@ -373,6 +453,9 @@ export function foundColony(experiment: Experiment): ColonyContext {
     structures: state.structures.map((structure) => structure.id),
     people: state.people.map((person) => person.id),
   });
+  // Whoever stands there finds out what a survey from above could not see.
+  if (isChosen) context.facts = trueFacts(experiment, facts);
+  if (pier) tellLoad(context, facts, partings, pier.stayed);
   noteArrival(context);
   noteFarRock(context);
   if (isGradual) beginFirstDay(context);

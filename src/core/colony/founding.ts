@@ -88,7 +88,7 @@ function countKinds(structures: readonly Structure[]): HomeShip['plan'] {
  * really have cast. `spare` is what they cast beyond the plan, in kilograms.
  */
 export function packAgain(context: ColonyContext, spare: number): void {
-  const { state, experiment } = context;
+  const { state } = context;
   const planned = state.structures;
   const built = setUpByRobots(context);
   const crates = { parts: 0, electronics: 0 };
@@ -108,7 +108,7 @@ export function packAgain(context: ColonyContext, spare: number): void {
   move(state, 'first cargo', crates);
   move(state, 'cast by robots', { material: Math.min(panels + spare, ROBOT_PANELS) });
   if (context.facts.site.kind === 'ground') leaveFoundry(context);
-  state.ship = landedShip(state, experiment.colony.crew, countKinds(planned));
+  state.ship = landedShip(state, state.people.length, countKinds(planned));
 }
 
 /**
@@ -149,7 +149,8 @@ export function robotsFoundry({ state }: Pick<ColonyContext, 'state'>): Structur
 /** "80 people land at Harbor", and how many of them are children, if any are. */
 export function whoLands({ experiment, state }: ColonyContext, what: string): string {
   const children = state.people.filter((person) => ageYears(state, person) < WORKING_AGE).length;
-  const who = countOf(experiment.colony.crew, 'person', 'people');
+  const { crew, load } = experiment.colony;
+  const who = countOf(load ? state.people.length : crew, 'person', 'people');
   return `${who} ${what}${children === 0 ? '' : `, ${children} of them ${children === 1 ? 'a child' : 'children'}`}`;
 }
 
