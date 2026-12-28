@@ -32,6 +32,8 @@ export interface Place {
   readonly across?: number;
   /** Meters that are free to the left and to the right of here. Without it, there is enough. */
   readonly room?: readonly [left: number, right: number];
+  /** The same ahead of here and behind. Without it, all stand in one row. */
+  readonly depth?: readonly [ahead: number, behind: number];
   /** Seconds that they spend here. */
   readonly staySeconds: number;
   /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
@@ -65,6 +67,8 @@ const STOCKS: Partial<Record<ObjectKind, 'hold' | 'yard' | 'shelves'>> = {
 };
 /** How far in front of a slab people stand, in meters. */
 const BEFORE_STONE = 0.9;
+/** A second row of people fits between the slabs, so many meters behind the first one. */
+const SECOND_ROW = 0.85;
 /** Free ground at the edge of the field of stones, in meters. */
 const FIELD_EDGE = 3;
 /** How far from the middle of the square people stop, in meters. */
@@ -233,7 +237,7 @@ export class Places {
     const path = amongStones(this.field.path, this.field.stones, stone, heading);
     return {
       ...{ key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone },
-      ...{ stance: 'stone', looksAt: [stone.x, stone.z] },
+      ...{ stance: 'stone', looksAt: [stone.x, stone.z], depth: [0, SECOND_ROW] },
     };
   }
 }
@@ -262,6 +266,7 @@ function square(key: string, person: number): Place {
   return {
     ...{ key, path: [x, z, 0, 0], passage: null, heading: angle + Math.PI },
     ...{ stance: 'meet', staySeconds: STAY.other },
+    depth: [away - SQUARE[0], SQUARE[1] - away],
   };
 }
 

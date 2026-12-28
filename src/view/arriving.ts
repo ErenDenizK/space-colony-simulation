@@ -21,8 +21,8 @@ import { lengthOf, pointAt } from './walk-line.ts';
 const BESIDE_DOOR = 1;
 /** A group that finds others at its place looks for room in steps of so many meters to each side. */
 const LOOKS_BESIDE = { step: 0.2, most: 3.2 };
-/** Before a stone, a second row of people fits between the slabs. It is so many meters behind. */
-const SECOND_ROW = 0.85;
+/** The same ahead and behind, where there is room. */
+const ROWS = 0.85;
 
 /** Whether an errand leads to somebody who has died, at a stone or at a rail. */
 const isMourning = (errand: Errand | null): errand is Errand => !!errand && 'stone' in errand.to;
@@ -106,8 +106,12 @@ export function standsFor(
   let most = roomAt(best);
   // Where it is known what is free, they may go as far as that.
   const reach = place.room ? left + right : LOOKS_BESIDE.most;
+  const [ahead, back] = place.depth ?? [0, 0];
+  const rows = [0];
+  for (let row = ROWS; row <= Math.max(ahead, back); row += ROWS)
+    rows.push(...(row <= back ? [row] : []), ...(row <= ahead ? [-row] : []));
   for (let away = 0; away <= reach && most < 1; away += LOOKS_BESIDE.step)
-    for (const behind of stance === 'stone' ? [0, SECOND_ROW] : [0])
+    for (const behind of rows)
       // Whoever mends something finds room on the other side of the door as well.
       for (const beside of [isMending ? -from - away : from - away, from + away]) {
         if (least + beside < -left - 1e-6 || farthest + beside > right + 1e-6) continue;

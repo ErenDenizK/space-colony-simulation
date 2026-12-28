@@ -251,6 +251,39 @@ describe('people who have arrived', () => {
     expect(seen).toBeGreaterThan(5);
   }, 60_000);
 
+  it('leave each other room when many couples come to the square', () => {
+    const day = LAST - 1;
+    const bondOf = bondsOn(state, day);
+    const houses = new Map<number, number[]>();
+    for (const [id, house] of record.on(day, 0.5).homes)
+      if (house >= 0) houses.set(house, [...(houses.get(house) ?? []), id]);
+    const errands = [...houses]
+      .filter(([, people]) => people.length > 1)
+      .slice(0, 12)
+      .map(([home, people]): Errand => ({
+        ...{ kind: 'square', people: people.slice(0, 2), home, to: { place: 'square' } },
+      }));
+    expect(errands.length).toBeGreaterThan(8);
+    const groupOf = new Map(errands.flatMap(({ people }, i) => people.map((id) => [id, i])));
+    const look = sendOut(errands, day);
+    let met = 0;
+    for (let seconds = 0; seconds < 300; seconds += 1) {
+      const there = look(seconds).filter((one) => one.there !== null);
+      for (const [i, one] of there.entries()) {
+        const out = Math.hypot(one.x, one.z);
+        expect(out).toBeGreaterThan(3);
+        expect(out).toBeLessThan(11);
+        for (const other of there.slice(i + 1)) {
+          if (groupOf.get(one.person) === groupOf.get(other.person)) continue;
+          met += 1;
+          const least = Math.min(2, apartBy(bondOf(one.person, other.person)));
+          expect(metersFrom(one, other)).toBeGreaterThan(least - 0.05);
+        }
+      }
+    }
+    expect(met).toBeGreaterThan(100);
+  }, 60_000);
+
   it('all look at the stone, close together, and nobody stands on one', () => {
     const slabs = plan.placements.filter(({ kind }) => kind === 'stone');
     let [seen, strangers] = [0, 0];
