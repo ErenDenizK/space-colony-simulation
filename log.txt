@@ -1,8 +1,85 @@
-{"name":"Mars","worldMs":4693,"runMs":38,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
-t-mars-rest {"ms":5240,"timed":{"all":"30.9 (30.7 to 31.3), 1062236 triangles","joined":"29.8 (29.5 to 30.0), 610180 triangles","every":"29.9 (29.7 to 30.1), 610180 triangles","beach":"25.2 (25.0 to 25.5), 457902 triangles","noshore":"30.9 (30.7 to 31.1), 1062236 triangles","far":"25.1 (24.9 to 25.4), 457902 triangles"},"eye":[136,1,-24],"star":0.73,"error":0,"triangles":1062236,"calls":186,"textures":14,"pages":{"kept":907,"drawn":950}}
-t-mars-town {"ms":4665,"timed":{"all":"33.9 (33.8 to 33.9), 940786 triangles","joined":"23.9 (23.8 to 24.0), 439096 triangles","every":"23.9 (23.8 to 24.0), 439096 triangles","beach":"18.6 (18.3 to 19.1), 200260 triangles","noshore":"33.9 (33.8 to 34.0), 940786 triangles","far":"18.6 (18.3 to 19.0), 200260 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":940786,"calls":174,"textures":14,"pages":{"kept":1024,"drawn":1800}}
-t-mars-hill {"ms":5138,"timed":{"all":"40.1 (39.9 to 40.1), 1019090 triangles","joined":"25.0 (24.9 to 25.1), 390588 triangles","every":"24.9 (24.8 to 25.0), 390588 triangles","beach":"14.7 (14.5 to 15.0), 110166 triangles","noshore":"40.1 (39.9 to 40.1), 1019090 triangles","far":"14.7 (14.4 to 14.9), 110166 triangles"},"eye":[17076,25867,-12859],"star":0.73,"error":0,"triangles":1019090,"calls":172,"textures":14,"pages":{"kept":1024,"drawn":2078}}
-{"name":"Titan","worldMs":3670,"runMs":58,"outcome":{"kind":"alive","day":2920,"event":113},"structures":38}
-t-titan-rest {"ms":4030,"timed":{"all":"24.8 (24.6 to 25.1), 889926 triangles","joined":"21.7 (21.4 to 21.9), 439180 triangles","every":"21.6 (21.4 to 21.9), 439180 triangles","beach":"19.2 (19.1 to 19.4), 378100 triangles","noshore":"25.1 (24.8 to 25.4), 889926 triangles","far":"19.4 (19.2 to 19.7), 378100 triangles"},"eye":[-133,11,-164],"star":0.29,"error":0,"triangles":889926,"calls":189,"textures":14,"pages":{"kept":899,"drawn":1058}}
-t-titan-town {"ms":3823,"timed":{"all":"26.7 (26.5 to 26.8), 776738 triangles","joined":"20.1 (19.9 to 20.5), 264032 triangles","every":"20.0 (19.8 to 20.2), 264032 triangles","beach":"15.4 (15.2 to 16.0), 168480 triangles","noshore":"26.8 (26.6 to 27.0), 776738 triangles","far":"15.6 (15.5 to 16.1), 168480 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":776738,"calls":161,"textures":14,"pages":{"kept":1024,"drawn":1859}}
-t-titan-hill {"ms":3673,"timed":{"all":"27.2 (27.1 to 27.5), 871440 triangles","joined":"18.8 (18.6 to 19.2), 227994 triangles","every":"18.8 (18.5 to 18.9), 227994 triangles","beach":"13.9 (13.7 to 14.4), 95560 triangles","noshore":"27.3 (27.1 to 27.4), 871440 triangles","far":"13.9 (13.6 to 14.6), 95560 triangles"},"eye":[-55596,9487,-34449],"star":0.29,"error":0,"triangles":871440,"calls":164,"textures":14,"pages":{"kept":1024,"drawn":2182}}
+open: longest gap 71 ms
+land on Maren: longest gap 144 ms
+another luck: longest gap 102 ms
+a deed: longest gap 168 ms
+another world: longest gap 185 ms
+land: longest gap 153 ms
+first days: longest gap 258 ms
+to a street: longest gap 94 ms
+walk: longest gap 82 ms
+turn: longest gap 81 ms
+ten years: longest gap 132 ms
+a hundred years: longest gap 263 ms
+up to space: longest gap 83 ms
+down to a window: longest gap 135 ms
+each eye: longest gap 121 ms
+panels: longest gap 66 ms
+turn the page: longest gap 119 ms
+away and back: longest gap 66 ms
+a third world: longest gap 119 ms
+back again: longest gap 266 ms
+second visit: longest gap 59 ms
+
+89a11469 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.5     6.5      22    1499       -       -     101      71       1      71       0      20      56     1.5     0.0       0      88     562
+land on Maren            -       -       -       -    2701      22     0.0     144      88    6068       4      72      31     1.5      11     130     214     687
+another luck             -       -       -       -    1056      47     0.0     102     103    7829       2      91      19     1.1     1.2      14     228     719
+a deed                   -       -       -       -       -      51     0.0     168     168   12832       0     108      13     1.0     1.5      11     250     692
+another world          5.8     5.8    5798    1160       -      98      40     185      48    3552       2      79      22     1.0     0.2       6     244     683
+land                     -       -       -       -    6715      20     0.0     153       3     283       1      32      51     1.0     1.3      20     304     649
+first days               -       -       -       -       -       -     0.0     258     289   17946       5      68      23     1.0     3.4      32     397     734
+to a street              -       -       -       -       -     119     0.0      94      39    2493       0      77      20     1.0     5.4      28     469     769
+walk                     -       -       -       -       -      15     0.0      82      91    5442       0      68      19     1.0     0.0       0     467     772
+turn                     -       -       -       -       -      50     0.0      81      84    5042       0      72      18     1.0     0.5       3     472     774
+ten years                -       -       -       -       -      63     0.0     132      70    4500       4      70      23     1.0     0.0       0     457     756
+a hundred years          -       -       -       -       -      69     0.0     263      81    5498       3      81      16     1.0     1.9       7     459     748
+up to space              -       -       -       -       -      45     0.0      83      24    1628       0      82      16     1.0     0.0       0     459     751
+down to a window         -       -       -       -       -     107     0.0     135     168   12184       8      92      21     1.0     2.2      30     496     753
+each eye                 -       -       -       -       -      99     0.0     121     271   18117       0      76      15     1.0     0.0       0     505     771
+panels                   -       -       -       -       -      55     0.0      66     127    7606       0      62      17     1.0     0.0       0     506     771
+turn the page            -       -       -       -       -       -     0.0     119      20    1275       1      61      26     1.0     0.0       0     506     771
+away and back            -       -       -       -       -       -     0.0      66      49    2939       0      62      18     1.0     0.0       0     505     771
+a third world          8.1     8.1    8065     966       -      70     224     119      30    1953       2      62      34     1.0     0.0       0     422     761
+back again             3.4     3.4    3377    1148       -      17      33     266       2     491       2      42      39     1.0     0.0       0     428     780
+second visit            11      11      22    1533       -       -      82      59       1      59       0      20      56     1.5     0.0       0      90     562
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   266 ms  back again, after 3.1 s: the browser: layout, memory, or a card that is behind 262
+   263 ms  a hundred years, after 0.2 s: the browser: layout, memory, or a card that is behind 158; visit.frame > visit.moveTo > view.setMoment > view.refresh 105
+   258 ms  first days, after 33.0 s: the browser: layout, memory, or a card that is behind 177; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 58; visit.frame > view.render > stage.render 17
+   233 ms  first days, after 26.6 s: the browser: layout, memory, or a card that is behind 221
+   228 ms  a hundred years, after 0.5 s: the browser: layout, memory, or a card that is behind 135; visit.frame > view.render > stage.render 81
+   224 ms  back again, after 3.7 s: the browser: layout, memory, or a card that is behind 220
+   224 ms  a third world, after 4.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 224
+   222 ms  a hundred years, after 2.3 s: visit.frame > visit.moveTo > view.setMoment > view.refresh 221
+   185 ms  another world, after 5.6 s: the browser: layout, memory, or a card that is behind 181
+   168 ms  a deed, after 8.5 s: the browser: layout, memory, or a card that is behind 98; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 54; visit.frame > view.render > stage.render 8.3
+   153 ms  land, after 7.1 s: visit.moveTo > view.setMoment > view.refresh 53; script without a mark: FrameRequestCallback 30; visit.show 27; visit.frame 19
+   146 ms  another world, after 1.9 s: the browser: layout, memory, or a card that is behind 139
+
+The slowest answers:
+   119 ms  to a street, wheel on "The planet and its settlement"
+   107 ms  down to a window, click on "Window"
+    99 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+    98 ms  another world, click on "Maren"
+    70 ms  a third world, click on "Mars"
+    69 ms  a hundred years, click on "Year 99 Nobody knows"
+    68 ms  each eye, click on "See"
+    64 ms  each eye, click on "See"
+    63 ms  a third world, click on "Another world"
+    63 ms  ten years, click on "Let the years pass"
+    60 ms  to a street, click on "Stop the years"
+    55 ms  panels, click on "Needs"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 58 MB in 3 of 2064 x 1174 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 39 MB in 1 of 2064 x 1174 of 0x881a with 2 samples
+
+a deed: slow is 108 and may be 100
+first days: longest is 258 and may be 250
+a hundred years: longest is 263 and may be 250
+down to a window: stalls is 8.0 and may be 5
+back again: longest is 266 and may be 250
+second visit: firstSeconds is 11 and may be 9
+
+.-out/flow.json
