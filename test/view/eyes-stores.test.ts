@@ -25,7 +25,8 @@ import {
 } from '../../src/view/eyes/stores-shaders.ts';
 import { loadOf } from '../../src/view/eyes/loads.ts';
 import { StoresSight } from '../../src/view/eyes/stores-sight.ts';
-import { CRATE, layYards } from '../../src/view/eyes/yards.ts';
+import { CRATE, layingYards, type Yards } from '../../src/view/eyes/yards.ts';
+import { atOnce } from '../../src/view/work.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
 import type { Place } from '../../src/view/reading.ts';
@@ -79,6 +80,8 @@ const starless = watch(findPreset('starless'), 9, 50);
 const undine = watch(findPreset('undine'), 3, 10);
 const titan = watch(findPreset('titan'), 3, 30);
 const burned = watch(findPreset('mars'), 791, 12, [{ day: 3660, kind: 'burn-stores' }]);
+
+const layYards = (...of: Parameters<typeof layingYards>): Yards => atOnce(layingYards(...of));
 
 describe('what is left in the stores', () => {
   it('is what the simulation had on that day, as long as nobody was rationed', () => {
