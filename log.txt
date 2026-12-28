@@ -1,0 +1,6 @@
+{"name":"Mars","worldMs":3568,"runMs":416,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-street-day-pages {"ms":874,"eye":[21214,25865,-3669],"star":0.77,"error":0,"triangles":41865977,"calls":4126,"textures":15,"pages":{"kept":702,"drawn":2808}}
+mars-close-low-pages {"ms":873,"eye":[7572,25865,20204],"star":0.2,"error":0,"triangles":36938008,"calls":4222,"textures":15,"pages":{"kept":768,"drawn":4607}}
+mars-wild-pages {"ms":603,"eye":[8418,25865,19871],"star":0.25,"error":0,"triangles":27599438,"calls":4863,"textures":15,"pages":{"kept":768,"drawn":6586}}
+{"name":"Ulveve","worldMs":6122,"runMs":104,"outcome":{"kind":"died-out","day":5170,"event":335},"structures":62}
+icy-street-pages {"ms":663,"eye":[4779,28678,23298],"star":0.25,"error":0,"triangles":31463812,"calls":5496,"textures":15,"pages":{"kept":729,"drawn":2187}}
