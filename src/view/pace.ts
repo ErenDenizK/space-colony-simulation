@@ -1,5 +1,7 @@
 /**
- * Holds the pace: finds the finest pictures that the graphics card can draw sixty times a second.
+ * Holds the pace: finds the finest pictures that the graphics card can draw thirty times a second.
+ * More would be smoother, but in a town no laptop gets there without giving away most of the picture,
+ * and the owner wants the highest quality that holds.
  *
  * All that a page can see is the time between two pictures, and a screen rounds that up to its own
  * beat. So a card that could do more looks just like one that is busy. The pace therefore gives way
@@ -7,15 +9,15 @@
  * too much, longer each time. It also notices when smaller pictures do not come any faster, because
  * the processor is what they wait for, or the screen itself. Then it goes back, and takes that time
  * for the goal for a while.
+ *
+ * A coarser picture comes at once, and nobody sees it while everything moves. A finer one waits until
+ * the eye rests, because each new size makes all images of the card anew.
  */
 
 /** Milliseconds between two pictures that the pace holds. */
-export const GOAL = 1000 / 60;
+export const GOAL = 1000 / 30;
 /** Widths of a picture, as shares of the width of the canvas. Each has a sixth fewer pixels. */
 export const SCALES: readonly number[] = [1, 0.91, 0.83, 0.76, 0.69, 0.63, 0.57, 0.5];
-const SMALLEST = SCALES.length - 1;
-/** Where a visit begins. Nobody knows the machine yet, and from the middle both ends are near. */
-const FIRST = 3;
 /** From this many times the goal on, too many pictures have missed their place on the screen. */
 const LATE = 1.05;
 /** So late that nobody has to look twice. */
@@ -32,6 +34,8 @@ const UNSURE = 4;
 const JUDGED = { most: 20, least: 6, milliseconds: 350 };
 /** Among this many, the slowest may take as long as it likes: a program is made ready, for example. */
 const FORGIVES = 12;
+/** One in so many of them. Work of the page makes some pictures late, whatever their size is. */
+const FORGIVEN = 5;
 /** Milliseconds without delay before a finer step is tried, and how long the wait can become. */
 const PATIENCE = { first: 1500, most: 120_000 };
 /** A finer step that does not hold for so long was too much. */
@@ -44,15 +48,20 @@ const WORTH = 0.25;
 /** Mean time of a picture. Nearly all of them can fit between two beats, so a middle would not do. */
 function usual(times: readonly number[]): number {
   const sum = times.reduce((all, time) => all + time, 0);
-  return times.length < FORGIVES
-    ? sum / times.length
-    : (sum - Math.max(...times)) / (times.length - 1);
+  if (times.length < FORGIVES) return sum / times.length;
+  const sorted = times.toSorted((a, b) => a - b);
+  const counted = sorted.slice(0, times.length - Math.floor(times.length / FORGIVEN));
+  return counted.reduce((all, time) => all + time, 0) / counted.length;
 }
 
 const longer = (now: number, { most }: { most: number }): number => Math.min(most, now * 3);
 
 export class Pace {
-  private step = FIRST;
+  /** The coarsest step that is still a picture on this screen. */
+  private readonly smallest: number;
+  private step = 0;
+  /** Whether a finer step may be tried as soon as the eye rests. */
+  private wantsFiner = false;
   private times: number[] = [];
   private unsure = 2 * UNSURE;
   /** Gaps in a row. */
@@ -72,6 +81,12 @@ export class Pace {
   /** Milliseconds for which that goal still holds, and for which the next one will. */
   private goalLeft = 0;
   private trust: number = TRUST.first;
+
+  /** @param least The smallest share of the canvas's width that a picture may have. */
+  constructor(least = 0) {
+    const last = SCALES.findLastIndex((scale) => scale >= least - 1e-6);
+    this.smallest = Math.max(0, last);
+  }
 
   /** Width of a picture as a share of the width of the canvas. */
   get scale(): number {
@@ -98,11 +113,12 @@ export class Pace {
    * whether `scale` has changed.
    */
   take(milliseconds: number): boolean {
+    const { smallest } = this;
     if (!(milliseconds > 0) || milliseconds > GAP) {
       this.pause();
       this.gaps += 1;
-      if (this.gaps < GAPS || this.step === SMALLEST) return false;
-      this.step = SMALLEST;
+      if (this.gaps < GAPS || this.step === smallest) return false;
+      this.step = smallest;
       return true;
     }
     this.gaps = 0;
@@ -154,19 +170,20 @@ export class Pace {
   }
 
   private giveWay(took: number): void {
-    const { step } = this;
+    const { step, smallest } = this;
     this.calm = 0;
+    this.wantsFiner = false;
     if (this.sinceFiner < HOLDS) {
       this.patience = step === this.tooMuch ? longer(this.patience, PATIENCE) : PATIENCE.first;
       this.tooMuch = step;
     }
     this.sinceFiner = Infinity;
-    if (step === SMALLEST) return;
+    if (step === smallest) return;
     this.slower = { step, took };
     // Far behind, it does not go step by step, because each of them would be late as well.
     const wanted = SCALES[step]! * Math.sqrt((this.goal * ROOM) / took);
     const fits = SCALES.findIndex((scale) => scale <= wanted);
-    this.step = Math.max(step + 1, fits < 0 ? SMALLEST : Math.min(fits, step + 4));
+    this.step = Math.min(smallest, Math.max(step + 1, fits < 0 ? smallest : fits));
   }
 
   private tryFiner(took: number, spent: number): void {
@@ -176,9 +193,20 @@ export class Pace {
     const finer = took * (SCALES[this.step - 1]! / this.scale) ** 2;
     const isRoomy = finer < this.goal * ROOM;
     const patience = this.step - 1 === this.tooMuch ? this.patience : PATIENCE.first;
-    if (this.calm < (isRoomy ? PATIENCE.first / 3 : patience)) return;
+    this.wantsFiner = this.calm >= (isRoomy ? PATIENCE.first / 3 : patience);
+  }
+
+  /**
+   * Tries a finer step if the last ones were easy. Whoever calls it chooses a moment in which nobody
+   * looks at a movement. Returns whether `scale` has changed.
+   */
+  refine(): boolean {
+    if (!this.wantsFiner || this.step === 0) return false;
+    this.wantsFiner = false;
     this.calm = 0;
     this.sinceFiner = 0;
     this.step -= 1;
+    this.pause();
+    return true;
   }
 }
