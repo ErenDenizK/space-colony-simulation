@@ -44,7 +44,7 @@ export class Dock {
   private readonly undoKey: HTMLButtonElement;
   private readonly landing: HTMLElement;
   /** The chosen planet, whose days fly by while a century is worked out. */
-  private readonly turning: Globe;
+  private readonly turning = new Globe(18);
   private readonly passing: HTMLElement;
   private readonly passingWords = make('span');
   private hour = HOUR;
@@ -65,7 +65,6 @@ export class Dock {
   constructor(room: Room, visit: Visit, play: Play, onArrival: () => void) {
     this.visit = visit;
     this.play = play;
-    this.turning = new Globe(18, visit.view.work);
     this.worlds = new WorldRow(room, visit, onArrival);
     this.landKey = key({ class: 'main', words: 'Settle here', act: () => visit.act() });
     this.undoKey = key({

@@ -264,8 +264,6 @@ export class Visit {
   /** The way of the star to another hour: the first evening after the landing, or an eclipse. */
   private evening: { from: number; to: number; start: number; seconds: number } | null = null;
   private dirty = true;
-  /** How far a day that a hand has pulled to has come. The town still has to follow. */
-  private pulled: 'said' | 'shown' | null = null;
   private movingUntil = 0;
   /** Counts the runs, so that a stopped one cannot speak for the next. */
   private runTicket = 0;
@@ -733,19 +731,6 @@ export class Visit {
     this.moveTo(day);
   }
 
-  /**
-   * Goes to a day under a hand that may go on. The next picture shows the day, and the town follows
-   * with the one after it, because that takes longer. Of several days in between, it gets the last.
-   */
-  pullTo(day: number): void {
-    if (!this.run) return;
-    this.stopYears();
-    this.day = clamp(day, 0, this.lastDay);
-    this.pulled ??= 'said';
-    this.face.move(this.day);
-    this.redraw();
-  }
-
   /** Chooses the hour of the day, as a share of it, or the day in the sky where no star moves. */
   chooseHour(share: number): void {
     this.say(null);
@@ -895,9 +880,9 @@ export class Visit {
     if (this.host === null) this.view.retarget();
   }
 
-  /** Gives the window at the end of the way down back to whoever lives there. See `View.follow`. */
-  private leaveHost(isMoving = false): void {
-    if (this.host !== null) this.view.follow(null, isMoving);
+  /** Gives the window at the end of the way down back to whoever lives there. */
+  private leaveHost(): void {
+    if (this.host !== null) this.view.follow(null);
     this.host = null;
     this.keepsUp = false;
   }
@@ -1443,13 +1428,12 @@ export class Visit {
   }
 
   moveTo(target: number): void {
-    this.pulled = null;
     if (!this.run) return;
     const last = this.lastDay;
     this.say(null);
     this.day = clamp(target, 0, last);
     // Whoever is gone leaves the room to others.
-    if (this.host !== null && this.host !== this.hostToday()) this.leaveHost(true);
+    if (this.host !== null && this.host !== this.hostToday()) this.leaveHost();
     this.view.setMoment(this.dayInView, this.clock);
     this.face.move(this.day);
     this.face.showSummary();
@@ -1696,12 +1680,6 @@ export class Visit {
     // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
     if (now >= this.reshapeAt) this.resize();
     this.attend(now);
-    if (this.pulled === 'shown') {
-      // Both together would be one long stop, so the next picture draws the town.
-      this.moveTo(this.day);
-      return;
-    }
-    if (this.pulled) this.pulled = 'shown';
     // Each of them says whether something moves in the picture. All have to run.
     const moves = [
       now < this.movingUntil,
