@@ -10,9 +10,10 @@ import {
 } from '../../src/core/shared.ts';
 import { ABOARD } from '../../src/view/errands.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
-import { FORK_LONG } from '../../src/view/objects/haulage.ts';
+import { DOLLY, FORK_LONG } from '../../src/view/objects/haulage.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
-import { piecesOn, RACK } from '../../src/view/objects/plots.ts';
+import { LOAD_VARIANTS, piecesOn, RACK } from '../../src/view/objects/plots.ts';
+import { PORCH } from '../../src/view/objects/porch.ts';
 import { afterActs, MOST_ACTS, type RaisedModel } from '../../src/view/objects/raising.ts';
 import { besideOf, isIn, isThrough, routeAround, type Block } from '../../src/view/routes.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -295,6 +296,17 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     ] as const) {
       const living = townOn(day);
       expect(watchClosely(living, seconds).acts, `on day ${day}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('gets nothing that is too high for its porch', () => {
+    for (let variant = 1; variant < LOAD_VARIANTS; variant += 1) {
+      const corners = objectModel('loose-piece', variant).levels[0]!.mesh!.geometry.getAttribute(
+        'position',
+      );
+      const highest = Math.max(...Array.from({ length: corners.count }, (_, i) => corners.getY(i)));
+      // The bar at its front edge lies a little below the cloth.
+      expect(DOLLY.up + highest, `piece ${variant}`).toBeLessThan(PORCH.front - 0.075);
     }
   });
 

@@ -25,8 +25,11 @@ const WINDOW = { left: 0.62, right: 1.52, foot: 0.95, top: 1.8 };
 const DOOR = { left: 0.55, right: 1.6, foot: 0, top: 2 };
 /** How high the lower edge of half a gable is, in meters. */
 const EAVES = 1.15;
-/** Timbers of a frame that count as one panel, how long they are, and how thick, in meters. */
-const TIMBER = { each: 3, long: 3.5, thick: 0.095 };
+/**
+ * Timbers of a frame that count as one panel, how long they are, and how thick, in meters. Upright on a
+ * dolly, they have to pass below the front edge of a porch, see `porch.ts`.
+ */
+const TIMBER = { each: 3, long: 2.45, thick: 0.095 };
 /** A roll of canvas, in meters. One lies there for every two panels. */
 const ROLL = { radius: 0.15, long: 2.05 };
 
