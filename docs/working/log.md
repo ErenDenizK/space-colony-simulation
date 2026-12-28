@@ -568,3 +568,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **An address is lost while its town is on the way.** The page wrote the address anew as soon as the world stood, and the town that was asked for came later. A reload in between ended on an empty world. A test that reloads only at the end does not find it.
 - **What moves nothing in the picture can still take an evening.** Stones for the dead without shadows looked like a wrong limit in one line. Lifting the limit changed the stones and not the ground. The picture said so within a minute, the code did not.
 - **A walk with the wrong device ran nowhere, and an older file looked like its result.** The only earlier walk of a tablet was a blind one, on a software card, that ended at the opening. Read `card` and `wish` in `flow.json` before using it as a "before".
+
+## 2026-12-28: What a repair of the clouds costs
+
+- **A repair can be right and still not be worth its price.** Between 5 and 1 km, clouds show thin slices. The version that looks right costs 3.3 to 4.3 ms for each picture on the owner's Mac, where the gate was 1 ms. A cheaper one has no slices, but it cuts pieces off a cloud while the eye comes closer, which is worse than the fault. Three versions in between cost 1.5 to 3.5 ms. So the slices stay, and the gate was written down before anybody saw a picture.
+- **Films find what paths of the eye do not.** The turns between windows had passed every test of speed and height. On a film, the room behind the old window changed its people while one still looked at it.
