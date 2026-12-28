@@ -376,9 +376,9 @@ function growUp(context: ColonyContext, people: readonly Person[]): void {
       // Practice makes a specialist, but only as far as someone can teach the rest.
       const known = 0.55 + 0.45 * Math.min(1, state.society.technology + 0.4);
       const ceiling = Math.min(known, skillCeiling(state));
-      if (person.skill < ceiling) person.skill += (ceiling - person.skill) * 0.09 * years;
-      // Nobody forgets a trade at once, only because others learn it too.
-      else person.skill += (ceiling - person.skill) * 0.03 * years;
+      // Nobody forgets a trade at once, only because the town now teaches everybody a little.
+      const pace = ceiling < known && person.skill > ceiling ? 0.03 : 0.09;
+      person.skill += (ceiling - person.skill) * pace * years;
     }
   }
   if (state.clock.step % 9 !== 0) return;

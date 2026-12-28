@@ -194,7 +194,7 @@ function tellLost(state: ColonyState, lost: readonly Structure[]): void {
 export const liftSystem: ColonySystem = {
   id: 'lift',
   purpose: 'Compares the lift of the balloons with the weight they carry.',
-  reads: ['people', 'structures', 'projects', 'stocks', 'shortages', 'clock'],
+  reads: ['people', 'structures', 'projects', 'stocks', 'shortages', 'clock', 'ways'],
   writes: ['stocks', 'flows', 'structures', 'people', 'society', 'shortages', 'log'],
   step(context) {
     const { state, facts } = context;

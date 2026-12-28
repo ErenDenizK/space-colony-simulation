@@ -64,7 +64,7 @@ const NATURE = 0.75;
 const GREW_UP_WITH = 0.55;
 const USED_TO = 0.15;
 /** Share of the grown-ups that has to regret a way before anybody says it aloud. */
-const REGRETS = 0.6;
+const REGRETS = 0.75;
 /** A blow brings a question up for this long. */
 const FRESH_DAYS = 420;
 
