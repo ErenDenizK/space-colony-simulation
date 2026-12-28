@@ -1,19 +1,25 @@
 /** Causes that are tried and not only told: one event is taken out, and the town lives again. */
 
 import { describe, expect, it } from 'vitest';
-import { sayCause, sayFindings } from '../../src/core/colony/cause-words.ts';
+import {
+  sayCause,
+  sayFindings,
+  sayPhase,
+  whatHoldingOnMeans,
+} from '../../src/core/colony/cause-words.ts';
 import {
   costOf,
-  Inquiry,
-  joinCauses,
   judge,
   whatDecided,
   type Findings,
   type TriedCause,
+  type TriedLanding,
 } from '../../src/core/colony/causes.ts';
 import { runColony, runColonyUntil } from '../../src/core/colony/engine.ts';
-import { undoingOf } from '../../src/core/colony/undo.ts';
+import { EVENT_TYPES } from '../../src/core/colony/events.ts';
+import type { Life } from '../../src/core/colony/second-lives.ts';
 import type { ColonyEvent, EventKind } from '../../src/core/colony/types.ts';
+import { undoingOf } from '../../src/core/colony/undo.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
@@ -61,6 +67,28 @@ describe('taking an event out of the past', () => {
       if (['landing', 'birth', 'built', 'repaired', 'end'].includes(event.kind))
         expect(undoingOf(state, event)).toBeNull();
   });
+
+  it('has a case for every kind of event, and refuses one that nobody has thought of', () => {
+    const { state } = towns[0]!;
+    const [some] = state.log;
+    // If this fails, a new kind of event has no case in `undoingOf()` in src/core/colony/undo.ts.
+    for (const kind of Object.keys(EVENT_TYPES) as EventKind[])
+      expect(() => undoingOf(state, { ...some!, kind }), kind).not.toThrow('has no case');
+    const unknown = { ...some!, kind: 'meteor of cheese' } as unknown as ColonyEvent;
+    expect(() => undoingOf(state, unknown)).toThrow(
+      'undoingOf() has no case for events of the kind "meteor of cheese"',
+    );
+  });
+
+  it('puts a question beside everything that can be taken out', () => {
+    for (const { state } of towns)
+      for (const event of state.log) {
+        const undoing = undoingOf(state, event);
+        if (!undoing) continue;
+        expect(undoing.question).toMatch(/^(Did|Would|Was) .+\?$/);
+        expect(undoing.label).toMatch(/^With(out)? [^.]+$/);
+      }
+  });
 });
 
 describe('the measure of doubt', () => {
@@ -100,105 +128,157 @@ describe('the measure of doubt', () => {
   });
 });
 
-describe('the search for what decided an end', () => {
-  // A town on Mars that voted to go home in its third year, after a storm in the dark and cold.
-  const experiment = createExperiment(findPreset('mars'), 1);
-  const inquiry = new Inquiry(experiment);
-  const { state } = inquiry.whole;
-  const storm = state.log.find(({ kind, weight }) => kind === 'storm' && weight === 2)!;
-
-  it('finds that the town would have held on without the storm', () => {
-    while (inquiry.ask(storm));
-    const cause = inquiry.causeOf(storm)!;
-    expect(cause.verdict).toBe('decided');
-    expect(cause.least).toBeGreaterThan(0);
-    expect(cause.now.livedOn).toBeGreaterThan(cause.was.livedOn);
-    expect(sayCause(cause)[0]).toBe('This decided it.');
-  });
-
-  it('gives the same answer when two hands share the lucks', () => {
-    const parts = [0, 1].map((index) => {
-      const half = new Inquiry(experiment, { hand: { index, of: 2 } });
-      for (let i = 0; i < 8; i += 1) half.ask(storm);
-      return half.causeOf(storm)!;
-    });
-    const alone = new Inquiry(experiment);
-    for (let i = 0; i < 16 && alone.ask(storm); i += 1);
-    const joined = joinCauses(parts)!;
-    expect(joined.pairs.of).toBe(8);
-    expect(joined.pairs).toEqual(alone.causeOf(storm)!.pairs);
-  });
-
-  it('asks only about towns that have ended', () => {
-    const alive = { ...createExperiment(findPreset('mars'), 2), years: 2 };
-    expect(() => new Inquiry(alive)).toThrow('has not ended');
-  });
-});
-
 describe('the answer in words', () => {
-  const chance = (day: number, livedOn: number) => ({ day, livedOn, of: 20 });
-  const nothing: Findings = { lives: 0, chances: [], causes: [], suspects: 0, landings: [] };
-
-  it('says that nobody can tell before anything is known', () => {
-    expect(whatDecided(nothing).kind).toBe('open');
-    expect(sayFindings(nothing, 5000)).toEqual(['Nobody can tell yet what decided it.']);
-  });
-
-  it('tells what a few lives show so far, without calling it an answer', () => {
-    const few = (day: number, livedOn: number) => ({ day, livedOn, of: 2 });
-    const [first, second] = sayFindings(
-      { ...nothing, chances: [few(0, 2), few(900, 1), few(1800, 0)] },
-      3700,
+  const town = { name: 'Kestrel', day: 5110 };
+  /** Twenty lives, of which some hold on, and the others starve in year 9. */
+  const lives = (livedOn: number, of = 20): Life[] =>
+    Array.from({ length: of }, (_, i) =>
+      i < livedOn
+        ? { livesOn: true, day: 8760, end: null }
+        : { livesOn: false, day: 9.5 * 365, end: 'hunger' },
     );
-    expect(first).toBe('Nobody can tell yet what decided it.');
-    expect(second).toBe(
-      'So many of them lasted 10 years longer than year 10 so far: 2 of 2 from the landing on, 1 of 2 from year 2 on, and 0 of 2 from year 4 on.',
-    );
-  });
-
-  it('goes back to the landing where hardly any such town lasts', () => {
-    const [first, second] = sayFindings(
-      { ...nothing, chances: [chance(0, 0), chance(900, 0)] },
-      5110,
-    );
-    expect(first).toBe('It was decided on the day of the landing.');
-    expect(second).toContain('None of 20 towns');
-  });
-
-  it('blames the landing where another one would have saved most towns', () => {
-    const saved = {
+  const chance = (day: number, livedOn: number) => ({ day, lives: lives(livedOn) });
+  const nothing: Findings = { chances: [], causes: [], landings: [] };
+  const undoing = {
+    label: 'Without the fever',
+    question: 'Did the fever decide it?',
+    event: 7,
+    day: 700,
+    until: 730,
+    isGift: false,
+  };
+  const event = { id: 7, day: 720, kind: 'outbreak', text: 'A fever spreads.' };
+  const cause = (was: number, now: number, verdict: TriedCause['verdict'], more = {}) =>
+    ({
+      undoing: { ...undoing, ...more },
+      event,
+      was: lives(was),
+      now: lives(now),
+      pairs: { of: 20, saved: Math.max(0, now - was), spoiled: 0 },
+      cost: (now - was) / 20,
+      verdict,
+      after: new Set<number>(),
+    }) as unknown as TriedCause;
+  const landing = (now: number, verdict: TriedLanding['verdict']) =>
+    ({
       label: 'With twice the cargo',
-      was: { livedOn: 4, of: 20 },
-      now: { livedOn: 19, of: 20 },
-      verdict: 'decided',
-    } as unknown as Findings['landings'][number];
-    const chances = [chance(0, 4), chance(900, 0)];
-    const lines = sayFindings({ ...nothing, chances, landings: [saved] }, 5110);
-    expect(lines[1]).toContain('Only 4 of 20 towns');
-    expect(lines[2]).toBe('With twice the cargo, 19 of 20 do.');
+      was: lives(0),
+      now: lives(now),
+      verdict,
+    }) as unknown as TriedLanding;
+
+  it('counts towns, as a visitor would say it', () => {
+    expect(sayCause(cause(3, 18, 'decided'), town)).toEqual([
+      'It made the difference.',
+      'Three of 20 such towns held on. Without the fever, 18 did.',
+    ]);
+    expect(whatHoldingOnMeans(town)).toBe(
+      'To hold on is to live 10 years longer than Kestrel did, to year 24.',
+    );
+  });
+
+  it('says what ended the others where a cause changed nothing', () => {
+    expect(sayCause(cause(0, 0, 'nothing'), town)).toEqual([
+      'No. They were lost already.',
+      'None of 20 such towns held on. Without the fever, none did either.',
+      'All 20 ended when the food ran out, around year 9.',
+      'And yet Kestrel went on living for 12 years after that day.',
+    ]);
+    expect(sayCause(cause(19, 20, 'nothing'), town)).toEqual([
+      'No. The town could have got over it.',
+      'Nineteen of 20 such towns held on. Without the fever, 20 did.',
+      'Whatever ended the town came later.',
+    ]);
+    expect(sayCause(cause(9, 12, 'open'), town)[0]).toBe('Too close to call.');
+  });
+
+  it('never says a share, a range, or how long the computer took', () => {
+    const all = [
+      ...sayCause(cause(3, 9, 'part'), town),
+      ...sayFindings({ ...nothing, chances: [chance(0, 18), chance(3650, 2)] }, town, true).lines,
+      ...sayFindings({ ...nothing, chances: [chance(0, 0)] }, town, true).lines,
+      sayPhase({ kind: 'years' }, { ...nothing, chances: [chance(0, 18)] }),
+    ];
+    for (const told of all) {
+      const line = typeof told === 'string' ? told : `${told.text} ${told.counts}`;
+      expect(line).not.toMatch(/%|percent|between \d|seconds|\d+ to \d+|up to/);
+      expect(line, line).toMatch(/^[A-Z0-9].*[.?]$/);
+    }
+  });
+
+  it('says nothing as long as nothing is known', () => {
+    expect(whatDecided(nothing, false).kind).toBe('open');
+    expect(sayFindings(nothing, town, false)).toEqual({ headline: '', lines: [] });
+  });
+
+  it('says when a town was lost on the day of its landing, and how long it lived all the same', () => {
+    const findings = { ...nothing, chances: [chance(0, 0)], landings: [landing(17, 'decided')] };
+    expect(sayFindings(findings, town, true)).toEqual({
+      headline: 'Kestrel was lost on the day it landed.',
+      lines: [
+        'We let 20 such towns land, each with other luck. None held on.',
+        'All 20 ended when the food ran out, around year 9. Kestrel went on living for 14 years, so its people did better than most.',
+        'With twice the cargo, 17 of 20 held on.',
+      ],
+    });
+    const hopeless = { ...findings, landings: [landing(0, 'nothing')] };
+    expect(sayFindings(hopeless, town, true).lines.at(-1)).toBe(
+      'We also landed them with twice the cargo. None of it was enough.',
+    );
+  });
+
+  it('names the year in which a town was lost, and how many years it went on living', () => {
+    const chances = [chance(0, 18), chance(730, 1), chance(2000, 0)];
+    const { headline, lines } = sayFindings(
+      { ...nothing, chances, causes: [cause(1, 18, 'decided')] },
+      town,
+      true,
+    );
+    expect(headline).toBe('Kestrel was lost in year 2.');
+    expect(lines).toEqual([
+      'We let 20 such towns land, each with other luck. Eighteen held on.',
+      {
+        year: 1,
+        text: 'A fever spreads.',
+        counts: 'After that, one of 20 held on. Without the fever, 18 did.',
+      },
+      'Kestrel went on living for 12 years after that.',
+    ]);
+  });
+
+  it('leaves the headline open until the search is over', () => {
+    const findings = { ...nothing, chances: [chance(0, 18)], causes: [cause(1, 18, 'decided')] };
+    expect(sayFindings(findings, town, false).headline).toBe('');
+  });
+
+  it('blames nobody who died of what decided the end', () => {
+    const storm = cause(1, 18, 'decided');
+    const death = {
+      ...cause(1, 17, 'decided', { event: 8 }),
+      event: { ...event, id: 8, kind: 'death' },
+      after: new Set([7]),
+    } as unknown as TriedCause;
+    const answer = whatDecided(
+      { ...nothing, chances: [chance(0, 18)], causes: [storm, death] },
+      true,
+    );
+    expect(answer.kind === 'event' && answer.causes).toEqual([storm]);
   });
 
   it('says so where the chance fades and no single thing takes it', () => {
     const chances = [chance(0, 18), chance(3650, 16), chance(7300, 3)];
-    const [first, second] = sayFindings({ ...nothing, chances }, 9000);
-    expect(first).toBe('No single thing that we tried decided it.');
-    expect(second).toContain('In year 10');
+    const findings = { ...nothing, chances };
+    const { headline, lines } = sayFindings(findings, { ...town, day: 9000 }, true);
+    expect(headline).toBe('Kestrel was lost little by little.');
+    expect(lines[0]).toBe(
+      'In year 10, 16 of 20 such towns still held on. In year 20, only three did.',
+    );
     // As long as something could still have done it, nobody says that nothing did.
-    expect(whatDecided({ ...nothing, chances, suspects: 1 }).kind).toBe('open');
+    expect(whatDecided(findings, false).kind).toBe('open');
   });
 
-  it('keeps apart what was lost already and what nobody can tell', () => {
-    const cause = {
-      undoing: { label: 'Without the storm', until: 800, isGift: false },
-      was: { livedOn: 0, of: 20 },
-      now: { livedOn: 0, of: 20 },
-      cost: 0,
-      least: -0.1,
-      most: 0.1,
-      verdict: 'nothing',
-      instead: [],
-    } as unknown as TriedCause;
-    expect(sayCause(cause)[0]).toContain('lost already');
-    expect(sayCause({ ...cause, verdict: 'open', most: 0.4 })[0]).toContain('Nobody can tell yet');
+  it('calls luck what nothing explains', () => {
+    const findings = { ...nothing, chances: [chance(0, 11), chance(3650, 9)] };
+    expect(sayFindings(findings, town, true).headline).toBe('It hung on luck.');
   });
 });

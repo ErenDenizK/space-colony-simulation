@@ -13,8 +13,10 @@
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { Inquiry, whatDecided } from '../src/core/colony/causes.ts';
+import { oddsOf, whatDecided } from '../src/core/colony/causes.ts';
+import { Inquiry, lookInto } from '../src/core/colony/inquiry.ts';
 import { writeReport } from '../src/core/colony/report.ts';
+import { Past } from '../src/core/colony/second-lives.ts';
 import { DAYS_PER_YEAR, type ColonyEvent } from '../src/core/colony/types.ts';
 import { undoingOf } from '../src/core/colony/undo.ts';
 import { createExperiment } from '../src/core/experiment.ts';
@@ -27,7 +29,8 @@ const AFTER = 10;
 const FOLLOWED = 40;
 /** Pairs that every event gets. Its cost is taken from these alone, so that no event counts more. */
 const PAIRS = 5;
-const MOST_LIVES = 400;
+/** Lives after which the search for an end tries nothing new, as on the page. */
+const PATIENCE = 400;
 
 interface Row {
   town: string;
@@ -38,7 +41,6 @@ interface Row {
   isGift?: boolean;
   /** For `ends`: the answer, and what became of the first thing that the report names. */
   year?: number;
-  lives?: number;
   named?: string;
   decided?: string[];
   landing?: [livedOn: number, of: number];
@@ -77,10 +79,12 @@ const nameOf = ({ kind, shortage }: ColonyEvent): string =>
 
 function weighKinds({ town, planet, luck }: (typeof towns)[number]): void {
   const experiment = createExperiment(planet, luck, {}, FOLLOWED);
-  const inquiry = new Inquiry(experiment, { goalOf: (day) => day + AFTER * DAYS_PER_YEAR });
+  const past = new Past(experiment);
+  const inquiry = new Inquiry(past.whole, { goalOf: (day) => day + AFTER * DAYS_PER_YEAR });
+  const { state } = past.whole;
   const byKind = new Map<string, ColonyEvent[]>();
-  for (const event of inquiry.whole.state.log) {
-    const undoing = undoingOf(inquiry.whole.state, event);
+  for (const event of state.log) {
+    const undoing = undoingOf(state, event);
     if (undoing?.event === event.id)
       byKind.set(nameOf(event), [...(byKind.get(nameOf(event)) ?? []), event]);
   }
@@ -91,44 +95,45 @@ function weighKinds({ town, planet, luck }: (typeof towns)[number]): void {
     const event = new RandomStream(town, kind).pick(
       events.filter(({ weight }) => weight === heaviest),
     );
-    while ((inquiry.causeOf(event)?.pairs.of ?? 0) < PAIRS && inquiry.ask(event));
+    const isGift = undoingOf(state, event)!.isGift;
+    // The first lives of the first look. The others are only asked for where they may tell more.
+    const first = inquiry.wantedFor(event).filter(({ luck }) => luck <= PAIRS);
+    for (const errand of first) inquiry.learn(errand, past.live(errand));
     const { cost, pairs } = inquiry.causeOf(event)!;
     // One pair that differs may be luck. From two on, more of them have to tell.
-    if (Math.abs(pairs.saved - pairs.spoiled) > 1) while (inquiry.ask(event));
-    const { verdict, undoing } = inquiry.causeOf(event)!;
-    keep({ town, kind, cost, verdict, isGift: undoing.isGift });
+    if (Math.abs(pairs.saved - pairs.spoiled) > 1) lookInto(past, inquiry, event);
+    keep({ town, kind, cost, verdict: inquiry.causeOf(event)!.verdict, isGift });
   }
   keep({ town, kind: 'done' });
 }
 
 function findEnd({ town, planet, luck }: (typeof towns)[number]): void {
   const experiment = createExperiment(planet, luck);
-  let inquiry: Inquiry;
-  try {
-    inquiry = new Inquiry(experiment);
-  } catch {
+  const past = new Past(experiment);
+  const { state } = past.whole;
+  if (!state.outcome) {
     keep({ town, kind: 'alive' });
     return;
   }
-  const { state } = inquiry.whole;
+  const inquiry = new Inquiry(past.whole, { patience: PATIENCE });
   // The report names the root of its trail first. What cannot be taken out leads on to the next.
-  const named = writeReport(inquiry.whole)
+  const named = writeReport(past.whole)
     .chain.flatMap(({ event }) => (event === null ? [] : [state.log[event]!]))
     .findLast((event) => undoingOf(state, event) !== null);
-  while (named && inquiry.ask(named));
-  for (let i = 0; i < MOST_LIVES && inquiry.next(); i += 1);
+  lookInto(past, inquiry);
+  if (named) lookInto(past, inquiry, named);
   const findings = inquiry.findings();
-  const answer = whatDecided(findings);
+  const answer = whatDecided(findings, true);
+  const { livedOn, of } = oddsOf(findings.chances[0]!.lives);
   keep({
     town,
     kind: answer.kind,
-    year: state.outcome!.day / DAYS_PER_YEAR,
-    lives: findings.lives,
+    year: state.outcome.day / DAYS_PER_YEAR,
     named: named ? inquiry.causeOf(named)!.verdict : 'cannot be taken out',
     decided: findings.causes
       .filter(({ verdict }) => verdict === 'decided')
       .map(({ event }) => nameOf(event)),
-    landing: [findings.chances[0]!.livedOn, findings.chances[0]!.of],
+    landing: [livedOn, of],
     saves: findings.landings.filter(({ verdict }) => verdict === 'decided').map((one) => one.label),
   });
 }
