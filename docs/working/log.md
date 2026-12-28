@@ -660,6 +660,6 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 ## 2026-12-28: One weather joins the smooth pages
 
-- **A merge without a conflict would have kept the page shut.** One branch waited for the weather map before the first picture, and got its day from pictures that were drawn meanwhile. The other had stopped drawing behind the still picture. Tests, types, and shaders passed. Whoever waits for something has to ask who sets it off.
+- **A merge without a conflict would have kept the page shut.** One branch waited for the weather map before the first picture, and got its day from pictures that were drawn meanwhile. The other had stopped drawing behind the still picture. It was found by reading, and the page was never run without the repair. Tests, types, and shaders had nothing to say about it. Whoever waits for something has to ask who sets it off.
 - **A clear day by number was a gray one to the eye.** The rule took the mean of the whole sky and gave up an open sky with a giant for a deck. One sheet of 24 days with the number written on each showed it. Measure what stands in the picture.
 - **`git stash push` can fail with an error and still have stashed.** Worktrees share one list, so a `pop` after it may take what belongs to somebody else. Copy files instead.
