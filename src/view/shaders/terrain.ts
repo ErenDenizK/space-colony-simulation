@@ -1322,13 +1322,16 @@ void main() {
   vec3 result = vec3(0.0);
   float mirrors = 0.0;
   float imaged = 0.0; // share of this light that is a mirror image in ice
+  float dug = 1.0;
+#ifdef VENTS
+  vec2 fresh = vec2(0.0);
+#endif
   if (!isOpen) {
 #ifdef VENTS
-    vec2 fresh = molten(planet, away);
+    fresh = molten(planet, away);
     layFlows(color, n);
     color = mix(color, FRESH_ROCK, 0.93 * fresh.x);
 #endif
-    float dug = 1.0;
 #ifdef CRATERS
     float strewn = 0.8;
 #ifdef VENTS
@@ -1351,7 +1354,26 @@ void main() {
     }
     n = leaned(n, up, craters.slope * dug);
     filled = -up * vHole;
-    Light light = lightAt(vPosition + up * settled.lift, n, open * mix(1.0, craters.open, dug), uPlain);
+  }
+  // The light on the ground, and the light on level water: the sea, what a wave leaves on the beach, and
+  // puddles. Few places need both. In the text it stands once, because it is long, and the card pays for it
+  // at every pixel of this program.
+  Light light;
+  Light calm;
+  bool isWet = isOpen;
+#ifdef SEA
+  isWet = isWet || soaked > 0.01 || wet * (1.0 - ice) > 0.0;
+#endif
+#ifdef WETTED
+  isWet = isWet || (wetness.under > 0.01 && ruled * max(wetness.under, wetness.gloss) > 0.01);
+#endif
+  for (int i = isOpen ? 1 : 0; i < (isWet ? 2 : 1); i++) {
+    bool onLand = i == 0;
+    Light one = lightAt(onLand ? vPosition + up * settled.lift : vPosition, onLand ? n : up, onLand ? open * mix(1.0, craters.open, dug) : openSea, uPlain);
+    if (onLand) light = one;
+    else calm = one;
+  }
+  if (!isOpen) {
 #if defined(SEA) && defined(WETTED)
     // Only the flat has no map that could tell what stands before its star.
     light.star *= mix(1.0, starFree(), bedShare(vPosition.xz));
@@ -1372,7 +1394,7 @@ void main() {
     if (ruled * max(wetness.under, wetness.gloss) > 0.01) {
       // A skin of water lies as the ground does, and so does its light. Only what stands is level.
       Light level_ = light;
-      if (wetness.under > 0.01) level_ = lightAt(vPosition, up, openSea, uPlain);
+      if (wetness.under > 0.01) level_ = calm;
       // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
       vec3 body = uPlain * 0.3;
       vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
@@ -1422,15 +1444,14 @@ void main() {
     }
 #endif
     // A film of water is left on the beach for a moment and shines.
-    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
+    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
 #endif
   }
 #ifdef SEA
   if (wet * (1.0 - ice) > 0.0) {
-    Light above = lightAt(vPosition, up, openSea, uPlain);
     // It adds foam to the shore, so it comes before the water. No deck floats where the bed shows.
     float under = isOpen && uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), above, shore) * under;
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), calm, shore) * under;
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
     mirrors *= 1.0 - wet * (1.0 - ice);

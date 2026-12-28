@@ -185,6 +185,16 @@ describe('programs for the graphics card', () => {
     }
   });
 
+  it('hold the light on the ground and on water once', () => {
+    const grounds = variantsOf(TERRAIN_FRAGMENT).filter((one) => !('PAGE' in one));
+    for (const defines of grounds) {
+      const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
+      const main = text.slice(text.indexOf('void main()'));
+      expect(main.match(/\blightAt\(/g), JSON.stringify(defines)).toHaveLength(1);
+      expect(main).not.toMatch(/\blightIn\(/);
+    }
+  });
+
   it.each(programs)('%s never raises a number below 0 to a power', (_, source) => {
     // The cosine of two directions can come out a little above 1, and some cards then draw a hole.
     // A phase comes from `fract`, which stays below 1.
