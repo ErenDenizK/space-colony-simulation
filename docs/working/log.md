@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: Places to look from, before the proof
+
+- **A doubter before the first picture was worth more than ten pictures.** The score for places looked right, and one side wall of every house had its light the wrong way round. On 8 of 30 worlds the "low star" stood behind the land. Both would have been blamed on the taste of the judges.
+- **A rule from loved pictures holds only where they were taken.** All of them had air, so the score looked past the star. On worlds without air, that shows the black side of every home. Five drawn worlds showed it at once.
+- **The room was pale because of its lamps, and not because years ran.** A film showed a room on Mars go pale while years passed, and the report blamed the years and the same smog that burned a window on Titan white. It was neither. More people had moved in. One lamp burned at first and four later, each added its full light, and only the first threw a shadow. What changes at the same time as a fault is not yet its cause.
+
 ## 2026-12-28: The turn between two windows, after a review
 
 - **A single pair of homes proves nothing about a turn.** The flight had been checked on some pairs and looked right. A run over some hundred pairs in each of several towns found the ones that pass right over the hill or face nearly the same way. Then the same run after each repair found what the repair had broken: once a jump of 99 m, once a jolt over the hill.
