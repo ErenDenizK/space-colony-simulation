@@ -10,11 +10,6 @@ import { RAY } from './passes.ts';
  * explain the new samples? Something thinner than a sample is hit by some of them and missed by
  * others, so a single one that differs says nothing. Only what differs by more than that is new.
  *
- * While the eye itself moves, nothing is added up: each picture stands for itself. What a post has
- * just uncovered was never seen before, and the memory has the post there, once for each picture.
- * Those were the rows of dots beside everything thin. The last picture of a way is where the memory
- * begins, so nothing jumps when the eye comes to rest.
- *
  * The fourth value counts how much a pixel has gathered: 1 is a sample right in its middle.
  */
 export const MOST_PEOPLE = 24;
@@ -29,7 +24,6 @@ uniform mat4 uBefore; // from a place relative to the eye to where the last pict
 uniform vec3 uTravelled; // way of the eye since then, in meters
 uniform vec2 uShift; // way of the samples, in pixels of the new picture
 uniform vec3 uMemory; // most that is gathered where the picture stands still, where it moves, and at rest
-uniform int uAlone; // 1 if the eye moves, 2 if the edges of its pictures have stairs besides
 uniform float uRests; // 1 if nothing at all has changed since the last picture
 uniform int uPeople; // how many people walk in the picture
 uniform vec4 uPerson[${MOST_PEOPLE}]; // the middle of somebody in the picture, and half their size
@@ -65,7 +59,7 @@ vec3 joined(vec3 c) {
 }
 
 /** Reads between pixels without blurring (Catmull and Rom), in five steps instead of sixteen. */
-vec4 sharpAt(sampler2D image, vec2 uv, vec2 size) {
+vec4 gatheredAt(vec2 uv, vec2 size) {
   vec2 at = uv * size;
   vec2 middle = floor(at - 0.5) + 0.5;
   vec2 f = at - middle;
@@ -77,12 +71,12 @@ vec4 sharpAt(sampler2D image, vec2 uv, vec2 size) {
   vec2 a = (middle - 1.0) / size;
   vec2 b = (middle + w2 / w12) / size;
   vec2 c = (middle + 2.0) / size;
-  vec4 sum = textureLod(image, b, 0.0) * (w12.x * w12.y);
+  vec4 sum = textureLod(uGathered, b, 0.0) * (w12.x * w12.y);
   float weight = w12.x * w12.y;
-  sum += textureLod(image, vec2(b.x, a.y), 0.0) * (w12.x * w0.y);
-  sum += textureLod(image, vec2(a.x, b.y), 0.0) * (w0.x * w12.y);
-  sum += textureLod(image, vec2(c.x, b.y), 0.0) * (w3.x * w12.y);
-  sum += textureLod(image, vec2(b.x, c.y), 0.0) * (w12.x * w3.y);
+  sum += textureLod(uGathered, vec2(b.x, a.y), 0.0) * (w12.x * w0.y);
+  sum += textureLod(uGathered, vec2(a.x, b.y), 0.0) * (w0.x * w12.y);
+  sum += textureLod(uGathered, vec2(c.x, b.y), 0.0) * (w3.x * w12.y);
+  sum += textureLod(uGathered, vec2(b.x, c.y), 0.0) * (w12.x * w3.y);
   weight += w12.x * w0.y + w0.x * w12.y + w3.x * w12.y + w12.x * w3.y;
   return max(sum / weight, vec4(0.0));
 }
@@ -107,18 +101,6 @@ void main() {
     square += color * color;
     // At an outline, the background moves along with what stands before it.
     nearest = min(nearest, texelFetch(uDepth, texel, 0).r);
-  }
-  if (uAlone == 1) {
-    // Between two pixels, a color stays between those around it, so that no edge gets a halo.
-    vec3 least = colors[4];
-    vec3 most = colors[4];
-    for (int i = 0; i < 9; i++) {
-      least = min(least, colors[i]);
-      most = max(most, colors[i]);
-    }
-    vec3 color = clamp(split(sharpAt(uImage, vUv, small).rgb), least, most);
-    outColor = vec4(clamp(joined(color), 0.0, 1.0), 1.0);
-    return;
   }
   mean /= 9.0;
   vec3 spread = sqrt(max(square / 9.0 - mean * mean, vec3(0.0)));
@@ -160,11 +142,10 @@ void main() {
   // A picture that stands still is copied exactly, or it would blur a little each time.
   if (moved < 0.02 && !isPerson) gathered = texelFetch(uGathered, ivec2(gl_FragCoord.xy), 0);
   else if (clip.w > 0.0 && all(greaterThan(from, vec2(0.0))) && all(lessThan(from, vec2(1.0))))
-    gathered = sharpAt(uGathered, from, size);
+    gathered = gatheredAt(from, size);
   vec3 known = split(gathered.rgb);
   float count = min(gathered.a, uRests > 0.5 ? uMemory.z : mix(uMemory.x, uMemory.y, moves));
-  if (uAlone == 2) count = 0.0;
-  else if (uRests < 0.5) {
+  if (uRests < 0.5) {
     // What the memory shows over the area of each new sample, and how far they are from it.
     vec3 gap = vec3(0.0);
     vec3 low = colors[4];

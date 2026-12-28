@@ -9,7 +9,7 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/typ
 import { clamp } from '../core/math.ts';
 import type { Bench } from './afloat.ts';
 import { inFrame, ON_WATCH, type Watch } from './aloft.ts';
-import { heightWithHeap, placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
+import { placeOnHeap, standingBack, type Ground, type Lookout } from './lookout.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement } from './settlement.ts';
 
@@ -19,8 +19,6 @@ const BENCH = { right: -2.2, ahead: 5 };
 const ROOM = 6;
 /** The pennant, right of the eye and ahead of it, in meters. */
 const PENNANT = { right: 2.7, ahead: 8.5 };
-/** How far from its pole each of the three cords ends, in meters. See `buildings/pennant/pole.ts`. */
-const CORDS = 0.95;
 /**
  * Weight of the cloth, in kilograms per square meter. The wind has to press harder than that, or
  * the cloth hangs. Canvas for tents weighs 0.1 to 0.4.
@@ -96,18 +94,6 @@ export const feelLikeSitting = (morale: number, outdoors: number): boolean =>
 export const isEvening = (clock: number | null): boolean =>
   clock === null || (clock > 0.66 && clock < 0.9);
 
-/**
- * A pole on ground that falls away, dug in until the weights at all of its cords lie on it. The heap rounds off
- * toward its edge, where the pole stands, and the outer ones would hang half a meter in the air.
- */
-function dugIn(pole: Spot, heading: number, heightAt: Ground): Spot {
-  const feet = [1, 3, 5].map((part) => {
-    const angle = heading + (part * Math.PI) / 3;
-    return heightAt(pole.x + CORDS * Math.sin(angle), pole.z + CORDS * Math.cos(angle));
-  });
-  return { ...pole, y: Math.min(pole.y, ...feet) };
-}
-
 /** Which pennant hangs from its pole, and how the wind moves it. */
 export interface Pennant {
   variant: 0 | 1;
@@ -178,11 +164,10 @@ export function benchOn(
     back + BENCH.ahead - PENNANT.ahead,
     ground,
   );
-  const pole = dugIn(mast, wind, (x, z) => heightWithHeap(lookout, scale, x, z, ground));
   const thing = { structure: null, scale: 1, dug: true };
   return [
     ...bench(middle, lookout.heading, 0, sitters, thing),
-    { ...thing, ...pole, heading: wind, kind: 'pennant', ...pennant },
+    { ...thing, ...mast, heading: wind, kind: 'pennant', ...pennant },
   ];
 }
 
