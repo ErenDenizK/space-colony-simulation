@@ -79,6 +79,8 @@ export interface Shower {
   eaves: number;
   /** How far its cloud has closed the sky over the town, from 0 to 1. */
   closes: number;
+  /** When its first drop fell, in hours of the colony. Undefined for one that the lab asks for. */
+  begins?: number | undefined;
   /** How much of it has passed over the town, and how much of its cloud the picture shows, from 0 to 1. */
   part: number;
   shown: number;
@@ -159,11 +161,11 @@ export function rippleSpeed(meters: number, gravity: number, liquid: Liquid): nu
 }
 
 /** The weather of one moment, and how much of the cloud of its shower the picture shows. */
-export type Shown = Omit<Wetness, 'begins'> & { shown?: number };
+export type Shown = Omit<Wetness, 'begins'> & { begins?: number; shown?: number };
 
 /** The drops of a shower, and the water that it has brought so far. */
 export function fallingNow(
-  { rate, peak: hardest, water, eaves, closes, part, shown = 1 }: Shown,
+  { begins, rate, peak: hardest, water, eaves, closes, part, shown = 1 }: Shown,
   liquid: Liquid,
   facts: RainFacts,
   cloud = CLOUD_DEPTH,
@@ -175,6 +177,7 @@ export function fallingNow(
   const meanDiameter = larger / (THINNING.perMeter * Math.pow(peak, THINNING.power));
   const { kilogramsPerCubicMeter: density } = LIQUIDS[liquid];
   const shower: Shower = {
+    begins,
     rate,
     peak,
     water,
