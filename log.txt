@@ -1,7 +1,0 @@
-{"name":"Maren","worldMs":6072,"runMs":138,"outcome":{"kind":"alive","day":12780,"event":474},"structures":45}
-maren-hill {"ms":78,"eye":[-246,6,-108],"star":0.75,"error":0,"triangles":3751495,"calls":610,"textures":15,"pages":{"kept":938,"drawn":1080}}
-maren-way4 {"ms":133,"eye":[-231,4,-93],"star":0.75,"error":0,"triangles":3892976,"calls":651,"textures":15,"pages":{"kept":972,"drawn":1114}}
-maren-s0.72 {"ms":62,"eye":[-122,5,15],"star":0.75,"error":0,"triangles":3952525,"calls":556,"textures":15,"pages":{"kept":1024,"drawn":1709}}
-{"name":"Mars","worldMs":4697,"runMs":266,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
-mars-evening-hill {"ms":63,"eye":[214,17,-13],"star":0.08,"error":0,"triangles":6587206,"calls":898,"textures":15,"pages":{"kept":908,"drawn":1161}}
-mars-s0.95 {"ms":65,"eye":[116,3,68],"star":0.62,"error":0,"triangles":5840394,"calls":755,"textures":15,"pages":{"kept":1024,"drawn":1944}}
