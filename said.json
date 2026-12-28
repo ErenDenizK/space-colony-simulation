@@ -1,0 +1,62 @@
+{
+  "a4-high": {
+    "ms": 149,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4385868,
+    "calls": 691,
+    "textures": 15
+  },
+  "a4-high-land": {
+    "ms": 174,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 1708225,
+    "calls": 402,
+    "textures": 15
+  },
+  "a5-down": {
+    "ms": 171,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4168277,
+    "calls": 627,
+    "textures": 15
+  },
+  "c5-rest-down": {
+    "ms": 106,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3875374,
+    "calls": 587,
+    "textures": 15
+  }
+}
