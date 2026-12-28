@@ -146,6 +146,8 @@ const TURNS_OFF = 4.4;
 const STRAIGHT = { panel: [1.8, 1.8], cart: [1.8, 4] } as const;
 /** How far to the side they turn back, in meters. */
 const LOOP = 0.8;
+/** After so many pictures, everything asks anew how high the ground is, because it may settle. */
+const ASKS_ANEW = 24;
 /** Whoever has not been seen for so many seconds does not come back. */
 const LOST = 40;
 /** Bars and rolls that lie on a full wagon. */
@@ -310,14 +312,23 @@ export class Works {
   private readonly carts = new Carts();
   private yard: YardNow | null = null;
   private wayBetween: WayBetween = () => [];
+  /** The height of the ground. To ask for it is dear, and most things here stand still. */
   private readonly floor: (x: number, z: number) => number;
+  private readonly heights = new Map<number, { z: number; y: number }>();
+  private pictures = 0;
   private made = 0;
   private readonly luck = new RandomStream('works');
   /** Counts whatever changes about things that stand still. */
   changes = 0;
 
   constructor(floor: (x: number, z: number) => number) {
-    this.floor = floor;
+    this.floor = (x, z) => {
+      const known = this.heights.get(x);
+      if (known?.z === z) return known.y;
+      const y = floor(x, z);
+      this.heights.set(x, { z, y });
+      return y;
+    };
   }
 
   /** Whether people build on a plot act by act. */
@@ -2062,6 +2073,8 @@ export class Works {
   }
 
   private moving(): Placement[] {
+    this.pictures = (this.pictures + 1) % ASKS_ANEW;
+    if (this.pictures === 0) this.heights.clear();
     const thing = (
       kind: ObjectKind,
       variant: number,
