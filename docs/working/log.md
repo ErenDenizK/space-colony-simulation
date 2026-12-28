@@ -4,6 +4,14 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: Three faults of a turn, and a score that lost
+
+- **The fault was seen at the press and made half a minute earlier.** People in a room on Mars changed right after "Another window", so the press looked guilty. The room had been filled on the way down with a plan of people outside that was still from orbit, and one resident was missing from it. The press only made the page look again. Ask since when a thing is wrong, and not when it shows.
+- **A guess that fits the film can still name the wrong thing.** The eye jumped on Undine, and the letter guessed at a guard that keeps it clear of roofs. A log of its path, without one picture, showed that it rode on whatever floated below it, and changed its mount at each edge, by up to four meters. No test had ever asked where the sea carries the eye.
+- **The first test for the room passed without the repair.** It set the clock in another way than the film did, so the old plan was never old. Only a test that fails on the old code says anything.
+- **Two soft starts, one inside the other, are a stand-still.** Each was right alone. Together they moved the eye by two centimeters in the first half second.
+- **A score that says what makes a picture lost to one bench.** Over 12 worlds by lot, blind judges put the found place before today's view of rest in 8 of 24 pairs, and the gate was 18. A place 14 m before a lit home beat it in 18 of 24. Two people on a bench who look at their town tell a story, and a score of layers, light, and lines does not know one. Side by side, though, the twelve views of rest look like one place in twelve colors, and the found ones do not.
+
 ## 2026-12-28: Places to look from, before the proof
 
 - **A doubter before the first picture was worth more than ten pictures.** The score for places looked right, and one side wall of every house had its light the wrong way round. On 8 of 30 worlds the "low star" stood behind the land. Both would have been blamed on the taste of the judges.
