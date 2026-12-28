@@ -100,8 +100,6 @@ export interface LightInputs {
   day: number;
   /** Position within the day, from 0 at midnight to 1. Null where no star sets the rhythm. */
   clock: number | null;
-  /** How far people have switched on their lamps because a day is dark, from 0 to 1. See `lid.ts`. */
-  gloom?: number;
 }
 
 /** The rhythm that somebody lives by, the same from day to day. */
@@ -178,11 +176,8 @@ export function windowLights(inputs: LightInputs): Float32Array {
 
   const power = signs.power(day);
   const lit = signs.lit(day);
-  // By day, doors need more light than by night to be seen, and each home leaves a lamp in its front room for
-  // whoever is out (chosen by eye).
-  const gloom = atWork(clock) ? (inputs.gloom ?? 0) : 0;
   // The homes come last. First they go without the lamps at their doors.
-  const entrance = (0.7 + 2.8 * gloom) * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
+  const entrance = 0.7 * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
   const rooms = 0.45 + 0.55 * Math.min(1, power.lifeSupport / ENTRANCES_OFF);
 
   for (const stay of stays) {
@@ -192,11 +187,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
     // Whoever has a home leaves its entrance lit, so that the others find it.
     for (let lamp = HOME_LAMPS; lamp < MAX_LAMPS; lamp += 1)
       lights[row * MAX_LAMPS + lamp] = entrance;
-    if (!awakeAtHome(stay, clock)) {
-      if (gloom > 0 && stay.slot === 0)
-        lights[row * MAX_LAMPS] = Math.max(lights[row * MAX_LAMPS]!, gloom * rooms);
-      continue;
-    }
+    if (!awakeAtHome(stay, clock)) continue;
     const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
     lights[row * MAX_LAMPS + stay.slot] = Math.max(
       lights[row * MAX_LAMPS + stay.slot]!,

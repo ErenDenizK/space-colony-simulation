@@ -162,7 +162,7 @@ uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the 
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
-uniform vec4 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch; and the red and the green that the deck of a gray day leaves on the ground, against its blue
+uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
@@ -614,7 +614,7 @@ Weather weatherAt(vec3 p, float sine) {
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
   // The cloud of a storm is many times as deep as any other, and its gaps are few.
   float stormy = mix(uShower.w, 1.0, uFar);
-  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy * vec3(uFair.zw, 1.0), weather.overcast);
+  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy, weather.overcast);
   return shutBy(weather, shut, through, p);
 }
 
