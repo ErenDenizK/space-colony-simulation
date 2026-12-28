@@ -181,6 +181,23 @@ describe('the map of the weather', () => {
     exactly(day).forEach((value, i) => expect(shown.seen[i]).toBeCloseTo(value, 6));
   });
 
+  it('has caught up seconds after a page has slept', () => {
+    // Such a page tells the day of now, but never that a picture has taken longer than a tenth of a second.
+    for (const slept of [30, 60, 100, 3600]) {
+      const shown = page(203);
+      let day = 203;
+      for (let i = 0; i < 930; i += 1) shown.show((day += WEEK_AN_HOUR / 30), 1 / 30, 'lives');
+      shown.leap();
+      day += WEEK_AN_HOUR * slept;
+      shown.show(day, 0.1, 'lives');
+      for (let i = 0; i < 5 * 30; i += 1) shown.show((day += WEEK_AN_HOUR / 30), 1 / 30, 'lives');
+      expect(shown.leap(), `${slept}`).toBeLessThan(0.08);
+      exactly(day).forEach((value, i) =>
+        expect(Math.abs(shown.seen[i]! - value), `${slept}`).toBeLessThan(0.05),
+      );
+    }
+  });
+
   it('keeps as many clouds halfway between two skies as those have', () => {
     // Few clouds are the first to go. The star of r263 never moves, so its skies stay alike.
     for (const name of ['r409', 'r199', 'r263', 'r175']) {

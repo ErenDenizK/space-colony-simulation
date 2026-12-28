@@ -61,8 +61,11 @@ const MOST_STRIPS = 4;
 const AHEAD = { seconds: 24, soonest: 1.6, days: 0.1, least: 0.004 };
 /** Seconds in which the picture goes over to weather that does not follow from the one before. */
 const MELTS_SECONDS = 1.5;
-/** A clock that leaps by so many days does not pass them. */
-const LEAP_DAYS = 0.2;
+/**
+ * A clock that leaps by so many days does not pass them. Nor does that of a page that has slept: it goes
+ * on by `slept` days and more at once, and by so many `times` what its pace allows.
+ */
+const LEAPS = { days: 0.2, slept: 0.02, times: 10 };
 /**
  * Radians by which the weather goes around the planet in a second at most. In years that race by, it
  * would spin. There, the picture keeps to this speed and melts from one weather into a later one.
@@ -285,7 +288,9 @@ export class WeatherMap {
     }
     const { day, seconds } = moment;
     const passed = day - before.day;
-    const leaps = moment.seed !== before.seed || passed < 0 || passed > LEAP_DAYS;
+    const usual =
+      this.pace > 0 ? Math.max(LEAPS.times * this.pace * seconds, LEAPS.slept) : Infinity;
+    const leaps = moment.seed !== before.seed || passed < 0 || passed > Math.min(LEAPS.days, usual);
     this.measure(moment, passed, leaps);
     const most = MOST_TURN * seconds;
     if (moment.runs === 'lives' && !leaps) this.turn += clamp(-this.drift * passed, -most, most);
