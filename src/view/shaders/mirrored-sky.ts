@@ -106,6 +106,8 @@ void main() {
   vec3 thick = uCloudColor.rgb * (direct * 0.055 + uStarLight * skyAt(height, sine) / PI * 0.75 + uNight * 0.7);
   vec3 thin = uCloudColor.rgb * direct * 0.5 * lobe(0.6, cosine);
 
+  float mine = dot(normalize(from), star);
+  float bends = mix(uBend, 1.0, smoothstep(0.02, -0.06, mine));
   vec3 light = vec3(0.0);
   vec3 behind = vec3(0.0);
   vec3 kept = vec3(1.0);
@@ -118,7 +120,7 @@ void main() {
     vec3 p = from + ray * (past + 0.5 * dt);
     float r = length(p);
     float up = max(r - uRadius, 0.0);
-    sine = dot(p, star) / r;
+    sine = mix(mine, dot(p, star) / r, bends);
     vec3 gas = uGas * exp(-up / uAirShape.y);
     vec3 haze = uHaze * exp(-up / uAirShape.z);
     vec3 lost = max(gas + haze, vec3(1e-9));

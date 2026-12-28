@@ -140,8 +140,6 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec4 uAirShape; // heights in meters: of the top of the air, and over which gas and haze thin out; and 1 where a deck of clouds is all that one sees of the planet, or 0
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
-uniform vec4 uTrue; // direction to the star over the real planet, which sinks slower than the drawn one, and radius of a planet that is as round for this air as the real one
-uniform float uPace; // how many times faster the drawn star sinks
 uniform vec3 uGas;
 uniform vec3 uHaze;
 uniform vec3 uHazeAlbedo;
@@ -159,6 +157,7 @@ uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds with 2 more for every eighth by which they differ, see \`WeatherMap.apart\`
+uniform float uBend; // TRY
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things

@@ -46,7 +46,7 @@ export const LOWEST_SINE = -0.5;
 type Triple = [number, number, number];
 
 /** The air of one look, prepared for quick sampling. */
-class AirModel {
+export class AirModel {
   readonly bottom: number;
   readonly top: number;
   readonly look: Look;
@@ -126,7 +126,7 @@ function transmittanceTable(model: AirModel): AirTable {
         d < 1e-6
           ? 1
           : Math.min(1, Math.max(-1, (horizon * horizon - rho * rho - d * d) / (2 * r * d)));
-      const longer = Math.max(1, airOnWay(mu, real) / airOnWay(mu, drawn)) - 1;
+      const longer = (globalThis as any).__try?.ray === 0 ? 0 : Math.max(1, airOnWay(mu, real) / airOnWay(mu, drawn)) - 1;
       const depth: Triple = [0, 0, 0];
       const steps = 48;
       for (let i = 0; i < steps; i += 1) {
@@ -256,7 +256,10 @@ function exchange(
         before = end;
         const py = r + mu * t;
         const pr = Math.sqrt(dx * t * dx * t + py * py + dz * t * dz * t);
-        const starSine = (dx * t * flat + py * sine) / pr;
+        const drawnSine = (dx * t * flat + py * sine) / pr;
+        const T: any = (globalThis as any).__try ?? {};
+        const L = model.look;
+        const starSine = sine + (drawnSine - sine) * (T.flat ? bottom / L.gas.scaleHeight / (L.radiusKilometers / L.scaleHeightKilometers) : 1);
         model.sample(pr - bottom);
         starlightAt(model, transmittance, pr, starSine, light);
         const fx = columnOf(starSine);
@@ -382,7 +385,7 @@ function halfTurn(k: number): number {
  * Looks into the sky: from a height, under a star, at the sine `mu` above the horizon and at an angle
  * to the side of the star. What it returns is written over by the next look.
  */
-function glancer(
+export function glancer(
   model: AirModel,
   transmittance: AirTable,
   scatter: AirTable,
@@ -414,7 +417,9 @@ function glancer(
       const px = dx * t;
       const pz = dz * t;
       const pr = Math.sqrt(px * px + py * py + pz * pz);
-      const starSine = (px * flat + py * sine) / pr;
+      const drawnSine = (px * flat + py * sine) / pr;
+      const T: any = (globalThis as any).__try ?? {};
+      const starSine = sine + (drawnSine - sine) * (T.flat ? bottom / look.gas.scaleHeight / (look.radiusKilometers / look.scaleHeightKilometers) : 1);
       model.sample(pr - bottom);
       starlightAt(model, transmittance, pr, starSine, light);
       readScatter(model, scatter, pr, starSine, many);
@@ -429,18 +434,6 @@ function glancer(
     }
     return total;
   };
-}
-
-/** Light of the clear sky toward some places, each a sine above the horizon and an angle to the side of the star. */
-export function skyToward(
-  look: Look,
-  tables: AirTables,
-  sine: number,
-  places: readonly (readonly [number, number])[],
-): Triple[] {
-  const model = new AirModel(look);
-  const glance = glancer(model, tables.transmittance, tables.scatter);
-  return places.map(([mu, angle]) => [...glance(model.bottom + 1, sine, mu, angle)] as Triple);
 }
 
 /** Light from the whole upper half of the sky on level ground. */
