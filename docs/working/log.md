@@ -496,3 +496,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Two lights that stand for one thing drift apart.** The eye asked the map how open the sky is, and the rain did not, so half of the sky glowed. Both ask the same map now.
 - **A dark patch on a cloud looked like a bug in the cloud.** It was one value for shade per step, used for all parts of that step.
 - **`shoot.ts` draws in software here when nobody answers on the Mac.** It does not say so, and it takes the cores from all others. Ask first whether the Mac is there.
+
+## 2026-12-28: The weather begins to move
+
+- **Eight small maps decided what days of building could not have undone cheaply.** The design had two renewed layers. In a strip over eight days, their whirls never grew old. Lows that live came out of that strip, and so did the end of the arm that was drawn for every low: eight equal commas in a row look stamped, one alone looks fine.
+- **To move the map is cheaper than to make it.** Most of what clouds do is go along with the wind. Once the map itself goes along, that costs one angle, and only the slow change needs new maps.
+- **A test of the kind "never leaps" finds what a film does not.** A page without a card ran through weeks, years, leaps, and pauses, and the largest change from one picture to the next was the number to watch. It found a clock that stopped halfway between two moments and never arrived.
+- **A script that a shell is reading must not be edited.** The shell reads on at the old place in the new text. Two jobs had been sent, and their results had to be fetched by hand.
