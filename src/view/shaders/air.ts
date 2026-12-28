@@ -1,7 +1,6 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
 import { CLOSES, OPENS } from '../../core/planet/showers.ts';
-import { ARM } from '../../core/planet/weather-systems.ts';
 import { AIR_TABLES } from '../air.ts';
 import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST, UNEVEN, UNEVEN_STEEPER } from '../clouds.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
@@ -22,59 +21,40 @@ float starTap(int map, vec2 at, float depth) {
 }
 `;
 
-/** The arm of a front is gone where it is so many reaches away from the middle of its low. */
-const ARM_ENDS = { from: 2.2, to: 3 };
-const float = (value: number): string => value.toFixed(4);
+/**
+ * Meters from the front of a shower to its end. Invented: true ones measure 5 to 30 km, and at the pace of
+ * the page a shorter one would rush by.
+ */
+export const SHOWER_LENGTH = 37_500;
+/** The cloud of a shower is drawn so many meters around the town. */
+const SHOWER_REACH = 90_000;
 
 /**
- * The front of a storm and its rain. The cloud that rains on the town is a piece of an arm of cloud that
- * winds around a low, and the map of the weather shows the same arm from space. So it comes over the
- * horizon, takes the light from one hill after the other, and leaves in the same way. See
- * `core/planet/weather-systems.ts` for its shape, `showers.ts` for when it passes, and `stage.ts` for
- * the numbers. All places are told as the town sees them.
+ * The cloud of a shower. The wind carries it over the land, so it comes over the horizon, takes the
+ * light from one hill after the other, and leaves in the same way. See `core/planet/showers.ts` for
+ * when it does, and `stage.ts` for the numbers. All places are told as the town sees them.
  */
 const SHOWER = /* glsl */ `
-uniform vec4 uFront; // radii of the planet in a reach, or 0 without a front, width of its arm, how tightly that winds, and 1 or -1 for the way in which it does
-uniform vec4 uShower; // reaches that the front has moved past the town, the angle around y toward which it moves, how much of its rain is shown, and the share of light that comes through it
-uniform vec2 uFrontMap; // way that the front has moved on since the map was drawn, in radii, and share of the storm that the map shows
-/** Direction toward which it moves. */
+uniform vec4 uShower; // part of it that has passed over the town, the angle around y toward which it drifts, how much of it is shown, and the share of light that comes through it
+/** Direction toward which it drifts. */
 vec2 showerWay() { return vec2(sin(uShower.y), cos(uShower.y)); }
-/** Meters of its arm that pass over the town, from the first drop to the last. */
-float showerLength() { return uFront.y / max(uFront.x, 1e-3) * uRadius; }
-/** Where a place lies from the low, in reaches: along the way of the front, and away from the town. */
-vec2 fromLow(vec3 site) {
-  vec3 up = normalize(site - uCenter);
-  vec2 at = up.xz * sqrt(2.0 / max(1.0 + up.y, 0.05)) * uFront.x;
-  vec2 way = showerWay();
-  return vec2(dot(at, way) - uShower.x, uFront.w * dot(at, vec2(way.y, -way.x)) - 1.0);
-}
-/** Part of the arm that has passed over a place. As \`passedOver\` in \`weather-systems.ts\`. */
-float armPart(vec2 low) {
-  float r = max(length(low), ${float(ARM.core)});
-  float inward = max(-log(r), 0.0);
-  float outward = max(r - 1.0, 0.0);
-  float edge = uFront.z * ((${float(ARM.lags)} + ${float(ARM.winds)} * inward) * inward - (${float(ARM.lags)} + ${float(ARM.bends)} * outward) * outward);
-  float behind = mod(edge - atan(low.x, -low.y) + ${float(ARM.before)}, 2.0 * 3.14159265) - ${float(ARM.before)};
-  float width = uFront.y * (r < 1.0 ? pow(r, ${float(ARM.narrows)}) : 1.0 - ${float(ARM.tapers.share)} * smoothstep(${float(ARM.tapers.from)}, ${float(ARM.tapers.to)}, r));
-  return behind * r / width;
-}
 /** Part of the shower that has passed over a place. */
-float showerPart(vec3 site) { return armPart(fromLow(site)); }
-/** How much of it is there at all, for a place that lies so from the low. */
-float showerNear(vec2 low) { return uShower.z * (1.0 - smoothstep(${float(ARM_ENDS.from)}, ${float(ARM_ENDS.to)}, length(low))); }
+float showerPart(vec3 site) { return uShower.x - dot(site.xz, showerWay()) / ${SHOWER_LENGTH.toFixed(1)}; }
+/** How much of it is there at all. No cloud reaches around a planet. */
+float showerNear(vec3 site) {
+  return uShower.z * smoothstep(${SHOWER_REACH.toFixed(1)}, 0.6 * ${SHOWER_REACH.toFixed(1)}, length(site.xz)) * step(-0.2 * uRadius, site.y);
+}
 /** How far it has closed the sky over a place, from 0 to 1. The town goes by \`closesAt\` in \`showers.ts\`. */
 float closedOver(vec3 site) {
   if (uShower.z <= 0.0) return 0.0;
-  vec2 low = fromLow(site);
-  float part = armPart(low);
-  return showerNear(low) * smoothstep(${CLOSES[0].toFixed(3)}, ${CLOSES[1].toFixed(3)}, part) * (1.0 - smoothstep(${OPENS[0].toFixed(3)}, ${OPENS[1].toFixed(3)}, part));
+  float part = showerPart(site);
+  return showerNear(site) * smoothstep(${CLOSES[0].toFixed(3)}, ${CLOSES[1].toFixed(3)}, part) * (1.0 - smoothstep(${OPENS[0].toFixed(3)}, ${OPENS[1].toFixed(3)}, part));
 }
 /** How hard it rains at a place, against the hardest of this shower. As \`shapeAt\` in \`showers.ts\`, without gusts. */
 float rainsOver(vec3 site) {
   if (uShower.z <= 0.0) return 0.0;
-  vec2 low = fromLow(site);
-  float part = armPart(low);
-  return showerNear(low) * smoothstep(0.0, 0.3, part) * (1.0 - smoothstep(0.5, 1.0, part));
+  float part = showerPart(site);
+  return showerNear(site) * smoothstep(0.0, 0.3, part) * (1.0 - smoothstep(0.5, 1.0, part));
 }
 `;
 
@@ -240,37 +220,21 @@ vec3 hazePhase(float cosine) {
 /** Where clouds are, for programs that draw them or mirror them. Needs `AIR`. */
 export const CLOUDS = /* glsl */ `
 uniform sampler2D uCloudMap;
-/**
- * Where the map shows the weather of a direction. A front moves on in every picture, and the map is drawn
- * once. So whoever asks for a place near it is led back to where that weather was then.
- */
-vec3 asDrawn(vec3 up) {
-  if (uFrontMap.x == 0.0) return up;
-  vec2 at = up.xz * sqrt(2.0 / max(1.0 + up.y, 1e-3));
-  at -= showerWay() * uFrontMap.x * (1.0 - smoothstep(1.0, 1.9, length(at)));
-  float square = min(dot(at, at), 4.0);
-  return vec3(at * sqrt(1.0 - 0.25 * square), 1.0 - 0.5 * square).xzy;
-}
 vec2 cloudPlace(vec3 onSphere) {
-  vec3 d = asDrawn(normalize(onSphere));
+  vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
   return vec2((atan(d.z, d.x) + uShadeLeft.z) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
 
 /** Width of a texel of that map, in meters. */
 float cloudTexel() { return 2.0 * PI * uRadius / float(textureSize(uCloudMap, 0).x); }
-/** What the map says about the weather, with the storm that is under way. */
-vec2 cloudRead(vec2 uv, float level) {
-  vec4 both = textureLod(uCloudMap, uv, level);
-  return mix(both.rg, both.ba, uFrontMap.y);
-}
-/** The same for a place in the picture, where only what is larger than so many meters counts. */
+/** What the map says about a place in the picture, where only what is larger than so many meters counts. */
 float cloudSmooth(vec2 uv, float meters) {
-  return cloudRead(uv, log2(max(meters / cloudTexel(), 1.0))).x;
+  return textureLod(uCloudMap, uv, log2(max(meters / cloudTexel(), 1.0))).r;
 }
 /** The same, and beside it how much deeper than usual the clouds are there, as a normal value. */
 vec2 cloudWeather(vec3 onSphere, float meters) {
-  return cloudRead(cloudPlace(onSphere), log2(max(meters / cloudTexel(), 1.0)));
+  return textureLod(uCloudMap, cloudPlace(onSphere), log2(max(meters / cloudTexel(), 1.0))).rg;
 }
 
 /**
@@ -309,6 +273,7 @@ float cloudThrough(float depth, float sine) {
  */
 const vec3 CURLS = vec3(60.0, 140.0, 0.2);
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
+bool showsShower = false; // whether the clouds of the weather include that of a shower
 /**
  * How far inside of a small cloud of a fair day the place lies that \`cloudBorder\` was last asked for: about
  * 0 at its rim and 0.2 in its middle, and 1 where there are no such clouds. Their border stops to grow at
@@ -357,6 +322,8 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   // The thickest clouds close the last gaps. Left open, they would end like torn paper.
   float closed = smoothstep(0.98, 0.998, uCloud.x);
   border = mix(border, 1.0, closed);
+  // From below, the cloud of a shower is drawn by itself, see \`underShower\`.
+  if (showsShower) border = max(border, mix(-0.4, 1.0, closedOver(q + uCenter)));
   // A closed deck covers everything, so only its hills and valleys tell where the weather is.
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
