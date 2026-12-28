@@ -43,16 +43,12 @@ interface Lane {
   half: number;
 }
 
-/** A lane of the town, with its middle and half of its length. */
-interface NearLane extends Lane {
-  x: number;
-  z: number;
-  reach: number;
-}
-
+/** It is asked for each cell of a map, and so is `beside`. Lists for pairs would be most garbage of a town. */
 const farFrom = ({ from, to }: Lane, x: number, z: number): number => {
-  const [bx, bz] = [to[0] - from[0], to[1] - from[1]];
-  const [dx, dz] = [x - from[0], z - from[1]];
+  const bx = to[0] - from[0];
+  const bz = to[1] - from[1];
+  const dx = x - from[0];
+  const dz = z - from[1];
   const t = Math.min(1, Math.max(0, (dx * bx + dz * bz) / Math.max(1e-9, bx * bx + bz * bz)));
   return Math.hypot(bx * t - dx, bz * t - dz);
 };
@@ -86,8 +82,8 @@ class Taken {
       for (let i = from(x); i <= to(x); i += 1) {
         const at = k * this.size + i;
         if (this.cells[at]) continue;
-        const [midX, midZ] = [(i + 0.5) * CELL - this.reach, (k + 0.5) * CELL - this.reach];
-        if (isTaken(midX, midZ)) this.cells[at] = 1;
+        if (isTaken((i + 0.5) * CELL - this.reach, (k + 0.5) * CELL - this.reach))
+          this.cells[at] = 1;
       }
   }
 }
@@ -97,31 +93,46 @@ const LAID_AT_ONCE = 64;
 /** Side of the squares by which lanes are found, in meters. */
 const SQUARE = 16;
 
-/** The lanes of a town by the squares that their middles lie in, so that a site asks few of them. */
+/** Numbers of each lane in `Lanes`: x and z of both ends, and half of its width. */
+const PER_LANE = 5;
+
+/**
+ * The lanes of a town by the squares that their middles lie in, so that a site asks few of them. A
+ * large town has 100,000. As plain numbers, they take a fifth of the 23 MB that they took as things.
+ */
 class Lanes {
-  private readonly squares = new Map<number, NearLane[]>();
+  private readonly numbers: number[] = [];
+  /** For each square, the places in `numbers` at which its lanes begin. */
+  private readonly squares = new Map<number, number[]>();
   private longest = 0;
 
   add(from: Lane['from'], to: Lane['to'], half: number): void {
-    const [x, z] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const x = (from[0] + to[0]) / 2;
+    const z = (from[1] + to[1]) / 2;
     const reach = Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + half;
     this.longest = Math.max(this.longest, reach);
     const square = pairOf(Math.floor(x / SQUARE), Math.floor(z / SQUARE));
-    const lane = { from, to, half, x, z, reach };
     const there = this.squares.get(square);
-    if (there) there.push(lane);
-    else this.squares.set(square, [lane]);
+    if (there) there.push(this.numbers.length);
+    else this.squares.set(square, [this.numbers.length]);
+    this.numbers.push(from[0], from[1], to[0], to[1], half);
   }
 
   /** Those that come closer to a place than some meters. */
-  *near(x: number, z: number, away: number): Generator<NearLane> {
+  *near(x: number, z: number, away: number): Generator<Lane> {
+    const { numbers } = this;
     const most = away + this.longest;
     for (let i = Math.floor((x - most) / SQUARE); i <= Math.floor((x + most) / SQUARE); i += 1)
       for (let k = Math.floor((z - most) / SQUARE); k <= Math.floor((z + most) / SQUARE); k += 1)
-        for (const lane of this.squares.get(pairOf(i, k)) ?? [])
-          if (Math.hypot(lane.x - x, lane.z - z) < away + lane.reach) yield lane;
+        for (const at of this.squares.get(pairOf(i, k)) ?? []) {
+          const [ax, az, bx, bz, half] = numbers.slice(at, at + PER_LANE) as Numbers;
+          const reach = Math.hypot(bx - ax, bz - az) / 2 + half;
+          if (Math.hypot((ax + bx) / 2 - x, (az + bz) / 2 - z) >= away + reach) continue;
+          yield { from: [ax, az], to: [bx, bz], half };
+        }
   }
 }
+type Numbers = [ax: number, az: number, bx: number, bz: number, half: number];
 
 /** Everything that ever stands on one place: a house, the next one there, and what people add. */
 interface Plot {
@@ -136,8 +147,10 @@ interface Plot {
 
 /** How far a place is from the walls of a plot, in meters. */
 function beside({ x, z, sin, cos, low, high }: Plot, atX: number, atZ: number): number {
-  const [dx, dz] = [atX - x, atZ - z];
-  const [right, ahead] = [cos * dx - sin * dz, sin * dx + cos * dz];
+  const dx = atX - x;
+  const dz = atZ - z;
+  const right = cos * dx - sin * dz;
+  const ahead = sin * dx + cos * dz;
   return Math.hypot(
     Math.max(low[0] - right, 0, right - high[0]),
     Math.max(low[1] - ahead, 0, ahead - high[1]),
@@ -256,7 +269,8 @@ export class SiteRoom {
         const ahead = (bulk.z + Math.floor(i / bulk.columns) + 0.5) * p.scale;
         const [x, z] = [atRight + c * right + s * ahead, atAhead - s * right + c * ahead];
         const isIn = (toX: number, toZ: number): boolean => {
-          const [dx, dz] = [toX - x, toZ - z];
+          const dx = toX - x;
+          const dz = toZ - z;
           return Math.abs(c * dx - s * dz) < half && Math.abs(s * dx + c * dz) < half;
         };
         for (const map of [taken, things]) map.take(x, z, half * Math.SQRT2, isIn);
