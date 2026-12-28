@@ -6,7 +6,7 @@
 import type { Rgb } from '../look.ts';
 import { FINISH } from './model.ts';
 import { outOfPlane, type RaisedModel } from './raising.ts';
-import { raisedModel } from './scaffold.ts';
+import { raisedAlone } from './scaffold.ts';
 import type { Point } from './shape.ts';
 
 /**
@@ -21,7 +21,7 @@ const CLOTH: Rgb = [0.4, 0.3, 0.17];
 const SEAMS = [0.34, 0.67] as const;
 
 export function porch(): RaisedModel {
-  return raisedModel((raising, isFine) => {
+  return raisedAlone((raising, isFine) => {
     const { width, depth, height, front } = PORCH;
     const half = width / 2;
     const sides = isFine ? 7 : 4;

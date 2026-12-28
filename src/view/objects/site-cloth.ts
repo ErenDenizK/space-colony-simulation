@@ -11,8 +11,17 @@ import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
 import { Acts, laterAt, BARS, isLeftOut, wallsOf, type Frame, type Wall } from './frame.ts';
 import { FINISH } from './model.ts';
-import { outOfPlane, reached, type Origin, type RaisedModel, type Raising, type Turn } from './raising.ts';
-import { frameOf, raisedModel } from './scaffold.ts';
+import {
+  MOST_ACTS,
+  outOfPlane,
+  reached,
+  type Origin,
+  type PieceModel,
+  type RaisedModel,
+  type Raising,
+  type Turn,
+} from './raising.ts';
+import { actModel, Drawings, frameOf, raisedModel } from './scaffold.ts';
 import type { Point, Shape } from './shape.ts';
 
 /** A strip hangs down over two bars, and a little over the next strip. No strip is lower than this. */
@@ -76,23 +85,32 @@ function lampsOf({ xs, zs }: Frame): { at: Point; side: number }[] {
   });
 }
 
-export function scaffoldCloth(number: number, act: number | null = null): RaisedModel {
-  const frame = frameOf(number);
+const cloths = new Drawings((frame, raising, isFine) =>
+  new Weaver(frame, raising, isFine).build(),
+);
+
+/** The lamps behind the cloth of a frame, and what comes through it. */
+function litBy(frame: Frame): Pick<RaisedModel, 'lamps' | 'windows'> {
   const lamps = lampsOf(frame);
-  // Light comes through the cloth beside a lamp. These stand for that on the ground and in the air.
   const walls = wallsOf(frame);
-  const windows = lamps.map(({ at, side }) => ({
-    center: walls[side]!.at(side % 2 === 0 ? at[0] : at[2], 1.2, 0),
-    heading: (side * Math.PI) / 2,
-    ...{ width: 1.6, height: 1, room: 0 },
-  }));
-  const places = lamps.map(({ at }) => at);
-  return raisedModel(
-    (raising, isFine) => new Weaver(frame, places, raising, isFine).build(),
-    { lamps: places.map((at) => ({ at, room: 0 })), windows },
-    act,
-  );
+  return {
+    lamps: lamps.map(({ at }) => ({ at, room: 0 })),
+    // Light comes through the cloth beside a lamp. These stand for that on the ground and in the air.
+    windows: lamps.map(({ at, side }) => ({
+      center: walls[side]!.at(side % 2 === 0 ? at[0] : at[2], 1.2, 0),
+      heading: (side * Math.PI) / 2,
+      ...{ width: 1.6, height: 1, room: 0 },
+    })),
+  };
 }
+
+/** All cloth of a scaffold, by the number of its frame. */
+export const scaffoldCloth = (number: number): RaisedModel =>
+  raisedModel((isFine) => cloths.of(number, isFine), litBy(frameOf(number)));
+
+/** The cloth that goes up in one act, see `actVariant`. */
+export const clothAct = (variant: number): PieceModel =>
+  actModel(cloths, variant, litBy(frameOf(Math.floor(variant / MOST_ACTS))));
 
 /** Even steps from 0 to 1. */
 const even = (count: number): number[] => Array.from({ length: count + 1 }, (_, i) => i / count);
@@ -114,12 +132,11 @@ class Weaver {
 
   constructor(
     frame: Frame,
-    lamps: readonly Point[],
     raising: Raising,
     isFine: boolean,
   ) {
     this.frame = frame;
-    this.lamps = lamps;
+    this.lamps = lampsOf(frame).map(({ at }) => at);
     this.raising = raising;
     this.isFine = isFine;
     this.acts = frame.isInActs ? new Acts(frame) : null;

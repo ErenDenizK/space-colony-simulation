@@ -20,7 +20,7 @@ import { designedModel, versionsOf } from './library.ts';
 import type { ObjectModel } from './model.ts';
 import { RACK_STEPS } from './racks.ts';
 import { namePlate, PLATE_VARIANTS } from './name-plates.ts';
-import { actOf, MOST_STICKS, scaffoldCount, scaffoldFrame, scaffoldStick } from './scaffold.ts';
+import { MOST_STICKS, scaffoldCount, scaffoldFrame, scaffoldStick } from './scaffold.ts';
 import {
   cart,
   clothRoll,
@@ -40,7 +40,7 @@ import {
 } from './haulage.ts';
 import { MOST_ACTS } from './raising.ts';
 import { porch } from './porch.ts';
-import { scaffoldCloth } from './site-cloth.ts';
+import { clothAct, scaffoldCloth } from './site-cloth.ts';
 import { sparWalk, watchSpar } from './watch-spar.ts';
 import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts';
 import { RESIDENTS } from './people.ts';
@@ -157,13 +157,6 @@ const around = (create: (variant: number) => ObjectModel): CatalogEntry => ({
   },
   create,
 });
-/** Every act of those that people put up act by act. */
-const inActs = (create: (number: number, act: number) => ObjectModel): CatalogEntry => ({
-  get variants() {
-    return scaffoldCount() * MOST_ACTS;
-  },
-  create: actOf(create),
-});
 const [LONG, SHORT, REEFED] = ['solar-field-0', 'solar-field-1', 'solar-field-2'] as const;
 
 export const CATALOG: Record<ObjectKind, CatalogEntry> = {
@@ -239,7 +232,12 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   scaffold: around(scaffoldFrame),
   'site-cloth': around(scaffoldCloth),
   // The cloth that goes up just now, apart from all that hangs. See `actVariant`.
-  'cloth-act': inActs(scaffoldCloth),
+  'cloth-act': {
+    get variants() {
+      return scaffoldCount() * MOST_ACTS;
+    },
+    create: clothAct,
+  },
   porch: { variants: 1, create: porch },
   cart: { variants: 1, create: cart },
   'scaffold-stick': {

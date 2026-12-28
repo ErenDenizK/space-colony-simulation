@@ -96,6 +96,8 @@ export interface RaisedModel extends ObjectModel {
   /** Lets go of its meshes. They are made again for whoever asks. */
   forget: () => void;
 }
+/** One bar of such a model, or what goes up in one of its acts. */
+export type PieceModel = ObjectModel & Pick<RaisedModel, 'forget'>;
 
 /** Tells for a corner which place it comes from. */
 export type Origin = (corner: Point) => Point;
@@ -130,6 +132,10 @@ interface Part extends Turn {
 
 export class Raising {
   shape = new Shape();
+  /** The mesh of all parts, once `build` has drawn it. */
+  private drawn: ObjectMesh | null = null;
+  /** Where the triangles of each part begin in the index of that mesh, for each of its groups. */
+  private triangles: readonly (readonly number[][])[] | null = null;
   private readonly parts: Part[] = [];
   /** The act to which the next parts belong. */
   act: Act | null = null;
@@ -215,69 +221,134 @@ export class Raising {
    * One bar of an act alone, by the numbers of both. It begins at the origin and lies along x, so a
    * copy of it can be held in any direction, see `stickPose`.
    */
-  buildStick(act: number, stick: number): ObjectMesh {
+  cutStick(act: number, stick: number): ObjectMesh {
     const parts: Part[] = this.sticksOf([...this.spans().keys()][act] ?? NaN)[stick] ?? [];
-    const mesh = this.shape.build();
-    this.shape = new Shape();
-    if (parts.length === 0) return mesh;
-    const own = without(mesh, (corner) => !parts.some(({ from, to }) => corner >= from && corner < to));
+    const { mesh } = this.cut(parts);
     const ends = parts[0]?.ends;
-    if (!ends) return own;
+    if (!ends) return mesh;
     const { heading, roll } = stickPose(ends[0], ends[1]);
     const back = new Matrix4()
       .makeRotationFromEuler(new Euler(0, heading, roll, 'YXZ'))
       .setPosition(...ends[0])
       .invert();
-    const { position, normal } = own.geometry.attributes as Record<string, BufferAttribute>;
+    const { position, normal } = mesh.geometry.attributes as Record<string, BufferAttribute>;
     position!.applyMatrix4(back);
     const turned = new Vector3();
     for (let i = 0; i < normal!.count; i += 1) {
       turned.fromBufferAttribute(normal!, i).transformDirection(back);
       normal!.setXYZ(i, turned.x, turned.y, turned.z);
     }
-    return own;
+    return mesh;
+  }
+
+  /** Only what goes up in one act, which takes all of its time. */
+  cutAct(act: number): ObjectMesh {
+    const [order, span] = [...this.spans()][act] ?? [NaN, null];
+    const parts = this.parts.filter((part) => part.act?.order === order);
+    const { mesh, corners } = this.cut(parts);
+    if (!span) return mesh;
+    const long = span.ends - span.begins;
+    const origins = new Float32Array(corners.length * 4);
+    const { position } = this.drawn!.geometry.attributes as Record<string, BufferAttribute>;
+    corners.forEach((corner, i) => {
+      const { from, to, begins, takes, origin } = parts.find((part) => corner < part.to)!;
+      if (corner < from || corner >= to) throw new Error('A corner belongs to no part.');
+      const at: Point = [position!.getX(corner), position!.getY(corner), position!.getZ(corner)];
+      const turn = turnOf({ begins: (begins - span.begins) / long, takes: takes / long });
+      origins.set([...origin(at), turn], i * 4);
+    });
+    mesh.geometry.setAttribute('origin', new BufferAttribute(origins, 4));
+    return mesh;
   }
 
   /**
-   * Gives every part its time in a model that goes up act by act, or in a model of one act alone.
-   * Returns which parts are in it.
+   * A mesh of some parts alone, and which corners of the whole it has. To draw the whole once more for
+   * each of them would stop the picture whenever somebody takes some bars from a wagon.
    */
-  private inActs(only: number | null): readonly Part[] {
+  private cut(parts: readonly Part[]): { mesh: ObjectMesh; corners: readonly number[] } {
+    const { geometry } = (this.drawn ??= this.build());
+    const { index, attributes } = geometry;
+    const triangles = (this.triangles ??= this.sorted(geometry));
+    const corners: number[] = [];
+    const rows = new Map<number, number>();
+    const cut: number[] = [];
+    const counts: [number, number, number] = [0, 0, 0];
+    const numbers = parts.map((part) => this.parts.indexOf(part));
+    triangles.forEach((group, i) => {
+      for (const number of numbers)
+        for (const start of group[number]!) {
+          for (let k = start; k < start + 3; k += 1) {
+            const corner = index!.getX(k);
+            let row = rows.get(corner);
+            if (row === undefined) {
+              rows.set(corner, (row = corners.length));
+              corners.push(corner);
+            }
+            cut.push(row);
+          }
+          counts[i as 0 | 1 | 2] += 3;
+        }
+    });
+    const kept = <T extends Float32Array | Int8Array | Uint8Array>(name: string): T => {
+      const { array, itemSize } = attributes[name]!;
+      const next = new (array.constructor as new (length: number) => T)(corners.length * itemSize);
+      corners.forEach((corner, row) => {
+        for (let k = 0; k < itemSize; k += 1)
+          next[row * itemSize + k] = array[corner * itemSize + k]!;
+      });
+      return next;
+    };
+    const mesh = meshOf({
+      position: kept<Float32Array>('position'),
+      normal: kept<Int8Array>('normal'),
+      paint: kept<Uint8Array>('paint'),
+      trait: kept<Uint8Array>('trait'),
+      index: Uint32Array.from(cut),
+      parts: counts,
+    });
+    return { mesh, corners };
+  }
+
+  /** Finds the triangles of every part, for each group of the mesh. */
+  private sorted({ index, groups }: ObjectMesh['geometry']): number[][][] {
+    const partOf = new Int32Array(this.parts.reduce((most, { to }) => Math.max(most, to), 0));
+    this.parts.forEach(({ from, to }, number) => partOf.fill(number, from, to));
+    const triangles = [0, 1, 2].map(() => this.parts.map((): number[] => []));
+    for (const { start, count, materialIndex } of groups)
+      for (let i = start; i < start + count; i += 3)
+        triangles[materialIndex!]![partOf[index!.getX(i)]!]!.push(i);
+    return triangles;
+  }
+
+  /** Gives every part its time in a model that goes up act by act. */
+  private inActs(): readonly Part[] {
     const spans = this.spans();
     const orders = [...spans.keys()];
     if (orders.length > MOST_ACTS) throw new Error(`${orders.length} acts are too many.`);
-    return this.parts.flatMap((part) => {
-      const { begins, ends } = spans.get(part.act!.order)!;
+    return this.parts.map((part) => {
       const act = orders.indexOf(part.act!.order);
-      if (only !== null && act !== only) return [];
-      const long = ends - begins;
-      return only === null
-        ? { ...part, begins: (2 * act + 0.5) / (2 * MOST_ACTS + 1), takes: 1 / (2 * MOST_ACTS + 1) }
-        : { ...part, begins: (part.begins - begins) / long, takes: part.takes / long };
+      const steps = 2 * MOST_ACTS + 1;
+      return { ...part, begins: (2 * act + 0.5) / steps, takes: 1 / steps };
     });
   }
 
-  /**
-   * The mesh, with the place that each corner comes from and when it sets out. With the number of an
-   * act, only what goes up in that one.
-   */
-  build(only: number | null = null): ObjectMesh {
+  /** The mesh, with the place that each corner comes from and when it sets out. */
+  build(): ObjectMesh {
+    if (this.drawn) return this.drawn;
     const mesh = this.shape.build();
     const origin = new Float32Array(this.shape.count * 4);
     const hasActs = this.parts.some(({ act }) => act !== null);
-    const parts = hasActs ? this.inActs(only) : this.parts;
+    const parts = hasActs ? this.inActs() : this.parts;
     const whole = hasActs ? 1 : this.whole;
     for (const part of parts) {
-      // Both shares in one number below zero: the steps before it begins, and the time that it takes.
-      const takes = Math.min(0.999, part.takes / whole);
-      const turn = -(Math.floor((part.begins / whole) * STEPS) + takes);
+      const turn = turnOf({ begins: part.begins / whole, takes: part.takes / whole });
       for (let i = part.from; i < part.to; i += 1)
         origin.set([...part.origin(this.shape.corner(i)), turn], i * 4);
     }
     mesh.geometry.setAttribute('origin', new BufferAttribute(origin, 4));
     // The mesh has its own copy of all corners, and from now on only the turns matter.
     this.shape = new Shape();
-    return only === null ? mesh : without(mesh, (corner) => origin[corner * 4 + 3] === 0);
+    return (this.drawn = mesh);
   }
 
   /** The farthest that any corner moves between two shares of the work, in meters. */
@@ -293,44 +364,6 @@ export class Raising {
   }
 }
 
-/** The same mesh without the corners that nobody needs. */
-function without({ geometry }: ObjectMesh, isLeftOut: (corner: number) => boolean): ObjectMesh {
-  const { index, groups, attributes } = geometry;
-  const rows: number[] = [];
-  const known = new Map<number, number>();
-  const parts: [number, number, number] = [0, 0, 0];
-  const corners: number[] = [];
-  for (const { start, count, materialIndex } of groups)
-    for (let i = start; i < start + count; i += 3) {
-      const three = [0, 1, 2].map((k) => index!.getX(i + k));
-      if (three.some(isLeftOut)) continue;
-      for (const corner of three) {
-        let row = known.get(corner);
-        if (row === undefined) {
-          known.set(corner, (row = rows.length));
-          rows.push(corner);
-        }
-        corners.push(row);
-      }
-      parts[materialIndex as 0 | 1 | 2] += 3;
-    }
-  const kept = <T extends Float32Array | Int8Array | Uint8Array>(name: string): T => {
-    const { array, itemSize } = attributes[name]!;
-    const next = new (array.constructor as new (length: number) => T)(rows.length * itemSize);
-    rows.forEach((corner, row) => {
-      for (let k = 0; k < itemSize; k += 1) next[row * itemSize + k] = array[corner * itemSize + k]!;
-    });
-    return next;
-  };
-  const mesh = meshOf({
-    position: kept<Float32Array>('position'),
-    normal: kept<Int8Array>('normal'),
-    paint: kept<Uint8Array>('paint'),
-    trait: kept<Uint8Array>('trait'),
-    index: Uint32Array.from(corners),
-    parts,
-  });
-  if (attributes.origin)
-    mesh.geometry.setAttribute('origin', new BufferAttribute(kept<Float32Array>('origin'), 4));
-  return mesh;
-}
+/** Both shares of a turn in one number below zero: the steps before it begins, and its time. */
+const turnOf = ({ begins, takes }: Turn): number =>
+  -(Math.floor(begins * STEPS) + Math.min(0.999, takes));
