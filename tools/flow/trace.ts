@@ -95,8 +95,8 @@ export function tellPipes(path: string, step: string): void {
     }
     if (!done) continue;
     const { name, args, ts, dur = 0 } = done;
-    if (/CreateFunction|InitializeImpl|Pipeline/.test(name) && dur > 1000)
-      lines.push([ts, `${(dur / 1000).toFixed(0)} ms ${name} ${String(args?.label ?? JSON.stringify(args ?? {})).slice(0, 300)}`]);
+    if (/ShaderModule::CreateFunction/.test(name))
+      lines.push([ts, `${(dur / 1000).toFixed(0)} ms ${name} ${String(args?.label ?? JSON.stringify(args ?? {})).slice(0, 400)}`]);
     else if (dur > 60_000) lines.push([ts, `${(dur / 1000).toFixed(0)} ms long ${name}`]);
   }
   say(`TRACE ${step}: ${all.length} events`);

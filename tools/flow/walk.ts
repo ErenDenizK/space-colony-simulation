@@ -234,7 +234,7 @@ class Visitor {
       await this.page.addInitScript(() =>
         Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }),
       );
-    await this.page.addInitScript(hideProbe, probeFor(wish.isBlind, wish.profiles, this.newness));
+    await this.page.addInitScript(hideProbe, probeFor(wish.isBlind || wish.query.includes('blind=1'), wish.profiles, this.newness));
     this.devtools = isChromium ? await this.context.newCDPSession(this.page) : null;
     if (wish.profiles && this.devtools) {
       await this.devtools.send('Profiler.enable');
@@ -520,7 +520,7 @@ class Visitor {
     // One luck for all, so that two builds show the same colony.
     const address = new URL(wish.at ?? '', this.isOurs ? this.served.url : wish.address);
     address.search = `seed=7${wish.query && `&${wish.query}`}`;
-    if (wish.visitor === 'comes back') await this.comeBefore(address.href);
+    if (wish.visitor === 'comes back' && !wish.query.includes('blind=1')) await this.comeBefore(address.href);
     await this.enter();
     const { page } = this;
     await this.step('open', () => page.goto(address.href), { opens: true });
