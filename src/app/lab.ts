@@ -43,7 +43,7 @@ interface LabRequest {
   years?: number;
   crew?: number;
   quality?: Quality['name'];
-  /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
+  /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
   /**
    * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
@@ -240,7 +240,7 @@ export const lab = {
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     // A picture that is compared with another one waits for all of its pages.
-    view.stage.keepLand(request.land === 'pages', true);
+    view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));

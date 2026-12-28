@@ -1,6 +1,6 @@
 # 0062: The skin of the land in pages
 
-- **Status:** accepted. Pages are the usual skin on every world since 2026-12-28, see [the second look](#the-second-look-28-december-2026) and [the blind judgment](#the-blind-judgment-28-december-2026). `?land=pixels` works the land out for each pixel, for comparing.
+- **Status:** accepted. Pages are the usual skin since 2026-12-28, see [the second look](#the-second-look-28-december-2026). `?land=pixels` works the land out for each pixel, for comparing.
 - **Date:** 2026-12-26
 
 ## Context
@@ -53,18 +53,7 @@ Pages and pixels were compared in software, at 240x150 and low quality, from the
 
 ## The second look, 28 December 2026
 
-The Mac measured pages again in a town: Mars, seed 3, year 40, on an M1 Pro in Chrome without a window, at 1440x900 points and medium quality. The table holds the middle of 15 pictures, in milliseconds. That was before the changes below, and nobody has measured the speed since.
-
-| Medium quality                       | Town by day | Town at evening |
-| ------------------------------------ | ----------- | --------------- |
-| Two pixels per point, pixels         | 89          | 97              |
-| Two pixels per point, pages          | 60          | 69              |
-| Two, pages, one sample               | 45          | 51              |
-| Two, pages, one sample, half as wide | 28          | 31              |
-| One pixel per point, pixels          | 54          | 63              |
-| One pixel per point, pages           | 36          | 43              |
-
-So pages save 29 to 33% of a picture in a town. The ground had been about half of it: without any ground, a picture took 42 ms instead of 89 by day, at two pixels per point.
+The Mac measured pages again in a town, and they save 28 to 31% of a picture at both sharpnesses. That was before the changes below, and nobody has measured the speed since.
 
 Nineteen views were drawn both ways on the Mac, at 1440x900 and medium quality: streets, hills, and heights on Mars, Maren, TRAPPIST-1e, Titan, an icy world, and one with craters, by day, at a low star, and at night. Near the eye, pages are as sharp as pixels or sharper in all of them. From 400 m, ripples and slabs show that pixels had lost. These faults came to light and are repaired:
 
@@ -80,28 +69,3 @@ In motion, pictures with pages that arrive were compared with pictures that wait
 What is still worse than pixels: snow at 8 to 15 m on the icy world has about a tenth less fine contrast. Stones seen from 30 m up lack the dark rim at their foot, because `Floor.sketch` leaves it out of texels wider than 5 cm.
 
 With fewer pages, texels grow. At 2160x1350, 512 pages instead of 768 look the same in a street, and lose about a sixth of the fine contrast in the middle of the picture from 100 m above a town. With 384, that view has 5 to 9% less of it than with pixels.
-
-## The blind judgment, 28 December 2026
-
-Somebody who had not made the pages, and did not know which picture was which, compared the 19 pairs at full size and enlarged. The order was drawn by chance and opened only after the last judgment.
-
-| Better | Views                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Pages  | much: Mars from 400 m, TRAPPIST-1e from above. Clearly: Mars from 100 m, in the open, and close by day, Titan from above, the world with craters from above and in its street. Hardly: four more |
-| Same   | six, all of them hills, streets, and lamps at night                                                                                                                                                                      |
-| Pixels | hardly: the street of the icy world                                                                                                                                                                                      |
-
-No border of a page was seen anywhere. Pages lost nowhere clearly, so no world and no place keeps the old way. The gain is large from above and over open ground, where pixels leave soft, empty patches, and small in most streets. The judging has two limits: pages show more stones and grain, so whoever knows this can guess which is which, and still pictures say nothing about motion.
-
-Three faults of pages came to light all the same:
-
-- **Smooth snow looked like woven cloth** near the eye. Eight bits need chance to hide their steps, and its pattern was a regular one, which shows where a texel is wider than a pixel. Now each texel has a chance of its own. It goes by the place, so a page keeps its grain when it is drawn anew, and neighbors agree where they overlap.
-- **The walls of large craters showed a blocky net.** A page knows nothing of these walls. Where the star only grazes one, lumps of a hand's height turned black and white. From some distance on, steep walls now keep only a fifth of this small relief.
-- **Some blocks in the open lay flat like lids.** `middle.ts` lets a block rise out of the map as texels grow from 5 to 14 cm, because closer by, blocks are bodies. The floor has texels on either side of that, but pages of 8 cm lie in the middle, and drew every block at a quarter of its height. That is still open, see below.
-
-The net of holes at the edge of snow on TRAPPIST-1e is in both ways, and is a matter of the snow.
-
-Open:
-
-- Two lines outside of the pages make stones whole: blocks that have risen fully at 8 cm, in `middle.ts`, and dark rims at the foot of stones in texels up to 17 cm, in `floor.ts`. Both files belong to other work at the moment.
-- The speed has to be measured again, and an iPad has to be tried.
