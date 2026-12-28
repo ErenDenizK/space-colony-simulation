@@ -11,7 +11,7 @@ import type { WornPath } from './paths.ts';
 import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
 import { isCovered } from './unfolding.ts';
-import { keepWays, Net, waysOf, type Way } from './ways.ts';
+import { keepWays, Net, waysInSteps, type Way } from './ways.ts';
 import { pathAround, spotsOf, type Yards } from './yards.ts';
 
 /** What stands in a town, how it is called, and how people get from there to the square. */
@@ -28,14 +28,22 @@ const ON_A_POINT: ReadonlySet<string> = new Set(['mast', 'landing-ship', 'grown'
 /** Half the width of the tracks that rovers use, in meters. They are as straight as planned. */
 const TRACK = 1;
 
+/** So many ways are led around what is new in one piece. */
+const WAYS_IN_PIECE = 8;
+
 const isSamePlace = (a: Placement, b: Placement): boolean =>
   a.x === b.x && a.z === b.z && a.heading === b.heading;
 
 /**
  * Keeps the ways of the town that was there before, and returns the paths of the new one. Whoever
- * asks for the ways of these paths gets the kept ones. `yards` are those of the new town.
+ * asks for the ways of these paths gets the kept ones. `yards` are those of the new town. It stops
+ * after every few ways, because all of them in one piece took 150 ms after a deed.
  */
-export function keepStreets(before: Streets, now: Streets, yards: Yards): WornPath[] {
+export function* keepStreets(
+  before: Streets,
+  now: Streets,
+  yards: Yards,
+): Generator<void, WornPath[]> {
   const rows = new Map(now.names.map((name, row) => [name, row]));
   /** The row that something has now, or -1 where it is gone or stands elsewhere. */
   const rowNow = before.names.map((name, was) => {
@@ -51,26 +59,38 @@ export function keepStreets(before: Streets, now: Streets, yards: Yards): WornPa
   );
 
   const old = new Map(before.paths.map((path) => [rowNow[path.placement]!, path]));
-  const paths = now.paths.map((path): WornPath => {
+  const paths: WornPath[] = [];
+  for (const [i, path] of now.paths.entries()) {
+    if (i % WAYS_IN_PIECE === 0) yield;
     const kept = old.get(path.placement);
-    if (!kept) return path;
+    if (!kept) {
+      paths.push(path);
+      continue;
+    }
     const { width } = kept;
     const points = pathAround(yards, { ...kept, points: around(plots, kept.points) });
-    return { placement: path.placement, points, width };
-  });
+    paths.push({ placement: path.placement, points, width });
+  }
 
-  const ways = waysOf(before.placements, before.paths).flatMap((way): Way[] => {
+  const ways: Way[] = [];
+  for (const [i, way] of (yield* waysInSteps(before.placements, before.paths)).entries()) {
+    if (i % WAYS_IN_PIECE === 0) yield;
     const ends = way.ends.map((row) => rowNow[row]!);
-    if (ends.includes(-1)) return [];
-    return [{ ...way, ends, points: yards.leadIfNeeded(aroundAll(plots, way.points)) }];
-  });
+    if (ends.includes(-1)) continue;
+    ways.push({ ...way, ends, points: yards.leadIfNeeded(aroundAll(plots, way.points)) });
+  }
   const hasNewEnds =
     now.paths.some(({ placement }) => !known.has(placement)) ||
     now.placements.some(({ kind }, row) => kind === 'mast' && !known.has(row));
   if (hasNewEnds) {
+    yield;
     const net = new Net(ways);
-    for (const way of waysOf(now.placements, now.paths))
-      if (way.ends.some((row) => !known.has(row))) ways.push(toOldStreets(way, net));
+    yield;
+    for (const way of yield* waysInSteps(now.placements, now.paths)) {
+      if (!way.ends.some((row) => !known.has(row))) continue;
+      ways.push(toOldStreets(way, net));
+      yield;
+    }
   }
   keepWays(paths, ways);
   return paths;

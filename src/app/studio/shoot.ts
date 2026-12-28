@@ -286,7 +286,9 @@ async function shoot(browser: Browser, address: string, scene: Scene): Promise<v
   // The studio knows its way around. Only some scenes show what a first visitor is told.
   if (!scene.isFirstVisit)
     await page.addInitScript(() => localStorage.setItem('eye-steps', 'moved turned nearer'));
-  await page.goto(`${address}/?ui=${ui}&quality=medium&${scene.query}`, { timeout: 120_000 });
+  await page.goto(`${address}/?ui=${ui}&quality=medium&pace=no&${scene.query}`, {
+    timeout: 120_000,
+  });
   await waitUntilReady(page);
   const backdrop = path.join(BACKDROPS, `${scene.backdrop ?? scene.name}.png`);
   if (!isReal && existsSync(backdrop)) {
