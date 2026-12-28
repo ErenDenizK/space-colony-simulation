@@ -30,17 +30,11 @@ export interface Sight {
   /** Looks at the world itself, before `tell`, and also where nobody lives. */
   look?(moment: Moment): void;
   /**
-   * What takes long before it can tell about a colony, in pieces, or null once that is done. Where
-   * nobody does it ahead, `tell` does it in one go.
-   */
-  prepare?(colony: ShownColony, moment: Moment): Generator<void, unknown> | null;
-  /**
    * Brings what it knows of a colony to a moment. It is called before every picture, so it has to
-   * see by itself whether anything has changed.
+   * see by itself whether anything has changed. Until the eye `isOpen` all the way, it may spread
+   * long work over some pictures.
    */
-  tell(colony: ShownColony, moment: Moment): void;
-  /** Whether it works something out that its next picture will show. */
-  readonly isUnfinished?: boolean;
+  tell(colony: ShownColony, moment: Moment, isOpen: boolean): void;
   /** Lets go of all that belongs to a town, because nobody lives there or nobody looks. */
   forget(town: Town): void;
   /** Puts the numbers of a town into its uniforms. Returns false if it knows nothing of that town. */
@@ -58,8 +52,6 @@ export interface Sight {
   materialFor(light: RawShaderMaterial): RawShaderMaterial | null;
   /** Things that only this eye shows. They stand among the others while it is open. */
   extra?: Object3D;
-  /** What those are drawn with. The eye opens once their programs are there. */
-  drawsExtra?: readonly RawShaderMaterial[];
   /**
    * The last pass, which makes the picture. It reads `uImage`, the ordinary picture, `uBefore`,
    * what was seen before this eye opened, `uDrawn`, what `materialFor` has drawn, and `uShare`, how

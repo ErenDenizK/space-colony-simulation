@@ -62,6 +62,8 @@ export interface Hearer {
   facing: number;
   /** Optical depth of the storm overhead. */
   storm: number;
+  /** Millimeters of rain that fall in an hour. Without it, a storm rains all the time. */
+  rains?: number;
   seaSeconds: number;
   playing: boolean;
 }
@@ -98,6 +100,9 @@ interface Counted extends Pick<Moment, 'machines' | 'rooms' | 'bell' | 'happened
 }
 const NOTHING = { machines: [], rooms: [], bell: null, happened: [] };
 
+/** Rain in millimeters an hour that sounds as loud as rain can (estimate). */
+const LOUDEST_RAIN = 25;
+
 /** One world, and what it says to ears. It keeps what does not change. */
 export class Hearing {
   private readonly facts: PlanetFacts;
@@ -131,8 +136,10 @@ export class Hearing {
     const storm = clamp(hearer.storm / Math.max(this.facts.stormOpticalDepth, 0.1), 0, 1.25);
     const sea = this.seaIn(hearer.storm);
     const { machines, rooms, bell, happened } = town ? this.countIn(town, playing) : NOTHING;
+    const { rain } = this.sounds;
+    const share = clamp((hearer.rains ?? LOUDEST_RAIN) / LOUDEST_RAIN, 0, 1);
     return {
-      world: this.sounds,
+      world: rain ? { ...this.sounds, rain: { ...rain, share } } : this.sounds,
       ear,
       hour: town?.hour ?? null,
       playing,
