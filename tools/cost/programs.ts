@@ -92,7 +92,7 @@ export function variantsOf(source: string): Defines[] {
     !source.includes('uPageTable') &&
     !BORROWED.some(([, text]) => text === source)
   )
-    shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
+    shapes.push({ PAGE: '1' }, { PAGE: '1', DRY: '1' }, { PAGE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))

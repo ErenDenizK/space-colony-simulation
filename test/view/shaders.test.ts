@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import type { WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
+import { GroundPages } from '../../src/view/ground-pages.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
 import { filled, links, PROGRAMS, variantsOf } from '../../tools/cost/programs.ts';
 import { preprocessed } from '../../tools/cost/shader-text.ts';
@@ -118,6 +120,18 @@ describe('programs for the graphics card', () => {
         linked.some((one) => one.includes(name)),
         `${name} is linked nowhere`,
       ).toBe(true);
+  });
+
+  it('are looked at in each way in which pages of the land are drawn', () => {
+    const shared = { uPageTable: {}, uPageColor: {}, uPageShape: {} } as never;
+    const { materials } = new GroundPages({} as WebGLRenderer, shared, 1);
+    const linked = links().map(({ name }) => name);
+    for (const { defines, fragmentShader } of Object.values(materials)) {
+      const words = Object.keys(defines as object);
+      const tried = variantsOf(fragmentShader).map((one) => Object.keys(one).join());
+      expect(tried).toContain(words.join());
+      expect(linked).toContain(['PAGE_VERTEX', 'TERRAIN_FRAGMENT', ...words].join(', '));
+    }
   });
 
   it.each(programs)('%s asks for no more than every browser offers', (name, source) => {
