@@ -108,22 +108,21 @@ interface Around {
 
 /**
  * What stands beside the coils among these placements. Where another building or a way needs the
- * ground, nobody puts anything. There is room for a picture after every house.
+ * ground, nobody puts anything.
  */
-export function* thingsBeside(
+export function thingsBeside(
   placements: readonly Placement[],
   state: ColonyState,
   heightAt: (x: number, z: number) => number,
   around: Around,
-): Generator<void, Placement[]> {
+): Placement[] {
   const solids = solidsOf(placements);
   const most = Math.hypot(STAY.width, STAY.depth) / 2 + FREE.way;
-  const wayFrom = yield* waysNear(around.ways, most);
-  yield;
+  const wayFrom = waysNear(around.ways, most);
   const kept = new Set(
     around.things.flatMap(({ kind, x, z }) => (kind === 'beside' ? [`${x} ${z}`] : [])),
   );
-  const besideOf = (house: Placement, on: number): Placement[] => {
+  return placements.flatMap((house, on): Placement[] => {
     const { kind, structure, variant } = house;
     if (kind !== 'house' || structure === null) return [];
     const spots = spotsOf(variant);
@@ -174,13 +173,7 @@ export function* thingsBeside(
         }),
       );
     return things;
-  };
-  const all: Placement[] = [];
-  for (const [on, house] of placements.entries()) {
-    all.push(...besideOf(house, on));
-    if (house.kind === 'house') yield;
-  }
-  return all;
+  });
 }
 
 type Ground = Pick<Placement, 'x' | 'z'>;
@@ -222,13 +215,10 @@ function isFree({ x, z }: Ground, reach: number, solids: readonly Solid[], own: 
 const SQUARE = 16;
 
 /** Tells how far a place is from the middle of the nearest way, as long as that is nearer than `most`. */
-function* waysNear(
-  ways: Around['ways'],
-  most: number,
-): Generator<void, (x: number, z: number) => number> {
+function waysNear(ways: Around['ways'], most: number): (x: number, z: number) => number {
   const squares = new Map<string, number[]>();
   const squareOf = (meters: number): number => Math.floor(meters / SQUARE);
-  for (const { points } of ways) {
+  for (const { points } of ways)
     for (let i = 1; i < points.length; i += 1) {
       const piece = [...points[i - 1]!, ...points[i]!] as const;
       const [ax, az, bx, bz] = piece;
@@ -241,8 +231,6 @@ function* waysNear(
           else squares.set(key, [...piece]);
         }
     }
-    yield;
-  }
   return (x, z) => {
     const pieces = squares.get(`${squareOf(x)} ${squareOf(z)}`) ?? [];
     let least = Infinity;

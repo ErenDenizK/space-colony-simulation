@@ -11,7 +11,6 @@ import { GATE_HALF } from './objects/frame.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { WornPath } from './paths.ts';
 import type { Placement } from './settlement.ts';
-import { atOnce } from './work.ts';
 import { isCovered } from './unfolding.ts';
 
 type Spot = readonly [x: number, z: number];
@@ -98,23 +97,8 @@ function crossing(yard: Box, a: Spot, b: Spot, room: number): [from: number, to:
   return leaves - enters > 1e-6 ? [enters, leaves] : null;
 }
 
-/** A small number for a cell of some lattice. Cells far outside of any town may share one. */
-export const pairOf = (i: number, k: number): number => ((i + 0x2000) << 14) + k + 0x2000;
-
-/** Width of the squares in which yards are looked up, in meters. */
-const SQUARE = 16;
-
-/** The squares that a circle may touch. Whoever is in two of them is found twice. */
-function* squaresAround(x: number, z: number, radius: number): Generator<number> {
-  const at = (place: number): number => Math.floor(place / SQUARE);
-  for (let i = at(x - radius); i <= at(x + radius); i += 1)
-    for (let k = at(z - radius); k <= at(z + radius); k += 1) yield pairOf(i, k);
-}
-
 export class Yards {
   private readonly yards: Yard[] = [];
-  /** Rows of the yards that reach into each square of the ground, so that few have to be asked. */
-  private readonly squares = new Map<number, number[]>();
   /** Ways around that were worked out before, by both ends. */
   private readonly known = new Map<string, readonly Spot[]>();
 
@@ -169,26 +153,13 @@ export class Yards {
       const [x, z] = straightBehind(passage);
       yard.doors.push({ x, z, out: [Math.sin(passage.heading), Math.cos(passage.heading)], box });
     });
-    this.yards.forEach(({ x, z, reach }, row) => {
-      for (const square of squaresAround(x, z, reach)) {
-        const there = this.squares.get(square);
-        if (there) there.push(row);
-        else this.squares.set(square, [row]);
-      }
-    });
   }
 
-  /** Those around a line, in the order of the plan. Whoever comes first may decide a way. */
+  /** Those around a line, so that nobody has to ask all of them. */
   private near(a: Spot, b: Spot, away: number): Yard[] {
     const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const half = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2 + away;
-    const rows = new Set<number>();
-    for (const square of squaresAround(x, z, half))
-      for (const row of this.squares.get(square) ?? []) rows.add(row);
-    return [...rows]
-      .sort((one, other) => one - other)
-      .map((row) => this.yards[row]!)
-      .filter((yard) => Math.hypot(yard.x - x, yard.z - z) < yard.reach + half);
+    return this.yards.filter((yard) => Math.hypot(yard.x - x, yard.z - z) < yard.reach + half);
   }
 
   private holding(
@@ -416,18 +387,9 @@ export function pathAround(yards: Yards, path: WornPath): Float32Array {
 
 /** Leads the paths of a town around its yards. */
 export const pathsAround = (yards: Yards, paths: readonly WornPath[]): WornPath[] =>
-  atOnce(pathsInSteps(yards, paths));
-
-/** The same, with room for a picture after every path. */
-export function* pathsInSteps(
-  yards: Yards,
-  paths: readonly WornPath[],
-): Generator<void, WornPath[]> {
-  const led: WornPath[] = [];
-  for (const path of paths) {
-    const line = yards.lead(spotsOf(path.points), isTrack(path) ? BESIDE_TRACK : BESIDE);
-    led.push({ ...path, points: Float32Array.from(line.flat()) });
-    yield;
-  }
-  return led;
-}
+  paths.map((path) => ({
+    ...path,
+    points: Float32Array.from(
+      yards.lead(spotsOf(path.points), isTrack(path) ? BESIDE_TRACK : BESIDE).flat(),
+    ),
+  }));
