@@ -47,8 +47,6 @@ function bookOf(room: number): PageBook {
   return book;
 }
 
-const ALL = { missing: Infinity, worn: Infinity };
-const TEN = { missing: 10, worn: 10 };
 const never = (): boolean => false;
 
 /** The eye above the town, up to the whole planet. */
@@ -65,7 +63,7 @@ const views: [string, Sight][] = [
 describe('pages of the land', () => {
   it.each(views)('find room for all that %s sees', (_, sight) => {
     const book = bookOf(ROOM);
-    const drawn = book.turn(sight, 0, ALL, never);
+    const drawn = book.turn(sight, 0, Infinity, never);
     expect(book.isWhole).toBe(true);
     expect(drawn.length).toBeGreaterThan(3);
     expect(drawn.length).toBeLessThan(ROOM);
@@ -83,12 +81,12 @@ describe('pages of the land', () => {
     const [, sight] = views[2]!;
     let pictures = 0;
     while (!book.isWhole && pictures < 500) {
-      expect(book.turn(sight, pictures / 60, TEN, never).length).toBeLessThanOrEqual(10);
+      expect(book.turn(sight, pictures / 60, 10, never).length).toBeLessThanOrEqual(10);
       pictures += 1;
     }
     expect(book.isWhole).toBe(true);
     expect(pictures).toBeLessThan(120);
-    expect(book.turn(sight, pictures / 60, TEN, never)).toEqual([]);
+    expect(book.turn(sight, pictures / 60, 10, never)).toEqual([]);
   });
 
   it('make way for others, and are not found in the table any more', () => {
@@ -97,7 +95,7 @@ describe('pages of the land', () => {
       sightFrom(new Vector3(i * 40, 12, 0), new Vector3(i * 40 + 10, 0, 10)),
     );
     for (const [i, sight] of places.entries())
-      for (let k = 0; k < 90; k += 1) book.turn(sight, i * 2 + k / 60, TEN, never);
+      for (let k = 0; k < 90; k += 1) book.turn(sight, i * 2 + k / 60, 10, never);
     expect(book.pages.size).toBeLessThanOrEqual(64);
     const layers = new Set([...book.pages.values()].map(({ layer }) => layer));
     expect(layers.size).toBe(book.pages.size);
@@ -105,7 +103,7 @@ describe('pages of the land', () => {
     for (let at = 0; at < book.table.length; at += 4) {
       if (book.table[at + 3] === 0) continue;
       found += 1;
-      expect(layers).toContain(book.table[at]! + 256 * (book.table[at + 1]! & 3));
+      expect(layers).toContain(book.table[at]! + 256 * book.table[at + 1]!);
     }
     expect(found).toBeLessThanOrEqual(book.pages.size);
   });
@@ -113,49 +111,15 @@ describe('pages of the land', () => {
   it('are drawn anew in turn, and none is forgotten', () => {
     const book = bookOf(ROOM);
     const [, sight] = views[0]!;
-    const all = book.turn(sight, 0, ALL, never);
+    const all = book.turn(sight, 0, Infinity, never);
     const worn = new Set(all.map(({ key }) => key));
     let pictures = 0;
     while (worn.size > 0 && pictures < 200) {
-      for (const { key } of book.turn(sight, 1, TEN, ({ key: one }) => worn.has(one)))
+      for (const { key } of book.turn(sight, 1, 10, ({ key: one }) => worn.has(one)))
         expect(worn.delete(key)).toBe(true);
       pictures += 1;
     }
     expect(pictures).toBe(Math.ceil(all.length / 10));
-  });
-
-  it('take turns under a star that never stands still', () => {
-    const book = bookOf(ROOM);
-    const [, sight] = views[0]!;
-    const all = book.turn(sight, 0, ALL, never);
-    const drawn = new Set<number>();
-    for (let picture = 0; picture < Math.ceil(all.length / 10); picture += 1)
-      for (const { key } of book.turn(sight, picture / 30, TEN, () => true)) drawn.add(key);
-    expect(drawn.size).toBe(all.length);
-  });
-
-  it('lose shade that is too old little by little, and get it back the same way', () => {
-    const book = bookOf(ROOM);
-    const [, sight] = views[0]!;
-    const [page] = book.turn(sight, 0, ALL, never);
-    const freshAt = (now: number, light: number): number => {
-      book.turn(sight, now, TEN, never, () => light);
-      return page!.fresh;
-    };
-    expect(freshAt(1, 1)).toBe(1);
-    expect(freshAt(1.05, 0)).toBeCloseTo(0.8);
-    expect(book.isWhole).toBe(false);
-    expect(freshAt(1.4, 0)).toBe(0);
-    expect(book.isWhole).toBe(true);
-    expect(freshAt(1.45, 1)).toBeCloseTo(0.2);
-    // The table keeps it beside the number of the layer.
-    const at = book.table.findIndex(
-      (value, i) =>
-        i % 4 === 0 &&
-        book.table[i + 3]! > 0 &&
-        value + 256 * (book.table[i + 1]! & 3) === page!.layer,
-    );
-    expect(book.table[at + 1]! >> 2).toBe(Math.round(0.2 * 63));
   });
 
   it('lie on a map that keeps places near the town and areas far away', () => {
