@@ -489,3 +489,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Switch things off before believing a cause.** The horizon jumped by 20 of 255 within four frames. Two likely causes were named, and one was repaired in vain. Then three small jobs for the Mac, each with one part switched off, and a list of all shared numbers for each frame cleared the suspects. It was mist that the star lit through gaps in the clouds above the shower. No still picture shows such a jump, but the mean brightness of each frame does.
 - **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
 - **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
+
+## 2026-12-28: Places that the program proposes
+
+- **The highest line of a rim shows no crater.** Rims are round, so whoever stands on top sees only the ground at their feet. A place on an edge has to be tested by a look from it, and not by its height.
+- **A tilted slope counted as a fine skyline.** Only what is left after a straight line is taken away makes one.
+- **The hour has to come with the star that was judged.** The search rated a view by the evening star, and the picture took the morning, behind a hill. Two halves of one answer belong into one result.
+- **Craters asked for one by one cost most of the time.** Remembering the last 4,096 cells gave the same places to the last digit, in about a third less time.
