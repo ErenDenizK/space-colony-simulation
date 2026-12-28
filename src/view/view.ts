@@ -40,6 +40,7 @@ import { Hearing } from './heard.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
+import { freeAspect, onCanvas } from './orbit-view.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
@@ -448,6 +449,11 @@ export class ColonyView {
     this.thinking?.stop();
     const job = this.work.add({ name, rank, does });
     this.thinking = job;
+    // Whoever keeps what is done keeps the world that it was about, and that is up to 50 MB.
+    const forget = (): void => {
+      if (this.thinking === job) this.thinking = null;
+    };
+    job.done.then(forget, forget);
     return job.done;
   }
 
@@ -489,6 +495,11 @@ export class ColonyView {
    */
   setEye(kind: EyeKind | null, now = false): void {
     this.stage.eyes.set(kind, now);
+  }
+
+  /** Whether the eye that somebody has opened still waits for its programs. Until then, the picture stays. */
+  get isEyePreparing(): boolean {
+    return this.stage.eyes.isPreparing;
   }
 
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
@@ -677,10 +688,13 @@ export class ColonyView {
     this.turnFrom(before);
   }
 
-  /** Stays at the window of one person through all homes and years, or lets go of them. */
-  follow(person: number | null): void {
+  /**
+   * Stays at the window of one person through all homes and years, or lets go of them. `isMoving` if
+   * `setMoment` comes at once, because bringing a large town up to date twice takes twice as long.
+   */
+  follow(person: number | null, isMoving = false): void {
     this.colonies[0]?.follow(person, this.closeUp && this.way > COMES_BACK_AT);
-    this.refresh();
+    if (!isMoving) this.refresh();
   }
 
   /** Whether nobody can look into the home of this person now, because cloth hangs around it. */
@@ -1018,8 +1032,7 @@ export class ColonyView {
 
   /** Proportions of the part of the canvas that nothing covers. */
   private freeAspect(aspect: number): number {
-    const { left, right, top, bottom } = this.covered;
-    return (aspect * (1 - left - right)) / (1 - top - bottom);
+    return freeAspect(aspect, this.covered);
   }
 
   /** Where on its way the eye rests while the years pass: on foot, looking at the whole town. */
@@ -1150,24 +1163,18 @@ export class ColonyView {
   }
 
   pose(aspect: number): EyePose | null {
-    const { left, right, top, bottom } = this.covered;
-    const width = 1 - left - right;
-    const height = 1 - top - bottom;
     const free = this.freeAspect(aspect);
     const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
     if (!pose) return null;
-    // The free part of the canvas keeps its full field of view, and the rest continues it.
-    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
-    return {
-      ...pose,
-      fieldOfView: (Math.atan(half) * 360) / Math.PI,
-      shift: [
-        lerp(pose.shift[0], this.asideOf(pose, free), this.centered) * width -
-          (left - right) / 2 +
-          this.slide * 1.5,
-        pose.shift[1] * height + (bottom - top) / -2,
-      ],
-    };
+    const [aside, lowered] = pose.shift;
+    const { fieldOfView, shift } = onCanvas(
+      {
+        fieldOfView: pose.fieldOfView,
+        shift: [lerp(aside, this.asideOf(pose, free), this.centered), lowered],
+      },
+      this.covered,
+    );
+    return { ...pose, fieldOfView, shift: [shift[0] + this.slide * 1.5, shift[1]] };
   }
 
   /** What the camera has to know about this world and its town. */

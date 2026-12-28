@@ -168,7 +168,7 @@ In this order. Each step is small, somebody looks at the result, and only then t
 | The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
 | Finding a person, a building, or a told moment by a few letters | `src/app/play/find.ts` | It had its place in a layout that is gone. The edges have none for it yet | Scene 1 |
 | Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
-| Pictures that get smaller while the eye moves, and land from pages | `?pace`, `?land=pages` | Off until somebody has looked at them on a real Mac | Speed |
+| Land from pages | `?land=pages` | Off until somebody has looked at it on a real Mac | Speed |
 
 ### After that
 
@@ -210,6 +210,29 @@ Known faults that are small enough to mend in passing:
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
+
+### What a stranger saw in the first build
+
+Somebody who knew nothing looked at still pictures of the first build on 28 December. A guess in the last column is called one. What was cheap is mended: stones for the dead in the sea, a sharp corner of tone on walls, stairs at the edge of the evening shade on Mars, and weights of the pennant in the air. The rest, the most disturbing first:
+
+| What one sees | Where | What is known |
+|---|---|---|
+| Stones for the dead stand in hard light on bright ground, and none of them throws a shadow | r417 (seed 1), year 20, among the stones in the morning | They stand about 200 m from the middle of the maps, where a point of the shadow map is 0.7 m wide. Letting them into that map was tried on 28 December: they darkened one another and still threw nothing onto the ground. It needs a finer map around whoever stands there |
+| Through a small side window of the next house, a black splinter, and a black blotch over frame, strap, and wall, as if ink had run | Maren (seed 1), year 30, last steps of the way to the window | Not looked into. A dark wavy stripe on a wall in the street may be the same |
+| The heap to stand on is a smooth, blurred, dark heap on sharp, cratered, bright ground, with a hard line between them | r417, year 20, from the side | A guess: the heap has a look of its own, without the craters and the grain of the ground |
+| Leaves of a plant poke through a closed curtain as two dark, sharp triangles | Maren, year 30, window in the evening | A guess: the plant stands on the sill, and the curtain hangs through it |
+| A large heap of sand has sharp blotches of two or three colors, like camouflage | Mars (seed 3), year 25, on the way down, near `s` 0.45 | Not looked into |
+| Trodden ground has flat, blurred strips with edges like a saw | Mars, in the street, and from above on r88 and r417 | A guess: the points of the map of traces |
+| The sky is as bright as by day and full of stars at the same time | Mars, dusk, from the heap | A guess: exposure lifts the sky, and the stars do not follow it |
+| Lines as straight as a ruler run side by side over the ground among the stones | r417, year 20, toward noon | Not looked into |
+| Dashed orange lines glow along two stones at the foot of a dark wall | Maren, window in the evening and late | A guess: light comes through a seam that is thinner than a pixel |
+| Flat, angular flakes of another tone lie on a ceiling | Mars, window in the evening | A guess: tone that goes by face or by patch, as on the stones for the dead |
+| A flat gray slab crosses the top of the room and ends in the air | Mars, window by day | A guess: a hood or a shelf without a visible hold |
+| Black dots and dashed ticks lie on bright land | r417 from orbit, year 0 | A guess: shadows of craters that are smaller than a pixel |
+| A brown half-disk with a clear edge lies under the glow of the town | r2718 (starless) from orbit, year 0 | A guess: the pool of light ends where its map ends |
+| Ruined houses are all cut off at one height and stand there as black slabs | r417, year 20, in the street | A guess: a ruin has one shape for all |
+| Late at night, almost the whole picture is black | Mars and Maren, window at clock 0.98 | Everybody sleeps and no lamp burns, so the eye has nothing to hold on to |
+| Faint level stripes lie on the sea | Maren from orbit | Not looked into |
 
 ### Open on the way to a window
 
