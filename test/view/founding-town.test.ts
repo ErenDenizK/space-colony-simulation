@@ -152,8 +152,8 @@ describe('a town that people build on its survey', () => {
   });
 
   it('keeps no row of racks in the yard that holds no panels, except for the last one', () => {
-    expect([0, 48, 49, 142, 999].map((panels) => racksInYard(panels, 25))).toEqual([
-      7, 7, 7, 19, 25,
+    expect([0, 48, 49, 142, 999].map((panels) => racksInYard(panels, 24))).toEqual([
+      6, 6, 12, 18, 24,
     ]);
     for (const day of [0, 460, 1_500]) {
       const living = townOn(day);
@@ -164,7 +164,7 @@ describe('a town that people build on its survey', () => {
         full.every((one) => standing.includes(one)),
         `day ${day}`,
       ).toBe(true);
-      expect(standing.length).toBeLessThanOrEqual(Math.max(7, full.length + 5));
+      expect(standing.length).toBeLessThan(Math.max(1, full.length) + 6);
     }
   });
 

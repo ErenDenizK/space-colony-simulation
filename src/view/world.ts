@@ -92,7 +92,16 @@ export interface Tide {
   fallen: number;
 }
 
-export function buildWorld(planet: Planet, segments: number, tide?: Tide): WorldData {
+/** What is being worked out about a world, in this order. A sea of clouds has no land. */
+export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
+
+/** Works out a world. `tell` hears of each step as it begins. */
+export function buildWorld(
+  planet: Planet,
+  segments: number,
+  { tide, tell = () => {} }: { tide?: Tide; tell?: (step: WorldStep) => void } = {},
+): WorldData {
+  tell('place');
   const facts = derivePlanet(planet.parameters);
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
@@ -107,6 +116,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
       : site.front;
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
+  tell('air');
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
   const sea = seaCauses(
@@ -115,6 +125,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
+  if (!look.cloudWorld) tell('site');
   const bed =
     sea && tide && !look.landless && !look.cloudWorld
       ? bareBed(planet, facts, terrain, frame, front, sea)
@@ -129,18 +140,17 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
     : look.cloudWorld
       ? null
       : layAround(terrain, frame, sea);
+  if (!look.cloudWorld) tell('land');
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
-  const mesh =
-    sea && lay && segments >= FINE_SEGMENTS
-      ? refineSurf(
-          rings,
-          lay,
-          bed
-            ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
-            : undefined,
-        )
-      : rings;
+  const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
+  if (breaks) tell('surf');
+  const reach = bed
+    ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
+    : undefined;
+  const mesh = breaks ? refineSurf(rings, lay, reach) : rings;
+  tell('clouds');
+  const clouds = buildCloudMap(look, planet.parameters, frame);
   return {
     look,
     air,
@@ -154,7 +164,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds: buildCloudMap(look, planet.parameters, frame),
+    clouds,
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
@@ -438,12 +448,6 @@ function baredAt(
     return { y: inFrame(terrain, frame, x, z, height), sea: own + bed.ebb };
   };
 }
-
-/** The block that every shader reads. Whoever needs the same places on the processor asks here too. */
-export function noiseBlock(): Uint8Array<ArrayBuffer> {
-  return (block ??= buildNoiseBlock(64));
-}
-let block: Uint8Array<ArrayBuffer> | null = null;
 
 /** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */
 export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {

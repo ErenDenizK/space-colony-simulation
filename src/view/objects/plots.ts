@@ -25,11 +25,8 @@ const WINDOW = { left: 0.62, right: 1.52, foot: 0.95, top: 1.8 };
 const DOOR = { left: 0.55, right: 1.6, foot: 0, top: 2 };
 /** How high the lower edge of half a gable is, in meters. */
 const EAVES = 1.15;
-/**
- * Timbers of a frame that count as one panel, how long they are, and how thick, in meters. Upright on a
- * dolly, they have to pass below the front edge of a porch, see `porch.ts`.
- */
-const TIMBER = { each: 3, long: 2.45, thick: 0.095 };
+/** Timbers of a frame that count as one panel, how long they are, and how thick, in meters. */
+const TIMBER = { each: 3, long: 3.5, thick: 0.095 };
 /** A roll of canvas, in meters. One lies there for every two panels. */
 const ROLL = { radius: 0.15, long: 2.05 };
 
@@ -43,8 +40,6 @@ export type Load = (typeof LOADS)[number];
 /** The version of `panels` with a load of so many pieces. */
 export const loadVariant = (load: Load, pieces: number): number =>
   LOADS.indexOf(load) * (PANELS_IN_STACK + 1) + pieces;
-/** What lies on a rack. */
-export const loadOf = (variant: number): Load => LOADS[Math.floor(variant / (PANELS_IN_STACK + 1))]!;
 /** How many pieces lie on a rack. */
 export const piecesOn = (variant: number): number => variant % (PANELS_IN_STACK + 1);
 /** The same rack with another number of pieces on it. */
@@ -64,7 +59,8 @@ const CAST: Rgb = [BROWN_LOAM[0] * 1.05, BROWN_LOAM[1] * 1.24, BROWN_LOAM[2] * 1
 /** A rack with a load, see `loadVariant`. With no piece on it, it waits for the next ones. */
 export function panelStack(variant: number): ObjectModel {
   const panels = piecesOn(variant);
-  const load = loadOf(variant);
+  const load = LOADS[Math.floor(variant / (PANELS_IN_STACK + 1))]!;
+  const random = new RandomStream('panels', 'rack', panels);
   const shape = new Shape();
   const { width, depth, height } = RACK;
   shape.use({ color: IRON, gloss: 0.3 });
@@ -78,84 +74,60 @@ export function panelStack(variant: number): ObjectModel {
   shape.use({ color: SIGNAL, gloss: 0.2 });
   for (const right of [-0.9, 0.9])
     shape.bar([right - 0.05, height - 0.04, 0], [right + 0.05, height - 0.04, 0], 0.045, 6);
-  for (let i = 0; i < panels; i += 1) piece(shape, load, i, i >= panels - 2);
-  const high = load === 'frames' ? TIMBER.long : height;
-  return modelOf({ mesh: shape.build(), width, depth, height: high, windows: [] });
-}
-
-/** Whether a piece leans on the front of its rack, and how far from the middle its foot stands. */
-export function slotOf(load: Load, i: number): { isAhead: boolean; out: number; up: number } {
-  const out = LEANS.first + (load === 'frames' ? 0 : Math.floor(i / 2) * LEANS.step);
-  return { isAhead: i % 2 === 0, out, up: LEANS.foot };
-}
-
-/**
- * One piece without its rack, as it leans there: the version is that of a rack on which it is the
- * last one. Its foot is at the origin, and it shows its face toward +z.
- */
-export function loosePiece(variant: number): ObjectModel {
-  const i = Math.max(1, piecesOn(variant)) - 1;
-  const load = loadOf(variant);
-  const { isAhead, out, up } = slotOf(load, i);
-  const shape = new Shape().at(0, -up, -out, isAhead ? 0 : Math.PI);
-  piece(shape, load, i, true, true);
-  const size = { width: PANEL.width, depth: 1, height: load === 'frames' ? TIMBER.long : PANEL.height };
-  return modelOf({ mesh: shape.build(), ...size, windows: [] });
-}
-
-/** Draws the piece number `i` of a rack. Of those on one side, only the last one shows its hole. */
-function piece(shape: Shape, load: Load, i: number, isLast: boolean, isLoose = false): void {
-  // Each has its own luck, so nothing changes about those that lie there when another one comes.
-  const random = new RandomStream('panels', 'piece', i);
   if (load === 'frames') {
-    timbers(shape, i, random, isLoose);
-    return;
+    timbers(shape, panels, random);
+    return modelOf({ mesh: shape.build(), width, depth, height: TIMBER.long, windows: [] });
   }
-  const light = random.between(0.92, 1.08);
-  // Nobody sets a heavy panel down exactly beside the last one.
-  const aside = random.between(-0.035, 0.035);
-  const { isAhead, out: at } = slotOf(load, i);
-  const slab = (left: number, right: number, foot: number, top: number, low = top): void =>
-    lean(shape, isAhead, at, [aside + left, aside + right], [foot, top, low], PANEL.thick);
-  const [w, h] = [PANEL.width, PANEL.height];
-  shape.use({
-    ...{ color: [CAST[0] * light, CAST[1] * light, CAST[2] * light] },
-    ...{ finish: FINISH.earth, gloss: 0.75, soiled: 0.25 },
-  });
-  const hole =
-    load === 'gables' || !isLast ? null : !isAhead ? WINDOW : load === 'openings' ? DOOR : null;
-  const low = load === 'gables' ? EAVES : h;
-  if (hole) {
-    if (hole.foot > 0) slab(0, w, 0, hole.foot);
-    slab(0, w, hole.top, h);
-    slab(0, hole.left, hole.foot, hole.top);
-    slab(hole.right, w, hole.foot, hole.top);
-  } else slab(0, w, 0, h, low);
-  if (hole === WINDOW) {
-    // Foil keeps the dust out of the frame of the window.
-    shape.use({ color: FOIL, gloss: 0.5 });
-    const inside: [number, number] = [aside + hole.left - 0.02, aside + hole.right + 0.02];
-    lean(shape, false, at + 0.02, inside, [hole.foot - 0.02, hole.top + 0.02], 0.02);
+  for (let i = 0; i < panels; i += 1) {
+    const light = random.between(0.92, 1.08);
+    // Nobody sets a heavy panel down exactly beside the last one.
+    const aside = random.between(-0.035, 0.035);
+    const at = LEANS.first + Math.floor(i / 2) * LEANS.step;
+    const isAhead = i % 2 === 0;
+    const slab = (left: number, right: number, foot: number, top: number, low = top): void =>
+      lean(shape, isAhead, at, [aside + left, aside + right], [foot, top, low], PANEL.thick);
+    const [w, h] = [PANEL.width, PANEL.height];
+    shape.use({
+      ...{ color: [CAST[0] * light, CAST[1] * light, CAST[2] * light] },
+      ...{ finish: FINISH.earth, gloss: 0.75, soiled: 0.25 },
+    });
+    // Of those on one side, only the last one shows its hole. All others stand in front of theirs.
+    const isLast = i >= panels - 2;
+    const hole =
+      load === 'gables' || !isLast ? null : !isAhead ? WINDOW : load === 'openings' ? DOOR : null;
+    const low = load === 'gables' ? EAVES : h;
+    if (hole) {
+      if (hole.foot > 0) slab(0, w, 0, hole.foot);
+      slab(0, w, hole.top, h);
+      slab(0, hole.left, hole.foot, hole.top);
+      slab(hole.right, w, hole.foot, hole.top);
+    } else slab(0, w, 0, h, low);
+    if (hole === WINDOW) {
+      // Foil keeps the dust out of the frame of the window.
+      shape.use({ color: FOIL, gloss: 0.5 });
+      const inside: [number, number] = [aside + hole.left - 0.02, aside + hole.right + 0.02];
+      lean(shape, false, at + 0.02, inside, [hole.foot - 0.02, hole.top + 0.02], 0.02);
+    }
+    // By these loops, a hoist takes hold of it.
+    shape.use({ color: IRON, gloss: 0.4 });
+    for (const along of [0.45, w - 0.45]) {
+      const top = h + (low - h) * (along / w);
+      const loop = [along - 0.07, along + 0.07].map((x) =>
+        leant(isAhead, at, aside + x, top - 0.05, PANEL.thick / 2),
+      ) as [Point, Point];
+      const over = leant(isAhead, at, aside + along, top + 0.11, PANEL.thick / 2);
+      shape.cord([loop[0], over, loop[1]], 0.014, 4);
+    }
   }
-  // By these loops, a hoist takes hold of it.
-  shape.use({ color: IRON, gloss: 0.4 });
-  for (const along of [0.45, w - 0.45]) {
-    const top = h + (low - h) * (along / w);
-    const loop = [along - 0.07, along + 0.07].map((x) =>
-      leant(isAhead, at, aside + x, top - 0.05, PANEL.thick / 2),
-    ) as [Point, Point];
-    const over = leant(isAhead, at, aside + along, top + 0.11, PANEL.thick / 2);
-    shape.cord([loop[0], over, loop[1]], 0.014, 4);
-  }
+  return modelOf({ mesh: shape.build(), width, depth, height, windows: [] });
 }
 
-/** Timbers for frames that count as one piece, and with every other pair a roll of canvas. */
-function timbers(shape: Shape, piece: number, random: RandomStream, isLoose: boolean): void {
-  const isAhead = piece % 2 === 0;
-  for (let i = 0; i < TIMBER.each; i += 1) {
+/** Timbers for frames, which stand on both sides of the rack, and rolls of canvas at their feet. */
+function timbers(shape: Shape, pieces: number, random: RandomStream): void {
+  for (let i = 0; i < pieces * TIMBER.each; i += 1) {
     const light = random.between(0.8, 1.35);
-    const row = Math.floor(piece / 2) * TIMBER.each + i;
-    const along = 0.16 + ((row * 0.137 + random.between(0, 0.03)) % 1.9);
+    const isAhead = i % 2 === 0;
+    const along = 0.16 + ((Math.floor(i / 2) * 0.137 + random.between(0, 0.03)) % 1.9);
     const out = random.between(0, 0.05);
     const long = TIMBER.long * random.between(0.86, 1);
     shape.use({ color: [WOOD[0] * light, WOOD[1] * light, WOOD[2] * light], gloss: 0.1 });
@@ -166,23 +138,19 @@ function timbers(shape: Shape, piece: number, random: RandomStream, isLoose: boo
       4,
     );
   }
-  if (piece % 4 > 1) return;
-  const side = isAhead ? 1 : -1;
-  const up = LEANS.foot + ROLL.radius * (1 + 1.75 * Math.floor(piece / 8));
-  const out = side * (0.52 + 2 * ROLL.radius * (Math.floor(piece / 4) % 2));
-  const aside = random.between(-0.06, 0.06);
-  const light = random.between(0.85, 1.05);
-  shape.use({ color: [PALE[0] * light, PALE[1] * light, PALE[2] * light], gloss: 0.05 });
-  // On the ground it lies before the poles. Whoever carries both has it upright beside them, because
-  // it would be where their legs are.
-  const at = (along: number): Point =>
-    isLoose
-      ? leant(isAhead, LEANS.first, PANEL.width - ROLL.radius, along, 0)
-      : [aside - ROLL.long / 2 + along, up, out];
-  shape.bar(at(0), at(ROLL.long), ROLL.radius, 10);
-  shape.use({ color: IRON, gloss: 0.1 });
-  for (const along of [0.45, ROLL.long - 0.45])
-    shape.bar(at(along - 0.03), at(along + 0.03), ROLL.radius + 0.008, 10);
+  for (let i = 0; i < Math.ceil(pieces / 2); i += 1) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const up = LEANS.foot + ROLL.radius * (1 + 1.75 * Math.floor(i / 4));
+    const out = side * (0.52 + 2 * ROLL.radius * (Math.floor(i / 2) % 2));
+    const aside = random.between(-0.06, 0.06);
+    const light = random.between(0.85, 1.05);
+    shape.use({ color: [PALE[0] * light, PALE[1] * light, PALE[2] * light], gloss: 0.05 });
+    const [left, right] = [aside - ROLL.long / 2, aside + ROLL.long / 2];
+    shape.bar([left, up, out], [right, up, out], ROLL.radius, 10);
+    shape.use({ color: IRON, gloss: 0.1 });
+    for (const at of [left + 0.45, right - 0.45])
+      shape.bar([at - 0.03, up, out], [at + 0.03, up, out], ROLL.radius + 0.008, 10);
+  }
 }
 
 /** A place in a panel that leans on a rack: from its left edge, from its foot, and from its back. */
