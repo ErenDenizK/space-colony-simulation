@@ -78,18 +78,24 @@ async function earlyScript(ahead: Record<string, string[]>, isBuilt: boolean): P
 }
 
 /** What each face and the worker need, so that the browser asks for it before the main script does. */
-function filesAhead(bundle: Bundle): Record<string, string[]> {
+function filesAhead(bundle: Bundle, common: readonly string[]): Record<string, string[]> {
   const chunks = Object.values(bundle);
   const worker = chunks.filter(({ fileName }) => /worker-[^/]*\.js$/.test(fileName));
   const face = (path: string): string[] => {
     const own = chunks.find((one) => one.facadeModuleId?.endsWith(path));
     return own ? [own.fileName, ...(own.imports ?? [])] : [];
   };
-  const files = (path: string): string[] =>
-    [...new Set([...face(path), ...worker.map(({ fileName }) => fileName)])].map(
-      (name) => `./${name}`,
-    );
-  return { '': files('/app/sheet.ts'), edges: files('/app/edges/face.ts') };
+  const files = (path: string): string[] => [
+    ...new Set([
+      ...common,
+      ...[...face(path), ...worker.map(({ fileName }) => fileName)].map((name) => `./${name}`),
+    ]),
+  ];
+  return {
+    '': files('/app/sheet.ts'),
+    edges: files('/app/edges/face.ts'),
+    others: [...common],
+  };
 }
 
 export function arrivalPlugin(): Plugin {
@@ -107,9 +113,19 @@ export function arrivalPlugin(): Plugin {
     },
     transformIndexHtml: {
       order: 'post',
-      async handler(html, { bundle }) {
-        if (!html.includes(PLACE)) return html;
-        const script = await earlyScript(bundle ? filesAhead(bundle as Bundle) : {}, isBuilt);
+      async handler(page, { bundle }) {
+        if (!page.includes(PLACE)) return page;
+        // The browser would ask for these before it has read the first line that belongs to the picture.
+        const common: string[] = [];
+        const html = page.replaceAll(
+          /\s*<link rel="modulepreload"[^>]* href="([^"]+)">/g,
+          (_, file: string) => {
+            common.push(file);
+            return '';
+          },
+        );
+        const ahead = bundle ? filesAhead(bundle as Bundle, common) : {};
+        const script = await earlyScript(ahead, isBuilt);
         const style = read('early.css')
           .toString()
           .replaceAll(/\/\*[\s\S]*?\*\/|\n\s*/g, ' ');

@@ -15,6 +15,8 @@ declare const AHEAD: Record<string, string[]>;
 
 /** After so many seconds in one step, the line says that it takes long. */
 const LONG_SECONDS = 8;
+/** Milliseconds that the large scripts wait for the still picture at most. */
+const MOST_FOR_PICTURE = 700;
 /** Milliseconds in which the live picture fades in. The style knows the same number. */
 const FADE_MS = 600;
 
@@ -35,6 +37,13 @@ class Early implements Arrival {
 
   constructor() {
     addEventListener('resize', () => this.place());
+  }
+
+  /** Resolves when the still picture is there, if one belongs here, or after `most` milliseconds. */
+  async firstPicture(most: number): Promise<void> {
+    if (!this.still) return;
+    const late = new Promise((done) => setTimeout(done, most));
+    await Promise.race([this.picture.decode().catch(() => {}), late]);
   }
 
   cover(world: string | null, slides = false): boolean {
@@ -142,12 +151,18 @@ arrival.cover(stillFor(options, FIRST));
 arrival.say('Loading the simulation');
 window.arrival = arrival;
 
-for (const file of AHEAD[options.get('ui') ?? ''] ?? []) {
-  const link = document.createElement('link');
-  link.rel = 'modulepreload';
-  link.href = file;
-  document.head.append(link);
-}
+const askAhead = (): void => {
+  for (const file of AHEAD[options.get('ui') ?? ''] ?? AHEAD.others ?? []) {
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    // The scripts that import them ask without a cookie of another site, and so must this.
+    link.crossOrigin = '';
+    link.href = file;
+    document.head.append(link);
+  }
+};
+// On a slow line, the scripts would push the small picture back by seconds.
+void arrival.firstPicture(MOST_FOR_PICTURE).then(askAhead);
 
 // Without its scripts, the page would stand there for ever and say that it is loading.
 addEventListener(
