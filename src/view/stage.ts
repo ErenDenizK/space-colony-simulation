@@ -69,7 +69,6 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
-import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { lotsOf } from './shaders/cut.ts';
@@ -300,6 +299,17 @@ export interface EyePose {
   outside?: number;
   /** Only for an eye that a visitor moves. The film stays above its town. */
   hand?: HandPose;
+  /**
+   * Only for the eye of the film: the places with which it rises and falls where a town lies on the
+   * sea. Their shares come to 1. Without them it rides whatever floats below it.
+   */
+  ridesWith?: readonly RidesWith[];
+}
+
+/** A place that an eye rides with, and how much of the motion it takes from there. */
+export interface RidesWith {
+  at: Vector3;
+  share: number;
 }
 
 /** What a free eye tells about itself, because its distance does not say how large things look. */
@@ -854,7 +864,7 @@ export class Stage {
       (one) => this.programs.numberOf(one),
     );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
-    this.prepareContext();
+    takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -868,7 +878,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
-      this.prepareContext();
+      takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
       this.mirroredSky.forget();
@@ -1552,20 +1562,12 @@ export class Stage {
     askForPlainest();
   }
 
-  /** What a new context has to be told once, at the start and after the card has dropped everything. */
-  private prepareContext(): void {
-    const { renderer } = this;
-    takeFirstCorner(renderer.getContext());
-    rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
-  }
-
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
     this.warmsBehind = false;
     this.isNewCard = false;
-    this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
     const { first, now, later } = this.groundPrograms(world);
@@ -1600,7 +1602,6 @@ export class Stage {
    * they wait for.
    */
   warmUp(occasion: Occasion): void {
-    this.programs.isSeen = true;
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
     const isAwaited = occasion === 'awaited' || this.isMissing || this.eyes.isWaiting;

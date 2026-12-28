@@ -653,7 +653,6 @@ export function hideProbe({
     if (ms > gapMs) {
       const parts: Record<string, number> = {};
       for (const { name, self } of touched) if (self >= 1) parts[name] = self;
-      if (ms > 100) performance.mark(`flow gap ${ms.toFixed(1)}`);
       noted.gaps.push({ step, at: last, ms, parts, isBehind });
     }
     const { scale = 1, sharpness = 0 } = (page as unknown as Shown | undefined)?.view.stage ?? {};
@@ -710,7 +709,6 @@ export function hideProbe({
       uses = [];
       // What the tool itself did between two steps belongs to none of them.
       began = last = performance.now();
-      performance.mark('flow begin');
       hands.end(began);
       isLeaving = hadWorld = leaves;
       first = complete = still = arrived = null;
