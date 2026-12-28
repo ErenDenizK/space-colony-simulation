@@ -1,16 +1,33 @@
-{"name":"Monyn","worldMs":5616,"runMs":73,"outcome":{"kind":"alive","day":2920,"event":167},"structures":65}
-d-bow {"ms":118,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":2328505,"calls":409,"textures":15}
-d-all {"ms":2935,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3084431,"calls":768,"textures":15}
-{"name":"Vemuta","worldMs":3322,"runMs":58,"outcome":{"kind":"alive","day":3290,"event":132},"structures":38}
-v-bow {"ms":143,"eye":[5969,39836,32384],"star":0.04,"clock":0.744,"rain":0,"error":0,"triangles":3098916,"calls":262,"textures":15}
-v-bow2 {"ms":377,"eye":[5969,39836,32384],"star":0.04,"clock":0.744,"rain":0,"error":0,"triangles":3552659,"calls":288,"textures":15}
-{"name":"Titan","worldMs":3418,"runMs":40,"outcome":{"kind":"alive","day":1830,"event":64},"structures":30}
-t-hill {"ms":209,"eye":[-55672,9486,-34436],"star":0.25,"clock":0.4,"rain":0,"error":0,"triangles":3776612,"calls":629,"textures":14}
-t-eve {"ms":191,"eye":[-55672,9486,-34436],"star":0.06,"clock":0.72,"rain":0,"error":0,"triangles":3664471,"calls":617,"textures":14}
-{"name":"Maren","worldMs":5565,"runMs":89,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-w1 {"ms":122,"eye":[-61,0,46],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":4546181,"calls":710,"textures":15}
-w2 {"ms":240,"eye":[-228,5,-91],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":4573400,"calls":808,"textures":15}
-w3 {"ms":231,"eye":[-84357,12220,1726],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":4318064,"calls":682,"textures":15}
-m-c0 {"ms":148,"eye":[-84357,12220,1726],"star":0.21,"clock":0.713,"rain":19.9,"error":0,"triangles":4429285,"calls":566,"textures":15}
-{"name":"Ebve","worldMs":2739,"runMs":96,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
-r-open {"ms":57,"eye":[9956,33178,25596],"star":0.18,"clock":0.708,"rain":0,"error":0,"triangles":2811060,"calls":353,"textures":14}
+{"page":"planet=mars&settle=yes"}
+mars00 {"ms":316,"day":32850.8,"clock":0.682,"rain":0,"programs":115,"unforeseen":[],"exposure":11.893885589686699,"maps":0}
+mars01 {"ms":5196,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.59313788287737,"maps":0}
+mars02 {"ms":385,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.59313788287737,"maps":0}
+mars03 {"ms":143,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.59195213816677,"maps":0}
+mars04 {"ms":93,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.57032904650242,"maps":0}
+mars05 {"ms":238,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.43963694401081,"maps":0}
+mars06 {"ms":301,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.14342145840659,"maps":0}
+mars07 {"ms":313,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":123.86986322954371,"maps":0}
+mars08 {"ms":293,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":123.6745318675223,"maps":0}
+mars09 {"ms":293,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":123.6822397055352,"maps":0}
+mars10 {"ms":485,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.03090460562939,"maps":0}
+mars11 {"ms":314,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.21650374289024,"maps":0}
+mars12 {"ms":135,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.21650374289024,"maps":0}
+mars13 {"ms":121,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.21650374289024,"maps":0}
+mars14 {"ms":220,"day":32850.8,"clock":0.77,"rain":0,"programs":116,"unforeseen":["34,35,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":124.21650374289024,"maps":0}
+[warning] WebGL: INVALID_VALUE: uniform4fv: invalid size
+{"page":"planet=undine&settle=yes"}
+undine00 {"ms":101,"day":32850.8,"clock":0.693,"rain":0.2,"programs":121,"unforeseen":[],"exposure":6.174454460653818,"maps":11}
+undine01 {"ms":2433,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.53286335583599,"maps":168}
+undine02 {"ms":284,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.5106895144202,"maps":169}
+undine03 {"ms":69,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.50810796122983,"maps":171}
+undine04 {"ms":64,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.50470066691992,"maps":172}
+undine05 {"ms":44,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.48631197878603,"maps":174}
+undine06 {"ms":87,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.4176709481864,"maps":177}
+undine07 {"ms":81,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.36042461155031,"maps":182}
+undine08 {"ms":76,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":182.1443591091117,"maps":187}
+undine09 {"ms":75,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":178.58454962297643,"maps":189}
+undine10 {"ms":92,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":184.6578976369998,"maps":194}
+undine11 {"ms":78,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.37593968676055,"maps":198}
+undine12 {"ms":109,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.42136814567087,"maps":208}
+undine13 {"ms":76,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.52587072789547,"maps":212}
+undine14 {"ms":124,"day":32850.8,"clock":0.768,"rain":0.2,"programs":122,"unforeseen":["37,38,FILM,1,TORN,1,HOSTED,1,onBeforeCompile() {}"],"exposure":185.54111380213297,"maps":212}
