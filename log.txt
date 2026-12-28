@@ -1,0 +1,26 @@
+
+> space-colony-simulation@0.0.0 shaders
+> node tools/shaders.ts
+
+shore                                        1028 + 1805   971 + 1777
+53 loops
+53 loops
+shore, loops                                 935 + 1620   1002 + 1620
+53 loops
+53 loops
+ground, loops                                600 + 441   582 + 428
+object                                       685 + 808   657 + 778
+31 loops
+31 loops
+object, loops                                661 + 723   674 + 718
+object torn                                  670 + 792   663 + 850
+object film                                  372 + 274   366 + 275
+object near bars                             517 + 600   518 + 599
+open sea                                     456 + 513   453 + 519
+27 loops
+27 loops
+open sea, loops                              482 + 517   476 + 501
+shore afar both                              988 + 1960   1010 + 1969
+0 loops
+0 loops
+shore afar both, fine                        990 + 1920   958 + 1940
