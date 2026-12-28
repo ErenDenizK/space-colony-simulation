@@ -1,33 +1,31 @@
-open: longest gap 33 ms
-land on Maren: longest gap 315 ms
+open: longest gap 27 ms
+land on Maren: longest gap 137 ms
 
-bdb32388f on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+7b5437a6e on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
 
                    first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                    38      38      44    2525       -       -    2421      33       0     0.0       0      27      45     1.5     1.7      17      75     615
-land on Maren            -       -       -       -    2625      23     0.0     315     108    8233       8      83      27     1.5      11     126     199     740
+open                    34      34      26    2070       -       -    1998      27       0     0.0       0      21      57     1.5     1.7      17      91     562
+land on Maren            -       -       -       -    2574      24     0.0     137      84    6316       6      83      31     1.5      11     122     213     687
 Times without an s are in milliseconds. A stall stands out of the pace.
 
-  2421 ms  open, after 9.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 2421
-   897 ms  open, after 8.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 896
-   358 ms  open, after 0.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 317; visit.frame 34
-   350 ms  open, after 0.1 s, behind the still picture: script without a mark: import.then 254; the browser: layout, memory, or a card that is behind 96
-   315 ms  land on Maren, after 3.3 s: the browser: layout, memory, or a card that is behind 288; the page waits, for the card or the screen 16
-   264 ms  open, after 0.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 262
-   262 ms  open, after 1.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 261
-   210 ms  open, after 2.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 209
-   203 ms  open, after 1.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 202
-   198 ms  open, after 1.4 s, behind the still picture: the browser: layout, memory, or a card that is behind 196
-   157 ms  land on Maren, after 11.3 s: the browser: layout, memory, or a card that is behind 134; visit.frame > view.render > stage.render 6.9
-   145 ms  land on Maren, after 12.0 s: the browser: layout, memory, or a card that is behind 127
+  1998 ms  open, after 8.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 1998
+   137 ms  land on Maren, after 11.0 s: the browser: layout, memory, or a card that is behind 114; visit.frame > view.render > stage.render 6.6
+   106 ms  land on Maren, after 10.6 s: the browser: layout, memory, or a card that is behind 76; visit.frame > view.render > stage.render 9.4; visit.frame > view.render > stage.render > stage.layNearGround 5.2; visit.frame > view.render 4.5
+   105 ms  land on Maren, after 3.3 s: the browser: layout, memory, or a card that is behind 56; visit.frame 28; visit.frame > visit.passEvening > view.setMoment > view.refresh 6.1; visit.frame > view.render > stage.render 5.7
+   102 ms  land on Maren, after 10.5 s: the browser: layout, memory, or a card that is behind 75; visit.frame > view.render > stage.render 8.7; visit.frame > view.render 5.1; script without a mark: FrameRequestCallback 4.6
+   101 ms  land on Maren, after 9.0 s: the browser: layout, memory, or a card that is behind 90
+   101 ms  land on Maren, after 10.3 s: the browser: layout, memory, or a card that is behind 69; visit.frame > view.render > stage.render 11; visit.frame > view.render 5.7; script without a mark: FrameRequestCallback 4.3
+   100 ms  land on Maren, after 15.0 s: the browser: layout, memory, or a card that is behind 84; the page waits, for the card or the screen 9.6
+   100 ms  land on Maren, after 10.2 s: the browser: layout, memory, or a card that is behind 74; visit.frame > view.render 11; visit.frame > view.render > stage.render 6.6; script without a mark: FrameRequestCallback 4.0
+    98 ms  land on Maren, after 11.6 s: the browser: layout, memory, or a card that is behind 80; visit.frame > view.render > stage.render 4.9; script without a mark: FrameRequestCallback 4.6
+    98 ms  land on Maren, after 10.7 s: the browser: layout, memory, or a card that is behind 72; visit.frame > view.render > stage.render 7.8; script without a mark: FrameRequestCallback 5.4; visit.frame > view.render 4.1
+    96 ms  land on Maren, after 10.4 s: the browser: layout, memory, or a card that is behind 67; visit.frame > view.render > stage.render 9.7; script without a mark: FrameRequestCallback 6.1; visit.frame > view.render 4.5
 
 The slowest answers:
-    23 ms  land on Maren, click on "Settle here"
+    24 ms  land on Maren, click on "Settle here"
 
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 89 MB in 1 of 4096 x 2048 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 54 MB in 4 of 1724 x 980 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 54 MB in 4 of 1724 x 980 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 38 MB in 1 of 768 x 768 x 6 of 0x881a
 
-open: firstSeconds is 38 and may be 35
-land on Maren: longest is 315 and may be 250
-land on Maren: stalls is 8.0 and may be 5
+land on Maren: stalls is 6.0 and may be 5
 
 .-out/flow.json
