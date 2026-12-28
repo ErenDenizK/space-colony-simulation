@@ -310,6 +310,9 @@ const GLOW_ON_FILM = 3.2;
  * would lie as a round patch in the gap that the weather leaves there.
  */
 const FAIR_ENDS = [4000, 22_000] as const;
+/** Stops above the adapted eye that the sky around a low star may reach. */
+const DULL = -0.4;
+const ROOM_AT_DUSK = 1.3;
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
@@ -1035,6 +1038,7 @@ export class Stage {
       uContrast: value(1),
       uColorfulness: value(1),
       uPivot: value(0.2),
+      uRoom: value(20),
       uHalo: value(new Vector3()),
       uShade: value(new Vector3(1, 1, 1)),
     });
@@ -2222,7 +2226,7 @@ export class Stage {
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
     // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
     // Houses then stand dark in front of the glow, and their windows shine.
-    const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
+    const closed = lerp(0.62, 0.1, smoothstep(-0.4, 0.95, toward));
     const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
     // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
     // and the land lies dark below it.
@@ -2277,11 +2281,12 @@ export class Stage {
     develop.uColorfulness!.value =
       1 +
       (contrast - 1 - 2.4 * veil) * CONTRAST_COLORS -
-      (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
+      (dusk * DULL + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
     develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
+    develop.uRoom!.value = lerp(20, ROOM_AT_DUSK, smoothstep(0, 0.5, dusk) * (1 - toDay));
     this.shared.uExposure!.value = exposure;
     this.sideTheSky(airs, sine, height);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
