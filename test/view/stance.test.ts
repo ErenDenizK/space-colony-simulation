@@ -9,7 +9,7 @@ import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { Places } from '../../src/view/places.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
-import { apartBy, bondsOn, openArc } from '../../src/view/stance.ts';
+import { apartAt, apartBy, apartInLine, bondsOn, openArc, STRANGERS } from '../../src/view/stance.ts';
 import { companyFor } from '../../src/view/together.ts';
 import { Traffic, type Outsider } from '../../src/view/traffic.ts';
 import { statusAt } from '../../src/view/windows.ts';
@@ -131,6 +131,14 @@ describe('the bond of two people', () => {
     every('silent', 2, Infinity);
     expect(quarrels).toBeGreaterThan(0);
   });
+});
+
+it('two who do not speak have no less room at some work or before its door than strangers', () => {
+  const silent = { ...STRANGERS, kind: 'silent' } as const;
+  for (const stance of ['meet', 'work', 'stone', 'rail'] as const)
+    expect(apartAt(stance, silent)).toBeGreaterThanOrEqual(2);
+  expect(apartInLine(silent, true)).toBe(apartInLine(silent, false));
+  expect(apartInLine(silent, true)).toBeGreaterThan(apartInLine(STRANGERS, true));
 });
 
 describe('an open arc', () => {

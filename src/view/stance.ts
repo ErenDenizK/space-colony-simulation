@@ -53,10 +53,15 @@ export const apartOnTheWay = (bond: Bond): number => Math.min(apartBy(bond), ON_
 
 /**
  * From one group to the next in the line before a door, in meters. They stand one behind the other
- * there, with packs on their backs. Those who wait to begin the same work are no strangers.
+ * there, with packs on their backs. Those who wait to begin the same work are no strangers, unless
+ * they do not speak.
  */
 export const apartInLine = (bond: Bond, isSameWork: boolean): number =>
-  isSameWork ? apartAt('work', bond) : isClose(bond) ? AT_WORK.close : APART.stranger;
+  isSameWork && bond.kind !== 'silent'
+    ? apartAt('work', bond)
+    : isClose(bond)
+      ? AT_WORK.close
+      : APART.stranger;
 
 /**
  * What people do at a place: be with each other, work on something, look at one stone, or look out
@@ -66,9 +71,10 @@ export type Stance = 'meet' | 'work' | 'stone' | 'rail';
 
 /** How far apart two stand who came to a place together, or to the same stone. */
 export function apartAt(stance: Stance, bond: Bond): number {
+  // Whatever brings them there, two who do not speak go as far from each other as they can.
+  if (bond.kind === 'silent') return apartBy(bond);
   if (stance === 'work') return isClose(bond) ? AT_WORK.close : AT_WORK.most;
-  if (stance === 'stone' && bond.kind !== 'silent') return Math.min(apartBy(bond), AT_STONE);
-  return apartBy(bond);
+  return stance === 'stone' ? Math.min(apartBy(bond), AT_STONE) : apartBy(bond);
 }
 
 /** Finds what people are to each other on one day. Each of them is looked up only once. */
