@@ -21,6 +21,8 @@ const LEAKS = 0.05;
 const FINEST = 0.125;
 const MOST_CELLS = 80_000;
 const SHARES = 8;
+/** Numbers of corners that one piece of the work looks at. Three of them are a triangle. */
+const TRIANGLES_IN_PIECE = 3 * 400;
 /** Part of the view that a corner needs to count as skin. The rest is inside of folds. */
 const IS_SKIN = 0.12;
 
@@ -79,7 +81,7 @@ function heatedRooms(
 const SMALLEST_ROOM = 3.5;
 
 /** `coldRoom` is one that nobody heats: the porch in front of a door. */
-export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
+export function* liningOf(mesh: Mesh, coldRoom: number | null): Generator<void, Lining | null> {
   const position = mesh.attributes.position!.array as Float32Array;
   const paint = mesh.attributes.paint!.array as Uint8Array;
   const trait = mesh.attributes.trait!.array as Uint8Array;
@@ -101,6 +103,7 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
       high[axis] = Math.max(high[axis]!, position[i * 3 + axis]!);
     }
   }
+  yield;
   if (!hasRoom) return null;
   const wide = low.map((value, axis) => Math.max(high[axis]! - value, FINEST));
   const cell = Math.max(FINEST, Math.cbrt((wide[0]! * wide[1]! * wide[2]!) / MOST_CELLS));
@@ -126,6 +129,7 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   };
   const corner = (i: number, axis: number): number => position[index[i]! * 3 + axis]!;
   for (let i = 0; i < index.length; i += 3) {
+    if (i % TRIANGLES_IN_PIECE === 0) yield;
     if (!isLining(index[i]!)) continue;
     const [ax, ay, az] = [corner(i, 0), corner(i, 1), corner(i, 2)];
     const [bx, by, bz] = [corner(i + 1, 0) - ax, corner(i + 1, 1) - ay, corner(i + 1, 2) - az];
@@ -155,7 +159,8 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
       for (let x = -1; x <= 1; x += 1)
         if ((z * 3 + y) * 3 + x < 0) around.push((z * ny + y) * nx + x);
   for (const way of [1, -1])
-    for (let c = 1; c < nz - 1; c += 1)
+    for (let c = 1; c < nz - 1; c += 1) {
+      yield;
       for (let b = 1; b < ny - 1; b += 1)
         for (let a = 1; a < nx - 1; a += 1) {
           const [x, y, z] = way > 0 ? [a, b, c] : [nx - 1 - a, ny - 1 - b, nz - 1 - c];
@@ -168,6 +173,7 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
             offer(at, x, y, z, point);
           }
         }
+    }
   const depths = Uint8Array.from(least, (away) =>
     Math.round((Math.min(Math.sqrt(away), DEEPEST) / DEEPEST) * 255),
   );
@@ -187,6 +193,7 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
   const skin: { area: number; out: number }[] = [];
   const freedom = (k: number): number => Math.max(0, normal[index[k]! * 4 + 3]!);
   for (let i = 0; i < index.length; i += 3) {
+    if (i % TRIANGLES_IN_PIECE === 0) yield;
     if (!isSkin(finishAt(index[i]!))) continue;
     if (freedom(i) + freedom(i + 1) + freedom(i + 2) < 3 * 127 * IS_SKIN) continue;
     const [ax, ay, az] = [corner(i, 0), corner(i, 1), corner(i, 2)];
@@ -196,6 +203,7 @@ export function liningOf(mesh: Mesh, coldRoom: number | null): Lining | null {
     const depth = depthAt(ax + (bx + cx) / 3, ay + (by + cy) / 3, az + (bz + cz) / 3);
     skin.push({ area, out: letsOut(depth) });
   }
+  yield;
   const area = skin.reduce((sum, one) => sum + one.area, 0);
   const letsOutAll = skin.reduce((sum, one) => sum + one.area * one.out, 0);
   if (letsOutAll <= 0) return null;

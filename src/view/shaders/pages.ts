@@ -8,30 +8,20 @@
  * take its time. `pages.ts` decides which ones are there, and `ground-pages.ts` draws them.
  */
 
+import {
+  PAGE_TEXELS,
+  PAGE_GUTTER,
+  PAGE_SIDE,
+  FINEST_TEXEL,
+  PAGE_LEVELS,
+  TABLE_SIDE,
+  SKETCHES,
+  SKETCH_SIDE,
+  PAGE_STRETCH,
+  PAGE_RADIAN,
+  SKETCHED_TO,
+} from '../page-sizes.ts';
 import { FEEL, RUNNELS } from './floor.ts';
-
-/** Texels along a page that belong to it alone. */
-export const PAGE_TEXELS = 128;
-/** Texels on each side that repeat what lies beside it, for the filter. */
-export const PAGE_GUTTER = 6;
-export const PAGE_SIDE = PAGE_TEXELS + 2 * PAGE_GUTTER;
-/** Width of a texel in the finest pages, in meters. */
-export const FINEST_TEXEL = 0.01;
-/** Widths of pages. The widest ones hold a planet in four. */
-export const PAGE_LEVELS = 18;
-/** Cells along each side of the table, for each level. The table repeats beyond them. */
-export const TABLE_SIDE = 64;
-/** Texels around a page that its relief is drawn for, because hollows and shadows look farther. */
-export const SKETCH_MARGIN = 32;
-/** Reliefs that are drawn at once, before the pages that need them. As many layers for the color follow. */
-export const SKETCHES = 8;
-export const SKETCH_SIDE = PAGE_TEXELS + 2 * SKETCH_MARGIN;
-/** Longest pixel, in widths, that is read sharp. The graphics card takes as many samples along it. */
-export const PAGE_STRETCH = 8;
-/** Pixels in a radian of the eye that a page is drawn for. Only what fades with distance needs it. */
-export const PAGE_RADIAN = 2000;
-/** From this width of a texel on, the relief of the floor has faded to nothing, in meters. */
-export const SKETCHED_TO = 5;
 
 /** Where a place lies on the map that the pages are cut from. Needs `uCenter`. */
 export const ON_MAP = /* glsl */ `
@@ -93,9 +83,53 @@ void main() {
 }
 `;
 
+/**
+ * The shape of the ground in four numbers of eight bits. Most ground is nearly level, and a low star shows
+ * the smallest slope there. So the numbers lie closer to each other around level ground than on walls.
+ */
+const SHAPE = /* glsl */ `
+/** A direction on level ground, and back. Goes with its third power, so that it is quick to read. */
+vec2 packedSlope(vec2 n) {
+  vec2 x = 7.95495 * n;
+  vec2 root = pow(x + sqrt(x * x + 1.0), vec2(1.0 / 3.0));
+  return 0.5 + 0.235705 * (root - 1.0 / root);
+}
+vec2 slopeOf(vec2 packed) {
+  vec2 c = packed * 2.0 - 1.0;
+  vec2 n = c * (0.4 + 0.6 * c * c);
+  // As a rise, which is what lies between two texels.
+  return -n / sqrt(max(1.0 - dot(n, n), 0.0025));
+}
+/** How steeply one has to look up, from half a meter down on each meter to straight up. */
+float climbOf(float packed) { return 1.0 / max(1.0 - packed, 0.004) - 1.5; }
+/** A little more light than on a plain reaches what stands out of it. */
+const float OPEN = 1.1;
+vec4 packedShape(vec2 n, float open, float climb) { return vec4(packedSlope(n), open / OPEN, (climb + 0.5) / (climb + 1.5)); }
+`;
+
+/**
+ * The shader of the ground, for a page. It writes the shape as it works with it, and here that is packed
+ * into eight bits.
+ */
+export const packedPage = (ground: string): string => /* glsl */ `
+#define main drawSkin
+${ground}
+#undef main
+void main() {
+  drawSkin();
+  vec4 shape = outShape;
+  // Eight bits show steps in a smooth plain, unless chance decides where one ends. It is another pattern of
+  // chance than that of the color, or both images would err at the same places.
+  float chance = fract(52.9829189 * fract(dot(gl_FragCoord.yx + 47.0, vec2(0.06711056, 0.00583715)))) - 0.5;
+  vec2 n = -shape.xy / sqrt(1.0 + dot(shape.xy, shape.xy));
+  outShape = packedShape(n, shape.z, shape.w) + vec4(chance, -chance, chance, -chance) / 255.0;
+}
+`;
+
 /** Stands in for `ON_FLOOR` while a page is drawn: the relief of just this page. */
 export const ON_SKETCH = /* glsl */ `
 ${LEVELED}
+${SHAPE}
 ${FEEL}
 ${RUNNELS}
 uniform highp sampler2DArray uSketch;
@@ -128,9 +162,10 @@ float farFrom(vec3 p) { return uPage.w * ${PAGE_RADIAN.toFixed(1)}; }
 
 /** What a page tells about a place. */
 export const PAGES = /* glsl */ `
-uniform sampler2D uPageTable; // for each level and place: which layer, which page it is, and how much it shows
+${SHAPE}
+uniform sampler2D uPageTable; // for each level and place: which layer, how fresh its shade is, which page it is, and how much it shows
 uniform highp sampler2DArray uPageColor; // root of the color; snow above a half, and standing water below it
-uniform highp sampler2DArray uPageShape; // rise along x and z, how much of the sky is open, and the horizon toward the star
+uniform highp sampler2DArray uPageShape; // see SHAPE: slope along x and z, how much of the sky is open, and the horizon toward the star
 uniform float uPageBias; // levels by which all pages are read coarser
 
 struct Page {
@@ -140,12 +175,14 @@ struct Page {
   vec2 rises; // meters per meter, on level ground
   float open;
   float horizon; // how steeply one has to look up from here toward the light to see past the ground
+  float fresh; // how much that still counts, although the light has moved on since
 };
 
 /** Finds the finest page there is from a level on. Returns what it holds, and how much of it shows. */
-float pageAt(inout int level, vec2 at, vec2 dx, vec2 dy, out vec4 color, out vec4 shape) {
+float pageAt(inout int level, vec2 at, vec2 dx, vec2 dy, out vec4 color, out vec4 shape, out float fresh) {
+  fresh = 0.0;
   color = vec4(0.25, 0.25, 0.25, 0.5);
-  shape = vec4(0.0, 0.0, 1.0, -1.0);
+  shape = vec4(0.5, 0.5, 1.0 / OPEN, 0.0);
   for (; level < ${PAGE_LEVELS}; level++) {
     float size = ${(FINEST_TEXEL * PAGE_TEXELS).toFixed(4)} * exp2(float(level));
     vec2 q = at / size;
@@ -155,7 +192,8 @@ float pageAt(inout int level, vec2 at, vec2 dx, vec2 dy, out vec4 color, out vec
     ivec4 entry = ivec4(texelFetch(uPageTable, ivec2(row.x, row.y + level * ${TABLE_SIDE}), 0) * 255.0 + 0.5);
     ivec2 tag = (cell >> ${Math.log2(TABLE_SIDE)}) & 15;
     if (entry.a == 0 || entry.b != (tag.x | (tag.y << 4))) continue;
-    vec3 uv = vec3(((q - home) * ${PAGE_TEXELS.toFixed(1)} + ${PAGE_GUTTER.toFixed(1)}) / ${PAGE_SIDE.toFixed(1)}, float(entry.r | (entry.g << 8)));
+    vec3 uv = vec3(((q - home) * ${PAGE_TEXELS.toFixed(1)} + ${PAGE_GUTTER.toFixed(1)}) / ${PAGE_SIDE.toFixed(1)}, float(entry.r | ((entry.g & 3) << 8)));
+    fresh = float(entry.g >> 2) / 63.0;
     float scale = ${(PAGE_TEXELS / PAGE_SIDE).toFixed(6)} / size;
     color = textureGrad(uPageColor, uv, dx * scale, dy * scale);
     shape = textureGrad(uPageShape, uv, dx * scale, dy * scale);
@@ -176,19 +214,22 @@ Page landOf(vec2 at, vec2 dx, vec2 dy) {
   int wanted = level;
   vec4 color;
   vec4 shape;
-  float shown = pageAt(level, at, dx, dy, color, shape);
+  float fresh;
+  float shown = pageAt(level, at, dx, dy, color, shape, fresh);
   // Halfway to the next level it begins to mix in, and a new page appears little by little.
   float share = level == wanted ? smoothstep(0.65, 1.0, fine - float(wanted)) : 0.0;
   share = max(share, 1.0 - shown);
   if (share > 0.0 && level < ${PAGE_LEVELS - 1}) {
     vec4 color2;
     vec4 shape2;
+    float fresh2;
     level++;
-    pageAt(level, at, dx, dy, color2, shape2);
+    pageAt(level, at, dx, dy, color2, shape2, fresh2);
+    fresh = mix(fresh, fresh2, share);
     color = mix(color, color2, share);
     shape = mix(shape, shape2, share);
   }
   float lies = color.a * 2.0 - 1.0;
-  return Page(color.rgb * color.rgb, max(lies, 0.0), max(-lies, 0.0), shape.xy, shape.z, shape.w);
+  return Page(color.rgb * color.rgb, max(lies, 0.0), max(-lies, 0.0), slopeOf(shape.xy), shape.z * OPEN, climbOf(shape.w), fresh);
 }
 `;
