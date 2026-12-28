@@ -143,6 +143,17 @@ float climbAt(vec2 at, float arrival, float reach) {
 }
 `;
 
+/**
+ * What the sea takes from the land beside it. Both go by the height above the still sea: a height
+ * above the wave of the moment would make the beach breathe.
+ */
+export const BESIDE_SEA = /* glsl */ `
+/** How far the last slopes down to the water are evened out, from 0 to 1. The triangles there would show. */
+float evenedBySea(float above, float away) { return 0.85 * smoothstep(3.5, 0.0, above) * smoothstep(2500.0, 900.0, away); }
+/** Share of the streaks, ridges, and nets of open ground that waves have left. */
+float grainBySea(float above) { return smoothstep(0.0, 4.0, above); }
+`;
+
 /** The long waves. Kept word for word in step with `swellAt` in `src/view/sea.ts`. */
 export const SWELL = /* glsl */ `
 #define WAVES ${SWELL_WAVES}

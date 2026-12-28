@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
+import { climbAt, coastAt, type Surf } from '../../src/view/shore.ts';
+import { Water } from '../../src/view/water.ts';
+import { buildWorld } from '../../src/view/world.ts';
+import { filled } from '../../tools/cost/programs.ts';
+import { preprocessed, type Defines } from '../../tools/cost/shader-text.ts';
+import { shaderFunctions } from './glsl.ts';
+
+/** The programs that draw the shore. */
+const PROGRAMS: Record<string, Defines> = {
+  'the shore': { SEA: '1' },
+  'the fine shore': { SEA: '1', FINE: '1' },
+  'a page of the shore': { PAGE: '1', SEA: '1' },
+};
+
+/** What a program makes of a place, for a height above the still sea and one above the wave of the moment. */
+type Rule = (stillMeters: number, waveMeters: number, awayMeters: number) => number;
+
+/** The one line of `main` that holds a rule, as it stands there, made into a function. */
+function ruleOf(defines: Defines, line: RegExp, result: string): Rule {
+  const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
+  const found = [...text.slice(text.indexOf('void main()')).matchAll(line)];
+  expect(found, `${JSON.stringify(defines)} has the rule once`).toHaveLength(1);
+  const source = `${text}
+float ruled_(vec4 coast, float sea, float away) {
+  float bare = 1.0;
+  ${found[0]![0]}
+  return ${result};
+}`;
+  const { ruled_ } = shaderFunctions(source, ['evenedBySea', 'grainBySea', 'ruled_']);
+  return (still, wave, away) => ruled_!([still, 0, 1, 0], wave, away) as number;
+}
+
+const RULES = Object.entries(PROGRAMS).map(([name, defines]) => ({
+  name,
+  grain: ruleOf(defines, /bare \*= .*;/g, 'bare'),
+  levels: ruleOf(defines, /float levels = .*;/g, 'levels'),
+}));
+
+/** Two known worlds, and one by lot whose whole town lies on ground that is drawn as shore. */
+const WORLDS = ['maren', 'trappist-1e', 'r45'].map((name) => {
+  const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
+  return [name, buildWorld(planet, 160)] as const;
+});
+
+describe.each(WORLDS)('the beach of %s', (_, world) => {
+  const { mesh, sea, lay } = world;
+  const corners = Array.from(mesh.sea, (height, i) => {
+    const [x, z] = [mesh.positions[i * 3]!, mesh.positions[i * 3 + 2]!];
+    return { height, x, z, away: Math.hypot(x, z), coast: coastAt(lay!, x, z) };
+  });
+  const beach = corners.flatMap(({ coast, ...corner }) =>
+    coast && coast.sea > 0 && coast.sea < 6 ? [{ ...corner, coast }] : [],
+  );
+
+  it('keeps its grain and its light while waves climb over it in a storm', () => {
+    const water = new Water(sea!, lay!, world.seaRadius, 0, { ratio: 0.01, least: 2 });
+    water.setStorm(sea!.stormDepth);
+    let widest = 0;
+    const low = beach.filter(({ coast }) => coast.sea < 2 && coast.reach > 0.5).slice(0, 60);
+    expect(low.length).toBeGreaterThan(20);
+    for (const { x, z, away, coast } of low) {
+      const seen = RULES.map(() => new Set<string>());
+      const waves: number[] = [];
+      for (let seconds = 0; seconds < 40; seconds += 1.3) {
+        water.setTime(seconds);
+        const { uTrain, uRun, uPlane } = water.uniforms;
+        const surf = { train: [...uTrain], run: [...uRun], plane: [...uPlane] } as unknown as Surf;
+        const wave = coast.sea - climbAt(surf, x, z, coast.arrival, coast.reach);
+        waves.push(wave);
+        RULES.forEach(({ grain, levels }, i) =>
+          seen[i]!.add(`${grain(coast.sea, wave, away)} ${levels(coast.sea, wave, away)}`),
+        );
+      }
+      widest = Math.max(widest, Math.max(...waves) - Math.min(...waves));
+      for (const [i, { name }] of RULES.entries()) expect(seen[i]!.size, name).toBe(1);
+    }
+    // The sea did move meanwhile, by a good part of what it can climb there.
+    expect(widest).toBeGreaterThan(0.5 * water.uniforms.uRun[1]!);
+  });
+
+  it('looks alike on both sides of a border, wherever that lies', () => {
+    expect(beach.length).toBeGreaterThan(300);
+    const [shore, ...others] = RULES;
+    let [bare, even] = [0, 0];
+    for (const { coast, away } of beach) {
+      const grain = shore!.grain(coast.sea, coast.sea, away);
+      const levels = shore!.levels(coast.sea, coast.sea, away);
+      for (const other of others) {
+        expect(other.grain(coast.sea, coast.sea, away), other.name).toBe(grain);
+        expect(other.levels(coast.sea, coast.sea, away), other.name).toBe(levels);
+      }
+      if (grain < 0.5) bare += 1;
+      if (levels > 0.4) even += 1;
+    }
+    // Both rules have work to do on this beach.
+    expect(bare).toBeGreaterThan(20);
+    expect(even).toBeGreaterThan(20);
+  });
+
+  it('leaves all land above it as it was', () => {
+    let above = 0;
+    for (const { height, away, coast } of corners) {
+      const still = coast?.sea ?? height;
+      if (still < 4) continue;
+      above += 1;
+      for (const { name, grain, levels } of RULES) {
+        expect(grain(still, still, away), name).toBe(1);
+        expect(levels(still, still, away), name).toBe(0);
+      }
+    }
+    expect(above).toBeGreaterThan(1000);
+  });
+});

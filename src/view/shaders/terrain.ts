@@ -13,7 +13,7 @@ import { MIDDLE_GROUND } from './middle.ts';
 import { FIND_KEY } from './night-light.ts';
 import { ROCK } from './rock.ts';
 import { ON_SKETCH } from './pages.ts';
-import { BEACH, STONES, SURF, SWELL, WATER } from './sea.ts';
+import { BEACH, BESIDE_SEA, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { CLIMATE_ROW, ROCK_ROW, TABLE_SIZE } from '../ground-table.ts';
 import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
@@ -898,6 +898,7 @@ uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
 #ifdef SEA
 ${SURF}
+${BESIDE_SEA}
 ${ICE}
 ${SWELL}
 ${STONES}
@@ -1040,7 +1041,6 @@ void main() {
   Settled settled = settledAt(vPosition.xz);
   // From far away, single ways would break up into dots.
   float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
-  // The triangles are too coarse to draw the water's edge beside a town.
 #ifdef SEA
 #ifdef WETTED
   // What the tide has bared has bars, channels, and pools of its own.
@@ -1058,16 +1058,17 @@ void main() {
     n = normalize(mix(n, normalize(vec3(-bed.y, 1.0, -bed.z)), tide.share));
   }
 #endif
+  // The triangles are too coarse to draw the water's edge beside a town.
   vec4 coast = coastAt(vPosition.xz, vSea);
-  float sea = coast.x;
-  float edge = max(fwidth(sea), 0.02);
   // The same holds for the light on the last steps down to the water.
-  float levels = 0.85 * smoothstep(3.5, 0.0, sea) * smoothstep(2500.0, 900.0, away);
+  float levels = evenedBySea(coast.x, away);
 #ifdef WETTED
   levels *= 1.0 - tide.share;
 #endif
   n = normalize(mix(n, up, levels));
   level = dot(n, up);
+  float sea = coast.x;
+  float edge = max(fwidth(sea), 0.02);
   // The border of the ice breaks up into floes.
   float floes = texture(uNoise, planet / 7400.0).b * 0.6 + texture(uNoise, planet / 1900.0).b * 0.4;
   float ice = smoothstep(0.42, 0.58, climateAt(planet).g * 1.3 - 0.15 + (floes - 0.5) * 0.5);
@@ -1119,7 +1120,7 @@ void main() {
     float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
 #ifdef SEA
-    bare *= smoothstep(0.0, 4.0, sea);
+    bare *= grainBySea(coast.x);
 #endif
     foot = widthOf(away, eye, n);
     Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
