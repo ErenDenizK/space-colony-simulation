@@ -38,7 +38,11 @@ Milliseconds unless it says more. "First" is the limit for the first build on th
 3. **The card** gets land in patches, near ones first, and its programs ("Lighting the ground").
 4. **The live picture** fades in from the same eye within 0.6 s. A click before that is remembered, and the page says so.
 
-There is no percentage, because nobody knows it. After 8 s in one step, the line says that this machine needs longer.
+There is no percentage, because nobody knows it. Programs can be counted, so that step says "40 of 120" as soon as the first is there. After 8 s in one step, the line says that this machine needs longer.
+
+**A town that has stood for years** is announced with its year, and not with a landing. The still picture shows another hour than the card of the start page asks for, so the star moves on during the way down. **A world without a still picture** that is chosen during the wait lets the old one fade. **If the page cannot start,** it says whether a file did not come or the browser has no WebGL 2.
+
+**After a reload,** a tab goes back to the year and to the town or window where somebody was (`place.ts`). It still flies there from orbit, because that hides the wait. The open card and the exact place of a free eye are lost.
 
 **After the first picture:** storms, the weather map, fine ground, the coarsest mesh of all 215 objects (0.41 MB), and the programs of the other eyes.
 
@@ -76,10 +80,11 @@ First users: the layout at a landing, meshes, uploads of land, scaffolds. `Progr
 - **Delivered** by GitHub Pages, as Eren prefers, from a branch `pages` with finished files only. It is one commit, replaced each time, so the tool first fetches the branch and carries over the builds that stay. `.nojekyll` lies beside them. Pages is still off and has to be switched on once.
 - **Side by side:** `builds/<name>/` holds a build, `models/` the meshes of all builds kept and `index.html` leads to the current one with the whole query. An address without a place leads to its `start.html`, where one is chosen. That is the page in Turkish, and it lies in `start/`. `404.html` does the same for links to builds that are gone. The Mac walks to the first days of a new build at its real address before `index.html` leads there. Nothing reloads under a visitor.
 - **Kept:** the last three and the last that Eren called good. `builds.json` on the branch says which. `tools/publish.ts back` only changes where `index.html` leads. It works after the next delivery and up to ten minutes in which a browser keeps the old page. All builds share one storage, so what the page stores names its form, and an older build leaves alone what it does not know. The way back is tried once before the first build goes out.
-- **In orders,** each after `npm run publish:pages --`. On the Mac: `make`, `gate`, `seen "<who looked at which pictures>"`, `push`. Then `npm run flow -- <folder> --address https://erendenizk.github.io/space-colony-simulation/builds/<name>/ --query ui=edges`, then `lead <name>` and `push`. Back: `back`, `push`. In the cloud, `gate words` runs here, and `passed tests <folder>`, `passed shaders <folder>`, and `passed walk <folder>` take what the workshop has answered. A walk passes only if it went through a page with the same sources. The very first build is led to at once.
+- **In orders,** each after `npm run publish:pages --`. On the Mac: `make`, `gate`, `seen "<who looked at which pictures>"`, `push`. Then `npm run flow -- <folder> --address https://erendenizk.github.io/space-colony-simulation/builds/<name>/ --query ui=edges`, then `lead <name>` and `push`. Back: `back`, `push`. `push` leaves a build that has not passed everything at home and sends the rest, so the way back is never blocked. The folder of the site has to be empty, new, or its own. If the server has lost the branch, the folder stays as it is and the next `push` sends all of it. In the cloud, `gate words` runs here, and `passed tests <folder>`, `passed shaders <folder>`, and `passed walk <folder>` take what the workshop has answered. Each result carries a mark of the sources that it was made from, and another mark is refused. The very first build is led to at once.
 - **At most once a day,** and never while he is inside. The workshop runs on the same Mac, so it stops before he enters.
 - **On his Mac without a net:** `npm run build && npm run preview`.
 - **Few, steady files:** 860 of 881 are meshes. Their names carry a hash, so only changed ones are sent. The way out is a private page on claude.ai: 256 files and 64 MB a call, and no query in the address.
+- **Tools say `pace=no`** in the address if they need whole pictures. Everybody else has the pace, whatever the quality.
 - **Remarks:** a key "Copy this place" copies the address with build, world, luck, deeds, day, hour, and eye. The last three are not in it yet. Each remark becomes a line on the board and closes with the build that repairs it.
 
 ## 5. The order of repairs
