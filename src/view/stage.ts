@@ -428,6 +428,8 @@ const PICTURES_OF_REST = 12;
  * watches would stutter for half a minute otherwise.
  */
 const TIMES_OF_REST = 4;
+/** Milliseconds after which a first draw counts as slow. A card that has built the program before needs a tenth. */
+const SLOW_DRAW = 400;
 
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
@@ -1523,6 +1525,7 @@ export class Stage {
       const now = performance.now();
       this.restsUntil = now + TIMES_OF_REST * (now - start);
       this.isWarming = false;
+      if (now - start > SLOW_DRAW) this.firstDraws.slowDown();
     });
   }
 
@@ -1531,11 +1534,13 @@ export class Stage {
     const end = performance.now() + most;
     while (this.firstDraws.isCold && performance.now() < end) {
       // One at a time, or the keys of the page would stand still with the card.
+      const start = performance.now();
       const drawn = this.firstDraws.draw(1, false);
       // Programs that no first picture needs may still be on their way.
       if (drawn === 0 && !this.programs.isBusy) return;
       // Unfinished, the last of them would hold up the live picture as it comes.
       if (!(await this.drawn(LONGEST_DRAW))) return;
+      if (performance.now() - start > SLOW_DRAW) this.firstDraws.slowDown();
     }
   }
 
@@ -1606,7 +1611,7 @@ export class Stage {
   private firstUses(world: WorldData): Use[] {
     const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
       this.tinyThings());
-    const { terrainDepth, pools, spray, rimSpray } = this.materials;
+    const { terrainDepth, pools, spray, rimSpray, shore, nearShore } = this.materials;
     const { pages, depthSample } = this;
     const { look, pageMap, sea } = world;
     const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
@@ -1637,6 +1642,8 @@ export class Stage {
       ...[placed(this.tornSample, scene), ...later.map(onGround)].map((use) => ({
         ...use,
         isLater: true,
+        // Its stand-in does the same, and it would take as long again.
+        isSpare: [shore, nearShore].includes(use.material as RawShaderMaterial),
       })),
     ];
   }

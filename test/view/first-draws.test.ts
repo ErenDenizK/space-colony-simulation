@@ -216,4 +216,28 @@ describe('the first draw with each program', () => {
     expect(draws.draw(5, false)).toBe(1);
     expect([draws.awaits(other), draws.isCold]).toEqual([false, false]);
   });
+
+  it('spares a slow card what only saves time, and keeps pictures from it', () => {
+    drawn.length = 0;
+    const [spare, later] = [new RawShaderMaterial(), new RawShaderMaterial()] as const;
+    const draws = new FirstDraws(
+      renderer,
+      () => true,
+      () => null,
+    );
+    const rest = { corners: tinyCopies(), way: 'many', into: new WebGLRenderTarget(8, 8) } as const;
+    const uses: Use[] = [
+      { material: spare, ...rest, isLater: true, isSpare: true },
+      { material: later, ...rest, isLater: true },
+    ];
+    draws.expect(uses);
+    draws.slowDown();
+    expect(draws.draw(5)).toBe(1);
+    expect(drawn.map(({ material }) => material)).toEqual([later]);
+    // The other eyes come once nothing is left, and this one never comes.
+    expect([draws.isEmpty, draws.awaits(spare), draws.awaits(later)]).toEqual([true, true, false]);
+    // The next world meets the same card.
+    draws.expect(uses);
+    expect([draws.draw(5), draws.awaits(spare)]).toEqual([0, true]);
+  });
 });

@@ -46,6 +46,8 @@ export interface Use {
    * somebody has to ask for it first. Such a use waits until nothing else goes on.
    */
   isLater?: boolean;
+  /** Whether it only spares each picture some time. On a card that takes long to build it, that is not worth it. */
+  isSpare?: boolean;
 }
 
 type Rows = BufferAttribute | InterleavedBufferAttribute;
@@ -144,6 +146,9 @@ export class FirstDraws {
   private readonly programOf: (material: Material) => number | null;
   /** Uses that nothing has been drawn with yet, the first ones first. */
   private cold: Use[] = [];
+  /** Uses that are not worth their first draw on this card, so that no picture may take them either. */
+  private spared: Use[] = [];
+  private isSlow = false;
   /** The program of each use, once there is one. */
   private readonly numbers = new WeakMap<Use, number>();
   /** What has been drawn already. Many materials share a program, and many worlds share all of it. */
@@ -162,7 +167,22 @@ export class FirstDraws {
 
   /** Takes what will be drawn with from now on, the most urgent first. */
   expect(uses: readonly Use[]): void {
-    this.cold = [...uses.filter(isUrgent), ...uses.filter((one) => !isUrgent(one))];
+    this.spared = [];
+    this.take(uses);
+  }
+
+  /** The card takes long for a first draw. From now on, it is spared those that only save some time. */
+  slowDown(): void {
+    if (this.isSlow) return;
+    this.isSlow = true;
+    this.take(this.cold);
+  }
+
+  private take(uses: readonly Use[]): void {
+    const isSpared = (one: Use): boolean => this.isSlow && one.isSpare === true;
+    this.spared.push(...uses.filter(isSpared));
+    const wanted = uses.filter((one) => !isSpared(one));
+    this.cold = [...wanted.filter(isUrgent), ...wanted.filter((one) => !isUrgent(one))];
   }
 
   /** The card has lost everything. */
@@ -172,7 +192,7 @@ export class FirstDraws {
 
   /** Takes more of the same. */
   add(uses: readonly Use[]): void {
-    this.expect([...this.cold, ...uses]);
+    this.take([...this.cold, ...uses]);
   }
 
   /**
@@ -180,9 +200,10 @@ export class FirstDraws {
    * it. Asked `urgently`, only what the way down needs counts.
    */
   awaits(material: Material, urgently = false): boolean {
-    if (this.cold.length === 0) return false;
+    const left = [...this.cold, ...this.spared];
+    if (left.length === 0) return false;
     const program = this.programOf(material);
-    return this.cold.some(
+    return left.some(
       (use) =>
         (use.material === material || (program !== null && this.numberOf(use) === program)) &&
         (!urgently || isUrgent(use)) &&
