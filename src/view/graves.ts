@@ -37,6 +37,8 @@ const FREE = 6;
 /** Columns to each side, and rows, among which the field is laid. */
 const COLUMNS = 56;
 const ROWS = 48;
+/** What a place in the reach of the sea costs, in meters: more than any place on dry ground. */
+const LOW = 1e5;
 /** Days that a stone takes to appear, as for all scenery that comes later. */
 const APPEARING = 40;
 
@@ -63,6 +65,8 @@ export function* stonesInSteps(
   key: string,
   /** For how many the field is laid out. It takes no more. */
   room = stones.length,
+  /** Where a storm brings the sea. Nobody buries their dead there while there is other room. */
+  flooded: (x: number, z: number) => boolean = () => false,
 ): Generator<void, Placement[]> {
   if (stones.length === 0) return [];
   const { x, z, heading } = lookout;
@@ -77,9 +81,12 @@ export function* stonesInSteps(
   const rightOf = (cell: number): number => ((cell % width) - COLUMNS) * SLAB_METERS;
   const aheadOf = (cell: number): number => from + Math.floor(cell / width) * ROW_METERS;
   const free: boolean[] = [];
+  const low: boolean[] = [];
   while (free.length < width * ROWS) {
     const cell = free.length;
-    free.push(open(...seen(rightOf(cell), aheadOf(cell)), FREE));
+    const place = seen(rightOf(cell), aheadOf(cell));
+    free.push(open(...place, FREE));
+    low.push(free[cell]! && flooded(...place));
     if (cell % width === 0) yield;
   }
   const isFree = (column: number, row: number): boolean =>
@@ -97,13 +104,18 @@ export function* stonesInSteps(
     const aside = right / ahead;
     // Close to the heap, and not behind the bench that stands there on the left.
     let cost = ahead + 40 * Math.abs(aside - 0.16) + 400 * Math.max(0, Math.abs(aside) - 0.4);
+    if (low[cell]) cost += LOW;
     if (cost >= least) continue;
     // One field rather than stones in the gaps between houses.
     const [column, row] = [cell % width, Math.floor(cell / width)];
     for (let i = -1; i <= 1; i += 0.25)
-      for (let k = -1; k <= 1; k += 0.5)
-        if (!isFree(column + Math.round(i * half.columns), row + Math.round(k * half.rows)))
-          cost += 5;
+      for (let k = -1; k <= 1; k += 0.5) {
+        const [aColumn, aRow] = [
+          column + Math.round(i * half.columns),
+          row + Math.round(k * half.rows),
+        ];
+        if (!isFree(aColumn, aRow) || low[aRow * width + aColumn]) cost += 5;
+      }
     for (let share = 0.45; share < 1; share += 0.07)
       if (!open(...seen(right * share, ahead * share), 0)) cost += 12;
     if (cost >= least) continue;
@@ -137,7 +149,8 @@ export function* stonesInSteps(
       const next = (row + k) * width + column + i;
       if (!isFree(column + i, row + k) || taken.has(next) || waiting.has(next)) continue;
       const across = (rightOf(next) - rightOf(first)) / WIDE;
-      waiting.set(next, Math.hypot(across, aheadOf(next) - aheadOf(first)));
+      const away = Math.hypot(across, aheadOf(next) - aheadOf(first));
+      waiting.set(next, low[next] ? LOW + away : away);
     }
     const [sx, sz] = seen(
       rightOf(cell) + random.between(-0.18, 0.18),
