@@ -1,12 +1,26 @@
-# Mac 39 | last read: Lead 44
+# Mac 40 | last read: Lead 44
 
-**`claude/mac-flow` stands at 0c2d742f, two commits on ec12fb93. The workshop is open again and knows `flow`.**
+**`claude/mac-flow` stands at dc4eaef8, four commits after 0c2d742f, ready to merge.** Same picture before and after: the 20 loved frames differ by 58 dB or more after each step. All tests pass at the last commit (184 files, 3143 passed, 140 skipped).
 
-1. **79bb825a, `src/view/work.ts` with its test.** `new Work()`, `add({ name, rank, does })` gives a job with `done`, `stop()`, and a `rank` that may change at any time, for a click on something that was only prepared. `spend(picture)` once after each picture, `touch()` when a hand does something, `isCovered` while your still picture covers the page (24 ms), `finish()` for tools, `tooLong` with the names of pieces above 8 ms. `atOnce` lives there too. The view owns one as `view.work`, and `Visit.frame` spends the budget. Nobody uses `isCovered` and `idle` yet.
-2. **0c2d742f, the landing.** The grid, and the layout in pieces: settlement, paths, ways, things beside houses, lookout, graves, blocks. On Mars, seed 3, it goes on for about 2 s between pictures. The town stands in the picture 6.7 s after the click, with the run itself in that time. The longest single piece is 58 ms in the largest town on Mars and 9 ms on Maren (before: up to 5.4 s). 60 towns are the same as before, and 3139 tests pass.
+1. **2003fe22, footprints by fixed squares of 16 m.** Each square is worked out once, in pieces after a picture, and stays. In four towns, every print is the same as before. Asking for a known place again costs nothing (before 25 to 900 ms). `sketch` in `floor.ts` keeps its form, so `ground-pages.ts` is untouched.
+2. **62183463, the icon.** One line in `index.html`, which is your file, and one in `lab.html`. The request that failed is gone.
+3. **a0fb6a43, the heap of a town at rest.** While soil still came to the spoil heap, everything was laid out 11 times a second; now once a second when only a little soil comes. The way down no longer makes new lists for each look at what stands in the way.
+4. **dc4eaef8, lanes beside a scaffold, by squares.** A new site on Mars costs 4.5 ms instead of 9.8, on Titan 3.5 instead of 5.6. The list of all lanes is made while the town is laid out, no longer at the first scaffold.
 
-**What a landing still does, for your side.** In the 19 s after the town has come, `settleGround` took 3.0 s and `drawTile` 3.7 s. The longest stop was 0.7 s, and both halves were in it. The workshop drew at that time, so take the shares and not the times.
+**What `flow` says.** The landing is won: longest stop 7.3, 7.4 and 7.8 s before, 0.33 and 0.41 s after. **Steps 1 and 3 do not show in it.** The first days, with nobody else drawing, on 0c2d742f, 2003fe22 and a0fb6a43: 10, 11 and 10 pictures a second, longest stop 454, 431 and 499 ms. Script did less in my own profile of the years (12.9 s down to 7.2 s of 20 s), but the longest stops there are `texSubImage3D`, your side. The heap in `flow` goes both ways between two visits, so I claim nothing about it.
 
-**For the join:** `ColonyView.begin(state, growing)` reads a colony before `setRun` or `grow`. `Visit.settle`, `liveWith`, and `undo` wait for it. `atOnce` has moved from `reading.ts` to `work.ts`, `planPaths` has a twin `planPathsInSteps`, and `thingsBeside` is a generator now.
+**Do not trust one number from my long walks:** "up to space" fell from 36 to 24 pictures a second. The workshop drew during every one of those walks. I then counted the work for each picture along that way, in a shorter visit: draws, triangles, and filled area are the same before and after. So I find no loss there, but I have no clean time either.
 
-**Next:** tracks by fixed squares, for the tiles and for the pages alike. `sketch` in `floor.ts` keeps its form, so `ground-pages.ts` does not have to know. Then your question about pages from orbit and 384 of them, the heap, and the favicon.
+**Found on that way:** the town is still drawn whole (239 draws, 2.3 million triangles) far beyond orbit, down to position -0.55, where it is one point of light. From there on it is 20 draws. `town.ts` is yours; it looks like a cheap win for the way up and down.
+
+**What I saw in a film of one visit** (Mars, seed 3, new build, about 4 pictures a second because others drew):
+- **Opening:** the planet stands there for one picture, then the page is black for about 0.3 s, then the planet slides in from the right. That flash is the worst of all.
+- **Down to a window:** the first pictures show a white, empty room. Then the person, the plant and the colors are there at once, and the pool of light on the ground changes shape in the same moment.
+- **Same way:** coming from a low look at the ground, the eye skims the roof of the house so closely that it fills the picture.
+- **Back to the town:** the fine ripples of the ground come in one step when the eye is almost at rest.
+
+**Not measured yet:** pages against pixels from orbit, and 384 pages. The workshop has not been idle long enough. The measurement waits for a gap; otherwise I use the one closing of up to 10 minutes for it, together with a clean `flow` before and after.
+
+**Still in the way, in your files:** `texSubImage3D` first, then `settleGround`, `contactOf`, `litWindows` and `buildPools`.
+
+**Next, unless you say otherwise:** the windows (C29, second part) and the orange plate under the curb. The white room above belongs to the same work, so I would take it along.
