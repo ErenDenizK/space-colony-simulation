@@ -1,0 +1,1647 @@
+{
+  "walk10-first": {
+    "ms": 301,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 7531439,
+    "calls": 810,
+    "textures": 15,
+    "pages": {
+      "kept": 96,
+      "drawn": 96
+    }
+  },
+  "walk10-moving": {
+    "ms": 1967,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1300310,
+    "calls": 219,
+    "textures": 15,
+    "pages": {
+      "kept": 702,
+      "drawn": 774
+    }
+  },
+  "walk15-moving": {
+    "ms": 2783,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 2162307,
+    "calls": 264,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 1318
+    }
+  },
+  "walk20-moving": {
+    "ms": 2494,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 2090726,
+    "calls": 265,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 2098
+    }
+  },
+  "walk25-moving": {
+    "ms": 2575,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 2089497,
+    "calls": 255,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 2889
+    }
+  },
+  "walk30-moving": {
+    "ms": 3790,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 2635729,
+    "calls": 265,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 3678
+    }
+  },
+  "walk10-still": {
+    "ms": 2104,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 45207573,
+    "calls": 4210,
+    "textures": 15,
+    "pages": {
+      "kept": 734,
+      "drawn": 2936
+    }
+  },
+  "walk15-still": {
+    "ms": 2318,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 42905696,
+    "calls": 4068,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 3703
+    }
+  },
+  "walk20-still": {
+    "ms": 2721,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 42694089,
+    "calls": 4273,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 4584
+    }
+  },
+  "walk25-still": {
+    "ms": 2306,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 40741390,
+    "calls": 4045,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 5352
+    }
+  },
+  "walk30-still": {
+    "ms": 2270,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 38268443,
+    "calls": 4017,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 6133
+    }
+  },
+  "walk10-firstx": {
+    "ms": 603,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 6877175,
+    "calls": 720,
+    "textures": 15
+  },
+  "walk10-pxmove": {
+    "ms": 5181,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1300310,
+    "calls": 219,
+    "textures": 15
+  },
+  "walk15-pxmove": {
+    "ms": 2416,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1185771,
+    "calls": 213,
+    "textures": 15
+  },
+  "walk20-pxmove": {
+    "ms": 3552,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1203412,
+    "calls": 211,
+    "textures": 15
+  },
+  "walk25-pxmove": {
+    "ms": 2067,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1194207,
+    "calls": 202,
+    "textures": 15
+  },
+  "walk30-pxmove": {
+    "ms": 2526,
+    "eye": [
+      9484,
+      25865,
+      19391
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1222127,
+    "calls": 206,
+    "textures": 15
+  },
+  "down035-first": {
+    "ms": 97,
+    "eye": [
+      1340,
+      923,
+      1146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 5925992,
+    "calls": 770,
+    "textures": 15,
+    "pages": {
+      "kept": 72,
+      "drawn": 72
+    }
+  },
+  "down035-moving": {
+    "ms": 2520,
+    "eye": [
+      1340,
+      923,
+      1146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1279239,
+    "calls": 203,
+    "textures": 15,
+    "pages": {
+      "kept": 698,
+      "drawn": 746
+    }
+  },
+  "down045-moving": {
+    "ms": 1517,
+    "eye": [
+      730,
+      186,
+      -13
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 2728991,
+    "calls": 309,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 1306
+    }
+  },
+  "down055-moving": {
+    "ms": 1590,
+    "eye": [
+      291,
+      25,
+      -24
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1772988,
+    "calls": 391,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 1784
+    }
+  },
+  "down065-moving": {
+    "ms": 1066,
+    "eye": [
+      243,
+      8,
+      135
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1734867,
+    "calls": 351,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 2285
+    }
+  },
+  "down075-moving": {
+    "ms": 905,
+    "eye": [
+      194,
+      3,
+      154
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1799003,
+    "calls": 376,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 2763
+    }
+  },
+  "down085-moving": {
+    "ms": 702,
+    "eye": [
+      181,
+      1,
+      146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1922168,
+    "calls": 384,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 3101
+    }
+  },
+  "down095-moving": {
+    "ms": 490,
+    "eye": [
+      178,
+      0,
+      144
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1738978,
+    "calls": 346,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 3221
+    }
+  },
+  "down100-moving": {
+    "ms": 451,
+    "eye": [
+      178,
+      0,
+      144
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1858050,
+    "calls": 379,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 3341
+    }
+  },
+  "down035-still": {
+    "ms": 594,
+    "eye": [
+      1340,
+      923,
+      1146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 23814676,
+    "calls": 3572,
+    "textures": 15,
+    "pages": {
+      "kept": 698,
+      "drawn": 2094
+    }
+  },
+  "down045-still": {
+    "ms": 1478,
+    "eye": [
+      730,
+      186,
+      -13
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 24571171,
+    "calls": 3914,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 3228
+    }
+  },
+  "down055-still": {
+    "ms": 1021,
+    "eye": [
+      291,
+      25,
+      -24
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 36520341,
+    "calls": 7129,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 4989
+    }
+  },
+  "down065-still": {
+    "ms": 1345,
+    "eye": [
+      243,
+      8,
+      135
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 33728106,
+    "calls": 5574,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 6135
+    }
+  },
+  "down075-still": {
+    "ms": 1002,
+    "eye": [
+      194,
+      3,
+      154
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 32972810,
+    "calls": 4992,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 7169
+    }
+  },
+  "down085-still": {
+    "ms": 747,
+    "eye": [
+      181,
+      1,
+      146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 31408142,
+    "calls": 4542,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 8810
+    }
+  },
+  "down095-still": {
+    "ms": 132,
+    "eye": [
+      178,
+      0,
+      144
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 3678045,
+    "calls": 674,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 8859
+    }
+  },
+  "down100-still": {
+    "ms": 64,
+    "eye": [
+      178,
+      0,
+      144
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 3035779,
+    "calls": 482,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 8863
+    }
+  },
+  "down035-firstx": {
+    "ms": 108,
+    "eye": [
+      1340,
+      923,
+      1146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 4534840,
+    "calls": 650,
+    "textures": 15
+  },
+  "down035-pxmove": {
+    "ms": 3452,
+    "eye": [
+      1340,
+      923,
+      1146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1279239,
+    "calls": 203,
+    "textures": 15
+  },
+  "down045-pxmove": {
+    "ms": 1548,
+    "eye": [
+      730,
+      186,
+      -13
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1457071,
+    "calls": 230,
+    "textures": 15
+  },
+  "down055-pxmove": {
+    "ms": 1805,
+    "eye": [
+      291,
+      25,
+      -24
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1496984,
+    "calls": 320,
+    "textures": 15
+  },
+  "down065-pxmove": {
+    "ms": 1004,
+    "eye": [
+      243,
+      8,
+      135
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1682751,
+    "calls": 312,
+    "textures": 16
+  },
+  "down075-pxmove": {
+    "ms": 1241,
+    "eye": [
+      194,
+      3,
+      154
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1732151,
+    "calls": 335,
+    "textures": 16
+  },
+  "down085-pxmove": {
+    "ms": 1021,
+    "eye": [
+      181,
+      1,
+      146
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1665700,
+    "calls": 316,
+    "textures": 16
+  },
+  "down095-pxmove": {
+    "ms": 755,
+    "eye": [
+      178,
+      0,
+      144
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1624002,
+    "calls": 315,
+    "textures": 16
+  },
+  "down100-pxmove": {
+    "ms": 510,
+    "eye": [
+      178,
+      0,
+      144
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 1624210,
+    "calls": 315,
+    "textures": 16
+  },
+  "dusk00-first": {
+    "ms": 261,
+    "eye": [
+      4833,
+      25865,
+      21010
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 7691927,
+    "calls": 823,
+    "textures": 15,
+    "pages": {
+      "kept": 96,
+      "drawn": 96
+    }
+  },
+  "dusk00-moving": {
+    "ms": 2012,
+    "eye": [
+      4833,
+      25865,
+      21010
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 1205326,
+    "calls": 215,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 776
+    }
+  },
+  "dusk01-moving": {
+    "ms": 472,
+    "eye": [
+      4494,
+      25865,
+      21083
+    ],
+    "star": 0.03,
+    "error": 0,
+    "triangles": 1270833,
+    "calls": 243,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 896
+    }
+  },
+  "dusk02-moving": {
+    "ms": 351,
+    "eye": [
+      4155,
+      25865,
+      21150
+    ],
+    "star": 0.01,
+    "error": 0,
+    "triangles": 1259901,
+    "calls": 239,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 956
+    }
+  },
+  "dusk03-moving": {
+    "ms": 267,
+    "eye": [
+      3815,
+      25865,
+      21212
+    ],
+    "star": -0.03,
+    "error": 0,
+    "triangles": 1248519,
+    "calls": 258,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1016
+    }
+  },
+  "dusk04-moving": {
+    "ms": 443,
+    "eye": [
+      3474,
+      25865,
+      21268
+    ],
+    "star": -0.07,
+    "error": 0,
+    "triangles": 1264279,
+    "calls": 257,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1076
+    }
+  },
+  "dusk05-moving": {
+    "ms": 664,
+    "eye": [
+      3132,
+      25865,
+      21318
+    ],
+    "star": -0.12,
+    "error": 0,
+    "triangles": 1377490,
+    "calls": 273,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1136
+    }
+  },
+  "dusk06-moving": {
+    "ms": 437,
+    "eye": [
+      2789,
+      25865,
+      21364
+    ],
+    "star": -0.17,
+    "error": 0,
+    "triangles": 1270138,
+    "calls": 258,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1196
+    }
+  },
+  "dusk07-moving": {
+    "ms": 490,
+    "eye": [
+      2443,
+      25865,
+      21403
+    ],
+    "star": -0.21,
+    "error": 0,
+    "triangles": 1261158,
+    "calls": 260,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1256
+    }
+  },
+  "dusk08-moving": {
+    "ms": 331,
+    "eye": [
+      2096,
+      25865,
+      21438
+    ],
+    "star": -0.25,
+    "error": 0,
+    "triangles": 1957278,
+    "calls": 265,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1316
+    }
+  },
+  "dusk09-moving": {
+    "ms": 305,
+    "eye": [
+      1747,
+      25865,
+      21466
+    ],
+    "star": -0.3,
+    "error": 0,
+    "triangles": 2055998,
+    "calls": 264,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1376
+    }
+  },
+  "dusk10-moving": {
+    "ms": 296,
+    "eye": [
+      1396,
+      25865,
+      21489
+    ],
+    "star": -0.33,
+    "error": 0,
+    "triangles": 3224350,
+    "calls": 307,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1436
+    }
+  },
+  "dusk11-moving": {
+    "ms": 285,
+    "eye": [
+      1043,
+      25865,
+      21506
+    ],
+    "star": -0.37,
+    "error": 0,
+    "triangles": 2206648,
+    "calls": 266,
+    "textures": 15,
+    "pages": {
+      "kept": 704,
+      "drawn": 1496
+    }
+  },
+  "dusk00-still": {
+    "ms": 912,
+    "eye": [
+      4833,
+      25865,
+      21010
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 42890695,
+    "calls": 4295,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 2948
+    }
+  },
+  "dusk01-still": {
+    "ms": 1312,
+    "eye": [
+      4494,
+      25865,
+      21083
+    ],
+    "star": 0.03,
+    "error": 0,
+    "triangles": 42496034,
+    "calls": 4303,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 3786
+    }
+  },
+  "dusk02-still": {
+    "ms": 148,
+    "eye": [
+      4155,
+      25865,
+      21150
+    ],
+    "star": 0.01,
+    "error": 0,
+    "triangles": 5782556,
+    "calls": 696,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 3786
+    }
+  },
+  "dusk03-still": {
+    "ms": 109,
+    "eye": [
+      3815,
+      25865,
+      21212
+    ],
+    "star": -0.03,
+    "error": 0,
+    "triangles": 5594785,
+    "calls": 671,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 3786
+    }
+  },
+  "dusk04-still": {
+    "ms": 553,
+    "eye": [
+      3474,
+      25865,
+      21268
+    ],
+    "star": -0.07,
+    "error": 0,
+    "triangles": 22014751,
+    "calls": 2463,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4178
+    }
+  },
+  "dusk05-still": {
+    "ms": 457,
+    "eye": [
+      3132,
+      25865,
+      21318
+    ],
+    "star": -0.12,
+    "error": 0,
+    "triangles": 16741775,
+    "calls": 1216,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4279
+    }
+  },
+  "dusk06-still": {
+    "ms": 130,
+    "eye": [
+      2789,
+      25865,
+      21364
+    ],
+    "star": -0.17,
+    "error": 0,
+    "triangles": 5539970,
+    "calls": 665,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4279
+    }
+  },
+  "dusk07-still": {
+    "ms": 454,
+    "eye": [
+      2443,
+      25865,
+      21403
+    ],
+    "star": -0.21,
+    "error": 0,
+    "triangles": 16691372,
+    "calls": 1211,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4380
+    }
+  },
+  "dusk08-still": {
+    "ms": 98,
+    "eye": [
+      2096,
+      25865,
+      21438
+    ],
+    "star": -0.25,
+    "error": 0,
+    "triangles": 1530143,
+    "calls": 284,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4380
+    }
+  },
+  "dusk09-still": {
+    "ms": 100,
+    "eye": [
+      1747,
+      25865,
+      21466
+    ],
+    "star": -0.3,
+    "error": 0,
+    "triangles": 1530143,
+    "calls": 284,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4380
+    }
+  },
+  "dusk10-still": {
+    "ms": 106,
+    "eye": [
+      1396,
+      25865,
+      21489
+    ],
+    "star": -0.33,
+    "error": 0,
+    "triangles": 1530143,
+    "calls": 284,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4380
+    }
+  },
+  "dusk11-still": {
+    "ms": 106,
+    "eye": [
+      1043,
+      25865,
+      21506
+    ],
+    "star": -0.37,
+    "error": 0,
+    "triangles": 5648989,
+    "calls": 663,
+    "textures": 15,
+    "pages": {
+      "kept": 737,
+      "drawn": 4380
+    }
+  },
+  "dusk00-pixels": {
+    "ms": 324,
+    "eye": [
+      4833,
+      25865,
+      21010
+    ],
+    "star": 0.05,
+    "error": 0,
+    "triangles": 7037663,
+    "calls": 733,
+    "textures": 15
+  },
+  "dusk01-pixels": {
+    "ms": 384,
+    "eye": [
+      4494,
+      25865,
+      21083
+    ],
+    "star": 0.03,
+    "error": 0,
+    "triangles": 7012308,
+    "calls": 741,
+    "textures": 15
+  },
+  "dusk02-pixels": {
+    "ms": 163,
+    "eye": [
+      4155,
+      25865,
+      21150
+    ],
+    "star": 0.01,
+    "error": 0,
+    "triangles": 5782556,
+    "calls": 696,
+    "textures": 15
+  },
+  "dusk03-pixels": {
+    "ms": 148,
+    "eye": [
+      3815,
+      25865,
+      21212
+    ],
+    "star": -0.03,
+    "error": 0,
+    "triangles": 5594785,
+    "calls": 671,
+    "textures": 15
+  },
+  "dusk04-pixels": {
+    "ms": 147,
+    "eye": [
+      3474,
+      25865,
+      21268
+    ],
+    "star": -0.07,
+    "error": 0,
+    "triangles": 2268203,
+    "calls": 376,
+    "textures": 15
+  },
+  "dusk05-pixels": {
+    "ms": 361,
+    "eye": [
+      3132,
+      25865,
+      21318
+    ],
+    "star": -0.12,
+    "error": 0,
+    "triangles": 6722917,
+    "calls": 680,
+    "textures": 15
+  },
+  "dusk06-pixels": {
+    "ms": 158,
+    "eye": [
+      2789,
+      25865,
+      21364
+    ],
+    "star": -0.17,
+    "error": 0,
+    "triangles": 5539970,
+    "calls": 665,
+    "textures": 15
+  },
+  "dusk07-pixels": {
+    "ms": 277,
+    "eye": [
+      2443,
+      25865,
+      21403
+    ],
+    "star": -0.21,
+    "error": 0,
+    "triangles": 6672514,
+    "calls": 675,
+    "textures": 15
+  },
+  "dusk08-pixels": {
+    "ms": 112,
+    "eye": [
+      2096,
+      25865,
+      21438
+    ],
+    "star": -0.25,
+    "error": 0,
+    "triangles": 1530143,
+    "calls": 284,
+    "textures": 15
+  },
+  "dusk09-pixels": {
+    "ms": 111,
+    "eye": [
+      1747,
+      25865,
+      21466
+    ],
+    "star": -0.3,
+    "error": 0,
+    "triangles": 1530143,
+    "calls": 284,
+    "textures": 15
+  },
+  "dusk10-pixels": {
+    "ms": 107,
+    "eye": [
+      1396,
+      25865,
+      21489
+    ],
+    "star": -0.33,
+    "error": 0,
+    "triangles": 1530143,
+    "calls": 284,
+    "textures": 15
+  },
+  "dusk11-pixels": {
+    "ms": 123,
+    "eye": [
+      1043,
+      25865,
+      21506
+    ],
+    "star": -0.37,
+    "error": 0,
+    "triangles": 5648989,
+    "calls": 663,
+    "textures": 15
+  },
+  "years00-first": {
+    "ms": 142,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 5401159,
+    "calls": 907,
+    "textures": 16,
+    "pages": {
+      "kept": 96,
+      "drawn": 96
+    }
+  },
+  "years00-moving": {
+    "ms": 2376,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 804458,
+    "calls": 238,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 776
+    }
+  },
+  "years01-moving": {
+    "ms": 231,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 860771,
+    "calls": 263,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 896
+    }
+  },
+  "years02-moving": {
+    "ms": 230,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 859703,
+    "calls": 279,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 976
+    }
+  },
+  "years03-moving": {
+    "ms": 281,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 847683,
+    "calls": 283,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1016
+    }
+  },
+  "years04-moving": {
+    "ms": 239,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 939789,
+    "calls": 298,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1136
+    }
+  },
+  "years05-moving": {
+    "ms": 256,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 1322393,
+    "calls": 633,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1216
+    }
+  },
+  "years06-moving": {
+    "ms": 284,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 994351,
+    "calls": 358,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1296
+    }
+  },
+  "years07-moving": {
+    "ms": 255,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 1097599,
+    "calls": 320,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 1376
+    }
+  },
+  "years00-still": {
+    "ms": 825,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27344957,
+    "calls": 6395,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 2760
+    }
+  },
+  "years01-still": {
+    "ms": 796,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27345732,
+    "calls": 6401,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 4523
+    }
+  },
+  "years02-still": {
+    "ms": 816,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27366514,
+    "calls": 6409,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 5596
+    }
+  },
+  "years03-still": {
+    "ms": 661,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 16345585,
+    "calls": 5262,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 5979
+    }
+  },
+  "years04-still": {
+    "ms": 803,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27461679,
+    "calls": 6442,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 7728
+    }
+  },
+  "years05-still": {
+    "ms": 802,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27569863,
+    "calls": 6420,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 8801
+    }
+  },
+  "years06-still": {
+    "ms": 818,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27642780,
+    "calls": 6423,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 9874
+    }
+  },
+  "years07-still": {
+    "ms": 803,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27659807,
+    "calls": 6477,
+    "textures": 16,
+    "pages": {
+      "kept": 690,
+      "drawn": 10933
+    }
+  },
+  "years00-pixels": {
+    "ms": 149,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4334567,
+    "calls": 811,
+    "textures": 16
+  },
+  "years01-pixels": {
+    "ms": 146,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4330198,
+    "calls": 817,
+    "textures": 16
+  },
+  "years02-pixels": {
+    "ms": 155,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4360916,
+    "calls": 825,
+    "textures": 16
+  },
+  "years03-pixels": {
+    "ms": 197,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4361181,
+    "calls": 821,
+    "textures": 16
+  },
+  "years04-pixels": {
+    "ms": 147,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4420613,
+    "calls": 858,
+    "textures": 16
+  },
+  "years05-pixels": {
+    "ms": 143,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4465965,
+    "calls": 836,
+    "textures": 16
+  },
+  "years06-pixels": {
+    "ms": 143,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4493718,
+    "calls": 839,
+    "textures": 16
+  },
+  "years07-pixels": {
+    "ms": 146,
+    "eye": [
+      15063,
+      25867,
+      15190
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 4545197,
+    "calls": 893,
+    "textures": 16
+  }
+}
