@@ -64,6 +64,8 @@ describe('the window that the eye goes to', () => {
         .map(({ slot }) => slot);
     const guest = colony.state.people.find(({ id }) => slotsOf(id).some((slot) => slot > 0))!.id;
     const usual = slotsOf(guest);
+    const day = YEARS * 365;
+    colony.moveTo(day, 0.8, 1000);
     colony.follow(guest);
     const atFront = slotsOf(guest);
     expect(atFront.every((slot) => slot === 0)).toBe(true);
@@ -72,6 +74,16 @@ describe('the window that the eye goes to', () => {
     colony.leave(window);
     expect(colony.isLeaving).toBe(true);
     expect(slotsOf(guest)).toEqual(atFront);
+    // Until the years go on, nothing changes there, even if the eye is nearer to the next window.
+    colony.passMiddle();
+    expect(colony.isLeaving).toBe(false);
+    colony.moveTo(day, 0.8, 1001);
+    expect(slotsOf(guest)).toEqual(atFront);
+    colony.moveTo(day, 0.8, 1002, true);
+    expect(slotsOf(guest)).toEqual(usual);
+    colony.follow(guest);
+    colony.follow(null, true);
+    colony.leave(window);
     colony.leave(null);
     expect(slotsOf(guest)).toEqual(usual);
     // From far away, nobody sees the change.
