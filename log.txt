@@ -1,69 +1,10 @@
-{"name":"Mars","worldMs":3739,"runMs":313,"outcome":{"kind":"alive","day":14600,"event":1650},"structures":235}
-g76-mars-12 {"ms":129,"eye":[-45,28,41],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":4916987,"calls":764,"textures":15}
-g76-mars-13 {"ms":211,"eye":[-47,28,40],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":4896851,"calls":765,"textures":15}
-g76-mars-14 {"ms":263,"eye":[-48,28,39],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":4905137,"calls":756,"textures":15}
-g76-mars-15 {"ms":99,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1186297,"calls":294,"textures":15}
-g76-mars-16 {"ms":51,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1159159,"calls":274,"textures":15}
-g76-mars-17 {"ms":49,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1159159,"calls":274,"textures":15}
-g76-mars-18 {"ms":57,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1160551,"calls":274,"textures":15}
-g76-mars-19 {"ms":38,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1159159,"calls":274,"textures":15}
-{"name":"Maren","worldMs":5095,"runMs":167,"outcome":{"kind":"alive","day":14600,"event":549},"structures":51}
-g76-maren-12 {"ms":92,"eye":[-45,28,41],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":3540988,"calls":597,"textures":15}
-g76-maren-13 {"ms":40,"eye":[-47,28,40],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":737056,"calls":251,"textures":15}
-g76-maren-14 {"ms":52,"eye":[-48,28,39],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":757898,"calls":256,"textures":15}
-g76-maren-15 {"ms":66,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":757473,"calls":254,"textures":15}
-g76-maren-16 {"ms":35,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-g76-maren-17 {"ms":34,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-g76-maren-18 {"ms":36,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-g76-maren-19 {"ms":35,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-{"name":"Mars","worldMs":3750,"runMs":309,"outcome":{"kind":"alive","day":14600,"event":1650},"structures":235}
-g57-mars-12 {"ms":118,"eye":[-45,28,41],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":4916987,"calls":764,"textures":15}
-g57-mars-13 {"ms":189,"eye":[-47,28,40],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":4894990,"calls":768,"textures":15}
-g57-mars-14 {"ms":176,"eye":[-48,28,39],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":4905137,"calls":756,"textures":15}
-g57-mars-15 {"ms":41,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1186297,"calls":294,"textures":15}
-g57-mars-16 {"ms":31,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1159159,"calls":274,"textures":15}
-g57-mars-17 {"ms":31,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1157767,"calls":274,"textures":15}
-g57-mars-18 {"ms":31,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1160551,"calls":274,"textures":15}
-g57-mars-19 {"ms":31,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1159159,"calls":274,"textures":15}
-{"name":"Maren","worldMs":4819,"runMs":158,"outcome":{"kind":"alive","day":14600,"event":549},"structures":51}
-g57-maren-12 {"ms":79,"eye":[-45,28,41],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":3540988,"calls":597,"textures":15}
-g57-maren-13 {"ms":32,"eye":[-47,28,40],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":737056,"calls":251,"textures":15}
-g57-maren-14 {"ms":30,"eye":[-48,28,39],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":757898,"calls":256,"textures":15}
-g57-maren-15 {"ms":30,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":757473,"calls":254,"textures":15}
-g57-maren-16 {"ms":26,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-g57-maren-17 {"ms":27,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-g57-maren-18 {"ms":27,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":746139,"calls":212,"textures":15}
-g57-maren-19 {"ms":26,"eye":[-49,28,37],"hand":"home, 34.0 m","star":-0.45,"error":0,"triangles":745985,"calls":211,"textures":15}
-{"name":"Mars","worldMs":3620,"runMs":298,"outcome":{"kind":"alive","day":14600,"event":1650},"structures":235}
-t00-1 {"ms":220,"eye":[-31,28,53],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":5245129,"calls":749,"textures":15}
-t01-1 {"ms":142,"eye":[-32,28,52],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1397156,"calls":301,"textures":15}
-t02-1 {"ms":216,"eye":[-32,28,52],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":5254178,"calls":752,"textures":15}
-t03-1 {"ms":135,"eye":[-33,28,51],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1398660,"calls":301,"textures":15}
-t04-1 {"ms":135,"eye":[-34,28,51],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1395718,"calls":299,"textures":15}
-t05-1 {"ms":132,"eye":[-35,28,50],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1396388,"calls":301,"textures":15}
-t06-0_76 {"ms":102,"eye":[-36,28,50],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1395811,"calls":298,"textures":15}
-t07-0_76 {"ms":96,"eye":[-37,28,49],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1394805,"calls":298,"textures":15}
-t08-0_76 {"ms":95,"eye":[-38,28,48],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1389891,"calls":299,"textures":15}
-t09-0_57 {"ms":70,"eye":[-39,28,48],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1382594,"calls":300,"textures":15}
-t10-0_57 {"ms":67,"eye":[-39,28,47],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1378631,"calls":300,"textures":15}
-t11-0_57 {"ms":145,"eye":[-40,28,46],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":5288798,"calls":763,"textures":15}
-t12-0_69 {"ms":88,"eye":[-41,28,45],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1397453,"calls":306,"textures":15}
-t13-0_69 {"ms":84,"eye":[-42,28,45],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1431804,"calls":305,"textures":15}
-t14-0_69 {"ms":90,"eye":[-43,28,44],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1429939,"calls":299,"textures":15}
-t15-1 {"ms":142,"eye":[-43,28,43],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1440177,"calls":298,"textures":15}
-t16-1 {"ms":137,"eye":[-44,28,43],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1425748,"calls":296,"textures":15}
-t17-1 {"ms":138,"eye":[-45,28,42],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1422518,"calls":297,"textures":15}
-t18-0_69 {"ms":161,"eye":[-45,28,41],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":5532719,"calls":760,"textures":15}
-t19-0_69 {"ms":206,"eye":[-46,28,40],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":5542674,"calls":770,"textures":15}
-t20-0_69 {"ms":82,"eye":[-47,28,39],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1448705,"calls":308,"textures":15}
-t21-1 {"ms":138,"eye":[-48,28,39],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1443687,"calls":308,"textures":15}
-t22-1 {"ms":217,"eye":[-48,28,38],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":5565887,"calls":770,"textures":15}
-t23-1 {"ms":135,"eye":[-49,28,37],"hand":"home, 34.0 m","star":0.5,"error":0,"triangles":1396164,"calls":307,"textures":15}
-{"name":"Mars","worldMs":3613,"runMs":304,"outcome":{"kind":"alive","day":14600,"event":1650},"structures":235}
-tab-street {"ms":138,"eye":[-31,28,53],"hand":"home, 34.0 m","star":0.56,"error":0,"triangles":4863280,"calls":714,"textures":15}
-tab-near {"ms":134,"eye":[-7,3,12],"hand":"home, 9.0 m","star":0.41,"error":0,"triangles":4995867,"calls":710,"textures":15}
-tab-window {"ms":109,"eye":[-11,1,90],"star":0.3,"error":0,"triangles":5582054,"calls":785,"textures":15}
-{"name":"Mars","worldMs":3612,"runMs":297,"outcome":{"kind":"alive","day":14600,"event":1650},"structures":235}
-med-street {"ms":184,"eye":[-31,28,53],"hand":"home, 34.0 m","star":0.56,"error":0,"triangles":4863260,"calls":714,"textures":15}
-med-near {"ms":211,"eye":[-7,3,12],"hand":"home, 9.0 m","star":0.41,"error":0,"triangles":5545247,"calls":711,"textures":15}
-med-window {"ms":180,"eye":[-11,1,90],"star":0.3,"error":0,"triangles":5986202,"calls":786,"textures":15}
+
+ RUN  v5.1.2 .
+
+(node:94776) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  177 passed (177)
+      Tests  3102 passed | 140 skipped (3242)
+   Start at  04:27:43
+   Duration  273.34s (tests 77%, import 23%)
