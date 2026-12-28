@@ -58,6 +58,10 @@ A site has a life of its own, from the stake in the ground to the finished build
 
 An experiment holds dated interventions, and one of them, `other-luck`, lets chance fall out differently from a day on. `runColonyUntil` stops on a day, and `continueColony` goes on from a copy of that state with other interventions. The copy can be used as often as needed, so twenty lucks share one past.
 
+Another intervention, `undo`, takes one event out of the past. `undoingOf(state, event)` in `src/core/colony/undo.ts` says how, or null where nothing can be taken out. What chance brings then does not come. What wore out or ran short is given back, and the answer calls that a gift.
+
+`Inquiry` in `src/core/colony/causes.ts` uses both to find what decided an end. It lives one more life with each `next()` where that teaches the most, or with `ask(event)` for one event. `findings()` holds what is known so far, and `cause-words.ts` says it. The worker answers a `why` request with it four times a second, until enough is known or a newer question comes. **`node tools/causes.ts kinds`** says over many worlds which kinds of events ever decide anything. Run it after a rule was added or changed. **`node tools/causes.ts ends`** says what decided each end. See [decision 0083](decisions/0083-causes-that-are-tried.md).
+
 `questions.ts` turns interventions into sentences that a visitor can ask, and into a short text for the address. `compare.ts` reads the records of both futures: where they part, which store differed most, and what twenty lucks have in common.
 
 ### The shared colony
@@ -157,7 +161,7 @@ An event is a call of `record()` in the system that lets it happen. Most need no
 
 A new kind needs its name in `EventKind` in `types.ts` and an entry in `EVENT_TYPES` in `src/core/colony/events.ts`. The entry says whether the first one is news, whether the world itself deals the blow, when the page stops telling of one more, how they are counted, and what a visitor can ask about it.
 
-- If chance brings it, ask `isSpared()` first, so that "What if it had not come" works.
+- If chance brings it, ask `isSpared(context, kind)` first, so that "What if it had not come" and [the search for what decided an end](decisions/0083-causes-that-are-tried.md) work. If it follows from something else, ask `isUndone(context, kind, id)`, and give the kind a case in `undoingOf()` in `src/core/colony/undo.ts`.
 - If it takes something from people, the log has to say so before or in the same step.
 - Ask what it changes before you write it. Run pairs with the same seeds, with and without it. An event that breaks one machine changes hardly anything, because the stores last for months.
 - Let the picture show what the event changes, and not the event: a structure that breaks, a stock that runs low, or a part of the state with a day.
