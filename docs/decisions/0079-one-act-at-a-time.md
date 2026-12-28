@@ -22,7 +22,9 @@ A real hour in front of the quiet window is a week there. A scaffold that follow
 - **Between two acts people rake, tie knots, and look for a moment.** Nobody waits in one pose for the next act.
 - **Whoever steps aside for somebody else stops before a scaffold,** and rovers turn before the carts that wait in the yard.
 - **A fork, a rake, or a rammer belongs to one person at a time.** It is kept for them from the moment they set out to fetch it.
-- **Whoever is in the middle of an act keeps their errand** when the calendar takes a step. Otherwise another figure would go on with their tools, somewhere else.
+- **Whoever is in the middle of an act keeps their errand** when the calendar takes a step. Otherwise another figure would go on with their tools, somewhere else. That also holds for a house that was done right before the step, although the plan has no site there any more. The last cloth and poles come down, and the wagon goes back. If nobody works there or is on the way for 40 seconds, the rest is put away at once, because nobody else would ever come.
+- **The town is laid out anew only when something else has changed.** It is told what people have done, act by act, and nothing more.
+- **Bars and strips of cloth are cut out of one drawing** of the whole, which is kept for the last four sites.
 - **Panels come on a cart, and roll on a dolly.** One panel weighs 1.7 t, so nobody carries it anywhere. Two carts wait in the yard. Somebody rolls one or two panels onto one, pulls it over, and puts each on its rack. From each place to the next, also through the door, a panel rolls on a dolly that somebody pulls. The number on a rack changes when a hand takes a panel or puts it away. The cart has a bar at both ends and is never turned around.
 - **A pole is tamped.** After it stands, somebody goes around with a rammer and packs the ground at its foot.
 - **Those who move out carry bundles,** and wait for each other at the foot of the ramp.
@@ -42,6 +44,7 @@ A real hour in front of the quiet window is a week there. A scaffold that follow
 - **Tests of what had been built, and not of what had been promised.** They asked whether bars are near people, and never whether people are in cloth, in carts, or at the same fork. The review found all three. `works.test.ts` asks each of them in every picture now, for rehearsals 0, 1, and 4.
 - **Carts parked on the way.** Everybody who came past walked through them. Then they stood close to the road of the gate, and rovers met them.
 - **Poles for a roof that stood 3.5 m high on the dolly.** Their ends came out through the cloth of the porch. They are 2.45 m long now, and a test measures every piece against it. The empty dolly came out through the front as well when somebody turned around, so the porch is 1.75 m deep now, and a test looks at its front in every picture.
+- **A scaffold drawn anew for each bar in a hand.** An act stopped the picture for 12 to 54 ms, and at worst for 300. A piece now takes 0.1 to 0.5 ms, once the whole has been drawn.
 - **A rake that takes the shortest way from a shoulder to the ground.** Its teeth looked to the other side in one picture. It goes around the upright now.
 
 ## What it costs, and where it ends

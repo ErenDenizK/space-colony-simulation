@@ -135,6 +135,19 @@ Two people can share it after step 3: one takes sites (4 and 6), one the ship (5
 6. **Carrying and building.** Errands to the hold, yard, piles, load, shelves, and the hours without a site. _Script:_ tonnes in the picture match the state to one panel, and no walker goes through a crate, a pole, or the ship. _Eye:_ one hour at one site, and days 451 to 480. _Must not spoil:_ the count of people outside in finished towns.
 7. **The end of the ship.** The last people leaving, the dark ship, sounds. _Script:_ a film ends in the same picture as living through it. _Eye:_ days 450 to 470. _Must not spoil:_ what it costs to keep the window open.
 
+### First, before other buildings go up by hand
+
+A review of the first house on December 28, 2026, found these. None of them shows in the picture of a house today. The first three stand in the way of the next kind of building.
+
+1. **`Works.follow` breaks when the scaffold of a site changes its version.** It begins the site anew and then goes on with the old one, so the wagon is lost and the acts of those at work belong to nothing. Let everybody drop what they are at first, or take the branch out if no version can change.
+2. **A scaffold may have 31 acts (`MOST_ACTS`), and above that the page throws an error.** The school, the workshop, and the clinic come to exactly 31, and nothing limits the acts of a roof. Join acts until they fit, and test it for all kinds.
+3. **`works.ts` has some 2,300 lines and knows only houses.** One reviewer asks for one table for each kind of building, for claims of who has which act, tool, and cart in one place, and for the file to be split along them. Decide on that before the second kind, not after it.
+4. **The place of a panel in the wall is chosen when somebody sets out.** Others may have changed the pile by then.
+5. **Whoever is lost for 40 seconds finishes all that they had planned at once** (`abandon`), and the ways of all those steps are looked for in a single picture.
+6. **One bar has a model of its own.** A site had 4.24 MB of them (measured before they were cut out of one drawing, and not since). Measure that again, and what a picture costs with three sites open.
+7. **Sounds may count people as at home who have not moved in yet** (read, not seen). Look at the first picture after day 60, on which a family moves.
+8. **Some exports have no TSDoc,** such as `Works`, `Carts`, `Piece`, and the sizes in `haulage.ts`.
+
 ## The seams
 
 - **Scaffolds through each other or through a neighbor:** rectangles in the survey, and a test over all pairs. `site-room.ts` knows the walls of neighbors, but not their scaffolds.
