@@ -12,6 +12,7 @@
 import { clamp } from '../math.ts';
 import { living, standing } from './colony.ts';
 import type {
+  Choice,
   ColonyState,
   EventCause,
   Fork,
@@ -117,22 +118,26 @@ export const FORK_WAYS: Record<Fork, readonly [Way, Way]> = {
 };
 export const FORKS = Object.keys(FORK_WAYS) as Fork[];
 
+/** The choice that holds now, or undefined while the town has never met the fork. */
+export function choiceOf({ ways }: ColonyState, fork: Fork): Choice | undefined {
+  return ways.past.find((choice) => choice.fork === fork && choice.until === null);
+}
+
 /** Whether the town follows a way now. */
 export function follows({ ways }: ColonyState, way: Way): boolean {
-  for (const fork of FORKS) if (ways.now[fork]?.way === way) return true;
-  return false;
+  return ways.past.some((choice) => choice.way === way && choice.until === null);
 }
 
 /** A number for each of the two ways of a fork, and 1 or `before` until the town has chosen. */
 function by(state: ColonyState, fork: Fork, first: number, second: number, before = 1): number {
-  const way = state.ways.now[fork]?.way;
+  const way = choiceOf(state, fork)?.way;
   if (way === undefined) return before;
   return way === FORK_WAYS[fork][0] ? first : second;
 }
 
 /** The way of a fork as a cause: the day of regret if there was one, or else the vote. */
 export function wayCause(state: ColonyState, way: Way): EventCause[] {
-  const choice = FORKS.map((fork) => state.ways.now[fork]).find((one) => one?.way === way);
+  const choice = state.ways.past.find((one) => one.way === way && one.until === null);
   return choice ? [{ event: choice.regret ?? choice.event }] : [];
 }
 
@@ -172,7 +177,7 @@ export const DEAREST_SECOND = 4;
 /** Work and material for one building, relative to a detached house on the ground. */
 export function costOf(
   kind: StructureKind,
-  manner: Manner | undefined,
+  manner: Manner | null,
 ): { labor: number; material: number } {
   if (!manner || !isShaped(kind)) return { labor: 1, material: 1 };
   const homes = manner.homes === 'one-roof' ? 0.82 : manner.homes === 'farms' ? 1.2 : 1;
@@ -188,10 +193,10 @@ function isShaped(kind: StructureKind): boolean {
 }
 
 /** How something would be built today. Nothing where nobody has chosen yet. */
-export function mannerNow({ ways }: ColonyState, kind: StructureKind): Manner | undefined {
-  const homes = ways.now.homes?.way ?? null;
-  const depth = ways.now.depth?.way ?? null;
-  return isShaped(kind) && (homes || depth) ? { homes, depth } : undefined;
+export function mannerNow(state: ColonyState, kind: StructureKind): Manner | null {
+  const homes = choiceOf(state, 'homes')?.way ?? null;
+  const depth = choiceOf(state, 'depth')?.way ?? null;
+  return isShaped(kind) && (homes || depth) ? { homes, depth } : null;
 }
 
 /** Share of the buildings of a kind that were built in some way. */
@@ -242,7 +247,7 @@ export function waterNear(state: ColonyState): number {
   return 1 - 0.25 * builtShare(state, 'house', 'open');
 }
 /** How easily a building is hurt, by the thing that hurts it. */
-export function hurtShare(manner: Manner | undefined, by: 'stone' | 'quake' | 'hole'): number {
+export function hurtShare(manner: Manner | null, by: 'stone' | 'quake' | 'hole'): number {
   if (manner?.depth !== 'dig') return 1;
   return { stone: 0.12, quake: 1.9, hole: 0.3 }[by];
 }

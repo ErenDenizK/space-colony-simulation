@@ -7,6 +7,7 @@ import { clamp } from '../math.ts';
 import {
   STEP_DAYS,
   type ColonyState,
+  type Manner,
   type Project,
   type Site,
   type Spell,
@@ -28,11 +29,11 @@ export function stakeOut(
   state: ColonyState,
   kind: StructureKind,
   decision: number | null = null,
+  manner: Manner | null = mannerNow(state, kind),
 ): Site {
   const same = ({ kind: other }: Site): boolean => other === kind;
   const plot = state.counters.plot;
   state.counters.plot += 1;
-  const manner = mannerNow(state, kind);
   return {
     kind,
     plot,
@@ -43,7 +44,7 @@ export function stakeOut(
     crew: 0,
     spells: [],
     growth: [],
-    ...(manner ? { manner } : {}),
+    manner,
   };
 }
 

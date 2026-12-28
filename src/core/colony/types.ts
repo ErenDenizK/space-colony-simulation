@@ -200,7 +200,7 @@ export interface Site {
   /** How much work was done by which day, one mark for each step in which somebody came. */
   growth: Growth[];
   /** Missing for what was built before the town had chosen anything. */
-  manner?: Manner;
+  manner: Manner | null;
 }
 
 export interface Structure extends Site {
@@ -789,8 +789,6 @@ export interface Master {
 export interface WaysState {
   /** Every choice so far, the oldest first. */
   past: Choice[];
-  /** The way that is followed now, for each fork that the town has met. */
-  now: Partial<Record<Fork, Choice>>;
   /** Houses that stood at the landing. */
   firstHouses: number;
   masters: Master[];

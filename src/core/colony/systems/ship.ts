@@ -202,7 +202,7 @@ const MOST_GUESTS = 5;
 export const shipSystem: ColonySystem = {
   id: 'ship',
   purpose: 'Lets people live in the ship that brought them, until its air is used up.',
-  reads: ['clock', 'people', 'supply', 'stocks', 'structures'],
+  reads: ['clock', 'people', 'supply', 'stocks', 'structures', 'ways'],
   writes: ['ship', 'people', 'log'],
   step(context) {
     const { state } = context;

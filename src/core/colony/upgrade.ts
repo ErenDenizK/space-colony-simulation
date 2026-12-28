@@ -21,6 +21,7 @@ import {
   type Experiment,
   type PastBlight,
   type Person,
+  type Structure,
 } from './types.ts';
 
 /** A stored colony: what was started, and what became of it. */
@@ -46,6 +47,7 @@ export const UPGRADES: Ways = {
   17: noteTrades,
   18: stakeSites,
   19: keepBlows,
+  20: askForWays,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -209,7 +211,7 @@ function stakeSites({ state }: Saved): void {
   }
   const open = projects.splice(0);
   for (const { id, kind, laborDone, decision } of open) {
-    const site = stakeOut(state, kind, decision);
+    const site = stakeOut(state, kind, decision, null);
     if (laborDone > 0) addGrowth(site, state.clock.day, state.clock.day, laborDone);
     projects.push({ ...site, id, laborDone, haul: 0, decision });
   }
@@ -235,6 +237,15 @@ function keepBlows({ state }: Saved): void {
   farm.lastGreat = great.at(-1)?.day ?? null;
   for (const blight of [farm.blight, farm.lastBlight])
     if (blight) blight.great = great.some(({ day }) => day === blight.startedDay);
+}
+
+/** Rules 21 know ways. A town that has never chosen comes to its first fork from here on. */
+function askForWays({ state }: Saved): void {
+  const firstYear = ({ kind, builtDay }: Structure): boolean =>
+    kind === 'house' && builtDay <= DAYS_PER_YEAR;
+  const firstHouses = state.structures.filter(firstYear).length;
+  for (const site of [...state.structures, ...state.projects]) site.manner = null;
+  state.ways = { past: [], firstHouses, masters: [], dark: null };
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

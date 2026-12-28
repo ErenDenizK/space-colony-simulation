@@ -532,8 +532,7 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
   keepWorn(context, parts);
   structure.condition = 0.94;
   // Whoever builds a house anew builds it as houses are built today.
-  const manner = mannerNow(state, structure.kind);
-  if (manner) structure.manner = manner;
+  structure.manner = mannerNow(state, structure.kind) ?? structure.manner;
   structure.improvised = false;
   record(state, {
     kind: 'repaired',

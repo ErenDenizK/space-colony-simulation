@@ -30,6 +30,7 @@ function houses(count: number): Structure[] {
     crew: 0,
     spells: [],
     growth: [],
+    manner: null,
     builtDay: 0,
     doneDay: 0,
     status: 'working' as const,

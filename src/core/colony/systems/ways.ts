@@ -37,7 +37,15 @@ import {
   type Person,
   type Way,
 } from '../types.ts';
-import { FORKS, FORK_WAYS, HULL_ELECTRONICS, HULL_PARTS, WAY_TYPES, follows } from '../ways.ts';
+import {
+  FORKS,
+  FORK_WAYS,
+  HULL_ELECTRONICS,
+  HULL_PARTS,
+  WAY_TYPES,
+  choiceOf,
+  follows,
+} from '../ways.ts';
 import { yearlyUpkeep } from './industry.ts';
 
 /** A town looks at its forks four times a year. */
@@ -279,7 +287,7 @@ function holdVote(context: ColonyContext, fork: Fork): Vote | null {
   if (voters.length === 0) return null;
   const lessons = lessonsOf(state, fork);
   const situation = situationOf(context, fork);
-  const now = state.ways.now[fork];
+  const now = choiceOf(state, fork);
   const standsFor = now ? pull(now.way) : 0;
   const { leader } = state.society.council;
   const moved = lessons.map(() => [0, 0]);
@@ -369,7 +377,7 @@ function momentOf(context: ColonyContext, fork: Fork): EventCause[] | null {
   const { state } = context;
   const people = living(state).length;
   const houses = standing(state, 'house');
-  const now = state.ways.now[fork];
+  const now = choiceOf(state, fork);
   if (now?.regret != null) return [{ event: now.regret }];
   switch (fork) {
     case 'course': {
@@ -438,7 +446,7 @@ function forkNow(context: ColonyContext): { fork: Fork; occasion: EventCause[] }
   const { day } = state.clock;
   let best: { fork: Fork; occasion: EventCause[]; press: number } | null = null;
   for (const fork of FORKS) {
-    const now = state.ways.now[fork];
+    const now = choiceOf(state, fork);
     if ((now && day < now.bound) || !isOpenHere(context, fork)) continue;
     const blow = lessonsOf(state, fork)
       .filter(({ event }) => day - event.day < FRESH_DAYS)
@@ -471,7 +479,7 @@ function choose(context: ColonyContext, fork: Fork, occasion: EventCause[]): voi
     [vote.speaker, vote.opponent] = [vote.opponent ?? vote.speaker, vote.speaker];
   }
   const { way, votes, against, speaker } = vote;
-  const before = ways.now[fork];
+  const before = choiceOf(state, fork);
   const stays = before?.way === way;
   const custom = stays && vote.grewUp > 0.5;
   const all = votes + against;
@@ -509,7 +517,6 @@ function choose(context: ColonyContext, fork: Fork, occasion: EventCause[]): voi
     regret: null,
   };
   ways.past.push(choice);
-  ways.now[fork] = choice;
   if (!stays) begin(context, way);
 }
 
@@ -577,7 +584,7 @@ function followMasters(context: ColonyContext): void {
         text: `${CRAFT_LOST}${name}, the only one is gone who knew ${KNEW[master.occupation]}.${
           heir ? ` ${heir.name} has to find it out again.` : ' Nobody is left in that trade.'
         }`,
-        causes: [{ event: end.event }, { event: state.ways.now.teaching!.event }],
+        causes: [{ event: end.event }, { event: choiceOf(state, 'teaching')!.event }],
         people: heir ? [master.person, heir.id] : [master.person],
       });
     } else if (day >= master.gapUntil) {
@@ -634,7 +641,7 @@ function followPlant(context: ColonyContext): void {
     weight: 2,
     text: `${PLANT_STOPS}, and every house in the town goes dark.`,
     causes: [
-      { event: ways.now.power!.event },
+      { event: choiceOf(state, 'power')!.event },
       ...(storm ? [{ event: storm.event }] : []),
       {
         fact:
@@ -651,7 +658,7 @@ function followPlant(context: ColonyContext): void {
 function noticeRegret(context: ColonyContext): void {
   const { state } = context;
   for (const fork of FORKS) {
-    const now = state.ways.now[fork];
+    const now = choiceOf(state, fork);
     if (!now || now.regret !== null || now.way === 'strip-hull') continue;
     if (state.clock.day < now.since + 2 * DAYS_PER_YEAR || state.clock.day >= now.bound) continue;
     const vote = holdVote(context, fork);

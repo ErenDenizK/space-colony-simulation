@@ -10,9 +10,11 @@ import { runColonyUntil } from './engine.ts';
 import type {
   Growth,
   HomeShip,
+  Master,
   AfloatState,
   Blight,
   Blow,
+  Choice,
   ColonyEvent,
   ColonyState,
   Experiment,
@@ -97,6 +99,7 @@ const PROJECT: Project = {
   crew: 1,
   spells: [SPELL],
   growth: [GROWTH],
+  manner: { homes: 'farms', depth: 'dig' },
   laborDone: 0,
   haul: 0,
   decision: 0,
@@ -118,6 +121,19 @@ const METAL: MetalState = { told: 0, first: 0, least: 0, scarce: null, halted: n
 const AFLOAT: AfloatState = { waveMeters: 0, stormSeen: null };
 const FRIENDSHIP: Friendship = { a: 0, b: 0, ground: 'ship', strength: 0, from: 0, until: null };
 const QUARREL: Quarrel = { a: 0, b: 0, since: 0, until: null, event: 0, over: 0 };
+const CHOICE: Choice = {
+  fork: 'course',
+  way: 'grow',
+  since: 0,
+  bound: 0,
+  until: null,
+  event: 0,
+  votes: 0,
+  against: 0,
+  custom: false,
+  regret: null,
+};
+const MASTER: Master = { occupation: 'engineer', person: 0, gapUntil: null, event: null };
 const EVENT: ColonyEvent = {
   id: 0,
   day: 0,
@@ -161,12 +177,18 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
       },
     ],
     flows: bookLike(state.flows, stocks),
-    structures: [{ ...structures[0]!, spells: [SPELL], growth: [GROWTH] }],
+    structures: [{ ...structures[0]!, spells: [SPELL], growth: [GROWTH], manner: PROJECT.manner }],
     ship: { ...SHIP, plan: state.ship?.plan ?? {} },
     projects: [PROJECT],
     society: { ...society, strike: { event: 0, endDay: 0 }, outbreak: OUTBREAK },
     rules: [RULE],
     metal: METAL,
+    ways: {
+      past: [CHOICE],
+      firstHouses: 0,
+      masters: [MASTER],
+      dark: { event: 0, endDay: 0 },
+    },
     afloat: AFLOAT,
     ties: { ...ties, friendships: [FRIENDSHIP], quarrels: [QUARREL] },
     shortages: bookLike(state.shortages, SHORTAGE),

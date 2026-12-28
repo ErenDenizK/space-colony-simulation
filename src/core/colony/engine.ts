@@ -186,7 +186,7 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
-    ways: { past: [], now: {}, firstHouses: 0, masters: [], dark: null },
+    ways: { past: [], firstHouses: 0, masters: [], dark: null },
     ties: { friendships: [], quarrels: [], common: 0 },
     supply: {
       nextShipDay: facts.supply?.intervalDays ?? null,

@@ -369,7 +369,7 @@ export function addStructure(
     crew: site.crew,
     spells: site.spells,
     growth: site.growth,
-    ...(site.manner ? { manner: site.manner } : {}),
+    manner: site.manner,
     status: 'working',
     condition: 1,
     durability: clamp(

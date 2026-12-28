@@ -192,9 +192,9 @@ function siteAfter({ projects, structures }: ColonyState, project: Project): Pro
   if (open) return open;
   const done = structures.findLast((other) => other.plot === plot);
   if (!done) return project;
-  const { kind, number, begunDay, lead, crew, spells, growth } = done;
+  const { kind, number, begunDay, lead, crew, spells, growth, manner } = done;
   const laborDone = STRUCTURE_TYPES[kind].labor;
-  const rest = { begunDay, lead, crew, spells, growth, laborDone, haul: 0 };
+  const rest = { begunDay, lead, crew, spells, growth, manner, laborDone, haul: 0 };
   return { id, kind, plot, number, decision, ...rest };
 }
 
