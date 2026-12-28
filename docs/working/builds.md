@@ -4,7 +4,7 @@ For whoever works on loading, on smooth pictures, or on what goes out. Eren ente
 
 ## 1. What a visitor feels
 
-Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`. "Now" is `4ade7249` of the evening of 28 December, in Chrome on the resting M1 Pro, one walk for each column. Two walks differ by up to a third, single stops by up to 100 ms.
+Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`. "Now" is `2648d12d` of the evening of 28 December, in Chrome on the M1 Pro with no other job of the workshop beside it, one walk for each column. The tablet was walked earlier that day, with `4ade7249`. Two walks differ by up to a third, single stops by up to 100 ms.
 
 - **New card:** every program is new to the card, as on a first visit. With the mouse, 1512 by 860 points.
 - **Comes back:** the same page for somebody who has been to these worlds before.
@@ -14,28 +14,30 @@ Milliseconds unless it says more. "First" is the limit for the first build on th
 
 | What | In the tool | Goal: Mac, iPad | First | Before | Now: new card | Now: comes back | Now: tablet |
 |---|---|---|---|---|---|---|---|
-| Something of the world to see | `still` | 1 s, 1.5 s | 1.5 s | 6.9 s | 0.03 s | 0.02 s | 0.02 s |
-| First live picture | `firstSeconds` | 4 s, 6 s | new card 35 s, comes back 9 s | 6.9 s | 31 s, second visit 7.1 | 6.6 s | 6.5 s, second visit 8.6 |
-| Another world, until it is live | `firstSeconds` | 4 s, 6 s | none | 8.8 s | 17 on Mars, 10 on Titan, 3.4 back on Mars | 5.9, 5.1, 3.3 | 5.6, 5.1, 3.3 |
-| Longest time without a sign while loading | `silent` | 1 s, 1 s | new card 3 s, comes back 2 s | about 6 s | 2.4 s | 1.5 s | 1.5 s |
-| Visible answer to a click | `answer` | 100, 100 | 200 | 5 to 798 | 20 to 181 | 15 to 120 | 16 to 144 |
-| From "Settle here" to a town in the picture | `arrives` | 5 s, 5 s | 8 s | not measured | 2.7 s on Maren, 6.7 s on Mars | 2.9 s, 6.7 s | 2.7 s, 6.7 s |
-| Longest stop behind the still picture | `behind` | 100, 150 | only `silent` | 464 | 2158 | 106 | 79 |
-| Longest gap: landing | `longest` | 100, 150 | 250 | 4259 | 134, 155 | 144, 169 | 145, 157 |
-| Longest gap: another luck, a deed | `longest` | 100, 150 | 250 | not measured | 107, 121 | 103, 126 | 241, 225 |
-| Longest gap: another world, once it is live | `longest` | 100, 150 | 250 | 343 | 188, 117, **294** | 188, 118, 245 | 191, 107, 214 |
-| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 | 81 to 136 | 68 to 161 | 63 to 121 |
-| Longest gap: first days | `longest` | 100, 150 | 250 | not measured | **290** | **285** | 181 |
-| Longest gap: each eye | `longest` | 100, 150 | 250 | not measured | **285** | **270** | **259** |
-| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 | 135, 194 | 146, 184 | 109, **267** |
-| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 | up to **13** | up to **6** | up to 5 |
-| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town | 60 to **105** in a town | 61 to **109** | 47 to 79 |
-| Pictures a second in a town | `rate` | 30, 30 | none, 24 is wanted | not kept | 13 to 32 | 14 to 31 | 18 to 39 |
-| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 | 530 | 523 | 516 |
-| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 | 791 | 790 | 673 |
-| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 35 | 1, 16 for the walk | 1.6, 11, 31 | 0, 11, 31 | 0, 9, 30 |
+| Something of the world to see | `still` | 1 s, 1.5 s | 1.5 s | 6.9 s | 0.02 s | 0.02 s | 0.02 s |
+| First live picture | `firstSeconds` | 4 s, 6 s | new card 35 s, comes back 9 s | 6.9 s | 31 s, second visit 7.8 | 6.6 s, second visit 8.4 | 6.5 s, second visit 8.6 |
+| Another world, until it is live | `firstSeconds` | 4 s, 6 s | none | 8.8 s | 17 on Mars, 10 on Titan, 3.4 back on Mars | 5.7, 5.1, 3.4 | 5.6, 5.1, 3.3 |
+| Longest time without a sign while loading | `silent` | 1 s, 1 s | new card 3 s, comes back 2 s | about 6 s | 2.5 s | 1.5 s | 1.5 s |
+| Visible answer to a click | `answer` | 100, 100 | 200 | 5 to 798 | 18 to 160 | 18 to 189 | 16 to 144 |
+| From "Settle here" to a town in the picture | `arrives` | 5 s, 5 s | 8 s | not measured | 2.6 s on Maren, 6.7 s on Mars | 2.6 s, 6.7 s | 2.7 s, 6.7 s |
+| Longest stop behind the still picture | `behind` | 100, 150 | only `silent` | 464 | 2151 | 107 | 79 |
+| Longest gap: landing | `longest` | 100, 150 | 250 | 4259 | 141, 158 | 142, 153 | 145, 157 |
+| Longest gap: another luck, a deed | `longest` | 100, 150 | 250 | not measured | 133, 242 | 135, 218 | 241, 225 |
+| Longest gap: another world, once it is live | `longest` | 100, 150 | 250 | 343 | 167, 116, **295** | 209, 119, **253** | 191, 107, 214 |
+| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 | 81 to 207 | 78 to 143 | 63 to 121 |
+| Longest gap: first days | `longest` | 100, 150 | 250 | not measured | 245 | 198 | 181 |
+| Longest gap: each eye | `longest` | 100, 150 | 250 | not measured | **281** | **263** | **259** |
+| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 | 136, **287** | 150, 199 | 109, **267** |
+| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 | up to **9** | up to **8** | up to 5 |
+| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town | 61 to **117** in a town | 62 to **110** | 47 to 79 |
+| Pictures a second in a town | `rate` | 30, 30 | none, 24 is wanted | not kept | 13 to 32 | 15 to 32 | 18 to 39 |
+| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 | 532 | 508 | 516 |
+| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 | 802 | 791 | 673 |
+| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 35 | 1, 16 for the walk | 1.6, 11, 30 | 0, 11, 29 | 0, 9, 30 |
 
-**What is still above its limit** is above it by less than 50 ms, or by a few pictures in a hundred. The first eye that somebody opens takes 0.26 to 0.29 s, once. The first days on Mars stop for 0.29 s about 27 s after the landing, in both walks with the mouse, and nobody has found out why. The rest is the rate in a town, see below.
+**What is still above its limit** is above it by less than 50 ms, by a few pictures in a hundred, or by up to four single stops of 0.1 to 0.2 s in a step. So neither walk passes the gate. The first eye that somebody opens takes 0.26 to 0.29 s, once, and coming back to a known world stops for 0.25 to 0.30 s right after the picture has come to life. In both, the card or the browser holds the picture, not the script. The rest is the rate in a town, see below.
+
+**A single stop of 0.2 to 0.3 s can come anywhere in a town.** Six short walks through one deed had it at 0.1, 0.2, 2.5, 3.9, 11.4, or 12.5 s, two of them with the code of that morning. One of the six also stood still for 0.4 s after the landing on Maren, with 24 stalls where the others had 4 to 6. The time goes to the card or the browser, and what else the Mac did is not known. If such a stop falls on a click, the click waits: "Step in" answered after 13 to 189 ms. So one walk does not tell whether a change helped.
 
 **What these numbers hide.** "Before" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so its numbers are larger. `heapMegabytes` counted garbage too, which is now collected first, so its numbers are smaller. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
 
