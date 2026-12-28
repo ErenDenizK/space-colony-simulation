@@ -896,9 +896,11 @@ ${RAINED}
 #endif
 uniform vec3 uSeaColor;
 uniform vec3 uIceColor;
-#ifdef SEA
+#if defined(SEA) || defined(DRY)
 ${SURF}
 ${BESIDE_SEA}
+#endif
+#ifdef SEA
 ${ICE}
 ${SWELL}
 ${STONES}
@@ -1058,15 +1060,20 @@ void main() {
     n = normalize(mix(n, normalize(vec3(-bed.y, 1.0, -bed.z)), tide.share));
   }
 #endif
-  // The triangles are too coarse to draw the water's edge beside a town.
+#endif
+#if defined(SEA) || defined(DRY)
+  // The triangles are too coarse to draw the water's edge beside a town. Dry land asks the same map: its
+  // triangles are off by half a meter in places, and the border to the shore would show there.
   vec4 coast = coastAt(vPosition.xz, vSea);
   // The same holds for the light on the last steps down to the water.
   float levels = evenedBySea(coast.x, away);
-#ifdef WETTED
+#if defined(SEA) && defined(WETTED)
   levels *= 1.0 - tide.share;
 #endif
   n = normalize(mix(n, up, levels));
   level = dot(n, up);
+#endif
+#ifdef SEA
   float sea = coast.x;
   float edge = max(fwidth(sea), 0.02);
   // The border of the ice breaks up into floes.
@@ -1119,7 +1126,7 @@ void main() {
   if (!floats && afar < 1.0) {
     float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
-#ifdef SEA
+#if defined(SEA) || defined(DRY)
     bare *= grainBySea(coast.x);
 #endif
     foot = widthOf(away, eye, n);

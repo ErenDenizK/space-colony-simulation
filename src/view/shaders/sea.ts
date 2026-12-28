@@ -144,8 +144,9 @@ float climbAt(vec2 at, float arrival, float reach) {
 `;
 
 /**
- * What the sea takes from the land beside it. Both go by the height above the still sea: a height
- * above the wave of the moment would make the beach breathe.
+ * What the sea takes from the land beside it. The shore, dry land, and pages of the land all ask here.
+ * With a rule of its own, each of them would show where it ends. So both go by the height above the
+ * still sea: a height above the wave of the moment would make the beach breathe.
  */
 export const BESIDE_SEA = /* glsl */ `
 /** How far the last slopes down to the water are evened out, from 0 to 1. The triangles there would show. */

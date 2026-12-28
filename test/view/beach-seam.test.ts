@@ -3,16 +3,20 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
 import { climbAt, coastAt, type Surf } from '../../src/view/shore.ts';
+import { GROUND_PATCHES } from '../../src/view/terrain-mesh.ts';
 import { Water } from '../../src/view/water.ts';
-import { buildWorld } from '../../src/view/world.ts';
+import { buildWorld, type WorldData } from '../../src/view/world.ts';
 import { filled } from '../../tools/cost/programs.ts';
 import { preprocessed, type Defines } from '../../tools/cost/shader-text.ts';
 import { shaderFunctions } from './glsl.ts';
 
-/** The programs that draw the shore. */
+/** All programs that draw land beside a sea, or draw it into pages. */
 const PROGRAMS: Record<string, Defines> = {
   'the shore': { SEA: '1' },
   'the fine shore': { SEA: '1', FINE: '1' },
+  'dry land': { DRY: '1' },
+  'fine dry land': { DRY: '1', FINE: '1' },
+  'a page of dry land': { PAGE: '1', DRY: '1' },
   'a page of the shore': { PAGE: '1', SEA: '1' },
 };
 
@@ -45,6 +49,26 @@ const WORLDS = ['maren', 'trappist-1e', 'r45'].map((name) => {
   const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
   return [name, buildWorld(planet, 160)] as const;
 });
+
+/** The middle of each triangle on the beach: its height on the mesh, and on the map of the coast. */
+function middles({ mesh, lay }: WorldData): { mesh: number; coast: number }[] {
+  const { indices, patches, positions, sea } = mesh;
+  const found: { mesh: number; coast: number }[] = [];
+  for (const { start, count } of patches.slice(0, GROUND_PATCHES))
+    for (let at = start; at < start + count; at += 3) {
+      const corners = [indices[at]!, indices[at + 1]!, indices[at + 2]!];
+      const mean = (of: (corner: number) => number): number =>
+        corners.reduce((sum, corner) => sum + of(corner) / 3, 0);
+      const coast = coastAt(
+        lay!,
+        mean((corner) => positions[corner * 3]!),
+        mean((corner) => positions[corner * 3 + 2]!),
+      );
+      if (coast && coast.sea > 0 && coast.sea < 4)
+        found.push({ mesh: mean((corner) => sea[corner]!), coast: coast.sea });
+    }
+  return found;
+}
 
 describe.each(WORLDS)('the beach of %s', (_, world) => {
   const { mesh, sea, lay } = world;
@@ -113,5 +137,22 @@ describe.each(WORLDS)('the beach of %s', (_, world) => {
       }
     }
     expect(above).toBeGreaterThan(1000);
+  });
+
+  it('is found on the same map by every program, because triangles are too coarse for it', () => {
+    for (const [name, defines] of Object.entries(PROGRAMS)) {
+      const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
+      const main = text.slice(text.indexOf('void main()'));
+      expect(main.match(/vec4 coast = .*;/g), name).toEqual([
+        'vec4 coast = coastAt(vPosition.xz, vSea);',
+      ]);
+    }
+    // By the height of the triangles, the same place would have another grain in places.
+    const [{ grain }] = RULES as [(typeof RULES)[number]];
+    const apart = middles(world).map(({ mesh: own, coast }) =>
+      Math.abs(grain(own, own, 0) - grain(coast, coast, 0)),
+    );
+    expect(apart.length).toBeGreaterThan(300);
+    expect(Math.max(...apart)).toBeGreaterThan(0.1);
   });
 });
