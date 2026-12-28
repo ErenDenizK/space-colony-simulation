@@ -89,7 +89,8 @@
   transition: opacity 0.14s;
 }
 
-.arriving .welcome.on {
+.arriving .welcome.on,
+.holds-corner .welcome.on {
   opacity: 0;
   transition: opacity 0.2s;
 }

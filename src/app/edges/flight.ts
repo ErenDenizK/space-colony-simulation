@@ -15,13 +15,15 @@ const NEAR = 60;
 const THERE = 1.5;
 
 const { classList } = document.documentElement;
+/** Not `arriving`: that one belongs to the still picture of the next world, and it takes the live picture away. */
+const HELD = 'holds-corner';
 
 export const cornerGlobe = (): HTMLElement | null =>
   document.querySelector<HTMLElement>('.world-key .globe');
 
 /** Whether the corner still tells of the world that was shown before. */
-export const isCornerHeld = (): boolean => classList.contains('arriving');
-export const holdCorner = (): void => classList.add('arriving');
+export const isCornerHeld = (): boolean => classList.contains(HELD);
+export const holdCorner = (): void => classList.add(HELD);
 
 export class Flight {
   private readonly node: HTMLCanvasElement;
@@ -97,7 +99,7 @@ export class Flight {
 
   /** The corner may tell of the new world now. */
   private letGo(): void {
-    classList.remove('arriving', 'here-soon');
+    classList.remove(HELD, 'here-soon');
     this.whenThere();
   }
 
