@@ -18,7 +18,6 @@ import {
   type PlanetFacts,
 } from '../core/planet/physics.ts';
 import { dropletMicrometers } from './cloud-deck.ts';
-import { bentAround, grainMicrometers, type Bent } from './grains.ts';
 import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
 
@@ -33,8 +32,6 @@ export interface Medium {
   albedo: Rgb;
   /** How strongly it scatters forward, from 0 to 1. */
   forward: Rgb;
-  /** Light that bends around its grains, where it has any. The rest of the scattered light goes through. */
-  bent?: Bent | undefined;
 }
 
 /** The same amount of a medium in a layer of another height. */
@@ -365,7 +362,6 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const mist = (1 - dry) * smoothstep(150, 262, kelvin);
   const rime = smoothstep(140, 60, kelvin);
   const dust = Math.max(0, 1 - acid - mist - rime);
-  const dusty = dust / Math.max(dust + mist + acid + rime, 1e-3);
   const peak = Math.max(...ground.plain);
   // Only rust is strong enough to color a whole sky. Dust of gray or pale ground stays gray.
   const rusty = smoothstep(1.6, 3.2, ground.plain[0] / Math.max(ground.plain[2], 1e-3));
@@ -411,7 +407,6 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       extinction: scale(hazeSlope, hazeDepth / hazeHeight),
       albedo: hazeColor,
       forward: hazeForward,
-      ...(dusty > 0 && !floating && { bent: bentAround(grainMicrometers(facts), dusty) }),
     },
     facts,
     gasHeight,
@@ -469,7 +464,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
-    hazeInSpace: lerp(1, 1 / mixed, dusty),
+    hazeInSpace: lerp(1, 1 / mixed, dust / Math.max(dust + mist + acid + rime, 1e-3)),
     low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
     shells:

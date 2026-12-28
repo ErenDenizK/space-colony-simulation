@@ -8,7 +8,7 @@
  * would do.
  */
 
-import { AIR, HAZE } from './air.ts';
+import { AIR } from './air.ts';
 
 /** Steps of the table: angles beside the star, climbs, and heights of the star. */
 export const MIRRORED = { sides: 32, climbs: 32, heights: 24 };
@@ -58,7 +58,7 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   vec3 thin = textureLod(uMirrored, at + vec3(2.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   light = max(light + holds * (thick + through * thin), 0.0);
   // The cloud of a storm is dark below, and so is its image.
-  light *= mix(vec3(1.0), mix(uShower.w * vec3(uFair.zw, 1.0), vec3(1.0), uFar), holds);
+  light *= mix(1.0, mix(uShower.w, 1.0, uFar), holds);
   return mix(light, shut, closedOver(from + ray * way + uCenter)) + flash;
 }
 `;
@@ -71,7 +71,6 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
 export const MIRRORED_SKY_FRAGMENT = /* glsl */ `
 precision highp float;
 ${AIR}
-${HAZE}
 uniform float uHeight; // share of the way through the table
 layout(location = 0) out vec4 outColor;
 const vec3 SIZE = vec3(${MIRRORED.sides}.0, ${MIRRORED.climbs}.0, ${MIRRORED.heights}.0);
@@ -124,7 +123,7 @@ void main() {
     vec3 haze = uHaze * exp(-up / uAirShape.z);
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
-    vec3 straight = dust * hazeStraight();
+    vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (starlightAt(up, sine) * (gas * phaseGas + dust * phaseHaze)
       + scatteredAt(up, sine, 1.0) * filtered * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;

@@ -7,7 +7,6 @@
  * Production Ready Sky and Atmosphere Rendering Technique".
  */
 
-import { bentPhase, hazePhase, lobe, straightOn } from './grains.ts';
 import type { Look } from './look.ts';
 
 export interface AirTable {
@@ -45,7 +44,6 @@ export const SIDES = { halo: 0, toward: 1, away: 2, beside: 3 } as const;
 export const LOWEST_SINE = -0.5;
 
 type Triple = [number, number, number];
-const CHANNELS = [0, 1, 2] as const;
 
 /** The air of one look, prepared for quick sampling. */
 class AirModel {
@@ -187,7 +185,8 @@ const S_HEIGHT = 20;
  * lost. Counted as lost, it would leave thick haze dark, and the gas below would shine through.
  */
 function turned(model: AirModel, channel: number): number {
-  const straight = model.hazeShare[channel]! * straightOn(model.look.haze, channel);
+  const haze = model.look.haze;
+  const straight = model.hazeShare[channel]! * haze.forward[channel]! * 0.75;
   const scattered = model.gasShare[channel]! + model.hazeShare[channel]!;
   return (scattered - straight) / Math.max(model.lost[channel]! - straight, 1e-12);
 }
@@ -360,6 +359,12 @@ function readScatter(model: AirModel, table: AirTable, r: number, sine: number, 
   }
 }
 
+function hazePhase(forward: number, cosine: number): number {
+  const lobe = (g: number): number =>
+    (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
+  return 0.82 * lobe(forward) + 0.18 * lobe(-0.25);
+}
+
 const K_WIDTH = 48;
 const K_HEIGHT = 8;
 /** Share of the drawn air up to which the light of the sky is known. */
@@ -381,7 +386,6 @@ function glancer(
   model: AirModel,
   transmittance: AirTable,
   scatter: AirTable,
-  seen: 'all' | 'not bent' | 'bent' = 'all',
 ): (r: number, sine: number, mu: number, angle: number) => Triple {
   const steps = 16;
   const { bottom, look } = model;
@@ -396,13 +400,8 @@ function glancer(
     const dz = side * Math.sin(angle);
     const cosine = dx * flat + mu * sine;
     const reach = model.exit(r, mu);
-    const isRest = seen !== 'bent';
-    const gasPhase = isRest ? (3 / (16 * Math.PI)) * (1 + cosine * cosine) : 0;
-    const phases = CHANNELS.map((c) => {
-      if (seen === 'bent') return bentPhase(look.haze, c, cosine);
-      const all = hazePhase(look.haze, c, cosine);
-      return seen === 'all' ? all : all - bentPhase(look.haze, c, cosine);
-    });
+    const gasPhase = (3 / (16 * Math.PI)) * (1 + cosine * cosine);
+    const phases = look.haze.forward.map((forward) => hazePhase(forward, cosine));
     total.fill(0);
     through.fill(1);
     let before = 0;
@@ -422,7 +421,7 @@ function glancer(
       for (let c = 0; c < 3; c += 1) {
         const lost = Math.max(model.lost[c]!, 1e-12);
         const once = light[c]! * (model.gasShare[c]! * gasPhase + model.hazeShare[c]! * phases[c]!);
-        const often = isRest ? many[c]! * turned(model, c) * lost : 0;
+        const often = many[c]! * turned(model, c) * lost;
         const kept = Math.exp(-lost * dt);
         total[c]! += (((once + often) * (1 - kept)) / lost) * through[c]!;
         through[c]! *= kept;
@@ -432,33 +431,11 @@ function glancer(
   };
 }
 
-const GLOW_DIRECTIONS = 32;
-
-/** Directions close to the star and above the horizon, as dense as light is there that turns by a lobe. */
-function aroundStar(sine: number, g: number): { mu: number; angle: number; weight: number }[] {
-  const flat = Math.sqrt(1 - sine * sine);
-  const found: { mu: number; angle: number; weight: number }[] = [];
-  for (let k = 0; k < GLOW_DIRECTIONS; k += 1) {
-    const s = (1 - g * g) / (1 - g + (2 * g * (k + 0.5)) / GLOW_DIRECTIONS);
-    const cosine = Math.min(1, Math.max(-1, (1 + g * g - s * s) / (2 * g)));
-    const aside = Math.sqrt(1 - cosine * cosine);
-    const turn = k * 2.399963229728653;
-    const mu = sine * cosine + flat * aside * Math.cos(turn);
-    if (mu <= 0) continue;
-    const x = flat * cosine - sine * aside * Math.cos(turn);
-    const angle = Math.atan2(Math.abs(aside * Math.sin(turn)), x);
-    found.push({ mu, angle, weight: 1 / (lobe(g, cosine) * GLOW_DIRECTIONS) });
-  }
-  return found;
-}
-
 /** Light from the whole upper half of the sky on level ground. */
 function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): AirTable {
   const data = new Float32Array(K_WIDTH * K_HEIGHT * 4);
   const { bottom, top } = model;
-  const glance = glancer(model, transmittance, scatter, 'not bent');
-  const glow = glancer(model, transmittance, scatter, 'bent');
-  const { bent } = model.look.haze;
+  const glance = glancer(model, transmittance, scatter);
   for (let y = 0; y < K_HEIGHT; y += 1) {
     const r = bottom + (top - bottom) * Math.pow(y / (K_HEIGHT - 1), 2) * SKY_REACHES + 1;
     for (let x = 0; x < K_WIDTH; x += 1) {
@@ -470,15 +447,8 @@ function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): 
         const seen = glance(r, sine, mu, halfTurn(k));
         for (let c = 0; c < 3; c += 1) total[c]! += seen[c]!;
       }
-      const sum = total.map((value) => (value * Math.PI) / K_DIRECTIONS);
-      // Between so few directions, the narrow glow of fine dust would be lost, or counted many times.
-      if (bent && bent.share > 0)
-        for (const { mu, angle, weight } of aroundStar(sine, bent.forward[1])) {
-          const seen = glow(r, sine, mu, angle);
-          for (let c = 0; c < 3; c += 1) sum[c]! += seen[c]! * mu * weight;
-        }
       const at = (y * K_WIDTH + x) * 4;
-      for (let c = 0; c < 3; c += 1) data[at + c] = sum[c]!;
+      for (let c = 0; c < 3; c += 1) data[at + c] = (total[c]! * Math.PI) / K_DIRECTIONS;
       data[at + 3] = 1;
     }
   }
