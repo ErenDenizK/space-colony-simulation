@@ -397,7 +397,8 @@ export class Rainfall {
       : 0;
     const field = camera.position
       .clone()
-      .addScaledVector(toward.setY(0).normalize(), FIELD + 1.5)
+      // It thins out toward its border, and the largest splashes are those before one's feet.
+      .addScaledVector(toward.setY(0).normalize(), 0.62 * FIELD)
       .setY(0)
       .applyMatrix4(held.toMap);
     (this.splashes.material.uniforms.uField!.value as Vector4).set(

@@ -788,6 +788,8 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     vec2 field = cloudField(normalize(airEye - uCenter + uStarDirection * uCloud.z / max(sine, 0.12)) * uRadius);
     star *= exp(-field.x * uCloud.y * (uCloud.w - uCloud.z) * 0.55);
   }
+  // The other clouds have gaps, but that of a shower lies before all of them.
+  star *= 1.0 - uCloses;
   // Over bright land or water, as much light comes from below as from the sky.
   vec3 above = skyAt(0.0, sine);
   // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
