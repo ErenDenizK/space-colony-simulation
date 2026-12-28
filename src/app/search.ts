@@ -8,7 +8,7 @@
 
 import type { Findings, TriedCause } from '../core/colony/causes.ts';
 import { Inquiry, type Phase } from '../core/colony/inquiry.ts';
-import type { Errand } from '../core/colony/second-lives.ts';
+import type { Errand, Life } from '../core/colony/second-lives.ts';
 import { DAYS_PER_YEAR, type ColonyContext, type ColonyEvent } from '../core/colony/types.ts';
 import type { Undoing } from '../core/colony/undo.ts';
 import { clamp } from '../core/math.ts';
@@ -57,9 +57,18 @@ interface Asked {
   readonly tell: (progress: Progress) => void;
 }
 
+const nameOf = ({ day, goal, luck, without, landing }: Errand): string =>
+  [day, goal, luck, without, landing].join();
+
 export class Search {
   private readonly town: ColonyContext;
-  private readonly inquiry: Inquiry;
+  /**
+   * The open search and the questions about single steps share their lives, but nothing else. A
+   * step costs lives, and if they counted, the open search would give up sooner and say less.
+   */
+  private readonly whole: Inquiry;
+  private readonly steps: Inquiry;
+  private readonly lives = new Map<string, Life>();
   private readonly startWorker: () => Worker;
   private readonly hands: Hand[] = [];
   /** Errands that nobody has begun yet. */
@@ -70,7 +79,8 @@ export class Search {
   /** `town` is the colony on the day of its end. */
   constructor(town: ColonyContext, startWorker: () => Worker) {
     this.town = town;
-    this.inquiry = new Inquiry(town, { most: PAIRS, patience: patienceFor(town) });
+    this.whole = new Inquiry(town, { most: PAIRS, patience: patienceFor(town) });
+    this.steps = new Inquiry(town, { most: PAIRS });
     this.startWorker = startWorker;
   }
 
@@ -96,20 +106,20 @@ export class Search {
   }
 
   findings(): Findings {
-    return this.inquiry.findings();
+    return this.whole.findings();
   }
 
   get phase(): Phase {
-    return this.inquiry.phase;
+    return this.whole.phase;
   }
 
   causeOf(event: ColonyEvent): TriedCause | null {
-    return this.inquiry.causeOf(event);
+    return this.steps.causeOf(event) ?? this.whole.causeOf(event);
   }
 
   /** The best question that nobody has asked yet, or null if none is worth it. */
   suggest(): Undoing | null {
-    return this.inquiry.likeliest();
+    return this.steps.likeliest();
   }
 
   private get isBusy(): boolean {
@@ -125,9 +135,9 @@ export class Search {
 
   /** Begins the next group of errands. The one before it is over, or nobody has begun any. */
   private goOn(): void {
-    const { asked, inquiry } = this;
+    const { asked } = this;
     if (!asked || this.isResting) return;
-    this.open = asked.event ? inquiry.wantedFor(asked.event) : inquiry.wanted();
+    this.open = this.missing(asked);
     if (this.open.length === 0) {
       this.asked = null;
       asked.tell('done');
@@ -136,6 +146,21 @@ export class Search {
     asked.tell('growing');
     if (this.hands.length === 0) this.callHands();
     this.handOut();
+  }
+
+  /** The next errands that nobody has run for any question. Empty when the answer is known. */
+  private missing({ event }: Asked): Errand[] {
+    const { whole, steps, lives } = this;
+    const inquiry = event ? steps : whole;
+    for (;;) {
+      const wanted = event ? steps.wantedFor(event) : whole.wanted();
+      const missing = wanted.filter((errand) => {
+        const life = lives.get(nameOf(errand));
+        if (life) inquiry.learn(errand, life);
+        return !life;
+      });
+      if (missing.length > 0 || wanted.length === 0) return missing;
+    }
   }
 
   private callHands(): void {
@@ -167,7 +192,8 @@ export class Search {
       return;
     }
     hand.busy -= 1;
-    this.inquiry.learn(data.errand, data.life);
+    this.lives.set(nameOf(data.errand), data.life);
+    (this.asked?.event ? this.steps : this.whole).learn(data.errand, data.life);
     this.handOut();
     if (this.isBusy) this.asked?.tell('growing');
     else this.goOn();

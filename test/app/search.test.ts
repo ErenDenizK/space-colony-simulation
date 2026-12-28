@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Order, Reply } from '../../src/app/second-life-worker.ts';
 import { handsFor, patienceFor, Search, type Progress } from '../../src/app/search.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
+import { undoingOf } from '../../src/core/colony/undo.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
@@ -93,6 +94,38 @@ describe('the search on the page', () => {
     });
     expect(answers[0]!.pairs).toEqual({ of: 20, saved: 20, spoiled: 0 });
     expect(answers[1]).toEqual(answers[0]);
+  });
+
+  it('gives the same answer to whoever has asked about a step before', () => {
+    const [alone, after] = [begin(), begin()];
+    alone.ask(null, () => {});
+    finish();
+    const steps = town.state.log.filter(
+      (event) => undoingOf(town.state, event)?.event === event.id,
+    );
+    // Each of them costs 40 lives, so together they cost more than the open search may.
+    for (const step of steps.slice(-14)) {
+      after.ask(step, () => {});
+      finish();
+    }
+    after.ask(null, () => {});
+    finish();
+    expect(after.findings()).toEqual(alone.findings());
+  });
+
+  it('lives nothing twice', () => {
+    const search = begin();
+    const asked: string[] = [];
+    for (const event of [vote, null, vote]) {
+      hands = [];
+      search.ask(event, () => {});
+      finish();
+      for (const { orders } of hands)
+        for (const order of orders)
+          if (order.kind === 'errand') asked.push(JSON.stringify(order.errand));
+      search.stop();
+    }
+    expect(new Set(asked).size).toBe(asked.length);
   });
 
   it('stops while nobody can see it, and goes on where it was', () => {
