@@ -1,0 +1,8380 @@
+{
+ "commit": "f1753e36",
+ "sources": "6ea2fc561611",
+ "at": "2026-12-28T08:48:50.574Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges&scale=1",
+  "isBlind": false,
+  "visitor": "comes back",
+  "profiles": false,
+  "until": "a deed"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 6.889700000047684,
+   "completeSeconds": 6.889700000047684,
+   "still": 20.09999990463257,
+   "silent": 1534.1999998092651,
+   "arrives": null,
+   "answer": null,
+   "behind": 478,
+   "longest": 43.5,
+   "gaps": 0,
+   "frozen": 0,
+   "stalls": 0,
+   "rate": 50.099154575519826,
+   "slow": 27.899999856948853,
+   "seconds": 1.9162000000476838,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 0,
+   "requests": 0,
+   "heapMegabytes": 88.046813,
+   "cardMegabytes": 631.860062
+  },
+  {
+   "name": "land on Maren",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "still": null,
+   "silent": null,
+   "arrives": 2649.600000143051,
+   "answer": 24.200000047683716,
+   "behind": 0,
+   "longest": 211.20000004768372,
+   "gaps": 181,
+   "frozen": 13198.299999952316,
+   "stalls": 21,
+   "rate": 24.386988130073814,
+   "slow": 98.39999985694885,
+   "seconds": 19.477599999904633,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 10.650459,
+   "requests": 124,
+   "heapMegabytes": 209.509383,
+   "cardMegabytes": 851.609234
+  },
+  {
+   "name": "another luck",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "still": null,
+   "silent": null,
+   "arrives": 1382.2000000476837,
+   "answer": 219.5,
+   "behind": 0,
+   "longest": 432.40000009536743,
+   "gaps": 145,
+   "frozen": 14933.600000143051,
+   "stalls": 10,
+   "rate": 9.787537202690801,
+   "slow": 240.09999990463257,
+   "seconds": 15.019099999904633,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.11419,
+   "requests": 14,
+   "heapMegabytes": 220.966478,
+   "cardMegabytes": 855.4854346666666
+  },
+  {
+   "name": "a deed",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "still": null,
+   "silent": null,
+   "arrives": null,
+   "answer": 100.70000004768372,
+   "behind": 0,
+   "longest": 353.5,
+   "gaps": 113,
+   "frozen": 12882.10000038147,
+   "stalls": 1,
+   "rate": 9.025201138530639,
+   "slow": 201.60000014305115,
+   "seconds": 12.963700000047684,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.288055,
+   "requests": 9,
+   "heapMegabytes": 247.673981,
+   "cardMegabytes": 861.6001446666667
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 84.09999990463257,
+   "ms": 68.90000009536743,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 59.89999985694885
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 8.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 4847.299999952316,
+   "ms": 64.79999995231628,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 40.700000047683716
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 6.799999713897705
+    },
+    {
+     "name": "unpack a message",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 4946.799999952316,
+   "ms": 83.10000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.90000009536743
+    },
+    {
+     "name": "programs.work > programs.send",
+     "ms": 36.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5113.599999904633,
+   "ms": 101.90000009536743,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 101.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5378.900000095367,
+   "ms": 478,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferData",
+     "ms": 459.19999980926514
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3099,
+   "ms": 75,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.moveTo > view.setMoment > view.refresh",
+     "ms": 40.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 11.699999809265137
+    },
+    {
+     "name": "visit.frame",
+     "ms": 7.8999998569488525
+    },
+    {
+     "name": "visit.chooseWindow > view.follow > view.refresh",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "visit.show",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3174,
+   "ms": 104.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 61.299999952316284
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 9
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 6.8999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 6.200000286102295
+    },
+    {
+     "name": "visit.frame > face.update > face.updateState",
+     "ms": 6
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.refresh",
+     "ms": 5.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3306.0999999046326,
+   "ms": 180.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 161.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 11.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3486.7999999523163,
+   "ms": 105.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.200000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 25.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.599999666213989
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 3649.7000000476837,
+   "ms": 92.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.7999997138977
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 10
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6738.399999856949,
+   "ms": 51.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 28.899999856948853
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 13.600000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6790.200000047684,
+   "ms": 50.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 37.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.199999809265137
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6840.700000047684,
+   "ms": 52.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 39.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999995708465576
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6892.899999856949,
+   "ms": 50.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 36.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.90000057220459
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6943.399999856949,
+   "ms": 52.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 38.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 6995.599999904633,
+   "ms": 53,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 39.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.499999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7048.599999904633,
+   "ms": 50.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 35
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.299999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7099.399999856949,
+   "ms": 50.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 30.00000023841858
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 12.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.399999618530273
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7150.099999904633,
+   "ms": 51.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 37.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7201.899999856949,
+   "ms": 51.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 35.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.59999942779541
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.3000006675720215
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7352.099999904633,
+   "ms": 52.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 40.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.8999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7404.599999904633,
+   "ms": 52.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 40.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7457.399999856949,
+   "ms": 58.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.400000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7516,
+   "ms": 53.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 40.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7569.700000047684,
+   "ms": 56.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7626.399999856949,
+   "ms": 58.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7684.599999904633,
+   "ms": 59.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.100000381469727
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7744.399999856949,
+   "ms": 63.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.69999980926514
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400000333786011
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7807.799999952316,
+   "ms": 64.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7872.099999904633,
+   "ms": 63.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 7935.399999856949,
+   "ms": 71.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.900000333786011
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8007.200000047684,
+   "ms": 71.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8078.799999952316,
+   "ms": 72.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.600000143051147
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8151.399999856949,
+   "ms": 72.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000524520874
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.199999570846558
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8224.099999904633,
+   "ms": 75.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8299.399999856949,
+   "ms": 78.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8377.799999952316,
+   "ms": 78.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8456.700000047684,
+   "ms": 80.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8537.299999952316,
+   "ms": 81.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 67.60000014305115
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8619,
+   "ms": 82.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.20000004768372
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.200000762939453
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.899999141693115
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8701.299999952316,
+   "ms": 77.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.1000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8778.599999904633,
+   "ms": 75.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8853.700000047684,
+   "ms": 78.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.200000286102295
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.999999523162842
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 8932.200000047684,
+   "ms": 74.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.499999523162842
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.300000429153442
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9006.599999904633,
+   "ms": 75.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9082,
+   "ms": 74.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.09999942779541
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 6.000000476837158
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 5.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9156.5,
+   "ms": 81.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9237.899999856949,
+   "ms": 211.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 195.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9449.099999904633,
+   "ms": 81.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.599999666213989
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9530.299999952316,
+   "ms": 83.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 71.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8000001907348633
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5999996662139893
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9613.700000047684,
+   "ms": 83.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 71.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9697.599999904633,
+   "ms": 102.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9799.799999952316,
+   "ms": 98.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.799999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.300000429153442
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9898.599999904633,
+   "ms": 90.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.800000429153442
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.199999570846558
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 9989,
+   "ms": 98.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 87.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.000000476837158
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10087.200000047684,
+   "ms": 92.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 81.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.600000381469727
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10179.899999856949,
+   "ms": 108.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.200000524520874
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.999999284744263
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10288.599999904633,
+   "ms": 101.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.799999475479126
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.700000762939453
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10389.799999952316,
+   "ms": 95.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 83.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10485.700000047684,
+   "ms": 96.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 13.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.699999809265137
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10582.599999904633,
+   "ms": 118,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.000000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.799999475479126
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10700.599999904633,
+   "ms": 112.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 5.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10813,
+   "ms": 113.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.999999761581421
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.199999809265137
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.500000476837158
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 10926.599999904633,
+   "ms": 112.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 81.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.300000190734863
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11038.899999856949,
+   "ms": 119.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 87.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.400000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11158.799999952316,
+   "ms": 115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 83.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.300000429153442
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.899999380111694
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11273.799999952316,
+   "ms": 122.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11396.599999904633,
+   "ms": 179.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 149.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11576.299999952316,
+   "ms": 103.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000524520874
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11680.099999904633,
+   "ms": 109.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 87
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 5.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11789.200000047684,
+   "ms": 113.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 11902.700000047684,
+   "ms": 103.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 85.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12006.599999904633,
+   "ms": 98.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.2000002861023
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12105.200000047684,
+   "ms": 98.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.100000381469727
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12203.599999904633,
+   "ms": 166.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 149.2999997138977
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12370.399999856949,
+   "ms": 97.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000524520874
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12468.099999904633,
+   "ms": 96.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.500000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.1999993324279785
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12564.299999952316,
+   "ms": 97.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 12.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.700000286102295
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12661.899999856949,
+   "ms": 94.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 4.800000190734863
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12756.399999856949,
+   "ms": 93.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12849.899999856949,
+   "ms": 93.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 77.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.399999618530273
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 12943.799999952316,
+   "ms": 91.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13035,
+   "ms": 79.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13114.299999952316,
+   "ms": 86.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 67.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13200.599999904633,
+   "ms": 72.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13273,
+   "ms": 72.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.500000953674316
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.299998760223389
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.3000001907348633
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13345.399999856949,
+   "ms": 75.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13421.200000047684,
+   "ms": 69.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13490.399999856949,
+   "ms": 68.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.699999570846558
+    },
+    {
+     "name": "visit.frame",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.100000619888306
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13558.899999856949,
+   "ms": 81.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.299999475479126
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3000004291534424
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13640.099999904633,
+   "ms": 88.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.599999666213989
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13728.599999904633,
+   "ms": 85.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13814.299999952316,
+   "ms": 76.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13891.200000047684,
+   "ms": 81.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.899999380111694
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 13972.700000047684,
+   "ms": 77.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.400000095367432
+    },
+    {
+     "name": "visit.frame",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.0999996662139893
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14050.099999904633,
+   "ms": 82.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14132.5,
+   "ms": 82.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.5
+    },
+    {
+     "name": "visit.frame",
+     "ms": 8.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.700000524520874
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999475479126
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14215.299999952316,
+   "ms": 74,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.100000143051147
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.199999809265137
+    },
+    {
+     "name": "visit.frame",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14289.299999952316,
+   "ms": 74.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.899999141693115
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14363.399999856949,
+   "ms": 76.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999237060547
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400001049041748
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14440,
+   "ms": 83.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14523.299999952316,
+   "ms": 80.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.400000095367432
+    },
+    {
+     "name": "visit.frame",
+     "ms": 4.300000190734863
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14603.399999856949,
+   "ms": 78.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000286102295
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14682.099999904633,
+   "ms": 73.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14755.200000047684,
+   "ms": 76.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.3999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14831.5,
+   "ms": 72.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.599999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14903.599999904633,
+   "ms": 66.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.400000333786011
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.6999995708465576
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 14969.799999952316,
+   "ms": 77.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15047.5,
+   "ms": 77.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.799999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15124.899999856949,
+   "ms": 73.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.999999523162842
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000006198883057
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15198.799999952316,
+   "ms": 76.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.9000003337860107
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15275.5,
+   "ms": 70.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.400000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.499999761581421
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15346.099999904633,
+   "ms": 57.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15403.700000047684,
+   "ms": 67.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15471.5,
+   "ms": 54.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 41.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15526.200000047684,
+   "ms": 73.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999998092651367
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15599.599999904633,
+   "ms": 136.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 120.2999997138977
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.90000057220459
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15735.899999856949,
+   "ms": 56.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999995708465576
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.90000057220459
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15792.799999952316,
+   "ms": 56.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15849.299999952316,
+   "ms": 58.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.19999980926514
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.1000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15907.5,
+   "ms": 63.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 15970.700000047684,
+   "ms": 55.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16026.200000047684,
+   "ms": 54.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.39999985694885
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16080.399999856949,
+   "ms": 58.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8000001907348633
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16139.299999952316,
+   "ms": 56.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16195.399999856949,
+   "ms": 55.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.400000333786011
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16250.5,
+   "ms": 59.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.90000057220459
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.499999523162842
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16310.299999952316,
+   "ms": 56.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.299999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16366.399999856949,
+   "ms": 52.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16418.799999952316,
+   "ms": 59.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.69999980926514
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 9.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16478.5,
+   "ms": 50.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16528.799999952316,
+   "ms": 56,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.299999475479126
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 7.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16584.799999952316,
+   "ms": 50.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.1000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16634.89999985695,
+   "ms": 51.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16686.799999952316,
+   "ms": 51,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5999996662139893
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.9000003337860107
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16737.799999952316,
+   "ms": 52.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.500000476837158
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16790.39999985695,
+   "ms": 54,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16844.39999985695,
+   "ms": 53.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.19999980926514
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16898.099999904633,
+   "ms": 52.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 41.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.399999618530273
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.100000381469727
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 16950.200000047684,
+   "ms": 56.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8999996185302734
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17006.599999904633,
+   "ms": 52.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17059,
+   "ms": 53.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 38.200000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 9.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17112.700000047684,
+   "ms": 60.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.89999985694885
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.200000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17173.5,
+   "ms": 54.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.90000057220459
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17227.599999904633,
+   "ms": 53.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17280.700000047684,
+   "ms": 54.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.89999985694885
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17335.39999985695,
+   "ms": 54.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.699999809265137
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.600000381469727
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17389.599999904633,
+   "ms": 57.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.59999990463257
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.100000381469727
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17447.200000047684,
+   "ms": 53.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.699999570846558
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17500.799999952316,
+   "ms": 54,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.90000057220459
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999475479126
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17554.799999952316,
+   "ms": 52.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.39999985694885
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17607.5,
+   "ms": 52,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.89999961853027
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17659.5,
+   "ms": 52.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.799999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.500000476837158
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17712,
+   "ms": 52.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17764.299999952316,
+   "ms": 52,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17816.299999952316,
+   "ms": 52.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17868.799999952316,
+   "ms": 52.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.299999475479126
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17921,
+   "ms": 52.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.10000038146973
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 17973.200000047684,
+   "ms": 52.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.09999942779541
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.4000003337860107
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18025.799999952316,
+   "ms": 51.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.600000619888306
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18077.700000047684,
+   "ms": 52.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.399999380111694
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18130.099999904633,
+   "ms": 53.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18183.89999985695,
+   "ms": 53.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18237.5,
+   "ms": 53.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18291.39999985695,
+   "ms": 53.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.99999976158142
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18344.700000047684,
+   "ms": 54.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18398.799999952316,
+   "ms": 53.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18451.89999985695,
+   "ms": 54,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.49999976158142
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18505.89999985695,
+   "ms": 57.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18563.299999952316,
+   "ms": 53.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18616.89999985695,
+   "ms": 53.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18670.099999904633,
+   "ms": 54.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18724.5,
+   "ms": 53.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18778.299999952316,
+   "ms": 54.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18832.89999985695,
+   "ms": 53.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18886.299999952316,
+   "ms": 53.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18939.799999952316,
+   "ms": 54,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 18993.799999952316,
+   "ms": 53.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19047.39999985695,
+   "ms": 53.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19100.89999985695,
+   "ms": 54.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19155.099999904633,
+   "ms": 53.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19208.599999904633,
+   "ms": 53.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19262.200000047684,
+   "ms": 54.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 50.299999952316284
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 2.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19316.299999952316,
+   "ms": 53.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19369.89999985695,
+   "ms": 54.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.49999952316284
+    }
+   ]
+  },
+  {
+   "step": "land on Maren",
+   "after": 19424.099999904633,
+   "ms": 53.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 52.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 36.59999990463257,
+   "ms": 53.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 41.40000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 8.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 89.89999985694885,
+   "ms": 54.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.69999980926514
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 144.5,
+   "ms": 55.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.99999976158142
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 199.89999985694885,
+   "ms": 54.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 254.59999990463257,
+   "ms": 54.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 308.7000000476837,
+   "ms": 53.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 362.5,
+   "ms": 55,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.60000038146973
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 417.5,
+   "ms": 53.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 471.09999990463257,
+   "ms": 54.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8000004291534424
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 525.3999998569489,
+   "ms": 53.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.299999952316284
+    },
+    {
+     "name": "face.openWorld",
+     "ms": 8
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 578.8999998569489,
+   "ms": 53.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 29.5
+    },
+    {
+     "name": "visit.frame",
+     "ms": 15.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 632,
+   "ms": 55.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 7.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 687.2000000476837,
+   "ms": 55.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.99999976158142
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 742.2999999523163,
+   "ms": 330.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 320.7000000476837
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1072.7000000476837,
+   "ms": 55.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1128.2000000476837,
+   "ms": 55.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.700000286102295
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.6999995708465576
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1183.5,
+   "ms": 55.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999998092651367
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 3.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1238.8999998569489,
+   "ms": 54.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.00000023841858
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.1999995708465576
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1293.5,
+   "ms": 55.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.9000003337860107
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8999996185302734
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1348.5999999046326,
+   "ms": 56.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1405,
+   "ms": 55.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.200000047683716
+    },
+    {
+     "name": "unpack a message",
+     "ms": 2.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.5999996662139893
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1460.0999999046326,
+   "ms": 54.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 31.799999952316284
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1514.7000000476837,
+   "ms": 52.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.299999952316284
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1567.2999999523163,
+   "ms": 52.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 21.000000476837158
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 17.59999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.199999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1619.7999999523163,
+   "ms": 52.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 33
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1672,
+   "ms": 52.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 33.700000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8000001907348633
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1724.5999999046326,
+   "ms": 54,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 34.700000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.500000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.3999993801116943
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1778.5999999046326,
+   "ms": 50.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 27.200000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 17.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999998092651367
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1829.5,
+   "ms": 52.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 21.300000190734863
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 17.09999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1881.7000000476837,
+   "ms": 52.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 33.89999985694885
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1934.5,
+   "ms": 52.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 32.299999713897705
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.499999761581421
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 1986.8999998569489,
+   "ms": 52.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 33.89999985694885
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2039.3999998569489,
+   "ms": 52.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 34.00000023841858
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2091.7000000476837,
+   "ms": 52.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.09999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 17
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2143.7999999523163,
+   "ms": 52.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 20.799999713897705
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 17.5
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2196.0999999046326,
+   "ms": 52,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.moveTo > view.setMoment > view.refresh",
+     "ms": 15.200000286102295
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 7.299999475479126
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 6.199999809265137
+    },
+    {
+     "name": "visit.show > visit.leaveHost > view.follow > view.refresh",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "visit.show > visit.build > view.clearRun",
+     "ms": 2.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.1000003814697266
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2248.0999999046326,
+   "ms": 57.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 21.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 14
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 4.400000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2354.0999999046326,
+   "ms": 51.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 31.09999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 5.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2405.7999999523163,
+   "ms": 281.2999999523163,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 260.80000019073486
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 12.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 2687.0999999046326,
+   "ms": 313.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 302.7999999523163
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3000.2000000476837,
+   "ms": 72.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3072.5999999046326,
+   "ms": 71.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999189376831
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.400000810623169
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3143.7999999523163,
+   "ms": 70.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3214.7000000476837,
+   "ms": 71.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.299999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3286.2999999523163,
+   "ms": 67.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000003337860107
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3353.7999999523163,
+   "ms": 68.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.09999942779541
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000524520874
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3422.5999999046326,
+   "ms": 73,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3495.5999999046326,
+   "ms": 63.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.30000019073486
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.0999996662139893
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3558.899999856949,
+   "ms": 61.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.5999996662139893
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3620.7999999523163,
+   "ms": 58.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000003814697266
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999996185302734
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3679.5,
+   "ms": 58.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5999996662139893
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3738,
+   "ms": 58.700000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.3000001907348633
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3796.7000000476837,
+   "ms": 59.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5999996662139893
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3856.2000000476837,
+   "ms": 57.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.19999980926514
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3913.899999856949,
+   "ms": 56.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.799999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8000001907348633
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 3970.7000000476837,
+   "ms": 57.799999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999993801116943
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4028.5,
+   "ms": 56.200000047683716,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.100000381469727
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4084.7000000476837,
+   "ms": 59.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.999999761581421
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.9000003337860107
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4144.299999952316,
+   "ms": 56.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4200.700000047684,
+   "ms": 61,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4261.700000047684,
+   "ms": 57.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > stage.warmUp > stage.askForEyes",
+     "ms": 37.40000009536743
+    },
+    {
+     "name": "programs.work > programs.send",
+     "ms": 9.699999809265137
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4.200000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4319.099999904633,
+   "ms": 55.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "programs.work > programs.send",
+     "ms": 19.800000190734863
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 19.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf",
+     "ms": 4.099999666213989
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf > programs.keptOf",
+     "ms": 2.40000057220459
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4374.399999856949,
+   "ms": 56.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 37.80000019073486
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 11.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4431.200000047684,
+   "ms": 56.299999952316284,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5999999046325684
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4487.5,
+   "ms": 261.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 249.099999666214
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 4749.399999856949,
+   "ms": 432.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 417.7999999523163
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5181.799999952316,
+   "ms": 59.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.000000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8999996185302734
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5241.299999952316,
+   "ms": 55.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000003814697266
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5296.799999952316,
+   "ms": 61.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999761581421
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5357.899999856949,
+   "ms": 62.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5420.299999952316,
+   "ms": 59.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.40000033378601
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5480.200000047684,
+   "ms": 62.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.49999976158142
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.099999666213989
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.500000476837158
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5542.399999856949,
+   "ms": 61.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5604,
+   "ms": 63,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.90000009536743
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999995708465576
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 2.8000001907348633
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5667,
+   "ms": 64.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999996185302734
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8000001907348633
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5731.799999952316,
+   "ms": 64.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.39999985694885
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8999996185302734
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000001907348633
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5796.399999856949,
+   "ms": 69.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999995708465576
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000006198883057
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5865.700000047684,
+   "ms": 71,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.89999985694885
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 5936.700000047684,
+   "ms": 82.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 68.49999976158142
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000003337860107
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6019.399999856949,
+   "ms": 76.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6095.799999952316,
+   "ms": 79.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65.50000023841858
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000006198883057
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.59999942779541
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6175.700000047684,
+   "ms": 86.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999996185302734
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6262.5,
+   "ms": 102.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 90.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6365,
+   "ms": 91.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6456.799999952316,
+   "ms": 90.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.8999993801116943
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6547.5,
+   "ms": 101.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 86.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6648.599999904633,
+   "ms": 103.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.40000033378601
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 6752.200000047684,
+   "ms": 297.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 283.2000000476837
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7050.099999904633,
+   "ms": 119.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 104.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7169.799999952316,
+   "ms": 117.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 102.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7287.099999904633,
+   "ms": 125.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 109.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7412.599999904633,
+   "ms": 127.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 112.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7539.899999856949,
+   "ms": 125.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 110.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7665.299999952316,
+   "ms": 133.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 118.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7798.5,
+   "ms": 129.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 115.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 7928.200000047684,
+   "ms": 129.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 114.40000033378601
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8057.700000047684,
+   "ms": 140.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 125.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8198.399999856949,
+   "ms": 132.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 117.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8331.299999952316,
+   "ms": 136.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 121.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8468,
+   "ms": 139.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 125.19999980926514
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8607.899999856949,
+   "ms": 142,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 126.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8749.899999856949,
+   "ms": 138.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 118.70000004768372
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 8888.799999952316,
+   "ms": 138.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 119.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9027.599999904633,
+   "ms": 144.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 128.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9171.700000047684,
+   "ms": 143.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 121.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.90000057220459
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9315.299999952316,
+   "ms": 137.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 121.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9452.399999856949,
+   "ms": 138.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 122.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9590.700000047684,
+   "ms": 137.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 121.70000004768372
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9727.799999952316,
+   "ms": 139.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 123.99999976158142
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 9866.899999856949,
+   "ms": 192.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 177.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10059.200000047684,
+   "ms": 134.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 118.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10194.099999904633,
+   "ms": 136,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 114.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10330.099999904633,
+   "ms": 135.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 118.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10465.399999856949,
+   "ms": 130.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 116.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10596.099999904633,
+   "ms": 135.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 121.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10731.399999856949,
+   "ms": 134.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 119.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 10865.799999952316,
+   "ms": 138.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 108.59999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11003.899999856949,
+   "ms": 143,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 122.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11146.899999856949,
+   "ms": 139.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 117.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11286.200000047684,
+   "ms": 147.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 129.19999980926514
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11433.799999952316,
+   "ms": 142.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 124.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11576.599999904633,
+   "ms": 146.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 128.69999980926514
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11723.399999856949,
+   "ms": 145.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 128.2000002861023
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 11868.5,
+   "ms": 139.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 121.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12007.899999856949,
+   "ms": 143,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 126.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12150.899999856949,
+   "ms": 139.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 123.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12290.700000047684,
+   "ms": 134.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 118.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12425.099999904633,
+   "ms": 136.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 119.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12561.700000047684,
+   "ms": 130.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 113.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12692,
+   "ms": 133.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 117.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12825.899999856949,
+   "ms": 131.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 114.7000002861023
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 12957.200000047684,
+   "ms": 179.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 162.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13136.5,
+   "ms": 122.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 105.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13259.299999952316,
+   "ms": 121.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 100.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13380.399999856949,
+   "ms": 114.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 97.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13495.200000047684,
+   "ms": 123.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 101.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13618.599999904633,
+   "ms": 108.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 86.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13727.5,
+   "ms": 111.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 90.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13839.200000047684,
+   "ms": 106.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.69999980926514
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 13945.799999952316,
+   "ms": 301.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 288.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 14247.200000047684,
+   "ms": 103.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 14350.899999856949,
+   "ms": 224.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 212
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 14575.099999904633,
+   "ms": 103,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 96.69999980926514
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 14678.099999904633,
+   "ms": 100.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 95.60000038146973
+    }
+   ]
+  },
+  {
+   "step": "another luck",
+   "after": 14779,
+   "ms": 240.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 235.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 0,
+   "ms": 149.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 47.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 149.79999995231628,
+   "ms": 243.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 167.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 57.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 393.2000000476837,
+   "ms": 243.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 189.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 41
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 637.0999999046326,
+   "ms": 353.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 295.2999999523163
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 46.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 990.5999999046326,
+   "ms": 110.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.80000019073486
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 24.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.299999713897705
+    },
+    {
+     "name": "visit.frame > face.place",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1101.4000000953674,
+   "ms": 107.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 100.09999990463257
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 7.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1209.0999999046326,
+   "ms": 185.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 114.90000104904175
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 38.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 29.899999141693115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1394.7000000476837,
+   "ms": 107.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.399999618530273
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1517.7000000476837,
+   "ms": 109.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.99999976158142
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 9.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1627.0999999046326,
+   "ms": 101.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.699999570846558
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1728.2000000476837,
+   "ms": 106.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 97.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.40000057220459
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1834.4000000953674,
+   "ms": 103.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 1938,
+   "ms": 103.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 97.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2041.7999999523163,
+   "ms": 106.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 98.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2148.0999999046326,
+   "ms": 108.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 102.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2257,
+   "ms": 102.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2359.5,
+   "ms": 105.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 97.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2464.5999999046326,
+   "ms": 108.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 102.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2573.5,
+   "ms": 108.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 102.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2682.4000000953674,
+   "ms": 106.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 99
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2789.2999999523163,
+   "ms": 102.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2892.2000000476837,
+   "ms": 103.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 2995.2999999523163,
+   "ms": 103.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3098.5999999046326,
+   "ms": 110.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 104.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3209.2999999523163,
+   "ms": 101.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3310.7000000476837,
+   "ms": 106.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 99
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3416.9000000953674,
+   "ms": 103,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3519.9000000953674,
+   "ms": 101.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3621.7999999523163,
+   "ms": 101.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3723.2999999523163,
+   "ms": 102.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3825.7999999523163,
+   "ms": 104.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 93.7000002861023
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 3930.5999999046326,
+   "ms": 101,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4031.5999999046326,
+   "ms": 102.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4134.400000095367,
+   "ms": 102.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 96.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4236.700000047684,
+   "ms": 103.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 101.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4340.5,
+   "ms": 104.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 98.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4444.700000047684,
+   "ms": 102,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 99.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4546.700000047684,
+   "ms": 99.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 93.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4646.599999904633,
+   "ms": 102.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 93.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4749,
+   "ms": 98.09999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4847.099999904633,
+   "ms": 95.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 93.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 4942.799999952316,
+   "ms": 98.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5041.099999904633,
+   "ms": 95.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 90.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5136.900000095367,
+   "ms": 97.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5234.400000095367,
+   "ms": 96.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 90.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5331.099999904633,
+   "ms": 99.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5430.700000047684,
+   "ms": 100.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 98.7000002861023
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5531.400000095367,
+   "ms": 102.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 100.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5634.099999904633,
+   "ms": 100.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5735,
+   "ms": 99,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5834,
+   "ms": 96.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 5930.700000047684,
+   "ms": 98.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6029.099999904633,
+   "ms": 101.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 81.69999980926514
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.100000143051147
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6131,
+   "ms": 95.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.20000004768372
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6226.400000095367,
+   "ms": 103.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 85
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6330,
+   "ms": 99.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.30000019073486
+    },
+    {
+     "name": "visit.frame",
+     "ms": 17.199999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6429.200000047684,
+   "ms": 99.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.59999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6529,
+   "ms": 100.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.60000014305115
+    },
+    {
+     "name": "visit.frame",
+     "ms": 15.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6629.400000095367,
+   "ms": 97.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.29999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6727.099999904633,
+   "ms": 99,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.20000004768372
+    },
+    {
+     "name": "visit.frame",
+     "ms": 18.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6826.099999904633,
+   "ms": 98.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 77.79999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 13.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 6924.900000095367,
+   "ms": 207.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 182.69999980926514
+    },
+    {
+     "name": "visit.frame",
+     "ms": 19.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7132.599999904633,
+   "ms": 101.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.60000014305115
+    },
+    {
+     "name": "visit.frame",
+     "ms": 21.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7233.700000047684,
+   "ms": 101.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.89999985694885
+    },
+    {
+     "name": "visit.frame",
+     "ms": 15.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7335,
+   "ms": 100.20000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.20000004768372
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400000333786011
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7435.200000047684,
+   "ms": 98.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.39999985694885
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.100000143051147
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7533.799999952316,
+   "ms": 98,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.90000009536743
+    },
+    {
+     "name": "visit.frame",
+     "ms": 17.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7631.799999952316,
+   "ms": 118.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.59999990463257
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7750.299999952316,
+   "ms": 100.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.2000002861023
+    },
+    {
+     "name": "visit.frame",
+     "ms": 18.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7850.400000095367,
+   "ms": 101.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.29999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 7952.099999904633,
+   "ms": 100,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 77.49999976158142
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.40000033378601
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8052.099999904633,
+   "ms": 98.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.80000019073486
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8150.900000095367,
+   "ms": 97,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.5
+    },
+    {
+     "name": "visit.frame",
+     "ms": 16.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8247.900000095367,
+   "ms": 97,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.50000023841858
+    },
+    {
+     "name": "visit.frame",
+     "ms": 14.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8344.900000095367,
+   "ms": 99.59999990463257,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.79999995231628
+    },
+    {
+     "name": "visit.frame",
+     "ms": 11.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8444.5,
+   "ms": 96.70000004768372,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.30000019073486
+    },
+    {
+     "name": "visit.frame",
+     "ms": 12.700000047683716
+    },
+    {
+     "name": "visit.adopt > visit.showAlone > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.900000095367432
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 8.899999618530273
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8541.200000047684,
+   "ms": 98.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 9.399999856948853
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8639.599999904633,
+   "ms": 100.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 54.90000009536743
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 27.100000381469727
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8739.700000047684,
+   "ms": 102.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 24.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8842.5,
+   "ms": 118,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 71.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 31.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 8960.5,
+   "ms": 112.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 30.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.600000143051147
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9072.900000095367,
+   "ms": 110,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 57
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 30.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 5.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9182.900000095367,
+   "ms": 114.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.49999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 35.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.899999618530273
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.8000006675720215
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9297.299999952316,
+   "ms": 114.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 71.50000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 26.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9411.400000095367,
+   "ms": 115.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 83.50000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 25.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9526.599999904633,
+   "ms": 177.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 142.30000066757202
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 30
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9704.400000095367,
+   "ms": 115.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 73.60000038146973
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 36.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.699999570846558
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9820.200000047684,
+   "ms": 117.89999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 93.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 18.5
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 9938.099999904633,
+   "ms": 115.40000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 103.19999957084656
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.100000381469727
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10053.5,
+   "ms": 106.90000009536743,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 94.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.000000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10160.400000095367,
+   "ms": 124.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 110.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10285.099999904633,
+   "ms": 104.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 92.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10389.400000095367,
+   "ms": 107.69999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 96.80000019073486
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10497.099999904633,
+   "ms": 114.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 101.70000052452087
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.299999475479126
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10611.599999904633,
+   "ms": 107.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 95.89999961853027
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400000333786011
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10719.099999904633,
+   "ms": 105,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 93.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10824.099999904633,
+   "ms": 102.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 90.3999993801117
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.400001049041748
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 10926.400000095367,
+   "ms": 105.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 91.59999990463257
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.500000476837158
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11031.599999904633,
+   "ms": 102.80000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 91.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11134.400000095367,
+   "ms": 105.39999985694885,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 94.60000038146973
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11239.799999952316,
+   "ms": 103.79999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 92.40000033378601
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11343.599999904633,
+   "ms": 103.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 91.49999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11447.099999904633,
+   "ms": 104,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 89.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.800000429153442
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11551.099999904633,
+   "ms": 199.5,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 99.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 90.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11750.599999904633,
+   "ms": 110.30000019073486,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.6000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11881.299999952316,
+   "ms": 99.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 19.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 11980.400000095367,
+   "ms": 118.19999980926514,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 100.19999980926514
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 7.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12098.599999904633,
+   "ms": 201.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 103
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 88.8999993801117
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12300.200000047684,
+   "ms": 109.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12431.799999952316,
+   "ms": 100.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 91.39999961853027
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 5.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12531.900000095367,
+   "ms": 203.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 101.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 93.80000042915344
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12735.200000047684,
+   "ms": 106.29999995231628,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 93.3999993801117
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.200000524520874
+    }
+   ]
+  },
+  {
+   "step": "a deed",
+   "after": 12865.099999904633,
+   "ms": 98.60000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 88.10000014305115
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 8.100000381469727
+    }
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "step": "land on Maren",
+   "kind": "click",
+   "on": "Settle here",
+   "at": 10651.299999952316,
+   "ms": 24.200000047683716,
+   "isAnswered": true
+  },
+  {
+   "step": "another luck",
+   "kind": "click",
+   "on": "Maren",
+   "at": 30272.700000047684,
+   "ms": 63.200000047683716,
+   "isAnswered": true
+  },
+  {
+   "step": "another luck",
+   "kind": "click",
+   "on": "Other luck",
+   "at": 30592.5,
+   "ms": 219.5,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Stop the years",
+   "at": 45749.700000047684,
+   "ms": 100.70000004768372,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Year 0",
+   "at": 45798.200000047684,
+   "ms": 52.200000047683716,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Step in",
+   "at": 47857.09999990463,
+   "ms": 38.200000047683716,
+   "isAnswered": true
+  },
+  {
+   "step": "a deed",
+   "kind": "click",
+   "on": "Storm",
+   "at": 50740.700000047684,
+   "ms": 99.59999990463257,
+   "isAnswered": true
+  }
+ ],
+ "largest": [
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 6,
+   "bytes": 140434560
+  },
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 4 samples",
+   "count": 1,
+   "bytes": 93623040
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 4 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x822f",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "768 x 768 x 6 of 0x881a",
+   "count": 1,
+   "bytes": 37748736
+  },
+  {
+   "name": "4096 x 2048 of 0x81a6",
+   "count": 1,
+   "bytes": 33554432
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 2,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "2048 x 1024 of 0x81a6",
+   "count": 2,
+   "bytes": 16777216
+  }
+ ],
+ "troubles": [],
+ "shown": [],
+ "origin": 1798447672112
+}
