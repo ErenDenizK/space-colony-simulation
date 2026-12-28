@@ -1,8 +1,5 @@
 
- RUN  v5.1.2 .
+> space-colony-simulation@0.0.0 shaders
+> node tools/shaders.ts
 
-
- Test Files  10 passed (10)
-      Tests  96 passed (96)
-   Start at  04:45:41
-   Duration  118.31s (tests 92%, import 6%, transform 2%)
+195 of 195 programs compile and link, with 16 textures at most, in 9 s (31 s for 4 browsers together).
