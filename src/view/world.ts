@@ -19,8 +19,7 @@ import { kindsOf, sortByWater } from './open-sea.ts';
 import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
-import { directionOf } from '../core/land/point.ts';
-import { chooseSite, siteAt, type Site } from './site.ts';
+import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
@@ -84,8 +83,6 @@ export interface WorldData {
   lay: Lay | null;
   /** What the tide bares, or null. A trial. */
   bed: SeaBed | null;
-  /** Whether the ground is as nature made it, because nobody has built there yet. */
-  isWild: boolean;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -95,36 +92,21 @@ export interface Tide {
   fallen: number;
 }
 
-/** What a picture may ask for besides the planet. */
-export interface WorldWishes {
-  tide?: Tide;
-  /** Leaves the ground as it is, for a place at which nobody has built. */
-  isWild?: boolean;
-}
-
-export function buildWorld(
-  planet: Planet,
-  segments: number,
-  { tide, isWild = false }: WorldWishes = {},
-): WorldData {
+export function buildWorld(planet: Planet, segments: number, tide?: Tide): WorldData {
   const facts = derivePlanet(planet.parameters);
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
-  const { landing } = planet;
-  const site = landing
-    ? siteAt(terrain, directionOf(landing.point), planet.parameters, giant)
-    : chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const site = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
   const { up, against } = site;
   const front = look.landless
     ? frontAtSea(eveningAt(planet, facts))
     : look.cloudWorld
       ? frontAloft(eveningAt(planet, facts))
       : site.front;
-  const frame = prepareSite(terrain, up, isWild);
-  // Whoever has chosen a place has seen where the volcanoes stand.
-  if (!landing) terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
+  const frame = prepareSite(terrain, up);
+  terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
   const sea = seaCauses(
@@ -172,7 +154,7 @@ export function buildWorld(
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds: buildCloudMap(look, planet.parameters, frame),
+    clouds: buildCloudMap(look, planet.parameters, facts, frame, surface.wind),
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
@@ -181,7 +163,6 @@ export function buildWorld(
     bed,
     front,
     against,
-    isWild,
     soil: soilAround(terrain, frame),
     lay,
   };
@@ -333,9 +314,8 @@ function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number
   ];
 }
 
-function prepareSite(terrain: Terrain, up: Vector, isWild: boolean): SiteFrame {
-  if (isWild) terrain.leaveWild(up);
-  else terrain.prepare(up, PAD.inner, PAD.outer);
+function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
+  terrain.prepare(up, PAD.inner, PAD.outer);
   const height = terrain.look.cloudWorld ? terrain.look.floatHeight : terrain.sample(up, 1).height;
   return frameAt(up, terrain.look.radius + height);
 }
@@ -343,8 +323,7 @@ function prepareSite(terrain: Terrain, up: Vector, isWild: boolean): SiteFrame {
 /** The terrain of a finished world, for standing things on it. */
 export function terrainOf(world: WorldData): Terrain {
   const terrain = new Terrain(world.look);
-  if (world.isWild) terrain.leaveWild(world.frame.up);
-  else if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
+  if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
   if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   if (world.bed) terrain.bed = { map: world.bed, frame: world.frame };
   return terrain;
