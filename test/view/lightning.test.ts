@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { showerClimate } from '../../src/core/planet/showers.ts';
+import type { Course } from '../../src/core/planet/weather-course.ts';
 import { frontOf } from '../../src/core/planet/weather-systems.ts';
 import { besideDay, DAY_SECONDS, LightningSky, type StormySky } from '../../src/view/lightning.ts';
 import { fallingNow } from '../../src/view/rain.ts';
@@ -23,7 +24,7 @@ function skyAt(part: number, changes: Partial<StormySky> = {}): StormySky {
     ...{ seed: 5, day, second: day * DAY_SECONDS, isLiving: true, isStill: false },
     shower: fallingNow({ ...wet, closes: 1, shown: 1 }, 'water', rainFactsOf({ facts })),
     band: { front, way: 1.2 },
-    ...{ courses: [], clouds: clouds!, frame, turn: 0 },
+    ...{ coursesOn: () => [], clouds: clouds!, frame, turn: 0 },
     ...{ radius: look.radius, base: look.cloud.base },
     ...changes,
   };
@@ -37,6 +38,23 @@ describe('LightningSky', () => {
     const backward = new LightningSky(facts, 'water');
     const first = parts.map((part) => forward.at(skyAt(part)));
     const second = parts.toReversed().map((part) => backward.at(skyAt(part)));
+    expect(second.reverse()).toEqual(first);
+    expect(first.flat().length).toBeGreaterThan(20);
+  });
+
+  it('takes the storm of a slot from the day on which the slot begins', () => {
+    // A low that grows from moment to moment, as those of the record do.
+    const coursesOn = (day: number): Course[] => [
+      {
+        ...{ front, way: 1.2, speed: 0, behind: -1, ahead: 1, strength: 1 },
+        lows: [{ ahead: 0.4, twists: [0, 1], strength: 0.4 + 0.6 * ((day * 97) % 1) }],
+      },
+    ];
+    const asked = parts.map((part) => skyAt(part, { shower: null, band: null, coursesOn }));
+    const forward = new LightningSky(facts, 'water');
+    const backward = new LightningSky(facts, 'water');
+    const first = asked.map((sky) => forward.at(sky));
+    const second = asked.toReversed().map((sky) => backward.at(sky));
     expect(second.reverse()).toEqual(first);
     expect(first.flat().length).toBeGreaterThan(20);
   });

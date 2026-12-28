@@ -334,11 +334,6 @@ export class WeatherMap {
     return meltedRank(of(shown), of(coming), share, this.apart);
   }
 
-  /** The storms of the record at this moment, as weather that has a place. */
-  get courses(): readonly Course[] {
-    return this.clouds ? this.coursesOn(this.moment.day) : [];
-  }
-
   private get drift(): number {
     return this.clouds!.kind.winds.drift;
   }
@@ -431,8 +426,10 @@ export class WeatherMap {
     return { half, day, offset, field, seed: moment.seed, causes: this.causesOn(day), drawn: 0 };
   }
 
-  private coursesOn(day: number): readonly Course[] {
-    const { kind } = this.clouds!;
+  /** The storms of the record on a day, as weather that has a place. */
+  coursesOn(day: number): readonly Course[] {
+    if (!this.clouds) return [];
+    const { kind } = this.clouds;
     const { seed, stormsOn } = this.moment;
     const { parameters, winds } = kind;
     const key = [...kind.key, seed];

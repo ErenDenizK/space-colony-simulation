@@ -13,7 +13,7 @@ import { TAU } from '../src/core/math.ts';
 import { FLASH_SLOT, lightningOf } from '../src/core/planet/lightning.ts';
 import { derivePlanet } from '../src/core/planet/physics.ts';
 import { shapeAt, showerClimate, Showers } from '../src/core/planet/showers.ts';
-import { bandFront, courseOn, wayOf } from '../src/core/planet/weather-course.ts';
+import { bandFront, courseOn, wayOf, type Course } from '../src/core/planet/weather-course.ts';
 import {
   frontOf,
   lightBeneath,
@@ -100,9 +100,11 @@ function skyOf(name: string, seed: number, years: number): Sky {
     if (!clouds) return none;
     const { kind, ranks } = clouds;
     const key = [...kind.key, seed];
-    const courses = knownStorms(look, state, day).flatMap(
-      (storm) => courseOn(key, parameters, facts, kind.winds, storm, day) ?? [],
-    );
+    const coursesOn = (on: number): Course[] =>
+      knownStorms(look, state, on).flatMap(
+        (storm) => courseOn(key, parameters, facts, kind.winds, storm, on) ?? [],
+      );
+    const courses = coursesOn(day);
     const wet = showers?.at(day);
     const shower =
       wet && Number.isFinite(wet.part)
@@ -116,7 +118,7 @@ function skyOf(name: string, seed: number, years: number): Sky {
       ? bandFront(courses, front, wayOf(kind.winds), day - wet!.begins / 24)
       : null;
     const lit = lightning.at({
-      ...{ seed, day, isLiving: true, isStill: false, shower, band, courses, clouds, frame },
+      ...{ seed, day, isLiving: true, isStill: false, shower, band, coursesOn, clouds, frame },
       second: day * DAY_SECONDS,
       turn: -kind.winds.drift * day,
       ...{ radius, base },

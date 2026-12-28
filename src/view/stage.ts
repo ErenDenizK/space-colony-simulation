@@ -2112,7 +2112,7 @@ export class Stage {
       isStill: this.isStill,
       shower: this.rainfall.showerOver(this.town),
       band: this.bandOver(this.town),
-      courses: weatherMap.courses,
+      coursesOn: (on) => weatherMap.coursesOn(on),
       clouds,
       turn: weatherMap.turn,
       radius: look.radius,
@@ -2249,7 +2249,7 @@ export class Stage {
     // No shower lasts for days. Whoever skims through them sees the one of another day dissolve.
     const days = begins === undefined ? 0 : clamp(moment.day - begins / 24, 0, 2);
     const way = world.clouds ? wayOf(world.clouds.kind.winds) : world.surface.wind;
-    return bandFront(weatherMap.courses, front, way, days);
+    return bandFront(weatherMap.coursesOn(moment.day), front, way, days);
   }
 
   /** Tells the shaders around which low the shower over a town turns, and how fast. */

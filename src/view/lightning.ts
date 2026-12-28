@@ -70,7 +70,8 @@ export interface StormySky {
   isStill: boolean;
   shower: Shower | null;
   band: { front: Front; way: number } | null;
-  courses: readonly Course[];
+  /** The storms on a day. All flashes of a slot follow from the day on which it begins. */
+  coursesOn: (day: number) => readonly Course[];
   clouds: CloudMap;
   frame: SiteFrame;
   /** How far the weather has gone around the planet, see `WeatherMap.turn`. */
@@ -183,7 +184,7 @@ export class LightningSky {
 
   /** All lows of a day: those of the planet on its map, and those of the storm as the town sees them. */
   private lowsOver(
-    { clouds: { kind }, courses, seed }: StormySky,
+    { clouds: { kind }, coursesOn, seed }: StormySky,
     day: number,
   ): {
     key: readonly (string | number)[];
@@ -203,7 +204,7 @@ export class LightningSky {
       strength: low.strength,
       drifts: true,
     }));
-    const storms = courses.flatMap(({ front, way, lows }) => {
+    const storms = coursesOn(day).flatMap(({ front, way, lows }) => {
       const [s, c] = [Math.sin(way), Math.cos(way)];
       return lows.map(({ ahead, strength }, i) => ({
         key: ['storm', i],
@@ -281,9 +282,10 @@ export class LightningSky {
 
 /** The clouds of a day, on the same map from which the picture draws them. */
 const fieldOf = (
-  { clouds: { kind, ranks }, courses, seed }: StormySky,
+  { clouds: { kind, ranks }, coursesOn, seed }: StormySky,
   day: number,
-): WeatherField => new WeatherField({ ...kind, key: [...kind.key, seed] }, day, courses, ranks);
+): WeatherField =>
+  new WeatherField({ ...kind, key: [...kind.key, seed] }, day, coursesOn(day), ranks);
 
 /** Whether a deep cloud is where the luck of a flash has put it. */
 function isCloudy(
