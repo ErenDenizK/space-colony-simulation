@@ -66,6 +66,13 @@ interface Drawer {
   drawn: WebGLRenderTarget | null;
 }
 
+/** All materials that an eye draws with. */
+interface Worn {
+  inside: readonly RawShaderMaterial[];
+  extra: readonly RawShaderMaterial[];
+  over: RawShaderMaterial;
+}
+
 export class Eyes {
   private readonly renderer: WebGLRenderer;
   private readonly shared: Record<string, IUniform>;
@@ -207,18 +214,20 @@ export class Eyes {
     this.seen = materials.filter((one) => 'vertexShader' in one) as RawShaderMaterial[];
   }
 
-  /** What every eye draws the scene with, and then its last pass. */
-  *foreseen(): Generator<{ inside: RawShaderMaterial[]; over: RawShaderMaterial }> {
-    for (const kind of Object.keys(this.made) as EyeName[]) {
-      const all = this.materialsOf(kind);
-      yield { inside: all.slice(0, -1), over: all.at(-1)! };
-    }
+  /** What every eye draws the scene with, what it adds to the scene, and then its last pass. */
+  *foreseen(): Generator<Worn> {
+    for (const kind of Object.keys(this.made) as EyeName[]) yield this.wornBy(kind);
+  }
+
+  private wornBy(kind: EyeName): Worn {
+    const drawer = this.drawer(kind);
+    const inside = this.seen.flatMap((one) => this.wornFor(drawer, one) ?? []);
+    return { inside, extra: drawer.sight.drawsExtra ?? [], over: drawer.over };
   }
 
   private materialsOf(kind: EyeName): RawShaderMaterial[] {
-    const drawer = this.drawer(kind);
-    const inside = this.seen.flatMap((one) => this.wornFor(drawer, one) ?? []);
-    return [...inside, drawer.over];
+    const { inside, extra, over } = this.wornBy(kind);
+    return [...inside, ...extra, over];
   }
 
   private canOpen(kind: EyeName): boolean {

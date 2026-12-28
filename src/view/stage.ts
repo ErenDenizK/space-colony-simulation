@@ -1512,8 +1512,8 @@ export class Stage {
     this.eyesAsked = true;
     const { eye, laid, ground, copies, screen } = (this.tiny ??= this.tinyThings());
     const uses: Use[] = [];
-    for (const { inside, over } of eyes.foreseen()) {
-      programs.prepare([...inside, over]);
+    for (const { inside, extra, over } of eyes.foreseen()) {
+      programs.prepare([...inside, ...extra, over]);
       const isThing = (one: RawShaderMaterial): boolean =>
         one.vertexShader.includes('in vec4 trait;');
       for (const material of inside)
