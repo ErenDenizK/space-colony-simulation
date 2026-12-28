@@ -71,6 +71,8 @@ import { turnTo } from './walk.ts';
  */
 const UP = [0.06, 0.34] as const;
 const DOWN = [0.91, 0.975] as const;
+/** How far before the front of a site its porch begins, in meters. */
+const PORCH_FROM = 0.16;
 /** With so much of the labor done, the building stands whole behind its closed cloth. */
 const WHOLE = 0.9;
 /** How far from the cloth somebody stands who works on it, in meters. */
@@ -494,7 +496,7 @@ export class Works {
     const out = [0, 1] as const;
     acts.push({
       ...{ kind: 'porch', index: 0, order: 0, seconds: 12, sticks: [] },
-      ...{ at: [0, 0, front + PORCH.depth], out },
+      ...{ at: [0, 0, front + PORCH_FROM + PORCH.depth], out },
     });
     const site: Site = {
       ...{ plot, at, frame, acts, counts, over: 0, doing: new Map(), done: 0 },
@@ -777,7 +779,7 @@ export class Works {
     const isPorched =
       this.standing(site).porch > 0 ||
       [...site.doing.values()].some(({ act }) => act.kind === 'porch');
-    const deep = front + PORCH.depth;
+    const deep = front + PORCH_FROM + PORCH.depth;
     const inPorch = box(-half, half, front, deep + 0.15);
     const isOpen = ends.some((end) => isIn(inPorch, end));
     const porch = !isPorched
@@ -1781,7 +1783,7 @@ export class Works {
     if (job.loads.length === 0 && wagon)
       job.next.push(() => go(this.atWagon(site, job, at, AT_DOLLY), this.takeDolly(wagon, job)));
     const front = site.frame.zs.at(-1)!;
-    const [x, z] = besideOf(site.at, 0, front + 0.3);
+    const [x, z] = besideOf(site.at, 0, front + 0.1);
     const inWall: Pose = { x, z, up: DOLLY.up, face: site.at.heading };
     const { pose, variant } = this.slot(site.racks, site.set - site.taken - 1);
     const take = this.lift(
@@ -2109,7 +2111,7 @@ export class Works {
     }
     for (const site of this.sites.values()) {
       const { at, frame, doing } = site;
-      const [x, z] = besideOf(at, 0, frame.zs.at(-1)! + 0.16);
+      const [x, z] = besideOf(at, 0, frame.zs.at(-1)! + PORCH_FROM);
       const porch = [...doing.values()].find(({ act }) => act.kind === 'porch');
       const built = porch ? porch.share! : this.standing(site).porch;
       if (built > 0) moving.push({ ...thing('porch', 0, { x, z, heading: at.heading }), built });

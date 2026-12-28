@@ -104,7 +104,7 @@ function actsOf(living: Living): { name: string; x: number; z: number; built: nu
     const name = `${one.kind} ${one.variant}`;
     const { built = 1 } = one;
     if (one.kind === 'porch') {
-      const [x, z] = besideOf(one, 0, 1.6);
+      const [x, z] = besideOf(one, 0, PORCH.depth);
       return [{ name, x, z, built }];
     }
     const { acts } = objectModel('site-cloth', Math.floor(one.variant / MOST_ACTS)) as RaisedModel;
@@ -112,6 +112,18 @@ function actsOf(living: Living): { name: string; x: number; z: number; built: nu
     const [x, z] = besideOf(one, at[0], at[2]);
     return [{ name, x, z, built }];
   });
+}
+
+/** How much of a thing between two places is on either side of the front of a porch, in meters. */
+function throughPorch(porch: Placement, from: Triple, to: Triple): number {
+  const [a, b] = [from, to].map(([x, , z]) => {
+    const [dx, dz] = [x - porch.x, z - porch.z];
+    const [cos, sin] = [Math.cos(porch.heading), Math.sin(porch.heading)];
+    return { right: dx * cos - dz * sin, out: dx * sin + dz * cos - PORCH.depth };
+  }) as [{ right: number; out: number }, { right: number; out: number }];
+  if (a.out * b.out >= 0) return 0;
+  const right = a.right + ((b.right - a.right) * a.out) / (a.out - b.out);
+  return Math.abs(right) < PORCH.width / 2 ? Math.min(Math.abs(a.out), Math.abs(b.out)) : 0;
 }
 
 /** Looks at every picture for what may never be, and returns how many acts it has seen. */
@@ -193,6 +205,23 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
       );
       expect(nearest, `${kind} moves alone on day ${living.day}`).toBeLessThan(reach);
       seen.add(kind);
+    }
+    for (const porch of moving(living, 'porch')) {
+      const long = [
+        ...moving(living, 'dolly').map((one) => ({ one, ends: [0, DOLLY.long] })),
+        ...moving(living, 'loose-piece').map((one) => ({ one, ends: [-1.1, 1.1] })),
+        ...living.people.flatMap(({ x, z }) =>
+          [0, Math.PI / 2].map((heading) => ({
+            one: { ...porch, kind: 'walker' as const, x, z, heading, roll: 0 },
+            ends: [-0.25, 0.25],
+          })),
+        ),
+      ];
+      for (const { one, ends } of long) {
+        const [from, to] = ends.map((end) => placeOnBar(one, end)) as [Triple, Triple];
+        const deep = throughPorch(porch, from, to);
+        expect(deep, `${one.kind} through a porch on day ${living.day}`).toBeLessThan(0.02);
+      }
     }
     const stands = (cart: Placement): boolean =>
       held.some(({ kind, x, z }) => kind === cart.kind && x === cart.x && z === cart.z);

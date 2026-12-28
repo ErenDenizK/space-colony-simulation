@@ -9,8 +9,11 @@ import { outOfPlane, type RaisedModel } from './raising.ts';
 import { raisedModel } from './scaffold.ts';
 import type { Point } from './shape.ts';
 
-/** In meters. Its back is open and stands at the cloth of the site, at z = 0. */
-export const PORCH = { width: 3.7, depth: 1.6, height: 2.95, front: 2.75 } as const;
+/**
+ * In meters. Its back is open and stands at the cloth of the site, at z = 0. It is deep enough for
+ * somebody who turns around in it with a dolly in their hand.
+ */
+export const PORCH = { width: 3.7, depth: 1.75, height: 2.95, front: 2.75 } as const;
 
 const POLE: Rgb = [0.24, 0.18, 0.11];
 const CLOTH: Rgb = [0.4, 0.3, 0.17];
