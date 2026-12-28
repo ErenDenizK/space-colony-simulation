@@ -36,7 +36,7 @@ export const LITTLE_SOIL = 0.03;
 /** What one person sets up, or a few carry there. Everything else is built. */
 const SMALL = new Set<ObjectKind>([
   ...(['stone', 'name-plate', 'boulder', 'mast', 'battery-bank', 'deck-lamp'] as const),
-  ...(['stakes', 'panels', 'beside'] as const),
+  ...(['stakes', 'panels'] as const),
 ]);
 /** What people build behind cloth. See `sites.ts`. */
 const COVERED = new Set<ObjectKind>([

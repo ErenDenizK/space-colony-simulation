@@ -1,1 +1,1 @@
-{"kind":"draw","shots":[{"load":{"planet":"r7","seed":1,"years":40,"width":1440,"height":900,"quality":"medium","land":"pages"},"shots":[{"name":"icy-street-pages","year":20,"sine":0.25,"near":{"kind":"house","from":[13,1.65,16],"to":[-9,1.2,2],"fov":50}}]},{"load":{"planet":"r2","seed":1,"years":40,"width":1440,"height":900,"quality":"medium","land":"pages"},"shots":[{"name":"crater-above-pages","year":20,"sine":0.25,"eye":{"from":[150,100,190],"to":[20,0,20],"fov":45}}]}],"pictures":"jpg","id":"draw-my6qwnvl-l7o"}
+{"kind":"test","files":[],"id":"test-my6rcihc-8zi"}
