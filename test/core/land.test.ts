@@ -71,6 +71,11 @@ describe('a colony on its land', () => {
     expect(state.land).not.toBeNull();
   });
 
+  it('finds a place for every building on a sea that has frozen over', () => {
+    const { state } = foundColony(createExperiment(generatePlanet(14), 1));
+    expect(state.structures.map(({ ground }) => ground)).not.toContain(null);
+  });
+
   it('names the storm, and what stood in the way, as causes of every flood', () => {
     const { log } = LOW.state;
     const floods = log.filter(({ kind }) => kind === 'flood');

@@ -360,11 +360,15 @@ export function surveyLand(
   const footing = deriveFooting(parameters, facts);
   const frame = frameAt(site.up, look.radius);
   const holes = terrain.craters.share > 0;
+  // Where even the best place lies under the sea, the sea is a shell of ice. The town stands on that,
+  // and the ice is level as far as anybody can walk.
+  const onIce = terrain.sample(directionFromSite(frame, 0, 0, 0), 8).aboveSea < 0;
   const ask = (
     x: number,
     z: number,
     spacing: number,
   ): { height: number; aboveSea: number; rock: number; deep: number } => {
+    if (onIce) return { height: 0, aboveSea: 1e4, rock: 0, deep: 0 };
     const d = directionFromSite(frame, x, 0, z);
     const { height, aboveSea, rock, deep } = terrain.sample(d, spacing);
     const hole = holes && aboveSea > 0 ? terrain.craters.heightAt(d, spacing) : 0;
