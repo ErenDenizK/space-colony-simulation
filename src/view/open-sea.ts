@@ -6,10 +6,11 @@
  * of its own, and all of them use the same corners, which keeps every seam closed.
  */
 
+import { clamp } from '../core/math.ts';
 import { climateAt, type ClimateLook, type Look } from './look.ts';
 import { coastAt, drawnHeight, type Lay } from './shore.ts';
 import type { SiteFrame } from './terrain.ts';
-import type { TerrainMeshData } from './terrain-mesh.ts';
+import type { TerrainMeshData, TerrainPatch } from './terrain-mesh.ts';
 
 /**
  * Still water that is deeper than this never shows its bed, in meters. The trough of a wave takes
@@ -60,6 +61,46 @@ export interface SeaWork {
 /** Shares of ice in the climate near a place along the axis of the planet, as far as weather moves it. */
 export function icesNear({ ice }: Pick<ClimateLook, 'ice'>, along: number): number[] {
   return [-2, -1, 0, 1, 2].map((k) => climateAt(ice, along + (k / 2) * RAGGED_ICE));
+}
+
+/**
+ * Whether ice can float anywhere in a ball around a part of the ground, with all that weather and chance
+ * add to its border. Where it cannot, the shore needs no program that knows ice.
+ */
+export function canFreeze(
+  { ice }: Pick<ClimateLook, 'ice'>,
+  { east, up, south, distance }: SiteFrame,
+  { center, radius }: Pick<TerrainPatch, 'center' | 'radius'>,
+): boolean {
+  const [x, y, z] = [center[0], center[1] + distance, center[2]];
+  const away = Math.hypot(x, y, z);
+  // As angles from the pole, because a ball that holds the pole has its coldest place inside.
+  const middle = Math.acos(clamp((east[1] * x + up[1] * y + south[1] * z) / away, -1, 1));
+  const wide = radius < away ? Math.asin(radius / away) : Math.PI;
+  const from = Math.cos(Math.min(middle + wide, Math.PI)) - RAGGED_ICE;
+  const to = Math.cos(Math.max(middle - wide, 0)) + RAGGED_ICE;
+  // Between two of its values the climate runs straight, so its highest value in reach is one of them or an end.
+  const last = ice.length - 1;
+  return (
+    ice.some((share, i) => {
+      const along = (i / last) * 2 - 1;
+      return share > NO_FLOES && along >= from && along <= to;
+    }) || [from, to].some((along) => climateAt(ice, along) > NO_FLOES)
+  );
+}
+
+/** Which programs the shore of a world needs: those that know ice, those that do not, or both. */
+export type ShoreIce = 'none' | 'some' | 'all';
+
+/** How much of the shore of a world can freeze, by the patches that hold some of it. */
+export function shoreIceOf(
+  patches: readonly TerrainPatch[],
+  climate: Pick<ClimateLook, 'ice'>,
+  frame: SiteFrame,
+): ShoreIce {
+  const shores = patches.filter(({ kinds }) => (kinds?.[1] ?? 0) > 0);
+  const frozen = shores.filter((patch) => canFreeze(climate, frame, patch)).length;
+  return frozen === 0 ? 'none' : frozen === shores.length ? 'all' : 'some';
 }
 
 /** Tells for every corner of the mesh what the sea can do to it. */

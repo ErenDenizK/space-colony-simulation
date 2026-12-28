@@ -908,7 +908,9 @@ ${CLOUDS}
 ${WATER}
 ${BEACH}
 ${WASH}
+#ifndef MILD
 ${ICE_LOOK}
+#endif
 #ifdef WETTED
 ${BED}
 ${BED_LOOK}
@@ -1084,7 +1086,12 @@ void main() {
 #ifdef SEA
   float sea = coast.x;
   float edge = max(fwidth(sea), 0.02);
+#ifdef MILD
+  // On this part of the ground no ice can form, whatever chance adds. See \`canFreeze\`.
+  const float ice = 0.0;
+#else
   float ice = iceOnSea(planet);
+#endif
   vec2 landward = fallOf(vPosition.xz, sea);
 #ifdef PAGE
   // Only land that no wave reaches is read from pages.
@@ -1092,8 +1099,12 @@ void main() {
 #else
   Shore shore = shoreAt(vPosition.xz, vLift, coast, landward, edge, away, eye);
 #endif
+#ifdef MILD
+  sea = shore.sea;
+#else
   Ice frozen = iceAt(vPosition.xz, sea, max(length(dFdx(vPosition.xz)), length(dFdy(vPosition.xz))));
   sea = mix(shore.sea, sea - uIce.x * frozen.lift, ice);
+#endif
   float wet = smoothstep(edge, -edge, sea);
 #endif
 #if defined(SEA) && !defined(PAGE)
@@ -1262,7 +1273,7 @@ void main() {
   float dust = 0.0;
   float bare = 0.0;
   float rough = 0.0;
-#ifndef PAGE
+#if !defined(PAGE) && !defined(MILD)
   if (ice * wet > 0.0) {
     // It lies level, and has neither the hills of the land nor its skin. Only under the dust of an
     // airless world do the two look alike.
@@ -1379,6 +1390,7 @@ void main() {
 #endif
 
 #ifdef SEA
+#ifndef MILD
     if (wet * ice > 0.0) {
       // Ice mirrors a little, most of all where the sight line is low.
       float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - dot(up, eye), 0.0, 1.0), 5.0);
@@ -1408,6 +1420,7 @@ void main() {
       result += sent;
       imaged = max(imaged * (1.0 - wet), wet * ice * clamp(dot(sent, vec3(0.333)) / max(dot(result, vec3(0.333)), 1e-9), 0.0, 1.0));
     }
+#endif
     // A film of water is left on the beach for a moment and shines.
     if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, lightAt(vPosition, up, openSea, uPlain));
 #endif

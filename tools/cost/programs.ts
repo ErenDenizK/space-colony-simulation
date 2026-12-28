@@ -84,6 +84,7 @@ export function variantsOf(source: string): Defines[] {
   if (asks('DRY')) shapes.push({ DRY: '1' });
   if (asks('DEEP')) shapes.push({ DEEP: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
+  if (asks('MILD')) shapes.push({ SEA: '1', MILD: '1' }, { FINE: '1', SEA: '1', MILD: '1' });
   if (asks('DRY') && asks('FINE')) shapes.push({ DRY: '1', FINE: '1' });
   if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
   // Whoever reads pages is never drawn into one, and neither is what an eye sees.

@@ -69,7 +69,7 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
-import { standsOnShore } from './open-sea.ts';
+import { canFreeze, shoreIceOf, standsOnShore, type ShoreIce } from './open-sea.ts';
 import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
@@ -699,6 +699,8 @@ function wholeScreen(): BufferGeometry {
   return triangle;
 }
 
+/** What people see of the shore from their town lies within so many meters. */
+const SHORE_OF_TOWN = 1500;
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
 const FARTHEST_SMOOTH = 700;
 
@@ -733,6 +735,9 @@ export class Stage {
   private nearFits = '';
   /** Whether the town stands so low that its ways lead over the shore, which has no pages. */
   private isOnShore = false;
+  /** How much of the shore can freeze, and whether that at the town can. */
+  private shoreIce: ShoreIce = 'none';
+  private freezesAtTown = false;
   /** Where the clouds of this planet are. */
   private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
@@ -1463,6 +1468,8 @@ export class Stage {
     craters.settle(frame.up);
     this.craters = craters;
     this.nearFits = '';
+    this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches, look.climate, frame) : 'none';
+    this.freezesAtTown = this.canFreezeAround(world, 0, 0, SHORE_OF_TOWN);
     this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
@@ -1508,7 +1515,8 @@ export class Stage {
     this.terrainDepth.clear();
     const { corners, index } = landCorners(mesh);
     // A deck of clouds is no surface. The pass that draws the air draws it.
-    const { terrain, smooth, blocks, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
+    const { terrain, smooth, blocks, dryLand, surf, openSea, terrainDepth } = this.materials;
+    const { shore, mildShore } = this.materials;
     for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
       const isBlocks = i >= GROUND_PATCHES;
       const [x, , z] = patch.center;
@@ -1532,7 +1540,8 @@ export class Stage {
         to.add(part);
       };
       draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
-      draw(this.terrain, 'ground', isBlocks ? blocks : shore, land, edge);
+      const coast = canFreeze(look.climate, frame, patch) ? shore : mildShore;
+      draw(this.terrain, 'ground', isBlocks ? blocks : coast, land, edge);
       draw(this.terrain, 'open sea', surf, land + edge, near);
       draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
       // Level water throws no shadow that anybody could see.
@@ -1544,7 +1553,7 @@ export class Stage {
       this.nearGround.setGround(
         mesh,
         world.sea
-          ? [this.materials.nearDryLand, this.materials.nearShore, this.materials.nearSea]
+          ? [this.materials.nearDryLand, this.shores.near, this.materials.nearSea]
           : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
@@ -1753,7 +1762,9 @@ export class Stage {
   private firstUses(world: WorldData): Use[] {
     const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
       this.tinyThings());
-    const { terrainDepth, pools, spray, rimSpray, shore, nearShore } = this.materials;
+    const { terrainDepth, pools, spray, rimSpray } = this.materials;
+    const { shore, nearShore, mildShore, nearMildShore } = this.materials;
+    const spare = [shore, nearShore, mildShore, nearMildShore];
     const { pages, depthSample } = this;
     const { look, pageMap, sea } = world;
     const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
@@ -1796,7 +1807,7 @@ export class Stage {
         ...use,
         isLater: true,
         // Its stand-in does the same, and it would take as long again.
-        isSpare: [shore, nearShore].includes(use.material as RawShaderMaterial),
+        isSpare: spare.includes(use.material as RawShaderMaterial),
       })),
       // Years may pass until the first shower.
       ...(this.mayRain ? this.rainfall.uses(composed, laid, screen) : []),
@@ -1829,19 +1840,24 @@ export class Stage {
     const [ground, near] = sea ? [own.dryLand, own.nearDryLand] : [own.terrain, own.nearTerrain];
     const [far, close] = isPaged ? [own.land, own.nearLand] : [ground, near];
     const { some, all } = this.afar.get(ground)!;
-    const shore = this.afar.get(own.shore)!;
+    const { town, near: nearTown, whole, nearWhole, others } = this.shores;
+    const [shore, nearShore] = [this.afar.get(whole)!, this.afar.get(nearWhole)!.some];
     // The shore holds land, water, waves, and ice. The first draw of its program takes a Mac 1.5 to 2 s,
     // four times as long as any other. The one with the land from far above in it can draw all of the way
-    // down, and the finer ground around the eye shares the part that takes so long.
+    // down, and the finer ground around the eye shares the part that takes so long. Where only other parts
+    // of the planet have ice, the shore of the town has a smaller program instead, and orbit waits for its own.
+    const isApart = town !== whole;
     const now = [
       ...[own.blocks, all, this.afar.get(far)!.some, far],
-      ...(sea ? [shore.all, own.surf, own.openSea] : []),
-      ...[close, ...(sea ? [this.afar.get(own.nearShore)!.some, own.nearSea] : [])],
+      ...(sea ? [isApart ? town : shore.all, own.surf, own.openSea] : []),
+      ...[close, ...(sea ? [isApart ? nearTown : nearShore, own.nearSea] : [])],
     ];
     const smooth = (one: RawShaderMaterial): RawShaderMaterial[] => [one, this.afar.get(one)!.some];
     const later = [
       ...(sea ? [] : isPaged ? [...smooth(own.smoothLand), own.nearSmoothLand] : []),
-      ...(sea ? [own.shore, own.nearShore] : [this.afar.get(own.smooth)!.all]),
+      ...(sea
+        ? [...(isApart ? [shore.all, nearShore] : [town, nearTown]), ...others]
+        : [this.afar.get(own.smooth)!.all]),
       ...[ground, some, near],
       ...(sea ? [] : [...smooth(own.smooth), own.nearSmooth]),
     ];
@@ -1932,12 +1948,11 @@ export class Stage {
 
   /** What every picture needs, and what the maps of a town are drawn with. */
   private firstPrograms({ look, sea, clouds }: WorldData): Material[] {
-    const { materials: own, town } = this;
+    const { materials: own, town, shores } = this;
     const dry = [own.terrain, own.smooth];
-    const wet = [own.shore, own.dryLand];
     return [
-      ...(look.cloudWorld ? [] : sea ? [...wet, own.surf, own.openSea] : dry),
-      ...(look.cloudWorld ? [] : this.twinsOf(sea ? wet : dry)),
+      ...(look.cloudWorld ? [] : sea ? [shores.town, own.dryLand, own.surf, own.openSea] : dry),
+      ...(look.cloudWorld ? [] : this.twinsOf(sea ? [shores.whole, own.dryLand] : dry)),
       ...(look.cloudWorld ? [] : [own.blocks]),
       look.cloudWorld ? this.deckMaterial : this.airMaterial,
       ...(clouds ? [this.weatherMap.material] : []),
@@ -1958,9 +1973,47 @@ export class Stage {
 
   /** What draws the finer ground around the eye. */
   private nearPrograms({ sea }: WorldData): Material[] {
-    const { nearShore, nearDryLand, nearSea, nearTerrain, nearSmooth } = this.materials;
+    const { nearDryLand, nearSea, nearTerrain, nearSmooth } = this.materials;
     if (!sea) return [nearTerrain, nearSmooth];
-    return [this.afar.get(nearShore)!.some, nearShore, nearDryLand, nearSea];
+    const { near, nearWhole, others } = this.shores;
+    return [this.afar.get(nearWhole)!.some, near, nearDryLand, nearSea, ...others];
+  }
+
+  /**
+   * What draws the shore of this world. The larger programs know ice, and only they can draw all of a
+   * world that has some: `whole`, whose twins draw it from far above. `town` and `near` draw the shore that
+   * people see. `others` are for the rest of a world whose shore freezes in one part, and `whole` or its
+   * twin stands in for each of them. Without ice anywhere, no program that knows it is ever made.
+   */
+  private get shores(): Record<'town' | 'near' | 'whole' | 'nearWhole', RawShaderMaterial> & {
+    others: RawShaderMaterial[];
+  } {
+    const { shore, nearShore, mildShore, nearMildShore } = this.materials;
+    const [icy, mild] = [
+      [shore, nearShore],
+      [mildShore, nearMildShore],
+    ] as const;
+    const [whole, nearWhole] = this.shoreIce === 'none' ? mild : icy;
+    const isIcy = this.shoreIce === 'all' || (this.shoreIce === 'some' && this.freezesAtTown);
+    const [town, near] = isIcy ? icy : mild;
+    const others = this.shoreIce === 'some' ? [...(isIcy ? mild : icy)] : [];
+    return { town, near, whole, nearWhole, others };
+  }
+
+  /** Whether ice can form on the sea within so many meters of a place on the plane of the town. */
+  private canFreezeAround({ look, frame }: WorldData, x: number, z: number, wide: number): boolean {
+    const y = Math.sqrt(Math.max(frame.distance ** 2 - x * x - z * z, 0)) - frame.distance;
+    return canFreeze(look.climate, frame, { center: [x, y, z], radius: wide });
+  }
+
+  /** What stands in for a shore without ice on a world that has ice elsewhere. */
+  private get icyOnes(): ReadonlyMap<Material, RawShaderMaterial> {
+    const { shore, nearShore, mildShore, nearMildShore } = this.materials;
+    if (this.shoreIce !== 'some') return new Map();
+    return new Map([
+      [mildShore, shore],
+      [nearMildShore, nearShore],
+    ]);
   }
 
   /** The same and all else that this planet can need, in the order in which the eye comes to it. */
@@ -2083,11 +2136,15 @@ export class Stage {
       [materials.smooth, materials.terrain],
       [materials.nearSmooth, materials.nearTerrain],
     ]);
+    const { icyOnes } = this;
     const choose = (material: Material, part: AfarPart): Material => {
       const own = material as Drawn;
-      const grounds = [own, cratered.get(own) ?? []].flat();
+      const grounds = [own, cratered.get(own) ?? icyOnes.get(own) ?? []].flat();
       const paged = isPaged ? grounds.flatMap((one) => kept.get(one) ?? []) : [];
-      const drawers = drawersOf(part, paged, grounds, (one) => this.afar.get(one));
+      // Nobody has made the twins of a shore without ice where those with ice can do the same.
+      const drawers = drawersOf(part, paged, grounds, (one) =>
+        icyOnes.has(one) ? undefined : this.afar.get(one),
+      );
       return (
         drawers.find((one) => this.canTake(one)) ?? drawers.find((one) => this.canDraw(one)) ?? own
       );
@@ -2272,8 +2329,8 @@ export class Stage {
   private createAfar(): Stage['afar'] {
     const own = this.materials;
     const grounds = [
-      ...[own.terrain, own.smooth, own.dryLand, own.shore],
-      ...[own.nearTerrain, own.nearSmooth, own.nearDryLand, own.nearShore],
+      ...[own.terrain, own.smooth, own.dryLand, own.shore, own.mildShore],
+      ...[own.nearTerrain, own.nearSmooth, own.nearDryLand, own.nearShore, own.nearMildShore],
       ...[own.land, own.smoothLand, own.nearLand, own.nearSmoothLand],
     ];
     const twin = (ground: RawShaderMaterial, defines: Record<string, number>): RawShaderMaterial =>
@@ -2372,6 +2429,14 @@ export class Stage {
         uniforms: this.shared,
         defines: { SEA: 1 },
       }),
+      /** The same without anything of ice, for a shore where none can form. See `canFreeze`. */
+      mildShore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1, MILD: 1 },
+      }),
       /** The same, for the finer mesh around the eye. */
       nearTerrain: new RawShaderMaterial({
         glslVersion,
@@ -2400,6 +2465,13 @@ export class Stage {
         fragmentShader: TERRAIN_FRAGMENT,
         uniforms: this.shared,
         defines: { SEA: 1, FINE: 1 },
+      }),
+      nearMildShore: new RawShaderMaterial({
+        glslVersion,
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: TERRAIN_FRAGMENT,
+        uniforms: this.shared,
+        defines: { SEA: 1, FINE: 1, MILD: 1 },
       }),
       terrainDepth: new RawShaderMaterial({
         glslVersion,
@@ -3267,10 +3339,16 @@ export class Stage {
     const { sea } = this.world!;
     const area = this.shared.uNearGround!.value as Vector4;
     const wide = half * NEAR_MESH;
-    const { nearLand, nearDryLand, nearTerrain, nearShore, nearSea } = materials;
+    const { nearLand, nearDryLand, nearTerrain, nearShore, nearMildShore, nearSea } = materials;
+    const { shoreIce } = this;
+    const freezes =
+      shoreIce === 'all' ||
+      (shoreIce === 'some' && this.canFreezeAround(this.world!, x, z, wide * Math.SQRT2));
+    const coast = freezes ? nearShore : nearMildShore;
+    const coasts = [coast, this.icyOnes.get(coast) ?? []].flat();
     const isDrawable = [
       [isPaged ? nearLand : sea ? nearDryLand : nearTerrain],
-      ...(sea ? [[nearShore, this.afar.get(nearShore)!.some], [nearSea]] : []),
+      ...(sea ? [[...coasts, this.afar.get(coasts.at(-1)!)!.some], [nearSea]] : []),
     ].every((any) => any.some((one) => this.canTake(one)));
     if (
       !isNear ||
@@ -3292,7 +3370,7 @@ export class Stage {
     const fits = `${x} ${z} ${wide}`;
     if (this.nearFits === fits) return;
     this.nearFits = fits;
-    if (sea) this.nearMaterial = [nearDryLand, nearShore, nearSea];
+    if (sea) this.nearMaterial = [nearDryLand, coast, nearSea];
     else
       this.nearMaterial = this.isCratered(x, z, wide * Math.SQRT2)
         ? nearTerrain
