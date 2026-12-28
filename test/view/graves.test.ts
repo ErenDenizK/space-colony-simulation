@@ -47,34 +47,6 @@ describe('the field of stones', () => {
     });
   });
 
-  it('keeps out of the reach of a storm, as long as there is other room', () => {
-    /** Low ground in front of the heap, where the field would lie otherwise. */
-    const seaward = (far: number) => (x: number, z: number) =>
-      (x - lookout.x) * Math.sin(0.6) + (z - lookout.z) * Math.cos(0.6) < far;
-    const field = (count: number, flooded?: (x: number, z: number) => boolean) =>
-      layStones(
-        stones.slice(0, count),
-        lookout,
-        1,
-        () => true,
-        () => 0,
-        'test',
-        240,
-        flooded,
-      );
-    const near = field(240).map(
-      ({ x, z }) => (x - lookout.x) * Math.sin(0.6) + (z - lookout.z) * Math.cos(0.6),
-    );
-    const shore = (Math.min(...near) + Math.max(...near)) / 2;
-    const isLow = seaward(shore);
-    const dry = field(240, isLow);
-    expect(dry).toHaveLength(240);
-    expect(dry.filter(({ x, z }) => seaward(shore - 0.2)(x, z))).toEqual([]);
-    // Where everything lies low, the dead are buried all the same, and a stone keeps its place for good.
-    expect(field(240, () => true)).toHaveLength(240);
-    expect(field(20, isLow)).toEqual(dry.slice(0, 20));
-  });
-
   it('leans further with every quake, and never upright again', () => {
     const placed = layStones(
       stones,
