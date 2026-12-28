@@ -47,7 +47,7 @@ import { GroundMap, nearPatch, NOTHING, touches, type Area } from './ground-map.
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -219,11 +219,15 @@ interface LampWindow {
 /** What has moved since the maps of shadows were last drawn. */
 type Changes = ReturnType<Copies['sortOut']>;
 
+/** What a map of shadows gets: all of it, or only what has changed. */
+type Renewal = 'all' | Changes;
+
 /**
- * What a map of shadows gets: all of it, only what has changed, or only what moves, because the rest
- * waits for its turn.
+ * What a map gets that still waits for its turn: what moves, and what has just come to rest. A house whose door
+ * has closed no longer counts as moving, and without it the light of its lamp would fall through its walls
+ * until the turn comes.
  */
-type Renewal = 'all' | 'moving' | Changes;
+export const whileWaiting = ({ hasRested }: Changes): Changes => ({ left: [], hasRested });
 
 /** How a map of the star was drawn when it was last drawn as a whole. */
 interface Drawn {
@@ -260,8 +264,6 @@ export interface StageTools {
     terrainDepth: RawShaderMaterial;
   };
   materialsFor: (model: ObjectModel) => ModelMaterials;
-  /** Whether something can be drawn with a material without waiting for the card. */
-  canDraw: (material: RawShaderMaterial) => boolean;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
   /** Width of the maps of the ground's skin, in texels. */
@@ -353,6 +355,8 @@ export class Town {
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
   readonly floor: Floor;
+  /** Another number whenever something has grown or gone. The rain looks at the roofs again then. */
+  shape = 0;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
@@ -401,7 +405,6 @@ export class Town {
       this.lines.add(copies.lines);
     }
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
-    this.settled.canDraw = tools.canDraw;
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -571,20 +574,16 @@ export class Town {
 
   /**
    * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
-   * first. All of them show what is there `atOnce`, or one after the other in the next pictures. The
-   * maps of the skin are `floorSize` texels wide, or not there if nothing in this picture reads them.
+   * first. All of them show what is there `atOnce`, or one after the other in the next pictures.
    */
   prepare(
     world: WorldData,
     eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView' | 'hand'>,
     ground: number,
     atOnce = true,
-    floorSize = this.tools.floorSize,
   ): void {
     // The ground throws shadows too, so it takes its shape first.
     const renewed = this.settled.prepare(nearPatch(eye, ground), atOnce);
-    const { canDraw, materials } = this.tools;
-    const [canSkin, canPool] = [this.floor.programs.every(canDraw), canDraw(materials.pools)];
     // The skin runs over the shape below it.
     const isSkin = ({ x, y, z }: Vector3): boolean =>
       z > 0 && renewed.some((area) => touches(area, x, y, z + BESIDE_SKIN));
@@ -594,10 +593,7 @@ export class Town {
       this.walksStale = false;
       this.floor.setWalks(...this.walked(), world.surface.footing);
     }
-    if (isFirm) {
-      const size = canSkin ? floorSize : 0;
-      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground, size);
-    }
+    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
     this.own.uFloorLeft = this.floor.left;
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
@@ -605,7 +601,6 @@ export class Town {
     this.noticeArrivals(atOnce);
     this.keepShadows(world, eye.hand, this.chooseLamp(eye), atOnce);
     this.isBehind ||= this.settled.isBehind || this.arrived.size > 0;
-    this.isBehind ||= !canPool || (floorSize > 0 && !canSkin);
     const above = Math.max(eye.position.y - ground, 1);
     const around =
       lerp(
@@ -620,7 +615,7 @@ export class Town {
       this.around = around;
       this.poolsDrawn = false;
     }
-    if (!this.poolsDrawn && canPool) this.drawPools();
+    if (!this.poolsDrawn) this.drawPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 
@@ -677,6 +672,7 @@ export class Town {
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
     this.aprons = placements.map((_, row) => apron(row));
+    this.shape = this.grown.reduce((sum, stands, row) => sum + stands * (row + 1), 0);
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -794,6 +790,27 @@ export class Town {
   }
 
   /**
+   * Changes a few rows of `setSettlement`: how much of each stands, and which version it is. Nothing
+   * is laid out anew for that, so people may do it in any picture.
+   */
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    let hasChanged = false;
+    const placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      if (!now || (now.variant === p.variant && now.grown === this.grown[row])) return p;
+      hasChanged = true;
+      // Cloth takes light from the ground around it, as far as it hangs.
+      if (now.grown !== this.grown[row]) this.poolsStale = true;
+      this.grown[row] = now.grown;
+      return now.variant === p.variant ? p : { ...p, variant: now.variant };
+    });
+    if (!hasChanged) return;
+    this.placements = placements;
+    // The new copies tell which maps of shadows show it.
+    this.copiesStale = true;
+  }
+
+  /**
    * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
    * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
    */
@@ -819,6 +836,16 @@ export class Town {
       .reduce((any, one) => any || one, isAny);
   }
 
+  /**
+   * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
+   * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
+   */
+  drawShelter(camera: Camera): void {
+    this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
+    this.traffic.depths.visible = false;
+    this.tools.renderer.render(this.tools.shadows, camera);
+  }
+
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const turn = new Quaternion();
@@ -829,7 +856,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        p.dug ? 2 : 1,
+        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,
       motion: p.motion,
@@ -1404,7 +1431,7 @@ export class Town {
     const changes = this.hasStepped || isAllAnew ? this.copies.sortOut(isAllAnew) : null;
     this.hasStepped = false;
     const renewalOf = (map: number, isNow: boolean): Renewal | null =>
-      isNow ? 'all' : changes && (turns.has(map) ? 'moving' : changes);
+      isNow ? 'all' : changes && (turns.has(map) ? whileWaiting(changes) : changes);
     const waits: Waiting[] = [];
     for (const i of all) {
       // Only these are fine enough for what moves.
@@ -1548,8 +1575,7 @@ export class Town {
       const beam = beamOf(camera);
       beams.push(beam);
       const changes = typeof renewal === 'string' ? null : renewal;
-      const isKept =
-        renewal === 'moving' || changes?.left.every((ball) => !beam.intersectsSphere(ball));
+      const isKept = changes?.left.every((ball) => !beam.intersectsSphere(ball));
       return this.keep(
         this.lampMap,
         {

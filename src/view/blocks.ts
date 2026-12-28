@@ -44,7 +44,7 @@ export function* blocksInSteps(
     ];
   };
   const put = (x: number, z: number, size: number, rise: Rise): boolean => {
-    const { y, aboveSea = Infinity } = probe(x, z);
+    const { y, aboveSea = Infinity, bared } = probe(x, z);
     const rest = aboveSea < SHORE_BAND[0] ? null : restOn(rise, random);
     if (!rest) return false;
     placements.push({
@@ -53,7 +53,7 @@ export function* blocksInSteps(
       structure: null,
       x,
       // Large blocks lie deeper in the ground. In the sea, a stone stands on the floor.
-      y: y + Math.max(Math.min(aboveSea, 0), -0.35 * size) - rest.deep * size,
+      y: y + Math.max(Math.min(aboveSea, 0), bared ? -Infinity : -0.35 * size) - rest.deep * size,
       z,
       heading: rest.heading,
       roll: rest.roll,

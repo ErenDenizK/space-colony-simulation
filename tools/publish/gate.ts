@@ -26,6 +26,23 @@ export type Part = (typeof PARTS)[number];
 
 export const missingIn = (gate: Gate): Part[] => PARTS.filter((part) => !gate[part]);
 
+/** What `tools/workshop/send.ts` leaves beside the log of a job. */
+export interface Result {
+  id: string;
+  kind: string;
+  code: number;
+  /** Stands for the files that the job was sent with. See `checkedOf`. */
+  checked?: string;
+}
+
+/** Why a result of the workshop does not let a build out, or null. */
+export function faultOf(result: Result, kind: string, checked: string): string | null {
+  if (result.kind !== kind) return `That is a result for ${result.kind}, not for ${kind}.`;
+  if (result.code !== 0) return `That ended with ${result.code}.`;
+  if (result.checked !== checked) return 'That was done with other sources than this build has.';
+  return null;
+}
+
 /** Cards that are none: the processor draws in their place. */
 const NO_CARD = /swiftshader|llvmpipe|software/i;
 

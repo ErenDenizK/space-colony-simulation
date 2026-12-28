@@ -19,6 +19,9 @@ const LONG_SECONDS = 8;
 const MOST_FOR_PICTURE = 700;
 /** Milliseconds in which the live picture fades in. The style knows the same number. */
 const FADE_MS = 600;
+const LOADING = 'Loading the simulation';
+const NOT_LOADED =
+  'The simulation could not be loaded. Check the connection and open the page again.';
 
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -33,6 +36,7 @@ class Early implements Arrival {
   private readonly after = this.line.querySelector('i')!;
   private promised = '';
   private isLong = false;
+  private hasFailed = false;
   private timer = 0;
 
   constructor() {
@@ -46,12 +50,21 @@ class Early implements Arrival {
     await Promise.race([this.picture.decode().catch(() => {}), late]);
   }
 
+  /** Whether the first world is on its way, so that the visit itself says what goes wrong. */
+  get hasBegun(): boolean {
+    return this.step.textContent !== LOADING;
+  }
+
   cover(world: string | null, slides = false): boolean {
     const { root, picture } = this;
+    const wasUp = this.isUp;
     this.isUp = true;
     this.still = (world !== null && STILLS[world]) || null;
     root.classList.add('arriving');
-    picture.hidden = !this.still;
+    // The picture of a world that nobody waits for any more fades out below the words for the next one.
+    const fades = wasUp && !this.still && !picture.hidden;
+    picture.classList.toggle('goes', fades);
+    if (!fades) picture.hidden = !this.still;
     if (this.still) {
       if (picture.getAttribute('src') !== this.still.url) picture.src = this.still.url;
       this.place();
@@ -65,7 +78,7 @@ class Early implements Arrival {
   }
 
   say(step: string): void {
-    if (!this.isUp || this.step.textContent === step) return;
+    if (!this.isUp || this.hasFailed || this.step.textContent === step) return;
     this.step.textContent = step;
     this.isLong = false;
     this.write();
@@ -74,6 +87,14 @@ class Early implements Arrival {
       this.isLong = true;
       this.write();
     }, LONG_SECONDS * 1000);
+  }
+
+  fail(words: string): void {
+    this.say(words);
+    this.hasFailed = true;
+    clearTimeout(this.timer);
+    this.line.classList.add('failed');
+    this.promise(null);
   }
 
   promise(words: string | null): void {
@@ -148,7 +169,7 @@ function guessMargins(): Margins {
 const options = new URLSearchParams(location.search);
 const arrival = new Early();
 arrival.cover(stillFor(options, FIRST));
-arrival.say('Loading the simulation');
+arrival.say(LOADING);
 window.arrival = arrival;
 
 const askAhead = (): void => {
@@ -164,13 +185,17 @@ const askAhead = (): void => {
 // On a slow line, the scripts would push the small picture back by seconds.
 void arrival.firstPicture(MOST_FOR_PICTURE).then(askAhead);
 
-// Without its scripts, the page would stand there for ever and say that it is loading.
+// Without its scripts, the page would stand there for ever and say that it is loading. `main.ts` says what
+// it knows itself. This is the net below it, until the first world is on its way.
 addEventListener(
   'error',
   ({ target }) => {
-    if (!(target instanceof HTMLScriptElement) || !arrival.isUp) return;
-    find('first-words').classList.add('failed');
-    arrival.say('The simulation could not be loaded. Check the connection and open the page again');
+    const isScript = target instanceof HTMLScriptElement;
+    if (arrival.isUp && (isScript || (target === window && !arrival.hasBegun)))
+      arrival.fail(NOT_LOADED);
   },
   true,
 );
+addEventListener('unhandledrejection', () => {
+  if (arrival.isUp && !arrival.hasBegun) arrival.fail(NOT_LOADED);
+});
