@@ -22,13 +22,9 @@ Most of these stops have one form: a small cause makes everything new, in one go
 
 **What will be needed is prepared while nothing else happens,** and the page never shows an empty screen: first a still picture of the same world with one true line, then the live one from the same eye.
 
-**Quality gives way before the frame does.** First work that can wait, then how often things are renewed, then the size of the picture. The pace that follows the card came with the first build after all, because the cause of its dots was found ([decision 0036](0036-small-pictures-that-add-up.md)). It also chooses the size with which a town begins.
+**Quality gives way before the frame does.** First work that can wait, then how often things are renewed, then the size of the picture. The first build only chooses one size for each town, and the pace that follows the card comes later.
 
 **A build has a name, a record of its numbers, and a way back.** Finished builds lie side by side on GitHub Pages, each in its own folder, and the start page leads to the current one. A new build is tried at its real address before the start page leads there. There is at most one a day, and none while Eren is inside.
-
-**A first visit on a new card and a later one have limits of their own** (since 2026-12-28, the one time that a limit was raised). They are two different things. A card builds each program once, and that takes an M1 Pro about 25 s, whatever the page does. One number for both was either broken by every first visit or let every later one get slower without a word. So the walk has two kinds of visitor. The first live picture may take 35 s on a new card, with a count that moves at least every 3 s, and 9 s for whoever comes back. **Whatever happens in the live picture has the same limit for both: 250 ms.** Gaps behind the still picture are written down, and no longer count as gaps of the picture, because nothing moves there that could stand still. The limit for a sign of life covers them.
-
-**The net may carry 35 MB for the whole walk,** because the walk now lands on three worlds, and nothing in it comes twice. A single landing keeps its 13 MB. From here on, limits only become stricter again.
 
 ## What else was considered
 
