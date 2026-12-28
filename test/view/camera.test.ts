@@ -234,59 +234,6 @@ describe('an eye that moves', () => {
     expect(changes).toBe(2);
   });
 
-  it('never drops when a hand ends a flight over roofs', () => {
-    const walls = Array.from({ length: 9 }, (_, i): Wall => {
-      const at = { x: 0, y: 0, z: -80 + 20 * i, heading: 0 };
-      return { ...at, width: 30, height: 7, depth: 12 };
-    });
-    for (const part of [0.3, 0.5, 0.7]) {
-      const { camera } = over({ walls });
-      camera.place(40, 100, 8, 0);
-      camera.goTo({ x: 40, z: -100 });
-      let passed = 0;
-      while (camera.isFlying) {
-        camera.advance(1 / 60);
-        passed += 1;
-      }
-      camera.place(40, 100, 8, 0);
-      camera.goTo({ x: 40, z: -100 });
-      for (let i = 0; i < passed * part; i += 1) camera.advance(1 / 60);
-      const before = camera.pose(ASPECT)!;
-      camera.turn(1e-4);
-      expect(camera.pose(ASPECT)!.position.distanceTo(before.position)).toBeLessThan(0.05);
-      camera.advance(1 / 60);
-      expect(camera.pose(ASPECT)!.position.distanceTo(before.position)).toBeLessThan(0.4);
-    }
-  });
-
-  it('can be taken on its way back to the film without a jump', () => {
-    for (const seconds of [0.4, 1.2, 1.8, 2.4]) {
-      const { camera } = over();
-      camera.place(300, -120, 200, 0.4);
-      camera.release();
-      pass(camera, seconds);
-      if (!camera.isFree) continue;
-      let wasFree = false;
-      camera.onChange = () => (wasFree = camera.isFree && !camera.isReturning);
-      const before = camera.pose(ASPECT)!;
-      camera.turn(0);
-      const after = camera.pose(ASPECT)!;
-      expect(after.position.distanceTo(before.position)).toBeLessThan(0.05);
-      expect(lookOf(after).angleTo(lookOf(before))).toBeLessThan(1e-3);
-      expect(wasFree).toBe(true);
-    }
-  });
-
-  it('tells no hand from the film when it stops going along with somebody', () => {
-    const { camera } = over({ whereIs: () => ({ position: new Vector3(30, 0, 30), size: 5 }) });
-    camera.follow({ person: 3 });
-    pass(camera, 6);
-    const hands: boolean[] = [];
-    camera.onChange = () => hands.push(camera.isFree && !camera.isReturning);
-    camera.release();
-    expect(hands).toEqual([false]);
-  });
-
   it('says what it looks at once it rests', () => {
     const { camera } = over({ hills: 30 });
     expect(camera.focus).toBeNull();

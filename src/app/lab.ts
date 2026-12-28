@@ -3,7 +3,7 @@
 import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
-import { FOUNDING_REHEARSAL, lastStepDay, SharedLife, withWorkUnderWay } from '../core/shared.ts';
+import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Surface } from '../view/surface.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
@@ -16,7 +16,8 @@ import type { ErrandKind } from '../view/errands.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
-import { eveningClock, starDirection } from '../view/sky.ts';
+import { lensOver, type Reach } from '../view/orbit-view.ts';
+import { arrivalClock, eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { showerOf, type RainMoment } from '../view/rain.ts';
@@ -62,6 +63,8 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
+  /** Leaves the planet to itself, as whoever opens the page finds it. */
+  empty?: boolean;
   /** The moment that decides which window the pictures are about. */
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
@@ -71,6 +74,11 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  /**
+   * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
+   * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
+   */
+  first?: Reach;
   /** One picture of a film of the page. Everything else here then counts for nothing. */
   page?: PageShot;
   /** 0 in orbit, 1 at the window. */
@@ -78,34 +86,23 @@ export interface LabShot {
   /** Stands where the eye rests on its way. */
   rest?: boolean;
   year?: number;
-  /**
-   * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
-   * day follows from it, and it rains if a shower of the record passes over the town then.
-   */
-  day?: number;
-  /** The day goes on at the pace of the page, a week in an hour, so lightning goes by the day as there. */
-  paced?: boolean;
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** From here on, pictures have this share of the size, where the call of the planet had one too. */
+  scale?: number;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
-  /** Hours for which the wind has blown. Fog goes with it, and clouds go with `day`. */
+  /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
   blown?: number;
   /** The dial of the photographer: how many times the light is doubled, or halved below zero. */
   stops?: number;
   /** Seconds that people walk on before the picture, from where the day has put them. */
   wait?: number;
-  /**
-   * Lets the founding go on as in front of the quiet window, for some seconds before the picture.
-   * With `from`, it begins on that day, with its fraction. Without it, it goes on from the last
-   * picture, so a row of such pictures is a film.
-   */
-  lives?: { from?: number; seconds: number };
   /** A free eye: position and target in meters around the settlement. */
   eye?: {
     from: [number, number, number];
@@ -190,17 +187,6 @@ let filmed: FilmedPage | null = null;
 let planet: Planet | null = null;
 /** The day on which the founding trial is shown, or null for any other colony. */
 let founded: number | null = null;
-/** How the quiet window lets time pass: days in an hour, and seconds between two moments. */
-const QUIET_DAYS_PER_HOUR = 7;
-const MOMENT_SECONDS = 4;
-/** Seconds between two steps of whatever moves, and those that have passed since `LabShot.lives` began. */
-const LIVING_STEP = 0.1;
-let lived = 0;
-/** The hour on a day there, if everybody landed at noon. */
-function clockThere({ parameters }: Planet, day: number): number {
-  const { dayHours } = derivePlanet(parameters).site;
-  return dayHours > 0 ? (0.5 + (24 * day) / dayHours) % 1 : 0.5;
-}
 let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
@@ -212,8 +198,12 @@ export function planetByName(name: string): Planet {
   return preset ?? generatePlanet(Number(name.replace(/\D/g, '')));
 }
 
-function clockOf({ clock, sine }: Pick<LabShot, 'clock' | 'sine'>, { parameters }: Planet): number {
+function clockOf(
+  { clock, sine, first }: Pick<LabShot, 'clock' | 'sine' | 'first'>,
+  { parameters }: Planet,
+): number {
   if (clock !== undefined) return clock;
+  if (first) return arrivalClock(parameters, derivePlanet(parameters));
   return sine === undefined ? 0.8 : eveningClock(parameters, derivePlanet(parameters), sine);
 }
 
@@ -279,7 +269,7 @@ export const lab = {
     const world = buildWorld(
       planet,
       quality.terrainSegments,
-      request.fallen === undefined ? undefined : { fallen: request.fallen },
+      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
     );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
@@ -303,7 +293,7 @@ export const lab = {
     view.setStormAir(planet, buildStormAir(world.look));
     view.seed = life ? life.experiment.seed : (request.seed ?? 1);
     if (life) view.grow(state);
-    else view.setRun(state);
+    else if (!request.empty) view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
@@ -349,57 +339,18 @@ export const lab = {
   async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
     if (shot.page && filmed) return filmed.shoot(shot.page);
     await allArrived();
-    if (shot.lives) await this.live(shot.lives);
-    let info = this.shoot(shot);
-    // Nobody can live the same seconds again, so only the picture is drawn anew.
-    while (shot.lives && meshesOnTheWay() > 0) {
-      await allArrived();
-      info = this.shoot(shot);
-    }
+    const info = this.shoot(shot);
     return meshesOnTheWay() > 0 ? null : info;
-  },
-  /** Lets time pass at the pace of the quiet window. */
-  async live({ from, seconds }: NonNullable<LabShot['lives']>): Promise<void> {
-    if (!view || !planet) throw new Error('Load a planet first.');
-    view.position = 1;
-    view.playing = false;
-    if (from !== undefined) {
-      moment = { day: from, clock: clockThere(planet, from) };
-      view.setMoment(moment.day, moment.clock);
-      lived = 0;
-    }
-    for (let left = seconds; left > 1e-6; left -= LIVING_STEP) {
-      const step = Math.min(left, LIVING_STEP);
-      const before = Math.floor(lived / MOMENT_SECONDS);
-      lived += step;
-      moment.day += (step * QUIET_DAYS_PER_HOUR) / 3600;
-      const today = lastStepDay(moment.day);
-      if (founded !== null && today > founded) {
-        founded = today;
-        view.grow(withWorkUnderWay(new SharedLife(FOUNDING_REHEARSAL).on(today)));
-      }
-      if (Math.floor(lived / MOMENT_SECONDS) > before) {
-        moment.clock = clockThere(planet, moment.day);
-        view.setMoment(moment.day, moment.clock);
-        await allArrived();
-      }
-      view.advance(step);
-    }
   },
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const clock = shot.lives
-      ? moment.clock
-      : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
-        ? clockThere(planet, shot.day)
-        : clockOf(shot, planet);
+    const clock = clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
-    view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
-    if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
+    view.position = 0;
+    const day = founded ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -407,25 +358,23 @@ export const lab = {
       x: x + Math.cos(heading) * right + Math.sin(heading) * ahead,
       z: z - Math.sin(heading) * right + Math.cos(heading) * ahead,
     });
-    if (!shot.lives) {
-      view.showBeside(
-        (shot.stand ?? []).map(({ at, over, ...thing }) => ({
-          structure: null,
-          variant: 0,
-          scale: 1,
-          ...thing,
-          ...beside(at),
-          ...(over && { over: beside(over) }),
-          heading: heading + (thing.heading ?? 0),
-        })),
-        shot.seconds,
-      );
-      moment = { day, clock };
-      view.playing = false;
-      view.setMoment(moment.day, clock);
-    }
+    view.showBeside(
+      (shot.stand ?? []).map(({ at, over, ...thing }) => ({
+        structure: null,
+        variant: 0,
+        scale: 1,
+        ...thing,
+        ...beside(at),
+        ...(over && { over: beside(over) }),
+        heading: heading + (thing.heading ?? 0),
+      })),
+      shot.seconds,
+    );
+    moment = { day, clock };
+    view.playing = false;
+    view.setMoment(moment.day, clock);
     view.camera.leave();
-    view.position = shot.s ?? (shot.lives ? 1 : 0);
+    view.position = shot.s ?? 0;
     if (shot.rest) view.position = view.restOn(size.width / size.height);
     if (shot.wait) {
       const place = view.position;
@@ -464,13 +413,10 @@ export const lab = {
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
-    // Long enough for the picture to have gone over from the weather of the one before.
-    if (shot.day !== undefined && !shot.rain) view.letRain(10);
-    else
-      view.stage.setRain(
-        view.stage.town,
-        shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
-      );
+    view.stage.setRain(
+      view.stage.town,
+      shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
+    );
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -527,7 +473,12 @@ export const lab = {
       if (hand.placeFree) hand.placeFree(x, z, high, heading, lean);
       else pose = plainEye(view.site, found, shot.look, view.radius);
     }
+    if (shot.first) {
+      const own = view.pose(aspect)!;
+      pose = { ...own, ...lensOver(shot.first) };
+    }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
+    if (shot.scale) view.stage.setScale(shot.scale, true);
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
@@ -539,13 +490,10 @@ export const lab = {
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
+      ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
-      ...(shot.day !== undefined && {
-        clock: Math.round(clock * 1000) / 1000,
-        rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
-      }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,

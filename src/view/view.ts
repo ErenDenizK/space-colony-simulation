@@ -9,24 +9,12 @@ import type { Moment } from '../sound/moment.ts';
 import { askAt, type Answering, type Asked, type Pointer } from './asking.ts';
 import { Surroundings, type Landmark } from './company.ts';
 import {
-  FILM_FROM,
-  mixed,
   ViewCamera,
   type CameraTarget,
   type Surroundings as CameraWorld,
   type Wall,
   type Whereabouts,
 } from './camera/camera.ts';
-import { riseAt, riseOver, STEPS } from './camera/over-roofs.ts';
-import {
-  apartNow,
-  apartOver,
-  flowingLook,
-  flowOver,
-  paceOver,
-  turnedLook,
-  type Flow,
-} from './camera/turning.ts';
 import type { EyeKind } from './eyes/eyes.ts';
 import {
   beforeStar,
@@ -40,10 +28,10 @@ import { Hearing } from './heard.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
+import { freeAspect, onCanvas } from './orbit-view.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
-import { LINGERS, RoomAhead } from './room-ahead.ts';
 import { atOnce, Work, type Job, type Rank } from './work.ts';
 import { ShownColony, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
@@ -56,13 +44,11 @@ import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { Rains } from './rains.ts';
-import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
+import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
-/** Seconds in which the eye turns from one window to another, low between both or from higher up. */
-const TURN_SECONDS = { low: 8, high: 5 } as const;
-/** Steps of the way down in which the eye looks out for a sharp turn. */
-const LOOKS_AHEAD = { step: 0.008, count: 5 } as const;
+/** Seconds in which the eye turns from one window to another. */
+const TURN_SECONDS = 6;
 /** Seconds between two steps of what comes to its end after the years stand still. */
 const UNFOLDING_STEP = 0.09;
 /** The same where only a little soil still comes to the heap, which nobody may notice. */
@@ -80,16 +66,10 @@ const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
 const WEATHER_SECONDS = 0.9;
 /** Share by which people hurry when it pours on them. */
 const HURRIES = 0.4;
-/** How many times faster than in truth the wind carries dust and fog, so that it is seen. */
+/** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
 const WIND_HASTE = 9;
-/** How far back up the way the eye goes at least before it turns from one window to another. */
-const TURN_BACK = 0.24;
-/** Shares of such a turn: when the eye is back up there, when it leaves, and when it is above. */
-const TURN = { back: 0.4, from: 0.18, above: 0.5 } as const;
-/** Once the eye goes on so far up or down in the middle of a turn, its look has another way. */
-const KNOWS_WAY = 0.04;
-/** The heap may grow under an eye that turns above it. Least room between both, in meters. */
-const OVER_GROUND = 0.3;
+/** How far back up the way the eye rises to clear the roofs between two windows. */
+const TURN_RISE = 0.24;
 /** Place on the way down from which the sea moves. Higher up, waves are smaller than a pixel. */
 const SEA_MOVES_FROM = 0.34;
 /** Where the eye rests if there is nowhere to stand: near enough to see the town grow. */
@@ -115,32 +95,6 @@ const CLEARLY_CLOSER = 4;
 const LOOKS_AGAIN = 0.6;
 /** How near the middle of the picture a window is that one stands at, in meters. */
 const AT_WINDOW = 14;
-/**
- * Place on the way about forty meters before the window. Whoever comes back to the film from
- * somewhere else gets there first, and then comes down as everybody does.
- */
-const COMES_BACK_AT = 0.7;
-/** How far from its place in the film an eye before the window may be to go straight there. */
-const STEPS_BACK = 22;
-
-/** What an eye keeps to while it turns from one window to another. Each has a value for every step. */
-interface TurnPlan {
-  /** How far both looks are apart around the vertical. See `apartOver`. */
-  apart: Float32Array | null;
-  /** By how much more they are apart now, because the eye has left the way that this was found for. */
-  strays: number;
-  /** Whether it sets off from the lookout, and how much further on its own way the last one rests. */
-  rested: boolean;
-  shift: number;
-  /** How far it goes up over the roofs between both. */
-  rise: Float32Array | null;
-  /** Where it looks, without sharp turns, and the place on the way that this was found for. */
-  flow: Flow | null;
-  way: number;
-  /** How fast it goes, from 0 to 1, if it would take so many seconds. */
-  pace: Float32Array;
-  seconds: number;
-}
 
 /** A point on the canvas, as shares of its width and height from the top left corner. */
 export interface OnCanvas {
@@ -206,18 +160,9 @@ export class ColonyView {
   /** Seconds that the people outside have been walking. */
   private walked = 0;
   private path: DescentPath | null = null;
-  /**
-   * What the eye turns away from, until it has come to the new window: the way to the one before, or
-   * a place where it was when another turn was not over yet.
-   */
-  private turningFrom: DescentPath | EyePose | null = null;
+  /** The way to the window before, while the eye turns from it to the new one. */
+  private oldPath: DescentPath | null = null;
   private turned = 1;
-  /** How fast that goes, which changes softly where the room is not ready. */
-  private haste = 1;
-  /** The last picture of a turn. */
-  private lastOfTurn: EyePose | null = null;
-  /** All that is looked for once a turn begins. */
-  private turnPlan: TurnPlan | null = null;
   /** Houses that the eye has already been to. */
   private readonly visited = new Set<number>();
   private closeUp = true;
@@ -259,8 +204,6 @@ export class ColonyView {
   /** Whether years pass. The planets in the sky then wait, unless the eye is outside. */
   playing = false;
   private readonly flying = new FlyingStar();
-  private readonly room = new RoomAhead();
-  private asking: Job<void> | null = null;
   /** Seconds for which somebody has been looking, and how many had passed at the last moment shown. */
   private passed = 0;
   private unfoldedTo = 0;
@@ -304,52 +247,8 @@ export class ColonyView {
     return isFree && !isReturning ? this.handWay : this.way;
   }
   set position(place: number) {
-    if (this.camera.isFree && !this.camera.isReturning && place !== this.position)
-      this.giveBack(place);
-    else this.way = place;
-  }
-
-  /** Gives a free eye back to the film, at a place of its way or a little before that. */
-  giveBack(place = this.position): void {
-    if (!this.camera.isFree || this.camera.isReturning) return;
-    // The eye flies to where the film is, so the film has to be there first.
-    this.way = this.isBeside(place) ? place : Math.min(place, COMES_BACK_AT);
-    // A free eye has left the last window, however far the film had come from there.
-    this.turnFrom(null);
-    this.camera.release();
-  }
-
-  /** Whether the free eye is in front of the window already, close to a place of the film. */
-  private isBeside(place: number): boolean {
-    const { path } = this;
-    const eye = this.camera.standsAt;
-    if (!path || !eye || place < COMES_BACK_AT) return false;
-    const { window, heading } = path;
-    const ahead = Math.sin(heading) * (eye.x - window.x) + Math.cos(heading) * (eye.z - window.z);
-    return ahead > 1 && eye.distanceTo(descentPose(path, place, 1.6).position) < STEPS_BACK;
-  }
-
-  /** Whether the room at the end of the way is there, so that the eye may come close. */
-  get isRoomReady(): boolean {
-    return this.room.isReady;
-  }
-
-  /** Whether the eye is so close before the window that it waits for a room that is not there. */
-  private get isComing(): boolean {
-    return this.way > LINGERS.from && !this.camera.isFree && !this.isTurningAway;
-  }
-
-  /** Asks for whatever the window will show, once the eye may come to it. */
-  private askAhead(): void {
-    // Two futures share the house, but not who lives there.
-    const models = new Set(
-      this.colonies.flatMap(({ target, town }) =>
-        this.closeUp && target ? town.modelsAt(target.placement) : [],
-      ),
-    );
-    this.asking?.stop();
-    this.room.set(models.size > 0 ? this.lead!.house : null, [...models]);
-    this.asking = this.work.add({ name: 'room', rank: 'soon', does: this.room.ask() });
+    if (this.camera.isFree && place !== this.position) this.camera.release();
+    this.way = place;
   }
 
   /** With a `survey`, people who build their town themselves build it there. */
@@ -362,7 +261,6 @@ export class ColonyView {
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world, survey !== null);
-    this.stage.setPlanet(planet, facts);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
@@ -385,7 +283,7 @@ export class ColonyView {
     this.around?.setColony(null);
     this.storms = [];
     this.stage.setStorm(this.stage.town, 0);
-    this.turnFrom(null);
+    this.oldPath = null;
     this.visited.clear();
     for (const town of [this.stage.town, this.otherTown]) {
       town?.clear();
@@ -570,7 +468,6 @@ export class ColonyView {
     const { walked, playing, calm, isForTool: exact } = this;
     const watch = { walked, seen: this.areWalkersSeen, exact, playing, calm };
     for (const colony of colonies) colony.appear(this.closeUp, watch);
-    this.askAhead();
     this.updatePath();
   }
 
@@ -581,45 +478,16 @@ export class ColonyView {
     if (!colony || other || house === null || house === colony.house) return;
     const row = colony.rowOf(house);
     if (row === null) return;
-    const before = colony.target ? this.leftBehind : null;
-    this.leaveWindows(before !== null);
+    const before = colony.target ? this.pathToLeave : null;
     colony.target = { placement: row, slot: 0 };
-    if (before) this.turnFrom(before);
+    if (!before) return;
+    this.oldPath = before;
+    this.turned = 0;
   }
 
-  /** What the film turns away from when its window changes. A free eye is on no way of it. */
-  private get leftBehind(): DescentPath | EyePose | null {
-    const { isFree, isReturning } = this.camera;
-    if ((isFree && !isReturning) || this.position <= 0.02) return null;
-    return (this.turningFrom && this.lastOfTurn) ?? this.path;
-  }
-
-  /** Whether the eye still goes over from one window to another. */
-  get isTurning(): boolean {
-    return this.turned < 1;
-  }
-
-  /** Whether the eye is still nearer to the last window than to the new one. */
-  get isTurningAway(): boolean {
-    return this.turned < TURN.above;
-  }
-
-  /** Keeps the rooms as they are that the eye turns away from, while it is close to them. */
-  private leaveWindows(isTurning: boolean): void {
-    const isClose = isTurning && this.way > COMES_BACK_AT;
-    // Whoever changes their mind on the way is still before the first window.
-    if (isClose && this.isTurningAway && this.colonies.some(({ isLeaving }) => isLeaving)) return;
-    for (const colony of this.colonies) colony.leave(isClose ? colony.target : null);
-  }
-
-  private turnFrom(before: DescentPath | EyePose | null): void {
-    this.turningFrom = before;
-    this.turned = before ? 0 : 1;
-    this.haste = 1;
-    this.turnPlan = null;
-    this.lastOfTurn = null;
-    // At the end of a turn, the last window is behind the eye already.
-    if (!before && this.colonies.some(({ isLeaving }) => isLeaving)) this.leaveWindows(false);
+  /** The way that the film turns away from when its window changes. A free eye is on none. */
+  private get pathToLeave(): DescentPath | null {
+    return this.position > 0.02 && !this.camera.isFree ? this.path : null;
   }
 
   /** From high above, people outside are too small to be seen. */
@@ -640,9 +508,7 @@ export class ColonyView {
    */
   private lookAround(seconds: number): boolean {
     this.sinceLooked += seconds;
-    const { focus: held, at, returned } = this.camera;
-    // From here on, the people at the window count again, and not those around the last place.
-    const focus = returned < FILM_FROM ? held : null;
+    const { focus, at } = this.camera;
     const wasNear = this.colonies.some(({ near }) => near !== null);
     if (!focus) {
       for (const colony of this.colonies) colony.near = null;
@@ -672,30 +538,23 @@ export class ColonyView {
   /** Where people have taken a house apart, there is no window any more. The eye turns to another. */
   private leaveFloor(): void {
     if (!this.colonies.some((colony) => colony.hasLostTarget)) return;
-    const before = this.leftBehind;
+    const before = this.pathToLeave;
     for (const colony of this.colonies) colony.target = null;
     if (!before) return;
-    this.turnFrom(before);
+    this.oldPath = before;
+    this.turned = 0;
   }
 
   /** Stays at the window of one person through all homes and years, or lets go of them. */
   follow(person: number | null): void {
-    this.colonies[0]?.follow(person, this.closeUp && this.way > COMES_BACK_AT);
+    this.colonies[0]?.follow(person);
     this.refresh();
   }
 
-  /** Whether nobody can look into the home of this person now, because cloth hangs around it. */
-  isHidden(person: number): boolean {
-    return this.colonies[0]?.isHidden(person) ?? false;
-  }
-
-  /** Whether a house stands in every future that is shown. */
-  private readonly inAll = (house: number): boolean =>
-    this.colonies.every((colony) => colony.rowOf(house) !== null);
-
   /** Points the way down at one window, which has to stand in every future that is shown. */
   private aim(): void {
-    const { inAll } = this;
+    const inAll = (house: number): boolean =>
+      this.colonies.every((colony) => colony.rowOf(house) !== null);
     // A window that the eye already goes to stays the one, even if another future joins it.
     let from = this.colonies.find((colony) => colony.house !== null && inAll(colony.house));
     let chosen = from?.target ?? null;
@@ -722,8 +581,8 @@ export class ColonyView {
    */
   sideOf(planet: Planet): { site: Vector; cloudTurn: number } | undefined {
     if (this.place?.planet !== planet) return undefined;
-    const { frame } = this.place.world;
-    return { site: frame.up, cloudTurn: 0 };
+    const { frame, clouds } = this.place.world;
+    return { site: frame.up, cloudTurn: clouds?.turn ?? 0 };
   }
 
   /** Homes with a lit front window at this moment. */
@@ -825,8 +684,10 @@ export class ColonyView {
     const bend = lead?.target ? lead.bendTo(lead.target.placement) : null;
     const ring =
       world.look.cloudWorld && facts.star && stand ? beforeStar(star, stand, window) : null;
-    const before = among === this.among ? null : this.leftBehind;
-    if (before) this.turnFrom(before);
+    if (among !== this.among && this.pathToLeave) {
+      this.oldPath = this.path;
+      this.turned = 0;
+    }
     this.among = among;
     // Among the stones, one looks at them and not at the sky.
     const sky = among ? null : this.around?.sky;
@@ -852,21 +713,15 @@ export class ColonyView {
   retarget(another = false): void {
     const { lead } = this;
     if (lead?.target) {
-      if (another) this.visited.add(lead.house!);
       // Whoever has seen every home starts over.
-      if (!lead.hasNew(this.visited, this.inAll)) {
-        this.visited.clear();
-        if (another) this.visited.add(lead.house!);
-      }
+      if (this.visited.size >= lead.litHomes) this.visited.clear();
+      if (another) this.visited.add(lead.house!);
     }
-    const before = this.leftBehind;
-    const house = lead?.house ?? null;
-    this.leaveWindows(before !== null);
+    const before = this.pathToLeave;
     for (const colony of this.colonies) colony.target = null;
     this.refresh();
-    if (house === null || this.lead?.house !== house) this.turnFrom(before);
-    // The best window may be the one that the eye is at already, or on its way to.
-    else if (!this.isTurningAway) this.leaveWindows(false);
+    this.oldPath = before;
+    this.turned = before ? 0 : 1;
   }
 
   /** Whether people stand in the rooms. Set it before the eye goes down, because it takes a moment. */
@@ -897,7 +752,6 @@ export class ColonyView {
     const steered = this.camera.advance(seconds);
     if (this.camera.isFree) this.findPlace();
     const elsewhere = this.lookAround(seconds);
-    this.room.look(seconds, (model) => this.stage.canShow(model), this.isComing);
     const isFlying = this.flying.advance(this.clock, seconds);
     if (isFlying) this.stage.setShadeBlurred(this.flying.blurred);
     const changing =
@@ -933,25 +787,12 @@ export class ColonyView {
     }
     // The eye has to be low to see waves move, and ice lies still.
     const raining = this.letRain(seconds);
-    // From afar, the next moment of the page is soon enough for them.
-    const flashing = !this.calm && this.stage.isFlashing(this.livesAt?.() ?? null, this.seaSeconds);
-    const drifting = !this.calm && this.position > SEA_MOVES_FROM && this.stage.cloudSpeed > 0;
     const heaving =
       !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1)
-      return walking || changing || heaving || raining || drifting || unfolding || flashing;
-    // It comes to a window as slowly as the way down does while the room there is not ready.
-    const wanted = this.isComing && !this.room.isReady ? LINGERS.pace : 1;
-    this.haste += (wanted - this.haste) * Math.min(1, seconds * 3);
-    const pace = this.haste * (this.turnPlan?.pace[Math.floor(this.turned * STEPS)] ?? 1);
-    this.turned = Math.min(
-      1,
-      this.turned + (pace * seconds) / (this.turnPlan?.seconds ?? TURN_SECONDS.low),
-    );
-    if (!this.isTurningAway)
-      for (const colony of this.colonies) if (colony.isLeaving) colony.passMiddle();
-    if (this.turned >= 1) this.turnFrom(null);
+    if (this.turned >= 1) return walking || changing || heaving || raining || unfolding;
+    this.turned = Math.min(1, this.turned + seconds / TURN_SECONDS);
+    if (this.turned >= 1) this.oldPath = null;
     return true;
   }
 
@@ -975,24 +816,6 @@ export class ColonyView {
     return changed;
   }
 
-  /** Lets the clouds of the planet go on to the moment of the next picture. */
-  private blowClouds(seconds: number): void {
-    const { place, playing, skims, calm } = this;
-    // Two futures share one sky. It never changes to that of the other one, however they grow.
-    const [first] = this.colonies;
-    if (!place) return;
-    const { look } = place.world;
-    const lives = calm ? undefined : this.livesAt?.();
-    this.stage.isStill = calm;
-    this.stage.setWeather({
-      day: lives ?? this.day,
-      seconds,
-      runs: calm ? 'stands' : lives !== undefined ? 'lives' : playing || skims ? 'races' : 'stands',
-      seed: this.seed,
-      stormsOn: (day) => (first ? knownStorms(look, this.recordOver(first), day) : []),
-    });
-  }
-
   /**
    * The record of the storms over one of the futures. It ends with its colony, but the weather goes on.
    * So where the other one has lived longer, the later storms come from there.
@@ -1011,7 +834,7 @@ export class ColonyView {
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
-  letRain(seconds: number): boolean {
+  private letRain(seconds: number): boolean {
     this.rains.isMoving = false;
     if (!this.place || !this.stage.mayRain) return false;
     let changed = false;
@@ -1041,30 +864,12 @@ export class ColonyView {
 
   /** Proportions of the part of the canvas that nothing covers. */
   private freeAspect(aspect: number): number {
-    const { left, right, top, bottom } = this.covered;
-    return (aspect * (1 - left - right)) / (1 - top - bottom);
+    return freeAspect(aspect, this.covered);
   }
 
   /** Where on its way the eye rests while the years pass: on foot, looking at the whole town. */
   restOn(aspect: number): number {
     return (this.path && restOn(this.path, this.freeAspect(aspect))) ?? HOVER;
-  }
-
-  /**
-   * How fast the look turns at a place of the way down and just after it, in radians for the whole
-   * way. Behind a roof that it has to clear, the eye raises its look within a few steps.
-   */
-  turningAt(place: number, aspect: number): number {
-    const { path } = this;
-    if (!path) return 0;
-    const free = this.freeAspect(aspect);
-    const looks = Array.from({ length: LOOKS_AHEAD.count + 1 }, (_, i) => {
-      const at = Math.min(1, place + i * LOOKS_AHEAD.step);
-      const { position, target } = descentPose(path, at, free);
-      return target.clone().sub(position);
-    });
-    const angles = looks.slice(1).map((look, i) => look.angleTo(looks[i]!));
-    return Math.max(...angles) / LOOKS_AHEAD.step;
   }
 
   /** Seconds that the way from orbit to the end outside should take. */
@@ -1082,115 +887,37 @@ export class ColonyView {
     if (!this.path) return null;
     // Whoever stands at the lookout stays there, whichever window comes next.
     if (this.resting && !this.camera.isFree) this.way = restOn(this.path, free) ?? HOVER;
-    if (this.turningFrom) return this.turnPose(this.path, this.turningFrom, free);
-    return this.way < 0
-      ? outwardPose(this.ways(), descentPose(this.path, 0, free), -this.way, free)
-      : descentPose(this.path, this.way, free);
-  }
-
-  /** The eye while it turns from one window to another. */
-  private turnPose(path: DescentPath, before: DescentPath | EyePose, free: number): EyePose {
-    // First it goes back from the one, then over to a place before the other, and then down there.
-    const far = Math.min(COMES_BACK_AT, this.way * (1 - TURN_BACK));
-    // It may leave the lookout in the middle of a turn, and goes on from where it is.
-    const rested = this.turnPlan?.rested ?? this.resting;
-    const rest = rested && 'window' in before ? restOn(before, free) : null;
-    const shift = this.turnPlan?.shift ?? (rest === null ? 0 : rest - this.way);
-    const sights = (turned: number): { pose: EyePose; old: EyePose } => {
-      const gone = smoothstep(0, TURN.back, turned) * smoothstep(1, 1 - TURN.back, turned);
-      const back = rested || this.way < 0 ? 0 : (this.way - far) * gone;
-      const pose =
-        this.way < 0
-          ? outwardPose(this.ways(), descentPose(path, 0, free), -this.way, free)
-          : descentPose(path, this.way - back, free);
-      if (!('window' in before)) return { pose, old: before };
-      return { pose, old: descentPose(before, this.way + shift - back, free) };
-    };
-    const lookOf = ({ position, target }: EyePose): Vector3 =>
-      target.clone().sub(position).normalize();
-    const along = (
-      turned: number,
-      plan: Pick<TurnPlan, 'apart' | 'strays' | 'rise' | 'flow' | 'way'>,
-      both = sights(turned),
-    ): EyePose => {
-      const { pose, old } = both;
-      // Whoever hangs over the roofs already goes on at once.
-      const share = smoothstep('window' in before ? TURN.from : 0, 1 - TURN.from, turned);
-      const between = mixed(old, pose, share);
-      const position = between.position.clone();
-      const length = between.target.distanceTo(position);
-      const apart = plan.apart && plan.apart[Math.round(turned * STEPS)]! + plan.strays;
-      const look = turnedLook(lookOf(old), lookOf(pose), share, apart);
-      const target = look.multiplyScalar(length).add(position);
-      // It goes on looking at the same place, only from higher up.
-      position.y += riseAt(plan.rise, turned);
-      const seen = target.sub(position);
-      const isKnown = smoothstep(KNOWS_WAY, 0, Math.abs(plan.way - this.way));
-      const shown = plan.flow ? flowingLook(seen, plan.flow, turned, isKnown) : seen;
-      return { ...between, position, target: shown.add(position) };
-    };
-    if (!this.turnPlan) {
-      const { way } = this;
-      const seen = Array.from({ length: STEPS + 1 }, (_, k) => sights(k / STEPS));
-      const apart = apartOver(seen.map(({ old, pose }) => [lookOf(old), lookOf(pose)]));
-      const all = (rise: Float32Array | null, flow: Flow | null = null): EyePose[] =>
-        seen.map((both, k) => along(k / STEPS, { apart, strays: 0, rise, flow, way }, both));
-      const isLow = way >= COMES_BACK_AT;
-      const seconds = isLow ? TURN_SECONDS.low : TURN_SECONDS.high;
-      const places = isLow ? all(null).map(({ position }) => position) : [];
-      const rise = isLow
-        ? riseOver(places, this.wallsNow(), {
-            ...(path.floating ? { isOverAll: true } : { floorAt: (x, z) => this.floorAt(x, z) }),
-            isUpAlready: !('window' in before),
-          })
-        : null;
-      const flow = apart && flowOver(all(rise).map(lookOf));
-      const pace = paceOver(all(rise, flow).map(lookOf), seconds);
-      this.turnPlan = { rested, shift, apart, strays: 0, rise, flow, way, pace, seconds };
+    const rise =
+      this.oldPath && !this.resting
+        ? TURN_RISE * this.way * Math.sin(Math.PI * this.turned) ** 2
+        : 0;
+    const pose =
+      this.way < 0
+        ? outwardPose(this.ways(), descentPose(this.path, 0, free), -this.way, free)
+        : descentPose(this.path, this.way - rise, free);
+    if (this.oldPath) {
+      const from = (this.resting && restOn(this.oldPath, free)) || this.way;
+      const old = descentPose(this.oldPath, from - rise, free);
+      const k = 1 - smoothstep(0, 1, this.turned);
+      pose.position.lerp(old.position, k);
+      pose.target.lerp(old.target, k);
     }
-    const { turnPlan: plan } = this;
-    const both = sights(this.turned);
-    if (plan.apart) {
-      const planned = plan.apart[Math.round(this.turned * STEPS)]!;
-      const [from, to] = [lookOf(both.old), lookOf(both.pose)];
-      plan.strays = apartNow(from, to, planned + plan.strays) - planned;
-    }
-    const pose = along(this.turned, plan, both);
-    const { x, y, z } = pose.position;
-    if (!path.floating && Math.hypot(x, z) < TOWN_REACH)
-      pose.position.y = Math.max(y, this.floorAt(x, z) + OVER_GROUND);
-    this.lastOfTurn = pose;
     return pose;
   }
 
-  /** Height of whatever stands highest at a place in any of the futures, also of a heap of soil. */
-  private floorAt(x: number, z: number): number {
-    return Math.max(...this.colonies.map((colony) => colony.floorAt(x, z)));
-  }
-
-  private wallsNow(): readonly Wall[] {
-    return (this.walls ??= this.colonies.flatMap((colony) => colony.walls()));
-  }
-
   pose(aspect: number): EyePose | null {
-    const { left, right, top, bottom } = this.covered;
-    const width = 1 - left - right;
-    const height = 1 - top - bottom;
     const free = this.freeAspect(aspect);
     const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
     if (!pose) return null;
-    // The free part of the canvas keeps its full field of view, and the rest continues it.
-    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
-    return {
-      ...pose,
-      fieldOfView: (Math.atan(half) * 360) / Math.PI,
-      shift: [
-        lerp(pose.shift[0], this.asideOf(pose, free), this.centered) * width -
-          (left - right) / 2 +
-          this.slide * 1.5,
-        pose.shift[1] * height + (bottom - top) / -2,
-      ],
-    };
+    const [aside, lowered] = pose.shift;
+    const { fieldOfView, shift } = onCanvas(
+      {
+        fieldOfView: pose.fieldOfView,
+        shift: [lerp(aside, this.asideOf(pose, free), this.centered), lowered],
+      },
+      this.covered,
+    );
+    return { ...pose, fieldOfView, shift: [shift[0] + this.slide * 1.5, shift[1]] };
   }
 
   /** What the camera has to know about this world and its town. */
@@ -1222,7 +949,7 @@ export class ColonyView {
       },
       // The triangles of the ground grow with the distance from the town.
       finest: (up) => 0.06 * Math.max(0, Math.hypot(up.x, up.y - 1, up.z) * look.radius - 700),
-      walls: () => this.wallsNow(),
+      walls: () => (this.walls ??= this.colonies.flatMap((colony) => colony.walls())),
       beyond: () => (this.around && this.colonies.length < 2 ? this.ways() : null),
       whereIs: (target) => this.whereIs(target),
       // From the watch of a town in the air, the film looks past the town and into the clouds.
@@ -1475,11 +1202,10 @@ export class ColonyView {
     if (this.place) {
       const { wind, windMetersPerSecond } = this.place.world.surface;
       const meters = Math.min(0.1, this.sinceDrawn) * Math.max(1, windMetersPerSecond) * WIND_HASTE;
-      // Fog is read this far upwind of where it is drawn. Clouds go by the days, see `blowClouds`.
+      // Clouds are read this far upwind of where they are drawn.
       this.drift.x -= Math.sin(wind) * meters;
       this.drift.z -= Math.cos(wind) * meters;
     }
-    this.blowClouds(this.sinceDrawn);
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);

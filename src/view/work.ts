@@ -145,7 +145,8 @@ export class Work {
     for (const rank of RANKS) while (this.piece(rank));
   }
 
-  private isCalm(now: number): boolean {
+  /** Whether nobody has touched anything for a while, and pictures come evenly. */
+  isCalm(now = this.clock()): boolean {
     const { pictures } = this;
     if (now - this.touchedAt < UNTOUCHED || pictures.length < EVEN.pictures) return false;
     const usual = pictures.toSorted((a, b) => a - b)[pictures.length >> 1]!;
