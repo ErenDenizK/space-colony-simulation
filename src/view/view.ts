@@ -29,7 +29,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
-import type { Placement } from './settlement.ts';
+import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
 import { atOnce, Work, type Job, type Rank } from './work.ts';
 import { ShownColony, type Staged } from './shown.ts';
@@ -50,6 +50,17 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 const TURN_SECONDS = 6;
 /** Seconds between two steps of what comes to its end after the years stand still. */
 const UNFOLDING_STEP = 0.09;
+/** The same where only a little soil still comes to the heap, which nobody may notice. */
+const QUIET_STEP = 1;
+/** Things that the eye may come close to on its way down. */
+const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
+  'boulder',
+  // It belongs to its house, which stands in the way already unless the eye goes there.
+  ...(['grown', 'beside'] as const),
+  ...(['stone', 'spoil-heap', 'mast', 'wind-turbine'] as const),
+  ...(['raft', 'raft-link', 'raft-edge', 'watch-spar', 'spar-walk', 'name-plate'] as const),
+  'flotsam',
+]);
 /** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
 const WEATHER_SECONDS = 0.9;
 /** Share by which people hurry when it pours on them. */
@@ -195,6 +206,13 @@ export class ColonyView {
   /** Seconds for which somebody has been looking, and how many had passed at the last moment shown. */
   private passed = 0;
   private unfoldedTo = 0;
+  /** What stood in the way to the last window. */
+  private known: {
+    plans: readonly SettlementPlan[];
+    home: Placement | null;
+    window: Vector3;
+    obstacles: readonly Obstacle[];
+  } | null = null;
   /** Whether years passed when the people outside were last drawn, and whether they were seen. */
   private shownPlaying = false;
   private shownWalkers = false;
@@ -605,6 +623,35 @@ export class ColonyView {
     return this.colonies.map(({ resident, lastResident }) => ({ resident, last: lastResident }));
   }
 
+  /** What stands in the way to a window. It is looked for again only where something else stands. */
+  private obstaclesTo(window: Vector3, home: Placement | null): readonly Obstacle[] {
+    const { known, colonies } = this;
+    if (this.place!.world.look.cloudWorld) return [];
+    const plans = colonies.map(({ plan }) => plan);
+    if (
+      known?.home === home &&
+      known.window.equals(window) &&
+      known.plans.length === plans.length &&
+      known.plans.every((plan, i) => plan === plans[i])
+    )
+      return known.obstacles;
+    const obstacles = plans
+      .flatMap(({ placements }) => placements)
+      .filter(
+        (p) =>
+          !NEVER_IN_THE_WAY.has(p.kind) &&
+          !(p.structure === home?.structure && p.kind === 'house') &&
+          Math.hypot(p.x - window.x, p.z - window.z) <= 900,
+      )
+      .map((p): Obstacle => {
+        const { width, depth, height } = objectModel(p.kind, p.variant);
+        // The ship comes and goes, so the eye always leaves it room.
+        return { x: p.x, z: p.z, radius: Math.max(width, depth) * 0.5, top: p.y + height };
+      });
+    this.known = { plans, home, window: window.clone(), obstacles };
+    return obstacles;
+  }
+
   private updatePath(): void {
     const { place, lead } = this;
     if (!place) {
@@ -625,38 +672,7 @@ export class ColonyView {
       const right = wrap(toStar + 1.75 - heading);
       orbitHeading = heading + (Math.abs(left) < Math.abs(right) ? left : right);
     }
-    const obstacles: Obstacle[] = [];
-    if (!world.look.cloudWorld)
-      for (const p of this.colonies.flatMap(({ plan }) => plan.placements)) {
-        if (p.structure === placement?.structure && p.kind === 'house') continue;
-        if (Math.hypot(p.x - window.x, p.z - window.z) > 900) continue;
-        if (
-          p.kind === 'boulder' ||
-          // It belongs to its house, which stands in the way already unless the eye goes there.
-          p.kind === 'grown' ||
-          p.kind === 'beside' ||
-          p.kind === 'stone' ||
-          p.kind === 'spoil-heap' ||
-          p.kind === 'mast' ||
-          p.kind === 'wind-turbine' ||
-          p.kind === 'raft' ||
-          p.kind === 'raft-link' ||
-          p.kind === 'watch-spar' ||
-          p.kind === 'spar-walk' ||
-          p.kind === 'name-plate' ||
-          p.kind === 'flotsam' ||
-          p.kind === 'raft-edge'
-        )
-          continue;
-        const model = objectModel(p.kind, p.variant);
-        // The ship comes and goes, so the eye always leaves it room.
-        obstacles.push({
-          x: p.x,
-          z: p.z,
-          radius: Math.max(model.width, model.depth) * 0.5,
-          top: p.y + model.height,
-        });
-      }
+    const obstacles = this.obstaclesTo(window, placement);
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
@@ -723,7 +739,8 @@ export class ColonyView {
     this.passed += seconds;
     // Once the years stand still, whatever has begun comes to its end.
     const unfolding = !this.playing && this.colonies.some(({ isUnfolding }) => isUnfolding);
-    if (unfolding && this.passed - this.unfoldedTo >= UNFOLDING_STEP) this.refresh();
+    const step = this.colonies.some(({ isQuiet }) => !isQuiet) ? UNFOLDING_STEP : QUIET_STEP;
+    if (unfolding && this.passed - this.unfoldedTo >= step) this.refresh();
     this.isForTool = false;
     const { playing: wait, calm } = this;
     this.keepSky();

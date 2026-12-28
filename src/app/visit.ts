@@ -292,7 +292,7 @@ export class Visit {
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') === 'pages');
-    this.view.stage.foresee();
+    this.view.stage.foresee(this.view.work);
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);

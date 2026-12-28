@@ -378,6 +378,7 @@ function* layOut(
     shownKey: '',
   };
   yield;
+  yield* layout.sites.prepare();
   return { layout, traces };
 }
 
