@@ -308,14 +308,16 @@ export class Why {
             : undefined;
       if (turn) {
         const { undoing, was, now } = turn;
-        question.draw(
-          [
-            [`As it was from year ${yearOf(undoing.until)} on`, was, undoing.until],
-            [undoing.label, now, undoing.until],
-          ],
-          goal,
-          this.dots,
-        );
+        // Until its first pair has lived, the picture before it stays.
+        if (isDone || now.length > 0)
+          question.draw(
+            [
+              [`As it was from year ${yearOf(undoing.until)} on`, was, undoing.until],
+              [undoing.label, now, undoing.until],
+            ],
+            goal,
+            this.dots,
+          );
       } else {
         const [landing] = findings.chances;
         const later =
