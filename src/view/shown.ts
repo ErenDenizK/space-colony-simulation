@@ -923,7 +923,7 @@ export class ShownColony {
       lanterns.push({ placement: lantern, lit: isDark ? 255 : 0 });
     }
     const panels = this.panels();
-    this.restated = this.works.changes;
+    const built = this.works.changes;
     const fixtures = [...this.fixtures(), ...lanterns];
     const [firstCloth, firstFixture] = [1, 2].map(
       (n) => plan.placements.length + n * covers.length,
@@ -989,18 +989,25 @@ export class ShownColony {
     const marks = placements.map((p) => this.reading.marks.at(this.ownerOf(p), this.day));
     const beds = this.reading.signs.beds(this.day);
     const hoar = this.reading.warmth?.hoar(this.day);
+    // What people do act by act is told to the town as it happens, see `restate`. Of that, only what
+    // changes more than the thing itself is a reason to lay out the town anew.
+    const isWorked = [...covers, ...covers].map(({ over }) =>
+      this.isInHands(plan.placements[over]!),
+    );
     const key = [
-      placements.flatMap(({ kind, variant }) => (STOCKED.has(kind) ? [variant] : [])).join('/'),
+      placements
+        .flatMap((p) => (STOCKED.has(p.kind) ? [this.isInHands(p) ? 'worked' : p.variant] : []))
+        .join('/'),
       ...plan.placements.map((p, row) => {
         const share = this.growthOf(row);
         // Most of all things have been here since long before, and always will be.
         if (p.structure === null && p.from === undefined && share >= 1) return '';
         return `${Math.round(share * RISING_STEPS)}`;
       }),
-      ...[...around, ...apron].map((share) => Math.round(share * RISING_STEPS)),
-      ...covers.map(({ over }) => over),
+      ...around.map((share, i) => (isWorked[i] ? 'worked' : Math.round(share * RISING_STEPS))),
+      ...apron.map((share) => Math.round(share * RISING_STEPS)),
+      ...covers.map(({ over }, i) => (isWorked[i] ? `${over} ${shown[over]}` : over)),
       ...fixtures.map(({ placement }) => JSON.stringify(placement)),
-      this.works.changes,
       flying,
       this.reading.leaning.shaken(this.day).toFixed(1),
       placements.filter(({ kind }) => kind === 'staffed-electronics-works').length,
@@ -1020,6 +1027,7 @@ export class ShownColony {
         (row) => marks[row]!,
         (row) => apron[row] ?? 1,
       );
+      this.restated = built;
     }
     this.town.tread(this.isNewPicture || watch.playing ? null : watch.walked);
     if (this.reading.layout.flotilla !== this.town.flotilla)
@@ -1094,6 +1102,14 @@ export class ShownColony {
       (from, to) => this.reading.layout.places.between(from, to, () => true),
       this.isJump || !isSeen || this.planned === null,
     );
+  }
+
+  /** Whether people change a thing act by act: a site, its racks, or those of the yard. */
+  private isInHands(placement: Placement): boolean {
+    const { kind, plot } = placement;
+    if (kind !== 'panels') return this.isInActs(placement) && this.works.has(plot);
+    if (this.isPlaying || !this.works.isUnderWay) return false;
+    return plot === undefined || (this.works.has(plot) && !!this.projectOn(plot));
   }
 
   /** The number of pieces on each rack of a site that people build act by act, and of the yard. */

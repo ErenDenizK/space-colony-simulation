@@ -541,7 +541,8 @@ export class Works {
       Object.assign(wagon, { ...pose, plot: site.plot, hooks: this.hooksFor(site) });
       site.wagon = wagon;
     }
-    this.changes += 1;
+    // Most towns have nobody who builds like this, and nothing there has changed.
+    if (this.sites.size > 0 || this.yard) this.changes += 1;
   }
 
   /** The side of a wagon that looks at the house once it is there. */

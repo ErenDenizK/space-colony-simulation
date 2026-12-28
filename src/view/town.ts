@@ -657,15 +657,21 @@ export class Town {
    * is laid out anew for that, so people may do it in any picture.
    */
   restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
-    if (rows.size === 0) return;
-    this.placements = this.placements.map((p, row) => {
+    let hasChanged = false;
+    const placements = this.placements.map((p, row) => {
       const now = rows.get(row);
-      if (!now) return p;
+      if (!now || (now.variant === p.variant && now.grown === this.grown[row])) return p;
+      hasChanged = true;
+      // Cloth takes light from the ground around it, as far as it hangs.
+      if (now.grown !== this.grown[row]) this.poolsStale = true;
       this.grown[row] = now.grown;
       return now.variant === p.variant ? p : { ...p, variant: now.variant };
     });
+    if (!hasChanged) return;
+    this.placements = placements;
     this.copiesStale = true;
     this.shadowsStale = true;
+    this.lampStale = true;
   }
 
   /**
