@@ -27,7 +27,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 import {
   answersIn,
@@ -83,6 +83,14 @@ function roadFrom(text: string): Road {
   return { megabits: megabits!, delay };
 }
 
+function known(ask: () => string): string {
+  try {
+    return ask().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 async function go(): Promise<number> {
   const isMac = process.platform === 'darwin';
   const [net, until, given] = [textAfter('net'), textAfter('until'), textAfter('build')];
@@ -108,6 +116,12 @@ async function go(): Promise<number> {
   if (words.length > 1 || folder.startsWith('--')) throw new Error(`Unknown: ${words.join(' ')}`);
   mkdirSync(folder, { recursive: true });
 
+  // A build that is there already says itself what it was made from, or else nobody knows.
+  const sources = known(() =>
+    given !== undefined || address
+      ? read<{ sources: string }>(join(given ?? '', at ?? '', 'build.json')).sources
+      : sourcesOf(here),
+  );
   const made = given ?? `${here}/output/flow/build`;
   if (given === undefined && !address)
     // The maps are fetched by nobody, and the walk needs them for the names of its causes.
@@ -119,19 +133,11 @@ async function go(): Promise<number> {
   const visited = await walk({ ...wish, build: resolve(made) }, ({ name, longest }) =>
     console.log(`${name}: longest gap ${longest.toFixed(0)} ms`),
   );
-  const known = (ask: () => string): string => {
-    try {
-      return ask().trim();
-    } catch {
-      return 'unknown';
-    }
-  };
   const written: Written = {
     commit: known(() =>
       execFileSync('git', ['describe', '--always', '--dirty'], { cwd: here }).toString(),
     ),
-    // Nobody here knows from what a page was made that is out already.
-    sources: address ? 'unknown' : known(() => sourcesOf(here)),
+    sources,
     at: new Date().toISOString(),
     machine: `${cpus()[0]?.model ?? 'unknown'}, ${cpus().length} cores`,
     wish,

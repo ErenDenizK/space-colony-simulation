@@ -167,7 +167,8 @@ export function broken(steps: readonly Step[], limits: Limits): string[] {
     const own = { ...limits['*'], ...limits[step.name] };
     return MEASURES.flatMap((measure) => {
       const [limit, value] = [own[measure], step[measure]];
-      if (limit === null || limit === undefined || value === null || value <= limit) return [];
+      // A walk of an older tool has not measured everything.
+      if (typeof limit !== 'number' || typeof value !== 'number' || value <= limit) return [];
       return [`${step.name}: ${measure} is ${round(value)} and may be ${limit}`];
     });
   });
