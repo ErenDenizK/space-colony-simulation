@@ -22,7 +22,7 @@ const CARTS = 2;
  * Where each of them waits before the yard: so far to the left of whoever comes in at its gate, in
  * meters. The way to the gate stays free, and beside a cart there is room to roll a panel onto it.
  */
-const BAYS: readonly number[] = [-3.6, 3.3, -6.6, 6.2, -8.5, -10.4];
+const BAYS: readonly number[] = [-3.6, 4.3, -6.6, 7.2, -8.5, -10.4];
 /** Whoever brings one stops so far before the racks, and as far before the end of the way to a site. */
 const BEFORE = { yard: 1, site: [0.3, 1.8, 3.5, 5.5] };
 /** At a site, a cart stands so far beside the way, in meters. */

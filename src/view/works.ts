@@ -840,6 +840,14 @@ export class Works {
         if (on >= 0 && apart(all[on]!, start) < JOINS) leaves = on;
         if (off >= 0 && apart(all[off]!, end) < JOINS) arrives = off;
       }
+      // Near its ends, a wagon or a pile may stand on the way that all others take.
+      const isBlocked = (i: number): boolean =>
+        blocks.some((block) => isThrough(block, all[i]!, all[i + 1]!, 0.3));
+      const isNear = (i: number, end: Spot): boolean => apart(all[i]!, end) < JOINS;
+      for (let i = leaves; i >= 0 && i < arrives && isNear(i, all[0]!); i += 1)
+        if (isBlocked(i)) leaves = i + 1;
+      for (let i = arrives - 1; i >= leaves && isNear(i, all.at(-1)!); i -= 1)
+        if (isBlocked(i)) arrives = i;
       const on = all.slice(leaves, arrives + 1);
       if (leaves < 0 || arrives < leaves) way = routeAround(blocks, start, end);
       else {
