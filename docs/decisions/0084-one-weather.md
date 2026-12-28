@@ -86,7 +86,7 @@ From memory: how much light water takes (Pope and Fry 1997), and that a quarter 
 - A bow is very rare, because rain belongs to the storms of the record. [One weather](../working/one-weather.md#the-light-of-a-storm) says how rare, and what would change it.
 - Snowy worlds have the standing arm as well, without bands.
 - Calm days look different from before step 2. The bar was that a still picture looks at least as good, and Eren has to judge that.
-- The map takes 102 MB on the card at medium and high quality, always. Before, it took 51 MB, and 144 MB in a storm. With it, the page is over the limit of 850 MB in the walk, at up to 866.
+- The map takes 62 MB on the card at medium and high quality, always. Before, it took 51 MB, and 144 MB in a storm. Each number of the large map has one byte, rounded up or down by chance. With two bytes, the page was over its limit in the walk, and no picture showed a difference.
 - The large weather is written twice, for the card and for the page, which has to know how open the sky over the town is. `tools/weather.ts` compares the two.
 - The first view of a world could be gray. So a first visit rests on the first day within six on which the sky before the hill is open, unless the address asks for something. That is a choice of the day to look at, not of the weather. On worlds that are nearly closed, none may come.
 - The light of a town in a storm is that of a closed sky, also between the showers.

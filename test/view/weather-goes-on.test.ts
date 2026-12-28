@@ -1,4 +1,4 @@
-import type { WebGLRenderTarget } from 'three';
+import { UnsignedByteType, type WebGLRenderTarget } from 'three';
 import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { buildCloudMap } from '../../src/view/clouds.ts';
@@ -77,6 +77,12 @@ const WEEK_AN_HOUR = 7 / 3600;
 const YEAR_AN_HOUR = 365 / 3600;
 
 describe('the map of the weather', () => {
+  it('keeps each number of the large map in one byte', () => {
+    const { map } = page(10);
+    // With two bytes, the whole page was over its limit of memory on the card.
+    expect(map.texture.type).toBe(UnsignedByteType);
+  });
+
   it('shows a day at once to whoever wants a single picture', () => {
     const map = new WeatherMap({ value: null }, 64);
     map.setWorld(clouds, facts, look.radius);

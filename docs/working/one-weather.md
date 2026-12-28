@@ -112,13 +112,14 @@ Measured on the M1 Pro of the workshop, headless Chrome, 1440 x 900:
 | A whole picture, clock standing, a week an hour, a year an hour | From orbit 18.7, 18.6, 18.6 ms. In the town 33.4, 33.6, 33.8 ms |
 | Work of the page for the weather in a picture | Below 0.02 ms |
 | A walk through the built page, before and after | From first days to ten years: 9 to 11 pictures in a second before, and 10 to 11 after. This branch lacks the later work on the pace of the page |
-| Memory on the card | 85 MB for the large map with its coarser copies and 17 MB for the small one, at medium and high quality. 21 and 17 MB at low quality. Worked out from the sizes. Before it was 51 MB on calm days and 144 MB in a storm. In the walk, the whole page held 51 to 59 MB more than before |
+| Memory on the card | 45 MB for the large map with its coarser copies and 17 MB for the small one, at medium and high quality. 11 and 17 MB at low quality. Worked out from the sizes. Before it was 51 MB on calm days and 144 MB in a storm. At the opening, the whole page holds 8 MB more than the main line |
 
 The large weather exists twice, on the card and in TypeScript, because the page has to know how open the sky over the town is. `node tools/weather.ts` reads the card back: the two are 0.01 to 0.02 apart on average, on a scale from 0 to 1.
 
 Left open:
 
-- **The card holds too much.** In a walk through the built page on 28 December, after this was joined with the smooth pages, it held up to 866 MB where 850 are allowed. The last walk of the smooth pages alone, on a somewhat older state, held 805. Most of the difference fits the large map with its two moments and the small one before it, about 60 MB, but no walk of the main line right before the merge was made.
+- **The card held too much, and holds enough now.** After this was joined with the smooth pages, a walk through the built page held up to 866 MB where 850 are allowed. The map now keeps each number in one byte instead of two. In 38 pairs at 1600 x 1000, no picture changed by more than 0.4 of 255 on average. The next two walks held 804 MB and, with a larger picture, 832. The main line held 813 on the same day, with the smaller picture.
+- **The very first visitor waits 34 to 39 s,** where 35 are allowed. The main line did the same on that evening: 36.4 s on average in 8 runs, against 37.0 in 18 runs of this branch.
 - **Two futures side by side share one sky,** that of the first of them, whichever of them grows faster. Nobody has looked at two that differ in a storm.
 - **The small globe of the interface** draws clouds of its own. They are of the same kind, and they stand still.
 - Storms still last 10 to 160 days, and still begin by lot (step 4).

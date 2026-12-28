@@ -78,7 +78,7 @@ The Mac session has a graphics card, and the lead has none. It watches the branc
   - **What can be known beforehand:** a front that is on its way is seen from space and by the people about three to five days ahead (our choice, to be tried). How strong it will be here stays rough, and small showers come without a warning. Beyond some ten days, only the season says something. The log never tells how long a storm will last, as today ([0074](../decisions/0074-nobody-knows-the-end.md)).
   - **First gate:** one front on Maren at one moment, from space, from the hill, and from the street. A stranger has to find the town's weather in the picture from space. Then Mars with dust that begins in one region, then TRAPPIST-1e.
   - **Step 1 is built** (28 December, [0084](../decisions/0084-one-weather.md)): a storm stands over its town as a low with an arm of cloud, on every world whose storms are made of clouds, and each shower is a band that turns around it.
-  - **Step 2, motion, is built as well:** clouds, their shade, their mirror image, and the showers go with one wind and one clock, lows are born and fade, and a storm comes, stands, and leaves. The town no longer lies in a gap for ever, so its days are open, broken, or gray. The first visit to a world rests on a clear day. Open: the card memory, which is [over its limit](one-weather.md#what-step-2-does), a sky of its own for each of two futures, and the small globe of the interface. Next is step 3, rain at its place and dust.
+  - **Step 2, motion, is built as well:** clouds, their shade, their mirror image, and the showers go with one wind and one clock, lows are born and fade, and a storm comes, stands, and leaves. The town no longer lies in a gap for ever, so its days are open, broken, or gray. The first visit to a world rests on a clear day. Open: a sky of its own for each of two futures, and the small globe of the interface. Next is step 3, rain at its place and dust.
   - **A second round repaired what a stranger and a doubter found** (28 December, listed on [its page](one-weather.md)): showers no longer flash across the view from space, clouds no longer leap when a storm is forgotten or pulse while years race by, and a lamp of the night no longer shines through a closed sky. Eren has to see eight loved frames that moved to clear days, and to say how often a town may be gray.
   - **The light of a storm is built as well** (28 December, [how it works and how rare it is](one-weather.md#the-light-of-a-storm)): it closes in teal, flashes from within, and opens under a low star, with a bow where rain and star agree. Eren wanted all three. A question for him: ordinary lows bring no rain, so a bow on Maren comes once in thousands of evenings.
   - It is one piece of work with the rain and the wet ground of C25 and begins when the trials that run now have ended.
@@ -283,6 +283,18 @@ First pictures of [the eight features](worlds-worth-choosing.md) on 28 December 
 - **Surf runs in stiff parallel rolls,** floes are too square, and a violet band lies on the horizon of a warm sea.
 - **With a free eye about 900 m from the town,** rocks float above the ground.
 - **From space, winter and summer look almost alike.**
+
+### Left by one weather
+
+Found on 28 December by somebody who did not build it. None of it held up the merge.
+
+| What | Where | What is known |
+|---|---|---|
+| Clouds near the horizon end in straight upright edges and combed streaks, and one has a hard diagonal edge | `volcano-noon`, r349 at a low star, `home-trappist-1e` | The clearest flaw of the new sky by day. The main line has softer clouds there. Cause not looked for |
+| The walk on the shore is darker than on the main line: 64 of 255 against 86 on average | `shore-walk` | The storm above takes light. Eren has to see the pair and choose |
+| Pictures near the ground take about a tenth longer | A walk through the built page: 76 ms against 62 to 68 while walking, 97 to 101 against 80 to 84 on the way to a street | Two walks of each. A guess: the longer pass of the air |
+| Single stops of 0.26 to 0.32 s where 0.25 are allowed | Another luck at 12 s, first days at 27 s, another world at 2 s | Each in some walks and not in others. The main line had 0.39 s once on the same day, at another place |
+| The very first visitor waits longer than the 35 s that are allowed | The opening, with a card that knows no program | Not only here, see [one weather](one-weather.md#what-step-2-does) |
 
 ## How sessions work together
 
