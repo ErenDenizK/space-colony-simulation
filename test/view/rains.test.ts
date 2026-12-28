@@ -18,7 +18,10 @@ const stormy = {
 } as unknown as ColonyState;
 const place = {
   facts: derivePlanet(planet.parameters),
-  world: { look: { stormFog: 1 }, surface: { footing: { liquid: 'water' } } },
+  world: {
+    look: { stormFog: 1, cloud: { coverage: 0.4 } },
+    surface: { footing: { liquid: 'water' } },
+  },
 } as unknown as Place;
 const townOf = (lived: unknown): ShownColony => ({ state: lived }) as ShownColony;
 const moment = (day: number, more: Partial<RainyMoment> = {}): RainyMoment => ({

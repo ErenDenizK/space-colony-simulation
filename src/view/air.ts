@@ -90,9 +90,30 @@ class AirModel {
 const T_WIDTH = 160;
 const T_HEIGHT = 48;
 
+/**
+ * How many times as much air the ray of a star crosses as one from straight above. `round` is the radius
+ * of the planet over the scale height of its air. This is Chapman's function, with a close bound for the
+ * error function in it (Abramowitz and Stegun 7.1.13).
+ */
+export function airOnWay(sine: number, round: number): number {
+  const t = Math.max(sine, 0) * Math.sqrt(round / 2);
+  return Math.sqrt(2 * round) / (t + Math.sqrt(t * t + 4 / Math.PI));
+}
+
+/**
+ * How much of a star's light arrives at each height.
+ *
+ * The planet of the picture is far smaller than the real one, and its air is nearly as deep. So the ray of
+ * a low star leaves that air after a part of its real way: on Maren after four tenths. Every evening would
+ * be yellow. So the gas on a low ray counts as often as it does over the real planet. Haze stays as it is
+ * drawn, because its depth was chosen by looking along the ground and not upward.
+ */
 function transmittanceTable(model: AirModel): AirTable {
   const data = new Float32Array(T_WIDTH * T_HEIGHT * 4);
   const { bottom, top } = model;
+  const { gas, radiusKilometers, scaleHeightKilometers } = model.look;
+  const real = radiusKilometers / Math.max(scaleHeightKilometers, 1e-3);
+  const drawn = bottom / gas.scaleHeight;
   const horizon = Math.sqrt(top * top - bottom * bottom);
   for (let y = 0; y < T_HEIGHT; y += 1) {
     const rho = (horizon * y) / (T_HEIGHT - 1);
@@ -105,13 +126,15 @@ function transmittanceTable(model: AirModel): AirTable {
         d < 1e-6
           ? 1
           : Math.min(1, Math.max(-1, (horizon * horizon - rho * rho - d * d) / (2 * r * d)));
+      const longer = Math.max(1, airOnWay(mu, real) / airOnWay(mu, drawn)) - 1;
       const depth: Triple = [0, 0, 0];
       const steps = 48;
       for (let i = 0; i < steps; i += 1) {
         const t = (d * (i + 0.5)) / steps;
         const height = Math.sqrt(r * r + t * t + 2 * r * mu * t) - bottom;
         model.sample(height);
-        for (let c = 0; c < 3; c += 1) depth[c]! += (model.lost[c]! * d) / steps;
+        for (let c = 0; c < 3; c += 1)
+          depth[c]! += ((model.lost[c]! + model.gasShare[c]! * longer) * d) / steps;
       }
       const at = (y * T_WIDTH + x) * 4;
       for (let c = 0; c < 3; c += 1) data[at + c] = Math.exp(-depth[c]!);
