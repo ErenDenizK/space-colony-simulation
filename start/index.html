@@ -121,15 +121,6 @@
         outline: 2px solid var(--lamp);
         outline-offset: 4px;
       }
-      /* The seven towns and this one fill three rows. */
-      .places > .own {
-        grid-column: span 2;
-      }
-      .own img {
-        aspect-ratio: auto;
-        height: calc((min(100vw, 1160px) - 96px) / 4.8);
-        object-position: 50% 50%;
-      }
       .inside {
         margin-top: 38px;
         padding-top: 24px;
@@ -186,13 +177,6 @@
         .places {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        .places > .own {
-          grid-column: auto;
-        }
-        .own img {
-          aspect-ratio: 16 / 10;
-          height: auto;
-        }
         .inside {
           grid-template-columns: minmax(0, 1fr);
           row-gap: 11px;
@@ -224,9 +208,19 @@
         yörüngeden kasabaya iner ve zaman siz başlatana kadar durur.
       </p>
       <ul class="places">
-        <li class="own">
+        <li id="chance">
+          <a class="place" data-place="kura">
+            <img src="./start/kura.jpg" width="960" height="600" alt="" />
+            <span class="name">Hiç görülmemiş bir gezegen<span class="year">0. yıl</span></span>
+            <span class="what"
+              >Her girişte kurayla yeni bir dünya. Koloni önünüzde iner; ne olacağını kimse
+              bilmez.</span
+            >
+          </a>
+        </li>
+        <li>
           <a class="place" data-place="kendi">
-            <img src="./start/kendi.jpg" width="1460" height="440" alt="" />
+            <img src="./start/kendi.jpg" width="960" height="600" alt="" />
             <span class="name">Kendi gezegeniniz</span>
             <span class="what"
               >Program baştan açılır. Alttaki sıradan bir dünya seçin. Sol üstteki ada dokunursanız
@@ -343,6 +337,7 @@
             seed: 4,
             still: 40,
           },
+          { id: 'kura', name: 'Hiç görülmemiş bir gezegen' },
           { id: 'kendi', name: 'Kendi gezegeniniz' },
         ];
         /** The address of a place. The program reads all of it but `yer`, which names the card. */
@@ -355,16 +350,22 @@
               if (place[name] !== undefined) asked.set(name, place[name]);
             asked.set('settle', 'yes');
           }
+          // Drawn anew for each visit, planet and luck. The program can draw any number again.
+          if (place.id === 'kura') {
+            asked.set('planet', `r${1 + Math.floor(Math.random() * 1e6)}`);
+            asked.set('seed', 1 + Math.floor(Math.random() * 1000));
+            asked.set('settle', 'yes');
+          }
           return `./?${asked}`;
         }
 
         const list = document.querySelector('.places');
-        const own = list.querySelector('.own');
+        const chance = list.querySelector('#chance');
         for (const { id, name, what, planet, still } of PLACES) {
           if (!planet) continue;
           const item = document.createElement('li');
           item.innerHTML = `<a class="place" data-place="${id}"><img src="./start/${id}.jpg" width="960" height="600" alt="" /><span class="name">${name}<span class="year">${still}. yıl</span></span><span class="what">${what}</span></a>`;
-          list.insertBefore(item, own);
+          list.insertBefore(item, chance);
         }
         const light = document.querySelector('#light');
         const aim = () => {
@@ -384,6 +385,8 @@
           aim();
         });
         aim();
+        // Whoever comes back to this page finds it as it was, but wants another planet.
+        addEventListener('pageshow', aim);
         if (!document.createElement('canvas').getContext('webgl2'))
           document.querySelector('.lead').textContent =
             'Program bu tarayıcıda açılamaz. 3B çizim (WebGL 2) gerekiyor. Başka bir tarayıcıyla deneyin.';
