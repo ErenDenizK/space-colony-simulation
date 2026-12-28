@@ -3,7 +3,10 @@
  * to the branch `claude/backup`, with its history.
  *
  * One commit there holds the tip of every local branch and what stands uncommitted in every worktree
- * as its parents, and names them in its message. Older copies stay in its history. Nobody works on that branch and nobody merges it.
+ * as its parents, and names them in its message. Older copies stay in its history. Nobody works on
+ * that branch and nobody merges it. The branch is public, so this is for the machine of the lead and
+ * not for the owner's, where throwaway trials lie.
+ *
  * To get something back: `git log -1 origin/claude/backup` names the commit, and `git switch -c <name>
  * <commit>` brings it. It changes no file, no branch, and no worktree here.
  *

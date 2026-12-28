@@ -13,7 +13,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
-| Unfinished work to GitHub | `node tools/backup.ts` |
+| Unfinished work of the lead's machine to GitHub, not for the owner's Mac | `node tools/backup.ts` |
 
 - **What is tested is the folder in which you stand,** and `<folder>` is only where results go. So `cd` into your worktree first, or you test somebody else's code.
 - **A workshop on the owner's Mac draws and tests** ([0077](../docs/decisions/0077-a-workshop-on-the-mac.md)), with your files as they are now. If it is closed, `shoot.ts`, `lots.ts`, and `loved.ts` draw here, slowly. `workshop.ts` then does nothing and ends with 69: run `node tools/turns.ts npx vitest run [files]`, `npm run shaders`, or `npm run flow` instead.
