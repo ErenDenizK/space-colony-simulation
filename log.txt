@@ -1,0 +1,51 @@
+open: longest gap 79 ms
+land on Maren: longest gap 153 ms
+another luck: longest gap 127 ms
+a deed: longest gap 121 ms
+another world: longest gap 127 ms
+land: longest gap 157 ms
+first days: longest gap 240 ms
+
+c96042e0 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.8     6.8      29    1549       -       -     131      79       2     149       0      37      53     1.0     0.0       0     145     470
+land on Maren            -       -       -       -    2571      25     0.0     153      66    4353       3      60      36     1.0      11     134     270     672
+another luck             -       -       -       -     913      30     0.0     127     104    6823       1      75      24     1.0     1.2      14     288     678
+a deed                   -       -       -       -       -      50     0.0     121     172   10254       0      74      18     1.0     1.3       9     308     700
+another world          5.7     5.7    5709    1179       -      35      30     127      48    3267       2      72      31     1.0     0.2       8     247     677
+land                     -       -       -       -    6733      19     0.0     157       3     286       1      18      58     1.0     1.3      19     307     643
+first days               -       -       -       -       -       -     0.0     240      99    6636       6      54      33     1.0     3.4      32     395     729
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   240 ms  first days, after 33.4 s: the browser: layout, memory, or a card that is behind 151; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 61; visit.frame > view.render > stage.render 23
+   236 ms  first days, after 27.5 s: the browser: layout, memory, or a card that is behind 225
+   177 ms  first days, after 33.7 s: the browser: layout, memory, or a card that is behind 119; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 39; visit.frame > view.render > stage.render 14
+   157 ms  land, after 7.1 s: visit.moveTo > view.setMoment > view.refresh 53; script without a mark: FrameRequestCallback 32; visit.show 27; visit.frame 20
+   153 ms  land on Maren, after 3.1 s: visit.frame > view.render > stage.render 110; script without a mark: FrameRequestCallback 7.1; visit.frame > face.update 7.1
+   131 ms  open, after 5.0 s, behind the still picture: view.setWorld > stage.setWorld 61; view.setWorld 43; unpack a message 11; the browser: layout, memory, or a card that is behind 5.9
+   127 ms  another world, after 0.1 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 55; the browser: layout, memory, or a card that is behind 52; visit.frame > view.render > stage.render 11; script without a mark: FrameRequestCallback 6.2
+   127 ms  land on Maren, after 11.0 s: the browser: layout, memory, or a card that is behind 103; visit.frame > view.render > stage.render 5.7
+   127 ms  another luck, after 12.1 s: the browser: layout, memory, or a card that is behind 62; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 50; visit.frame > view.render > stage.render 7.6; script without a mark: FrameRequestCallback 5.4
+   125 ms  another world, after 1.8 s: the browser: layout, memory, or a card that is behind 118
+   121 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 82; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 20; visit.frame > view.render > stage.render 8.5; script without a mark: FrameRequestCallback 5.1
+   110 ms  open, after 5.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 109
+
+The slowest answers:
+    50 ms  a deed, click on "Step in"
+    38 ms  a deed, click on "Stop the years"
+    35 ms  another world, click on "Another world"
+    34 ms  a deed, click on "Year 1"
+    31 ms  another world, click on "Mars"
+    30 ms  another luck, click on "Maren"
+    27 ms  another world, click on "Maren"
+    26 ms  a deed, click on "Storm"
+    25 ms  another luck, click on "Other luck"
+    25 ms  land on Maren, click on "Settle here"
+    19 ms  land, click on "Settle here"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 42 MB in 4 of 1520 x 864 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+
+first days: stalls is 6.0 and may be 5
+
+.-out/flow.json
