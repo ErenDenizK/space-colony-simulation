@@ -17,7 +17,7 @@ import type { Visit } from '../visit.ts';
 import { Flight, cornerGlobe, holdCorner } from './flight.ts';
 import { Layers } from './layers.ts';
 import { key, mark, show } from './parts.ts';
-import { HAS_FINGERS, KEY, type Room, edge, isNarrow } from './room.ts';
+import { EDGE, type Room } from './room.ts';
 
 /** The hour at which the small planets are drawn: most of them in the light. */
 export const HOUR = 0.38;
@@ -25,7 +25,7 @@ export const HOUR = 0.38;
 const SMALL = 18;
 const LARGE = 38;
 /** Distance from one world to the next. */
-const PITCH = HAS_FINGERS && !isNarrow() ? KEY : 28;
+const PITCH = 28;
 /** How far from the mouse a world still answers, in worlds. */
 const REACH = 1.4;
 /** How far the world under the mouse rises, in pixels, and the distance from it to its words. */
@@ -248,7 +248,7 @@ export class WorldRow {
     told.show(make('div', {}, make('b', { text: name }), make('p', { text: line })));
     words.measure();
     const { left, top, width } = place.key.getBoundingClientRect();
-    const half = told.node.offsetWidth / 2 + edge.left;
+    const half = told.node.offsetWidth / 2 + EDGE;
     const at = {
       left: clamp(left + width / 2, half, innerWidth - half),
       top: top + PITCH / 2 - RISE - LARGE / 2 - AWAY,

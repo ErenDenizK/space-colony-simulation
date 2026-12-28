@@ -90,10 +90,7 @@ export class Globe {
     if (!always && !this.hasTurned(star, pixels)) return;
     this.star = star;
     this.picture!.light(star);
-    // Its pixels come from the page. On the graphics card, each of these pictures would wait until the
-    // card is done with the large one, which took up to half a second.
-    const paper = this.node.getContext('2d', { willReadFrequently: true })!;
-    paper.putImageData(new ImageData(data, pixels, pixels), 0, 0);
+    this.node.getContext('2d')!.putImageData(new ImageData(data, pixels, pixels), 0, 0);
   }
 
   private hasTurned(star: Vector | null, pixels: number): boolean {
