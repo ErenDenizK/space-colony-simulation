@@ -1,15 +1,23 @@
-{"name":"Hateth","worldMs":3174,"runMs":38,"outcome":{"kind":"alive","day":1830,"event":50},"structures":41}
-r-rest {"ms":283,"eye":[433,238,297],"star":0.96,"error":0,"triangles":2805262,"calls":260,"textures":14,"pages":{"kept":0,"drawn":0}}
-r-window {"ms":58,"eye":[1,2,4],"star":0.96,"error":0,"triangles":2735593,"calls":220,"textures":14,"pages":{"kept":0,"drawn":0}}
-r-above {"ms":70,"eye":[23328,28680,-4226],"star":0.96,"error":0,"triangles":2738639,"calls":230,"textures":14,"pages":{"kept":0,"drawn":0}}
-{"name":"Hateth","worldMs":3175,"runMs":38,"outcome":{"kind":"alive","day":1830,"event":50},"structures":41}
-p-window {"ms":58,"eye":[1,2,4],"star":0.96,"error":0,"triangles":2729755,"calls":218,"textures":14}
-{"name":"Linys","worldMs":3765,"runMs":45,"outcome":{"kind":"alive","day":1830,"event":91},"structures":37}
-r771 {"ms":31,"eye":[177,11,-106],"star":-0.59,"error":0,"triangles":4320069,"calls":605,"textures":14,"pages":{"kept":756,"drawn":887}}
-r771w {"ms":38,"eye":[-49,2,-68],"star":-0.59,"error":0,"triangles":5382850,"calls":646,"textures":14,"pages":{"kept":1024,"drawn":1469}}
-{"name":"Ebverama","worldMs":3714,"runMs":47,"outcome":{"kind":"alive","day":1830,"event":107},"structures":44}
-r90210 {"ms":32,"eye":[-73,12,188],"star":0.29,"error":0,"triangles":4449582,"calls":591,"textures":14,"pages":{"kept":901,"drawn":1065}}
-r90210w {"ms":31,"eye":[113,2,32],"star":0.29,"error":0,"triangles":4907886,"calls":610,"textures":15,"pages":{"kept":1024,"drawn":1658}}
-{"name":"Ebranon","worldMs":3762,"runMs":44,"outcome":{"kind":"alive","day":1830,"event":82},"structures":33}
-r333333 {"ms":58,"eye":[140,11,-122],"star":-0.61,"error":0,"triangles":4399521,"calls":583,"textures":14,"pages":{"kept":805,"drawn":926}}
-r333333w {"ms":38,"eye":[-1,2,-69],"star":-0.61,"error":0,"triangles":4796002,"calls":647,"textures":15,"pages":{"kept":1024,"drawn":1658}}
+{"name":"Maren","worldMs":5623,"runMs":89,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+b-street {"ms":154,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":4.2,"error":0,"triangles":3968914,"calls":535,"textures":15}
+b-near {"ms":176,"eye":[-84313,12219,1767],"star":0.08,"clock":0.737,"rain":1.4,"error":0,"triangles":4168718,"calls":708,"textures":15}
+w-street {"ms":223,"eye":[-84313,12219,1767],"star":0.19,"clock":0.718,"rain":23.4,"error":0,"triangles":4374427,"calls":637,"textures":15}
+w-near {"ms":162,"eye":[-84313,12219,1767],"star":0.19,"clock":0.718,"rain":23.4,"error":0,"triangles":1637564,"calls":358,"textures":15}
+w-3 {"ms":210,"eye":[-84313,12219,1767],"star":0.17,"clock":0.721,"rain":16.2,"error":0,"triangles":4275209,"calls":706,"textures":15}
+w-4 {"ms":123,"eye":[-84313,12219,1767],"star":0.24,"clock":0.709,"rain":1.9,"error":0,"triangles":4120952,"calls":658,"textures":15}
+c-low {"ms":380,"eye":[-84313,12219,1767],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":4433577,"calls":740,"textures":15}
+c-near {"ms":199,"eye":[-84313,12219,1767],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":4534188,"calls":695,"textures":15}
+v1 {"ms":258,"eye":[-84313,12219,1767],"star":-0.91,"clock":0.876,"rain":0.2,"error":0,"triangles":4044908,"calls":745,"textures":15}
+v2 {"ms":199,"eye":[-84313,12219,1767],"star":-0.91,"clock":0.876,"rain":0.2,"error":0,"triangles":3945833,"calls":717,"textures":15}
+s4 {"ms":151,"eye":[-84313,12219,1767],"star":-0.45,"clock":0.215,"rain":6.3,"error":0,"triangles":4271735,"calls":740,"textures":15}
+star {"ms":135,"eye":[-84313,12219,1767],"star":0.09,"clock":0.735,"rain":3.5,"error":0,"triangles":4292970,"calls":730,"textures":15}
+{"name":"Maren","worldMs":5616,"runMs":83,"outcome":{"kind":"alive","day":7300,"event":231},"structures":36}
+m2a {"ms":725,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":13.9,"error":0,"triangles":4312544,"calls":677,"textures":15}
+m2b {"ms":215,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":13.9,"error":0,"triangles":4696435,"calls":746,"textures":15}
+m2c {"ms":206,"eye":[-84313,12219,1767],"star":0.03,"clock":0.744,"rain":15.4,"error":0,"triangles":4460202,"calls":644,"textures":15}
+{"name":"Maren","worldMs":5719,"runMs":86,"outcome":{"kind":"alive","day":7300,"event":225},"structures":34}
+m3a {"ms":173,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":2.7,"error":0,"triangles":4062611,"calls":647,"textures":15}
+m3c {"ms":149,"eye":[-84313,12219,1767],"star":0.04,"clock":0.743,"rain":6.5,"error":0,"triangles":4060902,"calls":627,"textures":15}
+{"name":"Maren","worldMs":5790,"runMs":91,"outcome":{"kind":"alive","day":7300,"event":208},"structures":34}
+m6a {"ms":798,"eye":[-84345,12220,1740],"star":0.02,"clock":0.746,"rain":2.8,"error":0,"triangles":4095218,"calls":685,"textures":15}
+m6c {"ms":220,"eye":[-84345,12220,1740],"star":0.03,"clock":0.745,"rain":4.5,"error":0,"triangles":4444814,"calls":780,"textures":15}
