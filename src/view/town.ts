@@ -678,6 +678,13 @@ export class Town {
       .reduce((any, one) => any || one, isAny);
   }
 
+  /** What stands at one place, and then what is in its rooms. */
+  modelsAt(row: number): ObjectModel[] {
+    const guests = this.placements.filter(({ host }) => host === row);
+    const all = [this.placements[row]!, ...guests].map((p) => objectModel(p.kind, p.variant));
+    return [...new Set(all)];
+  }
+
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const turn = new Quaternion();
@@ -797,7 +804,9 @@ export class Town {
    */
   private chooseLamp({ position, hand }: Pick<EyePose, 'position' | 'hand'>): boolean {
     const { lamp: before, target, lampSeen: seen } = this;
-    if (hand) {
+    // Halfway back to the film, high over the roofs, it becomes the one at the end of the way. In
+    // front of the window, the light on the ground would change its shape.
+    if (hand && (hand.share ?? 1) === 1) {
       if (seen) {
         // In a larger picture, one window more or less with a sharp light does not show.
         if (hand.size > SHARP_LAMP_BELOW) return false;

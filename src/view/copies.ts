@@ -59,6 +59,13 @@ export interface ModelMaterials {
   hidden: RawShaderMaterial;
 }
 
+/** The plainest of these meshes that is good enough, or the finest one. */
+export function wantedLevel(levels: ObjectModel['levels'], error: number): number {
+  let wanted = 0;
+  while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+  return wanted;
+}
+
 export interface Copy {
   model: ObjectModel;
   matrix: Matrix4;
@@ -368,8 +375,7 @@ export class Copies {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
     if (joints && REST in joints.motions && joints.address === null) return -1;
-    let wanted = 0;
-    while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+    const wanted = wantedLevel(levels, error);
     if (levels[wanted]!.mesh) return wanted;
     if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) levels[wanted]!.request();
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
