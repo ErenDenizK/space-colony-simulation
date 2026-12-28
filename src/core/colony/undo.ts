@@ -8,7 +8,7 @@
 
 import { pluralOf, structureName } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
-import { EVENT_TYPES, isYours } from './events.ts';
+import { EVENT_TYPES, isYours, nameDisease } from './events.ts';
 import { WAVE, waveUpTo } from './report.ts';
 import { beginningOf } from './systems/farm.ts';
 import { STORED } from './systems/interventions.ts';
@@ -35,6 +35,8 @@ export interface Undoing {
   isGift: boolean;
   /** A name for the other past, such as "Without the storm". */
   label: string;
+  /** What somebody asks who takes it out, such as "Did the storm decide it?" */
+  question: string;
 }
 
 /** Whoever would have died lives for at least this long. After that, luck decides again. */
@@ -51,12 +53,22 @@ const WITH_ENOUGH: Partial<Record<ShortageKind, string>> = {
   nitrogen: 'nitrogen',
 };
 
-/** How to take an event out of the past, or null where it only follows from others, or from the world. */
+/** "the lung fever", or other words where a line does not name it. */
+function theDisease(event: ColonyEvent, otherwise: string): string {
+  return nameDisease(event)?.replace(/^an? /, 'the ') ?? otherwise;
+}
+
+/**
+ * How to take an event out of the past, or null where it only follows from others, or from the
+ * world. Every kind of event has a case here, also one that nobody can take out. A kind without one
+ * throws, because a rule that nobody can take out is a rule that nobody can judge.
+ */
 export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | null {
   if (isYours(event)) return null;
   const { day, kind } = event;
   const undo = (
     label: string,
+    question: string,
     more: Omit<Partial<Undo>, 'kind' | 'what'> & { since?: number; isGift?: boolean } = {},
     what: Undo['what'] = kind as Undo['what'],
   ): Undoing | null => {
@@ -70,8 +82,11 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       intervention: { day: since, kind: 'undo', what, ...rest },
       isGift,
       label,
+      question,
     };
   };
+  const without = (thing: string): Undoing | null =>
+    undo(`Without ${thing}`, `Did ${thing} decide it?`);
   /** The undoing of what brought this about, if it is one of these kinds. */
   const behind = (...kinds: ColonyEvent['kind'][]): Undoing | null => {
     for (const cause of event.causes) {
@@ -82,38 +97,59 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
   };
   switch (kind) {
     case 'storm':
+      return without('the storm');
     case 'flare':
+      return without('the flare');
     case 'quake':
+      return without('the quake');
     case 'impact':
+      return without('the falling rock');
+    case 'fire':
+      return without('the fire');
+    case 'election':
+      return without('that election');
     case 'outbreak':
-    case 'ship-lost':
-      return undo(EVENT_TYPES[kind].without![1]);
+      return without(theDisease(event, 'the illness'));
     case 'blight': {
       const first = beginningOf(state, event);
-      return first.id < event.id ? undoingOf(state, first) : undo(EVENT_TYPES[kind].without![1]);
+      return first.id < event.id
+        ? undoingOf(state, first)
+        : without(theDisease(event, 'the crop disease'));
     }
-    case 'support-changed':
-      return undo('With the money for the ships');
-    case 'fire':
-      return undo('Without the fire');
     case 'unrest':
       // The end of a strike is told as unrest, too.
-      return event.weight < 2 ? null : undo('Without the strike');
-    case 'election':
-      return undo('Without that election');
-    case 'departure':
+      return event.weight < 2 ? null : without('the strike');
+    case 'ship-lost':
+      return undo(EVENT_TYPES[kind].without![1], 'Did the loss of the ship decide it?');
+    case 'support-changed':
+      return event.weight === 3
+        ? undo('With the ships still coming', 'Did the end of the ships decide it?')
+        : undo('With the ships that did not come', 'Did the missing ships decide it?');
+    case 'departure': {
       // Whoever leaves for good has voted on it.
-      return behind('decision') ?? undo('With those who went home');
+      const voted = behind('decision');
+      if (voted) return voted;
+      const { length } = event.people;
+      return undo(
+        length === 1
+          ? `With ${state.people[event.people[0]!]!.name} still there`
+          : `With the ${length} who went home`,
+        length === 1 ? 'Did it matter that one of them left?' : 'Did it matter that they left?',
+      );
+    }
     case 'decision':
       return event.text.startsWith(VOTES_TO_LEAVE)
-        ? undo('With a vote to stay', { days: STAYS_DAYS })
+        ? undo('With a vote to stay', 'Did this vote decide it?', { days: STAYS_DAYS })
         : null;
-    case 'illness':
+    case 'illness': {
+      const { name } = state.people[event.people[0]!]!;
       return undo(
-        `With ${state.people[event.people[0]!]!.name}`,
+        `With ${name} in good health`,
+        `Did the illness of ${name} decide it?`,
         { people: event.people.slice(0, 1), days: SAVED_DAYS },
         'death',
       );
+    }
     case 'death': {
       const cause = state.people[event.people[0] ?? -1]?.end?.cause;
       const people = state.people
@@ -126,10 +162,17 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
             end.day <= day + SAVED_DAYS,
         )
         .map(({ id }) => id);
-      return undo(
-        people.length === 1 ? `With ${state.people[people[0]!]!.name}` : 'With those who died',
-        { people, days: SAVED_DAYS },
-      );
+      if (people.length === 0) return null;
+      const { name } = state.people[people[0]!]!;
+      return people.length === 1
+        ? undo(`With ${name} alive`, `Did the death of ${name} decide it?`, {
+            people,
+            days: SAVED_DAYS,
+          })
+        : undo(`With ${people.length} of them alive`, 'Did these deaths decide it?', {
+            people,
+            days: SAVED_DAYS,
+          });
     }
     case 'failure': {
       const caused = behind('storm', 'quake', 'flare', 'failure');
@@ -139,35 +182,78 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       if (first === undefined) return null;
       const { kind: machine } = state.structures[first]!;
       return structures.length < WAVE
-        ? undo(`Without the breakdown of ${structureName(state.structures[first]!)}`, {
-            structures: [first],
-          })
-        : undo(`Without the breakdowns of ${pluralOf(STRUCTURE_TYPES[machine].label)}`, {
-            structures,
-            since,
-            days: day - since,
-          });
+        ? undo(
+            `With ${structureName(state.structures[first]!).toLowerCase()} in order`,
+            'Did this breakdown decide it?',
+            { structures: [first] },
+          )
+        : undo(
+            `Without the ${structures.length} broken ${pluralOf(STRUCTURE_TYPES[machine].label)}`,
+            'Did these breakdowns decide it?',
+            { structures, since, days: day - since },
+          );
     }
     case 'worn-out': {
       const [first] = event.structures;
       if (first === undefined || event.weight === 0) return null;
       const { structures, since } = waveUpTo(state, event);
       const { label } = STRUCTURE_TYPES[state.structures[first]!.kind];
+      const one = `a new ${label.toLowerCase()}`;
+      const many = `${structures.length} new ${pluralOf(label)}`;
       return structures.length < WAVE
-        ? undo(`With a new ${label.toLowerCase()}`, { structures: [first], isGift: true })
-        : undo(`With new ${pluralOf(label)}`, { structures, since, isGift: true });
+        ? undo(`With ${one}`, `Would ${one} have saved them?`, {
+            structures: [first],
+            isGift: true,
+          })
+        : undo(`With ${many}`, `Would ${many} have saved them?`, {
+            structures,
+            since,
+            isGift: true,
+          });
     }
     case 'abandoned':
       return event.text.startsWith(DRAWS_TOGETHER)
-        ? undo('With the streets that they gave up')
+        ? undo('With the streets that they gave up', 'Did giving up these streets decide it?')
         : behind('failure', 'worn-out');
     case 'shortage': {
       const { shortage } = event;
       if (!shortage || !STORED.includes(shortage)) return null;
-      const label = `With ${WITH_ENOUGH[shortage]} for one more year`;
-      return undo(label, { shortage, isGift: true });
+      const stored = WITH_ENOUGH[shortage]!;
+      return undo(
+        `With ${stored} for one more year`,
+        `Would ${stored} for one more year have saved them?`,
+        { shortage, isGift: true },
+      );
     }
-    default:
+    // What the world is like, what people build and learn, and what only tells of something else.
+    case 'landing':
+    case 'giant':
+    case 'ship-arrived':
+    case 'ship-missed':
+    case 'storm-ended':
+    case 'climate':
+    case 'season':
+    case 'deposit':
+    case 'built':
+    case 'moved':
+    case 'repaired':
+    case 'cleared':
+    case 'shortage-ended':
+    case 'outbreak-ended':
+    case 'illness-ended':
+    case 'birth':
+    case 'tie':
+    case 'knowledge':
+    case 'milestone':
+    case 'rule':
+    case 'intervention':
+    case 'end':
       return null;
+    default: {
+      const forgotten: never = kind;
+      throw new Error(
+        `undoingOf() has no case for events of the kind "${String(forgotten)}". Say there how to take one out of the past, or that nobody can.`,
+      );
+    }
   }
 }
