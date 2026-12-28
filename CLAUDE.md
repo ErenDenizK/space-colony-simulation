@@ -22,7 +22,8 @@ Unsure which it is? If he would notice the difference on the page and could love
 
 ## Never
 
-- Push to `main`, rewrite history that is on GitHub, or delete a branch there. Old ones are his to delete, from a list.
+- Push to `main`, or rewrite history that is on GitHub.
+- Delete a branch, here or on GitHub, whose work is neither in the main line nor on another branch. Look at what would be lost first. All others go as soon as their work is done: Eren wants it tidy, and has left this to the lead.
 - Say that something works unless you ran it. Name what you did not test. Report failures plainly.
 - Weaken, skip, or loosen a test or a limit to get past it.
 - Commit secrets, personal information, private notes, his budget or calendar, or anything without a clear license. The repository is public.

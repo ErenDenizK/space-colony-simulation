@@ -1,8 +1,37 @@
 # The second leg: a town that answers
 
-Written 28 December 2026. **Nothing here is built, and no society was run for this page.** Every constant is a choice of ours, not a finding about people. "(trial)" is a number from one of the four small test programs written for the designs before it. "(arithmetic)" is worked out in `judge/paper.py`. "(excerpt)" is research that was read only as a search excerpt, see the notes behind this page, which are not kept here. "(memory)" was not checked at all. Line numbers are those of 34e7e798.
+Written 28 December 2026, corrected the same day by a laboratory outside the program and by somebody who tried to break it. **Nothing of it is in the program.** Every constant is a choice of ours, not a finding about people. "(trial)" is a number from one of the four small test programs written for the designs before it. "(arithmetic)" was worked out on paper. "(excerpt)" is research that was read only as a search excerpt. "(memory)" was not checked at all. Line numbers are those of 34e7e798. The wish behind it stands in [what was agreed](agreed.md#scenes-and-what-comes-later).
 
-**State:** a design that is tried in a laboratory outside the program. What the laboratory shows decides what of it is built, and this page is corrected by it. The wish behind it stands in [what was agreed](agreed.md#scenes-and-what-comes-later).
+## What the laboratory showed
+
+About 18,000 towns on seeds that the builder had never used. Where this section and a later one disagree, this one holds.
+
+| Question | Answer |
+|---|---|
+| Does who lands matter? | **Yes, for how they live together.** The crew explains 58% of the years under one ruler and 34% of how often rule falls. More than half of that comes from one number of ours, how far the centers of two crews lie apart (.2). Asked to find the odd one among three towns, two of them with the same crew, one is right in 65 of 100 cases by all numbers, and in 51 to 53 by what could be seen from outside (chance: 33) |
+| Does it matter for whether they live? | **By their ages.** With people of 3 to 60 years, 82 of 100 hard towns live instead of 58. Otherwise the harvest decides: 20% less, and 2 of 100 live |
+| Is one form of rule best? | No. Everybody 59, five 61, one 55, one who hears all 59 of 100 alive, +-3 |
+| Does a single answer reach a fate? | Seldom: 3 of 32 turned answers, and luck alone does it in 1 of 14. **Who decides is the exception, 6 of 24.** That is a hint in a small sample |
+| Do opinions meet in one middle? | No, neither inside a town nor between towns |
+| Does a quarrel cost lives? | On hard worlds yes. 55 of 100 live, and 70 if everybody goes along |
+| Would a visitor notice? | **Hardly, and this is the most important finding.** In the first three real days something happens between people in 7 of 100 hard towns, and in 23 of 100 on the worlds of the main line |
+
+**What is wrong with it today**
+
+- **Hunger is all or nothing.** Hungry people are weary, work less, and get hungrier. Of 70 emptied stores, 42 killed more than four fifths of the town.
+- **The same tale.** One small matter, "the last who came sleep in the halls", is behind about half of the risings in hard towns. One man stood up over it every second year.
+- **Help is not remembered**, though section 2 promises the leader who falls and the rescuer who is loved. If five decide, blame has no name.
+- **Invented causes.** The narrator named reasons that no test supports. A sentence with "because" is only allowed where one does.
+- **32 names in a chronicle, 64% of them once.** Nobody can care for them.
+
+**What goes out of the design:** the usual plate, weariness inside a mark, told marks, seats by liking, warmth from standing on one side, asking anew at a murmur, the way of counting as a setting, and the chronicle as a text for visitors.
+
+**The order now,** in place of section 12 where the two differ
+
+1. **Company that can be seen.** People who are close in the record meet, and whoever died leaves a place empty for a while. No colony takes another course. It stops if fewer than 7 of 10 strangers can say who belongs together.
+2. **One more round in the laboratory:** the real settlers with their ages, a famine that can stop short, help that is remembered, blame by name, small matters in the first years, and few people whom one meets again and again.
+3. **The seat**, as the first part with an effect on a colony: who decides, and how careful that person is.
+4. **Who is sent**, with ages before leanings, and always several towns side by side.
 
 ## 1. The heart
 **The planet asks, and people answer through each other. An answer is worth only the hands that carry it, and it takes something away that nobody can bring back. Whoever lost it puts a name on the loss, and that name sits at the table when the planet asks again.**
@@ -295,6 +324,8 @@ Settings hold for those who are sent. Their children draw their own spread, so *
 The page has to say openly: **the planet is computed, the society is supposed.** An honest sentence is "in a town that works like this, that happens". A visitor may move things and not minds: a bench between two paths, a lamp left on, a ship.
 
 ## 12. Steps
+
+*Read with the order at the top of this page, which came later.*
 Each ends in something to see or try. Numbers are written before measuring. Judges have not built the step.
 
 | | Step | What one sees or tries | It stops if |
