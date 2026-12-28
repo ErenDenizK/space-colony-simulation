@@ -22,7 +22,15 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 
 **Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Some of it happens behind the still picture, for 1.2 s at most, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
 
-**The other eyes get their programs when all else is done.** Whoever is faster keeps the ordinary picture until the eye can open by itself.
+**Such a draw is as long as the one that it spares, so there are few of them.** The card builds the program while the whole browser waits, also when nobody sees the triangle. Three things keep their number low:
+
+- All objects lay out their corners in one way, whether they stay, move, or go up piece by piece (`src/view/objects/at-rest.ts`). Those without joints share the numbers that say so. Before, each program was built twice or three times.
+- Only what a picture can use is drawn. People have no films and do not fall apart, no fine ground around the eye is ever seen from orbit, and from there, the land looks the same with its pages and without.
+- What another program can stand in for waits for a calm moment (`isLater`): ground without craters, parts that are gone, the ground of two towns side by side.
+
+**Until a program is warm, a picture does without it.** The ground takes the next larger program (`drawersOf` in `src/view/afar.ts`), the maps of the town stay as they were, and things of the town are left out as long as the eye waits high above them.
+
+**The other eyes get their programs when all else is done.** Whoever is faster keeps the ordinary picture until the eye can open by itself, and its programs then come before all others.
 
 ## What else was considered
 
@@ -38,4 +46,5 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 ## What is not known
 
 - Nothing of this was seen on an iPad or in Safari.
-- Contacts, prints, sparks, and spray still draw for the first time in the picture.
+- Sparks still draw for the first time in the picture. Their program is small.
+- On another machine, the same program may take the card longer. Nothing can split a single one.

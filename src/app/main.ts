@@ -2,7 +2,6 @@
 
 import type { ColonyView } from '../view/view.ts';
 import type { Face } from './face.ts';
-import { keepPlace, placeBefore } from './place.ts';
 import { Visit } from './visit.ts';
 
 const options = new URLSearchParams(location.search);
@@ -36,51 +35,20 @@ const sheet = (): Promise<(visit: Visit) => Face> =>
       (made) =>
         new Sheet(made),
   );
-const { arrival } = window;
-const NOT_LOADED =
-  'The simulation could not be loaded. Check the connection and open the page again.';
-const NO_CARD =
-  'This browser cannot draw the simulation. It needs WebGL 2, which may be switched off in its settings.';
-const NOT_STARTED = 'The simulation could not start in this browser.';
-
-/** Opens the visit, or says why there is none. Nothing else on the page could say it. */
-async function start(): Promise<void> {
-  let makeFace: (visit: Visit) => Face;
-  try {
-    makeFace = await (FACES[options.get('ui') ?? ''] ?? sheet)();
-  } catch (error) {
-    console.error(error);
-    arrival?.fail(NOT_LOADED);
-    return;
-  }
-  const before = placeBefore(options);
-  let face: Face | null = null;
-  let visit: Visit;
-  try {
-    visit = new Visit(
-      document.querySelector<HTMLCanvasElement>('#view')!,
-      options,
-      (made) => (face = makeFace(made)),
-      arrival,
-    );
-    visit.open();
-  } catch (error) {
-    console.error(error);
-    const hasCard = document.createElement('canvas').getContext('webgl2') !== null;
-    arrival?.fail(hasCard ? NOT_STARTED : NO_CARD);
-    return;
-  }
-  showToTools(visit, face!);
-  keepPlace(() => visit.place);
-  const isFromStart = options.has('yer');
-  if (isFromStart || before)
-    void import('./from-start.ts').then((made) => {
-      if (isFromStart) made.addWayBack();
-      void made.goDown(visit, before?.at);
-    }, console.error);
-  if (options.has('numbers'))
-    void import('./numbers.ts').then((made) => made.showNumbers(visit), console.error);
-}
+let face: Face | null = null;
+const makeFace = await (FACES[options.get('ui') ?? ''] ?? sheet)();
+const visit = new Visit(
+  document.querySelector<HTMLCanvasElement>('#view')!,
+  options,
+  (made) => {
+    face = makeFace(made);
+    return face;
+  },
+  window.arrival,
+);
+visit.open();
+if (options.has('yer')) void import('./from-start.ts').then((made) => made.comeFromStart(visit));
+if (options.has('numbers')) void import('./numbers.ts').then((made) => made.showNumbers(visit));
 
 /** For tools that drive the page. */
 declare global {
@@ -94,14 +62,10 @@ declare global {
     };
   }
 }
-function showToTools(visit: Visit, face: Face): void {
-  window.page = {
-    visit,
-    face,
-    view: visit.view,
-    moveTo: (day) => visit.moveTo(day),
-    ready: () => visit.worldReady && !visit.running && visit.view.slide === 0,
-  };
-}
-
-await start();
+window.page = {
+  visit,
+  face: face!,
+  view: visit.view,
+  moveTo: (day) => visit.moveTo(day),
+  ready: () => visit.worldReady && !visit.running && visit.view.slide === 0,
+};
