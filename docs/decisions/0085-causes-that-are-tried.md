@@ -38,7 +38,7 @@ Ended colonies of 7 presets and 28 generated planets, with five lucks each, in a
 | Lost from the day of the landing on: 3 of 20 such towns or fewer last ten years longer | 16 |
 | A random event of the same time decides, in two studies of 33 and 31 | 0 and 1, and that one was the death of the last people |
 
-- **The trail is a poor judge.** Two of three times, taking out its first step does not save the town. One town on planet 22 lost its fate when the money for the ships ended in year 5, and lived for 37 more years. The report blames a breakdown in year 35.
+- **The trail is a poor judge.** Two of three times, taking out the first step does not save the town. One town on planet 22 lost its fate when the money for the ships ended in year 5, and lived for 37 more years. The report blames a breakdown in year 35.
 - **Half of the ends are decided at the landing,** by the planet and by what the ship brought.
 
 `node tools/causes.ts kinds` takes the heaviest event of each kind out of 27 towns and counts who is still there ten years later, in five pairs each:
@@ -59,13 +59,24 @@ So a rule for elections, blights, or flares is told and hardly ever felt. There 
 ## Consequences
 
 - Old experiments replay exactly as before: 22 colonies on 22 worlds over 60 years had the same state, byte for byte. `RULES_VERSION` stays.
-- A new kind of event needs a case in `undoingOf()`, or nobody can take it out.
+- A new kind of event needs a case in `undoingOf()`. Without one, the type check and a test fail, and the function throws.
+- With the search as it is now, `node tools/causes.ts ends` looked at the first 19 towns, luck 1. Of 13 that ended, 7 were lost at the landing, and in the other 6 an event decided. The first cause that the report names decided 4 of the 13.
 - Whoever adds a rule runs `node tools/causes.ts kinds` before and after.
 - The page asks only about towns that have ended, so [decision 0074](0074-nobody-knows-the-end.md) holds. The shared colony offers no doubt, because its luck is nobody's to try.
 
 ## What the search takes
 
-TIMES
+Measured on the page in Chromium on 28 December, on a shared machine with four cores, of which the search gets two. Other work kept 11 to 18 programs waiting for them all the time.
+
+| Town | Lost | Seconds to the answer |
+|---|---|---|
+| Kestrel, planet 8, luck 1, ended in year 4 | in year 2 | 25 to 35 |
+| Undine, planet 5, luck 1, ended in year 18 | at the landing | 47 to 54 |
+| Perch, Mars, luck 1, ended in year 4 | in year 2 | 46 to 53 |
+| Marrow, planet 22, luck 2, ended in year 42 | in year 5 | 115 to 168 |
+
+Doubting one step of the trail of Marrow took about 12 seconds. The first dots stand after a few seconds, and what is known so far can be read while the search goes on. An answer takes 50 to 400 lives. A town whose single life takes long gets fewer of them, down to 120, and the number depends on the town and not on the computer.
+
 ## What was not tested
 
 - No fast machine and no tablet has timed the search. The times above come from a slow machine with other work on it.
