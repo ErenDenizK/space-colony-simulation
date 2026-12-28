@@ -67,13 +67,13 @@ import {
   type Front as StormFront,
 } from '../core/planet/weather-systems.ts';
 import { RandomStream } from '../core/random.ts';
-import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, skyToward, type AirTables } from './air.ts';
+import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, type AirTables } from './air.ts';
 import { Eyes, type EyeName } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import { cloudGrowth, openToward, tornRank } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import { openedFor, openSeaShare } from './exposure.ts';
+import { adaptedToLowStar, openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
@@ -146,8 +146,6 @@ import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
 import { Programs } from './programs.ts';
-import { rounderBy } from './sky.ts';
-import { tune } from './tune.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
 import { SHADOW_HALVES } from './shadow-areas.ts';
@@ -946,8 +944,6 @@ export class Stage {
       uCenter: value(new Vector3(0, -1, 0)),
       uRadius: value(1),
       uThin: value(new Vector4(1, 0, 0, 0)),
-      uTrue: value(new Vector4(0, 1, 0, 0)),
-      uPace: value(1),
       uAirShape: value(new Vector4(1, 1, 1, 0)),
       uGas: value(new Vector3()),
       uHaze: value(new Vector3()),
@@ -1226,7 +1222,6 @@ export class Stage {
       uContrast: value(new Vector2(1, 0)),
       uColorfulness: value(1),
       uPivot: value(0.2),
-      uFilm: value(new Vector4(0, 2, 1, 1)),
       uHalo: value(new Vector3()),
       uShade: value(new Vector3(1, 1, 1)),
     });
@@ -3052,8 +3047,10 @@ export class Stage {
       if (stands > 0) {
         const below = airs.reduce((sum, air) => sum + this.lightUnderStorm(air, sine, beneath), 0);
         const closed = (star.irradiance * share * below) / airs.length;
-        // The cloud before a low star is far brighter than the one above, and an eye turned there closes.
-        const faces = smoothstep(0.2, 0.9, toward) * smoothstep(0.65, 0.35, sine);
+        // Whoever looks at a low star through a gap has that gap for a lamp, and the eye closes for it.
+        const T: any = (globalThis as any).__try ?? {};
+        console.log('toward', toward.toFixed(3), sine.toFixed(3));
+        const faces = T.faces ? smoothstep(T.faces, 1, toward) * smoothstep(0.65, 0.35, sine) : 0;
         arriving = lerp(open, Math.max(closed, 0.85 * faces * open), stands);
       }
       if (closes > 0) {
@@ -3089,8 +3086,8 @@ export class Stage {
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
     // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
     // Houses then stand dark in front of the glow, and their windows shine.
-    const dazzles = smoothstep(-0.4, 0.95, toward) * smoothstep(0.55, 0.1, sine);
-    const lowStar = lerp(0.6, 1, smoothstep(0.05, 0.38, sine)) * lerp(1, 0.13, dazzles);
+    const dazzled = lerp(0.62, (globalThis as any).__try?.low ?? 0.2, smoothstep(-0.4, 0.95, toward));
+    const lowStar = lerp(dazzled, 1, smoothstep(0.05, 0.38, sine));
     // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
     // and the land lies dark below it.
     const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
@@ -3128,18 +3125,11 @@ export class Stage {
       (1 - this.daylight) *
       smoothstep(50, 450, altitude) *
       (1 - smoothstep(0.55, 0.95, height));
-    const nightEye = (0.05 * Math.PI) / (white * night);
-    this.lowStar = this.setForLight(airs, sine, toward, nightEye, {
-      share: star && !look.cloudWorld ? (1 - toDay) * (1 - height) * (1 - closes) * (1 - stands) * (1 - look.smog) : 0,
-      usual: near,
-      land: (0.7 * white * arriving) / Math.PI,
-    });
     const exposure =
-      Math.exp(lerp(Math.log(this.lowStar.near), Math.log(orbit), toDay)) *
+      Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
       Math.exp(-2.6 * veil - 0.9 * smogged) *
       2 ** this.stops;
     this.exposureNow = exposure;
-    const low = this.lowStar;
     const develop = this.developMaterial.uniforms;
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     const given = lerp(
@@ -3156,19 +3146,11 @@ export class Stage {
     develop.uColorfulness!.value =
       1 +
       (contrast + lowers - 1 - 2.4 * veil) * CONTRAST_COLORS -
-      (dusk * 0.4 * (1 - low.share) + 0.2 * look.smog) * (1 - toDay) +
-      low.share * tune('color', 0.7);
+      (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
     develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
-    develop.uPivot!.value = lerp(develop.uPivot!.value as number, low.pivot, low.share);
-    (develop.uFilm!.value as Vector4).set(
-      low.share,
-      tune('room', 3),
-      lerp(1.1, tune('upper', 0.72), low.facing),
-      lerp(tune('deep', 1.6), tune('lower', 1.05), low.facing),
-    );
     this.shared.uExposure!.value = exposure;
     this.sideTheSky(airs, sine, height, town);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
@@ -3240,13 +3222,18 @@ export class Stage {
       ) as unknown as Rgb;
       // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
       const gray = luminance(seen);
-      const tint = seen.map((c) => lerp(c, gray, closes * CLOSED_WHITE)) as unknown as Rgb;
+      // Under an open sky it follows the light of a low star. A storm has a color of its own to show.
+      const opens = (1 - Math.max(closes, stands)) * (1 - height);
+      const low = adaptedToLowStar(look, this.world!.air, sine);
+      const tint = seen.map(
+        (c, i) => lerp(c, gray, closes * CLOSED_WHITE) * lerp(1, low[i]!, opens),
+      ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
-      lerp((7 / exposure) * Math.min(1.15, (2 * dark) / total), (8 / nightEye) * low.stars, low.share);
+      (7 / exposure) * Math.min(1.15, (2 * dark) / total);
   }
 
   /** Shares out the light that level ground gets by night: to what throws shadows, and to all the sky. */
@@ -3373,76 +3360,6 @@ export class Stage {
    * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
    * color that the long way has left, and away from it lies the color that got lost on that way.
    */
-  private lowStar = { near: 1, pivot: 0.2, share: 0, facing: 0, stars: 1 };
-  /**
-   * Under a low star, a photographer sets the camera for the brightest large thing in view, which is the clear
-   * sky there, and lets the land sink. It is worked out from the air and never read from the picture.
-   */
-  private setForLight(
-    airs: readonly ShownAir[],
-    sine: number,
-    toward: number,
-    nightEye: number,
-    { share, usual, land }: { share: number; usual: number; land: number },
-  ): Stage['lowStar'] {
-    const { look } = this.world!;
-    const { star } = look;
-    // Without air there is no such sky, and the lit ground is what an eye settles for.
-    const part = tune('old', 0) ? 0 : share * smoothstep(0.38, 0.16, sine) * smoothstep(0.0005, 0.004, look.surfaceBar);
-    this.roundAs(part);
-    if (!star || part <= 0) return { near: usual, pivot: 0.2, share: 0, facing: 0, stars: 1 };
-    const brightest = (at: number): number => {
-      const up = Math.max(at, 0);
-      const light = (places: [number, number][]): number =>
-        Math.max(
-          ...airs.flatMap(({ tables }) =>
-            skyToward(look, tables, at, places).map(
-              (c) =>
-                star.irradiance *
-                (0.25 * c[0] * star.color[0] + 0.6 * c[1] * star.color[1] + 0.15 * c[2] * star.color[2]),
-            ),
-          ),
-        );
-      const ahead = light([[up + 0.03, 0.12], [up + 0.12, 0], [up + 0.25, 0]]);
-      const behind = light([[0.06, Math.PI], [0.15, Math.PI], [0.3, Math.PI]]);
-      const turned = smoothstep(-0.6, 0.85, toward);
-      return Math.exp(lerp(Math.log(Math.max(behind, at === sine ? land : 0) + 1e-9), Math.log(ahead + 1e-9), turned));
-    };
-    const now = brightest(sine);
-    // As the star sinks, the eye follows only a part of the way, or the evening would never get darker.
-    const before = brightest(0.07);
-    const darker = Math.min(1, now / before) ** tune('follows', 0.3);
-    const facing = smoothstep(-0.6, 0.85, toward);
-    const aim = lerp(tune('away', 0.14), tune('toward', 0.5), facing) * darker;
-    const open = aim / now;
-    const near = 1 / (1 / open + 1 / nightEye);
-    const day = near / open;
-    // Stars come out while the shadow of the planet leaves the last air, one to three times as deep as it takes
-    // to pass the clouds. In units of the angle at which it stands one height of the air over the ground.
-    const { y } = this.starDirection;
-    const stars = smoothstep(1, 3, -y / Math.sqrt((2 * look.gas.scaleHeight) / look.radius));
-    const pivot = 0.031 * Math.pow(tune('pivot', 0.135) / 0.031, day);
-    if (tune('say', 0)) console.log(JSON.stringify({ sine, toward, now, before, open, nightEye, near, usual, pivot, part }));
-    return { near: Math.exp(lerp(Math.log(usual), Math.log(near), part)), pivot, share: part, facing, stars };
-  }
-  /** How round the planet is for the air of the sky, and where the star stands over the real one. */
-  private roundAs(part: number): void {
-    const { look } = this.world!;
-    const pace = rounderBy(look);
-    const share = tune('round', 1) * part;
-    const { x, y, z } = this.starDirection;
-    const quarter = Math.PI / 2;
-    let risen = Math.asin(clamp(y, -1, 1));
-    if (risen < 0)
-      risen = (quarter / pace) * Math.log(1 + (risen / quarter) * (1 - Math.exp(-pace)));
-    const flat = Math.cos(risen) / (Math.hypot(x, z) || 1e-6);
-    const way = new Vector3(x * flat, Math.sin(risen), z * flat).lerp(this.starDirection, 1 - share);
-    way.normalize();
-    const round = 1 / lerp(1 / look.radius, 1 / (look.radius * pace * pace), share);
-    (this.shared.uTrue!.value as Vector4).set(way.x, way.y, way.z, round);
-    this.shared.uPace!.value = lerp(1.0001, pace, share);
-  }
-
   private sideTheSky(
     airs: readonly ShownAir[],
     sine: number,

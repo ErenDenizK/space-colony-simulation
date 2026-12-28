@@ -140,8 +140,6 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec4 uAirShape; // heights in meters: of the top of the air, and over which gas and haze thin out; and 1 where a deck of clouds is all that one sees of the planet, or 0
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
-uniform vec4 uTrue; // direction to the star over the real planet, which sinks slower than the drawn one, and radius of a planet that is as round for this air as the real one
-uniform float uPace; // how many times faster the drawn star sinks
 uniform vec3 uGas;
 uniform vec3 uHaze;
 uniform vec3 uHazeAlbedo;
