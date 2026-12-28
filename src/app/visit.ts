@@ -1696,8 +1696,12 @@ export class Visit {
     // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
     if (now >= this.reshapeAt) this.resize();
     this.attend(now);
-    if (this.pulled === 'shown') this.moveTo(this.day);
-    else if (this.pulled) this.pulled = 'shown';
+    if (this.pulled === 'shown') {
+      // Both together would be one long stop, so the next picture draws the town.
+      this.moveTo(this.day);
+      return;
+    }
+    if (this.pulled) this.pulled = 'shown';
     // Each of them says whether something moves in the picture. All have to run.
     const moves = [
       now < this.movingUntil,
