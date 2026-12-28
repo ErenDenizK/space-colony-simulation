@@ -11,8 +11,8 @@ const DEPTHS = [1.3, 4, 10] as const;
 /** Days in which a storm rises, and in which its dust settles. */
 const RISE_DAYS = 4;
 const SETTLE_DAYS = 14;
-/** Days after which nothing of its cloud is left anywhere near. */
-const LINGER_DAYS = 30;
+/** Days after which nothing is left of its cloud, nor of the turns of its lows, on the slowest planet. */
+const LINGER_DAYS = 35;
 
 /** The air of one planet in several storms, the thinnest one first. */
 export type StormAir = readonly AirTables[];

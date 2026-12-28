@@ -137,6 +137,26 @@ describe('a storm of the record in the weather', () => {
     }
   });
 
+  it('is forgotten only once nothing is left to see of it', () => {
+    // Fast weather, and the slowest there is. The last lows leave turned air behind them.
+    for (const name of [...NAMES, 'r49', 'r328']) {
+      const { on } = skies.get(name) ?? skyOf(name, [STORM]);
+      let [there, gone] = [STORM.endDay, STORM.endDay + 60];
+      expect(on(gone).courses, name).toEqual([]);
+      while (gone - there > 1e-3) {
+        const middle = (there + gone) / 2;
+        if (on(middle).courses.length > 0) there = middle;
+        else gone = middle;
+      }
+      const [before, after] = [on(there), on(gone)];
+      for (const at of PLACES)
+        expect(
+          Math.abs(after.normalAt(at) - before.normalAt(at)),
+          `${name} on ${gone}`,
+        ).toBeLessThan(0.02);
+    }
+  });
+
   it('does not tell its end before that has come', () => {
     const { on } = skies.get('maren')!;
     const longer = skyOf('maren', [{ ...STORM, endDay: 290 }]);

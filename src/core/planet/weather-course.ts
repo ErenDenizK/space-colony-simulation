@@ -233,7 +233,6 @@ export function courseOn(
     const pace = Math.max(speed, -TRACK.from / days);
     behind = Math.max(TRACK.from, (day - leaves.day) * pace);
   }
-  if (behind > TRACK.to + 0.6) return null;
   const layers = layersOn(day);
   const lows: StormLow[] = [];
   const luck = new RandomStream(...key, 'storm', begins);
@@ -264,6 +263,8 @@ export function courseOn(
     }
     passes += luck.between(APART.least, APART.most) / speed;
   }
+  // Its cloud has gone before the air has been renewed that its last lows have turned.
+  if (behind > TRACK.to + 0.6 && lows.length === 0) return null;
   return {
     front,
     way: wayOf(winds),
