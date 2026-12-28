@@ -1,6 +1,0 @@
-{"name":"Titan","worldMs":3434,"runMs":39,"outcome":{"kind":"alive","day":1830,"event":64},"structures":30}
-first-0 {"ms":113,"eye":[-55672,9486,-34436],"star":0.21,"clock":0.366,"rain":0,"error":0,"triangles":3517207,"calls":583,"textures":14}
-b-1 {"ms":113,"eye":[-55672,9486,-34436],"star":0.19,"clock":0.356,"rain":0,"error":0,"triangles":3489026,"calls":583,"textures":14}
-again-2 {"ms":80,"eye":[-55672,9486,-34436],"star":0.21,"clock":0.366,"rain":0,"error":0,"triangles":3473840,"calls":499,"textures":14}
-c-3 {"ms":80,"eye":[-55672,9486,-34436],"star":0.22,"clock":0.377,"rain":0,"error":0,"triangles":3493468,"calls":503,"textures":14}
-again-4 {"ms":80,"eye":[-55672,9486,-34436],"star":0.21,"clock":0.366,"rain":0,"error":0,"triangles":3473840,"calls":499,"textures":14}
