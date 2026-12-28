@@ -1,7 +1,10 @@
-{"name":"Maren","worldMs":5458,"runMs":86,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-k0-135 {"ms":145,"eye":[-84345,12220,1740],"star":0.26,"clock":0.704,"rain":0,"error":0,"triangles":4016025,"calls":653,"textures":15}
-k0-170 {"ms":137,"eye":[-84345,12220,1740],"star":0.26,"clock":0.704,"rain":0,"error":0,"triangles":3865966,"calls":596,"textures":15}
-k30-135 {"ms":180,"eye":[-84345,12220,1740],"star":0.23,"clock":0.709,"rain":2.2,"error":0,"triangles":4300989,"calls":697,"textures":15}
-k30-170 {"ms":132,"eye":[-84345,12220,1740],"star":0.23,"clock":0.709,"rain":2.2,"error":0,"triangles":4078883,"calls":593,"textures":15}
-k40-135 {"ms":180,"eye":[-84345,12220,1740],"star":0.22,"clock":0.711,"rain":8.2,"error":0,"triangles":4390863,"calls":696,"textures":15}
-k40-170 {"ms":133,"eye":[-84345,12220,1740],"star":0.22,"clock":0.711,"rain":8.2,"error":0,"triangles":4168729,"calls":592,"textures":15}
+
+ RUN  v5.1.2 .
+
+(node:94333) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  214 passed (214)
+      Tests  3404 passed | 140 skipped (3544)
+   Start at  21:41:06
+   Duration  355.28s (tests 80%, import 19%, transform 1%)
