@@ -15,7 +15,8 @@ import { FARTHEST, GATE_HALF, wallsAround, type Block, type Lot } from './object
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { isCovered } from './unfolding.ts';
 import { waysOf } from './ways.ts';
-import { isTrack, spotsOf } from './yards.ts';
+import { atOnce } from './work.ts';
+import { isTrack, pairOf, spotsOf } from './yards.ts';
 
 /**
  * Half of the ground that people on foot need, and that rovers need on both lanes, in meters. A
@@ -91,6 +92,37 @@ class Taken {
   }
 }
 
+/** So many ways or things are noted between two chances for a picture. */
+const LAID_AT_ONCE = 64;
+/** Side of the squares by which lanes are found, in meters. */
+const SQUARE = 16;
+
+/** The lanes of a town by the squares that their middles lie in, so that a site asks few of them. */
+class Lanes {
+  private readonly squares = new Map<number, NearLane[]>();
+  private longest = 0;
+
+  add(from: Lane['from'], to: Lane['to'], half: number): void {
+    const [x, z] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const reach = Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + half;
+    this.longest = Math.max(this.longest, reach);
+    const square = pairOf(Math.floor(x / SQUARE), Math.floor(z / SQUARE));
+    const lane = { from, to, half, x, z, reach };
+    const there = this.squares.get(square);
+    if (there) there.push(lane);
+    else this.squares.set(square, [lane]);
+  }
+
+  /** Those that come closer to a place than some meters. */
+  *near(x: number, z: number, away: number): Generator<NearLane> {
+    const most = away + this.longest;
+    for (let i = Math.floor((x - most) / SQUARE); i <= Math.floor((x + most) / SQUARE); i += 1)
+      for (let k = Math.floor((z - most) / SQUARE); k <= Math.floor((z + most) / SQUARE); k += 1)
+        for (const lane of this.squares.get(pairOf(i, k)) ?? [])
+          if (Math.hypot(lane.x - x, lane.z - z) < away + lane.reach) yield lane;
+  }
+}
+
 /** Everything that ever stands on one place: a house, the next one there, and what people add. */
 interface Plot {
   x: number;
@@ -115,7 +147,7 @@ function beside({ x, z, sin, cos, low, high }: Plot, atX: number, atZ: number): 
 export class SiteRoom {
   private readonly plan: SettlementPlan;
   private readonly height: (x: number, z: number) => number;
-  private lanes: readonly NearLane[] | null = null;
+  private lanes: Lanes | null = null;
   /** By row, the plot that it belongs to. */
   private readonly plots = new Map<number, Plot>();
 
@@ -145,39 +177,35 @@ export class SiteRoom {
     });
   }
 
-  /** The ways of a town, and the last steps from there to each door. */
-  private allLanes(): readonly NearLane[] {
+  /** Notes the ways of a town, and the last steps from there to each door, with room for pictures. */
+  *prepare(): Generator<void, Lanes> {
+    if (this.lanes) return this.lanes;
     const { placements, paths } = this.plan;
+    const lanes = new Lanes();
+    // Rovers drive on the path itself. Where ways join, what feet wear into the ground leaves it.
+    for (const { points } of paths.filter(isTrack)) {
+      const spots = spotsOf(points);
+      spots.forEach((to, i) => {
+        lanes.add(spots[i - 1] ?? to, to, ROVERS);
+      });
+      yield;
+    }
     const ways = paths.length > 0 ? waysOf(placements, paths) : [];
-    const lanes = [
-      // Rovers drive on the path itself. Where ways join, what feet wear into the ground leaves it.
-      ...paths
-        .filter(isTrack)
-        .flatMap(({ points }) =>
-          spotsOf(points).map((to, i, all): Lane => ({ from: all[i - 1] ?? to, to, half: ROVERS })),
-        ),
-      ...ways.flatMap(({ points, half }) =>
-        points.slice(1).map((to, i): Lane => ({
-          ...{ from: points[i]!, to },
-          half: half >= TRACK ? ROVERS : FEET,
-        })),
-      ),
-      ...placements.flatMap((p, row): Lane[] => {
-        const passage = NOT_BESIDE.has(p.kind) ? null : passageOf(p, row, () => 0);
-        if (!passage) return [];
+    for (const [i, { points, half }] of ways.entries()) {
+      for (let k = 1; k < points.length; k += 1)
+        lanes.add(points[k - 1]!, points[k]!, half >= TRACK ? ROVERS : FEET);
+      if (i % LAID_AT_ONCE === 0) yield;
+    }
+    for (const [row, p] of placements.entries()) {
+      const passage = NOT_BESIDE.has(p.kind) ? null : passageOf(p, row, () => 0);
+      if (passage) {
         const [out, sill] = passage.points.map(([x, , z]) => [x, z] as const);
-        return [{ from: out!, to: sill!, half: FEET }];
-      }),
-    ];
-    return lanes.map((lane) => {
-      const { from, to } = lane;
-      return {
-        ...lane,
-        x: (from[0] + to[0]) / 2,
-        z: (from[1] + to[1]) / 2,
-        reach: Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + lane.half,
-      };
-    });
+        lanes.add(out!, sill!, FEET);
+      }
+      if (row % LAID_AT_ONCE === 0) yield;
+    }
+    this.lanes = lanes;
+    return lanes;
   }
 
   /**
@@ -250,9 +278,7 @@ export class SiteRoom {
       };
       taken.take(...inSite(other.x, other.z), half + FARTHEST, isTheirs);
     }
-    this.lanes ??= this.allLanes();
-    for (const lane of this.lanes) {
-      if (!isClose(lane.x, lane.z, reach + lane.reach)) continue;
+    for (const lane of atOnce(this.prepare()).near(at.x, at.z, reach)) {
       const near = { ...lane, from: inSite(...lane.from), to: inSite(...lane.to) };
       const [[ax, az], [bx, bz]] = [near.from, near.to];
       const half = Math.max(Math.abs(ax - bx), Math.abs(az - bz)) / 2 + lane.half;
