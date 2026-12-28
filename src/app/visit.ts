@@ -76,8 +76,6 @@ const WAITS_AT = 0.5;
 const IN_TOWN = 0.5;
 /** Milliseconds after the last change of the window until the picture takes on its size. */
 const SETTLES = 200;
-/** So many pictures of a world are drawn behind the still one, until one takes less than `quick` milliseconds. */
-const FIRST_PICTURES = { most: 5, quick: 120 };
 /** For so long, a window of a new size waits for the last picture of the old one, in milliseconds. */
 const LONGEST_PICTURE = 1000;
 /** From here to there it slows down to this share of its pace, until the room at the end is ready. */
@@ -1309,15 +1307,10 @@ export class Visit {
       if (wanted !== this.planet) return;
       view.slide = 0;
       this.slideEnd = 0;
-      // The first pictures of a world still fetch pages, shadows, and weather. Nobody has to watch that.
-      for (let i = 0; i < FIRST_PICTURES.most; i += 1) {
-        const asked = performance.now();
-        this.redraw();
-        await this.nextPicture();
-        await view.stage.drawn(MOST_FOR_CARD);
-        if (wanted !== this.planet) return;
-        if (performance.now() - asked < FIRST_PICTURES.quick) break;
-      }
+      this.redraw();
+      await this.nextPicture();
+      await view.stage.drawn(MOST_FOR_CARD);
+      if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
     } else if (arriving) this.slideTo(-1, 0);
