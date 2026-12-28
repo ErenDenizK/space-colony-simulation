@@ -14,10 +14,7 @@
  */
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import { between, bedAt, type TideBed } from '../core/land/tide-bed.ts';
 import { Noise } from './noise.ts';
-
-export { bedAt };
 
 /** Cells of the map along each side. */
 export const BED_CELLS = 1024;
@@ -47,7 +44,7 @@ const CHANNEL_WIDTH = 0.02;
 /** Channels in loose sand are far wider than deep. */
 const CHANNEL_DEPTH = 0.085;
 
-export interface SeaBed extends TideBed {
+export interface SeaBed {
   size: number;
   /** The middle of the map lies out on the flat and not at the town. */
   middle: readonly [x: number, z: number];
@@ -79,6 +76,40 @@ export interface BedCauses {
   tide: number;
   /** Height of the usual waves in meters. */
   waves: number;
+}
+
+/** Four numbers, read between the cells of a square map. */
+function between(values: Float32Array, size: number, u: number, v: number): number {
+  const i = clamp(Math.floor(u), 0, size - 2);
+  const k = clamp(Math.floor(v), 0, size - 2);
+  const a = clamp(u - i, 0, 1);
+  const b = clamp(v - k, 0, 1);
+  const at = k * size + i;
+  return lerp(
+    lerp(values[at]!, values[at + 1]!, a),
+    lerp(values[at + size]!, values[at + size + 1]!, a),
+    b,
+  );
+}
+
+/**
+ * Height of the bed above high water at a place, or null beyond the map. A hollow that lies below the
+ * sea without being a part of it counts as high as the sea. Its water comes from the map.
+ */
+export function bedAt(
+  { heights, size, half, middle, isSea, ebb }: SeaBed,
+  x: number,
+  z: number,
+): number | null {
+  const [u, v] = [(x - middle[0]) / half, (z - middle[1]) / half];
+  if (Math.max(Math.abs(u), Math.abs(v)) > 0.985) return null;
+  const [i, k] = [(u * 0.5 + 0.5) * size - 0.5, (v * 0.5 + 0.5) * size - 0.5];
+  const own = between(heights, size, i, k);
+  const least = 0.06 - ebb;
+  if (own >= least) return own;
+  const isOpen =
+    isSea[clamp(Math.round(k), 0, size - 1) * size + clamp(Math.round(i), 0, size - 1)];
+  return isOpen ? own : least;
 }
 
 /** Mean over a square of 2r + 1 cells, three times, which comes close to a bell. */
