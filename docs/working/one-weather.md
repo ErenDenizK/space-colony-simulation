@@ -193,6 +193,7 @@ The first column but one comes from 360 visits for each world, so it is good to 
 | By night the rain shone gray and a flash looked pale | The light of the night was added below the cloud as if there were none |
 | Behind the storm the sky was olive | In part true, see [0084](../decisions/0084-one-weather.md). In part light of the sky taken at the town, where a low star has left no blue, and not on top of the cloud |
 | Behind the storm, a yellow mist hid the land and the bow | A shower takes about two thirds of the haze out of the air now (`WASHED`), and where its cloud gets thin behind, more light comes through (`thinsAt`) |
+| Under a storm, the steam over the lava lake stood there like a lamp, cut off by a line full of grains | It got the full star, as if there were no deck, and it was either all before a cloud or all behind it. Now it is gray there and red from its lake, and part of it stands before the cloud |
 | Water and ground lit up before the sky did | They looked for the low star at a nearer place in the cloud than the air did |
 | The same moment had other flashes when the days ran backward | A flash took its place from the moment that asked first. Now the start of its two seconds decides |
 

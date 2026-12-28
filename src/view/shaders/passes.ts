@@ -1,5 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
+import { TEAR } from '../../core/planet/weather-systems.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
@@ -559,6 +560,10 @@ Cloud plumeOf(vec3 ray, float t1) {
   if (lake <= 0.0 || length(to - ray * ahead) > lake * 14.0) return plume;
   vec3 up = normalize(uCrater.xyz - uCenter);
   float room = max(uCloud.w - length(uCrater.xyz - uCenter) + uRadius, lake);
+  // Below a closed deck, steam is gray. In full light it would stand there like a lamp.
+  float opens = 1.0;
+  if (uCloud.x > 0.0) opens = mix(min(openFor(uCrater.xyz - uCenter), 1.0 - starShut(uCrater.xyz)), 1.0, uFar);
+  float gray = mix(max(uShower.w, 0.0), 1.0, opens);
   float thick = 0.0;
   vec3 light = vec3(0.0);
   for (int k = 0; k < PUFFS; k++) {
@@ -586,7 +591,7 @@ Cloud plumeOf(vec3 ray, float t1) {
     float sine = dot(p, uStarDirection) / length(p);
     // The side toward the star is brighter.
     float side = 0.5 + 0.5 * dot(normalize(beside * sqrt(near) - ray * size * 0.5), uStarDirection);
-    vec3 day = uStarLight * (starlightAt(height, sine) * 0.26 * (0.3 + side) + skyAt(height, sine) / PI * 0.8);
+    vec3 day = uStarLight * (starlightAt(height, sine) * 0.26 * (0.3 + side) * opens + skyAt(height, sine) / PI * 0.8 * gray);
     float gap = rise / (lake * 1.5);
     light += part * (day + uNight * 0.7 + uCraterLight / (1.0 + gap * gap));
     thick += part;
@@ -1363,6 +1368,19 @@ void main() {
   }
   filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
+  if (plume.kept < 1.0 && first.kept < 1.0) {
+    // The plume is far thicker than one distance can say. Where a cloud hangs about as far away, part of
+    // the plume stands before it and the rest behind, or their border would be a line full of grains.
+    float before = smoothstep(-1.0, 1.0, (first.at - plume.at) / max(3.0 * uCrater.w, 0.3 * plume.at));
+    float keeps = 1.0 - (1.0 - plume.kept) * before;
+    vec3 glows = plume.light / max(1.0 - plume.kept, 1e-3);
+    float rest = plume.kept / max(keeps, 1e-4);
+    first.light += first.kept * glows * (1.0 - rest);
+    first.kept *= rest;
+    plume.light = glows * (1.0 - keeps);
+    plume.kept = keeps;
+    plume.at = min(plume.at, first.at - 1.0);
+  }
 
   // Air over the open sea gets nearly no light from below, and that makes the sea dark. Where a ray
   // ends in clouds or in space, the whole planet lies below it.
@@ -1431,10 +1449,12 @@ void main() {
     float near = 0.0;
     if (uShower.z > 0.0) {
       vec2 low = fromLow(site);
-      part = armPart(low);
+      vec2 over = armOver(low);
+      part = over.x;
       near = showerNear(low);
-      // Rain washes the air, so behind a shower one sees far, and a low star lights hardly any haze.
-      haze *= 1.0 - WASHED * near * smoothstep(0.15, 0.8, part);
+      // Rain washes the air, so behind a shower one sees far, and a low star lights hardly any haze. The
+      // haze is back before the next front comes around, as the torn deck behind it is.
+      haze *= 1.0 - WASHED * near * smoothstep(0.15, 0.8, part) * (1.0 - smoothstep(${TEAR.closing.toFixed(2)}, ${TEAR.shut.toFixed(2)}, over.y));
     }
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
@@ -1493,6 +1513,13 @@ void main() {
     vec3 gained = source * (1.0 - stay) / lost;
 
     // A cloud inside this step splits it in two.
+    if (plume.at < min(tb, min(first.at, second.at))) {
+      // It may share this step with the cloud behind it, which must not hide it.
+      float share = clamp((plume.at - ta) / max(dt, 1e-3), 0.0, 1.0);
+      light += kept * (gained * share * (1.0 - plume.kept) + pow(stay, vec3(share)) * plume.light);
+      kept *= plume.kept;
+      plume.at = 1e9;
+    }
     if (first.at < tb) {
       float share = clamp((first.at - ta) / max(dt, 1e-3), 0.0, 1.0);
       light += kept * gained * share;
