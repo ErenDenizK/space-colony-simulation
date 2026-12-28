@@ -132,21 +132,11 @@ vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
 }
 `;
 
-/**
- * How a lamp looks to an eye that has learned to tell the tones of thick air apart. What lies out
- * there needs that contrast. A window has enough of its own, and would burn out to one white.
- */
-const SEEN = /* glsl */ `
-uniform vec2 uLampSeen; // light that contrast leaves as it is, and how much of the rest to take back
-/** Share that is left of light from a lamp, by how strong it is in units of \`uWindowLight\`. */
-float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)); }
-`;
-
 const LAMPS = /* glsl */ `
-${SEEN}
 /** Slivers of a plain mesh can have corners that face opposite ways. */
 vec3 unit(vec3 v) { return dot(v, v) > 1e-8 ? normalize(v) : vec3(0.0, 1.0, 0.0); }
 uniform sampler2D uLit;
+uniform float uOutside; // room of the lamps outside, or -1
 #ifdef HOSTED
 uniform sampler2D uPlaces; // place in the world and room of each lamp around a guest
 uniform float uFirstGuest;
@@ -156,14 +146,12 @@ uniform vec4 uLamps[8]; // place, room
 uniform vec4 uLampShape[8]; // color, half the length of a row
 vec4 lampAt(int i, int row) { return uLamps[i]; }
 #endif
-/** How bright a room looks whose lamps give so much light together. */
-float roomLevelOf(float sum) { return sum > 1.0 ? 1.0 + 0.35 * log(sum) : sum; }
-/** The same, with all lamps that burn in it. */
+/** How bright a room is, with all lamps that burn in it. */
 float roomLevel(int room, int row) {
   float sum = 0.0;
   for (int i = 0; i < 8; i++)
     if (int(lampAt(i, row).w + 0.5) == room) sum += texelFetch(uLit, ivec2(i, row), 0).r;
-  return roomLevelOf(sum);
+  return sum > 1.0 ? 1.0 + 0.35 * log(sum) : sum;
 }
 `;
 
@@ -196,7 +184,7 @@ export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
 ${EARTHEN}
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 projectionMatrix;
@@ -225,7 +213,6 @@ uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 uniform vec3 uPlain;
-uniform float uOutside; // room of the lamps outside, or -1
 uniform float uSuited; // 1 for people in suits
 uniform vec2 uHood; // number of the joint that carries the hood, and where it begins on who sits
 uniform vec3 uDyes[2]; // of the suits here: the usual one, and the other
@@ -271,7 +258,7 @@ void main() {
   if (earth || deck) finish = ${FINISH.solid};
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
-  if (finish == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5)) {
+  if (finish == 1 && (uAirShape.w > 0.5 || uAfloat.z > 0.5)) {
     // There is no soil on a deck.
     at = vec3(0.0);
   } else if (finish == 1) {
@@ -543,7 +530,7 @@ vec3 cracked(vec3 color, float crack, float pixel) {
 vec3 settling() {
   // At sea it is salt.
   if (uAfloat.z > 0.5) return vec3(0.42, 0.42, 0.405);
-  return uCloudWorld > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
+  return uAirShape.w > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
 }
 
 /** How much of a surface that faces up so far is hidden by the frost of a cold building. */
@@ -561,9 +548,7 @@ vec3 fadedPaint(vec3 color, vec3 tone) {
 
 /** Light from all lamps that burn in a room, for a surface that stands so free. */
 vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
-  // First the lamp that throws shadows, if one here does, and then all others.
-  vec4 first = vec4(0.0);
-  vec4 others = vec4(0.0);
+  vec3 sum = vec3(0.0);
   for (int i = 0; i < 8; i++) {
     int row = int(vState.x + 0.5);
     vec4 at = lampAt(i, row);
@@ -583,54 +568,15 @@ vec3 lampsOf(int room, vec3 p, vec3 n, float free) {
     to -= along * clamp(dot(to, along), -uLampShape[i].w, uLampShape[i].w);
 #endif
     float d2 = dot(to, to);
-    bool isFirst = distance(lamp, uLampPosition.xyz) < 0.05 && uLampPosition.w > 0.0;
-    float reach = isFirst ? lampInside(p, n) : 1.0;
+    float reach = distance(lamp, uLampPosition.xyz) < 0.05 && uLampPosition.w > 0.0 ? lampInside(p, n) : 1.0;
     // Pale walls all around throw much of the light back, so surfaces that face away are not black.
     float facing = clamp(dot(n, to) / sqrt(d2 + 1e-4) * 0.62 + 0.38, 0.0, 1.0);
     float direct = pow(facing, 1.5) / (0.4 + 0.36 * d2) * mix(0.3, 1.0, reach) * mix(0.3, 1.0, free);
-    vec4 given = vec4(tint * lit * (direct * 1.7 + 0.2 * free * free), lit);
-    if (isFirst) first += given;
-    else others += given;
+    sum += tint * lit * (direct * 1.7 + 0.2 * free * free);
   }
-  // Light without shadows would fill those of the first lamp, so the others only go along with it.
-  vec4 all = first + others * (first.w > 0.0 ? 0.35 : 1.0);
-  // A room with five lamps on is a little brighter than with one, because an eye gets used to it.
-  vec3 sum = all.rgb * roomLevelOf(first.w + others.w) / max(all.w, 1e-4);
-  // Right beside a lamp nothing gets brighter any more, or walls and floors there would be white.
-  float gray = grayOf(sum);
-  float held = min(gray, 2.9);
-  sum *= held / max(gray, 1e-4) * 0.9 / (1.0 + held * (0.55 + 0.12 * held));
-  return sum * lampSeen(grayOf(sum));
+  // A room with five lamps on is brighter than with one, but an eye gets used to it.
+  return sum * 0.9 / (1.0 + 0.55 * grayOf(sum));
 }
-
-#ifndef HOSTED
-/** Walls that a lamp reaches from farther off are more red than it is. */
-const vec3 AMBER = vec3(1.0, 0.74, 0.46);
-/**
- * A window that is too far away for a room behind it is one flat pane. It still shows where its
- * lamp hangs: the closer the way of sight passes by the lamp, the brighter the pane is there.
- */
-vec3 paneOf(int room, vec3 p, vec3 onward) {
-  float near = 0.0;
-  float most = 0.0;
-  int row = int(vState.x + 0.5);
-  for (int i = 0; i < 8; i++) {
-    vec4 at = lampAt(i, row);
-    if (int(at.w + 0.5) != room) continue;
-    float lit = texelFetch(uLit, ivec2(i, row), 0).r;
-    if (lit <= 0.0) continue;
-    vec3 to = vPlace * vec4(at.xyz, 1.0) - p;
-    vec3 along = normalize(vPlace[0]);
-    to -= along * clamp(dot(to, along), -uLampShape[i].w, uLampShape[i].w);
-    vec3 beside = to - onward * max(dot(to, onward), 0.0);
-    near += lit / (1.0 + dot(beside, beside) / 0.3);
-    most = max(most, lit);
-  }
-  if (most <= 0.0) return vec3(1.0);
-  float form = min(near / most, 1.2);
-  return mix(AMBER * 0.5, vec3(1.25), form);
-}
-#endif
 
 /**
  * A raft stays in the water that it lies in. So its pipes are dark and wet up to where waves reach,
@@ -671,18 +617,10 @@ vec3 coursed(vec3 color, float pixel) {
   // Between two courses runs a joint, where the upper one has not quite covered the lower.
   float joint = smoothstep(0.16 + pixel / 0.31, 0.02, min(fract(high), 1.0 - fract(high)));
   color *= 1.0 + (0.24 * lots.x - 0.2 * joint) * seen + 0.3 * lots.y;
-  float around = atan(vLocal.z, vLocal.x);
-  vec2 at = vec2(around * 1.6 + 9.0 * home + 0.35 * sin(vLocal.y * 1.7 + home * 9.0), vLocal.y / 1.3 + home * 5.0);
-  vec2 cell = floor(at);
+  float turn = atan(vLocal.z, vLocal.x) * 1.6 + 9.0 * home;
+  vec2 cell = vec2(floor(turn + 0.35 * sin(vLocal.y * 1.7 + home * 9.0)), floor(vLocal.y / 1.3 + home * 5.0));
   float mended = luckOf(cell.x + 7.0 * cell.y, home + 0.37);
-  if (mended > 0.86) {
-    // A hand smears the filling out, so it ends nowhere in a line, also not where the angle begins anew.
-    vec2 inside = min(at - cell, 1.0 - (at - cell));
-    float wide = length(vLocal.xz);
-    float edge = min(min(inside.x * wide / 1.6, (PI - abs(around)) * wide), inside.y * 1.3);
-    float smeared = smoothstep(0.02, 0.5, edge + 0.4 * (texture(uNoise, vLocal / 1.7).g - 0.5));
-    color *= mix(1.0, mended > 0.93 ? 1.35 : 0.7, smeared);
-  }
+  if (mended > 0.86) color *= mended > 0.93 ? 1.35 : 0.7;
   float gray = dot(color, vec3(0.3, 0.6, 0.1));
   color = mix(color, vec3(gray) * vec3(1.12, 1.0, 0.86), 0.65 * luckOf(3.0, home));
   return color * mix(0.6, 1.4, luckOf(5.0, home));
@@ -808,7 +746,7 @@ vec3 shaded() {
     float size = length(vPlace[0]);
     color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
   } else {
-    bool cloud = uCloudWorld > 0.5;
+    bool cloud = uAirShape.w > 0.5;
     vec3 grime = settling();
     vec4 speckled = texture(uNoise, vPosition / 7.0);
     float speck = speckled.g;
@@ -979,7 +917,7 @@ vec3 shaded() {
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
     // Clouds are darkest along the horizon. See \`AIR_FRAGMENT\`.
     if (closes > 0.0) sky = mix(sky, light.sky / (PI * max(open, 0.2)) * 3.0 / 7.0 * (1.0 + 2.0 * max(dot(mirrored, up), 0.0)), closes);
-    sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
+    sky = (sky + flashMirrored(vPosition, mirrored)) * smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
     float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp();
     float facing = max(dot(n, key.to), 0.0);
@@ -988,14 +926,8 @@ vec3 shaded() {
   }
 
   result += color * uWindowLight * vTrait.w * 0.04;
-  if (finish == 3 || finish == 4) {
-    vec3 lamp = finish == 3 ? vColor * 1.6 : vec3(1.0, 0.78, 0.5) * vTrait.x * 1.15;
-    lamp *= vKind.z;
-#ifndef HOSTED
-    if (finish == 3) lamp *= paneOf(room, vPosition, -eye);
-#endif
-    result += uWindowLight * lamp * lampSeen(grayOf(lamp));
-  }
+  if (finish == 3) result += uWindowLight * vColor * vKind.z * 1.6;
+  if (finish == 4) result += uWindowLight * vec3(1.0, 0.78, 0.5) * vKind.z * vTrait.x * 1.15;
   return result;
 }
 
@@ -1134,7 +1066,7 @@ in vec3 position;
 in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform vec3 uAfloat;
 in vec4 normal;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
@@ -1150,7 +1082,7 @@ void main() {
   vec3 here = position;
   vec3 n = vec3(0.0, 1.0, 0.0);
   moved(here, n);
-  vec3 at = finishOf() == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
+  vec3 at = finishOf() == 1 && (uAirShape.w > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
   if (wreck > 0.0 && isTakenApart(state.w)) {
     // Walls end where the picture cuts them, and the roof throws no shadow on the floor any more.
     float left = leftOf(wreck);
@@ -1180,10 +1112,9 @@ uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform float uPixelRatio;
 uniform float uFar; // 1 for an eye in orbit
-uniform float uCloudWorld;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform float uDarkness; // 1 by night, 0 by day
 uniform vec3 uHaze;
-uniform float uHazeHeight;
 in vec3 position;
 in vec4 facing; // direction the window looks, area in square meters
 in vec3 tint;
@@ -1194,16 +1125,15 @@ void main() {
   vec3 toEye = cameraPosition - stands;
   float away = length(toEye);
   float side = sqrt(facing.w) * uPixelsPerRadian / away; // width of the window in pixels
-  // The drawn window takes over where it is large enough to see. By night that is later, so that a
-  // town can be found from afar. By day a point would lie on the window as a flat yellow spot.
-  float need = 1.0 - smoothstep(mix(2.0, 3.0, uDarkness), mix(5.0, 9.0, uDarkness), side / uPixelRatio);
+  // The drawn window takes over where it is large enough to see.
+  float need = 1.0 - smoothstep(3.0, 9.0, side / uPixelRatio);
   float ahead = dot(facing.xyz, toEye / away);
   float seen = mix(smoothstep(-0.25, 0.5, ahead), 1.0, smoothstep(600.0, 9000.0, away) * 0.85);
   float size = 2.6 * uPixelRatio;
   // Far away, light spreads over a fixed spot and dims. By night it does so slowly, so that it can be
   // found. By day it dims as fast as light really does, or a town would glow brighter than its roofs in
   // the sun. Under thick smog nobody finds it from orbit either.
-  float hidden = uFar * (1.0 - uCloudWorld) * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
+  float hidden = uFar * (1.0 - uAirShape.w) * smoothstep(1.0, 3.0, uHaze.g * uAirShape.z);
   float share = min(side * side / (size * size), 1.0);
   float level = mix(share, pow(share, mix(0.17, 1.0, hidden)), uDarkness);
   vTint = tint * level * need * seen;
@@ -1235,7 +1165,7 @@ uniform vec3 uEye;
 uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec3 uHaze;
-uniform float uHazeHeight;
+uniform vec4 uAirShape; // see \`AIR\`
 uniform vec4 uThin; // see \`airHeight\`
 in vec3 position;
 in vec4 tint;
@@ -1248,7 +1178,7 @@ float hazeBefore(vec3 way) {
   if (ahead <= 0.0) return 0.0;
   float lowest = max(length(from + way * ahead) - uRadius, 0.0);
   float high = max(lowest * uThin.x - uThin.y, 0.0);
-  return uHaze.g * exp(-high / uHazeHeight) * sqrt(6.283 * uRadius * uHazeHeight * uThin.x);
+  return uHaze.g * exp(-high / uAirShape.z) * sqrt(6.283 * uRadius * uAirShape.z * uThin.x);
 }
 
 void main() {

@@ -2,9 +2,7 @@
 
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONTACT_REACH, contactOf } from '../../src/view/contact.ts';
-import { CONTACT_SIZE, type Contact } from '../../src/view/objects/outline.ts';
-import { channel } from './outlines.ts';
+import { CONTACT_REACH, CONTACT_SIZE, contactOf, type Contact } from '../../src/view/contact.ts';
 
 /** A model made of boxes, each with its size and the middle of its lowest side. */
 function modelOf(...boxes: (readonly [wide: number, high: number, deep: number, ...number[]])[]) {
@@ -33,7 +31,7 @@ describe('where a thing touches the ground', () => {
   )!;
 
   it('is below its feet and not below what they carry', () => {
-    const [away, awayLow] = [channel(contact, 'away'), channel(contact, 'awayLow')];
+    const { away, awayLow } = contact;
     expect(at(contact, away, 2, 0)).toBeLessThan(-0.1);
     // Halfway between both feet.
     expect(at(contact, away, 0, 0)).toBeCloseTo(1.8, 0);
@@ -44,7 +42,7 @@ describe('where a thing touches the ground', () => {
   });
 
   it('tells a foot from a wall', () => {
-    const [wide, wideLow] = [channel(contact, 'wide'), channel(contact, 'wideLow')];
+    const { wide, wideLow } = contact;
     expect(at(contact, wide, 2, 0)).toBeCloseTo(0.2, 1);
     expect(at(contact, wideLow, 0, 2.2)).toBeGreaterThan(0.9);
   });
@@ -58,21 +56,13 @@ describe('where a thing touches the ground', () => {
     ] as const) {
       const both = contactOf(modelOf(room, flat))!;
       for (const x of [2.5, 3.5, 4.4]) {
-        expect(at(both, channel(both, 'away'), x, 0)).toBeCloseTo(
-          at(alone, channel(alone, 'away'), x, 0),
-          0,
-        );
-        expect(at(both, channel(both, 'awayLow'), x, 0)).toBeCloseTo(
-          at(alone, channel(alone, 'awayLow'), x, 0),
-          0,
-        );
+        expect(at(both, both.away, x, 0)).toBeCloseTo(at(alone, alone.away, x, 0), 0);
+        expect(at(both, both.awayLow, x, 0)).toBeCloseTo(at(alone, alone.awayLow, x, 0), 0);
       }
     }
     // A step of 0.3 m gathers less than a wall does.
     const step = contactOf(modelOf([4, 0.3, 4, 0, 0, 0]))!;
-    expect(at(step, channel(step, 'wideLow'), 2.3, 0)).toBeLessThan(
-      0.7 * at(alone, channel(alone, 'wideLow'), 2.3, 0),
-    );
+    expect(at(step, step.wideLow, 2.3, 0)).toBeLessThan(0.7 * at(alone, alone.wideLow, 2.3, 0));
   });
 
   it('is known as far around as any drift reaches', () => {
@@ -92,8 +82,8 @@ describe('where a thing touches the ground', () => {
         ] as const),
       ),
     )!;
-    expect(at(home, channel(home, 'awayInside'), 0, -2)).toBeLessThan(-1.5);
-    expect(at(home, channel(home, 'awayInside'), 0, 2)).toBeGreaterThan(1.5);
+    expect(at(home, home.awayInside, 0, -2)).toBeLessThan(-1.5);
+    expect(at(home, home.awayInside, 0, 2)).toBeGreaterThan(1.5);
   });
 
   it('is nowhere for what hangs in the air, and open for what has not arrived', () => {
