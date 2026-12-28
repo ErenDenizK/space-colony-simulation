@@ -1,25 +1,29 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Triple } from '../../objects/src/body/skeleton.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import {
   FOUNDING_REHEARSAL,
   sharedExperiment,
   SharedLife,
+  TRIAL,
   withWorkUnderWay,
 } from '../../src/core/shared.ts';
 import { ABOARD } from '../../src/view/errands.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
-import { DOLLY, FORK_LONG } from '../../src/view/objects/haulage.ts';
+import { CART, DOLLY, FORK_LONG } from '../../src/view/objects/haulage.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { LOAD_VARIANTS, piecesOn, RACK } from '../../src/view/objects/plots.ts';
 import { PORCH } from '../../src/view/objects/porch.ts';
-import { afterActs, MOST_ACTS, type RaisedModel } from '../../src/view/objects/raising.ts';
+import { afterActs, MOST_ACTS, Raising, type RaisedModel } from '../../src/view/objects/raising.ts';
+import { actVariant, scaffoldAround, stickVariant } from '../../src/view/objects/scaffold.ts';
 import { besideOf, isIn, isThrough, routeAround, type Block } from '../../src/view/routes.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { isBehind } from '../../src/view/sites.ts';
 import { panelsAt } from '../../src/view/survey/panels.ts';
 import type { Survey } from '../../src/view/survey/survey.ts';
+import type { Outsider } from '../../src/view/traffic.ts';
+import { Works } from '../../src/view/works.ts';
 import { Living, placeOn } from './living.ts';
 
 const survey = JSON.parse(readFileSync('shared/founding-trial.json', 'utf8')) as Survey;
@@ -30,6 +34,8 @@ function stateOn(day: number, rehearsal = 0): ColonyState {
   lives.set(rehearsal, life);
   return structuredClone(withWorkUnderWay(life.on(day)));
 }
+const trial = new SharedLife(TRIAL);
+const stateOfTrial = (day: number): ColonyState => structuredClone(withWorkUnderWay(trial.on(day)));
 /** A week there takes an hour in front of the quiet window. */
 const DAYS_PER_SECOND = 7 / 3600;
 /** The first house of the rehearsal: its plot, and the day on which the state has it. */
@@ -81,7 +87,12 @@ const HELD = new Map<ObjectKind, number>([
   ['rake', 1.3],
   ['rammer', 1.3],
   ['dolly', AT_HAND],
+  ['loose-piece', 1.45],
 ]);
+/** Of these, one is there only while somebody has it, or while it belongs to an act. */
+const PASSING = new Set<ObjectKind>(['loose-piece', 'scaffold-stick']);
+/** A panel gets no higher than onto a cart, over whose edge somebody lifts it, in meters. */
+const PANEL_UP = CART.bed + 0.05;
 /** What lies along x from its beginning, as a bar does. */
 const BARS = new Set<ObjectKind>(['scaffold-stick', 'fork-part', 'rake', 'rammer', 'dolly']);
 /** Nobody holds a bar whose lower end is higher than this without a fork, in meters. */
@@ -96,6 +107,43 @@ const CARTS = new Map<ObjectKind, { width: number; depth: number }>([
 ]);
 /** Nothing in a hand gets farther than this from one picture to the next, in meters. */
 const MOST_STEP = 0.4;
+
+/**
+ * Finds for each thing the one of the last picture that it was. Things of one kind look the same, so
+ * those belong together that are nearest to each other, and what is left has come or gone.
+ */
+function matched(
+  before: readonly Placement[],
+  now: readonly Placement[],
+): { was: ReadonlyMap<Placement, Placement>; gone: Placement[] } {
+  const pairs = now
+    .flatMap((one) =>
+      before
+        .filter((old) => old.kind === one.kind && old.variant === one.variant)
+        .map((old) => ({ one, old })),
+    )
+    .map((pair) => ({ ...pair, step: stepOf(pair.old, pair.one) }))
+    .sort((a, b) => a.step - b.step);
+  const was = new Map<Placement, Placement>();
+  const left = new Set(before);
+  for (const { one, old } of pairs) if (!was.has(one) && left.delete(old)) was.set(one, old);
+  return { was, gone: [...left] };
+}
+
+/** How much of the scaffold and of the cloth of each house stands still, by its row. */
+const standingOf = ({ colony }: Living): Map<number, string> =>
+  new Map(
+    colony.covers
+      .filter(({ over }) => colony.plan.placements[over]!.kind === 'house')
+      .map(({ over, scaffold, cover }) => [over, `${scaffold} ${cover}`]),
+  );
+/** What belongs to the acts at which people are. */
+const inWork = ({ told }: Living): string =>
+  told.moving
+    .filter(({ kind }) => kind === 'scaffold-stick' || kind === 'cloth-act')
+    .map(({ kind, variant }) => `${kind} ${variant}`)
+    .sort()
+    .join();
 
 /** What goes up at a site or comes down, with its place, and how much of it is there. */
 function actsOf(living: Living): { name: string; x: number; z: number; built: number }[] {
@@ -131,7 +179,8 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
   const seen = new Set<string>();
   let before = new Map<string, number>();
   let held: Placement[] = [];
-  let still = '';
+  let still = standingOf(living);
+  let work = inWork(living);
   let carried = 0;
   let met = 0;
   living.watch(seconds, () => {
@@ -165,18 +214,42 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
               (['x', 'z', 'heading'] as const).every((key) => old[key] === wagon[key]),
           ),
       );
+    const nearestTo = (one: Placement): number => {
+      // The nearest place of a bar counts.
+      const long = BARS.has(one.kind) ? objectModel(one.kind, one.variant).width / 2 : 0;
+      const flat = long * Math.cos(one.roll ?? 0);
+      return Math.min(
+        ...living.people.flatMap((p) =>
+          [0, 0.25, 0.5, 0.75, 1].map((share) =>
+            Math.hypot(
+              p.x - one.x - Math.cos(one.heading) * flat * share,
+              p.z - one.z + Math.sin(one.heading) * flat * share,
+            ),
+          ),
+        ),
+      );
+    };
+    const standing = standingOf(living);
+    const nowInWork = inWork(living);
+    const { was: earlier, gone } = matched(held, living.told.moving);
     for (const one of living.told.moving) {
       const reach = HELD.get(one.kind);
       if (reach === undefined) continue;
       const kind = `${one.kind} ${one.variant}`;
-      // Things of one kind look the same, so each is the one that was nearest to it.
-      const [was] = held
-        .filter((old) => old.kind === one.kind && old.variant === one.variant)
-        .map((old) => ({ ...old, step: stepOf(old, one) }))
-        .sort((a, b) => a.step - b.step);
-      if (!was) continue;
+      if (one.kind === 'loose-piece') {
+        const up = one.y - living.colony.floorAt(one.x, one.z);
+        expect(up, `${kind} floats on day ${living.day}`).toBeLessThan(PANEL_UP);
+      }
+      const was = earlier.get(one);
+      if (!was) {
+        // It comes off a rack, into the hands of whoever stands there.
+        if (one.kind === 'loose-piece' && held.length > 0)
+          expect(nearestTo(one), `${kind} comes alone on day ${living.day}`).toBeLessThan(reach);
+        continue;
+      }
+      const far = stepOf(was, one);
       // A lamp that stood until now was not among what moves.
-      const step = one.kind === 'deck-lamp' && was.step > 5 ? 0 : was.step;
+      const step = one.kind === 'deck-lamp' && far > 5 ? 0 : far;
       if (step < 1e-6 && was.heading === one.heading && was.roll === one.roll) continue;
       expect(step, `${kind} jumps on day ${living.day}`).toBeLessThan(MOST_STEP);
       // A fork carries a high bar, which may push another one ahead of it.
@@ -190,22 +263,24 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
       if (!CARTS.has(one.kind) && rides(one)) continue;
       // Its lowest part is the one in the hands, and the others slide out of it.
       if (one.kind === 'fork-part' && one.variant > 0) continue;
-      // The nearest place of a bar counts.
-      const long = BARS.has(one.kind) ? objectModel(one.kind, one.variant).width / 2 : 0;
-      const flat = long * Math.cos(one.roll ?? 0);
-      const nearest = Math.min(
-        ...living.people.flatMap((p) =>
-          [0, 0.25, 0.5, 0.75, 1].map((share) =>
-            Math.hypot(
-              p.x - one.x - Math.cos(one.heading) * flat * share,
-              p.z - one.z + Math.sin(one.heading) * flat * share,
-            ),
-          ),
-        ),
-      );
-      expect(nearest, `${kind} moves alone on day ${living.day}`).toBeLessThan(reach);
+      expect(nearestTo(one), `${kind} moves alone on day ${living.day}`).toBeLessThan(reach);
       seen.add(kind);
     }
+    for (const one of gone) {
+      if (!PASSING.has(one.kind)) continue;
+      // The bars of an act that is over belong to what stands still from now on.
+      const isPart = one.kind === 'scaffold-stick' && [...standing].join() !== [...still].join();
+      if (isPart) continue;
+      const kind = `${one.kind} ${one.variant}`;
+      expect(nearestTo(one), `${kind} vanishes on day ${living.day}`).toBeLessThan(
+        HELD.get(one.kind)!,
+      );
+    }
+    // What stands still changes only by an act that has just begun or is just over.
+    for (const [over, share] of standing)
+      if (still.has(over) && still.get(over) !== share)
+        expect(nowInWork, `row ${over} changes by itself on day ${living.day}`).not.toBe(work);
+    [still, work] = [standing, nowInWork];
     for (const porch of moving(living, 'porch')) {
       const long = [
         ...moving(living, 'dolly').map((one) => ({ one, ends: [0, DOLLY.long] })),
@@ -229,10 +304,6 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
       .filter(({ kind }) => CARTS.has(kind))
       .map((cart) => ({ ...cart, ...CARTS.get(cart.kind)!, isParked: stands(cart) }));
     held = living.told.moving.filter(({ kind }) => HELD.has(kind));
-    const covers = living.colony.covers.map((c) => `${c.over} ${c.scaffold} ${c.cover}`).join();
-    // What stands still changes only by the very act that has just been over.
-    if (still && covers !== still) expect(living.people.length).toBeGreaterThan(0);
-    still = covers;
     carried += moving(living, 'loose-piece').length > 0 ? 1 : 0;
     const racks = living.told.placements.filter(
       ({ kind, variant }, row) =>
@@ -277,6 +348,20 @@ describe('ways around what stands close together', () => {
     expect(way[0]).toEqual([1, 2]);
     expect(isIn(porch, way[1]!)).toBe(false);
     way.slice(1).forEach((to, i) => expect(isThrough(house, way[i]!, to)).toBe(false));
+  });
+
+  it('are found without asking each box again for every way past it', () => {
+    let asked = 0;
+    const boxes = Array.from({ length: 24 }, (_, i): Block => ({
+      ...{ x: 3 * (i % 6), z: 3 * Math.floor(i / 6), width: 2, depth: 1 },
+      get heading() {
+        asked += 1;
+        return 0.3 * i;
+      },
+    }));
+    const way = routeAround(boxes, [-3, -3], [19, 13]);
+    expect(way.length).toBeGreaterThan(2);
+    expect(asked).toBeLessThan(9000);
   });
 
   it('lead past a cart where nothing else leaves room, but not through a wall', () => {
@@ -417,6 +502,90 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     expect(pileOf(living)).toBe(0);
   });
 
+  it('gets no wagon any more once its scaffold is gone', () => {
+    const living = townOn(99.1, 14);
+    const stood = moving(living, 'gear-wagon').map(({ x, z }) => `${x} ${z}`);
+    living.watch(240, () =>
+      expect(moving(living, 'gear-wagon').map(({ x, z }) => `${x} ${z}`)).toEqual(stood),
+    );
+  });
+
+  it('gets cleared once it is done and nobody comes any more', () => {
+    const { colony } = townOn(98, 14);
+    const cover = colony.covers.find(({ over }) => colony.plan.placements[over]!.plot === 6)!;
+    const works = new Works(() => 0);
+    const site = { plot: 6, panels: 0, cover, racks: [], way: [0, 0, 20, 0] };
+    const yard = {
+      racks: [],
+      panels: 0,
+      way: [9, 9],
+      gate: { spot: [50, 50], heading: 0 },
+    } as const;
+    works.follow([{ ...site, done: 0.95 }], yard, () => [], true);
+    works.follow([{ ...site, done: 1, way: [] }], yard, () => [], false);
+    const outside = (homeward: boolean): Outsider[] => [
+      {
+        ...{
+          figure: 0,
+          person: 1,
+          homeward,
+          there: null,
+          errand: { kind: 'build', to: { site: 6 } },
+        },
+        ...{ kind: 'walker', variant: 0, x: 0, y: 0, z: 0, heading: 0, scale: 1 },
+      } as unknown as Outsider,
+    ];
+    // Somebody is on their way there.
+    for (let i = 0; i < 100; i += 1) works.at(i, outside(false));
+    expect(works.isLeft(6)).toBe(false);
+    for (let i = 100; i < 130; i += 1) works.at(i, outside(true));
+    expect(works.isLeft(6)).toBe(false);
+    for (let i = 130; i < 150; i += 1) works.at(i, []);
+    expect(works.isLeft(6)).toBe(true);
+  });
+
+  it('is left in order by those who are still there when the state has it', () => {
+    // Its work ends right before a step of the calendar. Here, people have less time for that.
+    const living = new Living(place, stateOn(90, 14), 97.9, 6 * DAYS_PER_SECOND);
+    living.colony.near = { x: -53.5, z: -5 };
+    living.watch(0.1);
+    while (living.day < 100.01) living.watch(1);
+    const plot = 6;
+    const { colony } = living;
+    const isCovered = (): boolean =>
+      colony.covers.some(({ over }) => colony.plan.placements[over]!.plot === plot);
+    const atWork = living.people.filter(({ errand }) => {
+      const to = errand?.to;
+      return to && 'site' in to && to.site === plot;
+    });
+    expect(atWork.length).toBeGreaterThan(0);
+    expect(isCovered()).toBe(true);
+    living.grow(stateOn(100, 14));
+    living.watch(0.1);
+    const now = new Set(living.people.map(({ person }) => person));
+    for (const { person } of atWork) expect(now, 'those at work').toContain(person);
+    const wagons = (): Placement[] => moving(living, 'gear-wagon');
+    /** From the wagon of the site to the last one in the yard, which nobody uses. */
+    const away = (): number => {
+      const [one, other] = [wagons()[0]!, wagons().at(-1)!];
+      return Math.hypot(one.x - other.x, one.z - other.z);
+    };
+    expect(away()).toBeGreaterThan(50);
+    let before = wagons();
+    // The last cloth and poles come down, and somebody brings the wagon back to the yard.
+    for (let i = 0; i < 90 && (isCovered() || away() > 5); i += 1)
+      living.watch(10, () => {
+        const next = wagons();
+        const steps = next.map((one, nth) => stepOf(before[nth]!, one));
+        expect(Math.max(...steps), `a wagon on day ${living.day}`).toBeLessThan(MOST_STEP);
+        before = next;
+      });
+    expect(isCovered()).toBe(false);
+    expect(away()).toBeLessThan(5);
+    const row = colony.plan.placements.findIndex((p) => p.kind === 'house' && p.plot === plot);
+    expect(living.told.growth[row]).toBe(1);
+  });
+
   it('gets its people from the ship, who have one home at any moment', () => {
     const living = townOn(BUILT - 0.02);
     const { colony, told } = living;
@@ -462,7 +631,95 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
   });
 });
 
+describe('a town around its sites', { timeout: 240_000 }, () => {
+  /** Counts how often a town is laid out anew, and how often that brings anything new. */
+  function layings({ told }: Living): { all: number; new: number } {
+    const count = { all: 0, new: 0 };
+    const whole = told.setSettlement.bind(told);
+    const { town } = { town: told as { setSettlement: (...all: unknown[]) => void } };
+    let apron = '';
+    const all = (): string =>
+      [told.placements.map((p) => JSON.stringify(p)), told.growth, told.wear, told.marks].join();
+    town.setSettlement = (...given) => {
+      const before = all() + apron;
+      (whole as (...all: unknown[]) => void)(...given);
+      const of = given[5] as (row: number) => number;
+      apron = told.placements.map((_, row) => of(row)).join();
+      count.all += 1;
+      if (all() + apron !== before) count.new += 1;
+    };
+    return count;
+  }
+
+  it('is not laid out anew where nobody builds by hand and nothing moves', () => {
+    const { planet } = sharedExperiment(TRIAL);
+    const living = new Living(placeOn(planet), stateOfTrial(400), 400.1, DAYS_PER_SECOND);
+    const { colony } = living;
+    living.watch(5);
+    const count = layings(living);
+    for (let i = 1; i <= 10; i += 1) {
+      colony.moveTo(living.day, living.clock, living.passed + i, false);
+      // As with less movement, and as from high above.
+      for (const calm of [true, false])
+        colony.appear(false, {
+          walked: living.passed + i,
+          ...{ seen: calm, exact: false, playing: false, calm },
+        });
+    }
+    expect(count.all).toBe(0);
+  });
+
+  it('is laid out anew for a site only when that changes more than what people have done', () => {
+    const living = townOn(55.2);
+    living.watch(1);
+    const count = layings(living);
+    const { acts } = watchClosely(living, 240);
+    expect(acts).toBeGreaterThan(0);
+    // The first time, nobody knows what the ground around each house was told before.
+    expect(count.all - count.new).toBeLessThan(2);
+    // And yet it knows all that they have done.
+    const { covers, plan } = living.colony;
+    const known = living.told.growth.slice(plan.placements.length);
+    expect(known.slice(0, 2 * covers.length)).toEqual([
+      ...covers.map(({ scaffold }) => scaffold),
+      ...covers.map(({ cover }) => cover),
+    ]);
+  });
+});
+
 describe('the acts of a scaffold', () => {
+  it('are cut out of one drawing, so that nobody waits for one', () => {
+    const bulk = { x: -5, z: -3.5, columns: 10, rows: 7, heights: Array<number>(70).fill(3.4) };
+    const number = scaffoldAround({
+      ...{ blocks: [{ bulk, scale: 1, half: [5, 3.5] }], isInActs: true },
+    });
+    const drawnParts = vi.spyOn(Raising.prototype, 'part');
+    for (const [kind, whole] of [
+      ['scaffold-stick', 'scaffold'],
+      ['cloth-act', 'site-cloth'],
+    ] as const) {
+      const { acts, levels } = objectModel(whole, number) as RaisedModel;
+      for (const level of levels) level.request();
+      drawnParts.mockClear();
+      const corners = levels.map(() => 0);
+      acts.forEach(({ sticks }, act) => {
+        const pieces =
+          kind === 'cloth-act'
+            ? [actVariant(number, act)]
+            : sticks.map((_, i) => stickVariant(number, act, i));
+        for (const piece of pieces)
+          objectModel(kind, piece).levels.forEach((level, i) => {
+            level.request();
+            corners[i]! += level.mesh!.geometry.getIndex()!.count;
+          });
+      });
+      expect(drawnParts).not.toHaveBeenCalled();
+      // Together, they are the whole.
+      expect(corners).toEqual(levels.map(({ mesh }) => mesh!.geometry.getIndex()!.count));
+    }
+    drawnParts.mockRestore();
+  });
+
   it('leave no part on its way between two of them', () => {
     const living = townOn(13.2);
     const [cover] = living.colony.covers.filter(
