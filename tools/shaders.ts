@@ -217,7 +217,7 @@ const browser = await chromium.launch(
     : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
 );
 const page = await browser.newPage();
-const { cases } = (await import('../cases.ts')) as { cases: never };
+const { cases } = (await import('./cases.ts')) as { cases: never };
 const all = chosen.map(({ name, vertex, fragment }) => ({ name, vertex, fragment }));
 console.log(((await page.evaluate(measure, [all, cases] as never)) as string[]).join('\n'));
 await browser.close();
