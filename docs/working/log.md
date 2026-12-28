@@ -657,3 +657,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Look at one frame at full size before drawing two hundred.** A straight line swept over the land for two frames of a film. The sheet of small pictures showed it only as a change of tone, and it was older than this work: the shade of a front waited for the sky to close first.
 - **A film shows what stills hide.** Every still looked away from the volcano. The first film of the last state had a few bright grains at its edge, and behind them stood a plume like a lamp, cut off by a straight line. It had been so since the plume was made, and no gray day had shown it.
 - **A picture that does not change may be an old one.** A script took the finished mark of the job before for its own, and two repairs were judged by a picture without them. Look at the time of the file when a repair does nothing at all.
+
+## 2026-12-28: One weather joins the smooth pages
+
+- **A merge without a conflict would have kept the page shut.** One branch waited for the weather map before the first picture, and got its day from pictures that were drawn meanwhile. The other had stopped drawing behind the still picture. Tests, types, and shaders passed. Whoever waits for something has to ask who sets it off.
+- **A clear day by number was a gray one to the eye.** The rule took the mean of the whole sky and gave up an open sky with a giant for a deck. One sheet of 24 days with the number written on each showed it. Measure what stands in the picture.
+- **`git stash push` can fail with an error and still have stashed.** Worktrees share one list, so a `pop` after it may take what belongs to somebody else. Copy files instead.
