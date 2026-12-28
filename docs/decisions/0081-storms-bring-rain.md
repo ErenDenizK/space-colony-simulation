@@ -24,7 +24,7 @@ A storm on a world with clouds took power and light from a colony, and the page 
 
 ## What is invented
 
-- The cloud of a shower was 37.5 km long at first, whatever the wind. Since step 1 of [one weather](../working/one-weather.md), it is a piece of the front that one sees from space, and its length follows from the planet: 11 km on Maren. True ones measure 5 to 30 km.
+- The cloud of a shower was 37.5 km long at first, whatever the wind. Since step 1 of [one weather](../working/one-weather.md), it is a piece of a band that turns around the low of the storm and can be seen from space ([0084](0084-one-weather.md)). Its length follows from the planet: 11 km on Maren. True ones measure 5 to 30 km.
 - A drop shows ten times the light that it would, and those very close to the eye a little more. A still picture has to show what a film shows by motion.
 - Wind between houses has 30 percent of its strength in the open.
 - The ground holds 6 mm before water stands, and lets 1.6 mm through in an hour.

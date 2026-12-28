@@ -63,20 +63,22 @@ A doubter took the first version apart on 27 December, with scripts and pictures
 
 ## What step 1 does
 
-Built on 28 December 2026. `src/core/planet/weather-systems.ts` holds the whirls and the front of a storm.
+Built on 28 December 2026, and built a second time on the same day after a stranger and a doubter had looked at it. `src/core/planet/weather-systems.ts` holds the whirls and the storm. [Decision 0084](../decisions/0084-one-weather.md) says why it is as it is.
 
-- **One shape for all distances.** The arm of cloud that rains on the town winds around a low beside the way of the wind. `passedOver` says how much of the arm has passed over any place. The map of the clouds, the cloud of the shower from below, its rain, and its light all ask the same function, and over the town it gives exactly the part that `showers.ts` counts. It exists twice, in TypeScript and as `armPart` in `shaders/air.ts`.
-- **Its size follows from the planet:** from how far cold air flows before rotation turns it aside. On Maren the low lies 0.38 radii from the town and the arm is 11 km wide. Undine turns faster, so its low is smaller. A world that hardly turns gets a straight wall.
-- **The map holds both skies,** the calm one and the one with the storm. The calm one is copied as it is. The strength of the storm blends them.
-- **A star that stands lower than the edge of the cloud shines in beneath it.** This was not in the design. It lights houses and wet ground while the sky above is closed.
+- **A storm stands.** A low lies beside the town for as long as the record says that there is a storm. An arm of cloud winds out of it and covers the town all that time, so the sky over the town is closed between two showers as well. Behind the arm dry air winds in, and the sky opens there.
+- **Each shower is a band that turns around the low,** like the hand of a clock. It has the shape of the arm. It gathers upwind and dissolves downwind, both far from the town, so none of them leaps.
+- **One shape for all distances.** `passedOver` says how much of a band has passed over any place. The clouds from space, the cloud of the shower from below, its rain, and its light all ask the same function, and over the town it gives exactly the part that `showers.ts` counts. It exists twice, in TypeScript and as `armPart` in `shaders/air.ts`. A test runs the text of the shader and compares the two.
+- **Its size follows from the planet:** from how far cold air flows before rotation turns it aside. On Maren the low lies 0.36 radii from the town and the arm is 11 km wide. Undine turns faster, so its low is smaller. A world that hardly turns gets a straight wall. A soft curve holds the size between 0.16 and 0.46 radii, so worlds keep their order.
+- **The map holds both skies,** the calm one and the one with the storm. The calm one is copied as it is. The strength of the storm blends them, and the map goes when the storm has gone.
+- **A sky that is closed all over the planet stays closed.** There a storm is only deeper cloud. The first version cut holes into such worlds.
+- **The eye reads the same map.** `openToward` asks the weather how much of the star's light gets past the clouds on its way to the town. So a star that stands lower than the edge of the cloud lights houses and wet ground while the sky above is closed.
 
 Left open for the next steps:
 
-- Between two showers, the arm rests just behind the town, and with the next shower it begins again before it. From space that is a jump. Step 2 has to give it a way for all days.
-- Where nothing liquid falls, the arm stands upwind of the town for the whole storm (TRAPPIST-1e). Step 3 decides about it.
-- Two futures on one stage share one map, and each moves the arm by its own showers. Nobody has looked at that yet.
+- The low stands still while its bands turn. Step 2 gives it a way.
+- Two futures on one stage share one map and the bands of the one that is drawn. The light for each town follows its own shower. Nobody has looked at that yet.
 - The old whirls wind against the way in which the planet turns, and the new low winds with it. They stay as they are until step 2, so that calm days do not change.
-- What is invented: the arm is 0.8 of its reach wide, and the reach is 0.6 of the radius of deformation.
+- What is invented: the arm is 0.8 of its reach wide, the reach is 0.6 of the radius of deformation, and the borders of the arm are half as wide as the arm itself.
 
 ## What speaks against it
 
