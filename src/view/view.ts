@@ -40,7 +40,6 @@ import { Hearing } from './heard.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
-import { freeAspect, onCanvas } from './orbit-view.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
@@ -57,7 +56,7 @@ import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { Rains } from './rains.ts';
-import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
+import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another, low between both or from higher up. */
@@ -81,7 +80,7 @@ const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
 const WEATHER_SECONDS = 0.9;
 /** Share by which people hurry when it pours on them. */
 const HURRIES = 0.4;
-/** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
+/** How many times faster than in truth the wind carries dust and fog, so that it is seen. */
 const WIND_HASTE = 9;
 /** How far back up the way the eye goes at least before it turns from one window to another. */
 const TURN_BACK = 0.24;
@@ -363,6 +362,7 @@ export class ColonyView {
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world, survey !== null);
+    this.stage.setPlanet(planet, facts);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
@@ -449,11 +449,6 @@ export class ColonyView {
     this.thinking?.stop();
     const job = this.work.add({ name, rank, does });
     this.thinking = job;
-    // Whoever keeps what is done keeps the world that it was about, and that is up to 50 MB.
-    const forget = (): void => {
-      if (this.thinking === job) this.thinking = null;
-    };
-    job.done.then(forget, forget);
     return job.done;
   }
 
@@ -495,11 +490,6 @@ export class ColonyView {
    */
   setEye(kind: EyeKind | null, now = false): void {
     this.stage.eyes.set(kind, now);
-  }
-
-  /** Whether the eye that somebody has opened still waits for its programs. Until then, the picture stays. */
-  get isEyePreparing(): boolean {
-    return this.stage.eyes.isPreparing;
   }
 
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
@@ -688,13 +678,10 @@ export class ColonyView {
     this.turnFrom(before);
   }
 
-  /**
-   * Stays at the window of one person through all homes and years, or lets go of them. `isMoving` if
-   * `setMoment` comes at once, because bringing a large town up to date twice takes twice as long.
-   */
-  follow(person: number | null, isMoving = false): void {
+  /** Stays at the window of one person through all homes and years, or lets go of them. */
+  follow(person: number | null): void {
     this.colonies[0]?.follow(person, this.closeUp && this.way > COMES_BACK_AT);
-    if (!isMoving) this.refresh();
+    this.refresh();
   }
 
   /** Whether nobody can look into the home of this person now, because cloth hangs around it. */
@@ -735,8 +722,8 @@ export class ColonyView {
    */
   sideOf(planet: Planet): { site: Vector; cloudTurn: number } | undefined {
     if (this.place?.planet !== planet) return undefined;
-    const { frame, clouds } = this.place.world;
-    return { site: frame.up, cloudTurn: clouds?.turn ?? 0 };
+    const { frame } = this.place.world;
+    return { site: frame.up, cloudTurn: 0 };
   }
 
   /** Homes with a lit front window at this moment. */
@@ -946,10 +933,14 @@ export class ColonyView {
     }
     // The eye has to be low to see waves move, and ice lies still.
     const raining = this.letRain(seconds);
+    // From afar, the next moment of the page is soon enough for them.
+    const flashing = !this.calm && this.stage.isFlashing(this.livesAt?.() ?? null, this.seaSeconds);
+    const drifting = !this.calm && this.position > SEA_MOVES_FROM && this.stage.cloudSpeed > 0;
     const heaving =
       !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving || raining || unfolding;
+    if (this.turned >= 1)
+      return walking || changing || heaving || raining || drifting || unfolding || flashing;
     // It comes to a window as slowly as the way down does while the room there is not ready.
     const wanted = this.isComing && !this.room.isReady ? LINGERS.pace : 1;
     this.haste += (wanted - this.haste) * Math.min(1, seconds * 3);
@@ -984,6 +975,24 @@ export class ColonyView {
     return changed;
   }
 
+  /** Lets the clouds of the planet go on to the moment of the next picture. */
+  private blowClouds(seconds: number): void {
+    const { place, playing, skims, calm } = this;
+    // Two futures share one sky. It never changes to that of the other one, however they grow.
+    const [first] = this.colonies;
+    if (!place) return;
+    const { look } = place.world;
+    const lives = calm ? undefined : this.livesAt?.();
+    this.stage.isStill = calm;
+    this.stage.setWeather({
+      day: lives ?? this.day,
+      seconds,
+      runs: calm ? 'stands' : lives !== undefined ? 'lives' : playing || skims ? 'races' : 'stands',
+      seed: this.seed,
+      stormsOn: (day) => (first ? knownStorms(look, this.recordOver(first), day) : []),
+    });
+  }
+
   /**
    * The record of the storms over one of the futures. It ends with its colony, but the weather goes on.
    * So where the other one has lived longer, the later storms come from there.
@@ -1002,7 +1011,7 @@ export class ColonyView {
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
-  private letRain(seconds: number): boolean {
+  letRain(seconds: number): boolean {
     this.rains.isMoving = false;
     if (!this.place || !this.stage.mayRain) return false;
     let changed = false;
@@ -1032,7 +1041,8 @@ export class ColonyView {
 
   /** Proportions of the part of the canvas that nothing covers. */
   private freeAspect(aspect: number): number {
-    return freeAspect(aspect, this.covered);
+    const { left, right, top, bottom } = this.covered;
+    return (aspect * (1 - left - right)) / (1 - top - bottom);
   }
 
   /** Where on its way the eye rests while the years pass: on foot, looking at the whole town. */
@@ -1163,18 +1173,24 @@ export class ColonyView {
   }
 
   pose(aspect: number): EyePose | null {
+    const { left, right, top, bottom } = this.covered;
+    const width = 1 - left - right;
+    const height = 1 - top - bottom;
     const free = this.freeAspect(aspect);
     const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
     if (!pose) return null;
-    const [aside, lowered] = pose.shift;
-    const { fieldOfView, shift } = onCanvas(
-      {
-        fieldOfView: pose.fieldOfView,
-        shift: [lerp(aside, this.asideOf(pose, free), this.centered), lowered],
-      },
-      this.covered,
-    );
-    return { ...pose, fieldOfView, shift: [shift[0] + this.slide * 1.5, shift[1]] };
+    // The free part of the canvas keeps its full field of view, and the rest continues it.
+    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
+    return {
+      ...pose,
+      fieldOfView: (Math.atan(half) * 360) / Math.PI,
+      shift: [
+        lerp(pose.shift[0], this.asideOf(pose, free), this.centered) * width -
+          (left - right) / 2 +
+          this.slide * 1.5,
+        pose.shift[1] * height + (bottom - top) / -2,
+      ],
+    };
   }
 
   /** What the camera has to know about this world and its town. */
@@ -1459,10 +1475,11 @@ export class ColonyView {
     if (this.place) {
       const { wind, windMetersPerSecond } = this.place.world.surface;
       const meters = Math.min(0.1, this.sinceDrawn) * Math.max(1, windMetersPerSecond) * WIND_HASTE;
-      // Clouds are read this far upwind of where they are drawn.
+      // Fog is read this far upwind of where it is drawn. Clouds go by the days, see `blowClouds`.
       this.drift.x -= Math.sin(wind) * meters;
       this.drift.z -= Math.cos(wind) * meters;
     }
+    this.blowClouds(this.sinceDrawn);
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
