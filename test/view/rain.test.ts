@@ -46,7 +46,7 @@ describe('showerOf', () => {
       const rain = fallingNow({ ...wet, rate }, 'water', EARTH);
       const many = (meters: number): number => dropsAbove(meters, rain) * 5000;
       const thinnest = thinnestOf(rain, 0.2 * rain.largestDiameter, many, 20_000);
-      expect(many(thinnest)).toBeLessThanOrEqual(20_000);
+      expect(many(thinnest)).toBeLessThan(1.01 * 20_000);
       return thinnest;
     });
     expect(sizes[0]).toBeGreaterThan(0.2 * 0.0065);

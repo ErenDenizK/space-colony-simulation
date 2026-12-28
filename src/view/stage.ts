@@ -324,8 +324,6 @@ const RAIN_DIMMING = 0.23;
 const RAIN_CONTRAST = 0.2;
 /** How far an eye takes the light below a closed cloud for white. The rest still tells of the star (estimate). */
 const CLOSED_WHITE = 0.4;
-/** Meters over which the cloud of a shower reaches from its first drop to its last (estimate). */
-const SHOWER_LENGTH = 37_500;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
@@ -839,7 +837,6 @@ export class Stage {
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
       uShadowOn: value(0),
-      uShadowStep: value(1 / quality.shadowSize),
       uPools: value<Texture | null>(null),
       uPoolArea: value(new Vector4()),
       uWindowLight: value(new Vector3()),
@@ -976,9 +973,8 @@ export class Stage {
       uRainUp: value(new Vector4(0, 1, 0, 0)),
       uRainVeil: value(new Vector3()),
       uCloses: value(0),
-      uShower: value(new Vector4(0, 1, 0, 0)),
+      uShower: value(new Vector4(0, 0, 0, 1)),
       uShowerSky: value(new Vector4()),
-      uShowerWay: value(new Vector2(0, 1)),
       uShelterMatrix: value(new Matrix4()),
       uShelter: value<Texture | null>(null),
     };
@@ -1323,7 +1319,6 @@ export class Stage {
     set('uMiddleSize', new Vector4(ridgeMeters, netMeters, plateMeters, rounded));
     set('uLots', new Vector3(...lotsOf(look.key)));
     set('uWind', new Vector2(Math.sin(wind), Math.cos(wind)));
-    set('uShowerWay', new Vector2(Math.sin(wind), Math.cos(wind)));
     // Steam rises at about 6 m/s, and the wind carries it along (the speed is invented).
     const lean = Math.min(1.2, windMetersPerSecond / 6);
     set('uCraterLean', new Vector3(Math.sin(wind), 0, Math.cos(wind)).multiplyScalar(lean));
@@ -2712,12 +2707,13 @@ export class Stage {
     );
     const cloud = this.shared.uShower!.value as Vector4;
     if (!shower || shown <= 0) {
-      cloud.set(0, SHOWER_LENGTH, 0, 0);
+      cloud.set(0, 0, 0, 1);
       return;
     }
-    cloud.set(shower.part, SHOWER_LENGTH, shown, shower.extinction);
+    const wind = this.shared.uWind!.value as Vector2;
+    cloud.set(shower.part, Math.atan2(wind.x, wind.y), shown, cloudLets);
     const below = this.skyNow(1, cloudLets);
-    (this.shared.uShowerSky!.value as Vector4).set(below.x, below.y, below.z, cloudLets);
+    (this.shared.uShowerSky!.value as Vector4).set(below.x, below.y, below.z, shower.extinction);
   }
 
   /** Tells the shaders around which stones the surf foams. */

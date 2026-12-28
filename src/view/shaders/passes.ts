@@ -1,7 +1,7 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
-import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, SHOWER_LENGTH, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
@@ -112,6 +112,7 @@ uniform sampler2D uScene; // see SEA_MARK
 uniform float uWellMixed; // how much of the haze is dust that never settles, from 0 to 1
 uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uRainVeil; // light of the sky around the town
+uniform vec4 uShowerSky; // light that comes down through the cloud of a shower from overhead and all sides, divided by pi, and what its rain takes per meter where it falls hardest
 uniform float uCloses; // how far such a cloud has closed the sky, from 0 to 1
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
@@ -1026,8 +1027,8 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   vec3 site = from + ray * base.y + uCenter;
   if (showerNear(site) <= 0.0) return cloud;
   // It drifts with its shower and not with the other clouds. Folds lie across the wind.
-  vec2 way = uShowerWay;
-  float along = -showerPart(site) * uShower.y;
+  vec2 way = showerWay();
+  float along = -showerPart(site) * ${SHOWER_LENGTH.toFixed(1)};
   float beside = dot(site.xz, vec2(-way.y, way.x));
   float level = log2(max(pixelAt(from + ray * base.y) * base.y / (uCloud.z * 30.0), 1.0));
   vec4 wide = noiseLevel(vec3(along / 5200.0, 0.37, beside / 9000.0), level - 2.4);
@@ -1036,7 +1037,7 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   along += (wide.r - 0.5) * 900.0 * dot(ray.xz, way);
   vec4 folds = noiseLevel(vec3(along / 1500.0, 0.61, dot(near.xz, vec2(-way.y, way.x)) / 2900.0), level - 0.6);
   vec4 fine = noiseLevel(vec3(along / 520.0, 0.13, beside / 700.0), level + 0.9);
-  float part = -along / uShower.y;
+  float part = -along / ${SHOWER_LENGTH.toFixed(1)};
   float torn = 0.10 * (wide.g - 0.5) + 0.045 * (folds.g - 0.5) + 0.02 * (fine.b - 0.5);
   float cover = smoothstep(-0.13, -0.10, part + torn) * (1.0 - smoothstep(1.03, 1.10, part + torn));
   cover *= showerNear(site) * seen;
@@ -1227,8 +1228,8 @@ void main() {
       // falls in curtains, each of which shades what is behind it.
       float under = 1.0 - smoothstep(0.9, 1.3, height / uCloud.z);
       float shut = closedOver(site) * under;
-      float falls = uShower.w * rainsOver(site) * under * curtainAt(site, t);
-      source = source * mix(1.0, uShowerSky.w, shut) + uShowerSky.rgb * dome * falls;
+      float falls = uShowerSky.w * rainsOver(site) * under * curtainAt(site, t);
+      source = source * mix(1.0, uShower.w, shut) + uShowerSky.rgb * dome * falls;
       lost += falls;
     }
     vec3 stay = exp(-lost * dt);
