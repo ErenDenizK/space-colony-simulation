@@ -1,0 +1,46 @@
+0.1 error: Failed to load resource: the server responded with a status of 404 (Not Found)
+0.8 chance-00-start.jpg no page
+0.9 chance-01-start-below.jpg no page
+0.9 http://127.0.0.1:63499/space-colony-simulation/builds/trial/?yer=kura&ui=edges&planet=r48213&seed=77&settle=yes
+2.3 chance-02-wait-1s.jpg day 0 playing false travels false
+8.0 chance-03-wait-6s.jpg day 0 playing false travels false
+22.5 chance: live
+22.8 chance-04-live.jpg day 0 playing false travels true
+26.2 chance-05-comes.jpg day 0 playing false travels true
+29.5 chance-06-comes.jpg day 0 playing false travels true
+32.7 chance-07-comes.jpg day 0 playing false travels true
+35.9 chance-08-comes.jpg day 0 playing false travels true
+38.9 chance-09-comes.jpg day 0 playing false travels false
+42.2 chance-10-comes.jpg day 9 playing true travels true
+45.5 chance-11-comes.jpg day 20 playing true travels true
+48.8 chance-12-comes.jpg day 253 playing true travels true
+52.3 chance-13-comes.jpg day 1492 playing true travels false
+53.3 chance-14-there.jpg day 1496 playing true travels false
+63.7 chance-15-years.jpg day 1496 playing false travels false
+68.0 chance-16-to-window.jpg day 1496 playing false travels true
+76.8 chance-17-window.jpg day 1496 playing false travels false
+78.7 maren-00-wait.jpg day 0 playing false travels false
+90.9 maren: live
+91.1 maren-01-live.jpg day 10950 playing false travels true
+95.3 maren-02-way.jpg day 10950 playing false travels true
+106.2 maren-03-town.jpg day 10950 playing false travels false
+121.0 maren-04-window.jpg day 10950 playing false travels false
+127.0 maren: cannot press button:has-text("Another window"): TimeoutError: locator.click: Timeout 6000ms exceeded.
+128.6 maren-05-turn.jpg day 10950 playing false travels false
+131.2 maren-06-another.jpg day 10950 playing false travels false
+137.2 maren: cannot press button:has-text("Another window"): TimeoutError: locator.click: Timeout 6000ms exceeded.
+138.9 maren-07-turn.jpg day 10950 playing false travels false
+141.4 maren-08-another.jpg day 10950 playing false travels false
+142.4 maren-09-eyes-open.jpg day 10950 playing false travels false
+145.7 maren-10-heat.jpg day 10950 playing false travels false
+152.6 maren-11-hill.jpg day 10950 playing false travels false
+162.4 mars: live
+167.7 mars-00-way.jpg day 9125 playing false travels true
+178.1 mars-01-town.jpg day 9125 playing false travels false
+185.4 mars-02-street.jpg day 9125 playing false travels false
+189.2 mars-03-stores.jpg day 9125 playing false travels false
+193.0 mars-04-ground.jpg day 9125 playing false travels false
+205.1 mars-05-window.jpg day 9125 playing false travels false
+211.1 mars: cannot press button:has-text("Another window"): TimeoutError: locator.click: Timeout 6000ms exceeded.
+212.5 mars-06-turn.jpg day 9125 playing false travels false
+215.1 mars-07-another.jpg day 9125 playing false travels false
