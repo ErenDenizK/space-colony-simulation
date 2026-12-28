@@ -1,5 +1,12 @@
-
-> space-colony-simulation@0.0.0 shaders
-> node tools/shaders.ts
-
-269 of 269 programs compile and link, with 15 textures at most, in 28 s (102 s for 4 browsers together).
+{"name":"Maren","worldMs":5656,"runMs":89,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+m-noon-hill {"ms":132,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":3358638,"calls":611,"textures":15}
+m-eve-clear {"ms":165,"eye":[-84385,12220,1679],"star":0.04,"clock":0.742,"rain":0,"error":0,"triangles":3975231,"calls":697,"textures":15}
+m-eve-storm {"ms":133,"eye":[-84385,12220,1679],"star":0.06,"clock":0.74,"rain":0,"error":0,"triangles":3982937,"calls":696,"textures":15}
+m-gloom {"ms":155,"eye":[-84385,12220,1679],"star":0.39,"clock":0.681,"rain":0,"error":0,"triangles":4021408,"calls":657,"textures":15}
+m-close {"ms":265,"eye":[-84385,12220,1679],"star":0.21,"clock":0.713,"rain":20.5,"error":0,"triangles":4174805,"calls":568,"textures":15}
+m-open {"ms":134,"eye":[-84385,12220,1679],"star":0.08,"clock":0.735,"rain":3,"error":0,"triangles":4212125,"calls":689,"textures":15}
+m-open2 {"ms":105,"eye":[-84385,12220,1679],"star":0.03,"clock":0.745,"rain":0,"error":0,"triangles":4255965,"calls":694,"textures":15}
+m-l2 {"ms":108,"eye":[-84385,12220,1679],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":3840677,"calls":594,"textures":15}
+m-l4 {"ms":119,"eye":[-84385,12220,1679],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":1310437,"calls":284,"textures":15}
+m-street {"ms":124,"eye":[-89,1,-1],"star":-0.9,"clock":0.133,"rain":16.3,"error":0,"triangles":4456031,"calls":650,"textures":15}
+m-lspace {"ms":106,"eye":[-84385,12220,1679],"star":-0.86,"clock":0.854,"rain":1.8,"error":0,"triangles":5163375,"calls":809,"textures":15}
