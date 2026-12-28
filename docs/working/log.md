@@ -4,14 +4,6 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
-## 2026-12-28: What a town costs, and who covers a new world
-
-- **Two parts of the page used one class for two things.** `arriving` meant "a still picture covers the page" to one, and "a small globe flies to the corner" to the other, which took the class away when it had landed. So a new world was built in plain sight, with an empty sky that stood still for 0.4 s. Five walks had named the stop, and none its cause. A list of what is on the page, written down every 30 ms, showed it in two minutes.
-- **A likely cause fitted all numbers and was wrong again.** Smaller pictures came hardly faster in towns, and three.js sends lists of numbers for every thing, most of them unchanged. Sparing them made clicks answer three times faster and did nothing for the rate. Only leaving out one part of the picture after another, for 100 s each, found the ground.
-- **A trace of the graphics process says at once who waits for whom.** Of 18 s with the other eyes, that process waited 15 for the card and worked 2.6. That would have ruled out the wrong cause before anything was built.
-- **A limit in milliseconds needs a second opinion.** One draw of a known program took a little more than 120 ms, the page took the card for new, and the second visit opened after 11 s instead of 6.6.
-- **A trial that reads its switch in one place may leave the other as it was.** A finer mesh was asked for from two places, and two walks measured nothing. Print what a trial has changed before sending it.
-
 ## 2026-12-28: What waits for the graphics card
 
 - **A Mac remembers programs from one walk to the next.** The first walk with new shaders stood still for 1.3 s over Maren, and the next one on the same code for 0.13 s. Metal keeps finished programs on the machine, so each walk but the first measured somebody who had been there before. A walk with `--profile` makes all programs new now.

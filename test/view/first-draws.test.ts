@@ -258,7 +258,7 @@ describe('the first draw with each program', () => {
      * Draws eight programs, the last two of which can wait, and every other one of which is long, on a card that
      * takes so long for those and a tenth for the others. A new card also gets the two of an eye.
      */
-    async function behind(takes: number, most = 30_000, hiccup = takes) {
+    async function behind(takes: number, most = 30_000) {
       vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
       const make = (_: unknown, i: number): RawShaderMaterial =>
         new RawShaderMaterial({ fragmentShader: ' '.repeat(i % 2 ? 10 : 90_000) });
@@ -283,12 +283,7 @@ describe('the first draw with each program', () => {
       const all = draws.drawBehind({
         ...{ least: 3000, most },
         drawn: () =>
-          new Promise((done) =>
-            setTimeout(
-              () => done(true),
-              drawn.length === 3 ? hiccup : isLong() ? takes : takes / 10,
-            ),
-          ),
+          new Promise((done) => setTimeout(() => done(true), isLong() ? takes : takes / 10)),
         isBusy: () => false,
         onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
         tell: ({ done, all }) => {
@@ -304,10 +299,6 @@ describe('the first draw with each program', () => {
 
     it('says nothing to a card that knows the programs, and leaves what can wait', async () => {
       expect(await behind(20)).toMatchObject({ left: 2, told: [] });
-    });
-
-    it('takes no card for new that was late once', async () => {
-      expect(await behind(20, undefined, 180)).toMatchObject({ left: 2, told: [] });
     });
 
     it('stays until a new card has drawn with all of them, also those of the eyes, and counts', async () => {

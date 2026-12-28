@@ -162,15 +162,10 @@ const SLOW_DRAW = 400;
 /** A first draw of this length, in milliseconds, is a stop that somebody sees. */
 export const SEEN_DRAW = 120;
 /**
- * Milliseconds of such stops after which the card counts as new. A card that knows its programs also takes 130 ms
- * for one of them now and then, and would then try out all of them for seconds.
+ * Milliseconds that the browser gets after each draw, to show the words that count them, and between two long ones.
+ * While the card builds a program, nothing on the page moves, not even what the browser moves by itself.
  */
-const NEW_AFTER = 250;
-/**
- * Milliseconds that the browser gets after a draw of more than `quick`, to show the words that count them, and
- * between two long ones. While the card builds a program, nothing on the page moves, not even what the browser moves by itself.
- */
-const BREATH = { quick: 40, usual: 20, long: 100 };
+const BREATH = { usual: 20, long: 100 };
 /** Programs with fewer letters than this take the card little time. */
 const SHORT = 40_000;
 
@@ -317,7 +312,6 @@ export class FirstDraws {
     let all = 0;
     let isNew = false;
     let wasLong = false;
-    let stood = 0;
     const hasTime = (): boolean => performance.now() - start < (isNew ? most : least);
     while (hasTime() && (isNew ? !this.isEmpty || isBusy() : this.isCold)) {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
@@ -332,17 +326,16 @@ export class FirstDraws {
       if (count === 0) continue;
       const took = performance.now() - began;
       this.took(took);
-      wasLong = took > SEEN_DRAW;
-      if (wasLong) stood += took;
-      if (!isNew && stood > NEW_AFTER) {
+      if (!isNew && took > SEEN_DRAW) {
         isNew = true;
         onNew();
       }
       if (!isNew) continue;
+      wasLong = took > SEEN_DRAW;
       const { left } = this;
       all = Math.max(all, left + 1);
       tell({ done: all - left, all });
-      if (took > BREATH.quick) await pause(BREATH.usual);
+      await pause(BREATH.usual);
     }
   }
 
