@@ -138,6 +138,28 @@ describe('the story of a colony that has ended', () => {
     expect(words()).toMatch(/^Perch (was lost in year \d|could have held on)\./);
   });
 
+  it('keeps what somebody has found out while they look at something else', () => {
+    const { story, asked, words, finish } = askThere();
+    expect(story.verdict).toBeNull();
+    press(story.node, 'What decided it?');
+    // Whoever leaves before the end of the search can ask again.
+    story.showInstead(ended, 0, [], document.createElement('div'));
+    expect(story.verdict).toBeNull();
+    story.show(ended, report, chooseBeats(ended));
+    expect(words()).toContain('You left before this was known.');
+    press(story.node, 'What decided it?');
+    finish();
+    const { verdict } = story;
+    expect(verdict).toMatch(/^Perch /);
+    story.showInstead(ended, 0, [], document.createElement('div'));
+    expect(story.verdict).toBeNull();
+    story.show(ended, report, chooseBeats(ended));
+    expect(story.verdict).toBe(verdict);
+    expect(words().startsWith(verdict!)).toBe(true);
+    press(story.node, 'What decided it?');
+    expect(asked).toEqual([null, null]);
+  });
+
   it('asks nothing where nobody can try it', () => {
     const story = new Story(nothing, null, nothing);
     story.show(ended, report, chooseBeats(ended));

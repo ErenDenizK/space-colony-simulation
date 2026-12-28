@@ -164,6 +164,8 @@ export class Why {
   private drawnAt = -Infinity;
   private watch: ReturnType<typeof setInterval> | undefined;
   private readonly look = (): void => this.search?.rest(!this.isSeen);
+  /** Whether the search for whatever decided it is over. */
+  private isSolved = false;
   /** What most likely decided it among the steps of the trail, if any of them promises it. */
   private readonly first: number | null;
 
@@ -186,19 +188,25 @@ export class Why {
     const whole = new Question('What decided it?', 'ask-whole', '', () => this.askWhole(whole));
     whole.say(['The town lives its past again, many times, each time with other luck.']);
     this.whole = whole.node;
+    const questions = new Map<string, number>();
     const doubtful = chain.flatMap(({ event }) => {
       const undoing = event === null ? null : undoingOf(state, state.log[event]!);
       if (!undoing) return [];
       const isKnown = this.places.has(undoing.event);
+      // A store that runs low and then empty is one question. It stands beside the earlier step.
+      const same = undoing.isGift ? questions.get(undoing.question) : undefined;
+      if (same !== undefined && !isKnown) this.places.delete(same);
+      questions.set(undoing.question, undoing.event);
       if (!isKnown || event === undoing.event) this.places.set(undoing.event, event!);
       return isKnown ? [] : [undoing];
     });
-    const [best] = doubtful
+    const offered = doubtful.filter(({ event }) => this.places.has(event));
+    const [best] = offered
       .map((undoing) => ({ undoing, promise: promiseOf(this.event(undoing)) }))
       // The last deaths and breakdowns hardly ever decided anything, so nobody is sent there.
       .filter(({ promise }) => promise >= SUSPECT)
       .sort((a, b) => b.promise - a.promise);
-    this.first = best && doubtful.length > 1 ? best.undoing.event : null;
+    this.first = best && offered.length > 1 ? best.undoing.event : null;
   }
 
   /** The question beside a step of the trail, or null where nothing can be taken out. */
@@ -206,6 +214,8 @@ export class Why {
     const event = id === null ? undefined : this.state.log[id];
     const undoing = event ? undoingOf(this.state, event) : null;
     if (!undoing || this.places.get(undoing.event) !== id) return null;
+    const known = this.steps.get(undoing.event);
+    if (known) return known.node;
     const hint = undoing.event === this.first ? 'Best asked first' : '';
     const question = new Question(undoing.question, 'ask-step', hint, () =>
       this.askAbout(question, undoing),
@@ -214,12 +224,24 @@ export class Why {
     return question.node;
   }
 
+  /** Whether this asks about a colony. What it has found out stays true, whatever is shown. */
+  isAbout(state: ColonyState): boolean {
+    return this.state === state;
+  }
+
+  /** What is known about the end, or null as long as nobody has found out. */
+  get verdict(): string | null {
+    return this.isSolved ? this.headline.textContent : null;
+  }
+
+  /** Lets everybody go who works for an answer. It can be asked for again. */
   stop(): void {
     clearInterval(this.watch);
     if (this.watch !== undefined) document.removeEventListener('visibilitychange', this.look);
     this.watch = undefined;
     this.search?.stop();
-    this.search = null;
+    this.growing?.close(false);
+    this.growing?.say(['You left before this was known.']);
     this.growing = null;
   }
 
@@ -276,11 +298,14 @@ export class Why {
       const { headline, lines } = sayFindings(findings, town, isDone);
       if (headline) this.headline.textContent = headline;
       question.say(isDone ? lines : [...lines, sayPhase(search.phase, findings)]);
-      // Of several things, the one that cost the most is drawn.
+      const { phase } = search;
+      // Of several things, the one that cost the most is drawn, and until then the one in doubt.
       const turn =
-        answer.kind === 'event'
-          ? answer.causes.reduce((most, one) => (one.cost > most.cost ? one : most))
-          : undefined;
+        !isDone && phase.kind === 'event'
+          ? findings.causes.find(({ undoing }) => undoing.event === phase.undoing.event)
+          : answer.kind === 'event'
+            ? answer.causes.reduce((most, one) => (one.cost > most.cost ? one : most))
+            : undefined;
       if (turn) {
         const { undoing, was, now } = turn;
         question.draw(
@@ -306,7 +331,12 @@ export class Why {
         );
       }
       if (!isDone) return;
-      for (const step of this.steps.values()) step.dropHint();
+      this.isSolved = true;
+      for (const step of this.steps.values()) {
+        step.dropHint();
+        // The answer stands above, so nobody has to be led to it.
+        step.put();
+      }
       // Nobody has to ask again for what is known already.
       for (const [id, step] of this.steps) {
         const cause = search.causeOf(this.state.log[id]!);
@@ -340,7 +370,7 @@ export class Why {
               `They live on from year ${yearOf(until)} again and again. Half of the towns are as it was, and half are ${label[0]!.toLowerCase()}${label.slice(1)}.`,
             ],
       );
-      if (isDone && cause.verdict !== 'decided') this.lead(question, search);
+      if (isDone && cause.verdict !== 'decided' && !this.isSolved) this.lead(question, search);
     });
   }
 

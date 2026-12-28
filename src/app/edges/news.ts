@@ -9,6 +9,7 @@ import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
+import type { Story } from '../story.ts';
 import type { Visit } from '../visit.ts';
 import { Layers } from './layers.ts';
 import { key, mark } from './parts.ts';
@@ -22,24 +23,27 @@ export class News {
   private readonly layers = new Layers('news', BAR, () => this.pane.measure());
   private readonly storyKey: HTMLButtonElement;
   private readonly page: HTMLElement;
+  private readonly story: Story;
   private readonly goTo: (beat: Beat) => void;
   /** Whether the story lies open. */
   isStory = false;
   private note: HTMLElement | null = null;
   private shown = '';
+  private told: readonly [beat: Beat | undefined, failure: string] = [undefined, ''];
   /** Whether what is told has been read, so that only the sign is left. */
   private isRead = false;
   /** At an end, what can be done next stays there, unless the story lies open. */
   private isEnd = false;
 
-  constructor(room: Room, visit: Visit, story: HTMLElement, goTo: (beat: Beat) => void) {
+  constructor(room: Room, visit: Visit, story: Story, goTo: (beat: Beat) => void) {
     this.visit = visit;
     this.room = room;
     this.goTo = goTo;
+    this.story = story;
     this.page = make(
       'section',
       { class: 'story-page', attributes: { 'aria-label': 'The story' } },
-      make('div', { class: 'scroll' }, story),
+      make('div', { class: 'scroll' }, story.node),
     );
     this.storyKey = key({
       sign: 'story',
@@ -72,7 +76,8 @@ export class News {
     this.isStory = !this.isStory;
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
     const isByKeyboard = this.pane.node.contains(document.activeElement);
-    this.draw();
+    // Inside, somebody may have found out what the note calls unknown.
+    this.update(...this.told);
     if (!isByKeyboard) return;
     this.room.afterwards(() => {
       const first = this.page.querySelector<HTMLElement>('.report.open button, .lines button');
@@ -89,6 +94,7 @@ export class News {
   /** `beat` is what was told last. `failure` is said instead, where something went wrong. */
   update(beat: Beat | undefined, failure: string): void {
     const { visit, pane } = this;
+    this.told = [beat, failure];
     if (!visit.run) {
       this.isStory = false;
       this.shown = '';
@@ -97,7 +103,8 @@ export class News {
     }
     const isEnd = visit.isOver && !visit.followed;
     this.isEnd = isEnd;
-    const shows = failure || `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd}`;
+    const shows =
+      failure || `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict}`;
     if (shows !== this.shown) {
       this.shown = shows;
       this.isRead = this.isStory;
@@ -121,17 +128,19 @@ export class News {
     this.pane.measure();
   }
 
-  /** Whether a colony has ended, and its past can be lived again to find out why. */
-  private get isUnsolved(): boolean {
+  /** What is known about why a colony ended, or null where nobody can find out. */
+  private get verdict(): string | null {
     const { other, run, shared } = this.visit;
-    return !other && !shared && run !== null && run.report.outcome !== 'alive';
+    if (other || shared || !run || run.report.outcome === 'alive') return null;
+    return this.story.verdict ?? sayUnsolved(run.report);
   }
 
   /** What the story answers at the end. */
   private get storyWords(): string {
     const { other, run } = this.visit;
     if (other) return 'What came of it';
-    return this.isUnsolved ? 'Find out' : run?.report.outcome === 'alive' ? 'The story' : 'Why';
+    if (run?.report.outcome === 'alive') return 'The story';
+    return this.verdict === null || this.story.verdict ? 'Why' : 'Find out';
   }
 
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
@@ -153,7 +162,7 @@ export class News {
       'div',
       { class: 'ended' },
       told,
-      this.isUnsolved && make('p', { class: 'unsolved', text: sayUnsolved(visit.run!.report) }),
+      this.verdict !== null && make('p', { class: 'unsolved', text: this.verdict }),
       make(
         'div',
         { class: 'deeds' },

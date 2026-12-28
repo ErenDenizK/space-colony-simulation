@@ -145,6 +145,8 @@ export class Story {
   private readonly doubt: (() => Doubt) | null;
   /** Finds out what ended the colony that is told, where its past can be lived again. */
   private why: Why | null = null;
+  /** The same, also while something else than the whole colony is told. */
+  private lastWhy: Why | null = null;
 
   /**
    * Where nothing can be changed, nobody can `ask` what would have been different, and without a
@@ -162,6 +164,11 @@ export class Story {
     this.doubt = doubt;
     this.node.append(this.report, this.beatList, this.depth, this.lines, this.earlier);
     this.goDeeper(false);
+  }
+
+  /** What a visitor has found out about the end, or null. */
+  get verdict(): string | null {
+    return this.why?.verdict ?? null;
   }
 
   private goDeeper(deep: boolean): void {
@@ -185,8 +192,13 @@ export class Story {
     this.fill();
     const chain = report.outcome === 'alive' ? [] : report.chain;
     const lives = findLives(state);
-    if (this.doubt && report.outcome !== 'alive')
-      this.why = new Why(state, report.name, chain, this.node, this.doubt);
+    // Whoever has looked at one life, or at another future, comes back to what they have found out.
+    if (!this.lastWhy?.isAbout(state))
+      this.lastWhy =
+        this.doubt && report.outcome !== 'alive'
+          ? new Why(state, report.name, chain, this.node, this.doubt)
+          : null;
+    this.why = this.lastWhy;
     const { why } = this;
     const trail = chain.length > 1;
     const inner = make(
