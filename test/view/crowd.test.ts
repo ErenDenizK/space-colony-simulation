@@ -46,6 +46,13 @@ describe('people who meet', () => {
     expect(one!.pace).toBe(1);
   });
 
+  it('do not walk around somebody who stands beyond the place where they stop', () => {
+    const other = body({ z: 3, speed: 0 });
+    const goes = (stopsIn: number) => makeRoom([body({ stopsIn }), other])[0]!;
+    expect(Math.min(goes(5).left, goes(5).right)).toBeLessThan(-0.7);
+    expect(Math.min(goes(1).left, goes(1).right)).toBe(Infinity);
+  });
+
   it('leave those alone who go with them', () => {
     const group = {};
     const [one] = makeRoom([body({ group }), body({ group, z: 0.5 })]);

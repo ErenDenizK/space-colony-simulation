@@ -27,6 +27,8 @@ export interface Body {
   leadsAround?: (thing: Body) => boolean;
   /** Whether they are on open ground and on their way, so that they can give way. */
   isFree: boolean;
+  /** Meters to the place where they stop. Nobody goes around somebody who stands beyond it. */
+  stopsIn?: number;
   /**
    * The line in which they stand, and their ticket. Whoever has a higher one waits behind them, and
    * everybody else walks around. See `doorways.ts`.
@@ -93,8 +95,9 @@ export function makeRoom(bodies: readonly Body[]): Advice[] {
       const passes = PASSES + (other.wide ?? 0);
       const isInLine = one.line !== null && one.line === other.line;
       const waits = isInLine && other.ticket < one.ticket;
-      if (other.speed < STANDS && !waits) walkAround(own, ahead, beside, passes);
-      else if (along < AGAINST && !waits) pass(own, ahead, beside, passes);
+      if (other.speed < STANDS && !waits) {
+        if (ahead - passes < (one.stopsIn ?? Infinity)) walkAround(own, ahead, beside, passes);
+      } else if (along < AGAINST && !waits) pass(own, ahead, beside, passes);
       else if (along > ALONG || waits)
         follow(own, one, {
           ...{ ahead, beside, speed: other.speed * along },

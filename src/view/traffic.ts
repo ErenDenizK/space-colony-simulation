@@ -31,6 +31,7 @@ import {
   isComingOut,
   isOnWay,
   leadsPast,
+  metersLeft,
   NO_SHIFT,
   regroup,
   slowDown,
@@ -853,6 +854,7 @@ export class Traffic {
           ...{ group: walk, x, z, heading: isFree ? ahead : heading },
           ...{ speed: pace * trip.speed, usual: usual * trip.speed, isFree },
           ...{ ...line, walk, figure, right },
+          stopsIn: to.passage ? Infinity : metersLeft(walk, seconds),
           // Where the foreman leads, but for a cart that has got there since.
           ...(to.isExact && { leadsAround: (thing) => leadsPast(walk, thing) }),
         });
