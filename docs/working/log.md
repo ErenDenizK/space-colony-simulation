@@ -4,28 +4,15 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
-## 2026-12-28: The turn between two windows, after a review
+## 2026-12-28: The ground from pages, judged
 
-- **A single pair of homes proves nothing about a turn.** The flight had been checked on some pairs and looked right. A run over some hundred pairs in each of several towns found the ones that pass right over the hill or face nearly the same way. Then the same run after each repair found what the repair had broken: once a jump of 99 m, once a jolt over the hill.
-- **A guard for the last moment must not take part in the plan.** The eye was held above the ground also while its way was worked out. So the search for the rise saw no hill, and the eye scraped over the top.
-- **A test for a rare fault has to be tried against the fault.** The first test for the hill passed with the repair taken out, on five pairs that had failed elsewhere, because the town in the test was built on coarser ground and stood in another place. It now puts up a hill of its own.
+- **Two good reasons and two pictures that did not change.** Lines in smooth snow and a net on a crater had a clear cause on paper, twice: the pattern that hides eight bits, and then half floats. Neither repair changed the picture on the Mac. Drawing the crop once with all slopes at zero took a minute and showed that the crater lies in the relief of the floor. Switch a part off before repairing it.
+- **An edit of the same length can stay at home.** `treeWith` in `tools/workshop/post.ts` copies the index of git, and the copy is newer than a file that was changed in the same second. Git then takes a file of the same size for unchanged, so the Mac drew `0.14` where `0.08` stood. Until that is repaired, `touch` the file a moment later.
 
-## 2026-12-28: One house, after a doubter had looked
+## 2026-12-28: The ground of a town
 
-- **The tests were green, and people walked through the house.** Every rehearsal but the one in the tests had it, and some 1,500 pictures of one stretch showed somebody in a cart. The tests asked what the builder had thought of. The doubter asked what the promise says, in six rehearsals, and wrote a probe that looks at every picture. All repairs were then measured with that probe.
-- **A repair in a crowded yard moves the fault.** Carts off the way stood in the road of the gate, then in a rack, then where a wagon turns. It took four rounds. Try several places in the program and take the first that is free, and do not look for one good number.
-- **Another person went on with the work.** At a step of the calendar, errands are given out anew. The panel of one builder jumped 134 m to somebody else, once in a stretch of 25 minutes. Whoever is in the middle of something keeps it now.
-- **Half the cost of a picture was one question, asked again and again.** Every tool on a parked wagon asked for the height of the ground below it. A profile showed that at once, and nobody would have guessed it.
-- **The last pictures found three faults that no test had asked for.** Poles came out through the roof of the porch, the dolly came out through its front, and a finished house was built again from its first pole after a page had slept. All were seen only because the pictures for Eren were drawn from other places than before. Draw the pictures for him before the last run of the tests, and not after it.
-- **A mark in a probe is a claim, too.** "A scaffold leaps" and "a bundle vanishes" were faults of the probe. Look at one case before you repair it.
-
-## 2026-12-27: One house, act by act
-
-- **The picture was right before it was drawn.** A test that looked at every picture of ten minutes found people who cut a corner of the cloth, and others who walked from the yard to a site straight through everything. No single picture would have shown either.
-- **A drawing that waits in line says nothing.** Its log stays empty until it begins, which looked like a crash. Look at the processes, and not only at the log.
-- **A limit that has to be widened again and again is a finding.** A test said that bars move too far from people, and the limit went up twice. A look at the numbers showed bars for the roof in the air 7.5 m from anybody.
-- **A missing factor in a mark made poles appear whole.** The acts had been there all along, and the shader read them as finished.
-- **An act that does not fit into the 63 steps of a copy needed a copy of its own,** and not a new number in the program for objects.
+- **The place of a dune depended on which file came first.** The page measured the foot of a house from the first mesh that arrived, so the same town had other dunes for another eye. After the outlines were measured ahead, 12 of 20 loved frames had moved by more than the noise. The old code with the exact mesh gave the new dunes in 18 of 20 frames. When a repair moves the picture, change only the suspect in the old code and draw again.
+- **A thing behind the eye threw no shadow until somebody looked at it.** Only what is seen asks for its mesh. With the plainest meshes always there, a long evening shadow appeared in one loved frame. The old code draws the same shadow when it is made to load every mesh.
 
 ## 2026-12-27: Looking back at the way of working
 
@@ -478,41 +465,28 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
 - **A frame that shows another home has a cause, and it need not be the obvious one.** Five loved frames had moved. Two moved only because homes vary now. The other three still moved after that was repaired, because the search for a town met deeper gullies. Comparing the places of all homes in both trees took a minute and named both causes.
 
-## 2026-12-28: A review of the first house
+## 2026-12-28: The opening of the page
 
-- **A counter in the key of a cache undid the cache for every town.** The works of a founding counted each settled moment as a change, also where nobody builds, and every test passed. Only counting the calls showed it. A test for a cache has to count.
-- **A test that looks for people near a thing says nothing about a thing that is gone.** Panels, vanished bars, and a house that ends right before a step of the calendar were not watched. In 6 of 197 houses, the end lies that close to a step.
+- **A draw that fails can spoil all that follow.** One sample of an object had a number where its shader wants a list. The triangle stayed in the scene, so every later draw failed too, and the numbers at the end still looked right. Read the errors of the page before its results.
+- **A film from a software card shows the card, not the page.** The film still showed the first picture half a minute after the page had moved on. Pictures taken one by one around a held moment showed the fade.
+- **Making something ready can cause the stop that it should prevent.** The first draws went out four at a time. On the Mac, the longest gap at the opening rose from 488 to 788 ms, and at a change of world from 75 to 325. Now there is one at a time, the next waits until the card is done, and nothing extra is drawn unless the page is calm or the eye waits for it.
+- **A number was blamed on the wrong change.** A walk with a gap of 291 ms was sent before the first draws existed, and was still explained with them. Compare the commit of a measurement with the change before naming a cause.
+- **On a slow line, the browser asks for all scripts before it reads the first line of a page.** The small picture then came last. It took 2.1 s, and 0.4 s once the scripts waited for it.
 
-## 2026-12-28: Rain that a viewer believes
+## 2026-12-28: Tablets, and a pace for everybody
 
-- **A viewer who knew nothing found what thirteen still pictures had hidden.** In a film, the sky was exchanged instead of coming nearer. The cause was one number for all of the sky. Since the cloud of a shower has a place, front, light, curtain, and rear need no timing of their own.
-- **Switch things off before believing a cause.** The horizon jumped by 20 of 255 within four frames. Two likely causes were named, and one was repaired in vain. Then three small jobs for the Mac, each with one part switched off, and a list of all shared numbers for each frame cleared the suspects. It was mist that the star lit through gaps in the clouds above the shower. No still picture shows such a jump, but the mean brightness of each frame does.
-- **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
-- **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
+- **Safari can end a page and load it again without a word.** The page cannot know why. It keeps a note while somebody is inside and takes it back when they leave, so a note that is left over means a visit that broke off.
+- **A larger invisible area for fingers does not reach out of a pane of glass.** Panes cut whatever leaves them, so the bars themselves had to grow.
+- **The workshop may be away for some minutes, and then `tools/shoot.ts` draws here.** Pictures of a Mac took 40 s each that way. `said.json` shows it: look at `ms` before trusting a time.
 
-## 2026-12-28: One weather, built twice
+## 2026-12-28: Builds that go out
 
-- **Pictures of the great moment hide the usual one.** The first storm was judged by its showers and looked right. A doubter asked for the time between two showers, which is more than nine tenths of a storm, and found a clear sky. Draw the usual moment first.
-- **Two lights that stand for one thing drift apart.** The eye asked the map how open the sky is, and the rain did not, so half of the sky glowed. Both ask the same map now.
-- **A dark patch on a cloud looked like a bug in the cloud.** It was one value for shade per step, used for all parts of that step.
-- **`shoot.ts` draws in software here when nobody answers on the Mac.** It does not say so, and it takes the cores from all others. Ask first whether the Mac is there.
+- **A commit without a past sends everything again.** Git compares with what the server has only along the history, so each delivery, and even a step back, sent all 118 MB. In a repository that counts as shallow, it compares the files too, and a step back sends a few kilobytes.
+- **A browser without a window never hides a page.** Another tab in front, a minimized window, and a frozen page changed nothing. The walk now tells the page itself.
+- **The first picture after a click is no answer, and neither is the first change.** Clocks and lists change all the time, and an eye in flight follows the hand before. Only what had kept still counts, and a hand counts only from rest.
+- **Whoever wraps the page into another one loses what the page does first.** The start page opened the program inside of itself, and would have hidden the still picture just where Eren enters.
 
-## 2026-12-28: The weather begins to move
+## 2026-12-28: Five branches against freezing become one
 
-- **Eight small maps decided what days of building could not have undone cheaply.** The design had two renewed layers. In a strip over eight days, their whirls never grew old. Lows that live came out of that strip, and so did the end of the arm that was drawn for every low: eight equal commas in a row look stamped, one alone looks fine.
-- **To move the map is cheaper than to make it.** Most of what clouds do is go along with the wind. Once the map itself goes along, that costs one angle, and only the slow change needs new maps.
-- **A test of the kind "never leaps" finds what a film does not.** A page without a card ran through weeks, years, leaps, and pauses, and the largest change from one picture to the next was the number to watch. It found a clock that stopped halfway between two moments and never arrived.
-- **Between two ranks lies no rank.** A picture that melts from one sky to another took the mean of both maps, and all clouds of a planet with few of them went out and came back, twice in three seconds. Whatever is compared with a threshold has to be spread evenly again after it is mixed.
-- **A thing that is twenty times faster than its neighbors looks like a fault,** however right it is. A shower seen from space was one dark picture in a film. Ask for each new thing how long it lasts for the visitor from each height.
-- **Compare what is shown with what should be shown, and not only with what comes next.** The map checked whether its next moment was still true and never the one on screen, so a clock that stood kept the sky of another future for ever.
-- **The night in the morning was an eclipse.** Print what the sky holds before searching for a wrong state.
-- **Loved frames need a day, and not only an hour,** once the weather follows the day.
-- **A script that a shell is reading must not be edited.** The shell reads on at the old place in the new text. Two jobs had been sent, and their results had to be fetched by hand.
-
-## 2026-12-28: The light of a storm
-
-- **A cure that made it worse was the cause.** The more the eye closed before a low star, the whiter the sky got. The contrast was tied to that closing. Three rounds of smaller numbers did nothing, and one picture that showed brightness in stops instead of colors told it at once.
-- **An exponent below zero painted clouds pink.** Where a cloud was thinner than usual, "deepen the color" ran backward. It was taken for a beautiful sunset for two rounds. Color each suspect green before praising it.
-- **Look for what makes a thing impossible before building it.** No bow could ever have stood, because the cloud of a storm never opened. The old pictures of the bow had used a sky that the rules do not have.
-- **A count found what no picture could.** Lightning flashed from places without a cloud, and at the wrong lows, because the list did not use the seed of the colony. The pictures had shown the moments that were searched for.
-- **Say how rare a thing is, and compute it.** The first guess for a bow was a few in a year of visits. It is one in eleven years on Maren.
+- **The place where a page waits is not always the cause.** A profile put 413 ms into the small globe, because it asked the card for something. It draws without the card now and takes 6 ms, and the same stop came back at the same moment, 660 ms long. Walk again after a repair before calling it one.
+- **Join first, then look for what is left.** Two of the longest stops, the search for a window and a slow way to fill an array, belonged to none of the branches. They showed only once the larger ones were gone.

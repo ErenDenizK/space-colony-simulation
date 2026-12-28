@@ -16,7 +16,6 @@ import { cloudFieldOf } from '../../view/clouds.ts';
 import { climateAt, type Look, type Rgb } from '../../view/look.ts';
 import { Noise } from '../../view/noise.ts';
 import { Terrain, type GroundSample, type Vector } from '../../view/terrain.ts';
-import { around } from '../../view/weather-field.ts';
 import { cratersUnder, raysOf } from './globe-craters.ts';
 import { lookAt, type Eye, type Place } from './globe-eye.ts';
 
@@ -96,12 +95,15 @@ function rankedClouds(
   finest: number,
 ): (d: Vector) => number {
   const field = cloudFieldOf(look, parameters);
-  const sorted = Float32Array.from({ length: SKY_SAMPLES }, (_, i) => {
-    const y = 1 - (2 * (i + 0.5)) / SKY_SAMPLES;
-    return field(around([Math.sqrt(1 - y * y), y, 0], i * 2.399963229728653), finest);
-  }).sort();
+  const sorted = Float32Array.from({ length: SKY_SAMPLES }, (_, i) =>
+    field(
+      Math.asin(1 - (2 * (i + 0.5)) / SKY_SAMPLES),
+      (i * 2.399963229728653) % (Math.PI * 2),
+      finest,
+    ),
+  ).sort();
   return (d) => {
-    const value = field(around(d, turn), finest);
+    const value = field(Math.asin(clamp(d[1], -1, 1)), Math.atan2(d[2], d[0]) + turn, finest);
     let low = 0;
     let high = SKY_SAMPLES;
     while (low < high) {

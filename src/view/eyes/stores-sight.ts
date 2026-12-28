@@ -206,6 +206,7 @@ export class StoresSight implements Sight {
   private readonly things = quietFragment();
   private readonly crate: RawShaderMaterial;
   private readonly trace: RawShaderMaterial;
+  readonly drawsExtra: readonly RawShaderMaterial[];
 
   /** `materials` holds what draws the light of each object that has been drawn so far. */
   constructor(
@@ -236,6 +237,7 @@ export class StoresSight implements Sight {
       blendSrc: OneFactor,
       blendDst: OneFactor,
     });
+    this.drawsExtra = [this.crate, this.trace];
   }
 
   tell(colony: ShownColony, { place, day }: Moment): void {

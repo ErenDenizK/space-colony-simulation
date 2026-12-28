@@ -60,6 +60,13 @@ const KEYS: Readonly<Record<string, readonly [keyof Steering, 1 | -1]>> = {
   NumpadSubtract: ['nearer', -1],
 };
 
+/** Where a finger or a button is now, and what kind of pointer it belongs to. */
+interface Held {
+  x: number;
+  y: number;
+  kind: string;
+}
+
 /** Returns a function that lets go of everything again. */
 export function bindGestures(
   canvas: HTMLElement,
@@ -69,8 +76,8 @@ export function bindGestures(
   const { isReady = () => true, onMove = () => {} } = options;
   const ending = new AbortController();
   const { signal } = ending;
-  /** Every finger or button that is down, where it is now. */
-  const down = new Map<number, { x: number; y: number }>();
+  /** Every finger or button that is down. */
+  const down = new Map<number, Held>();
   let first: { x: number; y: number; moved: boolean; turns: boolean } | null = null;
   let lastTap = { time: -Infinity, x: 0, y: 0 };
   const held = new Set<string>();
@@ -81,7 +88,7 @@ export function bindGestures(
   };
   const at = ({ clientX: x, clientY: y }: MouseEvent): { x: number; y: number } => ({ x, y });
   const pair = (): { x: number; y: number; apart: number; angle: number } => {
-    const [a, b] = [...down.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    const [a, b] = [...down.values()] as [Held, Held];
     return {
       x: (a.x + b.x) / 2,
       y: (a.y + b.y) / 2,
@@ -95,13 +102,30 @@ export function bindGestures(
     act: (event: HTMLElementEventMap[K]) => void,
   ): void => canvas.addEventListener(kind, act, { signal, passive: false });
 
+  /** Lets go of everything where it is, without a throw and without a tap. */
+  const letGo = (): void => {
+    if (down.size === 0) return;
+    down.clear();
+    first = null;
+    camera.drop(false);
+  };
+  /**
+   * A system that takes a finger for itself does not always say that it is gone, and each later drag
+   * would be a pinch with a finger that nobody has. The first of a kind comes down alone, so what is
+   * left of its kind by then is lost.
+   */
+  const forgetLost = (kind: string): void => {
+    if ([...down.values()].some((one) => one.kind === kind)) letGo();
+  };
+
   canvas.style.touchAction = 'none';
   listen('contextmenu', (event) => event.preventDefault());
 
   listen('pointerdown', (event) => {
+    if (event.isPrimary) forgetLost(event.pointerType);
     if (!isReady() || down.size >= 2) return;
     canvas.setPointerCapture(event.pointerId);
-    down.set(event.pointerId, at(event));
+    down.set(event.pointerId, { ...at(event), kind: event.pointerType });
     if (down.size === 1) {
       const turns = event.button === 2 || event.shiftKey || event.ctrlKey;
       first = { ...at(event), moved: false, turns };
@@ -119,7 +143,7 @@ export function bindGestures(
     }
     if (down.size === 2) {
       const old = pair();
-      down.set(event.pointerId, at(event));
+      down.set(event.pointerId, { ...before, ...at(event) });
       const now = pair();
       const high = canvas.clientHeight;
       let turned = now.angle - old.angle;
@@ -129,7 +153,7 @@ export function bindGestures(
       onMove();
       return;
     }
-    down.set(event.pointerId, at(event));
+    down.set(event.pointerId, { ...before, ...at(event) });
     if (!first) return;
     if (!first.moved) {
       if (Math.hypot(event.clientX - first.x, event.clientY - first.y) < TREMBLE) return;
@@ -175,6 +199,15 @@ export function bindGestures(
   };
   listen('pointerup', lift);
   listen('pointercancel', lift);
+  // After a finger was lifted, this has nothing left to do.
+  listen('lostpointercapture', lift);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) letGo();
+    },
+    { signal },
+  );
 
   listen('wheel', (event) => {
     event.preventDefault();
