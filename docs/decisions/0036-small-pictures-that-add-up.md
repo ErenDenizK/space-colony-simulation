@@ -1,6 +1,6 @@
 # 0036: Small pictures that add up
 
-- **Status:** accepted for looking at it with `?pace` in the address. The numbers are open to tuning. It becomes the rule for everybody once pictures of the page itself show that nothing crawls while the eye turns.
+- **Status:** accepted, and the rule for everybody since 2026-12-28 (see the last section). The numbers are open to tuning
 - **Date:** 2026-12-26
 
 ## Context
@@ -26,3 +26,20 @@ The page should draw 60 pictures a second on an M1 Pro. There, one of Mars from 
 - When nothing moves, the page goes on drawing until 24 to 42 pictures of the same moment have added up, in whole rounds of shifts, and then rests.
 - Whatever moves by itself is not looked up where it was, because no pass writes down how it moves. It is cut to the colors around it, so it is a little coarser than what stands still.
 - Two more passes have the size of the canvas. They cost the same however small the picture is.
+
+## Since 2026-12-28: each picture on the way stands for itself
+
+**Why there were rows of dots.** Pictures of the Mac showed a comb of ghosts beside a post, one for each picture of a turn. What a thin thing has just uncovered was looked up in the memory at a place where that thing still stood, and the colors around it let it pass.
+
+**So nothing is remembered while the eye moves.** No sample is shifted, and `gather.ts` enlarges the one new picture with a sharp curve that never leaves the colors around it. Adding up begins when the eye rests. In the same turn the comb is gone, and the ground is sharper than before. The price is stairs at thin ropes in the smallest sizes. When the eye stops, the picture goes over into the one that adds up without a jump.
+
+**The pace now belongs to everybody,** except to tools and to whoever names a quality or a scale in the address.
+
+- **Its goal is 30 pictures a second and not 60.** Eren accepts few pictures and wants the best quality that holds.
+- **It gives way at any time, but becomes finer only while the eye rests.** A picture that changes its sharpness under a moving hand would pop.
+- **It keeps one pixel for each point** as long as a picture takes less than 100 ms. Only above that may it be coarser, because then the picture is about to stand still.
+- **Each slowest one in five times is left out.** One piece of long work on the page says nothing about the card.
+- **A step costs no stop.** It remakes the targets, and the first picture of a new size took 3 to 7 ms longer than the next one, in four of six steps on the Mac. The other two lay in the noise of other work.
+- **A town begins with the size that held in the last one.** The first begins with what the second half of the way down has shown. It is set on that way, or behind a jump, and never drops back to a size that did not hold.
+
+**Tablets draw at most 1.25 pixels a point.** The plan said 1.1. Side by side at 1366 by 1024, with 1.5 as the measure: 1 loses the grain and the small relief of the ground, and ropes break up. 1.1 is a little better. 1.25 can hardly be told from 1.5. It takes about 45 MB more than 1.1. That is reckoned, and no iPad was at hand.

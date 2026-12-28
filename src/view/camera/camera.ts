@@ -8,7 +8,7 @@
 
 import { Quaternion, Matrix4, Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
-import { fieldOfViewFor } from '../descent.ts';
+import { fieldOfViewFor } from '../orbit-view.ts';
 import type { OutwardPath } from '../outward.ts';
 import type { EyePose } from '../stage.ts';
 import { beyond, outsideShare, swing, widest } from './beyond.ts';
@@ -122,6 +122,11 @@ const SETTLES = 7;
 const SINKS = 1.2;
 /** How fast a push dies down once nobody holds the ground, per second. */
 const RUNS_OUT = 3.6;
+/**
+ * Whoever comes nearer to a town ends with something of it in the picture. The nearest wall may be so far
+ * from its middle, in heights of the picture. Larger pictures than `below` meters are left alone.
+ */
+const IN_SIGHT = { near: 0.5, far: 1, below: 1500 };
 /** Seconds in which the eye goes over from the film to the hand. */
 const HANDOVER = 0.9;
 /** Share of its flight back from which on the eye goes over to the film. */
@@ -455,6 +460,7 @@ export class ViewCamera {
     carry(goal, goal.up, point.normalize());
     goal.lift = 0;
     goal.size = this.within(goal.size / factor);
+    this.keepTown(goal, this.orbit.size, this.townFrom(this.orbit));
     this.setFollowed(null);
     this.returning = false;
     this.fly(goal, null, 1.4);
@@ -521,8 +527,11 @@ export class ViewCamera {
     this.wanted = this.within(this.wanted);
     if (Math.abs(Math.log(this.wanted / orbit.size)) > 1e-4) {
       const share = this.calm ? 1 : 1 - Math.exp(-seconds * ZOOMS);
+      const [before, town] = [orbit.size, this.followed ? null : this.townFrom(orbit)];
       orbit.size = Math.exp(lerp(Math.log(orbit.size), Math.log(this.wanted), share));
       if (this.zoomAt) this.pull(this.zoomAt, this.wanted < orbit.size * 1.0001 ? 1 : 0.6);
+      if (this.keepTown(orbit, before, town) && this.zoomAt)
+        this.zoomAt.point = this.under(this.zoomAt.spot) ?? this.zoomAt.point;
       moving = true;
     } else this.zoomAt = null;
     if (this.stayWith(seconds)) moving = true;
@@ -739,6 +748,37 @@ export class ViewCamera {
     this.lastSpot = spot;
   }
   private lastSpot: Spot | null = null;
+
+  /** The nearest wall to the middle of the picture: how far it is, and the way there in meters. */
+  private townFrom({ up, size }: Orbit): { gap: number; x: number; z: number } | null {
+    const { world, floor } = this;
+    if (!world || size > IN_SIGHT.below) return null;
+    let nearest: { gap: number; x: number; z: number } | null = null;
+    for (const wall of world.walls()) {
+      const [x, z] = wayTo(wall, up.x * floor, up.z * floor);
+      const gap = Math.hypot(x, z);
+      if (!nearest || gap < nearest.gap) nearest = { gap, x, z };
+    }
+    return nearest;
+  }
+
+  /**
+   * Moves the middle of a picture that has come nearer, so that it does not leave the town behind: what lies
+   * under a pointer beside a house is often a slope far behind it. Whoever has begun out in the land is
+   * free. `before` and `town` are the size and the nearest wall from before.
+   */
+  private keepTown(orbit: Orbit, before: number, town: { gap: number } | null): boolean {
+    const share = (town?.gap ?? Infinity) / before;
+    if (share > IN_SIGHT.far || orbit.size >= before) return false;
+    // A house at the edge of the picture comes toward the middle little by little.
+    const most = Math.max(IN_SIGHT.near, share * Math.sqrt(orbit.size / before)) * orbit.size;
+    const now = this.townFrom(orbit);
+    if (!now || now.gap <= most) return false;
+    const by = 1 - most / now.gap;
+    const to = orbit.up.clone().multiplyScalar(this.floor);
+    carry(orbit, orbit.up.clone(), to.add(new Vector3(now.x * by, 0, now.z * by)).normalize());
+    return true;
+  }
 
   private within(size: number): number {
     const { world, orbit } = this;
@@ -1073,6 +1113,16 @@ function facing(look: Vector3, up: Vector3): Quaternion {
 }
 
 /** A point on the way from one point of a ball to another. */
+/** The shortest way from a place to a wall, along x and z, in meters. Nothing inside of it. */
+function wayTo({ x, z, heading, width, depth }: Wall, fromX: number, fromZ: number) {
+  const [dx, dz] = [fromX - x, fromZ - z];
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const beyondSide = (at: number, half: number): number => at - clamp(at, -half, half);
+  const side = beyondSide(cos * dx - sin * dz, width / 2);
+  const ahead = beyondSide(sin * dx + cos * dz, depth / 2);
+  return [-(cos * side + sin * ahead), -(cos * ahead - sin * side)] as const;
+}
+
 function swingTo(from: Vector3, to: Vector3, share: number): Vector3 {
   return swing(from.clone().normalize(), to.clone().normalize(), share);
 }

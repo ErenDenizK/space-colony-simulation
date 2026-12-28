@@ -6,7 +6,10 @@
 }
 
 .world .scroll {
-  max-height: min(520px, calc(100vh - 130px));
+  max-height: min(
+    520px,
+    calc(100vh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 12px)
+  );
   padding: 10px 12px 12px;
 }
 
@@ -285,4 +288,16 @@
 
 .edges input[type='checkbox']:checked::after {
   transform: translateX(10px);
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Fingers */
+
+.fingers .key.tab,
+.fingers .absent .key {
+  height: 38px;
+}
+
+.fingers :is(.dial-hand, .dial-choice) {
+  height: 44px;
 }
