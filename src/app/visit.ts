@@ -44,9 +44,6 @@ import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { lifeOf, type Life } from './lives.ts';
-import type { Arrival } from './arrival/arrival.ts';
-import { LANDS_BY_ITSELF, WORDS_FOR_CARD, wordsForStep } from './arrival/words.ts';
-import { takePatterns } from '../view/patterns.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { lightOver } from './recap.ts';
@@ -68,6 +65,8 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
+/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
+const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
@@ -84,9 +83,6 @@ const SLIDE_MILLISECONDS = 900;
 const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
-
-/** A face may say more than the usual two sides. */
-const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
 /** What a planet says to somebody new, as long as there is nothing else to say. */
 export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
@@ -164,15 +160,6 @@ export class Visit {
   readonly view: ColonyView;
   readonly quality: Quality;
   private readonly jobs = new Jobs();
-  /** What covers for the picture until the first one is there, on pages that have it. */
-  private readonly arrival: Arrival | null;
-  /** The noise and the waves that all worlds share. They are only made once. */
-  private readonly patterns = this.jobs.patterns().then(takePatterns, (error: unknown) => {
-    // They are made on the page then, which takes longer.
-    console.error(error);
-  });
-  /** Resolves when the world that is on its way is in the picture, or has failed. */
-  private landRaised: Promise<void> = Promise.resolve();
   /** The colony that lives by the real calendar, if the address asks for it. */
   readonly shared: ReturnType<typeof openShared>;
   private readonly face: Face;
@@ -259,8 +246,6 @@ export class Visit {
   private town: { state: ColonyState; landed: number } | null = null;
 
   private worldShown = false;
-  /** Whether the next planet follows another one, and does not open the page. */
-  private slidesIn = false;
   private gone: Promise<void> = Promise.resolve();
   private slideFrom = 0;
   private slideEnd = 0;
@@ -290,10 +275,8 @@ export class Visit {
     canvas: HTMLCanvasElement,
     options: URLSearchParams,
     makeFace: (visit: Visit) => Face,
-    arrival: Arrival | null = null,
   ) {
     this.canvas = canvas;
-    this.arrival = arrival;
     this.options = options;
     this.quality = chooseQuality(options);
     this.shared = openShared(options, async (source, today) => {
@@ -341,10 +324,11 @@ export class Visit {
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
         oldLink ? OLD_LINK : INVITATION,
-      );
-      // A landing would hide the words that an old link may tell another story now.
-      const isWarned = oldLink && this.face.canStepIn;
-      if (options.has('settle') && !isWarned) void this.settle();
+      ).then(() => {
+        // A landing would hide the words that an old link may tell another story now.
+        const isWarned = oldLink && this.face.canStepIn;
+        if (options.has('settle') && !isWarned) void this.settle();
+      });
     }
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -459,8 +443,7 @@ export class Visit {
   }
 
   get isMainReady(): boolean {
-    // Whoever settles before the land is there does not have to click again.
-    return !this.running && (this.worldReady || !this.run) && !this.isHopeless;
+    return !this.running && this.worldReady && !this.isHopeless;
   }
 
   /** What else can be done now, in the order in which it is offered. */
@@ -876,7 +859,6 @@ export class Visit {
   private stopRunning(): void {
     this.runTicket += 1;
     this.running = false;
-    this.arrival?.promise(null);
     this.jobs.stopRun();
   }
 
@@ -1121,13 +1103,8 @@ export class Visit {
     this.face.showActions();
   }
 
-  private loadWorld(chosen: boolean): Promise<void> {
-    this.landRaised = this.raiseLand(chosen);
-    return this.landRaised;
-  }
-
-  private async raiseLand(chosen: boolean): Promise<void> {
-    const { view, shared, arrival } = this;
+  private async loadWorld(chosen: boolean): Promise<void> {
+    const { view, shared } = this;
     // An edit of a planet that is still on its way has to bring it into the picture as well.
     const arriving = chosen || this.slideEnd === 1;
     this.worldReady = false;
@@ -1137,16 +1114,8 @@ export class Visit {
     let survey: Survey | null;
     try {
       survey = (await shared?.survey()) ?? null;
-      const { name } = wanted;
-      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) => {
-        if (wanted === this.planet) arrival?.say(wordsForStep(step, name));
-      });
-      // It is only waited for below, and may fail before that.
-      raised.catch(() => {});
+      world = await this.jobs.world(wanted, this.quality.terrainSegments);
       if (arriving) await this.gone;
-      if (arriving && wanted === this.planet && this.slidesIn) this.coverFor(true);
-      world = await raised;
-      await this.patterns;
     } catch (error) {
       this.fail('This planet could not be built. Change a value or choose another one.', error);
       return;
@@ -1156,27 +1125,18 @@ export class Visit {
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world, survey);
     this.town = null;
-    if (arriving) this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts);
+    if (arriving)
+      this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);
     view.setMoment(0, this.clock);
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
-    arrival?.say(WORDS_FOR_CARD);
     await view.stage.ready();
     if (wanted !== this.planet) return;
     this.worldReady = true;
-    if (arrival?.isUp) {
-      view.slide = 0;
-      this.slideEnd = 0;
-      this.redraw();
-      await this.nextPicture();
-      await view.stage.drawn();
-      if (wanted !== this.planet) return;
-      await arrival.leave();
-      if (wanted !== this.planet) return;
-    } else if (arriving) this.slideTo(-1, 0);
     // Nobody has to wait for bad weather.
     void this.jobs.stormAir(world.look).then((storms) => {
       if (storms && view.setStormAir(wanted, storms)) this.redraw();
     }, console.error);
+    if (arriving) this.slideTo(-1, 0);
     this.face.showHour();
     this.face.showActions();
     this.redraw();
@@ -1203,7 +1163,6 @@ export class Visit {
     this.drift = 0;
     this.rememberInAddress();
     this.face.showPlanet(words);
-    this.slidesIn = this.worldShown;
     this.gone = this.worldShown ? this.leave() : Promise.resolve();
     this.worldShown = true;
     this.face.showActions();
@@ -1251,7 +1210,6 @@ export class Visit {
 
   private fail(words: string, error: unknown): void {
     console.error(error);
-    this.arrival?.give();
     this.face.fail(words);
     this.face.openPage('planet');
     this.face.showActions();
@@ -1265,7 +1223,6 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
-    if (!this.worldReady) this.arrival?.promise(LANDS_BY_ITSELF);
     const experiment = createExperiment(planet, seed, colony, YEARS);
     this.runTicket += 1;
     const ticket = this.runTicket;
@@ -1276,12 +1233,9 @@ export class Visit {
       if (ticket === this.runTicket)
         this.fail('This run broke off. Try other luck or another value.', error);
     }
-    // A colony can only land on land.
-    if (result) await this.landRaised;
     if (ticket !== this.runTicket) return;
-    this.arrival?.promise(null);
     this.running = false;
-    if (!result || !this.worldReady) {
+    if (!result) {
       this.face.showActions();
       return;
     }
@@ -1468,18 +1422,6 @@ export class Visit {
     this.view.slide = from;
   }
 
-  /** Covers for the next world while it is on its way, if there is a still picture of it. */
-  private coverFor(slides: boolean): void {
-    const { arrival, planet, base } = this;
-    const isAsItWas = JSON.stringify(planet.parameters) === JSON.stringify(base.parameters);
-    if (isAsItWas && !this.shared && arrival?.hasStill(base.id)) arrival.cover(base.id, slides);
-  }
-
-  /** Resolves when the next picture has been drawn. */
-  private nextPicture(): Promise<void> {
-    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-  }
-
   private leave(): Promise<void> {
     // Whoever chooses twice in a row finds the picture leaving or already gone.
     if (this.slideDone) return this.gone;
@@ -1621,7 +1563,6 @@ export class Visit {
     const moving = moves.includes(true);
     if (moving && this.view.camera.isFree) this.noticePlace();
     this.face.follow(now);
-    if (this.arrival?.isUp) this.arrival.fit({ ...NOTHING_COVERED, ...this.face.covered() });
     if (moving || this.dirty) {
       Object.assign(this.view.covered, this.face.covered());
       if (this.other) {
