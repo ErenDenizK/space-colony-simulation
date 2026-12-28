@@ -11,6 +11,7 @@ import { ABOARD, MOST_TOGETHER, type Errand } from './errands.ts';
 import type { Handling } from './holding.ts';
 import { BUNDLE, BUNDLE_VARIANTS } from './objects/haulage.ts';
 import type { Placement } from './settlement.ts';
+import { inGroups } from './together.ts';
 import type { Outsider } from './traffic.ts';
 
 /** Hours between which somebody sets out with all that they own, as shares of the day. */
@@ -93,7 +94,11 @@ export class MovingOut {
   }
 
   /** The way over from the ship, in groups that can walk together. */
-  errands(clock: number | null, isReady: (house: number) => boolean): Errand[] {
+  errands(
+    clock: number | null,
+    isReady: (house: number) => boolean,
+    speak: (one: number, other: number) => boolean,
+  ): Errand[] {
     const houses = new Map<number, number[]>();
     for (const [person, house] of this.houses)
       houses.set(house, [...(houses.get(house) ?? []), person]);
@@ -101,10 +106,11 @@ export class MovingOut {
     return [...houses].flatMap(([home, people]) => {
       const setsOut = isDay || people.some((person) => this.left.has(person));
       if (!setsOut || !isReady(home)) return [];
-      return Array.from({ length: Math.ceil(people.length / MOST_TOGETHER) }, (_, i): Errand => ({
+      return inGroups(people, MOST_TOGETHER, speak).map((some): Errand => ({
         kind: 'move in',
-        people: people.slice(i * MOST_TOGETHER, (i + 1) * MOST_TOGETHER),
-        ...{ home, to: { structure: ABOARD } },
+        people: some,
+        home,
+        to: { structure: ABOARD },
       }));
     });
   }

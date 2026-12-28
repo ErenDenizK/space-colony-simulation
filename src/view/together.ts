@@ -30,6 +30,26 @@ const ORDERS: number[][] = [
 /** Way over which people go to their own place there, in meters. */
 export const SPREADS = 3.5;
 
+/**
+ * Puts people into groups for one way, in their order. Whoever does not speak with somebody of a
+ * group goes with the next one.
+ */
+export function inGroups<T>(
+  people: readonly T[],
+  most: number,
+  speak: (one: T, other: T) => boolean,
+): T[][] {
+  const groups: T[][] = [];
+  for (const one of people) {
+    const group = groups.find(
+      (some) => some.length < most && some.every((other) => speak(one, other)),
+    );
+    if (group) group.push(one);
+    else groups.push([one]);
+  }
+  return groups;
+}
+
 /** A place on the ground, as x and z. */
 export type Spot = readonly [x: number, z: number];
 

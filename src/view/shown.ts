@@ -5,6 +5,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { tradeOn } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { shareDone } from '../core/colony/sites.ts';
+import { quarrelOf } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -1349,7 +1350,7 @@ export class ShownColony {
    * else to do until they are there.
    */
   private withWorks({ errands, idle, living }: Outings): Outings {
-    const { works, movingOut, plan } = this;
+    const { works, movingOut, plan, state } = this;
     const under = new Map<number, Outsider['errand']>();
     // While figures change hands, two of them may stand for one person. The one at work counts.
     for (const one of this.outside)
@@ -1361,7 +1362,7 @@ export class ShownColony {
     };
     const others = this.traffic.people;
     const moving = movingOut
-      .errands(this.hour, isReady)
+      .errands(this.hour, isReady, (one, other) => !quarrelOf(state, one, other, this.day))
       .filter(({ people }) =>
         people.every(
           (one) => !others.has(one) || under.get(one)?.kind === 'move in' || !under.has(one),

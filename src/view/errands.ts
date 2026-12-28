@@ -9,7 +9,7 @@
 import { tradeOn } from '../core/colony/colony.ts';
 import { crewOn, openSites } from '../core/colony/sites.ts';
 import type { Stone } from '../core/colony/stones.ts';
-import { tiesOf, type Tie } from '../core/colony/ties.ts';
+import { quarrelOf, tiesOf, type Tie } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyState,
@@ -21,6 +21,7 @@ import {
 import { RandomStream } from '../core/random.ts';
 import { BOARDING_DAYS } from './pad.ts';
 import { isByHand } from './survey/panels.ts';
+import { inGroups } from './together.ts';
 import { awakeAtHome, habitOf, statusAt } from './windows.ts';
 
 /** Reasons to go out. Whoever has several follows the first one. */
@@ -83,6 +84,8 @@ export interface Errand {
 export interface Idle {
   readonly person: number;
   readonly ageYears: number;
+  /** Those who do not speak with them on that day. Nobody is put into one group with them. */
+  readonly apart: readonly number[];
 }
 
 /** What a day holds for those who go out. */
@@ -246,6 +249,16 @@ class Here {
   isOut({ id }: Person): boolean {
     return !awakeAtHome({ person: id, followed: false }, this.clock);
   }
+  /** Whether two people speak with each other. Strangers do. */
+  readonly speak = (one: Person, other: Person): boolean =>
+    quarrelOf(this.state, one.id, other.id, this.day) === null;
+  /** Everybody with whom somebody has a quarrel. */
+  apartFrom({ id, quarrels }: Person): number[] {
+    return quarrels.flatMap((number) => {
+      const { a, b, since, until } = this.state.ties.quarrels[number]!;
+      return since <= this.day && (until === null || until > this.day) ? [a === id ? b : a] : [];
+    });
+  }
   take(people: readonly Person[]): number[] {
     for (const { id } of people) this.busy.add(id);
     return people.map(({ id }) => id);
@@ -316,7 +329,10 @@ export class ErrandRecord {
       if (free.length > 0)
         idle.set(
           house,
-          free.map((person) => ({ person: person.id, ageYears: here.age(person) })),
+          free.map((person) => ({
+            ...{ person: person.id, ageYears: here.age(person) },
+            apart: here.apartFrom(person),
+          })),
         );
     }
     return { errands, idle, living: here.people.length };
@@ -350,9 +366,10 @@ export class ErrandRecord {
         const leader = family.find((person) => here.age(person) >= GROWN);
         if (!leader) continue;
         const others = family.filter((person) => person !== leader);
+        const [group] = inGroups([leader, ...others], MOST_TOGETHER, here.speak);
         errands.push({
           kind: isNew ? 'new stone' : 'old stone',
-          people: here.take([leader, ...others].slice(0, MOST_TOGETHER)),
+          people: here.take(group!),
           home,
           to: { stone: id },
           about: id,
@@ -382,8 +399,7 @@ export class ErrandRecord {
       groups.set(key, group);
     }
     for (const { kind, home, people } of groups.values())
-      for (let i = 0; i < people.length; i += MOST_TOGETHER) {
-        const some = people.slice(i, i + MOST_TOGETHER);
+      for (const some of inGroups(people, MOST_TOGETHER, here.speak)) {
         if (here.age(some[0]!) < GROWN) continue;
         errands.push({ kind, people: here.take(some), home, to: { place: 'pad' } });
       }
@@ -399,17 +415,16 @@ export class ErrandRecord {
     for (const structure of here.broken) {
       const { workFrom } = structure.timeline.findLast((change) => change.day <= day)!;
       if (workFrom === undefined || workFrom > day) continue;
-      const crew = here.people
-        .filter(
-          (person) =>
-            tradeOn(person, day) === 'engineer' &&
-            here.isFree(person) &&
-            here.age(person) >= GROWN &&
-            within(here.hour(person), 0.28, 0.95),
-        )
-        .slice(0, inPairs ? 2 : 1);
-      const [first] = crew;
-      if (!first) return;
+      const engineers = here.people.filter(
+        (person) =>
+          tradeOn(person, day) === 'engineer' &&
+          here.isFree(person) &&
+          here.age(person) >= GROWN &&
+          within(here.hour(person), 0.28, 0.95),
+      );
+      const [crew] = inGroups(engineers, inPairs ? 2 : 1, here.speak);
+      if (!crew) return;
+      const [first] = crew as [Person];
       errands.push({
         kind: 'repair',
         people: here.take(crew),
@@ -520,7 +535,8 @@ export class ErrandRecord {
         else builders.set(home, [...(builders.get(home) ?? []), person]);
       });
       for (const [home, people] of builders)
-        errands.push({ kind: 'build', people: here.take(people), home, to: { site: plot } });
+        for (const some of inGroups(people, MOST_TOGETHER, here.speak))
+          errands.push({ kind: 'build', people: here.take(some), home, to: { site: plot } });
     }
   }
 
@@ -545,8 +561,9 @@ export class ErrandRecord {
         const parent = small?.parents
           ?.filter((id) => here.isHere(id))
           .map((id) => here.person(id))
-          .find((one) => here.isFree(one) && here.homeOf(one) === home);
-        const group = [...(parent ? [parent] : []), ...together].slice(0, MOST_TOGETHER);
+          .find((one) => here.isFree(one) && here.homeOf(one) === home && here.speak(one, small));
+        const all = [...(parent ? [parent] : []), ...together];
+        const group = inGroups(all, MOST_TOGETHER, here.speak)[0]!;
         for (const one of group) if (pupils.includes(one)) pupils.splice(pupils.indexOf(one), 1);
         errands.push({
           kind: 'school',
@@ -573,7 +590,8 @@ export class ErrandRecord {
       if (!goesOut(person)) continue;
       const home = here.homeOf(person)!;
       const partner = here.partnerOf(person);
-      const mate = partner && goesOut(partner) && here.homeOf(partner) === home ? partner : null;
+      const isMate = partner && goesOut(partner) && here.homeOf(partner) === home;
+      const mate = isMate && here.speak(person, partner) ? partner : null;
       const close =
         luckOutside(person.id) < VISITS
           ? tiesOf(this.state, person.id, here.day)
@@ -591,9 +609,10 @@ export class ErrandRecord {
           person.id,
           close.map((tie) => tie.person),
         );
+        const comesAlong = mate && here.speak(mate, here.person(about));
         errands.push({
           kind: 'visit',
-          people: here.take([person, ...(mate ? [mate] : [])]),
+          people: here.take([person, ...(comesAlong ? [mate] : [])]),
           home,
           to: { structure: here.homeOf(here.person(about))! },
           about,
@@ -622,7 +641,8 @@ export class ErrandRecord {
       // Whoever shares a house and a trade shares the way.
       const key = `${home} ${occupation}`;
       const group = groups.get(key);
-      if (group && group.people.length < 2) group.people.push(person);
+      if (group && group.people.length < 2 && here.speak(group.people[0]!, person))
+        group.people.push(person);
       else
         groups.set(group ? `${key} ${person.id}` : key, {
           home,

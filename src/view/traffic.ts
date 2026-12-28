@@ -594,7 +594,9 @@ export class Traffic {
       const chosen: number[] = [];
       for (const { scale, person: before } of walk.figures) {
         const fits = people.filter(
-          ({ person, ageYears }) => isChild(scale) === ageYears < GROWN && !chosen.includes(person),
+          ({ person, ageYears, apart }) =>
+            isChild(scale) === ageYears < GROWN &&
+            !chosen.some((other) => other === person || apart.includes(other)),
         );
         const next = fits.find(({ person }) => person === before) ?? fits[0];
         if (!next) return null;
