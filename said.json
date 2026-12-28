@@ -1,262 +1,54 @@
 {
-  "1-195": {
-    "ms": 96,
+  "raft-0": {
+    "ms": 45,
     "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.79,
-    "error": 0,
-    "triangles": 3443857,
-    "calls": 490,
-    "textures": 15
-  },
-  "1-205": {
-    "ms": 98,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.76,
-    "error": 0,
-    "triangles": 3483541,
-    "calls": 495,
-    "textures": 15
-  },
-  "1-214": {
-    "ms": 32,
-    "eye": [
-      -3,
-      2,
-      3
+      9297,
+      34164,
+      -26697
     ],
     "star": 0.74,
     "error": 0,
-    "triangles": 3469513,
-    "calls": 480,
+    "triangles": 2502401,
+    "calls": 322,
     "textures": 15
   },
-  "1-224": {
-    "ms": 47,
+  "raft-1": {
+    "ms": 40,
     "eye": [
-      -3,
-      2,
-      3
+      9297,
+      34164,
+      -26697
     ],
-    "star": 0.71,
+    "star": 0.74,
     "error": 0,
-    "triangles": 3516541,
-    "calls": 485,
+    "triangles": 2210577,
+    "calls": 264,
     "textures": 15
   },
-  "2-25": {
-    "ms": 97,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.19,
-    "error": 0,
-    "triangles": 4039560,
-    "calls": 569,
-    "textures": 15
-  },
-  "2-40": {
-    "ms": 98,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.12,
-    "error": 0,
-    "triangles": 4045360,
-    "calls": 568,
-    "textures": 15
-  },
-  "2-55": {
-    "ms": 96,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.06,
-    "error": 0,
-    "triangles": 4049887,
-    "calls": 572,
-    "textures": 15
-  },
-  "2-70": {
-    "ms": 48,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": -0.02,
-    "error": 0,
-    "triangles": 4125403,
-    "calls": 559,
-    "textures": 15
-  },
-  "3-45": {
-    "ms": 104,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": -0.94,
-    "error": 0,
-    "triangles": 4050575,
-    "calls": 600,
-    "textures": 15
-  },
-  "3-65": {
-    "ms": 101,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": -0.95,
-    "error": 0,
-    "triangles": 4045985,
-    "calls": 602,
-    "textures": 15
-  },
-  "3-85": {
-    "ms": 101,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": -0.97,
-    "error": 0,
-    "triangles": 4048887,
-    "calls": 601,
-    "textures": 15
-  },
-  "3-100": {
-    "ms": 104,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": -0.98,
-    "error": 0,
-    "triangles": 4059241,
-    "calls": 604,
-    "textures": 15
-  },
-  "4-60": {
-    "ms": 99,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.3,
-    "error": 0,
-    "triangles": 4063541,
-    "calls": 593,
-    "textures": 15
-  },
-  "4-104": {
-    "ms": 98,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.47,
-    "error": 0,
-    "triangles": 4065882,
-    "calls": 602,
-    "textures": 15
-  },
-  "4-150": {
-    "ms": 41,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.64,
-    "error": 0,
-    "triangles": 3851523,
-    "calls": 537,
-    "textures": 15
-  },
-  "4-190": {
-    "ms": 120,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.76,
-    "error": 0,
-    "triangles": 3580390,
-    "calls": 648,
-    "textures": 15
-  },
-  "6-118": {
-    "ms": 96,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.87,
-    "error": 0,
-    "triangles": 3404288,
-    "calls": 503,
-    "textures": 15
-  },
-  "6-126": {
-    "ms": 37,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.86,
-    "error": 0,
-    "triangles": 3383974,
-    "calls": 486,
-    "textures": 15
-  },
-  "6-190": {
-    "ms": 98,
-    "eye": [
-      -3,
-      2,
-      3
-    ],
-    "star": 0.71,
-    "error": 0,
-    "triangles": 3617896,
-    "calls": 525,
-    "textures": 15
-  },
-  "6-197": {
+  "raft-2": {
     "ms": 39,
     "eye": [
-      -3,
-      2,
-      3
+      9297,
+      34164,
+      -26697
     ],
-    "star": 0.68,
+    "star": 0.74,
     "error": 0,
-    "triangles": 3580433,
-    "calls": 508,
+    "triangles": 1467020,
+    "calls": 198,
+    "textures": 15
+  },
+  "raft-3": {
+    "ms": 38,
+    "eye": [
+      9297,
+      34164,
+      -26697
+    ],
+    "star": 0.74,
+    "error": 0,
+    "triangles": 1467020,
+    "calls": 198,
     "textures": 15
   }
 }
