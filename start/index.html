@@ -121,20 +121,14 @@
         outline: 2px solid var(--lamp);
         outline-offset: 4px;
       }
-      .own {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        column-gap: 20px;
-        align-items: center;
-        margin-top: 30px;
+      /* The seven towns and this one fill three rows. */
+      .places > .own {
+        grid-column: span 2;
       }
       .own img {
-        grid-column: span 2;
-        aspect-ratio: 3 / 1;
-        object-position: 50% 0;
-      }
-      .own .name {
-        margin-top: 0;
+        aspect-ratio: auto;
+        height: calc((min(100vw, 1160px) - 96px) / 4.8);
+        object-position: 50% 24%;
       }
       .inside {
         margin-top: 38px;
@@ -192,12 +186,17 @@
         .places {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        .own,
+        .places > .own {
+          grid-column: auto;
+        }
+        .own img {
+          aspect-ratio: 16 / 10;
+          height: auto;
+        }
         .inside {
           grid-template-columns: minmax(0, 1fr);
           row-gap: 11px;
         }
-        .own img,
         .inside ul {
           grid-column: auto;
         }
@@ -221,20 +220,21 @@
     <main id="start" hidden>
       <h1>Nereye gitmek istersiniz?</h1>
       <p class="lead">
-        Altı gezegende birer kasaba yıllardır ayakta. Birini seçin; program orada açılır, göz
+        Yedi gezegende birer kasaba yıllardır ayakta. Birini seçin; program orada açılır, göz
         yörüngeden kasabaya iner ve zaman siz başlatana kadar durur.
       </p>
-      <ul class="places"></ul>
-      <a class="place own" data-place="kendi">
-        <img src="./start/kendi.jpg" width="1200" height="500" alt="" />
-        <span>
-          <span class="name">Kendi gezegeniniz</span>
-          <span class="what"
-            >Program baştan açılır. Alttaki sıradan bir dünya seçin. Sol üstteki ada dokunursanız
-            değerlerini değiştirirsiniz. Sonra “Settle here” ile insanları indirin.</span
-          >
-        </span>
-      </a>
+      <ul class="places">
+        <li class="own">
+          <a class="place" data-place="kendi">
+            <img src="./start/kendi.jpg" width="1200" height="500" alt="" />
+            <span class="name">Kendi gezegeniniz</span>
+            <span class="what"
+              >Program baştan açılır. Alttaki sıradan bir dünya seçin. Sol üstteki ada dokunursanız
+              değerlerini değiştirirsiniz. Sonra “Settle here” ile insanları indirin.</span
+            >
+          </a>
+        </li>
+      </ul>
       <section class="inside">
         <ul aria-label="İçeride ne nerede">
           <li>
@@ -359,11 +359,12 @@
         }
 
         const list = document.querySelector('.places');
+        const own = list.querySelector('.own');
         for (const { id, name, what, planet, still } of PLACES) {
           if (!planet) continue;
           const item = document.createElement('li');
           item.innerHTML = `<a class="place" data-place="${id}"><img src="./start/${id}.jpg" width="960" height="600" alt="" /><span class="name">${name}<span class="year">${still}. yıl</span></span><span class="what">${what}</span></a>`;
-          list.append(item);
+          list.insertBefore(item, own);
         }
         const light = document.querySelector('#light');
         const aim = () => {
