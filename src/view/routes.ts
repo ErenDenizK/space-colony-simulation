@@ -52,20 +52,28 @@ function awayFrom(block: Block, at: Spot): number {
 
 /** Whether a straight way leads through a box, or closer to it than `apart`. */
 export function isThrough(block: Block, from: Spot, to: Spot, apart = 0): boolean {
-  const [a, b] = [inside(block, from), inside(block, to)];
-  let [enters, leaves] = [0, 1];
-  for (const axis of [0, 1] as const) {
-    const half = (axis === 0 ? block.width : block.depth) / 2 + apart;
-    const way = b[axis] - a[axis];
+  return isAcross(block, inside(block, from), inside(block, to), apart);
+}
+
+/** The same for a way in the space of the box. It is asked thousands of times for a single way. */
+function isAcross({ width, depth }: Block, a: Spot, b: Spot, apart: number): boolean {
+  let enters = 0;
+  let leaves = 1;
+  for (let axis = 0; axis < 2; axis += 1) {
+    const from = a[axis]!;
+    const way = b[axis]! - from;
+    const half = (axis === 0 ? width : depth) / 2 + apart;
     if (Math.abs(way) < 1e-9) {
-      if (Math.abs(a[axis]) >= half) return false;
+      if (Math.abs(from) >= half) return false;
       continue;
     }
-    const [s, t] = [(-half - a[axis]) / way, (half - a[axis]) / way];
+    const s = (-half - from) / way;
+    const t = (half - from) / way;
     enters = Math.max(enters, Math.min(s, t));
     leaves = Math.min(leaves, Math.max(s, t));
+    if (enters >= leaves) return false;
   }
-  return enters < leaves;
+  return true;
 }
 
 /** Whether a place is in a box. */
@@ -134,9 +142,7 @@ function search(blocks: readonly Block[], from: Spot, to: Spot): Spot[] | null {
     const aparts = blocks.map((block) =>
       Math.min(body, ...[from, to].map((end) => Math.max(0, awayFrom(block, end) - 0.02))),
     );
-    const isFree = (a: Spot, b: Spot): boolean =>
-      !blocks.some((block, i) => isThrough(block, a, b, aparts[i]));
-    if (isFree(from, to)) return [from, to];
+    if (!blocks.some((block, i) => isThrough(block, from, to, aparts[i]))) return [from, to];
     const corners = blocks.flatMap((block) =>
       [-1, 1].flatMap((right) =>
         [-1, 1].map((ahead) =>
@@ -144,14 +150,27 @@ function search(blocks: readonly Block[], from: Spot, to: Spot): Spot[] | null {
         ),
       ),
     );
-    const nodes = [from, to, ...corners.filter((spot) => isFree(spot, spot))];
+    const nodes = [
+      from,
+      to,
+      ...corners.filter((spot) => !blocks.some((block, i) => isIn(block, spot, aparts[i]))),
+    ];
+    // Each corner is asked about many times, so its place in the space of every box is kept.
+    const seenFrom = blocks.map((block) => nodes.map((spot) => inside(block, spot)));
+    const isFree = (a: number, b: number): boolean =>
+      !blocks.some((block, i) => isAcross(block, seenFrom[i]![a]!, seenFrom[i]![b]!, aparts[i]!));
+    const left = nodes.map((spot) => apart(spot, to));
     const far = nodes.map(() => Infinity);
     const before = nodes.map(() => -1);
     const open = new Set(nodes.keys());
     far[0] = 0;
     while (open.size > 0) {
-      const next = [...open].reduce((best, i) => (far[i]! < far[best]! ? i : best));
-      if (far[next] === Infinity) break;
+      // What leads toward the end comes first. No way is shorter than the straight one, so whatever
+      // comes later than the end is a longer way.
+      let next = -1;
+      let least = Infinity;
+      for (const i of open) if (far[i]! + left[i]! < least) [next, least] = [i, far[i]! + left[i]!];
+      if (next < 0) break;
       open.delete(next);
       if (next === 1) {
         const way: Spot[] = [];
@@ -159,9 +178,9 @@ function search(blocks: readonly Block[], from: Spot, to: Spot): Spot[] | null {
         return way;
       }
       for (const i of open) {
-        const [a, b] = [nodes[next]!, nodes[i]!];
-        const long = far[next]! + apart(a, b);
-        if (long >= far[i]! || !isFree(a, b)) continue;
+        const long = far[next]! + apart(nodes[next]!, nodes[i]!);
+        // Neither does anybody look for a way that is longer than one to the end that they know.
+        if (long >= far[i]! || long + left[i]! >= far[1]! + 1e-9 || !isFree(next, i)) continue;
         far[i] = long;
         before[i] = next;
       }
