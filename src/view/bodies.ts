@@ -155,7 +155,7 @@ export class Bodies {
       const surface = Math.max(held(white * top) * lit * spread, among) / Math.max(top, 1e-6);
       // Where the whole system is in view, planets are signs for themselves, and easy to see.
       const level = lerp(surface, Math.max(held(white * top), 0.55) / top, outside);
-      const unit = kind === 'star' ? light * tune('disc', tune('old', 0) ? 1 : 12) : (white * eased) / exposure;
+      const unit = kind === 'star' ? light * tune('disc', tune('old', 0) ? 1 : 60) : (white * eased) / exposure;
       const set = (name: string, x: number, y: number, z: number, w: number): void => {
         this.values[name]!.setXYZW(i, x, y, z, w);
       };

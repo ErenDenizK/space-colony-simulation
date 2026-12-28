@@ -1419,9 +1419,8 @@ void main() {
   bool trueRound = open && uTrue.w > uRadius * 1.01;
   vec3 wide = normalize(from) * (uTrue.w + height0);
   if (trueRound && first.kept >= 1.0) {
+    // A ray between the two horizons would soon meet the ground of that larger planet. It goes on along it.
     t1 = sphere(wide, ray, uTrue.w + uAirShape.x).y;
-    vec2 hit = sphere(wide, ray, uTrue.w);
-    if (hit.x > 0.0 && hit.x < hit.y) t1 = min(t1, hit.x);
   }
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
   vec3 gasBelow = uGas * uThin.x;

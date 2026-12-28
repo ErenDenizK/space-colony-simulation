@@ -3132,6 +3132,7 @@ export class Stage {
     this.lowStar = this.setForLight(airs, sine, toward, nightEye, {
       share: star && !look.cloudWorld ? (1 - toDay) * (1 - height) * (1 - closes) * (1 - stands) * (1 - look.smog) : 0,
       usual: near,
+      land: (0.7 * white * arriving) / Math.PI,
     });
     const exposure =
       Math.exp(lerp(Math.log(this.lowStar.near), Math.log(orbit), toDay)) *
@@ -3156,13 +3157,18 @@ export class Stage {
       1 +
       (contrast + lowers - 1 - 2.4 * veil) * CONTRAST_COLORS -
       (dusk * 0.4 * (1 - low.share) + 0.2 * look.smog) * (1 - toDay) +
-      low.share * tune('color', 0.25);
+      low.share * tune('color', 0.7);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
     develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     develop.uPivot!.value = lerp(develop.uPivot!.value as number, low.pivot, low.share);
-    (develop.uFilm!.value as Vector4).set(low.share, tune('room', 1.6), tune('upper', 0.9), tune('lower', 1.15));
+    (develop.uFilm!.value as Vector4).set(
+      low.share,
+      tune('room', 3),
+      lerp(1.1, tune('upper', 0.72), low.facing),
+      lerp(tune('deep', 1.6), tune('lower', 1.05), low.facing),
+    );
     this.shared.uExposure!.value = exposure;
     this.sideTheSky(airs, sine, height, town);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
@@ -3240,7 +3246,7 @@ export class Stage {
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
-      lerp((7 / exposure) * Math.min(1.15, (2 * dark) / total), 8 / nightEye, low.share);
+      lerp((7 / exposure) * Math.min(1.15, (2 * dark) / total), (8 / nightEye) * low.stars, low.share);
   }
 
   /** Shares out the light that level ground gets by night: to what throws shadows, and to all the sky. */
@@ -3367,7 +3373,7 @@ export class Stage {
    * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
    * color that the long way has left, and away from it lies the color that got lost on that way.
    */
-  private lowStar = { near: 1, pivot: 0.2, share: 0 };
+  private lowStar = { near: 1, pivot: 0.2, share: 0, facing: 0, stars: 1 };
   /**
    * Under a low star, a photographer sets the camera for the brightest large thing in view, which is the clear
    * sky there, and lets the land sink. It is worked out from the air and never read from the picture.
@@ -3377,13 +3383,14 @@ export class Stage {
     sine: number,
     toward: number,
     nightEye: number,
-    { share, usual }: { share: number; usual: number },
-  ): { near: number; pivot: number; share: number } {
+    { share, usual, land }: { share: number; usual: number; land: number },
+  ): Stage['lowStar'] {
     const { look } = this.world!;
     const { star } = look;
-    const part = tune('old', 0) ? 0 : share * smoothstep(0.38, 0.16, sine);
+    // Without air there is no such sky, and the lit ground is what an eye settles for.
+    const part = tune('old', 0) ? 0 : share * smoothstep(0.38, 0.16, sine) * smoothstep(0.0005, 0.004, look.surfaceBar);
     this.roundAs(part);
-    if (!star || part <= 0) return { near: usual, pivot: 0.2, share: 0 };
+    if (!star || part <= 0) return { near: usual, pivot: 0.2, share: 0, facing: 0, stars: 1 };
     const brightest = (at: number): number => {
       const up = Math.max(at, 0);
       const light = (places: [number, number][]): number =>
@@ -3399,20 +3406,24 @@ export class Stage {
       const ahead = light([[up + 0.03, 0.12], [up + 0.12, 0], [up + 0.25, 0]]);
       const behind = light([[0.06, Math.PI], [0.15, Math.PI], [0.3, Math.PI]]);
       const turned = smoothstep(-0.6, 0.85, toward);
-      return Math.exp(lerp(Math.log(behind + 1e-9), Math.log(ahead + 1e-9), turned));
+      return Math.exp(lerp(Math.log(Math.max(behind, at === sine ? land : 0) + 1e-9), Math.log(ahead + 1e-9), turned));
     };
     const now = brightest(sine);
     // As the star sinks, the eye follows only a part of the way, or the evening would never get darker.
     const before = brightest(0.07);
     const darker = Math.min(1, now / before) ** tune('follows', 0.3);
     const facing = smoothstep(-0.6, 0.85, toward);
-    const aim = lerp(tune('away', 0.2), tune('toward', 0.4), facing) * darker;
+    const aim = lerp(tune('away', 0.14), tune('toward', 0.5), facing) * darker;
     const open = aim / now;
     const near = 1 / (1 / open + 1 / nightEye);
     const day = near / open;
-    const pivot = 0.031 * Math.pow(tune('pivot', 0.15) / 0.031, day);
+    // Stars come out while the shadow of the planet leaves the last air, one to three times as deep as it takes
+    // to pass the clouds. In units of the angle at which it stands one height of the air over the ground.
+    const { y } = this.starDirection;
+    const stars = smoothstep(1, 3, -y / Math.sqrt((2 * look.gas.scaleHeight) / look.radius));
+    const pivot = 0.031 * Math.pow(tune('pivot', 0.135) / 0.031, day);
     if (tune('say', 0)) console.log(JSON.stringify({ sine, toward, now, before, open, nightEye, near, usual, pivot, part }));
-    return { near: Math.exp(lerp(Math.log(usual), Math.log(near), part)), pivot, share: part };
+    return { near: Math.exp(lerp(Math.log(usual), Math.log(near), part)), pivot, share: part, facing, stars };
   }
   /** How round the planet is for the air of the sky, and where the star stands over the real one. */
   private roundAs(part: number): void {
