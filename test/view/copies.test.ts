@@ -16,6 +16,7 @@ import { packNeglect } from '../../src/view/neglect.ts';
 import type { Arrival } from '../../src/view/objects/library.ts';
 import { REST } from '../../src/view/objects/manifest.ts';
 import { setOutline } from '../../src/view/objects/outline.ts';
+import { Work } from '../../src/view/work.ts';
 import type { ModelJoints, ObjectModel } from '../../src/view/objects/model.ts';
 
 function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
@@ -265,6 +266,43 @@ describe('copies that show meshes for near and far', () => {
     expect(casts({ ...model.levels[0]! })).toBe(false);
     copies.set([copyOf(model, 5000, 0)]);
     expect(casts(model.levels[0]!)).toBe(false);
+  });
+
+  it('build what the page makes itself between pictures, while a plainer mesh stands in', () => {
+    const made: string[] = [];
+    const raised = (name: string): ObjectModel => {
+      const model = modelWith(null);
+      const { mesh } = model.levels[0]!;
+      const fine = {
+        error: 0,
+        mesh: null as typeof mesh,
+        request(): void {
+          made.push(name);
+          this.mesh = mesh;
+        },
+      };
+      const plain = { error: 0.1, mesh, request: () => {} };
+      return Object.assign(model, { levels: [fine, plain], forget: () => {} });
+    };
+    const [stays, goes] = [raised('stays'), raised('goes')];
+    const copies = new Copies(() => materials);
+    copies.work = new Work();
+    const built: unknown[] = [];
+    copies.onBuilt = (level) => built.push(level);
+    copies.set([copyOf(stays, 0, 0), copyOf(goes, 2, 0)]);
+    copies.choose(camera, 1000);
+    copies.choose(camera, 1000);
+    expect(made).toEqual([]);
+    expect(copies.triangles).toBe(2);
+    copies.set([copyOf(stays, 0, 0)]);
+    copies.work.finish();
+    expect(made).toEqual(['stays']);
+    expect(built).toEqual([stays.levels[0]]);
+    // Tools draw single pictures, and each of them has to be whole.
+    copies.work = null;
+    copies.set([copyOf(stays, 0, 0), copyOf(goes, 2, 0)]);
+    copies.choose(camera, 1000);
+    expect(made).toEqual(['stays', 'goes']);
   });
 
   it('ask for finer meshes only while the eye comes closer', () => {

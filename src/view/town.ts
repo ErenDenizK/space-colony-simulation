@@ -72,6 +72,7 @@ import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
 import type { EyePose, HandPose } from './stage.ts';
 import { Turns } from './turns.ts';
 import type { Ring } from './warmth.ts';
+import type { Work } from './work.ts';
 import type { WorldData } from './world.ts';
 
 /** How far the lamp that throws shadows is followed, in meters. */
@@ -519,6 +520,21 @@ export class Town {
     this.poolsStale = true;
     this.settled.forget();
     this.floor.forget();
+  }
+
+  /** Where work that takes long goes on between pictures, or null if it has to be done at once. */
+  set work(work: Work | null) {
+    this.floor.work = work;
+    this.copies.work = work;
+  }
+
+  /** Runs whenever such work has changed something that the picture shows. */
+  set onChange(changed: () => void) {
+    this.floor.onChange = changed;
+    this.copies.onBuilt = (level) => {
+      this.arrive(level);
+      changed();
+    };
   }
 
   /**
