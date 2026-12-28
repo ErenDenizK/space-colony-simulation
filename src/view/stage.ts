@@ -2698,7 +2698,8 @@ export class Stage {
     return (
       dome * (1 - overcast) +
       (falls + dome) * 0.28 * overcast +
-      straight * Math.max(Math.exp(-0.55 * depth), 0.7 * beneath)
+      // An eye settles for the star itself, even if only half of it finds a gap.
+      straight * Math.max(Math.exp(-0.55 * depth), 0.8 * Math.sqrt(beneath))
     );
   }
 
