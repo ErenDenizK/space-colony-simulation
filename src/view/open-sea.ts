@@ -6,8 +6,8 @@
  * of its own, and all of them use the same corners, which keeps every seam closed.
  */
 
-import { climateAt, type Look } from './look.ts';
-import { coastAt, type Lay } from './shore.ts';
+import { climateAt, type ClimateLook, type Look } from './look.ts';
+import { coastAt, drawnHeight, type Lay } from './shore.ts';
 import type { SiteFrame } from './terrain.ts';
 import type { TerrainMeshData } from './terrain-mesh.ts';
 
@@ -16,10 +16,22 @@ import type { TerrainMeshData } from './terrain-mesh.ts';
  * away 15 % of the depth at most, and below one and a half meters the bed is of one color.
  */
 const COVERED = 2.2;
-/** Above this height, waves have not changed the ground, in meters and in climbs of the highest wave. */
+/** Above this height, no wave has changed the ground of any world, in meters and in climbs of the highest. */
 const DRY = { meters: 4.1, climbs: 1.6 };
-/** Seen from far away, the damp rim of the land is wider. See `wash` in `shaders/sea.ts`. */
-const DRY_FAR = { meters: 6.4, from: 1200 };
+/**
+ * Farther than this from the town, the shore goes on up to the second height, both in meters. All of
+ * the damp rim that an eye far away sees belongs to it there, because dry land knows only the ice
+ * at the town. See `rimOnLand` in `shaders/sea.ts`.
+ */
+const FAR = { from: 1200, dry: 6.4 };
+/**
+ * Dry land begins so much above the highest mark of the sea, in meters. Between two places that
+ * are read here, the ground dips by up to 7 mm (54 worlds, read every 60 cm on 2026-12-28), and a
+ * graphics card reads the map less exactly, which can make some centimeters at a cliff (an estimate).
+ */
+const MARGIN = 0.15;
+/** Triangles are read at places no farther apart than the values of the map, in meters. */
+const READ_EVERY = 3;
 /** Hills and weather move the border of the ice so far along the axis of the planet. */
 const RAGGED_ICE = 0.11;
 /** Less ice than this in the climate never makes a floe. See `floes` in `shaders/terrain.ts`. */
@@ -32,42 +44,93 @@ export const SHORE = 1;
 export const SURF = 2;
 export const DEEP = 3;
 
-/**
- * Tells for every corner of the mesh what the sea can do to it. Below `surfDepth`, no wave of any
- * storm breaks, or begins to turn toward the shore.
- */
+/** What the sea of a world can do to its ground. */
+export interface SeaWork {
+  /** Below this depth, no wave of any storm breaks or begins to turn toward the shore, in meters. */
+  surfDepth: number;
+  /** How high above the still sea it changes the ground, in meters. See `sea-marks.ts`. */
+  highestMark: number;
+  /** How far the tide has fallen, in meters. The shore goes on up to where it stood. */
+  ebb: number;
+}
+
+/** Shares of ice in the climate near a place along the axis of the planet, as far as weather moves it. */
+export function icesNear({ ice }: Pick<ClimateLook, 'ice'>, along: number): number[] {
+  return [-2, -1, 0, 1, 2].map((k) => climateAt(ice, along + (k / 2) * RAGGED_ICE));
+}
+
+/** Tells for every corner of the mesh what the sea can do to it. */
 export function kindsOf(
-  { positions, sea }: Pick<TerrainMeshData, 'positions' | 'sea'>,
+  { positions, sea, indices }: Pick<TerrainMeshData, 'positions' | 'sea' | 'indices'>,
   { climate, sea: { stormReach } }: Pick<Look, 'climate' | 'sea'>,
   { east, up, south, distance }: SiteFrame,
   lay: Lay | null,
-  surfDepth: number,
-  /** How far the tide has fallen, in meters. The shore goes on up to where it stood. */
-  ebb = 0,
+  { surfDepth, highestMark, ebb }: SeaWork,
 ): Uint8Array {
-  const dryAbove = Math.max(DRY.meters, DRY.climbs * stormReach) + ebb;
-  /** Whether ice may lie on the water somewhere near this place along the axis. */
-  const freezes = (along: number): boolean => {
-    for (let k = -2; k <= 2; k += 1)
-      if (climateAt(climate.ice, along + (k / 2) * RAGGED_ICE) > NO_FLOES) return true;
-    return false;
+  const usual = Math.max(DRY.meters, DRY.climbs * stormReach);
+  const border = Math.min(highestMark + MARGIN, usual) + ebb;
+  /** Whether the sea works at a place that lies `height` above it on the mesh. */
+  const isReached = (x: number, z: number, height: number): boolean => {
+    if (Math.hypot(x, z) > FAR.from) return height <= Math.max(usual, FAR.dry) + ebb;
+    // The shaders have a reading of their own of the map, and it decides where they draw water.
+    return Math.min(height, lay ? drawnHeight(lay, x, z, height) : height) <= border;
   };
-  return Uint8Array.from(sea, (height, i) => {
+  const kinds = Uint8Array.from(sea, (height, i) => {
     const [x, y, z] = [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!];
     // Beside the town, the finer map of the shore decides where the water ends.
     const coast = lay && coastAt(lay, x, z);
-    const [low, high] = coast
-      ? [Math.min(height, coast.sea), Math.max(height, coast.sea)]
-      : [height, height];
-    if (high < -COVERED) {
+    if (Math.max(height, coast?.sea ?? height) < -COVERED) {
       const [cx, cy, cz] = [x, y + distance, z];
       const along =
         (east[1] * cx + up[1] * cy + south[1] * cz) / Math.sqrt(cx * cx + cy * cy + cz * cz);
-      return freezes(along) ? SHORE : high < -surfDepth ? DEEP : SURF;
+      if (icesNear(climate, along).some((ice) => ice > NO_FLOES)) return SHORE;
+      return Math.max(height, coast?.sea ?? height) < -surfDepth ? DEEP : SURF;
     }
-    const far = Math.hypot(x, z) > DRY_FAR.from ? DRY_FAR.meters + ebb : 0;
-    return low > Math.max(dryAbove, far) ? LAND : SHORE;
+    return isReached(x, z, height) ? SHORE : LAND;
   });
+  if (!lay) return kinds;
+
+  // A beach can lie between three corners that stand on a cliff above it.
+  const place = (corner: number): Place => [
+    positions[corner * 3]!,
+    positions[corner * 3 + 2]!,
+    sea[corner]!,
+  ];
+  for (let at = 0; at < indices.length; at += 3) {
+    const corners = [indices[at]!, indices[at + 1]!, indices[at + 2]!] as const;
+    if (corners.some((corner) => kinds[corner] !== LAND)) continue;
+    // On the far side of the planet, x and z lead to the map of the town as well.
+    if (positions[corners[0] * 3 + 1]! < -distance) continue;
+    const [a, b, c] = corners.map(place) as [Place, Place, Place];
+    if (dips(a, b, c, lay.half, isReached)) for (const corner of corners) kinds[corner] = SHORE;
+  }
+  return kinds;
+}
+
+/** x and z in meters, and the height above the sea on the mesh. */
+type Place = [x: number, z: number, height: number];
+
+/** Whether the sea reaches any place inside of a triangle, or on its sides. */
+function dips(
+  a: Place,
+  b: Place,
+  c: Place,
+  half: number,
+  isReached: (...place: Place) => boolean,
+): boolean {
+  const isOutside = ([x, z]: Place): boolean => Math.max(Math.abs(x), Math.abs(z)) > half;
+  if (isOutside(a) && isOutside(b) && isOutside(c)) return false;
+  const side = ([ax, az]: Place, [bx, bz]: Place): number => Math.hypot(ax - bx, az - bz);
+  const steps = Math.ceil(Math.max(side(a, b), side(b, c), side(c, a)) / READ_EVERY);
+  // Its corners have been asked already.
+  if (steps < 2) return false;
+  for (let i = 0; i <= steps; i += 1)
+    for (let k = 0; k <= steps - i; k += 1) {
+      const [u, v] = [i / steps, k / steps];
+      const at = (n: 0 | 1 | 2): number => a[n] * (1 - u - v) + b[n] * u + c[n] * v;
+      if (u + v > 0 && isReached(at(0), at(1), at(2))) return true;
+    }
+  return false;
 }
 
 /** Puts the triangles of each patch in the order of their kinds. */

@@ -15,7 +15,8 @@ import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaIce, type SeaIce } from './sea-ice.ts';
 import { seaCauses, seaScale, seaState, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
-import { kindsOf, sortByWater } from './open-sea.ts';
+import { icesNear, kindsOf, sortByWater, type SeaWork } from './open-sea.ts';
+import { highestMark } from './sea-marks.ts';
 import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
@@ -141,6 +142,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
             : undefined,
         )
       : rings;
+  const ice = seaIce(look.key, facts, look.grain.pits);
   return {
     look,
     air,
@@ -150,7 +152,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
     frame,
     heights: heightsOf(terrain),
     mesh: sea
-      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
+      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, workOf(sea, lay, ice, look, frame, bed)))
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
@@ -158,13 +160,31 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
-    ice: seaIce(look.key, facts, look.grain.pits),
+    ice,
     seaRadius: look.radius + terrain.seaLevel - ebb,
     bed,
     front,
     against,
     soil: soilAround(terrain, frame),
     lay,
+  };
+}
+
+/** What the sea at a town can do to the ground, in any weather. */
+function workOf(
+  sea: SeaCauses,
+  lay: Lay | null,
+  ice: SeaIce,
+  { climate }: Look,
+  { up }: SiteFrame,
+  bed: SeaBed | null,
+): SeaWork {
+  return {
+    surfDepth: lay ? surfDepth(sea, lay) : 0,
+    highestMark: lay
+      ? highestMark(sea, lay, ice, icesNear(climate, up[1]), bed !== null)
+      : Infinity,
+    ebb: bed?.ebb ?? 0,
   };
 }
 

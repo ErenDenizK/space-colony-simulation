@@ -40,6 +40,7 @@ const PARTS: Record<string, (...n: number[]) => number> = {
   max: Math.max,
   mod: (x, y) => x - y * Math.floor(x / y),
   mix: (a, b, t) => a + (b - a) * t,
+  step: (edge, x) => (x < edge ? 0 : 1),
   clamp: (x, a, b) => Math.min(Math.max(x, a), b),
   smoothstep: (a, b, x) => {
     const t = Math.min(Math.max((x - a) / (b - a), 0), 1);

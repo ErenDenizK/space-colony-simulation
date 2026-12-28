@@ -9,7 +9,7 @@
  * and `surfAt` here follow one formula, so whatever floats rides the wave that is drawn.
  */
 
-import { TAU, clamp, smoothstep } from '../core/math.ts';
+import { TAU, clamp, lerp, smoothstep } from '../core/math.ts';
 
 /** The land around a town as the shaders read it, and what the waves need to know about it. */
 export interface Lay {
@@ -407,6 +407,43 @@ export function coastAt({ values, size, half, plane }: Lay, x: number, z: number
   };
 }
 
+/** Weights of a cubic B-spline for the four places around a place, `share` of the way past the second. */
+function splineAt(share: number): [number, number, number, number] {
+  const left = 1 - share;
+  return [
+    (left * left * left) / 6,
+    (4 - 6 * share * share + 3 * share * share * share) / 6,
+    (4 - 6 * left * left + 3 * left * left * left) / 6,
+    (share * share * share) / 6,
+  ];
+}
+
+/**
+ * Height above the still sea as the shaders find it (`coastAt` in `SURF`). They read the map more
+ * smoothly than `coastAt` does here, and up to its rim, so beside a cliff the two are off by more
+ * than a meter. `otherwise` is the height of the mesh, which takes over toward the rim.
+ */
+export function drawnHeight(
+  { values, size, half }: Pick<Lay, 'values' | 'size' | 'half'>,
+  x: number,
+  z: number,
+  otherwise: number,
+): number {
+  const rim = Math.max(Math.abs(x), Math.abs(z)) / half;
+  if (rim >= 0.97) return otherwise;
+  const u = ((x / half) * 0.5 + 0.5) * size - 0.5;
+  const v = ((z / half) * 0.5 + 0.5) * size - 0.5;
+  const [i, row] = [Math.floor(u), Math.floor(v)];
+  const [across, along] = [splineAt(u - i), splineAt(v - row)];
+  let sum = 0;
+  for (let dRow = 0; dRow < 4; dRow += 1)
+    for (let di = 0; di < 4; di += 1) {
+      const from = clamp(row + dRow - 1, 0, size - 1) * size + clamp(i + di - 1, 0, size - 1);
+      sum += values[from * 4 + 1]! * across[di]! * along[dRow]!;
+    }
+  return lerp(unsqueezed(sum), otherwise, smoothstep(0.8, 0.97, rim));
+}
+
 /** Waves are counted up to here, and then from 0 again. */
 export const TRAIN_WAVES = 64;
 /** Height of a wave over the depth of the water where it breaks (McCowan 1894). */
@@ -498,18 +535,25 @@ export function trainAt(period: number, seconds: number): number {
 const fraction = (value: number): number => value - Math.floor(value);
 const numberOf = (n: number): number => ((n % TRAIN_WAVES) + TRAIN_WAVES) % TRAIN_WAVES;
 
+/** Height of a wave of the train, in units of that of the sea, in the middle of all places. */
+function usualTall(number: number): number {
+  return (
+    0.38 +
+    0.36 * (0.5 + 0.5 * Math.cos(number * 0.8976)) +
+    0.28 * (0.5 + 0.5 * Math.sin(number * 2.4 + 1))
+  );
+}
+
+/** Along its crest, a wave is up to this share higher or lower. */
+const SIDEWAYS = 0.34;
+
 /** Height of a wave of the train at a place, in units of that of the sea. */
 export function tallOf(n: number, x: number, z: number, { plane }: Surf): number {
   const number = numberOf(n);
   const along = (-x * plane[1] + z * plane[0]) / Math.max(Math.hypot(plane[0], plane[1]), 1e-6);
   const side =
     0.6 * Math.sin(along * 0.031 + number * 1.7) + 0.4 * Math.sin(along * 0.083 - number * 2.9);
-  return (
-    (0.38 +
-      0.36 * (0.5 + 0.5 * Math.cos(number * 0.8976)) +
-      0.28 * (0.5 + 0.5 * Math.sin(number * 2.4 + 1))) *
-    (1 + 0.34 * side)
-  );
+  return usualTall(number) * (1 + SIDEWAYS * side);
 }
 
 /** Share of a wave in front of its crest, for a depth in units of the depth where it breaks. */
@@ -558,11 +602,19 @@ export function climbAt(surf: Surf, x: number, z: number, arrival: number, reach
     if (share >= 1) continue;
     const number = numberOf(n);
     const lobes =
-      1 + 0.24 * Math.sin(along * 0.31 + number * 2.3 + 1.7 * Math.sin(along * 0.12 + number));
+      1 + LOBES * Math.sin(along * 0.31 + number * 2.3 + 1.7 * Math.sin(along * 0.12 + number));
     highest = Math.max(highest, tallOf(n, x, z, surf) * lobes * share * (1 - share) * 4);
   }
   return reach * (run[0] + run[1] * highest);
 }
+
+/** Lobes along the edge of the water add up to this share to the climb of a wave. */
+const LOBES = 0.24;
+/** The highest climb of any wave at any place, in units of the usual one. See `climbAt`. */
+export const HIGHEST_SHARE =
+  (1 + LOBES) *
+  (1 + SIDEWAYS) *
+  Math.max(...Array.from({ length: TRAIN_WAVES }, (_, number) => usualTall(number)));
 
 /** How high the surf stands above the still sea, or how thick its sheet on the beach is. */
 export function surfLift(surf: Surf, { sea, arrival, reach }: Coast, x: number, z: number): number {
