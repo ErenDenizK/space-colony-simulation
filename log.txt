@@ -1,0 +1,52 @@
+open: longest gap 788 ms
+another world: longest gap 325 ms
+land: longest gap 409 ms
+first days: longest gap 692 ms
+to a street: longest gap 452 ms
+walk: longest gap 143 ms
+turn: longest gap 385 ms
+ten years: longest gap 365 ms
+a hundred years: longest gap 362 ms
+up to space: longest gap 418 ms
+down to a window: longest gap 709 ms
+panels: longest gap 199 ms
+a third world: longest gap 866 ms
+back again: longest gap 125 ms
+second visit: longest gap 497 ms
+
+bb00eac7 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s  answer longest    gaps  frozen  stalls   per s      MB   files heap MB card MB
+open                   6.0     6.0       -     788       7    1721       5      48     1.1      16      87     507
+another world          2.7     2.7      22     325      17    1996      11      36     0.0       1     164     502
+land                     -       -      14     409      18    2200       8      43     3.7      30     201     535
+first days               -       -       -     692     371   42082      25     9.6     3.8      39     629     802
+to a street              -       -     863     452      64    7476       3     9.1     3.9      18     426     821
+walk                     -       -      91     143      85    8524       0    10.0     0.0       0     523     818
+turn                     -       -     145     385      90   10167       1     9.2     0.3       4     658     819
+ten years                -       -     166     365     110   12388       4     9.1     0.8       4     466     824
+a hundred years          -       -     440     362      55    6932       4     8.3     2.0       7     783     805
+up to space              -       -      87     418      10    1485       2     7.4     0.0       1     925     808
+down to a window         -       -     318     709     143   24895      19     6.0     3.8      34    1312     838
+panels                   -       -     108     199      75    8994       0      10     0.0       0    1297     838
+a third world          4.3     4.3     215     866      30    4000      12      26     0.0       1    1364     821
+back again             2.4     2.4      22     125       2     186       1      58     0.0       0    1426     827
+second visit           5.5     5.5       -     497      11    1600       7      49     0.0       2      88     507
+answer, longest, and frozen are in milliseconds. A stall stands out of the pace.
+
+   866 ms  a third world, after 3.0 s: the browser: layout, memory, or a card that is behind 865
+   788 ms  open, after 6.9 s: the page waits, for the card or the screen 788
+   709 ms  down to a window, after 5.6 s: visit.frame > view.render > stage.render 496; visit.frame > view.render 192
+   693 ms  down to a window, after 6.3 s: visit.frame > view.render > stage.render 496; visit.frame > view.render 171
+   692 ms  first days, after 7.9 s: visit.frame > view.render > stage.render > card.texSubImage3D 420; visit.frame > view.render 260
+   564 ms  down to a window, after 7.0 s: visit.frame > view.render > stage.render 510; visit.frame > view.render 35
+   552 ms  down to a window, after 8.1 s: visit.frame > view.render > stage.render 497; visit.frame > view.render 37
+   542 ms  down to a window, after 10.0 s: visit.frame > view.render > stage.render 331; visit.frame > view.render 176
+   540 ms  down to a window, after 7.5 s: visit.frame > view.render > stage.render 489; visit.frame > view.render 37
+   510 ms  down to a window, after 8.6 s: visit.frame > view.render > stage.render 476
+   497 ms  second visit, after 6.2 s: the browser: layout, memory, or a card that is behind 485
+   483 ms  down to a window, after 11.2 s: visit.frame > view.render > stage.render 265; visit.frame > view.render 195
+
+The most on the card: 151 MB in 1 of 1536 x 1536 x 6 of 0x881a; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 94 MB in 4 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+.-out/flow.json
