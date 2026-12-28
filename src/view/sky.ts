@@ -1,11 +1,8 @@
 /** Where the star stands, seen from the settlement. */
 
-import { giantBearing } from '../core/land/site.ts';
 import { Vector3 } from 'three';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-
-export { giantBearing };
 
 /** How many times faster twilight passes in the picture than its small planet would let it. */
 const TWILIGHT_PACE = 2.4;
@@ -58,6 +55,15 @@ export function trueDirection(
     Math.cos(latitude) * Math.cos(hour),
     Math.sin(latitude) * Math.cos(hour),
   );
+}
+
+/** Direction in which a giant stands over the horizon, as an angle around y. Null if none does. */
+export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): number | null {
+  // Lower than this, hills hide most of it.
+  if (!facts.giant || facts.giant.heightDegrees < 4) return null;
+  const latitude = (parameters.siteAngleDegrees * Math.PI) / 180;
+  const turn = (parameters.siteTurnDegrees * Math.PI) / 180;
+  return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
 }
 
 /**
