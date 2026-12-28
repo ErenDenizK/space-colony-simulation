@@ -301,7 +301,7 @@ describe('the numbers on their way to the shaders', () => {
     expect(dry).toEqual([1, 0]);
     expect(GROUND_OVER_FRAGMENT).toContain('uDeck.y');
     // The pass that draws the ground draws none on such a world.
-    expect(groundFragment()).not.toContain('uCloudWorld >');
+    expect(groundFragment()).not.toContain('uAirShape.w >');
     expect(DECK_TINT[2]).toBeGreaterThan(DECK_TINT[0] + 0.4);
   });
 

@@ -7,13 +7,23 @@
  * any outline, and a new design needs nothing but its mesh.
  */
 
-import type { BufferGeometry } from 'three';
+import {
+  DataArrayTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  RGBAFormat,
+  type BufferGeometry,
+} from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ObjectModel } from './objects/model.ts';
-import { CONTACT_SIZE, layersOf, outlineOf, type Contact } from './objects/outline.ts';
+import type { Indoors } from './sills.ts';
 
-/** What touches the ground below one model, as it was measured, in meters. */
-export interface Outline extends Pick<Contact, 'middle' | 'half'> {
+/** What touches the ground below one model, in its own space, in meters. */
+export interface Contact {
+  /** Middle of the image, and half its width and depth. */
+  middle: readonly [x: number, z: number];
+  half: readonly [x: number, z: number];
   /** For each texel, the distance to the nearest thing that touches, below 0 under it. */
   away: Float32Array;
   /**
@@ -31,6 +41,23 @@ export interface Outline extends Pick<Contact, 'middle' | 'half'> {
   awayInside: Float32Array;
 }
 
+/** What stands on the ground, and how that ground is used. */
+export interface Touching {
+  x: number;
+  z: number;
+  heading: number;
+  scale: number;
+  contact: Contact;
+  /** How far its drifts have grown, from 0 to 1. */
+  grown: number;
+  /** How often somebody walks around it, against the ways of one house to the square. */
+  visited: number;
+  /** How high the ground may come inside its walls, or null if it has no floor of its own. */
+  indoors: Indoors | null;
+}
+
+/** Texels along each side of an image. */
+export const CONTACT_SIZE = 128;
 /** The image reaches this far around whatever touches, in meters. */
 export const CONTACT_REACH = 2.6;
 /** What ends lower than this stands on the ground, in meters. */
@@ -63,50 +90,31 @@ const WIDEST = 1.2;
 
 const known = new WeakMap<BufferGeometry, Contact | null>();
 
-/** The coarsest of some levels, the most exact one first, that says enough about a foot. */
-export const levelForFeet = <T extends { error: number }>(levels: readonly T[]): T | undefined =>
-  levels.findLast(({ error }) => error <= EXACT) ?? levels[0];
-
-/** The channels of an outline, in the order in which the shader finds them. */
-export const channelsOf = (outline: Outline): Float32Array[] => [
-  outline.away,
-  outline.wide,
-  outline.awayLow,
-  outline.wideLow,
-  outline.awayInside,
-];
+/** The coarsest mesh of a model that is exact enough, or the best one that has arrived. */
+function meshFor({ levels }: ObjectModel): BufferGeometry | undefined {
+  const there = levels.filter(({ mesh }) => mesh);
+  const level = there.findLast(({ error }) => error <= EXACT) ?? there[0];
+  return level?.mesh?.geometry;
+}
 
 /**
- * Returns what touches the ground, null if nothing does, or undefined as long as that is not known.
- * Then it asks for it. What the page builds itself is measured here, from the best mesh there is.
+ * Returns what touches the ground, null if nothing does, or undefined as long as no mesh has
+ * arrived. The answer gets better once a finer mesh is there.
  */
 export function contactOf(model: ObjectModel): Contact | null | undefined {
-  const made = outlineOf(model);
-  if (made) {
-    if (made.contact === undefined) made.request();
-    return made.contact;
-  }
-  const geometry = levelForFeet(model.levels.filter(({ mesh }) => mesh))?.mesh?.geometry;
+  const geometry = meshFor(model);
   if (!geometry) return undefined;
   let contact = known.get(geometry);
   if (contact === undefined) {
-    const outline = measureOutline(geometry, model.door?.at[1]);
-    contact = outline && {
-      ...{ middle: outline.middle, half: outline.half },
-      image: layersOf(channelsOf(outline)),
-    };
+    contact = measure(geometry, Math.max((model.door?.at[1] ?? 0) + 0.1, CLOSES));
     known.set(geometry, contact);
   }
   return contact;
 }
 
-/** Whether nothing more will become known about what touches the ground. */
-export function isExact(model: ObjectModel): boolean {
-  const made = outlineOf(model);
-  if (made) return made.contact !== undefined;
-  const { levels } = model;
-  return levels.some(({ error, mesh }) => mesh && error <= EXACT) || levels[0]?.mesh != null;
-}
+/** Whether a finer mesh would say nothing more about what touches the ground. */
+export const isExact = ({ levels }: ObjectModel): boolean =>
+  levels.some(({ error, mesh }) => mesh && error <= EXACT) || levels[0]?.mesh != null;
 
 /** Calls back for all points of the mesh below a height, no farther apart than `step`. */
 function eachBelow(
@@ -163,10 +171,8 @@ function eachBelow(
   }
 }
 
-/** Measures a mesh. `sill` is how high its threshold lies, in meters, if it has a door. */
-export function measureOutline(geometry: BufferGeometry, sill = 0): Outline | null {
-  // Up to this height, a wall encloses the floor.
-  const floor = Math.max(sill + 0.1, CLOSES);
+/** `floor` is the height up to which a wall encloses the floor, in meters. */
+function measure(geometry: BufferGeometry, floor: number): Contact | null {
   let [left, right, back, front] = [Infinity, -Infinity, Infinity, -Infinity];
   let isStanding = false;
   eachBelow(floor, geometry, 0.5, (x, y, z) => {
@@ -417,4 +423,44 @@ function widthsOf(touches: Uint8Array, nx: number, nz: number): Float32Array {
     for (const cell of cells) widths[cell] = width;
   });
   return widths;
+}
+
+/** The images of all things that touch the ground in a town, one behind the other. */
+export class ContactImages {
+  texture = imagesOf([]);
+  private readonly rows = new Map<Contact, number>();
+
+  /** Returns the number of the first of the two images of each contact. */
+  numbers(contacts: readonly Contact[]): number[] {
+    const before = this.rows.size;
+    for (const contact of contacts)
+      if (!this.rows.has(contact)) this.rows.set(contact, this.rows.size);
+    if (this.rows.size > before) {
+      this.texture.dispose();
+      this.texture = imagesOf([...this.rows.keys()]);
+    }
+    return contacts.map((contact) => 2 * this.rows.get(contact)!);
+  }
+}
+
+function imagesOf(contacts: readonly Contact[]): DataArrayTexture {
+  const area = CONTACT_SIZE * CONTACT_SIZE;
+  const depth = Math.max(2 * contacts.length, 1);
+  const data = new Uint16Array(depth * area * 4);
+  contacts.forEach(({ away, wide, awayLow, wideLow, awayInside }, row) => {
+    [away, wide, awayLow, wideLow, awayInside].forEach((values, channel) => {
+      // The last one begins the second image.
+      for (let i = 0; i < area; i += 1)
+        data[((2 * row + (channel >> 2)) * area + i) * 4 + (channel & 3)] = DataUtils.toHalfFloat(
+          clamp(values[i]!, -9, 9),
+        );
+    });
+  });
+  const texture = new DataArrayTexture(data, CONTACT_SIZE, CONTACT_SIZE, depth);
+  texture.format = RGBAFormat;
+  texture.type = HalfFloatType;
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  texture.name = 'contacts';
+  return texture;
 }
