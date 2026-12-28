@@ -831,6 +831,7 @@ export class Stage {
   onRefusal: (reason: string) => void = () => {};
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
+    if (location.search.includes('skip=samples')) quality = { ...quality, samples: 0 };
     this.quality = quality;
     this.gathering = new Gathering(quality.samples > 0);
     this.renderer = new WebGLRenderer({
@@ -3445,7 +3446,23 @@ export class Stage {
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
-    this.terrain.visible = near;
+    const skips = location.search;
+    this.terrain.visible = near && !skips.includes('skip=far');
+    if (skips.includes('skip=near')) {
+      this.nearGround.mesh.visible = false;
+      (this.shared.uNearGround!.value as Vector4).w = 0;
+    }
+    if (skips.includes('skip=dot'))
+      for (const one of [this.nearGround.mesh, ...(this.terrain.children as Mesh[])]) {
+        const gl = this.renderer.getContext();
+        one.onBeforeRender = () => {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, 0, 1, 1);
+        };
+        one.onAfterRender = () => {
+          gl.disable(gl.SCISSOR_TEST);
+        };
+      }
     // From far away, spray is part of the white line along the shore.
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
