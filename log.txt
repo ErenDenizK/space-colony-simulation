@@ -1,0 +1,85 @@
+open: longest gap 25 ms
+land on Maren: longest gap 135 ms
+another luck: longest gap 152 ms
+a deed: longest gap 117 ms
+another world: longest gap 142 ms
+land: longest gap 156 ms
+first days: longest gap 273 ms
+to a street: longest gap 93 ms
+walk: longest gap 66 ms
+turn: longest gap 74 ms
+ten years: longest gap 144 ms
+a hundred years: longest gap 194 ms
+up to space: longest gap 83 ms
+down to a window: longest gap 140 ms
+each eye: longest gap 120 ms
+panels: longest gap 65 ms
+turn the page: longest gap 113 ms
+away and back: longest gap 71 ms
+a third world: longest gap 510 ms
+back again: longest gap 59 ms
+second visit: longest gap 24 ms
+
+fb5fdb39 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   8.1     8.1      27     967       -       -     122      25       0     0.0       0      20      56     1.5     0.0       0      90     562
+land on Maren            -       -       -       -    2551      22     0.0     135      83    5695       3      72      32     1.5      11     130     215     687
+another luck             -       -       -       -    1091      54     0.0     152     104    7678       1      90      19     1.1     1.2      14     232     671
+a deed                   -       -       -       -       -      68     0.0     117     189   12573       0      82      15     1.0     1.3       9     251     691
+another world          5.7     5.7    5678    1174       -      87      43     142      46    3357       2      79      22     1.0     0.2       6     246     683
+land                     -       -       -       -    7213      22     0.0     156       3     289       1      31      48     1.0     1.3      19     305     649
+first days               -       -       -       -       -       -     0.0     273     288   17949       6      70      23     1.0     3.4      33     406     733
+to a street              -       -       -       -       -     130     0.0      93      36    2340       0      75      21     1.0     4.5      18     464     769
+walk                     -       -       -       -       -      22     0.0      66      89    5020       0      63      20     1.0     0.0       0     461     765
+turn                     -       -       -       -       -      56     0.0      74      64    3565       0      63      20     1.0     0.1       1     464     766
+ten years                -       -       -       -       -      51     0.0     144      59    3880       5      68      24     1.0     0.0       0     438     710
+a hundred years          -       -       -       -       -     242     0.0     194      84    5470       1     103      16     1.0     1.9       7     448     701
+up to space              -       -       -       -       -      58     0.0      83      21    1441       0      82      17     1.0     0.0       0     448     703
+down to a window         -       -       -       -       -     108     0.0     140     182   13000       9      90      21     1.0     2.2      30     487     766
+each eye                 -       -       -       -       -      94     0.0     120     270   18097       0      80      15     1.0     0.0       0     495     767
+panels                   -       -       -       -       -      51     0.0      65     126    7581       0      63      17     1.0     0.0       0     496     767
+turn the page            -       -       -       -       -       -     0.0     113      21    1320       1      62      26     1.0     0.0       0     496     767
+away and back            -       -       -       -       -       -     0.0      71      49    2950       0      63      18     1.0     0.0       0     495     767
+a third world          5.2     5.2    5172     964       -      76     171     510      32    2463       2      62      29     1.0     0.0       0     411     756
+back again             3.2     3.2    3220    1166       -      34      36      59       5     276       0      47      42     1.0     0.0       0     418     775
+second visit           8.0     8.0      22     983       -       -      88      24       0     0.0       0      21      56     1.5     0.0       0      90     562
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   510 ms  a third world, after 5.3 s: the browser: layout, memory, or a card that is behind 508
+   273 ms  first days, after 27.0 s: the browser: layout, memory, or a card that is behind 204; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 50
+   195 ms  first days, after 33.4 s: the browser: layout, memory, or a card that is behind 172; the page waits, for the card or the screen 13; visit.frame > view.render > stage.render 8.3
+   194 ms  a hundred years, after 2.2 s: visit.frame > visit.moveTo > view.setMoment > view.refresh 193
+   190 ms  first days, after 33.6 s: the browser: layout, memory, or a card that is behind 107; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 58; visit.frame > view.render > stage.render 19
+   171 ms  a third world, after 4.8 s, behind the still picture: the browser: layout, memory, or a card that is behind 171
+   156 ms  land, after 7.6 s: visit.moveTo > view.setMoment > view.refresh 54; script without a mark: FrameRequestCallback 32; visit.show 28; visit.frame 19
+   152 ms  another luck, after 12.5 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 87; the page waits, for the card or the screen 57; visit.frame > view.render > stage.render 8.4
+   144 ms  ten years, after 10.5 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 84; the browser: layout, memory, or a card that is behind 44; visit.frame > view.render > stage.render 11
+   142 ms  another world, after 0.2 s: the browser: layout, memory, or a card that is behind 74; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 52; visit.frame > view.render > stage.render 11
+   140 ms  down to a window, after 12.5 s: the browser: layout, memory, or a card that is behind 91; visit.frame > view.render 17; visit.frame 16; visit.frame > view.render > stage.render 7.5
+   139 ms  down to a window, after 13.0 s: the browser: layout, memory, or a card that is behind 101; visit.frame 14; visit.frame > view.render 9.5; visit.frame > view.render > stage.render 7.4
+
+The slowest answers:
+   242 ms  a hundred years, click on "Year 18 Nobody knows"
+   130 ms  to a street, wheel on "The planet and its settlement"
+   108 ms  down to a window, click on "Window"
+    94 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+    87 ms  another world, click on "Maren"
+    76 ms  a third world, click on "Mars"
+    68 ms  a deed, click on "Year 1"
+    58 ms  up to space, click on "Planet"
+    56 ms  turn, drag on "The planet and its settlement"
+    55 ms  each eye, click on "HeatHow warm each wall, window, and pers"
+    54 ms  another luck, click on "Maren"
+    54 ms  a deed, click on "Step in"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 58 MB in 3 of 2064 x 1174 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 39 MB in 1 of 2064 x 1174 of 0x881a with 2 samples
+
+first days: longest is 273 and may be 250
+first days: stalls is 6.0 and may be 5
+a hundred years: answer is 242 and may be 200
+a hundred years: slow is 103 and may be 100
+down to a window: stalls is 9.0 and may be 5
+a third world: longest is 510 and may be 250
+
+.-out/flow.json
