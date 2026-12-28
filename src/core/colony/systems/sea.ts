@@ -1,6 +1,7 @@
 /** The ice on the sea beside a town, and the lines in open water that feed a part of it. */
 
 import { clamp } from '../../math.ts';
+import type { PlanetFacts } from '../../planet/physics.ts';
 import { dayOnSea, isShut, seaYear } from '../../planet/sea-ice.ts';
 import { isAfloat, raftRows } from '../afloat.ts';
 import {
@@ -30,7 +31,8 @@ import { yearlyUpkeep } from './industry.ts';
 /** Days from new lines to their first full harvest (invented; kelp takes about half a year). */
 const GROWING_DAYS = 200;
 
-function begin({ facts }: ColonyContext): SeaState {
+/** The sea as it is on the first day of a year like the usual one, still without lines. */
+export function beginSea(facts: PlanetFacts): SeaState {
   const { start } = seaYear(facts);
   const shut = SEA_TRIAL.freezes && isShut(start.iceMeters, true);
   return {
@@ -162,7 +164,7 @@ export const seaSystem: ColonySystem = {
   step(context) {
     const { state, facts } = context;
     if (!hasSea(facts) || living(state).length === 0) return;
-    state.sea ??= begin(context);
+    state.sea ??= beginSea(context.facts);
     turnSea(context, state.sea);
     tendLines(context, state.sea);
   },

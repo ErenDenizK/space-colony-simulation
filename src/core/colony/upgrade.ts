@@ -10,8 +10,10 @@ import { clamp } from '../math.ts';
 import { derivePlanet } from '../planet/physics.ts';
 import { RandomStream } from '../random.ts';
 import { hasOre, metalInStore } from './metal.ts';
+import { hasSea } from './sea.ts';
 import { addGrowth, stakeOut } from './sites.ts';
 import { WORKING_AGE } from './systems/labor.ts';
+import { beginSea } from './systems/sea.ts';
 import {
   DAYS_PER_YEAR,
   type Blight,
@@ -46,6 +48,7 @@ export const UPGRADES: Ways = {
   17: noteTrades,
   18: stakeSites,
   19: keepBlows,
+  20: meetSea,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -235,6 +238,15 @@ function keepBlows({ state }: Saved): void {
   farm.lastGreat = great.at(-1)?.day ?? null;
   for (const blight of [farm.blight, farm.lastBlight])
     if (blight) blight.great = great.some(({ day }) => day === blight.startedDay);
+}
+
+/**
+ * Rules 21 know what a town has from open water. Nobody has set out lines yet, and the water is as
+ * it is at the start of a usual year. No stored colony lives beside a sea that ever freezes.
+ */
+function meetSea({ experiment, state }: Saved): void {
+  const facts = derivePlanet(experiment.planet.parameters);
+  if (hasSea(facts)) state.sea = beginSea(facts);
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */
