@@ -79,14 +79,11 @@ export const ARM = {
 } as const;
 
 /**
- * Parts of the band between which the deck of a storm tears behind it and closes again, because air
- * sinks there. Such gaps follow many fronts on Earth. How wide they are is an estimate.
+ * Behind a band the deck of a storm tears, because air sinks there. It opens between two parts of the
+ * band, and closes again between two angles around the low, so that it is closed all around before the next
+ * front. Such gaps follow many fronts on Earth. How wide they are is an estimate.
  */
-export const TEAR = { from: 1, open: 1.45, closing: 3, shut: 4.4 } as const;
-
-/** How far the deck is torn where so much of the band has passed, from 0 to 1. */
-export const tornAt = (part: number): number =>
-  smoothstep(TEAR.from, TEAR.open, part) * (1 - smoothstep(TEAR.closing, TEAR.shut, part));
+export const TEAR = { from: 1, open: 1.45, closing: 2.4, shut: 3.5 } as const;
 
 /** Angle around the low by which a band has turned past the town once this part of it is over the town. */
 export const turnedBy = (part: number): number => part * ARM.band;
@@ -96,12 +93,20 @@ export const turnedBy = (part: number): number => part * ARM.band;
  * not come yet. `ahead` and `aside` lie along the way of the wind and toward the low, in reaches, and
  * count from the town. `turned` is how far the band has turned past the town. See `turnedBy`.
  */
-export function passedOver(
+export const passedOver = (
+  front: Pick<Front, 'wound'>,
+  ahead: number,
+  aside: number,
+  turned: number,
+): number => armOver(front, ahead, aside, turned).part;
+
+/** The same, and the angle around the low by which the edge of the band has turned past that place. */
+function armOver(
   { wound }: Pick<Front, 'wound'>,
   ahead: number,
   aside: number,
   turned: number,
-): number {
+): { part: number; behind: number } {
   const away = aside - 1;
   const r = Math.max(Math.sqrt(ahead * ahead + away * away), ARM.core);
   const angle = atan2(ahead, -away);
@@ -115,7 +120,7 @@ export function passedOver(
   const { from, to, share } = ARM.tapers;
   const width =
     ARM.band * (r < 1 ? exp(-ARM.narrows * inward) : 1 - share * smoothstep(from, to, r));
-  return (behind * r) / width;
+  return { part: (behind * r) / width, behind };
 }
 
 /**
@@ -138,7 +143,9 @@ export function tornOver(
   const [s, c] = [sin(way), cos(way)];
   const ahead = (x * s + z * c) * reaches;
   const aside = front.turns * (x * c - z * s) * reaches;
-  return bandAt(part) * tornAt(passedOver(front, ahead, aside, turnedBy(part)));
+  const over = armOver(front, ahead, aside, turnedBy(part));
+  const opens = smoothstep(TEAR.from, TEAR.open, over.part);
+  return bandAt(part) * opens * (1 - smoothstep(TEAR.closing, TEAR.shut, over.behind));
 }
 
 /**

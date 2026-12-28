@@ -1225,15 +1225,17 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   float lets = 0.62 + 0.76 * smoothstep(0.32, 0.68, lumps);
   // Behind the edge the cloud is deepest and air streams up into it. The rain farther in lets it sink.
   lets *= mix(0.72, 1.0, smoothstep(-0.06, 0.22, part)) * mix(1.0, 1.35, smoothstep(0.8, 1.05, part));
+  // Below the deck of a storm it gets only what that deck has left.
+  lets *= mix(0.6, 1.0, uShower.w);
   // At the very edge it is thin, and light from outside shines through.
   float rim = smoothstep(-0.09, -0.12, part + torn) + smoothstep(1.02, 1.08, part + torn);
   // Where it hangs deeper there is more water on the way, so its color deepens as well.
   vec3 deeper = pow(uThrough.rgb / max(uThrough.r, max(uThrough.g, uThrough.b)), vec3(1.6 * max(1.0 - lets, 0.0)));
-  cloud.light = uShowerSky.rgb * deeper * dome * lets * (1.0 + 1.5 * rim) * cover;
+  cloud.light = uShowerSky.rgb * deeper * dome * lets * (1.0 + 1.5 * rim * uShower.w) * cover;
   // A star that has come below its edge lights the folds that hang down, and leaves the hollows blue.
   float sine = dot(normalize(site - uCenter), uStarDirection);
   if (sine < 0.35) {
-    float open = (1.0 - starShut(site)) * smoothstep(0.35, 0.2, sine);
+    float open = (1.0 - starShut(site)) * smoothstep(0.35, 0.2, sine) * openFor(site - uCenter);
     cloud.light += uStarLight * starlightAt(uCloud.z, sine) * open * cover * 0.06 * smoothstep(0.62, 0.36, lumps);
   }
   cloud.light += flashWithin(site, lumps + 0.3 * (fine.r - 0.5)) * cover;

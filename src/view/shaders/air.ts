@@ -57,16 +57,17 @@ vec2 lowOf(vec3 up) {
   return vec2(dot(at, way), sign(uVeil.z) * dot(at, vec2(way.y, -way.x)) - 1.0);
 }
 vec2 fromLow(vec3 site) { return lowOf(normalize(site - uCenter)); }
-/** Part of the band that has passed over a place. As \`passedOver\` in \`weather-systems.ts\`. */
-float armPart(vec2 low) {
+/** Part of the band that has passed over a place, and the angle by which its edge has. As \`armOver\` in \`weather-systems.ts\`. */
+vec2 armOver(vec2 low) {
   float r = max(length(low), ${float(ARM.core)});
   float inward = max(-log(r), 0.0);
   float outward = max(r - 1.0, 0.0);
   float edge = uVeil.w * ((${float(ARM.lags)} + ${float(ARM.winds)} * inward) * inward - (${float(ARM.lags)} + ${float(ARM.bends)} * outward) * outward);
   float behind = mod(uShower.x + edge - atan(low.x, -low.y) + ${float(ARM.before)}, 2.0 * 3.14159265) - ${float(ARM.before)};
   float width = ${float(ARM.band)} * (r < 1.0 ? pow(r, ${float(ARM.narrows)}) : 1.0 - ${float(ARM.tapers.share)} * smoothstep(${float(ARM.tapers.from)}, ${float(ARM.tapers.to)}, r));
-  return behind * r / width;
+  return vec2(behind * r / width, behind);
 }
+float armPart(vec2 low) { return armOver(low).x; }
 /** Part of the shower that has passed over a place. */
 float showerPart(vec3 site) { return armPart(fromLow(site)); }
 /** How much of it is there at all, for a place that lies so from the low. */
@@ -320,10 +321,11 @@ vec2 withBand(vec2 weather, vec3 up) {
   vec2 low = lowOf(up);
   float near = showerNear(low);
   if (near <= 0.0) return weather;
-  float part = armPart(low) + 0.5 * (weather.x - 0.5);
+  vec2 over = armOver(low);
+  float part = over.x + 0.5 * (weather.x - 0.5);
   float fills = near * smoothstep(-0.38, 0.08, part) * (1.0 - smoothstep(0.92, 1.38, part));
   // Behind it, air sinks, and the deck of a storm tears.
-  float torn = near * uThrough.w * smoothstep(${TEAR.from.toFixed(2)}, ${TEAR.open.toFixed(2)}, part) * (1.0 - smoothstep(${TEAR.closing.toFixed(2)}, ${TEAR.shut.toFixed(2)}, part));
+  float torn = near * uThrough.w * smoothstep(${TEAR.from.toFixed(2)}, ${TEAR.open.toFixed(2)}, part) * (1.0 - smoothstep(${TEAR.closing.toFixed(2)}, ${TEAR.shut.toFixed(2)}, over.y));
   weather.x = mix(weather.x, (1.0 - uCloud.x) * (${float(TORN.share)} + ${float(TORN.left)} * (weather.x - 0.5)), torn);
   return vec2(mix(weather.x, 1.0 - (1.0 - weather.x) * 0.45 * min(uCloud.x, 0.6), fills), weather.y + 0.5 * fills);
 }
@@ -528,7 +530,8 @@ vec3 meanShade(vec3 out_, float reach, float depth) {
   return sum / float(SHADE_TAPS);
 }
 Weather shutBy(Weather weather, float shut, vec3 through, vec3 p) {
-  float hides = shut > 0.0 ? starShut(p) : 0.0;
+  // The star is hidden before the sky closes, so its shade does not wait for that and has no edge.
+  float hides = starShut(p);
   return Weather(weather.direct * (1.0 - hides), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
 }
 /** \`sine\` is that of the star above the horizon there. */
