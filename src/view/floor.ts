@@ -35,6 +35,7 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import { tinyLike, tinySquares } from './first-draws.ts';
 import { lookedAt } from './ground-map.ts';
 import { comesTo, Tracks, walksOf, type InUse, type Square, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -60,6 +61,8 @@ const FOLLOWS = 0.22;
 const AHEAD = 1.3;
 /** Coarser texels than this do not show prints, in meters. */
 export const SKETCHED_PRINTS = 0.05;
+/** Stones are wider than prints, and still dark at their foot from a hill. */
+const SKETCHED_STONES = 0.17;
 /** A print is lost in texels wider than this, in meters. */
 const PRINT_TEXEL = 0.12;
 /** From more than so many texels of a map above the ground, nobody sees them any more. */
@@ -136,6 +139,10 @@ export class Floor {
   private stale = true;
   /** Every print that somebody has looked for. */
   private readonly tracks = new Tracks();
+  /** Squares that `sketch` has drawn without prints, by their middle, and those whose prints are there now. */
+  private readonly unprinted = new Map<string, Vector3>();
+  private readonly newlyPrinted = new Set<string>();
+  private searchesBelow = false;
   /** What `tracks` said about the prints in each map. */
   private readonly printed: Printed[] = Array.from({ length: PRINTED }, () => new Printed());
   /** The prints of each square, as the graphics card has them. */
@@ -230,6 +237,18 @@ export class Floor {
     }
   }
 
+  /** How each of those programs is used, for its first draw. See `first-draws.ts`. */
+  tinyUses(): { material: RawShaderMaterial; corners: BufferGeometry }[] {
+    const [skin, prints, contacts, shades] = this.programs as RawShaderMaterial[];
+    const screen = tinyLike((this.scene.children[0] as Mesh).geometry);
+    return [
+      { material: skin!, corners: screen },
+      { material: shades!, corners: screen },
+      { material: contacts!, corners: tinySquares({ stone: 3 }) },
+      { material: prints!, corners: tinySquares({ spot: 4, press: 4 }) },
+    ];
+  }
+
   /** Something on the ground has changed. */
   forget(): void {
     this.stale = true;
@@ -242,6 +261,7 @@ export class Floor {
     footing: Footing,
   ): void {
     const changed = this.tracks.setWalks(walksOf(homes, ways, footing), footing);
+    if (!changed) this.unprinted.clear();
     this.changedWalks = changed && this.changedWalks ? [...this.changedWalks, ...changed] : null;
   }
 
@@ -272,11 +292,14 @@ export class Floor {
    */
   takeChanges(): ((place: Vector3) => boolean) | null {
     const { changedWalks: walks, newStones: stones } = this;
+    const printed = new Set(this.newlyPrinted);
     this.changedWalks = [];
     this.newStones = [];
-    if (walks?.length === 0 && stones.length === 0) return null;
+    this.newlyPrinted.clear();
+    if (walks?.length === 0 && stones.length === 0 && printed.size === 0) return null;
     return (place) =>
       !walks ||
+      printed.has(`${place.x} ${place.y}`) ||
       walks.some((walk) => comesTo(walk, place)) ||
       stones.some(
         ({ x, y: z, z: radius }) =>
@@ -346,7 +369,8 @@ export class Floor {
   /**
    * Draws the skin of any square into a layer of another image: around `place`, whose third number
    * is half the width. What its color needs goes into the second half of the layers. With `isLast`,
-   * coarser copies of all layers follow.
+   * coarser copies of all layers follow. Prints that nobody has looked for yet are missing, unless the
+   * caller `isPatient`. Once they are found, `takeChanges` tells it.
    */
   sketch(
     renderer: WebGLRenderer,
@@ -355,13 +379,15 @@ export class Floor {
     place: Vector3,
     texel: number,
     isLast: boolean,
+    isPatient: boolean,
   ): void {
     (this.own.uTile!.value as Vector3).copy(place);
     this.own.uTexel!.value = texel;
     const steps = [this.scene];
+    if (texel <= SKETCHED_STONES && this.contacts.visible) steps.push(this.contactScene);
     if (texel <= SKETCHED_PRINTS) {
-      if (this.contacts.visible) steps.push(this.contactScene);
-      atOnce(this.tracks.find(place));
+      if (isPatient || !this.work) atOnce(this.tracks.find(place));
+      else if (!this.tracks.isWhole(place)) this.searchBelow(this.work, place);
       if (this.layPrints(this.tracks.over(place))) steps.push(this.printScene);
     }
     target.texture.generateMipmaps = false;
@@ -412,6 +438,25 @@ export class Floor {
     });
   }
 
+  /** Looks for the prints of a square that was drawn without them. */
+  private searchBelow(work: Work, place: Vector3): void {
+    const { tracks, unprinted, newlyPrinted } = this;
+    unprinted.set(`${place.x} ${place.y}`, place.clone());
+    if (this.searchesBelow) return;
+    this.searchesBelow = true;
+    const does = function* (this: Floor): Generator<void, void> {
+      for (const [name, one] of unprinted) {
+        yield* tracks.find({ x: one.x, y: one.y, z: one.z });
+        unprinted.delete(name);
+        newlyPrinted.add(name);
+        this.onChange();
+      }
+    }.call(this);
+    void work.add({ name: 'footprints below', rank: 'soon', does }).done.then(() => {
+      this.searchesBelow = false;
+    });
+  }
+
   /** Whether other squares were found in a map since the last time that somebody asked. */
   private take(printed: Printed, tile: Vector3): boolean {
     printed.revision = this.tracks.revision;
@@ -449,6 +494,7 @@ export class Floor {
     geometry.setAttribute('press', new InstancedBufferAttribute(presses, 4));
     geometry.instanceCount = spots.length / 4;
     const mesh = new Mesh(geometry, this.printMaterial);
+    mesh.name = 'prints';
     mesh.frustumCulled = false;
     return mesh;
   }

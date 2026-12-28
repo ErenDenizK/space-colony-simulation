@@ -17,7 +17,7 @@ import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
 import { key, mark, say, show } from './parts.ts';
-import { EDGE, underTop, type Room } from './room.ts';
+import { type Room, edge, underTop } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
 
 /** Width of the planet in the panel, in pixels. */
@@ -134,7 +134,7 @@ export class World {
     this.list.addEventListener('click', ({ target }) => this.choose(target));
     this.list.addEventListener('change', () => this.say());
     this.flyout = new Flyout(room, 'world-pane', () => ({
-      left: EDGE,
+      left: edge.left,
       top: underTop(),
       x: 0,
       y: 0,

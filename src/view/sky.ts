@@ -66,6 +66,9 @@ export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): 
   return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
 }
 
+/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
+const ARRIVAL_SINE = 0.34;
+
 /**
  * Hour of the first picture, with the star at a height that is given as a sine. It is an evening,
  * unless a giant stands in the west. The star would then stand beside it, and only a thin part of
@@ -74,7 +77,7 @@ export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): 
 export function arrivalClock(
   parameters: PlanetParameters,
   facts: PlanetFacts,
-  sine: number,
+  sine = ARRIVAL_SINE,
 ): number {
   const evening = eveningClock(parameters, facts, sine);
   const giant = giantBearing(parameters, facts);
