@@ -27,6 +27,8 @@ A test now films a century at play speed on three worlds. It compares every mome
 - **A ship that could not get away before the next one comes stays on its pad.** Otherwise it would bob up and down.
 - **The roof hangs like a curtain while the walls rise.** It is one closed surface, and only its corners can move, so it seems to close the openings from within. The stages of the designs will say for each triangle when it comes, and then it is gone.
 - **The eye used to jump as well.** It stands on a heap that grows, and its place was looked for in steps of a tenth of a meter.
+- **A turn to another window is worked out before it begins.** Its height and its look are found for all of the way at once, in about 5 ms. Only so can the eye rise long before a roof or a hill, and slow down before the look has to turn far. A limit for each picture alone would let the look lag behind the eye. A sharp turn therefore takes longer, up to 13 seconds in place of 8.
+- **The rooms that the eye has left stay as they are**, until the years go on or the next command comes. Letting them go in the middle of the turn put out lamps and laid the town out anew while the eye flew.
 
 ## Consequences
 

@@ -9,10 +9,19 @@
 import { lerp } from '../../core/math.ts';
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { laterAt, BARS, isLeftOut, wallsOf, type Frame, type Wall } from './frame.ts';
-import { FINISH, type ObjectModel } from './model.ts';
-import { outOfPlane, reached, type Origin, type Raising, type Turn } from './raising.ts';
-import { frameOf, raisedModel } from './scaffold.ts';
+import { Acts, laterAt, BARS, isLeftOut, wallsOf, type Frame, type Wall } from './frame.ts';
+import { FINISH } from './model.ts';
+import {
+  MOST_ACTS,
+  outOfPlane,
+  reached,
+  type Origin,
+  type PieceModel,
+  type RaisedModel,
+  type Raising,
+  type Turn,
+} from './raising.ts';
+import { actModel, Drawings, frameOf, raisedModel } from './scaffold.ts';
 import type { Point, Shape } from './shape.ts';
 
 /** A strip hangs down over two bars, and a little over the next strip. No strip is lower than this. */
@@ -76,22 +85,32 @@ function lampsOf({ xs, zs }: Frame): { at: Point; side: number }[] {
   });
 }
 
-export function scaffoldCloth(number: number): ObjectModel {
-  const frame = frameOf(number);
+const cloths = new Drawings((frame, raising, isFine) =>
+  new Weaver(frame, raising, isFine).build(),
+);
+
+/** The lamps behind the cloth of a frame, and what comes through it. */
+function litBy(frame: Frame): Pick<RaisedModel, 'lamps' | 'windows'> {
   const lamps = lampsOf(frame);
-  // Light comes through the cloth beside a lamp. These stand for that on the ground and in the air.
   const walls = wallsOf(frame);
-  const windows = lamps.map(({ at, side }) => ({
-    center: walls[side]!.at(side % 2 === 0 ? at[0] : at[2], 1.2, 0),
-    heading: (side * Math.PI) / 2,
-    ...{ width: 1.6, height: 1, room: 0 },
-  }));
-  const places = lamps.map(({ at }) => at);
-  return raisedModel(
-    (raising, isFine) => new Weaver(frame, places, raising, isFine).build(),
-    { lamps: places.map((at) => ({ at, room: 0 })), windows },
-  );
+  return {
+    lamps: lamps.map(({ at }) => ({ at, room: 0 })),
+    // Light comes through the cloth beside a lamp. These stand for that on the ground and in the air.
+    windows: lamps.map(({ at, side }) => ({
+      center: walls[side]!.at(side % 2 === 0 ? at[0] : at[2], 1.2, 0),
+      heading: (side * Math.PI) / 2,
+      ...{ width: 1.6, height: 1, room: 0 },
+    })),
+  };
 }
+
+/** All cloth of a scaffold, by the number of its frame. */
+export const scaffoldCloth = (number: number): RaisedModel =>
+  raisedModel((isFine) => cloths.of(number, isFine), litBy(frameOf(number)));
+
+/** The cloth that goes up in one act, see `actVariant`. */
+export const clothAct = (variant: number): PieceModel =>
+  actModel(cloths, variant, litBy(frameOf(Math.floor(variant / MOST_ACTS))));
 
 /** Even steps from 0 to 1. */
 const even = (count: number): number[] => Array.from({ length: count + 1 }, (_, i) => i / count);
@@ -109,17 +128,18 @@ class Weaver {
   private readonly isFine: boolean;
   private readonly random: RandomStream;
   private readonly cloth: Rgb;
+  private readonly acts: Acts | null;
 
   constructor(
     frame: Frame,
-    lamps: readonly Point[],
     raising: Raising,
     isFine: boolean,
   ) {
     this.frame = frame;
-    this.lamps = lamps;
+    this.lamps = lampsOf(frame).map(({ at }) => at);
     this.raising = raising;
     this.isFine = isFine;
+    this.acts = frame.isInActs ? new Acts(frame) : null;
     this.random = new RandomStream('site cloth', JSON.stringify(frame));
     this.cloth = this.random.pick(CLOTHS);
   }
@@ -146,6 +166,7 @@ class Weaver {
 
   private hang(wall: Wall, field: number): void {
     const { raising, random, isFine } = this;
+    if (this.acts) raising.act = this.acts.strip(wall, field);
     const [from, to] = [wall.lines[field]!, wall.lines[field + 1]!];
     const [highFrom, highTo] = [wall.high(field), wall.high(field + 1)];
     const top = (share: number): number => highFrom + (highTo - highFrom) * share;
@@ -188,8 +209,10 @@ class Weaver {
         const inward = Math.min(depth, deep) - swell;
         return wall.at(from + (to - from) * s, y, out - inward + more);
       };
-      // It unrolls from the edge of the roof, or from its bar.
+      // It unrolls from the edge of the roof, or from its bar. Whoever puts it up in one act pulls
+      // all strips up from the ground together, on a rope.
       const origin = (at: Point): Point => {
+        if (this.acts) return [at[0], 0.06, at[2]];
         const share = ((wall.side % 2 === 0 ? at[0] : at[2]) - from) / (to - from);
         return [at[0], start(share), at[2]];
       };
@@ -205,7 +228,7 @@ class Weaver {
         ),
       );
       if (isFine && strip > 0) this.ties(wall, turn, [from, to], start(0));
-      begins = reached(turn, isLast ? 1 : BELOW);
+      if (!this.acts) begins = reached(turn, isLast ? 1 : BELOW);
       const isMended = random.chance(0.2) && !isGate && to - from > 1.4;
       // From afar nobody sees a mended hole, and all else has to be the same there.
       if (!isFine || !isMended) continue;
@@ -305,6 +328,8 @@ class Weaver {
     const [lengths, fields] = isLong ? [columns, rows] : [rows, columns];
     for (let length = 0; length < lengths; length += 1) {
       const phase = this.random.uniform() * 6;
+      const [before, after] = (isLong ? xs : zs).slice(length, length + 2) as [number, number];
+      if (this.acts) raising.act = this.acts.roof(length, (before + after) / 2, !isLong, 1);
       /** The fields that one end of a length covers, from the eaves up. */
       const cellAt = (field: number): [column: number, row: number] =>
         isLong ? [length, field] : [field, length];
@@ -366,6 +391,7 @@ class Weaver {
     for (const wall of wallsOf(frame).filter(({ side }) => sides.includes(side)))
       for (let field = 0; field < wall.fields; field += 1) {
         const [from, to] = [wall.lines[field]!, wall.lines[field + 1]!];
+        if (this.acts) raising.act = this.acts.roof(field, (from + to) / 2, wall.side % 2 === 1, 1);
         const phase = random.uniform() * 6;
         const top = (s: number): number => lerp(wall.high(field), wall.high(field + 1), s) + 0.01;
         const grid = spread(even(12), [0, 0.12, 0.45, 0.92, 1], (s, t) => {
