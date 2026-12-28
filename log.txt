@@ -1,0 +1,33 @@
+open: longest gap 33 ms
+land on Maren: longest gap 315 ms
+
+bdb32388f on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    38      38      44    2525       -       -    2421      33       0     0.0       0      27      45     1.5     1.7      17      75     615
+land on Maren            -       -       -       -    2625      23     0.0     315     108    8233       8      83      27     1.5      11     126     199     740
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  2421 ms  open, after 9.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 2421
+   897 ms  open, after 8.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 896
+   358 ms  open, after 0.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 317; visit.frame 34
+   350 ms  open, after 0.1 s, behind the still picture: script without a mark: import.then 254; the browser: layout, memory, or a card that is behind 96
+   315 ms  land on Maren, after 3.3 s: the browser: layout, memory, or a card that is behind 288; the page waits, for the card or the screen 16
+   264 ms  open, after 0.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 262
+   262 ms  open, after 1.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 261
+   210 ms  open, after 2.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 209
+   203 ms  open, after 1.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 202
+   198 ms  open, after 1.4 s, behind the still picture: the browser: layout, memory, or a card that is behind 196
+   157 ms  land on Maren, after 11.3 s: the browser: layout, memory, or a card that is behind 134; visit.frame > view.render > stage.render 6.9
+   145 ms  land on Maren, after 12.0 s: the browser: layout, memory, or a card that is behind 127
+
+The slowest answers:
+    23 ms  land on Maren, click on "Settle here"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 89 MB in 1 of 4096 x 2048 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 54 MB in 4 of 1724 x 980 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+
+open: firstSeconds is 38 and may be 35
+land on Maren: longest is 315 and may be 250
+land on Maren: stalls is 8.0 and may be 5
+
+.-out/flow.json
