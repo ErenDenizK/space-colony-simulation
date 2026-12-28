@@ -70,7 +70,16 @@ import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
 import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
-import { BAR, EDGE, GAP, INSET, Room, isNarrow } from './room.ts';
+import {
+  HAS_FINGERS,
+  Room,
+  aboveBottom,
+  edge,
+  inset,
+  isNarrow,
+  isStacked,
+  measureEdges,
+} from './room.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
@@ -101,11 +110,14 @@ export class Edges extends PlayFace {
   private failure = '';
   /** Whether the story lay open in the last picture. */
   private wasStory = false;
+  /** Whether a colony lived in the last picture. */
+  private wasLived = false;
 
   constructor(visit: Visit) {
     super(visit);
     const { classList } = document.documentElement;
     classList.add('with-glass', 'edges');
+    classList.toggle('fingers', HAS_FINGERS);
     if (visit.options.get('glass') === 'off') classList.add('without-glass');
     const { play } = this;
     this.room = new Room(visit.view.calm);
@@ -151,6 +163,8 @@ export class Edges extends PlayFace {
 
   /** Puts every piece at its edge. Runs again when the window has changed. */
   private settle(): void {
+    measureEdges();
+    document.documentElement.classList.toggle('stacked', isStacked());
     this.state.settle();
     this.told.settle();
     this.dock.settle();
@@ -193,6 +207,10 @@ export class Edges extends PlayFace {
 
   protected update(): void {
     const { visit, play } = this;
+    // Whoever has settled wants to see the land, and not the values that led there.
+    const isLived = visit.run !== null;
+    if (isLived && !this.wasLived) this.world.close();
+    this.wasLived = isLived;
     this.dock.update();
     this.time.write(visit.run ? this.years : null, visit.day, this.dock.origin);
     this.distance.update();
@@ -294,14 +312,14 @@ export class Edges extends PlayFace {
   /** The border between two futures ends over the tools, and words over the system keep off. */
   override drawOver(): void {
     const room = {
-      left: EDGE * 2,
-      right: innerWidth - EDGE * 2,
-      top: INSET + EDGE,
+      left: edge.left * 2,
+      right: innerWidth - edge.right * 2,
+      top: inset.top() + edge.top,
       // In a narrow window the tools stand in a row of their own, over the line of the years.
-      bottom: innerHeight - INSET - EDGE - (isNarrow() ? BAR + GAP : 0),
+      bottom: innerHeight - aboveBottom() - edge.bottom,
     };
     this.over.chart.hush(this.visit.playing);
-    this.over.draw(room, `${INSET}px`);
+    this.over.draw(room, `${inset.bottom()}px`);
   }
 
   // -------------------------------------------------------------------------
