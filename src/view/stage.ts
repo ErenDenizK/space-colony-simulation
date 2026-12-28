@@ -367,6 +367,8 @@ const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
+/** Contrast that the picture has at dusk in clear air, where lamps look as they should. */
+const CLEAR_CONTRAST = 1.32;
 /** Steam above molten rock, lit from below. */
 const HOT_STEAM: Rgb = [1, 0.16, 0.025];
 /**
@@ -918,6 +920,7 @@ export class Stage {
       uPools: value<Texture | null>(null),
       uPoolArea: value(new Vector4()),
       uWindowLight: value(new Vector3()),
+      uLampSeen: value(new Vector2(1, 0)),
       uLampPosition: value(new Vector4()),
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
@@ -2836,6 +2839,12 @@ export class Stage {
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(WARM, 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height)),
     );
+    // Contrast beyond that of clear air is for the land. A lamp of this strength stays as it is.
+    const lampShown = luminance(WARM) * 0.0073 * Math.pow(open, 0.9) * exposure;
+    (this.shared.uLampSeen!.value as Vector2).set(
+      (develop.uPivot!.value as number) / lampShown,
+      Math.max(0, 1 - CLEAR_CONTRAST / contrast) * (1 - toDay) * (1 - height),
+    );
     this.shared.uGlowBoost!.value = lerp(1.5, 150, height);
     if (star) {
       // From orbit nobody lives under that air, and the eye knows the star's own light.
@@ -3274,6 +3283,7 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
+      town.recede(this.world, eye.position, perRadian / pixelRatio);
       if (near) town.prepare(this.world, eye, ground, !this.foresees, mapSize);
       // Whoever draws only on demand has to come back for the rest.
       if (near && town.isBehind) this.onChange();
