@@ -1,0 +1,58 @@
+{"name":"Mars","worldMs":4459,"runMs":0}
+mars-2-rich-eye {"ms":471,"eye":[6427,25867,-20393],"star":0.14,"error":0,"triangles":3959968,"calls":293,"textures":10}
+{"name":"Mars","worldMs":4615,"runMs":0}
+mars-3-daring-eye {"ms":337,"eye":[7561,25867,20001],"star":0.14,"error":0,"triangles":3934166,"calls":296,"textures":10}
+{"name":"Mars","worldMs":4450,"runMs":0}
+mars-4-daring-eye {"ms":378,"eye":[-2669,25867,21215],"star":0.14,"error":0,"triangles":3922295,"calls":281,"textures":10}
+{"name":"Mars","worldMs":4497,"runMs":0}
+mars-5-beautiful-eye {"ms":347,"eye":[9653,25867,19079],"star":0.14,"error":0,"triangles":3859992,"calls":282,"textures":10}
+{"name":"Mars","worldMs":4654,"runMs":0}
+mars-6-beautiful-eye {"ms":344,"eye":[9255,25867,-19275],"star":0.14,"error":0,"triangles":4003578,"calls":293,"textures":10}
+{"name":"Danonyn","worldMs":4969,"runMs":0}
+r3-2-rich-eye {"ms":374,"eye":[-20862,40873,-10323],"star":0.14,"error":0,"triangles":3945921,"calls":299,"textures":10}
+{"name":"Danonyn","worldMs":4843,"runMs":0}
+r3-3-daring-eye {"ms":320,"eye":[3905,21535,17367],"star":0.14,"error":0,"triangles":3976869,"calls":297,"textures":10}
+{"name":"Danonyn","worldMs":4746,"runMs":0}
+r3-4-daring-eye {"ms":346,"eye":[1837,9062,-62484],"star":0.14,"error":0,"triangles":3860039,"calls":287,"textures":10}
+{"name":"Danonyn","worldMs":4906,"runMs":0}
+r3-5-beautiful-eye {"ms":339,"eye":[48404,9062,-39557],"star":0.14,"error":0,"triangles":3955925,"calls":297,"textures":10}
+{"name":"Danonyn","worldMs":5012,"runMs":0}
+r3-6-beautiful-eye {"ms":336,"eye":[-17000,41147,14664],"star":0.14,"error":0,"triangles":3944893,"calls":295,"textures":10}
+{"name":"Dagoral","worldMs":4387,"runMs":0}
+r4-globe-1 {"ms":437,"eye":[320,21343,17639],"star":0.7,"error":0,"triangles":4088026,"calls":342,"textures":13}
+{"name":"Dagoral","worldMs":4883,"runMs":0}
+r4-2-rich-eye {"ms":526,"eye":[5919,21343,-16620],"star":0.14,"error":0,"triangles":3759127,"calls":326,"textures":13}
+{"name":"Dagoral","worldMs":4872,"runMs":0}
+r4-3-daring-eye {"ms":529,"eye":[-409,21343,-17638],"star":0.14,"error":0,"triangles":4102651,"calls":345,"textures":13}
+{"name":"Dagoral","worldMs":4964,"runMs":0}
+r4-4-daring-eye {"ms":466,"eye":[3083,21343,-17371],"star":0.14,"error":0,"triangles":3848345,"calls":342,"textures":13}
+{"name":"Dagoral","worldMs":4730,"runMs":0}
+r4-5-beautiful-eye {"ms":475,"eye":[5344,21343,-16814],"star":0.14,"error":0,"triangles":3807423,"calls":319,"textures":13}
+{"name":"Sulira","worldMs":3383,"runMs":0}
+r12-1-rich-eye {"ms":326,"eye":[26324,32363,4768],"star":0.96,"error":0,"triangles":3281288,"calls":245,"textures":10}
+{"name":"Sulira","worldMs":3252,"runMs":0}
+r12-2-daring-eye {"ms":295,"eye":[26324,32363,4768],"star":0.08,"error":0,"triangles":3990686,"calls":277,"textures":10}
+{"name":"Sulira","worldMs":3303,"runMs":0}
+r12-3-daring-eye {"ms":302,"eye":[26324,32363,4768],"star":0.2,"error":0,"triangles":3772446,"calls":279,"textures":10}
+{"name":"Sulira","worldMs":3412,"runMs":0}
+r12-4-beautiful-eye {"ms":299,"eye":[26324,32363,4768],"star":0.39,"error":0,"triangles":3788058,"calls":275,"textures":10}
+{"name":"Maren","worldMs":3924,"runMs":0}
+maren-5-beautiful-eye {"ms":608,"eye":[-67914,32283,-9601],"star":0.14,"error":0,"triangles":3521634,"calls":373,"textures":15}
+{"name":"Maren","worldMs":3999,"runMs":0}
+maren-6-beautiful-eye {"ms":538,"eye":[18620,12222,-82233],"star":0.14,"error":0,"triangles":3559853,"calls":344,"textures":15}
+{"name":"Kashane","worldMs":3261,"runMs":0}
+r1-5-beautiful-eye {"ms":360,"eye":[2884,23111,-18885],"star":0.14,"error":0,"triangles":3819096,"calls":299,"textures":11}
+{"name":"Illali","worldMs":5732,"runMs":0}
+r5-5-beautiful-eye {"ms":343,"eye":[2128,36238,29880],"star":0.14,"error":0,"triangles":4038647,"calls":289,"textures":10}
+{"name":"Illali","worldMs":5349,"runMs":0}
+r5-6-beautiful-eye {"ms":332,"eye":[166,36238,-29955],"star":0.14,"error":0,"triangles":4085899,"calls":288,"textures":10}
+{"name":"Arris","worldMs":3809,"runMs":0}
+r9-4-beautiful-eye {"ms":2613,"eye":[2090,27412,-22562],"star":0.14,"error":0,"triangles":3853092,"calls":285,"textures":11}
+{"name":"Arris","worldMs":3748,"runMs":0}
+r9-5-beautiful-eye {"ms":350,"eye":[6271,27412,-21774],"star":0.14,"error":0,"triangles":3885012,"calls":286,"textures":11}
+{"name":"Veshanyne","worldMs":3935,"runMs":0}
+r11-4-beautiful-eye {"ms":347,"eye":[9231,32927,-25606],"star":0.14,"error":0,"triangles":4013216,"calls":288,"textures":10}
+{"name":"TRAPPIST-1e","worldMs":3829,"runMs":0}
+trappist-1e-5-beautiful-eye {"ms":719,"eye":[27597,33928,4999],"star":0.52,"error":0,"triangles":3789438,"calls":363,"textures":15}
+{"name":"TRAPPIST-1e","worldMs":4013,"runMs":0}
+trappist-1e-6-beautiful-eye {"ms":542,"eye":[27597,33928,4999],"star":0.51,"error":0,"triangles":3693952,"calls":339,"textures":15}
