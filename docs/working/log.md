@@ -4,6 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: The ground from pages, judged
+
+- **Two good reasons and two pictures that did not change.** Lines in smooth snow and a net on a crater had a clear cause on paper, twice: the pattern that hides eight bits, and then half floats. Neither repair changed the picture on the Mac. Drawing the crop once with all slopes at zero took a minute and showed that the crater lies in the relief of the floor. Switch a part off before repairing it.
+- **An edit of the same length can stay at home.** `treeWith` in `tools/workshop/post.ts` copies the index of git, and the copy is newer than a file that was changed in the same second. Git then takes a file of the same size for unchanged, so the Mac drew `0.14` where `0.08` stood. Until that is repaired, `touch` the file a moment later.
+
 ## 2026-12-27: Looking back at the way of working
 
 - **A fast road is worth nothing while a slow one lies beside it.** The workshop on the Mac drew six pictures in half a minute, and still helpers spent 82% of the next hour and a half in calls of more than 20 seconds, more than in the two days before it opened (61%). Three causes, each a line of ours: a closed workshop sent everybody to this machine at once, one missing answer kept them here for twenty minutes, and `tools/turns.ts`, which our own briefs told them to use, drew here in any case. Now jobs wait in line while the Mac measures, and `turns.ts` lets tools ask the workshop first. Measure after each repair whether the thing itself got better, not whether the tool works. An hour later it had not: over 80% still. The larger cause was that the Mac closed its workshop six times in that hour to measure frame times, for more than half of it. The next one is ours: each helper ran the whole suite several times.
