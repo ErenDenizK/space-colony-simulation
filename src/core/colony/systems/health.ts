@@ -356,7 +356,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
   const rate = 0.045 * Math.sqrt(people.length / 30) * crowding * crowding * fresh;
   const yours = ordered(context, 'start-outbreak') !== undefined;
   const random = luck(context, 'outbreak');
-  const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context);
+  const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context, 'outbreak');
   if (people.length < SMALLEST_OUTBREAK || (!yours && !comes)) return null;
 
   let name = random.pick(ILLNESSES);

@@ -25,6 +25,7 @@ import {
   type StructureKind,
   type StructureStatus,
   type Intervention,
+  type Undoable,
 } from './types.ts';
 
 export function emptyStocks(): Stocks {
@@ -98,9 +99,21 @@ export function ordered<K extends Intervention['kind']>(
   );
 }
 
-/** Whether a visitor wants chance to bring nothing in this step. */
-export function isSpared(context: ColonyContext): boolean {
-  return ordered(context, 'spare') !== undefined;
+/** Whether somebody takes this thing out of the past in this step, for this person or structure. */
+export function isUndone(context: ColonyContext, what: Undoable, id?: number): boolean {
+  const { day } = context.state.clock;
+  for (const item of context.experiment.interventions) {
+    if (item.kind !== 'undo' || item.what !== what) continue;
+    if (day < item.day || day > item.day + (item.days ?? 0)) continue;
+    const spared = item.people ?? item.structures;
+    if (id === undefined || !spared || spared.includes(id)) return true;
+  }
+  return false;
+}
+
+/** Whether chance has to bring nothing in this step, or not this one thing. */
+export function isSpared(context: ColonyContext, what: Undoable): boolean {
+  return ordered(context, 'spare') !== undefined || isUndone(context, what);
 }
 
 /**
@@ -455,15 +468,20 @@ export function spokenAge(years: number): string {
   return years < 1 ? 'not yet a year old' : String(Math.floor(years));
 }
 
-/** Records the death of one or more people from the same cause. */
+/**
+ * Records the death of one or more people from the same cause, and returns its number in the log,
+ * or -1 if it is undone for all of them.
+ */
 export function recordDeaths(
   context: ColonyContext,
-  people: readonly Person[],
+  dying: readonly Person[],
   cause: DeathCause,
   causes: EventCause[],
   detail: string,
 ): number {
   const { state } = context;
+  const people = dying.filter(({ id }) => !isUndone(context, 'death', id));
+  if (dying.length > 0 && people.length === 0) return -1;
   const first = people[0];
   if (!first) throw new Error('Nobody died.');
   const text =

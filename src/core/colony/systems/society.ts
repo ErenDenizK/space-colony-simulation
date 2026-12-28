@@ -11,6 +11,7 @@ import { shipBeds } from '../home-ship.ts';
 import {
   ageYears,
   currentHome,
+  isUndone,
   living,
   luck,
   record,
@@ -251,6 +252,7 @@ function runUnrest(context: ColonyContext, people: readonly Person[]): void {
   if (recentEvents(state, ['unrest'], STRIKE_GAP_DAYS, 1).length > 0) return;
   const random = luck(context, 'unrest');
   if (!random.chance(chanceWithin(1.6 * (0.42 - society.morale) * 5, STEP_DAYS))) return;
+  if (isUndone(context, 'unrest')) return;
   const event = record(state, {
     kind: 'unrest',
     weight: 2,
@@ -259,6 +261,9 @@ function runUnrest(context: ColonyContext, people: readonly Person[]): void {
   });
   society.strike = { event, endDay: state.clock.day + random.between(20, 60) };
 }
+
+/** How the log begins when a vote ends a colony. */
+export const VOTES_TO_LEAVE = 'The colony votes to go home';
 
 /** Where ships still come, a colony that has lost hope packs up. */
 function considerLeaving(context: ColonyContext, people: readonly Person[]): void {
@@ -295,15 +300,15 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
   const count = now > most ? now : tired ? vote(0.52) : 0;
   if (count <= most) return;
   const chance = now > most ? 0.08 : 0.025;
-  if (!luck(context, 'leaving').chance(chance)) return;
+  if (!luck(context, 'leaving').chance(chance) || isUndone(context, 'decision')) return;
   const result = count === grown.length ? '' : `, ${count} to ${grown.length - count}`;
   society.leaving = record(state, {
     kind: 'decision',
     weight: 3,
     text:
       people.length <= roomForAll(context)
-        ? `The colony votes to go home${result}. Everyone will leave on the next ship.`
-        : `The colony votes to go home${result}. It will take several ships to carry ${people.length} people.`,
+        ? `${VOTES_TO_LEAVE}${result}. Everyone will leave on the next ship.`
+        : `${VOTES_TO_LEAVE}${result}. It will take several ships to carry ${people.length} people.`,
     causes: grievances(context),
   });
 }

@@ -120,6 +120,30 @@ function causeEvents(state: ColonyState, event: ColonyEvent): ColonyEvent[] {
   return events;
 }
 
+/** All that went the same way as one machine in the year up to it, and the day of the first. */
+export function waveUpTo(
+  state: ColonyState,
+  event: ColonyEvent,
+): { structures: number[]; since: number } {
+  const kind = state.structures[event.structures[0] ?? -1]?.kind;
+  const same = new Set(event.structures);
+  let since = event.day;
+  for (let id = event.id - 1; id >= 0; id -= 1) {
+    const other = state.log[id]!;
+    if (event.day - other.day > DAYS_PER_YEAR) break;
+    if (other.kind !== event.kind) continue;
+    for (const one of other.structures)
+      if (state.structures[one]?.kind === kind) {
+        same.add(one);
+        since = other.day;
+      }
+  }
+  return { structures: [...same], since };
+}
+
+/** From this many machines on, a year of them is told as one thing. */
+export const WAVE = 4;
+
 /**
  * One broken machine starves no town. Where many of a kind went within a year, tells of all of
  * them, and otherwise repeats the event.
@@ -129,15 +153,9 @@ function waveOf(state: ColonyState, event: ColonyEvent): string {
   const kind = state.structures[event.structures[0] ?? -1]?.kind;
   // Whoever gives up a whole street has said so.
   if (!verb || !kind || event.structures.length > 1) return event.text;
-  const same = new Set(event.structures);
-  for (let id = event.id - 1; id >= 0; id -= 1) {
-    const other = state.log[id]!;
-    if (event.day - other.day > DAYS_PER_YEAR) break;
-    if (other.kind !== event.kind) continue;
-    for (const one of other.structures) if (state.structures[one]?.kind === kind) same.add(one);
-  }
-  if (same.size < 4) return event.text;
-  return `Within a year, ${same.size} ${pluralOf(STRUCTURE_TYPES[kind].label)} ${verb}.`;
+  const { structures } = waveUpTo(state, event);
+  if (structures.length < WAVE) return event.text;
+  return `Within a year, ${structures.length} ${pluralOf(STRUCTURE_TYPES[kind].label)} ${verb}.`;
 }
 
 /** One death among many people is a sorrow, but not the reason why a store runs empty. */

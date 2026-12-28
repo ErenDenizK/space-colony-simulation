@@ -61,7 +61,48 @@ export type Intervention = { day: number } & (
   | { kind: 'lose-ship' }
   /** From this day on, chance falls out differently. The past stays as it was. */
   | { kind: 'other-luck'; seed: number }
+  | Undo
 );
+
+/** Everything that can be taken out of a past. `undoingOf` in `undo.ts` says how. */
+export type Undoable = Extract<
+  EventKind,
+  | 'storm'
+  | 'flare'
+  | 'quake'
+  | 'impact'
+  | 'blight'
+  | 'outbreak'
+  | 'fire'
+  | 'ship-lost'
+  | 'support-changed'
+  | 'failure'
+  | 'worn-out'
+  | 'abandoned'
+  | 'shortage'
+  | 'death'
+  | 'departure'
+  | 'election'
+  | 'unrest'
+  | 'decision'
+>;
+
+/**
+ * One thing does not happen on this day. No visitor orders it: whoever looks for the cause of an
+ * end lives the past again without one thing, and changes nothing else.
+ */
+export interface Undo {
+  kind: 'undo';
+  what: Undoable;
+  /** For how many more days it stays away. */
+  days?: number;
+  /** Whom it spares. Missing means everybody. */
+  people?: readonly number[];
+  /** Which structures it spares. Missing means all of them. */
+  structures?: readonly number[];
+  /** What there is enough of for a year, where a shortage is undone. */
+  shortage?: ShortageKind;
+}
 
 /** Everything that is needed to repeat a run exactly. */
 export interface Experiment {

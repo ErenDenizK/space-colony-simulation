@@ -80,7 +80,7 @@ export const fireSystem: ColonySystem = {
   writes: ['air', 'structures', 'people', 'society', 'stocks', 'flows', 'log'],
   step(context) {
     const { state } = context;
-    if (living(state).length === 0 || isSpared(context)) return;
+    if (living(state).length === 0 || isSpared(context, 'fire')) return;
     const share = oxygenShare(state.air.filling);
     const rate = fireRate(share);
     if (rate === 0) return;

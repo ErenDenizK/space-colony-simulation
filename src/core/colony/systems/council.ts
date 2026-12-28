@@ -1,7 +1,7 @@
 /** Elections: who leads, what they want, and what a new council changes. */
 
 import { clamp } from '../../math.ts';
-import { ageYears, fate, living, recentEvents, record } from '../colony.ts';
+import { ageYears, fate, isUndone, living, recentEvents, record } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -54,7 +54,7 @@ export function holdElection(
   const { council } = state.society;
   council.nextVoteDay = state.clock.day + TERM_YEARS * DAYS_PER_YEAR;
   const people = living(state);
-  if (people.length < SMALLEST_ELECTORATE) return;
+  if (people.length < SMALLEST_ELECTORATE || isUndone(context, 'election')) return;
   const random = fate(experiment, 'election', state.clock.step);
   const field = candidates(context, people);
   if (field.length === 0) return;

@@ -1,6 +1,16 @@
 /** Gives up what a shrinking colony can no longer keep, so that the rest can go on. */
 
-import { ageYears, endStructure, living, luck, move, record, standing, typeOf } from '../colony.ts';
+import {
+  ageYears,
+  endStructure,
+  isUndone,
+  living,
+  luck,
+  move,
+  record,
+  standing,
+  typeOf,
+} from '../colony.ts';
 import { GREENHOUSE_FEEDS, HOUSE_CAPACITY, STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import { mainLoss } from '../burden.ts';
 import {
@@ -11,6 +21,9 @@ import {
   type Structure,
   type StructureKind,
 } from '../types.ts';
+
+/** How the log begins when a shrunken town gives up whole streets. */
+export const DRAWS_TOGETHER = 'The colony draws together.';
 
 /** Share of a building's machines that find a use elsewhere. */
 export const SAVED_SHARE = 0.45;
@@ -51,7 +64,7 @@ export const retreatSystem: ColonySystem = {
     const tooWide = people < houses * HOUSE_CAPACITY * 0.68;
     if (!tooWide || state.labor.coverage.engineer > 0.85) return;
     // Nobody likes to give up what others built, so it takes a while to decide.
-    if (!luck(context, 'retreat').chance(0.12)) return;
+    if (!luck(context, 'retreat').chance(0.12) || isUndone(context, 'abandoned')) return;
 
     const surplus: Structure[] = [];
     for (const [kind, kept] of keptCounts(context)) {
@@ -79,7 +92,7 @@ export const retreatSystem: ColonySystem = {
     const event = record(state, {
       kind: 'abandoned',
       weight: 2,
-      text: `The colony draws together. It gives up ${surplus.length} buildings and keeps their parts.`,
+      text: `${DRAWS_TOGETHER} It gives up ${surplus.length} buildings and keeps their parts.`,
       causes,
       structures: surplus.map((structure) => structure.id),
     });

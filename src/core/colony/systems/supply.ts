@@ -11,6 +11,7 @@ import {
   endLife,
   fate,
   isSpared,
+  isUndone,
   living,
   luck,
   move,
@@ -165,7 +166,7 @@ function updateSupport(context: ColonyContext): void {
     return;
   const rate = 0.016 + 0.1 * Math.max(0, 0.5 - supply.support);
   const random = luck(context, 'support-cut');
-  if (isSpared(context) || !random.chance(chanceWithin(rate, STEP_DAYS))) return;
+  if (isSpared(context, 'support-changed') || !random.chance(chanceWithin(rate, STEP_DAYS))) return;
   const forGood = random.chance(0.22);
   const interval = context.facts.supply?.intervalYears ?? Infinity;
   const missed = Math.max(
@@ -330,7 +331,7 @@ function takeLeavers(context: ColonyContext, seats: number, ship: number): numbe
   const going = everyone ? parties : whoGoes(context, parties);
   for (const party of going) if (leavers.length + party.length <= room) leavers.push(...party);
   if (!everyone) tellWhoStays(context, parties, leavers, ship);
-  if (leavers.length === 0) return 0;
+  if (leavers.length === 0 || isUndone(context, 'departure')) return 0;
   const rest = here.length - leavers.length;
   const first = everyone ? null : whyTheFirstGoes(state, leavers);
   const event = record(state, {
@@ -400,7 +401,7 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
   const cut = trouble !== null && state.log[trouble]!.kind === 'support-changed';
   const old = cut && state.log[trouble]!.day >= left;
   const waited = cut && !old;
-  if (!ordered && !isSpared(context) && random.chance(LANDING_LOSS)) {
+  if (!ordered && !isSpared(context, 'ship-lost') && random.chance(LANDING_LOSS)) {
     const lost = record(state, {
       kind: 'ship-lost',
       weight: 2,
