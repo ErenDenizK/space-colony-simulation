@@ -88,13 +88,8 @@ void main() {
     * smoothstep(0.66, 0.9, dot(n, up));
   skin.crust = page.snow * uSnowFeel.x;
   skin.lit = skin.lamp = 1.0;
-  if (uShadeFrom.w > 0.5) {
-    // The lamp behind the window draws relief only where it shines. Farther away, the light of all lamps
-    // together comes from everywhere.
-    vec3 to = uShadeFrom.xyz - vPosition;
-    float near = 1.0 - smoothstep(18.0, 26.0, length(to));
-    if (near > 0.0 && isBeforeLamp(vPosition)) skin.lamp = mix(1.0, unshaded(page.horizon, to), near * page.fresh);
-  } else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp() * page.fresh);
+  if (uShadeFrom.w > 0.5) skin.lamp = unshaded(page.horizon, uShadeFrom.xyz - vPosition);
+  else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp());
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   if (afar > 0.0) {
@@ -124,6 +119,14 @@ void main() {
 #ifdef VENTS
   result += ember(fresh.y) + emberLit(color, n, page.open);
 #endif
+  float imaged = 0.0;
+  if (skin.film > 0.01) {
+    // A page keeps no more of a puddle than where it lies.
+    wetness = Wet(skin.film, 0.02 * skin.film, 0.0, 1.0, 1.0);
+    vec3 pool = wetLight(result, uPlain * 0.3, vec3(9.0), 0.5, 0.0, vPosition, n, up, eye, away / uPixelsPerRadian, lightAt(vPosition, up, page.open, uPlain), imaged);
+    result = pool;
+    imaged += WATER_MARK;
+  }
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);
 }
