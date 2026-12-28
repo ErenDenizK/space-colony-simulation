@@ -7,7 +7,7 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn } from '../../src/view/bench.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
-import { chooseLookout, heightWithHeap, standOn } from '../../src/view/lookout.ts';
+import { chooseLookout, standOn } from '../../src/view/lookout.ts';
 
 const TOWN = [-60, 0, 60].map((x) => ({ x, y: 0, z: 0, radius: 9, home: true }));
 const lookout = chooseLookout(TOWN, 0, null, () => ({ y: 0, firm: true }))!;
@@ -26,22 +26,6 @@ describe('the bench', () => {
       const straight = (dx * ahead[0] + dz * ahead[1]) / Math.hypot(...ahead);
       expect(straight).toBeGreaterThan(4.5);
     }
-  });
-
-  it('lets no cord of the pennant end in the air, though the heap rounds off there', () => {
-    for (const scale of [0.5, 0.8, 1.2])
-      for (const wind of [0, 1, 2.5]) {
-        const pole = benchOn(lookout, scale, () => 0, { ...calm, wind }).find(
-          ({ kind }) => kind === 'pennant',
-        )!;
-        for (const part of [1, 3, 5]) {
-          const angle = wind + (part * Math.PI) / 3;
-          const [x, z] = [pole.x + 0.95 * Math.sin(angle), pole.z + 0.95 * Math.cos(angle)];
-          const ground = heightWithHeap(lookout, scale, x, z, () => 0);
-          expect(pole.y).toBeLessThanOrEqual(ground + 1e-9);
-          expect(ground - pole.y).toBeLessThan(1.2);
-        }
-      }
   });
 
   it('carries people who live in the town, and nobody after the end', () => {

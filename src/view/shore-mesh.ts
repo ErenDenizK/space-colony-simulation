@@ -84,10 +84,8 @@ export function refineSurf(
   };
 
   let patches = mesh.patches.map(({ start, count }) => mesh.indices.subarray(start, start + count));
-  const levels: Uint32Array[][] = [];
   for (let round = 0; round < ROUNDS; round += 1) {
     let cut = 0;
-    levels.push(patches);
     patches = patches.map((triangles) => {
       const next: number[] = [];
       for (let i = 0; i < triangles.length; i += 3) {
@@ -131,7 +129,6 @@ export function refineSurf(
   });
   return {
     segments: mesh.segments,
-    rings: mesh.rings,
     positions: Float32Array.from(positions),
     normals: Int16Array.from(normals),
     ground: Uint8Array.from(ground),
@@ -141,6 +138,5 @@ export function refineSurf(
     indices,
     patches: ranges,
     blocks: mesh.blocks,
-    ...({ levels } as object),
   };
 }

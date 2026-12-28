@@ -7,14 +7,13 @@ import { deriveFooting } from '../../src/core/planet/footing.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { contactOf } from '../../src/view/contact.ts';
+import { CONTACT_SIZE, contactOf, type Touching } from '../../src/view/contact.ts';
 import { GroundMap } from '../../src/view/ground-map.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { dugDepth, HOUSES } from '../../src/view/objects/homes.ts';
 import { allArrived, setReader } from '../../src/view/objects/library.ts';
-import { CONTACT_SIZE, type Contact } from '../../src/view/objects/outline.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { settlingOf, type Settling, type Touching } from '../../src/view/settling.ts';
+import { settlingOf, type Settling } from '../../src/view/settling.ts';
 import {
   FREE,
   MESH_FILLS,
@@ -25,7 +24,6 @@ import {
   type OpenGround,
 } from '../../src/view/sills.ts';
 import { makeObjects } from '../../tools/objects/make.ts';
-import { channel } from './outlines.ts';
 
 const planets = [...PRESETS, ...Array.from({ length: 200 }, (_, i) => generatePlanet(i + 1))].map(
   ({ id, parameters }) => {
@@ -58,14 +56,6 @@ function homeOn(variant: number, ground: OpenGround, dug: number, heading: numbe
   return { kind: 'house', variant, structure: 0, x, y, z, heading, scale: 1 };
 }
 
-const insides = new Map<Contact, Float32Array>();
-/** How far each texel is from the room, read once for each home. */
-function insideOf(contact: Contact): Float32Array {
-  const known = insides.get(contact) ?? channel(contact, 'awayInside');
-  insides.set(contact, known);
-  return known;
-}
-
 /** Meters from a place to the outline of a home, below 0 inside. */
 function outlineAt({ x, z, heading, scale, contact }: Touching, atX: number, atZ: number): number {
   const [dx, dz] = [atX - x, atZ - z];
@@ -76,7 +66,7 @@ function outlineAt({ x, z, heading, scale, contact }: Touching, atX: number, atZ
     return Math.floor(((value - middle[side]!) / half[side]! / 2 + 0.5) * CONTACT_SIZE);
   }) as [number, number];
   if (Math.min(u, v) < 0 || Math.max(u, v) >= CONTACT_SIZE) return 9;
-  return insideOf(contact)[v * CONTACT_SIZE + u]! * scale;
+  return contact.awayInside[v * CONTACT_SIZE + u]! * scale;
 }
 
 /** What the map would hold if the wind had buried the whole town, 30 m deep or as deep as given. */
@@ -139,12 +129,8 @@ describe('the ground at a window', () => {
   beforeAll(async () => {
     const { files } = await makeObjects();
     setReader(async (file) => Uint8Array.from(await readFile(files.get(file)!)).buffer);
-    for (const { variant } of homes) {
-      const model = objectModel('house', variant);
-      for (const level of model.levels) level.request();
-      // This asks for its outline, which is a file of its own.
-      contactOf(model);
-    }
+    for (const { variant } of homes)
+      for (const level of objectModel('house', variant).levels) level.request();
     await allArrived();
   }, 400_000);
 
@@ -261,7 +247,7 @@ describe('the ground at a window', () => {
 
   it('knows the inside of every home', () => {
     for (const { name, variant } of homes) {
-      const awayInside = insideOf(contactOf(objectModel('house', variant))!);
+      const { awayInside } = contactOf(objectModel('house', variant))!;
       expect(awayInside.filter((away) => away < 0).length, name).toBeGreaterThan(600);
     }
   });
