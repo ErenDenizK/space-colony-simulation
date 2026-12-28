@@ -222,6 +222,11 @@ export class GroundMap {
     this.indoors = layer(9, { CONTACT: 1, INDOORS: 1 }, 'limits');
   }
 
+  /** Everything that draws the map, for whoever draws with it ahead of time. */
+  get layers(): readonly Mesh[] {
+    return this.scene.children as Mesh[];
+  }
+
   /** All programs that draw the map. */
   get programs(): RawShaderMaterial[] {
     return this.scene.children.map((one) => (one as Mesh).material as RawShaderMaterial);
