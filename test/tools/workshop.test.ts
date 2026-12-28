@@ -1,7 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   append,
@@ -15,7 +22,7 @@ import {
   wordsSince,
 } from '../../tools/workshop/post.ts';
 import { ask, isThere, waitFor } from '../../tools/workshop/send.ts';
-import { serve, type Work } from '../../tools/workshop/serve.ts';
+import { DRAWERS, serve, type Work } from '../../tools/workshop/serve.ts';
 
 const git = (folder: string, ...words: string[]): string =>
   execFileSync('git', words, { cwd: folder, encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -227,6 +234,21 @@ describe('a workshop on another computer', () => {
     expect(fileIn(cloud, answer.sha, 'log.txt').toString()).toContain('does not know');
     expect(await tipOf(cloud, JOBS)).not.toBeNull();
   }, 60_000);
+
+  it('brings along all that its own tool for drawing needs, for code from before', () => {
+    const tools = join(import.meta.dirname, '..', '..', 'tools');
+    const brought = DRAWERS.flatMap((name) =>
+      name.endsWith('.ts') ? [name] : readdirSync(join(tools, name)).map((one) => `${name}/${one}`),
+    );
+    const needed = brought.flatMap((name) =>
+      [...readFileSync(join(tools, name), 'utf8').matchAll(/ from '(\.[^']+)'/g)].map(([, to]) =>
+        relative(tools, join(tools, dirname(name), to!)),
+      ),
+    );
+    expect(needed).toContain('publish/sources.ts');
+    // What makes the objects has to be as old as the code that is drawn.
+    expect(needed.filter((one) => !brought.includes(one))).toEqual(['objects/make.ts']);
+  });
 
   it('lets nothing out of the project pass as a test', () => {
     const files = (...names: string[]) =>
