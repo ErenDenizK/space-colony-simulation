@@ -321,6 +321,11 @@ export class ColonyView {
     this.thinking?.stop();
     const job = this.work.add({ name, rank, does });
     this.thinking = job;
+    // Whoever keeps what is done keeps the world that it was about, and that is up to 50 MB.
+    const forget = (): void => {
+      if (this.thinking === job) this.thinking = null;
+    };
+    job.done.then(forget, forget);
     return job.done;
   }
 
