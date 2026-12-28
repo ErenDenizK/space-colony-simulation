@@ -10,7 +10,7 @@ import { Quaternion, Matrix4, Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../../core/math.ts';
 import { fieldOfViewFor } from '../orbit-view.ts';
 import type { OutwardPath } from '../outward.ts';
-import type { EyePose, RidesWith } from '../stage.ts';
+import type { EyePose } from '../stage.ts';
 import { beyond, outsideShare, swing, widest } from './beyond.ts';
 import { flight, type Flight } from './flight.ts';
 import { besideWall, riseAt, riseOver, STEPS } from './over-roofs.ts';
@@ -1127,13 +1127,6 @@ function swingTo(from: Vector3, to: Vector3, share: number): Vector3 {
   return swing(from.clone().normalize(), to.clone().normalize(), share);
 }
 
-/** What an eye between two others rides with. */
-function ridesBetween(a: EyePose, b: EyePose, share: number): RidesWith[] {
-  const part = ({ ridesWith = [] }: EyePose, of: number): RidesWith[] =>
-    ridesWith.map((one) => ({ ...one, share: one.share * of }));
-  return [...part(a, 1 - share), ...part(b, share)].filter((one) => one.share > 0);
-}
-
 /** An eye between two others that see nearly the same. */
 export function mixed(a: EyePose, b: EyePose, share: number): EyePose {
   if (share <= 0) return a;
@@ -1153,6 +1146,5 @@ export function mixed(a: EyePose, b: EyePose, share: number): EyePose {
     height: lerp(a.height, b.height, share),
     ...(a.hand && { hand: { ...a.hand, share: 1 - share } }),
     outside: lerp(a.outside ?? 0, b.outside ?? 0, share),
-    ...(b.ridesWith && { ridesWith: a.hand ? b.ridesWith : ridesBetween(a, b, share) }),
   };
 }

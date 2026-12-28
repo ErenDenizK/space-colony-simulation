@@ -4,19 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
-## 2026-12-28: Three faults of a turn, and a score that lost
+## 2026-12-28: Stops that looked random
 
-- **The fault was seen at the press and made half a minute earlier.** People in a room on Mars changed right after "Another window", so the press looked guilty. The room had been filled on the way down with a plan of people outside that was still from orbit, and one resident was missing from it. The press only made the page look again. Ask since when a thing is wrong, and not when it shows.
-- **A guess that fits the film can still name the wrong thing.** The eye jumped on Undine, and the letter guessed at a guard that keeps it clear of roofs. A log of its path, without one picture, showed that it rode on whatever floated below it, and changed its mount at each edge, by up to four meters. No test had ever asked where the sea carries the eye.
-- **The first test for the room passed without the repair.** It set the clock in another way than the film did, so the old plan was never old. Only a test that fails on the old code says anything.
-- **Two soft starts, one inside the other, are a stand-still.** Each was right alone. Together they moved the eye by two centimeters in the first half second.
-- **A score that says what makes a picture lost to one bench.** Over 12 worlds by lot, blind judges put the found place before today's view of rest in 8 of 24 pairs, and the gate was 18. A place 14 m before a lit home beat it in 18 of 24. Two people on a bench who look at their town tell a story, and a score of layers, light, and lines does not know one. Side by side, though, the twelve views of rest look like one place in twelve colors, and the found ones do not.
-
-## 2026-12-28: Places to look from, before the proof
-
-- **A doubter before the first picture was worth more than ten pictures.** The score for places looked right, and one side wall of every house had its light the wrong way round. On 8 of 30 worlds the "low star" stood behind the land. Both would have been blamed on the taste of the judges.
-- **A rule from loved pictures holds only where they were taken.** All of them had air, so the score looked past the star. On worlds without air, that shows the black side of every home. Five drawn worlds showed it at once.
-- **The room was pale because of its lamps, and not because years ran.** A film showed a room on Mars go pale while years passed, and the report blamed the years and the same smog that burned a window on Titan white. It was neither. More people had moved in. One lamp burned at first and four later, each added its full light, and only the first threw a shadow. What changes at the same time as a fault is not yet its cause.
+- **Stops at random moments stood at fixed places.** A table of 16 walks, by the seconds after each step, showed the same eight places. Which of them stopped changed from walk to walk, because it depended on what the browser had drawn before. A commit had looked guilty of the slow "Step in" only because of that.
+- **A profile of the page could not name them, and a trace of the browser named them at once.** The categories `gpu.dawn` and `disabled-by-default-gpu.dawn` tell every program that Chrome builds for its own drawing, with its time. They cost little enough for a whole walk.
+- **Whoever waits for the card must also stop asking it.** Behind the still picture, the page waited for its first picture and went on drawing more. Nothing there holds it back, so the live one came last in a queue of 0.3 s. A trial that waited after every draw made the stop vanish, and that was the proof.
 
 ## 2026-12-28: What a town costs, and who covers a new world
 

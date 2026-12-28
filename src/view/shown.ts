@@ -236,8 +236,6 @@ export class ShownColony {
   private leaving: TargetWindow | null = null;
   /** Whether the eye is nearer to the next window than to the one that it leaves. */
   private isBehind = false;
-  /** Whether the eye is still on its way from there. Then the rooms that it leaves wait for nothing. */
-  private isOnTheWay = false;
   /** How the lamps burn in the picture. */
   private burnsNow = new Float32Array(0);
   /** Who has the front window of every home of theirs: whoever is followed, or was until now. */
@@ -286,8 +284,6 @@ export class ShownColony {
   private planned: { key: string; day: number; seconds: number } | null = null;
   /** Whether the day has changed since then while nobody saw it. */
   private isOutdated = false;
-  /** Whether the rooms were filled while nobody knew who is outside. */
-  private isGuessed = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Staged[] = [];
   /** Those of them that stand in the town, and the list that they come from. */
@@ -733,8 +729,6 @@ export class ShownColony {
   /** Whether everything but the heap is where it should be. */
   private get isStill(): boolean {
     const { away, risen, fallen, burning, stores, rooms } = this;
-    // Whoever has gone out since, or was kept for the eye that left, would be there twice.
-    if ((this.isGuessed && !this.isOutdated) || (rooms.hasKept && !this.isOnTheWay)) return false;
     return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
   }
 
@@ -844,13 +838,7 @@ export class ShownColony {
   leave(window: TargetWindow | null): void {
     this.leaving = window;
     this.isBehind = false;
-    this.isOnTheWay = window !== null;
     if (!window && this.atFront !== this.followed) this.giveFront(this.followed);
-  }
-
-  /** The eye has come to its window. What it has left stays drawn, but changes like all others. */
-  arrive(): void {
-    this.isOnTheWay = false;
   }
 
   get isLeaving(): boolean {
@@ -957,7 +945,6 @@ export class ShownColony {
   appear(closeUp: boolean, watch: Watch): void {
     const { state, plan, lights, day } = this;
     const homes = this.homeRows();
-    this.isGuessed = closeUp && this.isOutdated;
     const inside = this.rooms
       .fit(
         closeUp ? this.households() : [],
@@ -966,11 +953,7 @@ export class ShownColony {
           const row = homes.get(house);
           return row !== undefined && this.isInSight(row) ? lights[row * MAX_LAMPS]! : null;
         },
-        {
-          atOnce: this.isNewPicture || !closeUp,
-          playing: watch.playing,
-          isLeft: (house) => this.isLeftBehind(homes.get(house)!),
-        },
+        { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
       )
       .map((one) => ({ ...one, row: homes.get(one.house)! }));
     const flying = this.shipHeight();
@@ -1248,15 +1231,6 @@ export class ShownColony {
   /** Whether people are drawn in the rooms of a house. */
   private isInSight(row: number): boolean {
     return this.awayFrom(row) < SIGHT;
-  }
-
-  /** Whether a house stands around the window that the eye leaves, and not around the next one. */
-  private isLeftBehind(row: number): boolean {
-    const { leaving, isOnTheWay, middleOfInterest: next } = this;
-    if (!leaving || !isOnTheWay) return false;
-    const { placements } = this.plan;
-    const [{ x, z }, old] = [placements[row]!, placements[leaving.placement]!];
-    return Math.hypot(x - old.x, z - old.z) < Math.hypot(x - next.x, z - next.z);
   }
 
   /** How far a house is from what is looked at, or from what the eye has just looked at. */
@@ -1973,8 +1947,8 @@ export class ShownColony {
     }
     const sample = state.history.findLast((line) => line.day <= this.day);
     const found: Inside[] = [];
-    // Nobody is in a room and outside at once. A plan that is out of date tells nothing about that.
-    const outside = new Set(this.isOutdated ? [] : this.traffic.people);
+    // Nobody is in a room and outside at once.
+    const outside = new Set(this.traffic.people);
     for (const { person } of this.sittersNow) outside.add(person);
     for (const { row, away, stays } of homes.values()) {
       const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
@@ -2073,8 +2047,7 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
-    // Every home asks everything else, so what they all have to know is found out once. Whoever has
-    // pressed a key waits for the answer.
+    // Every home asks everything else, so what they all have to know is found out once.
     const others = plan.placements.flatMap((other, row) => {
       const { kind, variant, scale, x, z } = other;
       if (!stands(row) || kind === 'lifting-envelope' || kind === 'mast' || kind === 'stone')
@@ -2090,18 +2063,17 @@ export class ShownColony {
       const cos = Math.cos(p.heading);
       let blocked = 0;
       for (const { other, kind, x, z, scale, reach } of others) {
+        if (other === p) continue;
         const dx = x - p.x;
         const dz = z - p.z;
         const ahead = dx * sin + dz * cos;
-        // Nothing behind the house is in the way, and nothing beyond the widest gap between decks.
-        if (ahead <= 4 || ahead >= 420 || other === p) continue;
         const aside = Math.abs(dx * cos - dz * sin);
         if (kind === 'platform') {
           // Between decks, the eye needs a wide way in below their envelopes.
           if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
         } else if (kind === 'boulder') {
-          if (ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
-        } else if (ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
+        } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
       // A lit window shows best in a wall that the star does not reach.
