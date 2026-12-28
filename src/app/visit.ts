@@ -1430,27 +1430,20 @@ export class Visit {
 
   /** Lets the star sink after the landing. Where it never moves, nothing happens. */
   /**
-   * The first day after the landing on which the sky over the town is open, or day 0 if none is near. The
-   * eye comes to rest there, and a gray deck would be all that somebody sees of a world at first.
+   * The first day after the landing on which the sky before the hill is open, or day 0 if none is near. The
+   * eye comes to rest there, and a gray deck would be the first that somebody sees of a world.
    */
   private clearDay(): number {
     const [, next] = this.telling.beats;
     // Nothing that the story tells may be passed over.
     const within = Math.min(CLEAR_WITHIN_DAYS, this.lastDay, (next?.day ?? Infinity) - 1);
-    const evening = this.options.has('hour') ? null : this.settledHour;
-    return this.view.clearDayFrom(0, within, evening ?? this.clock);
-  }
-
-  /** Hour of the evening in which a landing ends, or null where no star rises or sets. */
-  private get settledHour(): number | null {
-    const { parameters } = this.planet;
-    if (!this.facts.star || parameters.tidallyLocked) return null;
-    return eveningClock(parameters, this.facts, SETTLED_SINE);
+    return this.view.clearDayFrom(0, within);
   }
 
   private startEvening(): void {
-    const goal = this.settledHour;
-    if (goal === null) return;
+    const { parameters } = this.planet;
+    if (!this.facts.star || parameters.tidallyLocked) return;
+    const goal = eveningClock(parameters, this.facts, SETTLED_SINE);
     const seconds = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
     this.evening = { from: this.clock, to: goal, passed: 0, seconds };
   }

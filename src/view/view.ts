@@ -84,6 +84,8 @@ const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
 const WEATHER_SECONDS = 0.9;
 /** Share by which people hurry when it pours on them. */
 const HURRIES = 0.4;
+/** Luck by which the weather goes where no colony has landed. `tools/stills.ts` draws with the same one. */
+const LUCK_OF_NOBODY = 1;
 /** How many times faster than in truth the wind carries dust and fog, so that it is seen. */
 const WIND_HASTE = 9;
 /** How far back up the way the eye goes at least before it turns from one window to another. */
@@ -1021,7 +1023,8 @@ export class ColonyView {
       day: lives ?? this.day,
       seconds,
       runs: calm ? 'stands' : lives !== undefined ? 'lives' : playing || skims ? 'races' : 'stands',
-      seed: this.seed,
+      // The still picture of the opening shows a planet without a colony, and gives way to this one.
+      seed: first ? this.seed : LUCK_OF_NOBODY,
       stormsOn: (day) => (first ? knownStorms(look, this.recordOver(first), day) : []),
     });
   }
@@ -1043,15 +1046,17 @@ export class ColonyView {
     return record;
   }
 
-  /** The first day from one on with an open sky over the town, or that day if none is so near. See `clearDayFrom`. */
-  clearDayFrom(day: number, within: number, clock: number): number {
-    const { place, seed } = this;
+  /**
+   * The first day from one on with an open sky before the eye on the hill, or that day itself if none is so
+   * near. See `clearDayFrom`.
+   */
+  clearDayFrom(day: number, within: number): number {
+    const { place, seed, outlook } = this;
     const [first] = this.colonies;
-    if (!place || !first) return day;
-    const { world, facts, planet } = place;
-    const { x, y, z } = starDirection(planet.parameters, facts, clock);
-    const star = facts.star ? ([x, y, z] as const) : null;
-    return clearDayFrom({ world, facts, seed, record: this.recordOver(first), star }, day, within);
+    if (!place || !first || !outlook) return day;
+    const { world, facts } = place;
+    const record = this.recordOver(first);
+    return clearDayFrom({ world, facts, seed, record, heading: outlook.heading }, day, within);
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
