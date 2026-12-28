@@ -1,5 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
+import { TEAR } from '../../core/planet/weather-systems.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
@@ -1431,10 +1432,12 @@ void main() {
     float near = 0.0;
     if (uShower.z > 0.0) {
       vec2 low = fromLow(site);
-      part = armPart(low);
+      vec2 over = armOver(low);
+      part = over.x;
       near = showerNear(low);
-      // Rain washes the air, so behind a shower one sees far, and a low star lights hardly any haze.
-      haze *= 1.0 - WASHED * near * smoothstep(0.15, 0.8, part);
+      // Rain washes the air, so behind a shower one sees far, and a low star lights hardly any haze. The
+      // haze is back before the next front comes around, as the torn deck behind it is.
+      haze *= 1.0 - WASHED * near * smoothstep(0.15, 0.8, part) * (1.0 - smoothstep(${TEAR.closing.toFixed(2)}, ${TEAR.shut.toFixed(2)}, over.y));
     }
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
