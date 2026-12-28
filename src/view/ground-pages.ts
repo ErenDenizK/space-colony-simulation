@@ -208,6 +208,8 @@ export class GroundPages {
     const isAtSea = mesh.patches.some(({ kinds }) => kinds);
     const isLand = isAtSea ? dryPlaces(mesh, corners) : null;
     this.pieces = piecesOf(mesh, corners, radius);
+    // three.js would keep the whole ground of the world before, 30 MB here and as much on the card.
+    this.ground.geometry.dispose();
     this.ground.geometry = geometry;
     this.ground.material = [isAtSea ? this.materials.dryLand : this.materials.land];
     const heightAt = drawnGround(mesh, radius * 0.88);
