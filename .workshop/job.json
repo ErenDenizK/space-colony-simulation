@@ -1,1 +1,1 @@
-{"kind":"flow","walk":{"query":"ui=edges"},"id":"flow-my6mbyit-a9n"}
+{"kind":"test","files":["test/view","test/app"],"id":"test-my6mc2da-all"}
