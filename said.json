@@ -1,2252 +1,3602 @@
 {
-  "c-000": {
-    "ms": 130,
+  "d1-000": {
+    "ms": 94,
     "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.8,
-    "clock": 0.164,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3846935,
-    "calls": 666,
-    "textures": 15
-  },
-  "c-001": {
-    "ms": 96,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.77,
-    "clock": 0.169,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-002": {
-    "ms": 144,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.74,
-    "clock": 0.175,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-003": {
-    "ms": 146,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.71,
-    "clock": 0.181,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-004": {
-    "ms": 139,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.68,
-    "clock": 0.186,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-005": {
-    "ms": 142,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.64,
-    "clock": 0.192,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-006": {
-    "ms": 142,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.6,
-    "clock": 0.197,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-007": {
-    "ms": 146,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.56,
-    "clock": 0.203,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090891,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-008": {
-    "ms": 200,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.51,
-    "clock": 0.208,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3846945,
-    "calls": 666,
-    "textures": 15
-  },
-  "c-009": {
-    "ms": 140,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.46,
-    "clock": 0.214,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820230,
-    "calls": 646,
-    "textures": 15
-  },
-  "c-010": {
-    "ms": 154,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.4,
-    "clock": 0.219,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820236,
-    "calls": 646,
-    "textures": 15
-  },
-  "c-011": {
-    "ms": 148,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.34,
-    "clock": 0.225,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090915,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-012": {
-    "ms": 150,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.27,
-    "clock": 0.231,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090915,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-013": {
-    "ms": 136,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.2,
-    "clock": 0.236,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1090915,
-    "calls": 333,
-    "textures": 15
-  },
-  "c-014": {
-    "ms": 156,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.12,
-    "clock": 0.242,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820242,
-    "calls": 646,
-    "textures": 15
-  },
-  "c-015": {
-    "ms": 186,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.04,
-    "clock": 0.247,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3931540,
-    "calls": 672,
-    "textures": 15
-  },
-  "c-016": {
-    "ms": 185,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.02,
-    "clock": 0.253,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3921691,
-    "calls": 671,
-    "textures": 15
-  },
-  "c-017": {
-    "ms": 145,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.05,
-    "clock": 0.258,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3893067,
-    "calls": 651,
-    "textures": 15
-  },
-  "c-018": {
-    "ms": 189,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.08,
-    "clock": 0.264,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3907604,
-    "calls": 667,
-    "textures": 15
-  },
-  "c-019": {
-    "ms": 137,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.11,
-    "clock": 0.269,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3878769,
-    "calls": 647,
-    "textures": 15
-  },
-  "c-020": {
-    "ms": 129,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.14,
-    "clock": 0.275,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3878914,
-    "calls": 648,
-    "textures": 15
-  },
-  "c-021": {
-    "ms": 174,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.18,
-    "clock": 0.28,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3907379,
-    "calls": 668,
-    "textures": 15
-  },
-  "c-022": {
-    "ms": 143,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.21,
-    "clock": 0.286,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3835744,
-    "calls": 647,
-    "textures": 15
-  },
-  "c-023": {
-    "ms": 218,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.24,
-    "clock": 0.292,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3859991,
-    "calls": 667,
-    "textures": 15
-  },
-  "c-024": {
-    "ms": 190,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.27,
-    "clock": 0.297,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3858635,
-    "calls": 667,
-    "textures": 15
-  },
-  "c-025": {
-    "ms": 182,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.3,
-    "clock": 0.303,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3863703,
-    "calls": 665,
-    "textures": 15
-  },
-  "c-026": {
-    "ms": 161,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.33,
-    "clock": 0.308,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3862722,
-    "calls": 641,
-    "textures": 15
-  },
-  "c-027": {
-    "ms": 140,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.36,
-    "clock": 0.314,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3836114,
-    "calls": 636,
-    "textures": 15
-  },
-  "c-028": {
-    "ms": 134,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.39,
-    "clock": 0.319,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3834010,
-    "calls": 635,
-    "textures": 15
-  },
-  "c-029": {
-    "ms": 175,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.42,
-    "clock": 0.325,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3854415,
-    "calls": 636,
-    "textures": 15
-  },
-  "c-030": {
-    "ms": 139,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.45,
-    "clock": 0.33,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3843138,
-    "calls": 632,
-    "textures": 15
-  },
-  "c-031": {
-    "ms": 131,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.48,
-    "clock": 0.336,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3817213,
-    "calls": 630,
-    "textures": 15
-  },
-  "c-032": {
-    "ms": 134,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.5,
-    "clock": 0.342,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3778931,
-    "calls": 625,
-    "textures": 15
-  },
-  "c-033": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.53,
-    "clock": 0.347,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3776607,
-    "calls": 623,
-    "textures": 15
-  },
-  "c-034": {
-    "ms": 131,
-    "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
     "star": 0.56,
-    "clock": 0.353,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 3768928,
-    "calls": 618,
-    "textures": 15
+    "triangles": 2971804,
+    "calls": 323,
+    "textures": 14
   },
-  "c-035": {
-    "ms": 151,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.58,
-    "clock": 0.358,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3705788,
-    "calls": 607,
-    "textures": 15
-  },
-  "c-036": {
-    "ms": 131,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.61,
-    "clock": 0.364,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3656904,
-    "calls": 606,
-    "textures": 15
-  },
-  "c-037": {
-    "ms": 133,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.63,
-    "clock": 0.369,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3625630,
-    "calls": 601,
-    "textures": 15
-  },
-  "c-038": {
-    "ms": 136,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.65,
-    "clock": 0.375,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3571894,
-    "calls": 594,
-    "textures": 15
-  },
-  "c-039": {
-    "ms": 133,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.68,
-    "clock": 0.38,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3525207,
-    "calls": 590,
-    "textures": 15
-  },
-  "c-040": {
-    "ms": 143,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.7,
-    "clock": 0.386,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3496349,
-    "calls": 587,
-    "textures": 15
-  },
-  "c-041": {
-    "ms": 157,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.72,
-    "clock": 0.391,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3480663,
-    "calls": 584,
-    "textures": 15
-  },
-  "c-042": {
-    "ms": 183,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.74,
-    "clock": 0.397,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3357804,
-    "calls": 577,
-    "textures": 15
-  },
-  "c-043": {
-    "ms": 140,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.76,
-    "clock": 0.403,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3357318,
-    "calls": 574,
-    "textures": 15
-  },
-  "c-044": {
-    "ms": 147,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.78,
-    "clock": 0.408,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3369469,
-    "calls": 572,
-    "textures": 15
-  },
-  "c-045": {
-    "ms": 135,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.79,
-    "clock": 0.414,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3345474,
-    "calls": 570,
-    "textures": 15
-  },
-  "c-046": {
-    "ms": 161,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.81,
-    "clock": 0.419,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3331935,
-    "calls": 569,
-    "textures": 15
-  },
-  "c-047": {
-    "ms": 152,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.83,
-    "clock": 0.425,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3285340,
-    "calls": 566,
-    "textures": 15
-  },
-  "c-048": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.84,
-    "clock": 0.43,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3275961,
-    "calls": 565,
-    "textures": 15
-  },
-  "c-049": {
-    "ms": 181,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.85,
-    "clock": 0.436,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3292188,
-    "calls": 566,
-    "textures": 15
-  },
-  "c-050": {
-    "ms": 153,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.87,
-    "clock": 0.441,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3271429,
-    "calls": 564,
-    "textures": 15
-  },
-  "c-051": {
-    "ms": 157,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.88,
-    "clock": 0.447,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3270368,
-    "calls": 564,
-    "textures": 15
-  },
-  "c-052": {
-    "ms": 159,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.89,
-    "clock": 0.453,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3269845,
-    "calls": 564,
-    "textures": 15
-  },
-  "c-053": {
-    "ms": 187,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.9,
-    "clock": 0.458,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3243783,
-    "calls": 562,
-    "textures": 15
-  },
-  "c-054": {
-    "ms": 136,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.9,
-    "clock": 0.464,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3264436,
-    "calls": 565,
-    "textures": 15
-  },
-  "c-055": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.91,
-    "clock": 0.469,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3304140,
-    "calls": 567,
-    "textures": 15
-  },
-  "c-056": {
-    "ms": 148,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.92,
-    "clock": 0.475,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3287740,
-    "calls": 565,
-    "textures": 15
-  },
-  "c-057": {
+  "d1-001": {
     "ms": 160,
     "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.92,
-    "clock": 0.48,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3332748,
-    "calls": 569,
-    "textures": 15
-  },
-  "c-058": {
-    "ms": 150,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.92,
-    "clock": 0.486,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3325916,
-    "calls": 569,
-    "textures": 15
-  },
-  "c-059": {
-    "ms": 173,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.93,
-    "clock": 0.491,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3298580,
-    "calls": 568,
-    "textures": 15
-  },
-  "c-060": {
-    "ms": 148,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.93,
-    "clock": 0.497,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3272045,
-    "calls": 565,
-    "textures": 15
-  },
-  "c-061": {
-    "ms": 123,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.93,
-    "clock": 0.502,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3301768,
-    "calls": 566,
-    "textures": 15
-  },
-  "c-062": {
-    "ms": 121,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.93,
-    "clock": 0.508,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3233906,
-    "calls": 563,
-    "textures": 15
-  },
-  "c-063": {
-    "ms": 119,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.92,
-    "clock": 0.514,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3221862,
-    "calls": 564,
-    "textures": 15
-  },
-  "c-064": {
-    "ms": 126,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.92,
-    "clock": 0.519,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3219679,
-    "calls": 562,
-    "textures": 15
-  },
-  "c-065": {
-    "ms": 126,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.92,
-    "clock": 0.525,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3261322,
-    "calls": 561,
-    "textures": 15
-  },
-  "c-066": {
-    "ms": 129,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.91,
-    "clock": 0.53,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3188862,
-    "calls": 559,
-    "textures": 15
-  },
-  "c-067": {
-    "ms": 129,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.9,
-    "clock": 0.536,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3177391,
-    "calls": 558,
-    "textures": 15
-  },
-  "c-068": {
-    "ms": 127,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.9,
-    "clock": 0.541,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3153204,
-    "calls": 552,
-    "textures": 15
-  },
-  "c-069": {
-    "ms": 127,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.89,
-    "clock": 0.547,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3229501,
-    "calls": 556,
-    "textures": 15
-  },
-  "c-070": {
-    "ms": 132,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.88,
-    "clock": 0.552,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3281627,
-    "calls": 559,
-    "textures": 15
-  },
-  "c-071": {
-    "ms": 146,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.87,
-    "clock": 0.558,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3282513,
-    "calls": 559,
-    "textures": 15
-  },
-  "c-072": {
-    "ms": 153,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.85,
-    "clock": 0.564,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3290723,
-    "calls": 561,
-    "textures": 15
-  },
-  "c-073": {
-    "ms": 150,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.84,
-    "clock": 0.569,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3299701,
-    "calls": 564,
-    "textures": 15
-  },
-  "c-074": {
-    "ms": 183,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.83,
-    "clock": 0.575,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3338170,
-    "calls": 565,
-    "textures": 15
-  },
-  "c-075": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.81,
-    "clock": 0.58,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3342735,
-    "calls": 566,
-    "textures": 15
-  },
-  "c-076": {
-    "ms": 199,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.8,
-    "clock": 0.586,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3342418,
-    "calls": 566,
-    "textures": 15
-  },
-  "c-077": {
-    "ms": 130,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.78,
-    "clock": 0.591,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3356350,
-    "calls": 568,
-    "textures": 15
-  },
-  "c-078": {
-    "ms": 141,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.76,
-    "clock": 0.597,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3397068,
-    "calls": 572,
-    "textures": 15
-  },
-  "c-079": {
-    "ms": 144,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.74,
-    "clock": 0.602,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3406678,
-    "calls": 574,
-    "textures": 15
-  },
-  "c-080": {
-    "ms": 172,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.72,
-    "clock": 0.608,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3475050,
-    "calls": 582,
-    "textures": 15
-  },
-  "c-081": {
-    "ms": 133,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.7,
-    "clock": 0.613,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3479362,
-    "calls": 582,
-    "textures": 15
-  },
-  "c-082": {
-    "ms": 141,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.68,
-    "clock": 0.619,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3508421,
-    "calls": 584,
-    "textures": 15
-  },
-  "c-083": {
-    "ms": 167,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.66,
-    "clock": 0.625,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3511941,
-    "calls": 584,
-    "textures": 15
-  },
-  "c-084": {
-    "ms": 139,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.63,
-    "clock": 0.63,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3604053,
-    "calls": 592,
-    "textures": 15
-  },
-  "c-085": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.61,
-    "clock": 0.636,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3621165,
-    "calls": 596,
-    "textures": 15
-  },
-  "c-086": {
-    "ms": 171,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.59,
-    "clock": 0.641,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3685335,
-    "calls": 598,
-    "textures": 15
-  },
-  "c-087": {
-    "ms": 133,
-    "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
     "star": 0.56,
-    "clock": 0.647,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 3706917,
-    "calls": 601,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-088": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.53,
-    "clock": 0.652,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3738114,
-    "calls": 607,
-    "textures": 15
-  },
-  "c-089": {
-    "ms": 128,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.51,
-    "clock": 0.658,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3767837,
-    "calls": 611,
-    "textures": 15
-  },
-  "c-090": {
-    "ms": 199,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.48,
-    "clock": 0.663,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3913431,
-    "calls": 643,
-    "textures": 15
-  },
-  "c-091": {
-    "ms": 103,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.45,
-    "clock": 0.669,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3903865,
-    "calls": 627,
-    "textures": 15
-  },
-  "c-092": {
-    "ms": 137,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.42,
-    "clock": 0.674,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3926343,
-    "calls": 631,
-    "textures": 15
-  },
-  "c-093": {
-    "ms": 86,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.39,
-    "clock": 0.68,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3914694,
-    "calls": 629,
-    "textures": 15
-  },
-  "c-094": {
-    "ms": 85,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.37,
-    "clock": 0.686,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3903402,
-    "calls": 629,
-    "textures": 15
-  },
-  "c-095": {
-    "ms": 87,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.34,
-    "clock": 0.691,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3904743,
-    "calls": 629,
-    "textures": 15
-  },
-  "c-096": {
-    "ms": 86,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.3,
-    "clock": 0.697,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3932300,
-    "calls": 631,
-    "textures": 15
-  },
-  "c-097": {
-    "ms": 83,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.27,
-    "clock": 0.702,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3920596,
-    "calls": 630,
-    "textures": 15
-  },
-  "c-098": {
-    "ms": 85,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.24,
-    "clock": 0.708,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3921250,
-    "calls": 631,
-    "textures": 15
-  },
-  "c-099": {
-    "ms": 85,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.21,
-    "clock": 0.713,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3920328,
-    "calls": 633,
-    "textures": 15
-  },
-  "c-100": {
-    "ms": 83,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.18,
-    "clock": 0.719,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3921482,
-    "calls": 633,
-    "textures": 15
-  },
-  "c-101": {
-    "ms": 136,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.15,
-    "clock": 0.724,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3924108,
-    "calls": 640,
-    "textures": 15
-  },
-  "c-102": {
-    "ms": 116,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": 0.12,
-    "clock": 0.73,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3930206,
-    "calls": 651,
-    "textures": 15
-  },
-  "c-103": {
+  "d1-002": {
     "ms": 140,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": 0.08,
-    "clock": 0.736,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 3881025,
-    "calls": 655,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-104": {
-    "ms": 116,
+  "d1-003": {
+    "ms": 140,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": 0.05,
-    "clock": 0.741,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 3893048,
-    "calls": 655,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-105": {
-    "ms": 143,
+  "d1-004": {
+    "ms": 147,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": 0.02,
-    "clock": 0.747,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 3904166,
-    "calls": 652,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-106": {
-    "ms": 144,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.03,
-    "clock": 0.752,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3894763,
-    "calls": 651,
-    "textures": 15
-  },
-  "c-107": {
-    "ms": 150,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.11,
-    "clock": 0.758,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820281,
-    "calls": 646,
-    "textures": 15
-  },
-  "c-108": {
-    "ms": 143,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.19,
-    "clock": 0.763,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820256,
-    "calls": 646,
-    "textures": 15
-  },
-  "c-109": {
-    "ms": 145,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.26,
-    "clock": 0.769,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1502847,
-    "calls": 367,
-    "textures": 15
-  },
-  "c-110": {
-    "ms": 137,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.33,
-    "clock": 0.774,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-111": {
-    "ms": 151,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.39,
-    "clock": 0.78,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-112": {
-    "ms": 143,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.45,
-    "clock": 0.785,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820256,
-    "calls": 647,
-    "textures": 15
-  },
-  "c-113": {
-    "ms": 142,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.5,
-    "clock": 0.791,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-114": {
-    "ms": 148,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.55,
-    "clock": 0.797,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-115": {
-    "ms": 146,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.6,
-    "clock": 0.802,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-116": {
-    "ms": 146,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.64,
-    "clock": 0.808,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-117": {
-    "ms": 138,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.68,
-    "clock": 0.813,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-118": {
-    "ms": 134,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.71,
-    "clock": 0.819,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-119": {
-    "ms": 145,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.74,
-    "clock": 0.824,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-120": {
+  "d1-005": {
     "ms": 141,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.77,
-    "clock": 0.83,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-121": {
+  "d1-006": {
+    "ms": 150,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-007": {
+    "ms": 191,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-008": {
+    "ms": 145,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-009": {
+    "ms": 123,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-010": {
+    "ms": 141,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-011": {
     "ms": 140,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.79,
-    "clock": 0.835,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-122": {
-    "ms": 139,
+  "d1-012": {
+    "ms": 142,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.82,
-    "clock": 0.841,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-123": {
-    "ms": 135,
+  "d1-013": {
+    "ms": 129,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.84,
-    "clock": 0.847,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-124": {
-    "ms": 131,
+  "d1-014": {
+    "ms": 127,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.85,
-    "clock": 0.852,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-125": {
-    "ms": 118,
+  "d1-015": {
+    "ms": 129,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.87,
-    "clock": 0.858,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-126": {
-    "ms": 130,
+  "d1-016": {
+    "ms": 84,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.89,
-    "clock": 0.863,
+    "star": 0.56,
+    "clock": 0.4,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
   },
-  "c-127": {
-    "ms": 137,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.9,
-    "clock": 0.869,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-128": {
+  "d1-017": {
     "ms": 115,
     "eye": [
-      -84357,
-      12220,
-      1726
+      15434,
+      33178,
+      -22599
     ],
-    "star": -0.91,
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-018": {
+    "ms": 155,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-019": {
+    "ms": 118,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-020": {
+    "ms": 138,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-021": {
+    "ms": 178,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-022": {
+    "ms": 143,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-023": {
+    "ms": 84,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-024": {
+    "ms": 61,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-025": {
+    "ms": 93,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-026": {
+    "ms": 140,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d1-027": {
+    "ms": 119,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-028": {
+    "ms": 57,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-029": {
+    "ms": 126,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-030": {
+    "ms": 92,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-031": {
+    "ms": 89,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-032": {
+    "ms": 126,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-033": {
+    "ms": 126,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-034": {
+    "ms": 105,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-035": {
+    "ms": 104,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-036": {
+    "ms": 124,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-037": {
+    "ms": 116,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-038": {
+    "ms": 140,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-039": {
+    "ms": 114,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-040": {
+    "ms": 132,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-041": {
+    "ms": 99,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-042": {
+    "ms": 94,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-043": {
+    "ms": 71,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-044": {
+    "ms": 109,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-045": {
+    "ms": 139,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-046": {
+    "ms": 133,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-047": {
+    "ms": 134,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-048": {
+    "ms": 138,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-049": {
+    "ms": 133,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-050": {
+    "ms": 145,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-051": {
+    "ms": 131,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-052": {
+    "ms": 140,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-053": {
+    "ms": 135,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-054": {
+    "ms": 133,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-055": {
+    "ms": 143,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-056": {
+    "ms": 97,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-057": {
+    "ms": 75,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-058": {
+    "ms": 119,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-059": {
+    "ms": 140,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-060": {
+    "ms": 99,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-061": {
+    "ms": 86,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-062": {
+    "ms": 113,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-063": {
+    "ms": 110,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-064": {
+    "ms": 100,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-065": {
+    "ms": 105,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-066": {
+    "ms": 92,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-067": {
+    "ms": 116,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-068": {
+    "ms": 102,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-069": {
+    "ms": 68,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-070": {
+    "ms": 140,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-071": {
+    "ms": 118,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-072": {
+    "ms": 89,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-073": {
+    "ms": 107,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-074": {
+    "ms": 141,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-075": {
+    "ms": 139,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-076": {
+    "ms": 98,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-077": {
+    "ms": 65,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-078": {
+    "ms": 106,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-079": {
+    "ms": 99,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-080": {
+    "ms": 87,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-081": {
+    "ms": 106,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-082": {
+    "ms": 139,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2068461,
+    "calls": 255,
+    "textures": 14
+  },
+  "d1-083": {
+    "ms": 123,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2125462,
+    "calls": 265,
+    "textures": 14
+  },
+  "d1-084": {
+    "ms": 121,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543827,
+    "calls": 216,
+    "textures": 14
+  },
+  "d1-085": {
+    "ms": 115,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543827,
+    "calls": 216,
+    "textures": 14
+  },
+  "d1-086": {
+    "ms": 132,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543827,
+    "calls": 216,
+    "textures": 14
+  },
+  "d1-087": {
+    "ms": 127,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543827,
+    "calls": 216,
+    "textures": 14
+  },
+  "d1-088": {
+    "ms": 130,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2080957,
+    "calls": 255,
+    "textures": 14
+  },
+  "d1-089": {
+    "ms": 129,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543961,
+    "calls": 218,
+    "textures": 14
+  },
+  "d1-090": {
+    "ms": 127,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2004763,
+    "calls": 248,
+    "textures": 14
+  },
+  "d1-091": {
+    "ms": 127,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543326,
+    "calls": 214,
+    "textures": 14
+  },
+  "d1-092": {
+    "ms": 132,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2127599,
+    "calls": 261,
+    "textures": 14
+  },
+  "d1-093": {
+    "ms": 89,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543924,
+    "calls": 218,
+    "textures": 14
+  },
+  "d1-094": {
+    "ms": 64,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543924,
+    "calls": 218,
+    "textures": 14
+  },
+  "d1-095": {
+    "ms": 125,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543924,
+    "calls": 218,
+    "textures": 14
+  },
+  "d1-096": {
+    "ms": 128,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543790,
+    "calls": 216,
+    "textures": 14
+  },
+  "d1-097": {
+    "ms": 80,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543790,
+    "calls": 216,
+    "textures": 14
+  },
+  "d1-098": {
+    "ms": 107,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2071637,
+    "calls": 254,
+    "textures": 14
+  },
+  "d1-099": {
+    "ms": 135,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543667,
+    "calls": 215,
+    "textures": 14
+  },
+  "d1-100": {
+    "ms": 81,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543069,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-101": {
+    "ms": 104,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543069,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-102": {
+    "ms": 130,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543069,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-103": {
+    "ms": 141,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543069,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-104": {
+    "ms": 89,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543069,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-105": {
+    "ms": 59,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543069,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-106": {
+    "ms": 113,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-107": {
+    "ms": 130,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-108": {
+    "ms": 92,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-109": {
+    "ms": 58,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-110": {
+    "ms": 107,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542823,
+    "calls": 209,
+    "textures": 14
+  },
+  "d1-111": {
+    "ms": 136,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1676956,
+    "calls": 235,
+    "textures": 14
+  },
+  "d1-112": {
+    "ms": 90,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-113": {
+    "ms": 68,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-114": {
+    "ms": 110,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-115": {
+    "ms": 130,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-116": {
+    "ms": 139,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-117": {
+    "ms": 128,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-118": {
+    "ms": 83,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1543144,
+    "calls": 211,
+    "textures": 14
+  },
+  "d1-119": {
+    "ms": 91,
+    "eye": [
+      15434,
+      33178,
+      -22599
+    ],
+    "star": 0.56,
+    "clock": 0.4,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1542799,
+    "calls": 185,
+    "textures": 14
+  },
+  "d2-000": {
+    "ms": 31,
+    "eye": [
+      20899,
+      33178,
+      17782
+    ],
+    "star": 0.53,
+    "clock": 0.614,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2575427,
+    "calls": 421,
+    "textures": 14
+  },
+  "d2-001": {
+    "ms": 35,
+    "eye": [
+      14894,
+      33178,
+      23064
+    ],
+    "star": 0.35,
+    "clock": 0.666,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2733488,
+    "calls": 423,
+    "textures": 14
+  },
+  "d2-002": {
+    "ms": 62,
+    "eye": [
+      8730,
+      33178,
+      26042
+    ],
+    "star": 0.14,
+    "clock": 0.718,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2791826,
+    "calls": 438,
+    "textures": 14
+  },
+  "d2-003": {
+    "ms": 49,
+    "eye": [
+      2442,
+      33178,
+      27366
+    ],
+    "star": -0.21,
+    "clock": 0.77,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1679256,
+    "calls": 256,
+    "textures": 14
+  },
+  "d2-004": {
+    "ms": 74,
+    "eye": [
+      13426,
+      33178,
+      -23846
+    ],
+    "star": -0.61,
+    "clock": 0.822,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2469298,
+    "calls": 441,
+    "textures": 14
+  },
+  "d2-005": {
+    "ms": 110,
+    "eye": [
+      19506,
+      33178,
+      -19200
+    ],
+    "star": -0.81,
     "clock": 0.874,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 2450839,
+    "calls": 441,
+    "textures": 14
   },
-  "c-129": {
-    "ms": 130,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.92,
-    "clock": 0.88,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-130": {
-    "ms": 144,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.93,
-    "clock": 0.885,
-    "rain": 0,
-    "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
-  },
-  "c-131": {
-    "ms": 144,
-    "eye": [
-      -84357,
-      12220,
-      1726
-    ],
-    "star": -0.94,
-    "clock": 0.891,
-    "rain": 0,
-    "error": 0,
-    "triangles": 3820256,
-    "calls": 647,
-    "textures": 15
-  },
-  "c-132": {
+  "d2-006": {
     "ms": 139,
     "eye": [
-      -84357,
-      12220,
-      1726
+      24847,
+      33178,
+      -11502
     ],
-    "star": -0.95,
-    "clock": 0.896,
+    "star": -0.9,
+    "clock": 0.926,
     "rain": 0,
     "error": 0,
-    "triangles": 1091001,
-    "calls": 334,
-    "textures": 15
+    "triangles": 2551078,
+    "calls": 447,
+    "textures": 14
   },
-  "c-133": {
+  "d2-007": {
+    "ms": 27,
+    "eye": [
+      27396,
+      33178,
+      -405
+    ],
+    "star": -0.93,
+    "clock": 0.978,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2663242,
+    "calls": 420,
+    "textures": 14
+  },
+  "d2-008": {
+    "ms": 107,
+    "eye": [
+      24844,
+      33178,
+      11615
+    ],
+    "star": -0.93,
+    "clock": 0.029,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2001540,
+    "calls": 383,
+    "textures": 14
+  },
+  "d2-009": {
+    "ms": 136,
+    "eye": [
+      18193,
+      33178,
+      20552
+    ],
+    "star": -0.89,
+    "clock": 0.081,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2002606,
+    "calls": 384,
+    "textures": 14
+  },
+  "d2-010": {
+    "ms": 137,
+    "eye": [
+      10483,
+      33178,
+      25384
+    ],
+    "star": -0.79,
+    "clock": 0.133,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1943524,
+    "calls": 389,
+    "textures": 14
+  },
+  "d2-011": {
+    "ms": 151,
+    "eye": [
+      3251,
+      33178,
+      27281
+    ],
+    "star": -0.57,
+    "clock": 0.185,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1945122,
+    "calls": 390,
+    "textures": 14
+  },
+  "d2-012": {
+    "ms": 143,
+    "eye": [
+      -3356,
+      33178,
+      27274
+    ],
+    "star": -0.14,
+    "clock": 0.237,
+    "rain": 0,
+    "error": 0,
+    "triangles": 912221,
+    "calls": 211,
+    "textures": 14
+  },
+  "d2-013": {
+    "ms": 142,
+    "eye": [
+      -9615,
+      33178,
+      25745
+    ],
+    "star": 0.17,
+    "clock": 0.289,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2677330,
+    "calls": 450,
+    "textures": 14
+  },
+  "d2-014": {
+    "ms": 148,
+    "eye": [
+      6846,
+      33178,
+      -26497
+    ],
+    "star": 0.38,
+    "clock": 0.341,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2605894,
+    "calls": 445,
+    "textures": 14
+  },
+  "d2-015": {
+    "ms": 146,
+    "eye": [
+      14399,
+      33178,
+      -23272
+    ],
+    "star": 0.55,
+    "clock": 0.393,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2505440,
+    "calls": 437,
+    "textures": 14
+  },
+  "d2-016": {
+    "ms": 146,
+    "eye": [
+      21891,
+      33178,
+      -16433
+    ],
+    "star": 0.66,
+    "clock": 0.445,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2504984,
+    "calls": 440,
+    "textures": 14
+  },
+  "d2-017": {
+    "ms": 138,
+    "eye": [
+      26821,
+      33178,
+      -5551
+    ],
+    "star": 0.7,
+    "clock": 0.497,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1698028,
+    "calls": 370,
+    "textures": 14
+  },
+  "d2-018": {
+    "ms": 134,
+    "eye": [
+      26626,
+      33178,
+      6520
+    ],
+    "star": 0.67,
+    "clock": 0.549,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1738715,
+    "calls": 375,
+    "textures": 14
+  },
+  "d2-019": {
+    "ms": 145,
+    "eye": [
+      22309,
+      33178,
+      15969
+    ],
+    "star": 0.56,
+    "clock": 0.601,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2246708,
+    "calls": 438,
+    "textures": 14
+  },
+  "d2-020": {
     "ms": 141,
     "eye": [
-      -84357,
-      12220,
-      1726
+      16437,
+      33178,
+      21987
     ],
-    "star": -0.95,
-    "clock": 0.902,
+    "star": 0.4,
+    "clock": 0.653,
     "rain": 0,
     "error": 0,
-    "triangles": 3820250,
-    "calls": 647,
-    "textures": 15
+    "triangles": 2670130,
+    "calls": 453,
+    "textures": 14
   },
-  "c-134": {
+  "d2-021": {
     "ms": 140,
     "eye": [
-      -84357,
-      12220,
-      1726
+      10288,
+      33178,
+      25464
     ],
-    "star": -0.96,
-    "clock": 0.908,
+    "star": 0.2,
+    "clock": 0.705,
     "rain": 0,
     "error": 0,
-    "triangles": 1090995,
-    "calls": 334,
-    "textures": 15
+    "triangles": 2785639,
+    "calls": 468,
+    "textures": 14
   },
-  "c-135": {
-    "ms": 128,
+  "d2-022": {
+    "ms": 139,
     "eye": [
-      -84357,
-      12220,
-      1726
+      4050,
+      33178,
+      27173
     ],
-    "star": -0.96,
+    "star": -0.08,
+    "clock": 0.757,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2764591,
+    "calls": 464,
+    "textures": 14
+  },
+  "d2-023": {
+    "ms": 135,
+    "eye": [
+      11875,
+      33178,
+      -24655
+    ],
+    "star": -0.53,
+    "clock": 0.809,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2459219,
+    "calls": 449,
+    "textures": 14
+  },
+  "d2-024": {
+    "ms": 131,
+    "eye": [
+      17999,
+      33178,
+      -20617
+    ],
+    "star": -0.77,
+    "clock": 0.861,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2450741,
+    "calls": 451,
+    "textures": 14
+  },
+  "d2-025": {
+    "ms": 133,
+    "eye": [
+      23656,
+      33178,
+      -13779
+    ],
+    "star": -0.88,
     "clock": 0.913,
     "rain": 0,
     "error": 0,
-    "triangles": 1090995,
-    "calls": 334,
-    "textures": 15
+    "triangles": 2549758,
+    "calls": 452,
+    "textures": 14
   },
-  "c-136": {
-    "ms": 143,
+  "d2-026": {
+    "ms": 124,
     "eye": [
-      -84357,
-      12220,
-      1726
+      27176,
+      33178,
+      -3448
     ],
-    "star": -0.97,
-    "clock": 0.919,
+    "star": -0.92,
+    "clock": 0.964,
     "rain": 0,
     "error": 0,
-    "triangles": 1090995,
-    "calls": 334,
-    "textures": 15
+    "triangles": 2627950,
+    "calls": 454,
+    "textures": 14
   },
-  "c-137": {
-    "ms": 138,
+  "d2-027": {
+    "ms": 32,
     "eye": [
-      -84357,
-      12220,
-      1726
+      25985,
+      33178,
+      8748
     ],
-    "star": -0.97,
-    "clock": 0.924,
+    "star": -0.93,
+    "clock": 0.016,
     "rain": 0,
     "error": 0,
-    "triangles": 3820242,
-    "calls": 647,
-    "textures": 15
+    "triangles": 2044853,
+    "calls": 366,
+    "textures": 14
   },
-  "c-138": {
-    "ms": 140,
+  "d2-028": {
+    "ms": 101,
     "eye": [
-      -84357,
-      12220,
-      1726
+      20075,
+      33178,
+      18710
     ],
-    "star": -0.98,
-    "clock": 0.93,
+    "star": -0.9,
+    "clock": 0.068,
     "rain": 0,
     "error": 0,
-    "triangles": 1090987,
-    "calls": 334,
-    "textures": 15
+    "triangles": 1915808,
+    "calls": 389,
+    "textures": 14
   },
-  "c-139": {
+  "d2-029": {
+    "ms": 106,
+    "eye": [
+      12407,
+      33178,
+      24498
+    ],
+    "star": -0.82,
+    "clock": 0.12,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1943524,
+    "calls": 393,
+    "textures": 14
+  },
+  "d2-030": {
+    "ms": 135,
+    "eye": [
+      5007,
+      33178,
+      27011
+    ],
+    "star": -0.64,
+    "clock": 0.172,
+    "rain": 0,
+    "error": 0,
+    "triangles": 924438,
+    "calls": 218,
+    "textures": 14
+  },
+  "d2-031": {
+    "ms": 146,
+    "eye": [
+      -1737,
+      33178,
+      27423
+    ],
+    "star": -0.27,
+    "clock": 0.224,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1945168,
+    "calls": 395,
+    "textures": 14
+  },
+  "d2-032": {
     "ms": 139,
     "eye": [
-      -84357,
-      12220,
-      1726
+      -8055,
+      33178,
+      26275
     ],
-    "star": -0.98,
-    "clock": 0.935,
+    "star": 0.11,
+    "clock": 0.276,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 647,
-    "textures": 15
+    "triangles": 2767959,
+    "calls": 454,
+    "textures": 14
   },
-  "c-140": {
-    "ms": 144,
+  "d2-033": {
+    "ms": 141,
     "eye": [
-      -84357,
-      12220,
-      1726
+      5045,
+      33178,
+      -26899
     ],
-    "star": -0.98,
-    "clock": 0.941,
+    "star": 0.33,
+    "clock": 0.328,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 647,
-    "textures": 15
+    "triangles": 2731784,
+    "calls": 444,
+    "textures": 14
   },
-  "c-141": {
+  "d2-034": {
+    "ms": 140,
+    "eye": [
+      12449,
+      33178,
+      -24370
+    ],
+    "star": 0.51,
+    "clock": 0.38,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2571892,
+    "calls": 438,
+    "textures": 14
+  },
+  "d2-035": {
     "ms": 142,
     "eye": [
-      -84357,
-      12220,
-      1726
+      20115,
+      33178,
+      -18562
     ],
-    "star": -0.98,
-    "clock": 0.946,
+    "star": 0.64,
+    "clock": 0.432,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 647,
-    "textures": 15
+    "triangles": 2505198,
+    "calls": 440,
+    "textures": 14
   },
-  "c-142": {
+  "d2-036": {
+    "ms": 138,
+    "eye": [
+      26006,
+      33178,
+      -8578
+    ],
+    "star": 0.69,
+    "clock": 0.484,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1746544,
+    "calls": 369,
+    "textures": 14
+  },
+  "d2-037": {
+    "ms": 138,
+    "eye": [
+      27167,
+      33178,
+      3618
+    ],
+    "star": 0.68,
+    "clock": 0.536,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1736351,
+    "calls": 375,
+    "textures": 14
+  },
+  "d2-038": {
+    "ms": 140,
+    "eye": [
+      23629,
+      33178,
+      13931
+    ],
+    "star": 0.59,
+    "clock": 0.588,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2244293,
+    "calls": 433,
+    "textures": 14
+  },
+  "d2-039": {
+    "ms": 139,
+    "eye": [
+      17967,
+      33178,
+      20751
+    ],
+    "star": 0.45,
+    "clock": 0.64,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2670045,
+    "calls": 455,
+    "textures": 14
+  },
+  "d2-040": {
+    "ms": 144,
+    "eye": [
+      11841,
+      33178,
+      24777
+    ],
+    "star": 0.25,
+    "clock": 0.692,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2780973,
+    "calls": 461,
+    "textures": 14
+  },
+  "d2-041": {
+    "ms": 141,
+    "eye": [
+      5639,
+      33178,
+      26886
+    ],
+    "star": 0.03,
+    "clock": 0.744,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2804178,
+    "calls": 466,
+    "textures": 14
+  },
+  "d2-042": {
     "ms": 143,
     "eye": [
-      -84357,
-      12220,
-      1726
+      10321,
+      33178,
+      -25345
     ],
-    "star": -0.99,
-    "clock": 0.952,
+    "star": -0.44,
+    "clock": 0.796,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 647,
-    "textures": 15
+    "triangles": 2459272,
+    "calls": 445,
+    "textures": 14
   },
-  "c-143": {
-    "ms": 193,
+  "d2-043": {
+    "ms": 142,
     "eye": [
-      -84357,
-      12220,
-      1726
+      16470,
+      33178,
+      -21857
     ],
-    "star": -0.99,
-    "clock": 0.958,
+    "star": -0.72,
+    "clock": 0.847,
     "rain": 0,
     "error": 0,
-    "triangles": 3846963,
-    "calls": 666,
-    "textures": 15
+    "triangles": 2440999,
+    "calls": 449,
+    "textures": 14
   },
-  "c-144": {
-    "ms": 120,
+  "d2-044": {
+    "ms": 132,
     "eye": [
-      -84357,
-      12220,
-      1726
+      22338,
+      33178,
+      -15822
     ],
-    "star": -0.99,
-    "clock": 0.963,
+    "star": -0.86,
+    "clock": 0.899,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 646,
-    "textures": 15
+    "triangles": 2491202,
+    "calls": 452,
+    "textures": 14
   },
-  "c-145": {
-    "ms": 108,
+  "d2-045": {
+    "ms": 79,
     "eye": [
-      -84357,
-      12220,
-      1726
+      26641,
+      33178,
+      -6354
     ],
-    "star": -0.99,
-    "clock": 0.969,
+    "star": -0.92,
+    "clock": 0.951,
     "rain": 0,
     "error": 0,
-    "triangles": 1090919,
-    "calls": 333,
-    "textures": 15
+    "triangles": 2597706,
+    "calls": 452,
+    "textures": 14
   },
-  "c-146": {
-    "ms": 127,
+  "d2-046": {
+    "ms": 140,
     "eye": [
-      -84357,
-      12220,
-      1726
+      26807,
+      33178,
+      5724
     ],
-    "star": -0.99,
-    "clock": 0.974,
+    "star": -0.93,
+    "clock": 0.003,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 646,
-    "textures": 15
+    "triangles": 2009090,
+    "calls": 386,
+    "textures": 14
   },
-  "c-147": {
-    "ms": 131,
+  "d2-047": {
+    "ms": 104,
     "eye": [
-      -84357,
-      12220,
-      1726
+      21855,
+      33178,
+      16588
     ],
-    "star": -0.99,
-    "clock": 0.98,
+    "star": -0.91,
+    "clock": 0.055,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 646,
-    "textures": 15
+    "triangles": 1977088,
+    "calls": 389,
+    "textures": 14
   },
-  "c-148": {
-    "ms": 112,
+  "d2-048": {
+    "ms": 102,
     "eye": [
-      -84357,
-      12220,
-      1726
+      14357,
+      33178,
+      23404
     ],
-    "star": -0.99,
-    "clock": 0.985,
+    "star": -0.85,
+    "clock": 0.107,
     "rain": 0,
     "error": 0,
-    "triangles": 3820240,
-    "calls": 646,
-    "textures": 15
+    "triangles": 1993659,
+    "calls": 383,
+    "textures": 14
   },
-  "c-149": {
-    "ms": 117,
+  "d2-049": {
+    "ms": 77,
     "eye": [
-      -84357,
-      12220,
-      1726
+      6807,
+      33178,
+      26613
     ],
-    "star": -0.99,
-    "clock": 0.991,
+    "star": -0.7,
+    "clock": 0.159,
     "rain": 0,
     "error": 0,
-    "triangles": 3820232,
-    "calls": 646,
-    "textures": 15
+    "triangles": 1943524,
+    "calls": 391,
+    "textures": 14
+  },
+  "d2-050": {
+    "ms": 141,
+    "eye": [
+      -91,
+      33178,
+      27477
+    ],
+    "star": -0.38,
+    "clock": 0.211,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1945144,
+    "calls": 393,
+    "textures": 14
+  },
+  "d2-051": {
+    "ms": 77,
+    "eye": [
+      -6486,
+      33178,
+      26705
+    ],
+    "star": 0.06,
+    "clock": 0.263,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2002868,
+    "calls": 388,
+    "textures": 14
+  },
+  "d2-052": {
+    "ms": 83,
+    "eye": [
+      3289,
+      33178,
+      -27170
+    ],
+    "star": 0.28,
+    "clock": 0.315,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2793070,
+    "calls": 449,
+    "textures": 14
+  },
+  "d2-053": {
+    "ms": 80,
+    "eye": [
+      10524,
+      33178,
+      -25261
+    ],
+    "star": 0.47,
+    "clock": 0.367,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2573167,
+    "calls": 446,
+    "textures": 14
+  },
+  "d2-054": {
+    "ms": 77,
+    "eye": [
+      18234,
+      33178,
+      -20409
+    ],
+    "star": 0.61,
+    "clock": 0.419,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2544633,
+    "calls": 440,
+    "textures": 14
+  },
+  "d2-055": {
+    "ms": 77,
+    "eye": [
+      24871,
+      33178,
+      -11449
+    ],
+    "star": 0.69,
+    "clock": 0.471,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2501335,
+    "calls": 439,
+    "textures": 14
+  },
+  "d2-056": {
+    "ms": 69,
+    "eye": [
+      27395,
+      33178,
+      577
+    ],
+    "star": 0.69,
+    "clock": 0.523,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1706016,
+    "calls": 375,
+    "textures": 14
+  },
+  "d2-057": {
+    "ms": 73,
+    "eye": [
+      24822,
+      33178,
+      11660
+    ],
+    "star": 0.62,
+    "clock": 0.575,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2244369,
+    "calls": 433,
+    "textures": 14
+  },
+  "d2-058": {
+    "ms": 82,
+    "eye": [
+      19474,
+      33178,
+      19338
+    ],
+    "star": 0.49,
+    "clock": 0.627,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2609875,
+    "calls": 454,
+    "textures": 14
+  },
+  "d2-059": {
+    "ms": 78,
+    "eye": [
+      13393,
+      33178,
+      23971
+    ],
+    "star": 0.3,
+    "clock": 0.679,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2776913,
+    "calls": 454,
+    "textures": 14
+  },
+  "d2-060": {
+    "ms": 79,
+    "eye": [
+      7213,
+      33178,
+      26505
+    ],
+    "star": 0.09,
+    "clock": 0.731,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2777781,
+    "calls": 469,
+    "textures": 14
+  },
+  "d2-061": {
+    "ms": 77,
+    "eye": [
+      859,
+      33178,
+      27463
+    ],
+    "star": -0.33,
+    "clock": 0.782,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2448446,
+    "calls": 444,
+    "textures": 14
+  },
+  "d2-062": {
+    "ms": 77,
+    "eye": [
+      14928,
+      33178,
+      -22937
+    ],
+    "star": -0.67,
+    "clock": 0.834,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2472058,
+    "calls": 451,
+    "textures": 14
+  },
+  "d2-063": {
+    "ms": 77,
+    "eye": [
+      20930,
+      33178,
+      -17639
+    ],
+    "star": -0.84,
+    "clock": 0.886,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2481122,
+    "calls": 452,
+    "textures": 14
+  },
+  "d2-064": {
+    "ms": 27,
+    "eye": [
+      25837,
+      33178,
+      -9073
+    ],
+    "star": -0.91,
+    "clock": 0.938,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2583565,
+    "calls": 433,
+    "textures": 14
+  },
+  "d2-065": {
+    "ms": 74,
+    "eye": [
+      27280,
+      33178,
+      2615
+    ],
+    "star": -0.93,
+    "clock": 0.99,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1960024,
+    "calls": 384,
+    "textures": 14
+  },
+  "d2-066": {
+    "ms": 77,
+    "eye": [
+      23477,
+      33178,
+      14188
+    ],
+    "star": -0.92,
+    "clock": 0.042,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2003331,
+    "calls": 389,
+    "textures": 14
+  },
+  "d2-067": {
+    "ms": 66,
+    "eye": [
+      16314,
+      33178,
+      22079
+    ],
+    "star": -0.87,
+    "clock": 0.094,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2032416,
+    "calls": 382,
+    "textures": 14
+  },
+  "d2-068": {
+    "ms": 68,
+    "eye": [
+      8652,
+      33178,
+      26068
+    ],
+    "star": -0.75,
+    "clock": 0.146,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1943524,
+    "calls": 389,
+    "textures": 14
+  },
+  "d2-069": {
+    "ms": 75,
+    "eye": [
+      1587,
+      33178,
+      27430
+    ],
+    "star": -0.48,
+    "clock": 0.198,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1945122,
+    "calls": 390,
+    "textures": 14
+  },
+  "d2-070": {
+    "ms": 76,
+    "eye": [
+      -4906,
+      33178,
+      27039
+    ],
+    "star": 0,
+    "clock": 0.25,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1975354,
+    "calls": 388,
+    "textures": 14
+  },
+  "d2-071": {
+    "ms": 83,
+    "eye": [
+      1573,
+      33178,
+      -27325
+    ],
+    "star": 0.22,
+    "clock": 0.302,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2762312,
+    "calls": 450,
+    "textures": 14
+  },
+  "d2-072": {
+    "ms": 83,
+    "eye": [
+      8636,
+      33178,
+      -25968
+    ],
+    "star": 0.42,
+    "clock": 0.354,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2604664,
+    "calls": 445,
+    "textures": 14
+  },
+  "d2-073": {
+    "ms": 77,
+    "eye": [
+      16297,
+      33178,
+      -21985
+    ],
+    "star": 0.58,
+    "clock": 0.406,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2516427,
+    "calls": 437,
+    "textures": 14
+  },
+  "d2-074": {
+    "ms": 78,
+    "eye": [
+      23463,
+      33178,
+      -14104
+    ],
+    "star": 0.67,
+    "clock": 0.458,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2530088,
+    "calls": 437,
+    "textures": 14
+  },
+  "d2-075": {
+    "ms": 69,
+    "eye": [
+      27277,
+      33178,
+      -2536
+    ],
+    "star": 0.7,
+    "clock": 0.51,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1699020,
+    "calls": 372,
+    "textures": 14
+  },
+  "d2-076": {
+    "ms": 73,
+    "eye": [
+      25845,
+      33178,
+      9156
+    ],
+    "star": 0.65,
+    "clock": 0.562,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2215127,
+    "calls": 433,
+    "textures": 14
+  },
+  "d2-077": {
+    "ms": 82,
+    "eye": [
+      20942,
+      33178,
+      17730
+    ],
+    "star": 0.53,
+    "clock": 0.614,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2570812,
+    "calls": 454,
+    "textures": 14
+  },
+  "d2-078": {
+    "ms": 79,
+    "eye": [
+      14941,
+      33178,
+      23034
+    ],
+    "star": 0.35,
+    "clock": 0.665,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2728837,
+    "calls": 454,
+    "textures": 14
+  },
+  "d2-079": {
+    "ms": 77,
+    "eye": [
+      8777,
+      33178,
+      26026
+    ],
+    "star": 0.14,
+    "clock": 0.717,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2787171,
+    "calls": 471,
+    "textures": 14
+  },
+  "d2-080": {
+    "ms": 72,
+    "eye": [
+      2491,
+      33178,
+      27361
+    ],
+    "star": -0.21,
+    "clock": 0.769,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1674641,
+    "calls": 281,
+    "textures": 14
+  },
+  "d2-081": {
+    "ms": 74,
+    "eye": [
+      13379,
+      33178,
+      -23872
+    ],
+    "star": -0.6,
+    "clock": 0.821,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2469318,
+    "calls": 451,
+    "textures": 14
+  },
+  "d2-082": {
+    "ms": 71,
+    "eye": [
+      19461,
+      33178,
+      -19245
+    ],
+    "star": -0.8,
+    "clock": 0.873,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2450787,
+    "calls": 451,
+    "textures": 14
+  },
+  "d2-083": {
+    "ms": 59,
+    "eye": [
+      24813,
+      33178,
+      -11575
+    ],
+    "star": -0.9,
+    "clock": 0.925,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2550547,
+    "calls": 455,
+    "textures": 14
+  },
+  "d2-084": {
+    "ms": 60,
+    "eye": [
+      27394,
+      33178,
+      -498
+    ],
+    "star": -0.93,
+    "clock": 0.977,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2658627,
+    "calls": 453,
+    "textures": 14
+  },
+  "d2-085": {
+    "ms": 56,
+    "eye": [
+      24882,
+      33178,
+      11531
+    ],
+    "star": -0.93,
+    "clock": 0.029,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2001510,
+    "calls": 389,
+    "textures": 14
+  },
+  "d2-086": {
+    "ms": 54,
+    "eye": [
+      18251,
+      33178,
+      20500
+    ],
+    "star": -0.89,
+    "clock": 0.081,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2002636,
+    "calls": 388,
+    "textures": 14
+  },
+  "d2-087": {
+    "ms": 57,
+    "eye": [
+      10540,
+      33178,
+      25360
+    ],
+    "star": -0.79,
+    "clock": 0.133,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1943524,
+    "calls": 391,
+    "textures": 14
+  },
+  "d2-088": {
+    "ms": 64,
+    "eye": [
+      3303,
+      33178,
+      27274
+    ],
+    "star": -0.57,
+    "clock": 0.185,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1945122,
+    "calls": 390,
+    "textures": 14
+  },
+  "d2-089": {
+    "ms": 62,
+    "eye": [
+      -3308,
+      33178,
+      27280
+    ],
+    "star": -0.15,
+    "clock": 0.237,
+    "rain": 0,
+    "error": 0,
+    "triangles": 912221,
+    "calls": 211,
+    "textures": 14
+  },
+  "d2-090": {
+    "ms": 70,
+    "eye": [
+      -9568,
+      33178,
+      25763
+    ],
+    "star": 0.17,
+    "clock": 0.289,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2677412,
+    "calls": 450,
+    "textures": 14
+  },
+  "d2-091": {
+    "ms": 71,
+    "eye": [
+      6792,
+      33178,
+      -26511
+    ],
+    "star": 0.38,
+    "clock": 0.341,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2605864,
+    "calls": 445,
+    "textures": 14
+  },
+  "d2-092": {
+    "ms": 68,
+    "eye": [
+      14340,
+      33178,
+      -23308
+    ],
+    "star": 0.55,
+    "clock": 0.393,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2505440,
+    "calls": 437,
+    "textures": 14
+  },
+  "d2-093": {
+    "ms": 69,
+    "eye": [
+      21840,
+      33178,
+      -16501
+    ],
+    "star": 0.66,
+    "clock": 0.445,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2504984,
+    "calls": 440,
+    "textures": 14
+  },
+  "d2-094": {
+    "ms": 62,
+    "eye": [
+      26802,
+      33178,
+      -5644
+    ],
+    "star": 0.7,
+    "clock": 0.497,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1698028,
+    "calls": 370,
+    "textures": 14
+  },
+  "d2-095": {
+    "ms": 62,
+    "eye": [
+      26647,
+      33178,
+      6435
+    ],
+    "star": 0.67,
+    "clock": 0.549,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1738625,
+    "calls": 375,
+    "textures": 14
+  },
+  "d2-096": {
+    "ms": 64,
+    "eye": [
+      22350,
+      33178,
+      15911
+    ],
+    "star": 0.56,
+    "clock": 0.6,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2511539,
+    "calls": 455,
+    "textures": 14
+  },
+  "d2-097": {
+    "ms": 71,
+    "eye": [
+      16483,
+      33178,
+      21953
+    ],
+    "star": 0.4,
+    "clock": 0.652,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2670110,
+    "calls": 456,
+    "textures": 14
+  },
+  "d2-098": {
+    "ms": 71,
+    "eye": [
+      10335,
+      33178,
+      25445
+    ],
+    "star": 0.2,
+    "clock": 0.704,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2785541,
+    "calls": 472,
+    "textures": 14
+  },
+  "d2-099": {
+    "ms": 72,
+    "eye": [
+      4099,
+      33178,
+      27165
+    ],
+    "star": -0.07,
+    "clock": 0.756,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2764591,
+    "calls": 468,
+    "textures": 14
+  },
+  "d2-100": {
+    "ms": 69,
+    "eye": [
+      11828,
+      33178,
+      -24678
+    ],
+    "star": -0.53,
+    "clock": 0.808,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2459279,
+    "calls": 453,
+    "textures": 14
+  },
+  "d2-101": {
+    "ms": 62,
+    "eye": [
+      17953,
+      33178,
+      -20657
+    ],
+    "star": -0.77,
+    "clock": 0.86,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1689049,
+    "calls": 384,
+    "textures": 14
+  },
+  "d2-102": {
+    "ms": 71,
+    "eye": [
+      23618,
+      33178,
+      -13844
+    ],
+    "star": -0.88,
+    "clock": 0.912,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2549788,
+    "calls": 454,
+    "textures": 14
+  },
+  "d2-103": {
+    "ms": 70,
+    "eye": [
+      27164,
+      33178,
+      -3538
+    ],
+    "star": -0.92,
+    "clock": 0.964,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2627950,
+    "calls": 458,
+    "textures": 14
+  },
+  "d2-104": {
+    "ms": 68,
+    "eye": [
+      26015,
+      33178,
+      8659
+    ],
+    "star": -0.93,
+    "clock": 0.016,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2040216,
+    "calls": 387,
+    "textures": 14
+  },
+  "d2-105": {
+    "ms": 67,
+    "eye": [
+      20130,
+      33178,
+      18650
+    ],
+    "star": -0.9,
+    "clock": 0.068,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1915808,
+    "calls": 387,
+    "textures": 14
+  },
+  "d2-106": {
+    "ms": 65,
+    "eye": [
+      12465,
+      33178,
+      24468
+    ],
+    "star": -0.82,
+    "clock": 0.12,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1943524,
+    "calls": 393,
+    "textures": 14
+  },
+  "d2-107": {
+    "ms": 61,
+    "eye": [
+      5061,
+      33178,
+      27001
+    ],
+    "star": -0.64,
+    "clock": 0.172,
+    "rain": 0,
+    "error": 0,
+    "triangles": 925448,
+    "calls": 218,
+    "textures": 14
+  },
+  "d2-108": {
+    "ms": 70,
+    "eye": [
+      -1688,
+      33178,
+      27426
+    ],
+    "star": -0.27,
+    "clock": 0.224,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1945168,
+    "calls": 393,
+    "textures": 14
+  },
+  "d2-109": {
+    "ms": 71,
+    "eye": [
+      -8008,
+      33178,
+      26289
+    ],
+    "star": 0.11,
+    "clock": 0.276,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2767369,
+    "calls": 456,
+    "textures": 14
+  },
+  "d2-110": {
+    "ms": 72,
+    "eye": [
+      4992,
+      33178,
+      -26909
+    ],
+    "star": 0.33,
+    "clock": 0.328,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2731754,
+    "calls": 446,
+    "textures": 14
+  },
+  "d2-111": {
+    "ms": 71,
+    "eye": [
+      12390,
+      33178,
+      -24400
+    ],
+    "star": 0.51,
+    "clock": 0.38,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2600917,
+    "calls": 442,
+    "textures": 14
+  },
+  "d2-112": {
+    "ms": 71,
+    "eye": [
+      20059,
+      33178,
+      -18621
+    ],
+    "star": 0.63,
+    "clock": 0.432,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2505198,
+    "calls": 442,
+    "textures": 14
+  },
+  "d2-113": {
+    "ms": 62,
+    "eye": [
+      25976,
+      33178,
+      -8668
+    ],
+    "star": 0.69,
+    "clock": 0.483,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1746514,
+    "calls": 371,
+    "textures": 14
+  },
+  "d2-114": {
+    "ms": 63,
+    "eye": [
+      27179,
+      33178,
+      3528
+    ],
+    "star": 0.68,
+    "clock": 0.535,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1736351,
+    "calls": 377,
+    "textures": 14
+  },
+  "d2-115": {
+    "ms": 66,
+    "eye": [
+      23667,
+      33178,
+      13866
+    ],
+    "star": 0.6,
+    "clock": 0.587,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2011574,
+    "calls": 398,
+    "textures": 14
+  },
+  "d2-116": {
+    "ms": 74,
+    "eye": [
+      18012,
+      33178,
+      20711
+    ],
+    "star": 0.45,
+    "clock": 0.639,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2670049,
+    "calls": 455,
+    "textures": 14
+  },
+  "d2-117": {
+    "ms": 72,
+    "eye": [
+      11888,
+      33178,
+      24755
+    ],
+    "star": 0.25,
+    "clock": 0.691,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2780975,
+    "calls": 464,
+    "textures": 14
+  },
+  "d2-118": {
+    "ms": 73,
+    "eye": [
+      5687,
+      33178,
+      26876
+    ],
+    "star": 0.03,
+    "clock": 0.743,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2804178,
+    "calls": 466,
+    "textures": 14
+  },
+  "d2-119": {
+    "ms": 70,
+    "eye": [
+      10274,
+      33178,
+      -25364
+    ],
+    "star": -0.43,
+    "clock": 0.795,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2459298,
+    "calls": 445,
+    "textures": 14
   }
 }
