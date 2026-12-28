@@ -949,7 +949,11 @@ export class ShownColony {
           const row = homes.get(house);
           return row !== undefined && this.isInSight(row) ? lights[row * MAX_LAMPS]! : null;
         },
-        { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
+        {
+          atOnce: this.isNewPicture || !closeUp,
+          playing: watch.playing,
+          isLeft: (house) => this.isLeftBehind(homes.get(house)!),
+        },
       )
       .map((one) => ({ ...one, row: homes.get(one.house)! }));
     const flying = this.shipHeight();
@@ -1227,6 +1231,15 @@ export class ShownColony {
   /** Whether people are drawn in the rooms of a house. */
   private isInSight(row: number): boolean {
     return this.awayFrom(row) < SIGHT;
+  }
+
+  /** Whether a house stands around the window that the eye leaves, and not around the next one. */
+  private isLeftBehind(row: number): boolean {
+    const { leaving, middleOfInterest: next } = this;
+    if (!leaving) return false;
+    const { placements } = this.plan;
+    const [{ x, z }, old] = [placements[row]!, placements[leaving.placement]!];
+    return Math.hypot(x - old.x, z - old.z) < Math.hypot(x - next.x, z - next.z);
   }
 
   /** How far a house is from what is looked at, or from what the eye has just looked at. */
@@ -1929,8 +1942,8 @@ export class ShownColony {
     }
     const sample = state.history.findLast((line) => line.day <= this.day);
     const found: Inside[] = [];
-    // Nobody is in a room and outside at once.
-    const outside = new Set(this.traffic.people);
+    // Nobody is in a room and outside at once. A plan that is out of date tells nothing about that.
+    const outside = new Set(this.isOutdated ? [] : this.traffic.people);
     for (const { person } of this.sittersNow) outside.add(person);
     for (const { row, away, stays } of homes.values()) {
       const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;

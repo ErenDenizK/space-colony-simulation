@@ -179,6 +179,17 @@ describe('people at home', () => {
     expect(rooms.isSettled).toBe(true);
   });
 
+  it('stay as they are while the eye turns away from them', () => {
+    const rooms = new Rooms();
+    const watch = { atOnce: false, playing: false };
+    const [child, woman] = [somebody(1), somebody(2)];
+    rooms.fit([child], 0, () => 1, watch);
+    expect(rooms.fit([woman], 1, () => 1, { ...watch, isLeft: () => true })).toEqual([child]);
+    expect(rooms.isWaiting(7)).toBe(false);
+    rooms.fit([woman], 2, () => 1, watch);
+    expect(rooms.isWaiting(7)).toBe(true);
+  });
+
   it('stay for some seconds while years pass', () => {
     const rooms = new Rooms();
     const watch = { atOnce: false, playing: true };

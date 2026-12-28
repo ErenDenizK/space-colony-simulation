@@ -1,15 +1,19 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { runColony } from '../../src/core/colony/engine.ts';
+import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { smoothstep } from '../../src/core/math.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { MOST_TURNING } from '../../src/view/camera/turning.ts';
+import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { TargetWindow } from '../../src/view/town.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import type { ShownColony } from '../../src/view/shown.ts';
 import { QUALITIES } from '../../src/view/stage.ts';
+import { arrivalClock, eveningClock } from '../../src/view/sky.ts';
 import { ColonyView } from '../../src/view/view.ts';
 import { buildWorld } from '../../src/view/world.ts';
 import { Told } from './living.ts';
@@ -132,6 +136,85 @@ function turnsOf(
     return { ...turn, house: colony!.house! };
   });
 }
+
+/** What the tests know about the inside of a town. */
+interface Inside {
+  rooms: { rooms: Map<number, { key: string }> };
+  traffic: { people: ReadonlySet<number> };
+  staysNow: readonly { person: number; house: number; from: number; to: number }[];
+  lights: Float32Array;
+}
+
+/**
+ * What a visitor sees behind their window just before they ask for another one, and in every picture
+ * of the turn. They come down from orbit to a home of which somebody was outside when they arrived,
+ * and look into it for some `seconds`.
+ */
+function roomLeft(
+  { planetId, years }: { planetId: string; years: number },
+  seconds: number,
+): { before: string; during: Set<string> } {
+  const planet = findPreset(planetId);
+  const facts = derivePlanet(planet.parameters);
+  const { state } = runColony(createExperiment(planet, 3, {}, years + 10));
+  const day = years * DAYS_PER_YEAR;
+  const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
+  view.setWorld(planet, buildWorld(planet, 60));
+  view.setRun(state);
+  // They arrive in the afternoon, and it is evening when they press the key.
+  view.setMoment(day, arrivalClock(planet.parameters, facts, 0.34));
+  for (let i = 0; i < 15 * PICTURES; i += 1) {
+    if (i === 4 * PICTURES) view.setMoment(day, eveningClock(planet.parameters, facts, -0.1));
+    view.advance(1 / PICTURES);
+  }
+  const { colonies, visited } = view as unknown as {
+    colonies: readonly [ShownColony];
+    visited: Set<number>;
+  };
+  const [colony] = colonies;
+  const inside = colony as unknown as Inside;
+  const { people } = inside.traffic;
+  const { house } = inside.staysNow.find(
+    (stay) =>
+      stay.from <= day &&
+      day < stay.to &&
+      people.has(stay.person) &&
+      colony.hasNew(new Set(), (one) => one === stay.house),
+  )!;
+  for (const { structure } of colony.plan.placements)
+    if (structure !== null && structure !== house) visited.add(structure);
+  view.furnished = true;
+  view.retarget();
+  expect(colony.house).toBe(house);
+  const begun = view.position;
+  for (let i = 0; i < seconds * PICTURES; i += 1) {
+    view.position = Math.min(1, begun + ((1 - begun) * i) / (16 * PICTURES));
+    view.advance(1 / PICTURES);
+  }
+  const shown = (): string => {
+    const lamp = inside.lights[colony.rowOf(house)! * MAX_LAMPS]!;
+    return `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp.toFixed(2)}`;
+  };
+  const before = shown();
+  const during = new Set<string>();
+  visited.clear();
+  visited.add(house);
+  view.retarget(true);
+  do {
+    view.advance(1 / PICTURES);
+    during.add(shown());
+  } while (view.isTurning);
+  return { before, during };
+}
+
+describe('the room that the eye leaves', () => {
+  it('stays the same one until nobody can look in', () => {
+    // In orbit, nobody plans anew who is outside. Somebody who has come home since was missing.
+    const { before, during } = roomLeft({ planetId: 'mars', years: 90 }, 32);
+    expect(before).toContain('person');
+    expect([...during]).toEqual([before]);
+  }, 240_000);
+});
 
 describe('a turn to another window', () => {
   let [streets, hill]: Turn[][] = [];
