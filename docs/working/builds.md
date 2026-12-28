@@ -4,26 +4,27 @@ For whoever works on loading, on smooth pictures, or on what goes out. Eren ente
 
 ## 1. What a visitor feels
 
-Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Today" is `8c35c8e` in Chrome on the M1 Pro, while the Mac also drew for others. A visit without that found the same order. **Nothing was measured on Safari or an iPad,** so those goals are chosen.
+Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`, and "now" is `20116c8c` of 28 December, both in Chrome on the M1 Pro in the new face. Nobody else drew during the walk of "now". While others draw, single stops come out up to four times as long, so such a walk says nothing. **Nothing was measured on Safari or an iPad,** so those goals are chosen. **Bold** is above the limit.
 
-| What | In the tool | Goal: Mac, iPad | First | Today |
-|---|---|---|---|---|
-| Something of the world to see | `still`, new | 1 s, 1.5 s | 1.5 s | 6.9 s |
-| First live picture | `firstSeconds` | 4 s, 6 s | 7 s | 6.9 s |
-| Longest time without a sign while loading | `silent`, new | 1 s, 1 s | 2 s | about 6 s |
-| Visible answer to a click | `answer`, see below | 100, 100 | 200 | 5 to 798 |
-| From "Settle here" to a town in the picture | `arrives`, new | 5 s, 5 s | 8 s | not measured |
-| Longest gap: opening | `longest` | 100, 150 | 250 | 464 |
-| Longest gap: landing | `longest` | 100, 150 | 250 | **4259** |
-| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 |
-| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 |
-| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 |
-| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town |
-| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 |
-| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 |
-| Net: first picture, whole walk, MB | `megabytes` | 3, 20 | 3, 20 | 1, 16 |
+| What | In the tool | Goal: Mac, iPad | First | Before | Now |
+|---|---|---|---|---|---|
+| Something of the world to see | `still` | 1 s, 1.5 s | 1.5 s | 6.9 s | 0.04 s |
+| First live picture | `firstSeconds` | 4 s, 6 s | 7 s | 6.9 s | **7.4**, second visit **8.6** |
+| Longest time without a sign while loading | `silent` | 1 s, 1 s | 2 s | about 6 s | 1.8, second visit 1.9 |
+| Visible answer to a click | `answer` | 100, 100 | 200 | 5 to 798 | 11 to 205, a year far away **433** |
+| From "Settle here" to a town in the picture | `arrives` | 5 s, 5 s | 8 s | not measured | 2.8 s on Maren, 6.7 s on Mars |
+| Longest gap: opening | `longest` | 100, 150 | 250 | 464 | 148, second visit **283** |
+| Longest gap: landing | `longest` | 100, 150 | 250 | 4259 | 167 on Maren, 214 on Mars |
+| Longest gap: another world | `longest` | 100, 150 | 250 | 343 | **306, 466**, back again **318** |
+| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 | 108 to 238 |
+| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 | 164 and 216, a hundred years **294** |
+| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 | **up to 49** |
+| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town | **84 to 188** in a town |
+| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 | 558 |
+| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 | 793, back again **860** |
+| Net: first picture, whole walk, MB | `megabytes` | 3, 20 | 3, 20 | 1, 16 | 1.6, **31** on a longer walk |
 
-**What these numbers hide.** "Today" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so expect larger numbers. `heapMegabytes` counted garbage too, which is now collected first, so expect smaller ones. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
+**What these numbers hide.** "Before" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so its numbers are larger. `heapMegabytes` counted garbage too, which is now collected first, so its numbers are smaller. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
 
 **In a town, the card sets the pace.** One picture of Mars took 70 to 96 ms on the Mac, and 20 to 24 without its pixels (`82f5ca2`, [board](board.md)). Repairs of scripts end the stops, but only fewer pixels bring 34 ms.
 
@@ -90,6 +91,10 @@ First users: the layout at a landing, meshes, uploads of land, scaffolds. `Progr
 ## 5. The order of repairs
 
 S is up to two hours, M half a day, L more. Two open branches change `stage.ts`, `town.ts`, `shown.ts`, `floor.ts`, and `copies.ts`, so repairs there stay a few lines long. After repair 4, one walk on the resting Mac shows what a town still waits for.
+
+**Done for the first build:** 1 to 10a, and 10b. Beside them, what a review and two visitors found: the opening that says what goes wrong, one light from the still picture to the town, coming closer that ends at a house, shadows of the lamp without gaps, people who stay when the years stop, a reload that leads back, and the way out of a window over the roofs. What each repair was for stays below, with the words of the time.
+
+**Next, in this order:** the stop when a world changes, then the pixels of a town (`slow`, C27 and the ground from pages), the first live picture (14), and clouds that fall into slices from 2 to 4 km, in both qualities (C16).
 
 **For the first build**
 
