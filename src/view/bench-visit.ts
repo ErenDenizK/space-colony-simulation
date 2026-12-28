@@ -40,6 +40,11 @@ export class BenchVisit {
   private doing: 'sit' | 'come' | 'leave' = 'sit';
   private since = 0;
 
+  /** Everybody who sits there, comes, or leaves. */
+  get people(): readonly Guest[] {
+    return this.company;
+  }
+
   /** People who sit there now. */
   get seated(): readonly Guest[] {
     return this.doing === 'sit' ? this.company : [];

@@ -36,6 +36,8 @@ const doors = [
 const fromDoor = ({ x, z }: Outsider): number =>
   Math.min(...doors.map(([a, , b]) => Math.hypot(a - x, b - z)));
 
+const hasBed = (id: number, day: number): boolean =>
+  (state.people[id]!.homes.findLast((home) => home.day <= day)?.house ?? null) !== null;
 const looksOn =
   (day: number) =>
   (id: number): Appearance => {
@@ -152,6 +154,106 @@ describe('people outside', () => {
     expect(traffic.at(2)).toEqual([]);
     expect(traffic.at(1e5)).toEqual([]);
   });
+});
+
+describe('a slow day', () => {
+  const PICTURE = 1 / 10;
+  /** Looks at a crowd picture by picture, and at how it got from each to the next. */
+  const follow = (
+    { traffic, goTo }: ReturnType<typeof crowdOn>,
+    [from, until]: [number, number],
+    planAt: (seconds: number) => Parameters<typeof goTo> | null,
+  ): { met: number; errands: Map<number, Set<string>> } => {
+    const errands = new Map<number, Set<string>>();
+    let before = new Map<number, Outsider>();
+    let met = 0;
+    for (let frame = 0; from + frame * PICTURE < until; frame += 1) {
+      const seconds = from + frame * PICTURE;
+      const next = planAt(seconds);
+      if (next) goTo(...next);
+      const seen = walkers(traffic, seconds);
+      expect(seen.length).toBeLessThanOrEqual(MOST_WALKERS);
+      expect(new Set(seen.map(({ person }) => person)).size, `twice at ${seconds}`).toBe(
+        seen.length,
+      );
+      const now = new Map(seen.map((one) => [one.figure, one]));
+      for (const [figure, one] of now) {
+        const old = before.get(figure);
+        if (old) {
+          met += 1;
+          expect(one.person).toBe(old.person);
+          expect(Math.hypot(one.x - old.x, one.z - old.z)).toBeLessThan(0.3);
+        } else if (frame > 0) expect(fromDoor(one)).toBeLessThan(2);
+        const kinds = errands.get(one.person) ?? new Set();
+        errands.set(one.person, kinds.add(one.errand?.kind ?? 'none'));
+      }
+      for (const [figure, old] of before)
+        if (!now.has(figure)) expect(fromDoor(old)).toBeLessThan(2);
+      before = now;
+    }
+    return { met, errands };
+  };
+
+  it('leaves everybody who they are from one door to the next, and nobody is out twice', () => {
+    const crowd = crowdOn();
+    crowd.goTo(12_000, 0, { anew: true, hour: 0.3 });
+    // Two days, each as long as four minutes, with a plan four times a second.
+    const { met, errands } = follow(crowd, [0, 480], (seconds) => {
+      const day = 12_000 + seconds / 240;
+      const isPlanned = seconds > 0 && Math.round(seconds * 10) % 5 === 0;
+      return isPlanned ? [Math.floor(day), seconds, { hour: (0.3 + day) % 1 }] : null;
+    });
+    expect(met).toBeGreaterThan(20_000);
+    const kinds = [...errands.values()].filter((all) => all.size > 2);
+    expect(kinds.length).toBeGreaterThan(10);
+  }, 60_000);
+
+  it('sends people out again who had to come in first, although no other plan comes', () => {
+    const crowd = crowdOn();
+    crowd.goTo(12_000, 0, { anew: true, hour: 0.45 });
+    const early = record.on(12_000, 0.45).errands;
+    const late = record.on(12_000, 0.78).errands;
+    const out = new Set(walkers(crowd.traffic, 20).map(({ person }) => person));
+    // Those who are out with others than the ones with whom they are to go next.
+    const companyOf = (errands: typeof early, id: number): string | undefined =>
+      errands
+        .find(({ people }) => people.includes(id))
+        ?.people.toSorted()
+        .join();
+    const waiting = late
+      .flatMap(({ people }) => people)
+      .filter((id) => out.has(id) && companyOf(early, id) !== companyOf(late, id));
+    expect(waiting.length).toBeGreaterThan(2);
+    const { errands } = follow(crowd, [20, 420], (seconds) =>
+      seconds === 20 ? [12_000, 20, { hour: 0.78 }] : null,
+    );
+    const kindOf = (id: number): string => late.find(({ people }) => people.includes(id))!.kind;
+    const came = waiting.filter((id) => errands.get(id)?.has(kindOf(id)));
+    expect(came.length / waiting.length).toBeGreaterThan(0.6);
+  }, 60_000);
+
+  it('begins with a name for everybody who was somebody else in the flight', () => {
+    for (const day of [6000, 9000, 12_000]) {
+      const crowd = crowdOn();
+      crowd.goTo(day, 0, { anew: true });
+      for (let i = 1; i < 40; i += 1) crowd.goTo(day + 60 * i, i / 4, { fast: true });
+      const { traffic } = crowd;
+      const last = new Map(walkers(traffic, 10).map(({ figure, person }) => [figure, person]));
+      const count = (id: number): number => [...last.values()].filter((one) => one === id).length;
+      const now = day + 60 * 40;
+      crowd.goTo(now, 10, {});
+      for (const { figure, person } of walkers(traffic, 10)) {
+        const { arrivedDay, end } = state.people[person]!;
+        expect(arrivedDay <= now && (!end || end.day > now)).toBe(true);
+        const was = last.get(figure);
+        if (was === undefined || was === person) continue;
+        // Only a name that two had, or one of somebody who is gone, is given up.
+        const { end: ended } = state.people[was]!;
+        expect(count(was) > 1 || (ended && ended.day <= now) || !hasBed(was, now)).toBeTruthy();
+      }
+      follow(crowd, [10, 60], () => null);
+    }
+  }, 60_000);
 });
 
 describe('the height of somebody outside', () => {

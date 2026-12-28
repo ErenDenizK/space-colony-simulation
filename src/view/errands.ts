@@ -93,6 +93,8 @@ export interface Outings {
   readonly errands: readonly Errand[];
   /** By house, those without an errand who are old enough to walk outside. */
   readonly idle: ReadonlyMap<number, readonly Idle[]>;
+  /** Where everybody sleeps who is here and has a bed: a house, or `ABOARD`. */
+  readonly homes: ReadonlyMap<number, number>;
   /** People who are here. */
   readonly living: number;
 }
@@ -189,7 +191,7 @@ class Here {
   readonly houses = new Map<number, Person[]>();
   readonly working = new Map<StructureKind, number[]>();
   readonly broken: Structure[] = [];
-  private readonly homes = new Map<number, number>();
+  readonly homes = new Map<number, number>();
   private readonly busy = new Set<number>();
 
   private readonly state: ColonyState;
@@ -338,7 +340,7 @@ export class ErrandRecord {
           })),
         );
     }
-    return { errands, idle, living: here.people.length };
+    return { errands, idle, homes: here.homes, living: here.people.length };
   }
 
   /**

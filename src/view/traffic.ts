@@ -5,6 +5,9 @@
  * A hundred years can pass while somebody crosses the town. So a figure stays when the days run on,
  * and only what it stands for changes: whoever is on the same way on that day. Figures come out of
  * a door and go in at a door, and none of them appears or vanishes in between.
+ *
+ * On a slow day, somebody could follow them with the eye. Then each figure is one person until a door
+ * has shut behind it, and whoever is needed elsewhere goes there on their own feet.
  */
 
 import { clamp } from '../core/math.ts';
@@ -14,7 +17,7 @@ import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, timesOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
-import { ABOARD, GROWN, RARE, type Errand, type Outings } from './errands.ts';
+import { ABOARD, RARE, type Errand, type Idle, type Outings } from './errands.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
@@ -128,6 +131,10 @@ export class Traffic {
   private readonly rovers: Rovers;
   private readonly doorways = new Doorways();
   private made = 0;
+  /** Errands of people who first have to come in from the last one. */
+  private pending: Wanted[] = [];
+  /** Whether years flew by at the last plan. */
+  private wasFast = false;
   /** Nobody asks for work while people are only put somewhere. */
   private isPlacing = false;
   foreman: Foreman | null = null;
@@ -170,6 +177,8 @@ export class Traffic {
     this.rowOf = rows;
     this.rovers.lay(tracks);
     for (const walk of this.walks) walk.isOutdated = true;
+    // Their rows are those of the old town. The next plan asks for them again.
+    this.pending = [];
   }
 
   get isEmpty(): boolean {
@@ -307,6 +316,7 @@ export class Traffic {
   plan(plan: Plan, looksOf: (person: number) => Appearance): void {
     const { outings, seconds, near, anew, fast, stands } = plan;
     this.stands = stands;
+    this.pending = [];
     if (anew) this.walks = [];
     else this.at(seconds);
     const isUsed = (structure: number): boolean => {
@@ -333,8 +343,22 @@ export class Traffic {
     const waiting = new Set(wanted);
     const free = new Set(this.walks);
     this.keepSame(waiting, free);
-    this.handOver(waiting, free, seconds, fast);
-    this.letGo(free, plan, isUsed, looksOf);
+    if (fast) {
+      this.handOver(waiting, free, plan, sameShape);
+      this.letGo(free, plan, isUsed, looksOf);
+    } else {
+      const strangers = this.tellApart(free, outings, looksOf);
+      this.handOver(
+        waiting,
+        free,
+        plan,
+        (walk, _, { people }) => !strangers.has(walk) && areSame(walk, people),
+      );
+      this.walks = this.walks.filter(
+        (walk) => !free.has(walk) || this.goHome(walk, plan, isUsed, looksOf, strangers.has(walk)),
+      );
+    }
+    this.wasFast = fast;
 
     // Whoever has nobody left to be is gone.
     let count = this.count;
@@ -344,7 +368,12 @@ export class Traffic {
     const asked = wanted.reduce((sum, { looks }) => sum + looks.length, 0);
     const most = fast ? Math.min(MOST_WALKERS, asked + SPARE_WALKERS) : MOST_WALKERS;
     let starts = 0;
+    const outside = this.people;
     for (const one of waiting) {
+      if (!fast && one.errand.people.some((person) => outside.has(person))) {
+        this.pending.push(one);
+        continue;
+      }
       const isRare = RARE.has(one.errand.kind);
       if (count + one.looks.length > most) continue;
       if (fast && !anew && starts >= MOST_STARTS) break;
@@ -417,9 +446,8 @@ export class Traffic {
     const small = walk.figures.filter(({ wanted }) => isChild(wanted));
     const large = walk.figures.filter(({ wanted }) => !isChild(wanted));
     const known = new Set(walk.figures.map(({ person }) => person));
-    const areSame = errand.people.every((person) => known.has(person));
     // Whoever goes on together keeps their order.
-    const figures = areSame
+    const figures = errand.people.every((person) => known.has(person))
       ? null
       : errand.people.map((person, i) => {
           const from =
@@ -436,7 +464,6 @@ export class Traffic {
     walk.goal = goal;
     walk.fetches = fetches;
     walk.isOver = false;
-    walk.turn = null;
   }
 
   /** Those who are out for the same thing as before go on. */
@@ -468,8 +495,16 @@ export class Traffic {
     }
   }
 
-  /** Other figures on the same ways take over the errands of the day. */
-  private handOver(waiting: Set<Wanted>, free: Set<Walk>, seconds: number, fast: boolean): void {
+  /**
+   * Figures that are out already take over the errands of the day. `mayBe` tells which of them could
+   * be the people of an errand: anybody while the years fly by, and only they themselves otherwise.
+   */
+  private handOver(
+    waiting: Set<Wanted>,
+    free: Set<Walk>,
+    { seconds, fast }: Plan,
+    mayBe: (walk: Walk, looks: readonly Appearance[], errand: Errand) => boolean,
+  ): void {
     const stages = new Map([...free].map((walk) => [walk, stageOf(walk, seconds)]));
     for (const one of waiting) {
       if (free.size === 0) break;
@@ -477,12 +512,12 @@ export class Traffic {
       let best: Walk | null = null;
       let most = 0;
       for (const walk of free) {
-        if (!sameShape(walk, looks)) continue;
+        if (!mayBe(walk, looks, errand)) continue;
         const stage = stages.get(walk)!;
         let fits = 0;
         if (stage === 'waiting') continue;
         // At a door, each of them has a turn, and nobody becomes somebody else.
-        if (stage === 'door' && walk.figures.length > 1) continue;
+        if (fast && stage === 'door' && walk.figures.length > 1) continue;
         if (walk.to.key === goal.key) fits = 4;
         else if (walk.to.key === home.key) fits = 3;
         // Nobody is sent this way and that while the years fly by.
@@ -490,6 +525,8 @@ export class Traffic {
         else if (stage === 'from')
           fits = walk.from.key === home.key || walk.from.key === goal.key ? 2 : 1;
         else if (stage === 'there') fits = 0.5;
+        // Nobody else can go for them, so they leave their way wherever they are.
+        else if (!fast && stage === 'to') fits = 0.25;
         if (fits <= most) continue;
         most = fits;
         best = walk;
@@ -501,10 +538,99 @@ export class Traffic {
       waiting.delete(one);
       this.smoothly(walk, seconds, () => {
         this.take(walk, errand, one, looks);
+        walk.turn = null;
         const from = stage === 'from' ? walk.from : walk.to;
         if (most < 3) this.redirect(walk, from, from.key === goal.key ? home : goal, seconds);
       });
     }
+  }
+
+  /**
+   * Finds figures that stand for somebody who is outside already, or not here any more. That comes
+   * from a flight through the years, so the first plan after it gives them the name of somebody who
+   * is at home. Returns the walks of those for whom there is nobody.
+   */
+  private tellApart(
+    free: ReadonlySet<Walk>,
+    { homes, idle }: Outings,
+    looksOf: (person: number) => Appearance,
+  ): Set<Walk> {
+    const strangers = new Set<Walk>();
+    const known = new Set<number>();
+    for (const walk of [...this.walks.filter((one) => !free.has(one)), ...free]) {
+      const people = walk.figures.map(({ person }) => person);
+      const isOdd = people.some((person) => known.has(person) || !homes.has(person));
+      if (isOdd && free.has(walk)) strangers.add(walk);
+      else for (const person of people) known.add(person);
+    }
+    if (!this.wasFast) return strangers;
+    for (const walk of strangers) {
+      const near = [walk.to, walk.home].map(structureOf);
+      const houses = [...near.filter((house) => house !== null), ...idle.keys()];
+      const people = houses.reduce<number[] | null>(
+        (found, house) => found ?? standIns(walk, idle.get(house) ?? [], known),
+        null,
+      );
+      if (!people) continue;
+      walk.figures.forEach((figure, i) => {
+        figure.person = people[i]!;
+        figure.wanted = looksOf(figure.person);
+        known.add(figure.person);
+      });
+      // What it was out for was the errand of somebody else.
+      walk.errand = null;
+      strangers.delete(walk);
+    }
+    return strangers;
+  }
+
+  /**
+   * Sends people home as themselves once their errand is over. A group stays together until the door
+   * of the first of them. Returns false for those who are behind a door already.
+   */
+  private goHome(
+    walk: Walk,
+    { outings: { homes }, seconds }: Plan,
+    isUsed: (structure: number) => boolean,
+    looksOf: (person: number) => Appearance,
+    isStranger: boolean,
+  ): boolean {
+    const stage = stageOf(walk, seconds);
+    if (stage === 'waiting' || stage === 'inside') return false;
+    const people = walk.figures.map(({ person }) => person);
+    const usable = (house: number | null | undefined): house is number =>
+      house !== null && house !== undefined && isUsed(house);
+    const house = homes.get(people[0]!);
+    const home =
+      (usable(house) ? this.places.of({ structure: house }, people[0]!) : null) ??
+      (usable(structureOf(walk.home)) ? walk.home : this.openPlace(walk, isUsed));
+    walk.isOver = true;
+    if (isStranger) walk.errand = null;
+    const goesOn = walk.to.key === home?.key;
+    // Whoever is in a doorway goes through it first.
+    if (!home || (stage === 'door' && !goesOn)) return true;
+    this.smoothly(walk, seconds, () => {
+      const to = { structure: structureOf(home)! };
+      const errand: Errand = { kind: 'home', people, home: to.structure, to };
+      Object.assign(walk, { errand: isStranger ? null : errand, home, goal: home, fetches: null });
+      for (const figure of walk.figures) figure.wanted = looksOf(figure.person);
+      if (goesOn) walk.turn = null;
+      else if (walk.turn?.to.key !== home.key)
+        this.redirect(walk, stage === 'from' ? walk.from : walk.to, home, seconds);
+    });
+    return true;
+  }
+
+  /** Lets those set out who have come in from their last errand. */
+  private startPending(seconds: number): void {
+    const outside = this.people;
+    this.pending = this.pending.filter((one) => {
+      const { people } = one.errand;
+      const isIn = !people.some((person) => outside.has(person));
+      if (!isIn || this.count + people.length > MOST_WALKERS) return true;
+      this.start(one, seconds, false, RARE.has(one.errand.kind) ? 1 : START_SECONDS);
+      return false;
+    });
   }
 
   /** Sends a walk another way from where it is, on the path of `from`. */
@@ -567,12 +693,12 @@ export class Traffic {
   }
 
   /**
-   * Finds out who those are whose errand is over. Whoever lives where they are going comes home.
-   * Where nobody lives any more, they turn around.
+   * Finds out who those are whose errand is over while the years fly by. Whoever lives where they
+   * are going comes home. Where nobody lives any more, they turn around.
    */
   private letGo(
     free: ReadonlySet<Walk>,
-    { outings: { idle }, seconds, fast }: Plan,
+    { outings: { idle }, seconds }: Plan,
     isUsed: (structure: number) => boolean,
     looksOf: (person: number) => Appearance,
   ): void {
@@ -581,27 +707,15 @@ export class Traffic {
       this.walks.filter((walk) => !isFree(walk)).flatMap((walk) => walk.errand?.people ?? []),
     );
     /** People of a house who could be the figures of a walk. */
-    const peopleOf = (walk: Walk, house: number): number[] | null => {
-      const people = (idle.get(house) ?? []).filter(({ person }) => !taken.has(person));
-      const chosen: number[] = [];
-      for (const { wanted, person: before } of walk.figures) {
-        const fits = people.filter(
-          ({ person, ageYears, apart }) =>
-            isChild(wanted) === ageYears < GROWN &&
-            !chosen.some((other) => other === person || apart.includes(other)),
-        );
-        const next = fits.find(({ person }) => person === before) ?? fits[0];
-        if (!next) return null;
-        chosen.push(next.person);
-      }
-      return chosen;
-    };
+    const peopleOf = (walk: Walk, house: number): number[] | null =>
+      standIns(walk, idle.get(house) ?? [], taken);
     const comeHome = (walk: Walk, people: number[], house: number, from: Place | null): void => {
       for (const person of people) taken.add(person);
       const home = this.places.of({ structure: house }, people[0]!)!;
       this.smoothly(walk, seconds, () => {
         const errand: Errand = { kind: 'home', people, home: house, to: { structure: house } };
         this.take(walk, errand, { home, goal: home }, people.map(looksOf));
+        walk.turn = null;
         if (from) this.redirect(walk, from, home, seconds);
         walk.isOver = true;
       });
@@ -619,7 +733,7 @@ export class Traffic {
       walk.errand = null;
       walk.isOver = true;
       // While the years fly by, nobody turns around for a day that is over at once.
-      const goesOn = house === null ? fast && isUsed(structureOf(walk.home)!) : isUsed(house);
+      const goesOn = isUsed(house ?? structureOf(walk.home)!);
       if (goesOn || stage === 'door') return true;
       for (const other of idle.keys()) {
         const family =
@@ -764,6 +878,7 @@ export class Traffic {
     this.walks = this.walks.filter((walk) => this.advance(walk, seconds));
     for (const walk of this.walks) if (walk.isOutdated) this.goAround(walk, seconds);
     this.makeRoom(seconds);
+    if (this.pending.length > 0) this.startPending(seconds);
     const passed = seconds - this.seenAt;
     this.seenAt = seconds;
     const seen: Outsider[] = [];
@@ -851,6 +966,31 @@ function sameShape({ figures }: Walk, looks: readonly Appearance[]): boolean {
   if (figures.length !== looks.length) return false;
   const children = figures.filter(({ wanted }) => isChild(wanted)).length;
   return children === looks.filter(isChild).length;
+}
+
+/** Whether a walk is that of these people and nobody else. */
+const areSame = ({ figures }: Walk, people: readonly number[]): boolean =>
+  figures.length === people.length && figures.every(({ person }) => people.includes(person));
+
+/** Those among some people who could be the figures of a walk, or null where there are too few. */
+function standIns(
+  { figures }: Walk,
+  people: readonly Idle[],
+  taken: ReadonlySet<number>,
+): number[] | null {
+  const chosen: number[] = [];
+  for (const { wanted, person: before } of figures) {
+    const fits = people.filter(
+      ({ person, ageYears, apart }) =>
+        !taken.has(person) &&
+        isChild(wanted) === isChild({ ageYears }) &&
+        !chosen.some((other) => other === person || apart.includes(other)),
+    );
+    const next = fits.find(({ person }) => person === before) ?? fits[0];
+    if (!next) return null;
+    chosen.push(next.person);
+  }
+  return chosen;
 }
 
 const farFrom = (near: { x: number; z: number }, path: ArrayLike<number>): number =>

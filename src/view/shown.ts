@@ -1302,7 +1302,7 @@ export class ShownColony {
     // Whoever is drawn in the room that the eye looks into is at home.
     const stayIn = new Set<number>();
     if (this.followed !== null) stayIn.add(this.followed);
-    for (const { person } of this.sittersNow) stayIn.add(person);
+    for (const { person } of this.atBench) stayIn.add(person);
     const left = leaving && plan.placements[leaving.placement]!.structure;
     if (closeUp && target)
       for (const { house, from, to, person } of this.stays)
@@ -1352,7 +1352,7 @@ export class ShownColony {
    * Nobody goes home with a panel in their hands, and those who move into a new house have nothing
    * else to do until they are there.
    */
-  private withWorks({ errands, idle, living }: Outings): Outings {
+  private withWorks({ errands, idle, homes, living }: Outings): Outings {
     const { works, movingOut, plan, state, day } = this;
     const speak = (one: number, other: number): boolean => !quarrelOf(state, one, other, day);
     const under = new Map<number, Outsider['errand']>();
@@ -1383,6 +1383,13 @@ export class ShownColony {
       ],
       idle: new Map(
         [...idle].map(([house, all]) => [house, all.filter(({ person }) => isFree(person))]),
+      ),
+      // Until they have gone in at their new door, the ship is their home.
+      homes: new Map(
+        [...homes].map(([person, house]) => [
+          person,
+          movingOut.isUnderWay(person) ? ABOARD : house,
+        ]),
       ),
       living,
     };
@@ -1706,7 +1713,13 @@ export class ShownColony {
       shadows,
     );
     const { heap } = this;
-    const guests = this.sittersNow.map((one) => ({ ...one, shade: this.shadesNow(one.person) }));
+    // Whoever is still out on an errand comes in first. A couple waits for each other.
+    const out = this.traffic.people;
+    const isIn = this.sittersNow.every(({ person }) => !out.has(person));
+    const guests = (isIn ? this.sittersNow : []).map((one) => ({
+      ...one,
+      shade: this.shadesNow(one.person),
+    }));
     this.visit.fit(this.watched.playing ? [] : guests, walked, this.isNewPicture);
     this.isNewPicture = false;
     const onHeap = (x: number, z: number): number =>
@@ -1830,6 +1843,11 @@ export class ShownColony {
     if (!berth) return null;
     const left = this.state.history.findLast(({ day }) => day <= this.day)?.metalShare ?? 1;
     return shipAt(berth, left, this.ground(berth.x, berth.z));
+  }
+
+  /** Those who belong on the bench at this hour, and those who are there or on their way. */
+  private get atBench(): readonly Sitter[] {
+    return [...this.sittersNow, ...this.visit.people];
   }
 
   /** Whoever sits on the bench at this hour. */
@@ -1961,7 +1979,7 @@ export class ShownColony {
     const found: Inside[] = [];
     // Nobody is in a room and outside at once. A plan that is out of date tells nothing about that.
     const outside = new Set(this.isOutdated ? [] : this.traffic.people);
-    for (const { person } of this.sittersNow) outside.add(person);
+    for (const { person } of this.atBench) outside.add(person);
     for (const { row, away, stays } of homes.values()) {
       const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
       const resident = stays.find((stay) => stay.slot === 0);

@@ -37,7 +37,7 @@ function everybody(
   );
   traffic.plan(
     {
-      outings: { errands, idle: new Map(), living: 500 },
+      outings: { errands, idle: new Map(), homes: new Map(), living: 500 },
       ...{ seconds: 0, anew, fast: false },
       ...{ near: { x: 0, z: 0 }, stands: () => true },
     },
