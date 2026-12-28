@@ -12,7 +12,7 @@ import type { Look, Rgb } from '../../view/look.ts';
 import type { Vector } from '../../view/terrain.ts';
 import { GlobeAir, SINES, columnOf, keptIn, viewRowOf, type Glow } from './globe-air.ts';
 import { eyeOver, nightSideOf, seenFrom, type Eye, type Side } from './globe-eye.ts';
-import { groundUnder, type Ground } from './globe-ground.ts';
+import { groundUnder, lookingAtGround, type Ground } from './globe-ground.ts';
 import { Tone } from './globe-tone.ts';
 
 /** Room between the planet and the border of its picture, in pixels. */
@@ -77,9 +77,9 @@ export class GlobePicture {
 
   private readonly look: Look;
   private readonly eye: Eye;
-  private readonly ground: Ground;
+  readonly ground: Ground;
   private readonly layers: Layers;
-  private readonly air: GlobeAir;
+  readonly air: GlobeAir;
   private readonly tone: Tone;
   private readonly rim: Rim;
   /** Light of the star, as strong as the eye sees it, and what of it arrives by its height. */
@@ -92,14 +92,15 @@ export class GlobePicture {
     { site, cloudTurn }: Side,
     pixels: number,
     eye = eyeOver(site, parameters),
+    known?: Pick<GlobePicture, 'air' | 'ground'>,
   ) {
     this.look = look;
     this.eye = eye;
     this.pixels = pixels;
     this.data = new Uint8ClampedArray(pixels * pixels * 4);
-    this.air = new GlobeAir(look);
-    const radius = (pixels / 2 - MARGIN) / (1 + this.air.rim);
-    this.ground = groundUnder(look, parameters, cloudTurn, eye, pixels, radius);
+    this.air = known?.air ?? new GlobeAir(look);
+    const radius = radiusIn(pixels, this.air);
+    this.ground = known?.ground ?? groundUnder(look, parameters, cloudTurn, eye, pixels, radius);
     this.layers = layersOf(look, this.ground, this.air, eye);
     this.rim = rimAround(this.air, pixels, radius);
     this.tone = new Tone(look);
@@ -115,6 +116,22 @@ export class GlobePicture {
       sunOnClouds: lit(air.directOnClouds),
       skyOnClouds: lit(air.skyOnClouds),
     };
+  }
+
+  /** Works out a picture in pieces, for a page that has others to draw meanwhile. */
+  static *making(
+    look: Look,
+    parameters: PlanetParameters,
+    side: Side,
+    pixels: number,
+  ): Generator<void, GlobePicture> {
+    const eye = eyeOver(side.site, parameters);
+    const air = new GlobeAir(look);
+    yield;
+    const radius = radiusIn(pixels, air);
+    const ground = yield* lookingAtGround(look, parameters, side.cloudTurn, eye, pixels, radius);
+    yield;
+    return new GlobePicture(look, parameters, side, pixels, eye, { air, ground });
   }
 
   /** Draws the planet with its star in a direction, given along the planet's own axes, or none. */
@@ -255,6 +272,11 @@ export class GlobePicture {
     data[place + 2] = (data[place + 2]! * before + tone.blue * share) / cover;
     data[place + 3] = 255 * cover;
   }
+}
+
+/** Radius of the solid disc in a picture, in pixels. The air around it needs some room. */
+function radiusIn(pixels: number, air: GlobeAir): number {
+  return (pixels / 2 - MARGIN) / (1 + air.rim);
 }
 
 /** Light on ground that faces the brighter side of a sky without any star nearby. */
