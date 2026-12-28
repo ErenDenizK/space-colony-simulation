@@ -44,6 +44,9 @@ import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { lifeOf, type Life } from './lives.ts';
+import type { Arrival } from './arrival/arrival.ts';
+import { LANDS_BY_ITSELF, WORDS_FOR_CARD, wordsForStep } from './arrival/words.ts';
+import { takePatterns } from '../view/patterns.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { lightOver } from './recap.ts';
@@ -65,8 +68,6 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
-/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
-const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
@@ -83,6 +84,13 @@ const SLIDE_MILLISECONDS = 900;
 const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
+
+/** Milliseconds that the still picture waits at most for a slow card to finish the first live one. */
+const MOST_FOR_CARD = 60_000;
+/** Milliseconds for which a still picture may stay longer, so that less has to be made ready after it. */
+const WARMING_MILLISECONDS = 1200;
+/** A face may say more than the usual two sides. */
+const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
 /** What a planet says to somebody new, as long as there is nothing else to say. */
 export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
@@ -160,6 +168,17 @@ export class Visit {
   readonly view: ColonyView;
   readonly quality: Quality;
   private readonly jobs = new Jobs();
+  /** What covers for the picture until the first one is there, on pages that have it. */
+  private readonly curtain: Arrival | null;
+  /** The noise and the waves that all worlds share. They are only made once. */
+  private readonly patterns = this.jobs.patterns().then(takePatterns, (error: unknown) => {
+    // They are made on the page then, which takes longer.
+    console.error(error);
+  });
+  /** Resolves when the world that is on its way is in the picture, or has failed. */
+  private landRaised: Promise<void> = Promise.resolve();
+  /** Resolves before that, when a town can be laid out on it. */
+  private landPlaced: Promise<void> = Promise.resolve();
   /** The colony that lives by the real calendar, if the address asks for it. */
   readonly shared: ReturnType<typeof openShared>;
   private readonly face: Face;
@@ -246,6 +265,8 @@ export class Visit {
   private town: { state: ColonyState; landed: number } | null = null;
 
   private worldShown = false;
+  /** Whether the next planet follows another one, and does not open the page. */
+  private slidesIn = false;
   private gone: Promise<void> = Promise.resolve();
   private slideFrom = 0;
   private slideEnd = 0;
@@ -275,8 +296,10 @@ export class Visit {
     canvas: HTMLCanvasElement,
     options: URLSearchParams,
     makeFace: (visit: Visit) => Face,
+    curtain: Arrival | null = null,
   ) {
     this.canvas = canvas;
+    this.curtain = curtain;
     this.options = options;
     this.quality = chooseQuality(options);
     this.shared = openShared(options, async (source, today) => {
@@ -292,7 +315,7 @@ export class Visit {
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') === 'pages');
-    this.view.stage.foresee();
+    this.view.stage.foresee(this.view.work);
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
@@ -327,11 +350,10 @@ export class Visit {
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
         oldLink ? OLD_LINK : INVITATION,
-      ).then(() => {
-        // A landing would hide the words that an old link may tell another story now.
-        const isWarned = oldLink && this.face.canStepIn;
-        if (options.has('settle') && !isWarned) void this.settle();
-      });
+      );
+      // A landing would hide the words that an old link may tell another story now.
+      const isWarned = oldLink && this.face.canStepIn;
+      if (options.has('settle') && !isWarned) void this.settle();
     }
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -446,7 +468,8 @@ export class Visit {
   }
 
   get isMainReady(): boolean {
-    return !this.running && this.worldReady && !this.isHopeless;
+    // Whoever settles before the land is there does not have to click again.
+    return !this.running && (this.worldReady || !this.run) && !this.isHopeless;
   }
 
   /** What else can be done now, in the order in which it is offered. */
@@ -862,6 +885,7 @@ export class Visit {
   private stopRunning(): void {
     this.runTicket += 1;
     this.running = false;
+    this.curtain?.promise(null);
     this.jobs.stopRun();
   }
 
@@ -1114,8 +1138,15 @@ export class Visit {
     this.face.showActions();
   }
 
-  private async loadWorld(chosen: boolean): Promise<void> {
-    const { view, shared } = this;
+  private loadWorld(chosen: boolean): Promise<void> {
+    let placed!: () => void;
+    this.landPlaced = new Promise((done) => (placed = done));
+    this.landRaised = this.raiseLand(chosen, placed).finally(placed);
+    return this.landRaised;
+  }
+
+  private async raiseLand(chosen: boolean, placed: () => void): Promise<void> {
+    const { view, shared, curtain } = this;
     // An edit of a planet that is still on its way has to bring it into the picture as well.
     const arriving = chosen || this.slideEnd === 1;
     this.worldReady = false;
@@ -1125,8 +1156,16 @@ export class Visit {
     let survey: Survey | null;
     try {
       survey = (await shared?.survey()) ?? null;
-      world = await this.jobs.world(wanted, this.quality.terrainSegments);
+      const { name } = wanted;
+      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) => {
+        if (wanted === this.planet) curtain?.say(wordsForStep(step, name));
+      });
+      // It is only waited for below, and may fail before that.
+      raised.catch(() => {});
       if (arriving) await this.gone;
+      if (arriving && wanted === this.planet && this.slidesIn) this.coverFor(true);
+      world = await raised;
+      await this.patterns;
     } catch (error) {
       this.fail('This planet could not be built. Change a value or choose another one.', error);
       return;
@@ -1136,18 +1175,29 @@ export class Visit {
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world, survey);
     this.town = null;
-    if (arriving)
-      this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);
+    if (arriving) this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts);
     view.setMoment(0, this.clock);
+    placed();
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
+    curtain?.say(WORDS_FOR_CARD);
     await view.stage.ready();
     if (wanted !== this.planet) return;
     this.worldReady = true;
+    if (curtain?.isUp) {
+      view.slide = 0;
+      this.slideEnd = 0;
+      this.redraw();
+      await this.nextPicture();
+      if (await view.stage.drawn(MOST_FOR_CARD))
+        await view.stage.warmUpBehind(WARMING_MILLISECONDS);
+      if (wanted !== this.planet) return;
+      await curtain.leave();
+      if (wanted !== this.planet) return;
+    } else if (arriving) this.slideTo(-1, 0);
     // Nobody has to wait for bad weather.
     void this.jobs.stormAir(world.look).then((storms) => {
       if (storms && view.setStormAir(wanted, storms)) this.redraw();
     }, console.error);
-    if (arriving) this.slideTo(-1, 0);
     this.face.showHour();
     this.face.showActions();
     this.redraw();
@@ -1174,6 +1224,7 @@ export class Visit {
     this.drift = 0;
     this.rememberInAddress();
     this.face.showPlanet(words);
+    this.slidesIn = this.worldShown;
     this.gone = this.worldShown ? this.leave() : Promise.resolve();
     this.worldShown = true;
     this.face.showActions();
@@ -1221,6 +1272,7 @@ export class Visit {
 
   private fail(words: string, error: unknown): void {
     console.error(error);
+    this.curtain?.give();
     this.face.fail(words);
     this.face.openPage('planet');
     this.face.showActions();
@@ -1234,6 +1286,7 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
+    if (!this.worldReady) this.curtain?.promise(LANDS_BY_ITSELF);
     const experiment = createExperiment(planet, seed, colony, YEARS);
     this.runTicket += 1;
     const ticket = this.runTicket;
@@ -1245,14 +1298,20 @@ export class Visit {
         this.fail('This run broke off. Try other luck or another value.', error);
     }
     if (ticket !== this.runTicket) return;
-    if (!result) {
-      this.running = false;
+    if (result) {
+      // Whoever has settled early waits for the land. The town is laid out while it still appears.
+      await this.landPlaced;
+      if (ticket !== this.runTicket) return;
+      await this.view.begin(result.state, this.face.canStepIn);
+      await this.landRaised;
+    }
+    if (ticket !== this.runTicket) return;
+    this.curtain?.promise(null);
+    this.running = false;
+    if (!result || !this.worldReady) {
       this.face.showActions();
       return;
     }
-    await this.view.begin(result.state, this.face.canStepIn);
-    if (ticket !== this.runTicket) return;
-    this.running = false;
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const { state } = result;
@@ -1439,6 +1498,18 @@ export class Visit {
     this.view.slide = from;
   }
 
+  /** Covers for the next world while it is on its way, if there is a still picture of it. */
+  private coverFor(slides: boolean): void {
+    const { curtain, planet, base } = this;
+    const isAsItWas = JSON.stringify(planet.parameters) === JSON.stringify(base.parameters);
+    if (isAsItWas && !this.shared && curtain?.hasStill(base.id)) curtain.cover(base.id, slides);
+  }
+
+  /** Resolves when the next picture has been drawn. */
+  private nextPicture(): Promise<void> {
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  }
+
   private leave(): Promise<void> {
     // Whoever chooses twice in a row finds the picture leaving or already gone.
     if (this.slideDone) return this.gone;
@@ -1580,6 +1651,7 @@ export class Visit {
     const moving = moves.includes(true);
     if (moving && this.view.camera.isFree) this.noticePlace();
     this.face.follow(now);
+    if (this.curtain?.isUp) this.curtain.fit({ ...NOTHING_COVERED, ...this.face.covered() });
     if (moving || this.dirty) {
       Object.assign(this.view.covered, this.face.covered());
       if (this.other) {
@@ -1595,7 +1667,12 @@ export class Visit {
       this.view.render(innerWidth / innerHeight, undefined, true);
     this.hasMoved = moving;
     this.face.placeOver(now);
+    this.view.work.isCovered = this.curtain?.isUp ?? false;
     this.view.work.spend(elapsed);
+    if (this.worldReady && !this.curtain?.isUp) {
+      const usual = this.view.work.isCalm() ? 'calm' : 'busy';
+      this.view.stage.warmUp(this.wayIsFree() < 1 ? 'awaited' : usual);
+    }
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */
@@ -1685,7 +1762,7 @@ export class Visit {
    */
   private wayIsFree(): number {
     const { position, stage } = this.view;
-    if (position > WAITS_AT || stage.isComplete) return 1;
+    if (position > WAITS_AT || (stage.isComplete && stage.isWarm)) return 1;
     return clamp((WAITS_AT - position) / 0.12, 0, 1);
   }
 

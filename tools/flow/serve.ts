@@ -17,6 +17,7 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
 };
 /** What static hosts pack on the way. Everything else goes out as it is. */
 const PACKED = new Set(['.html', '.js', '.css', '.json', '.svg']);
