@@ -8,6 +8,7 @@ import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
+import { sunkLook } from './lid.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
@@ -50,6 +51,7 @@ const LEAST_SEGMENTS = 24;
 const EVENING_HOUR = 0.76;
 
 export interface WorldData {
+  facts: PlanetFacts;
   look: Look;
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
@@ -109,7 +111,7 @@ export function buildWorld(
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
-  const look = createLook(planet, facts);
+  const look = sunkLook(createLook(planet, facts));
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
@@ -159,8 +161,9 @@ export function buildWorld(
     ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
     : mesh;
   tell('clouds');
-  const clouds = buildCloudMap(look, planet.parameters, frame);
+  const clouds = buildCloudMap(look, planet.parameters, facts, frame, surface.wind);
   return {
+    facts,
     look,
     air,
     adapted: adaptedTo(look, air),
