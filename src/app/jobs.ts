@@ -1,6 +1,5 @@
 /** Sends work to the workers and hands back promises. */
 
-import { isSettled, joinCauses, type Findings, type TriedCause } from '../core/colony/causes.ts';
 import type { Trial } from '../core/colony/compare.ts';
 import type { Question } from '../core/colony/questions.ts';
 import type { Report } from '../core/colony/report.ts';
@@ -61,13 +60,15 @@ class LatestOnly {
   }
 }
 
+/** A worker for `Search`. It knows the rules and nothing of the picture, so it starts quickly. */
+export const startSecondLives = (): Worker =>
+  new Worker(new URL('./second-life-worker.ts', import.meta.url), { type: 'module' });
+
 export class Jobs {
   private readonly builder = new LatestOnly();
   private readonly runner = new LatestOnly();
   /** Workers that ask the same question under other lucks. */
   private triers: Worker[] = [];
-  /** Workers that look for what decided an end. They keep what they have found. */
-  private seekers: Worker[] = [];
 
   /** Builds a planet. Null if another one was asked for in the meantime. */
   async world(planet: Planet, segments: number): Promise<WorldData | null> {
@@ -140,56 +141,8 @@ export class Jobs {
     this.triers = [];
   }
 
-  /**
-   * Finds out whether an event decided the end of a colony. All free cores share the lucks, and
-   * each answer is better than the one before. Another event of the same colony is quicker.
-   */
-  whether(experiment: Experiment, event: number, tell: (cause: TriedCause) => void): void {
-    const hands = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 4);
-    const parts: (TriedCause | null)[] = Array.from({ length: hands }, () => null);
-    const seekers = this.seekersFor(hands);
-    seekers.forEach((worker, index) => {
-      worker.onmessage = ({ data }: MessageEvent<Response>) => {
-        if (data.kind === 'error') console.error(data.message);
-        if (data.kind !== 'why' || data.event !== event || !data.cause) return;
-        parts[index] = data.cause;
-        const cause = joinCauses(parts.filter((part) => part !== null))!;
-        if (isSettled(cause.pairs))
-          for (const one of seekers) one.postMessage({ kind: 'enough' } satisfies Request);
-        tell(cause);
-      };
-      const hand = { index, of: hands };
-      worker.postMessage({ kind: 'why', experiment, event, hand } satisfies Request);
-    });
-  }
-
-  /** Looks for whatever decided the end of a colony, on one core, and tells what is known so far. */
-  why(experiment: Experiment, tell: (findings: Findings, isDone: boolean) => void): void {
-    const [worker] = this.seekersFor(1);
-    worker!.onmessage = ({ data }: MessageEvent<Response>) => {
-      if (data.kind === 'error') console.error(data.message);
-      if (data.kind === 'why') tell(data.findings, data.isDone);
-    };
-    const hand = { index: 0, of: 1 };
-    worker!.postMessage({ kind: 'why', experiment, event: null, hand } satisfies Request);
-  }
-
-  private seekersFor(hands: number): Worker[] {
-    if (this.seekers.length !== hands) {
-      this.stopSeeking();
-      this.seekers = Array.from({ length: hands }, startWorker);
-    }
-    return this.seekers;
-  }
-
-  stopSeeking(): void {
-    for (const worker of this.seekers) worker.terminate();
-    this.seekers = [];
-  }
-
   stopRun(): void {
     this.runner.stop();
     this.stopLucks();
-    this.stopSeeking();
   }
 }

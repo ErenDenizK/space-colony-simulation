@@ -53,6 +53,11 @@
   max-width: none;
 }
 
+.ended .unsolved {
+  padding: 0 12px 8px;
+  color: var(--quiet);
+}
+
 .news .deeds {
   margin: 0;
   padding: 0 10px 7px 10px;

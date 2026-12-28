@@ -4,6 +4,7 @@
  * grows out of the same glass, and the sign stays under the hand.
  */
 
+import { sayUnsolved } from '../../core/colony/cause-words.ts';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
@@ -120,11 +121,17 @@ export class News {
     this.pane.measure();
   }
 
+  /** Whether a colony has ended, and its past can be lived again to find out why. */
+  private get isUnsolved(): boolean {
+    const { other, run, shared } = this.visit;
+    return !other && !shared && run !== null && run.report.outcome !== 'alive';
+  }
+
   /** What the story answers at the end. */
   private get storyWords(): string {
     const { other, run } = this.visit;
     if (other) return 'What came of it';
-    return run?.report.outcome === 'alive' ? 'The story' : 'Why';
+    return this.isUnsolved ? 'Find out' : run?.report.outcome === 'alive' ? 'The story' : 'Why';
   }
 
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
@@ -146,6 +153,7 @@ export class News {
       'div',
       { class: 'ended' },
       told,
+      this.isUnsolved && make('p', { class: 'unsolved', text: sayUnsolved(visit.run!.report) }),
       make(
         'div',
         { class: 'deeds' },

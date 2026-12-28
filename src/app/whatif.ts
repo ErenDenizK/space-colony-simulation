@@ -68,16 +68,19 @@ export function questionList(
 }
 
 /** One row of dots: each is a life of the colony, and stands at the year in which it ended. */
-class Row {
+export class Row {
   readonly node: HTMLElement;
   private readonly picture = svg('svg', { width: WIDTH, role: 'img' });
   private readonly count = make('span', { class: 'lucks-count' });
   /** The years at both ends of the line. Only a face with room for them shows them. */
   private readonly ends = make('span', { class: 'lucks-ends' });
   private readonly label: string;
+  private readonly tallest: number;
 
-  constructor(label: string) {
+  /** Above `tallest` dots, those that ended in one year go on in the column of the next. */
+  constructor(label: string, tallest = Infinity) {
     this.label = label;
+    this.tallest = tallest;
     this.node = make(
       'div',
       { class: 'lucks-row' },
@@ -96,7 +99,10 @@ class Row {
     const spots = fates.map((fate) => {
       // Those that hold on stand in a block of their own at the end of the line.
       const share = Math.min(1, Math.max(0, (fate.day - from) / Math.max(1, to - from)));
-      const column = fate.alive ? last : Math.min(last - 4, Math.round(share * (last - 4)));
+      let column = fate.alive ? last : Math.min(last - 4, Math.round(share * (last - 4)));
+      const isFull = (): boolean => (columns.get(column) ?? 0) >= this.tallest;
+      while (!fate.alive && isFull() && column < last - 4) column += 1;
+      while (!fate.alive && isFull() && column > 0) column -= 1;
       const row = columns.get(column) ?? 0;
       columns.set(column, row + 1);
       return fate.alive
@@ -105,6 +111,8 @@ class Row {
     });
     const height = PITCH * (1 + Math.max(2, ...spots.map(({ row }) => row)));
     this.picture.setAttribute('height', String(height + 1));
+    // A face may draw it larger than it is.
+    this.picture.setAttribute('viewBox', `0 0 ${WIDTH} ${height + 1}`);
     this.picture.replaceChildren(
       ...spots.map(({ alive: lives, column, row }) =>
         svg('circle', {

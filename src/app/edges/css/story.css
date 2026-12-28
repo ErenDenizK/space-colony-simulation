@@ -243,17 +243,6 @@
   transition: scale 0.16s;
 }
 
-/* Where it began. */
-.chain li:last-child::after {
-  background: var(--lit);
-  scale: 1.6;
-}
-
-.story .chain li:last-child > * {
-  color: var(--text);
-  font-weight: 600;
-}
-
 .story .chain li > * {
   display: block;
   position: relative;
@@ -268,7 +257,7 @@
   color: var(--text);
 }
 
-.chain li:hover:not(:last-child)::after {
+.chain li:hover::after {
   scale: 1.5;
 }
 
@@ -293,6 +282,178 @@
 /* The same year as one step above: it is there, but nobody has to read it again. */
 .chain .same-year .number {
   color: var(--faint);
+}
+
+/* What decided it: a question that stands out, one beside each step, and answers that grow */
+
+.report .caution {
+  margin-top: 5px;
+}
+
+.report .question {
+  margin-top: 12px;
+}
+
+.ask-whole,
+.ask-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 12px;
+  background: var(--fill);
+  color: var(--text);
+  text-align: left;
+  text-wrap: balance;
+  transition: background-color 0.16s;
+}
+
+.story .ask-whole {
+  width: 100%;
+  min-height: 36px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.9);
+  color: #14151b;
+  font-weight: 640;
+}
+
+.story .ask-whole:hover {
+  background: #fff;
+}
+
+.story .ask-step {
+  min-height: 28px;
+  padding: 4px 11px;
+  border-radius: 10px;
+}
+
+.story .ask-step:hover {
+  background: var(--press);
+}
+
+/* What has been asked is a heading over its answer. */
+.story .asked > .ask-whole,
+.story .asked > .ask-step {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 640;
+  cursor: default;
+}
+
+.story .asked > .ask-whole {
+  justify-content: flex-start;
+}
+
+.report .question .hint {
+  margin: 2px 0 5px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.report .no-hint .hint,
+.report .question.asked .hint {
+  display: none;
+}
+
+/* The best question lies on the same glass as the others, with a light edge. */
+.story .hint + .ask-step {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+}
+
+.story .no-hint .hint + .ask-step,
+.story .asked .hint + .ask-step {
+  box-shadow: none;
+}
+
+.report .question .told p {
+  margin-top: 6px;
+  color: var(--text);
+}
+
+/* A thing that decided the end is told like a moment of the story. */
+.report .question .turn {
+  margin-top: 9px;
+}
+
+.report .turn .when {
+  margin-right: 3px;
+  color: var(--quiet);
+}
+
+.report .turn .counts {
+  display: block;
+  color: var(--quiet);
+}
+
+.report .question:not(.asked) .told p {
+  color: var(--quiet);
+}
+
+.report .question .meaning-of-dots {
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.meaning-of-dots:empty {
+  display: none;
+}
+
+.report .question .lucks {
+  margin: 10px 0 0;
+}
+
+.report .question .lucks:empty {
+  display: none;
+}
+
+/* Beside the thread of the trail there is less room, so the count stands above its dots. */
+.report .question .lucks-row {
+  max-width: 248px;
+}
+
+.report .question .lucks-count {
+  white-space: nowrap;
+}
+
+.report .question .lucks-count::after {
+  content: ' held on';
+}
+
+.report .question .lucks-row > span:first-child {
+  display: block;
+  grid-column: 1;
+}
+
+.report .question .lucks-count {
+  grid-area: 1 / 2;
+}
+
+.report .question .lucks-row svg,
+.report .question .lucks-ends {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+}
+
+.story .chain li > .question {
+  margin-top: 0;
+  padding-top: 2px;
+  padding-bottom: 10px;
+}
+
+.report .after:not(:empty) {
+  margin-top: 8px;
+}
+
+/* A finger needs more room than an arrow. */
+@media (pointer: coarse) {
+  .story .question:not(.asked) > .ask-whole,
+  .story .question:not(.asked) > .ask-step,
+  .story .after > .ask-step {
+    min-height: 44px;
+  }
 }
 
 /* Three lives, each with its part of the whole time */

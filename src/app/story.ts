@@ -5,9 +5,6 @@
  * happened waits one step behind them.
  */
 
-import { sayCause, sayFindings } from '../core/colony/cause-words.ts';
-import type { Findings, TriedCause } from '../core/colony/causes.ts';
-import { undoingOf } from '../core/colony/undo.ts';
 import { questionAbout, type Question } from '../core/colony/questions.ts';
 import type { CauseStep, Report } from '../core/colony/report.ts';
 import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.ts';
@@ -27,6 +24,7 @@ import {
   yearOf,
   type Entry,
 } from './entries.ts';
+import { Why, type Doubt } from './why.ts';
 
 /** Lines that are shown at first, and added with each look further back. */
 const PAGE = 60;
@@ -53,7 +51,7 @@ function byLoss(losses: Report['losses']): string {
   return `${text[0]!.toUpperCase()}${text.slice(1)}.`;
 }
 
-/** The arc of a whole life in a few sentences. Its numbers stand on the page of the colony. */
+/** The arc of a whole life in a few sentences, without why it ended. Its numbers stand on the page of the colony. */
 export function summarize(report: Report): string[] {
   const alive = report.outcome === 'alive';
   const sentences = report.witness ? [report.witness] : [];
@@ -62,7 +60,6 @@ export function summarize(report: Report): string[] {
       `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived there.`,
     );
   else if (report.losses.length > 0) sentences.push(byLoss(report.losses));
-  if (report.why) sentences.push(report.why);
   if (report.withoutStone === 1) sentences.push('Nobody was left to set a stone for the last one.');
   else if (report.withoutStone > 1)
     sentences.push(`Nobody was left to set a stone for the last ${report.withoutStone}.`);
@@ -107,15 +104,6 @@ const sideOf = ({ future }: Beat): string =>
         ? ' of-both'
         : ' of-other';
 
-/** Lives the past again to try a cause. Each answer is better than the one before. */
-export interface Doubt {
-  /** Looks for whatever decided the end. */
-  why: (tell: (findings: Findings) => void) => void;
-  /** Takes one event out of the past. */
-  whether: (event: number, tell: (cause: TriedCause) => void) => void;
-  stop: () => void;
-}
-
 export class Story {
   readonly node = make('div', { class: 'story' });
   private readonly report = make('section', { class: 'report', attributes: { inert: '' } });
@@ -154,16 +142,19 @@ export class Story {
   private readonly jump: (day: number) => void;
   private readonly ask: ((question: Question) => void) | null;
   private readonly follow: (life: Life) => void;
-  private readonly doubt: Doubt | null;
-  /** The answer that grows just now. An older one stays as it was. */
-  private growing: HTMLElement | null = null;
+  private readonly doubt: (() => Doubt) | null;
+  /** Finds out what ended the colony that is told, where its past can be lived again. */
+  private why: Why | null = null;
 
-  /** Where nothing can be changed, nobody can `ask` what would have been different. */
+  /**
+   * Where nothing can be changed, nobody can `ask` what would have been different, and without a
+   * `doubt` nobody can live the past again to find out what decided the end.
+   */
   constructor(
     jump: (day: number) => void,
     ask: ((question: Question) => void) | null,
     follow: (life: Life) => void,
-    doubt: Doubt | null = null,
+    doubt: (() => Doubt) | null = null,
   ) {
     this.jump = jump;
     this.ask = ask;
@@ -194,18 +185,31 @@ export class Story {
     this.fill();
     const chain = report.outcome === 'alive' ? [] : report.chain;
     const lives = findLives(state);
+    if (this.doubt && report.outcome !== 'alive')
+      this.why = new Why(state, report.name, chain, this.node, this.doubt);
+    const { why } = this;
+    const trail = chain.length > 1;
     const inner = make(
       'div',
       {},
-      make('h2', { text: report.headline }),
+      // Nobody knows by itself what decided an end, so the page begins with that.
+      why ? why.headline : make('h2', { text: report.headline }),
+      why && make('p', { text: report.headline }),
       earlier && make('p', { class: 'why', text: `Before the change: ${earlier.headline}` }),
-      ...summarize(report).map((text) =>
-        // The steps below say the same, so a face may leave it out.
-        make('p', { text, ...(text === report.why && chain.length > 1 ? { class: 'trail' } : {}) }),
-      ),
-      report.outcome !== 'alive' && this.offerSearch(state.clock.day),
-      chain.length > 1 && make('h3', { text: 'Why it ended, back to the beginning' }),
-      chain.length > 1 && make('ol', { class: 'chain' }, ...this.steps(chain)),
+      ...summarize(report).map((text) => make('p', { text })),
+      !trail && report.why && make('p', { text: report.why }),
+      why && why.whole,
+      trail && make('h3', { text: 'What led to what, back to the beginning' }),
+      // The steps below say the same, so a face may leave it out.
+      trail && report.why && make('p', { class: 'trail', text: report.why }),
+      trail &&
+        make('p', {
+          class: 'caution',
+          text: why
+            ? 'Each step led to the one above it. Whether it decided anything is another question.'
+            : 'Each step led to the one above it.',
+        }),
+      trail && make('ol', { class: 'chain' }, ...this.steps(chain)),
       report.dangers.length > 0 && make('h3', { text: 'What could end it' }),
       ...report.dangers.map((text) => make('p', { text })),
       lives.length > 0 && make('h3', { text: 'Follow someone from the first day to the last' }),
@@ -263,8 +267,8 @@ export class Story {
     this.told = 0;
     this.beatList.replaceChildren();
     this.events = [];
-    this.growing = null;
-    this.doubt?.stop();
+    this.why?.stop();
+    this.why = null;
     this.restart();
     this.fill();
     this.open(false);
@@ -286,7 +290,7 @@ export class Story {
           ? // What only held then has no day to go to, but a face may show its year.
             make('span', { text: step.text, attributes: { 'data-year': `${yearOf(step.day)}` } })
           : this.link(step.day, step.text),
-        this.offerTrial(step.event),
+        this.why?.offerFor(step.event),
       );
     });
     if (items.length <= LONG_CHAIN) return items;
@@ -301,45 +305,6 @@ export class Story {
       }),
     );
     return [...items.slice(0, 4), more, ...items.slice(-3)];
-  }
-
-  /** A button that asks, and room for an answer that grows. */
-  private offerAnswer(text: string, ask: (write: (lines: string[]) => void) => void): HTMLElement {
-    const answer = make('div', { class: 'tried', attributes: { 'aria-live': 'polite' } });
-    const button = make('button', {
-      class: 'quiet',
-      text,
-      attributes: { type: 'button' },
-      on: {
-        click: () => {
-          this.growing = answer;
-          answer.replaceChildren(make('p', { text: 'They live it again, with other luck.' }));
-          ask((lines) => {
-            if (this.growing === answer)
-              answer.replaceChildren(...lines.map((line) => make('p', { text: line })));
-          });
-        },
-      },
-    });
-    return make('div', {}, button, answer);
-  }
-
-  private offerSearch(endDay: number): HTMLElement | null {
-    const { doubt } = this;
-    if (!doubt) return null;
-    return this.offerAnswer('What decided it?', (write) =>
-      doubt.why((findings) => write(sayFindings(findings, endDay))),
-    );
-  }
-
-  /** Every step of the trail that can be taken out can be doubted. */
-  private offerTrial(id: number | null): HTMLElement | null {
-    const { doubt, state } = this;
-    const event = id === null ? undefined : state?.log[id];
-    if (!doubt || !event || !undoingOf(state!, event)) return null;
-    return this.offerAnswer('Did this decide it?', (write) =>
-      doubt.whether(event.id, (cause) => write(sayCause(cause))),
-    );
   }
 
   private restart(): void {

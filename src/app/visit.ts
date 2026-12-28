@@ -44,14 +44,14 @@ import { make } from './dom.ts';
 import type { Face } from './face.ts';
 import { nextShip } from './far.ts';
 import { foundingLine } from './founding.ts';
-import { Jobs } from './jobs.ts';
+import { Jobs, startSecondLives } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { lifeOf, type Life } from './lives.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { lightOver } from './recap.ts';
+import { Search } from './search.ts';
 import { openShared } from './shared.ts';
-import type { Doubt } from './story.ts';
 import { endOf, lastDayOf } from './timeline.ts';
 import { isNow, nextStep, type Watching } from './watching.ts';
 import { Answer, LUCKS } from './whatif.ts';
@@ -543,11 +543,11 @@ export class Visit {
     return this.experimentWith(this.run?.deeds ?? []);
   }
 
-  /** Tries the causes of an end by living the colony that is shown again. */
-  readonly doubt: Doubt = {
-    why: (tell) => this.jobs.why(this.experiment, tell),
-    whether: (event, tell) => this.jobs.whether(this.experiment, event, tell),
-    stop: () => this.jobs.stopSeeking(),
+  /** Begins to find out what decided the end of the colony that is shown. */
+  readonly doubt = (): Search => {
+    const { experiment, facts } = this;
+    const { state } = this.run!;
+    return new Search({ experiment, facts, state }, startSecondLives);
   };
 
   /** Everything that it takes to live this colony again, with what the visitor has done to it. */
