@@ -69,6 +69,7 @@ import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
 import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
+import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
 import { lotsOf } from './shaders/cut.ts';
@@ -853,7 +854,7 @@ export class Stage {
       (one) => this.programs.numberOf(one),
     );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
-    takeFirstCorner(this.renderer.getContext());
+    this.prepareContext();
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.info.autoReset = false;
@@ -867,7 +868,7 @@ export class Stage {
     };
     // The graphics card may drop everything. three.js uploads it again, but not what was drawn once.
     canvas.addEventListener('webglcontextrestored', () => {
-      takeFirstCorner(this.renderer.getContext());
+      this.prepareContext();
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
       this.mirroredSky.forget();
@@ -1549,6 +1550,13 @@ export class Stage {
     this.renderer.debug.checkShaderErrors = false;
     decodeWith(work);
     askForPlainest();
+  }
+
+  /** What a new context has to be told once, at the start and after the card has dropped everything. */
+  private prepareContext(): void {
+    const { renderer } = this;
+    takeFirstCorner(renderer.getContext());
+    rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
   }
 
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
