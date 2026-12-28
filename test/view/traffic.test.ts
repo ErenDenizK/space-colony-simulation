@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { growthAt, heightOf, STATURES } from '../../objects/src/body/stature.ts';
+import type { BodySelf } from '../../objects/src/body/traits.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
+import type { Appearance } from '../../src/view/appearance.ts';
 import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
 import { planSettlement, type Placement } from '../../src/view/settlement.ts';
@@ -32,15 +35,30 @@ const doors = [
 const fromDoor = ({ x, z }: Outsider): number =>
   Math.min(...doors.map(([a, , b]) => Math.hypot(a - x, b - z)));
 
+const looksOn =
+  (day: number) =>
+  (id: number): Appearance => {
+    const { bornDay, bornHere, female } = state.people[id]!;
+    const ageYears = (day - bornDay) / 365;
+    const self = { key: id, female, ageYears, bornHere } as BodySelf;
+    return { ageYears, height: heightOf(self, 3.7) };
+  };
+
+interface How {
+  anew?: boolean;
+  fast?: boolean;
+  hour?: number;
+}
+
 function crowdOn(): {
   traffic: Traffic;
-  goTo: (day: number, seconds: number, how: { anew?: boolean; fast?: boolean }) => number;
+  goTo: (day: number, seconds: number, how: How) => number;
 } {
   const traffic = new Traffic(plan, places, flat, () => 1.1);
   return {
     traffic,
-    goTo: (day, seconds, { anew = false, fast = false }) => {
-      const outings = record.on(day, 0.78);
+    goTo: (day, seconds, { anew = false, fast = false, hour = 0.78 }) => {
+      const outings = record.on(day, hour);
       traffic.plan(
         {
           ...{ outings, seconds, anew, fast },
@@ -53,7 +71,7 @@ function crowdOn(): {
             return works && (until === undefined || until > day);
           },
         },
-        (person) => (day - state.people[person]!.bornDay) / 365,
+        looksOn(day),
       );
       return outings.living;
     },
@@ -128,10 +146,68 @@ describe('people outside', () => {
         outings: new ErrandRecord(nobody, []).on(12_000, 0.5),
         ...{ seconds: 2, near: { x: 0, z: 0 }, anew: false, fast: true, stands: () => true },
       },
-      () => 30,
+      () => ({ ageYears: 30, height: 1 }),
     );
     expect(traffic.at(2)).toEqual([]);
     expect(traffic.at(1e5)).toEqual([]);
+  });
+});
+
+describe('the height of somebody outside', () => {
+  /** Meters from the sole to the hood. */
+  const tall = ({ variant, scale }: Outsider): number => STATURES[variant]!.meters * scale;
+
+  it('is their own, and only age makes a child of them', () => {
+    const heights = new Map<number, number>();
+    let [short, children] = [0, 0];
+    for (let day = 4000; day < 16_000; day += 500) {
+      const { traffic, goTo } = crowdOn();
+      // School begins at this hour.
+      goTo(day, 0, { anew: true, hour: 0.33 });
+      for (const one of walkers(traffic, 0)) {
+        const { ageYears, height } = looksOn(day)(one.person);
+        expect(tall(one)).toBeCloseTo(1.75 * height, 6);
+        const version = ageYears < 7.5 ? 1 : ageYears < 14 ? 2 : 0;
+        expect(one.variant, `${one.person} at ${ageYears}`).toBe(version);
+        if (ageYears < 14) children += 1;
+        else if (ageYears >= 16) heights.set(one.person, height);
+        // As tall as a child of thirteen, and yet a grown figure.
+        if (ageYears >= 16 && height < growthAt(14)) short += 1;
+      }
+    }
+    expect(children).toBeGreaterThan(4);
+    expect(short).toBeGreaterThan(4);
+    expect(new Set(heights.values()).size).toBe(heights.size);
+    const women = [...heights].filter(([id]) => state.people[id]!.female).map(([, one]) => one);
+    const men = [...heights].filter(([id]) => !state.people[id]!.female).map(([, one]) => one);
+    const mean = (all: number[]): number => all.reduce((sum, one) => sum + one, 0) / all.length;
+    expect(mean(men) / mean(women)).toBeGreaterThan(1.04);
+  });
+
+  it('comes bit by bit to a figure that becomes somebody else, whose legs do not whirl', () => {
+    const { traffic, goTo } = crowdOn();
+    goTo(6000, 0, { anew: true });
+    let before = new Map<number, Outsider>();
+    let grew = 0;
+    const share = ({ motion }: Outsider): number =>
+      motion && 'share' in motion ? motion.share : 0;
+    for (let frame = 0; frame < 800; frame += 1) {
+      const seconds = frame / 20;
+      if (frame > 0 && frame % 5 === 0) goTo(6000 + frame * 12, seconds, { fast: true });
+      const now = new Map(walkers(traffic, seconds).map((one) => [one.figure, one]));
+      for (const [figure, one] of now) {
+        const old = before.get(figure);
+        if (!old) continue;
+        const rises = Math.abs(tall(one) - tall(old));
+        expect(rises).toBeLessThan(0.01);
+        if (rises > 1e-6) grew += 1;
+        // At 20 pictures a second, nobody takes a tenth of a stride from one to the next.
+        if (one.variant === old.variant)
+          expect(Math.abs(share(one) - share(old))).toBeLessThan(0.1);
+      }
+      before = now;
+    }
+    expect(grew).toBeGreaterThan(100);
   });
 });
 
@@ -147,7 +223,7 @@ describe('somebody in front of a door', () => {
             ...{ outings: record.on(day, 0.4), seconds, anew: false, fast: true },
             ...{ near: { x: 0, z: 0 }, stands: () => true, ...more },
           },
-          (person) => (day - state.people[person]!.bornDay) / 365,
+          looksOn(day),
         );
       goOn(0, { anew: true });
       const away = traffic.at(1).filter(({ homeward, errand }) => !homeward && errand);

@@ -7,9 +7,9 @@
  */
 
 import { smoothstep } from '../core/math.ts';
+import { figureFor, growthOf, type Appearance } from './appearance.ts';
 import type { Sitter } from './bench.ts';
 import type { Placement } from './settlement.ts';
-import { outlineFor } from '../../objects/src/body/stature.ts';
 import type { Outsider } from './traffic.ts';
 import { gait } from './walk.ts';
 
@@ -66,13 +66,13 @@ export class BenchVisit {
   }
 
   /**
-   * Those who are on their way. `seatOf` tells where somebody would sit, `scaleOf` how tall they
-   * are, and `height` how high the heap is.
+   * Those who are on their way. `seatOf` tells where somebody would sit, `looksOf` what they look
+   * like, and `height` how high the heap is.
    */
   walking(
     seconds: number,
     seatOf: (look: number) => Placement | undefined,
-    scaleOf: (person: number) => number,
+    looksOf: (person: number) => Appearance,
     height: (x: number, z: number) => number,
   ): Outsider[] {
     if (this.doing === 'sit') return [];
@@ -97,12 +97,13 @@ export class BenchVisit {
       const x = seat.x + cos * left + sin * ahead;
       const z = seat.z - sin * left + cos * ahead;
       const way = Math.atan2(cos * ASIDE - sin * BACK, -sin * ASIDE - cos * BACK);
-      const { stature, size } = outlineFor(scaleOf(person));
+      const looks = looksOf(person);
+      const { variant, size } = figureFor(growthOf(looks), looks.height);
       return [
         {
-          ...{ kind: 'walker', variant: stature.version, structure: null },
+          ...{ kind: 'walker', variant, structure: null },
           ...{ x, y: height(x, z), z, heading: isComing ? way + Math.PI : way, scale: size },
-          motion: gait(gone / size, smoothstep(0, SETS_OFF, away), stature.version),
+          motion: gait(gone / size, smoothstep(0, SETS_OFF, away), variant),
           ...{ figure: FIRST_FIGURE - i, person, errand: null, homeward: !isComing, there: null },
         },
       ];

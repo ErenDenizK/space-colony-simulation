@@ -7,9 +7,9 @@
  * a door and go in at a door, and none of them appears or vanishes in between.
  */
 
-import { growthAt, outlineFor } from '../../objects/src/body/stature.ts';
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
 import { COMPANY, inCompany, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, timesOf, tripSeconds, type Trip } from './doors.ts';
@@ -24,6 +24,7 @@ import {
   doorAway,
   drawn,
   gait,
+  growTo,
   isOnWay,
   leadsPast,
   NO_SHIFT,
@@ -71,8 +72,8 @@ const ASKS_AGAIN = 1.5;
 const TURNS = 4;
 /** Seconds after which somebody who arrives at a site is told what to do. */
 const ARRIVES = 0.8;
-/** Most that a figure grows from one plan to the next. */
-const GROWTH = 0.02;
+/** Most that a figure grows within a second, as a share of somebody who has grown up. */
+const GROWTH = 0.08;
 
 /** Somebody outside, with what they are out for. */
 export interface Outsider extends Placement {
@@ -116,11 +117,6 @@ export interface Foreman {
   /** Carts, as a few places in a row each. Others go around them as they do around people. */
   readonly bodies: readonly { puller: number | null; x: number; z: number; heading: number }[];
 }
-
-/** By height, compared with somebody grown-up. */
-const isChild = (scale: number): boolean => scale < 0.985;
-export const scaleAt = (ageYears: number): number =>
-  ageYears >= GROWN ? 1 : Math.min(0.98, growthAt(ageYears));
 
 /** Keeps the figures outside one town. */
 export class Traffic {
@@ -307,8 +303,8 @@ export class Traffic {
   // -------------------------------------------------------------------------
   // Plans
 
-  /** Fits the figures to a day. `ageOf` gives the age of a person in years. */
-  plan(plan: Plan, ageOf: (person: number) => number): void {
+  /** Fits the figures to a day. `looksOf` tells what a person looks like on it. */
+  plan(plan: Plan, looksOf: (person: number) => Appearance): void {
     const { outings, seconds, near, anew, fast, stands } = plan;
     this.stands = stands;
     if (anew) this.walks = [];
@@ -329,7 +325,7 @@ export class Traffic {
       const fetches = errand.from ? this.places.of(errand.from, people[0]!) : null;
       if (errand.from && !fetches) continue;
       const away = Math.min(...[home, goal].map(({ path }) => farFrom(near, path)));
-      wanted.push({ errand, home, goal, fetches, ages: people.map(ageOf), away });
+      wanted.push({ errand, home, goal, fetches, looks: people.map(looksOf), away });
     }
     const rank = ({ errand, away }: Wanted): number => (RARE.has(errand.kind) ? -1 : away);
     wanted.sort((a, b) => rank(a) - rank(b));
@@ -338,22 +334,22 @@ export class Traffic {
     const free = new Set(this.walks);
     this.keepSame(waiting, free);
     this.handOver(waiting, free, seconds, fast);
-    this.letGo(free, plan, isUsed, ageOf);
+    this.letGo(free, plan, isUsed, looksOf);
 
     // Whoever has nobody left to be is gone.
     let count = this.count;
     while (fast && count > outings.living && this.walks.length > 0)
       count -= this.walks.pop()!.figures.length;
 
-    const asked = wanted.reduce((sum, { ages }) => sum + ages.length, 0);
+    const asked = wanted.reduce((sum, { looks }) => sum + looks.length, 0);
     const most = fast ? Math.min(MOST_WALKERS, asked + SPARE_WALKERS) : MOST_WALKERS;
     let starts = 0;
     for (const one of waiting) {
       const isRare = RARE.has(one.errand.kind);
-      if (count + one.ages.length > most) continue;
+      if (count + one.looks.length > most) continue;
       if (fast && !anew && starts >= MOST_STARTS) break;
       starts += 1;
-      count += one.ages.length;
+      count += one.looks.length;
       this.start(one, seconds, anew, isRare || fast ? 1 : START_SECONDS);
     }
     this.rovers.plan(outings.living, seconds, anew);
@@ -361,15 +357,18 @@ export class Traffic {
 
   /** Lets a new group come out of a door, or puts it somewhere along its way. */
   private start(one: Wanted, seconds: number, anywhere: boolean, within: number): void {
-    const { errand, home, goal, fetches, ages } = one;
+    const { errand, home, goal, fetches, looks } = one;
     const walk: Walk = {
       errand,
-      figures: errand.people.map((person, i) => ({
-        id: (this.made += 1),
-        person,
-        scale: scaleAt(ages[i]!),
-        ...{ shift: NO_SHIFT, walked: 0, aside: 0, drift: 0, facing: null },
-      })),
+      figures: errand.people.map((person, i) => {
+        const id = (this.made += 1);
+        const wanted = looks[i]!;
+        return {
+          ...{ id, person, wanted, height: wanted.height, growth: growthOf(wanted) },
+          // Nobody walks in step.
+          ...{ shift: NO_SHIFT, walked: id * STRIDE_APART, aside: 0, drift: 0, facing: null },
+        };
+      }),
       ...{ home, goal, fetches, from: home, to: goal },
       line: { points: new Float32Array(6), along: new Float32Array(2) },
       trip: {} as Trip,
@@ -412,10 +411,10 @@ export class Traffic {
       goal,
       fetches = null,
     }: Pick<Wanted, 'home' | 'goal'> & Partial<Pick<Wanted, 'fetches'>>,
-    ages: readonly number[],
+    looks: readonly Appearance[],
   ): void {
-    const small = walk.figures.filter(({ scale }) => isChild(scale));
-    const large = walk.figures.filter(({ scale }) => !isChild(scale));
+    const small = walk.figures.filter(({ wanted }) => isChild(wanted));
+    const large = walk.figures.filter(({ wanted }) => !isChild(wanted));
     const known = new Set(walk.figures.map(({ person }) => person));
     const areSame = errand.people.every((person) => known.has(person));
     // Whoever goes on together keeps their order.
@@ -423,21 +422,14 @@ export class Traffic {
       ? null
       : errand.people.map((person, i) => {
           const from =
-            ages[i]! < GROWN && small.length > 0 ? small : large.length > 0 ? large : small;
+            isChild(looks[i]!) && small.length > 0 ? small : large.length > 0 ? large : small;
           const figure = from.find((one) => one.person === person) ?? from[0]!;
           from.splice(from.indexOf(figure), 1);
-          const wanted = scaleAt(ages[i]!);
-          const scale = figure.scale + clamp(wanted - figure.scale, -GROWTH, GROWTH);
           figure.person = person;
-          figure.scale = scale;
           return figure;
         });
     if (figures) walk.figures = figures;
-    else
-      for (const figure of walk.figures) {
-        const wanted = scaleAt(ages[errand.people.indexOf(figure.person)]!);
-        figure.scale += clamp(wanted - figure.scale, -GROWTH, GROWTH);
-      }
+    for (const figure of walk.figures) figure.wanted = looks[errand.people.indexOf(figure.person)]!;
     walk.errand = errand;
     walk.home = home;
     walk.goal = goal;
@@ -454,23 +446,22 @@ export class Traffic {
       if (!walk.to.isExact || walk.isOver || !figure || walk.figures.length > 1) continue;
       const site = walk.errand && siteOf(walk.errand);
       const own = [...waiting].find(
-        ({ errand, ages }) =>
+        ({ errand }) =>
           errand.people.length === 1 &&
           errand.people[0] === figure.person &&
-          siteOf(errand) === site &&
-          sameShape(walk, ages),
+          siteOf(errand) === site,
       );
       if (site === null || !own) continue;
-      this.take(walk, own.errand, own, own.ages);
+      this.take(walk, own.errand, own, own.looks);
       waiting.delete(own);
       free.delete(walk);
     }
     const byKey = new Map([...waiting].map((one) => [keyOf(one.errand), one]));
     for (const walk of free) {
       const same = walk.errand && !walk.isOver && byKey.get(keyOf(walk.errand));
-      if (!same || !waiting.has(same) || !sameShape(walk, same.ages)) continue;
+      if (!same || !waiting.has(same)) continue;
       if (same.home.key !== walk.home.key) continue;
-      this.take(walk, same.errand, same, same.ages);
+      this.take(walk, same.errand, same, same.looks);
       waiting.delete(same);
       free.delete(walk);
     }
@@ -481,11 +472,11 @@ export class Traffic {
     const stages = new Map([...free].map((walk) => [walk, stageOf(walk, seconds)]));
     for (const one of waiting) {
       if (free.size === 0) break;
-      const { errand, home, goal, ages } = one;
+      const { errand, home, goal, looks } = one;
       let best: Walk | null = null;
       let most = 0;
       for (const walk of free) {
-        if (!sameShape(walk, ages)) continue;
+        if (!sameShape(walk, looks)) continue;
         const stage = stages.get(walk)!;
         let fits = 0;
         if (stage === 'waiting') continue;
@@ -508,7 +499,7 @@ export class Traffic {
       free.delete(walk);
       waiting.delete(one);
       this.smoothly(walk, seconds, () => {
-        this.take(walk, errand, one, ages);
+        this.take(walk, errand, one, looks);
         const from = stage === 'from' ? walk.from : walk.to;
         if (most < 3) this.redirect(walk, from, from.key === goal.key ? home : goal, seconds);
       });
@@ -582,7 +573,7 @@ export class Traffic {
     free: ReadonlySet<Walk>,
     { outings: { idle }, seconds, fast }: Plan,
     isUsed: (structure: number) => boolean,
-    ageOf: (person: number) => number,
+    looksOf: (person: number) => Appearance,
   ): void {
     const isFree = (walk: Walk): boolean => free.has(walk);
     const taken = new Set(
@@ -592,10 +583,10 @@ export class Traffic {
     const peopleOf = (walk: Walk, house: number): number[] | null => {
       const people = (idle.get(house) ?? []).filter(({ person }) => !taken.has(person));
       const chosen: number[] = [];
-      for (const { scale, person: before } of walk.figures) {
+      for (const { wanted, person: before } of walk.figures) {
         const fits = people.filter(
           ({ person, ageYears, apart }) =>
-            isChild(scale) === ageYears < GROWN &&
+            isChild(wanted) === ageYears < GROWN &&
             !chosen.some((other) => other === person || apart.includes(other)),
         );
         const next = fits.find(({ person }) => person === before) ?? fits[0];
@@ -609,7 +600,7 @@ export class Traffic {
       const home = this.places.of({ structure: house }, people[0]!)!;
       this.smoothly(walk, seconds, () => {
         const errand: Errand = { kind: 'home', people, home: house, to: { structure: house } };
-        this.take(walk, errand, { home, goal: home }, people.map(ageOf));
+        this.take(walk, errand, { home, goal: home }, people.map(looksOf));
         if (from) this.redirect(walk, from, home, seconds);
         walk.isOver = true;
       });
@@ -778,21 +769,20 @@ export class Traffic {
     for (const walk of this.walks) {
       const stage = stageOf(walk, seconds);
       walk.figures.forEach((figure, i) => {
-        const { id, person, scale } = figure;
+        const { id, person, facing, walked: before } = figure;
         const { x, y, z, heading: wanted, pace, walked, hidden } = drawn(walk, i, seconds);
-        const { facing } = figure;
         const isNew = facing === null || passed < 0 || passed > LONGEST_STEP;
         const most = TURNS * passed;
         const heading = isNew ? wanted : facing + clamp(turnTo(facing, wanted), -most, most);
         figure.facing = hidden ? null : heading;
+        growTo(figure, hidden || isNew ? Infinity : GROWTH * passed, walked);
         if (hidden) return;
         // A child has a figure of its own, with a large head and short legs.
-        const { stature, size } = outlineFor(scale);
+        const { variant, size } = figureFor(figure.growth, figure.height);
         seen.push({
-          ...{ structure: null, variant: stature.version },
+          ...{ structure: null, variant },
           ...{ kind: 'walker', x, y: y ?? this.height(x, z), z, heading, scale: size },
-          // Nobody walks in step.
-          motion: gait(walked / size + id * STRIDE_APART, pace, stature.version),
+          motion: gait((walked + figure.walked - before) / size, pace, variant),
           figure: id,
           person,
           errand: walk.errand,
@@ -838,7 +828,7 @@ interface Wanted {
   home: Place;
   goal: Place;
   fetches: Place | null;
-  ages: readonly number[];
+  looks: readonly Appearance[];
   /** Meters from where the eye is going to the nearer of both. */
   away: number;
 }
@@ -854,11 +844,11 @@ const structureOf = ({ key }: Pick<Place, 'key'>): number | null => {
   return found ? Number(found[1]) : null;
 };
 
-/** Whether the figures of a walk could be people of these ages. */
-function sameShape({ figures }: Walk, ages: readonly number[]): boolean {
-  if (figures.length !== ages.length) return false;
-  const children = figures.filter(({ scale }) => isChild(scale)).length;
-  return children === ages.filter((age) => age < GROWN).length;
+/** Whether the figures of a walk could be other people: as many children, and as many grown up. */
+function sameShape({ figures }: Walk, looks: readonly Appearance[]): boolean {
+  if (figures.length !== looks.length) return false;
+  const children = figures.filter(({ wanted }) => isChild(wanted)).length;
+  return children === looks.filter(isChild).length;
 }
 
 const farFrom = (near: { x: number; z: number }, path: ArrayLike<number>): number =>

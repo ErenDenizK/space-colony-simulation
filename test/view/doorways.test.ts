@@ -41,7 +41,7 @@ function everybody(
       ...{ seconds: 0, anew, fast: false },
       ...{ near: { x: 0, z: 0 }, stands: () => true },
     },
-    () => 30,
+    () => ({ ageYears: 30, height: 1 }),
   );
   return { traffic, groups: errands.length };
 }

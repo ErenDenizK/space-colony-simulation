@@ -6,6 +6,7 @@
  */
 
 import { clamp, smoothstep } from '../core/math.ts';
+import { figureFor, growthOf, type Appearance } from './appearance.ts';
 import type { Advice } from './crowd.ts';
 import { momentOf, TURN_SECONDS, timesOf, type Trip } from './doors.ts';
 import type { InLine } from './doorways.ts';
@@ -86,9 +87,13 @@ export const NO_SHIFT: Shift = {
 export interface Figure {
   readonly id: number;
   person: number;
-  scale: number;
+  /** What its person looks like. The figure comes to that while somebody sees it. */
+  wanted: Appearance;
+  /** How tall it is, and how far it has grown up. See `appearance.ts`. */
+  height: number;
+  growth: number;
   shift: Shift;
-  /** Meters that it had walked before this way. */
+  /** Meters that it had walked before this way, as its legs count them. See `growTo`. */
   walked: number;
   /** How far it goes to the right for others, in meters, and how fast that changes. */
   aside: number;
@@ -145,6 +150,25 @@ export function gait(walkedMeters: number, pace: number, variant: number): Movem
     share: walkedMeters / walk!.meters!,
     from: { name: 'stand', share: 0, kept: 1 - smoothstep(0, 1, pace) },
   };
+}
+
+/**
+ * Lets a figure grow by so much, or at once where nobody sees it. `total` is what it has walked, as
+ * `Drawn` tells. Shorter legs take more steps for the same way, so that is counted anew. Otherwise
+ * the legs of somebody who has come far would whirl while they grow by a finger's breadth.
+ */
+export function growTo(figure: Figure, most: number, total: number): void {
+  const strideOf = ({ growth, height }: Figure): number => {
+    const { variant, size } = figureFor(growth, height);
+    return size * objectModel('walker', variant).joints!.motions.walk!.meters!;
+  };
+  const { wanted, height, growth } = figure;
+  const grown = growthOf(wanted);
+  if (height === wanted.height && growth === grown) return;
+  const before = strideOf(figure);
+  figure.height += clamp(wanted.height - height, -most, most);
+  figure.growth += clamp(grown - growth, -most, most);
+  figure.walked += total * (strideOf(figure) / before - 1);
 }
 
 interface Drawn {

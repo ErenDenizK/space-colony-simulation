@@ -98,7 +98,7 @@ describe('the bench on the heap', () => {
     visit.walking(
       seconds,
       () => seat,
-      () => 1,
+      () => ({ ageYears: 30, height: 1 }),
       () => 0,
     );
 
@@ -133,7 +133,7 @@ describe('the bench on the heap', () => {
             const [one, other] = visit.walking(
               from + i / 12,
               (look) => ({ ...seat, x: seats[look]! }),
-              () => 1,
+              () => ({ ageYears: 30, height: 1 }),
               () => 0,
             );
             return one && other ? Math.hypot(one.x - other.x, one.z - other.z) : Infinity;

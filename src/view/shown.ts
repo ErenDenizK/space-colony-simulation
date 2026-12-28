@@ -19,6 +19,7 @@ import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
 import { standAmong } from './graves.ts';
 import { castUnderCover, risenAt, SINKING_DAYS } from './afloat.ts';
+import type { Appearance } from './appearance.ts';
 import type { Answering, Asked } from './asking.ts';
 import { shipAt } from './berth.ts';
 import { deckAt } from './deck-ways.ts';
@@ -65,7 +66,7 @@ import { SHIP_DAYS, shipAwayOn, shipHeightAt } from './pad.ts';
 import { outdoorsOn } from './signs.ts';
 import { isByHand, panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
-import { scaleAt, Traffic, type Outsider } from './traffic.ts';
+import { Traffic, type Outsider } from './traffic.ts';
 import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
 import { ABOARD, type Outings } from './errands.ts';
 import { isAtSite, Works, type SiteNow } from './works.ts';
@@ -1339,7 +1340,7 @@ export class ShownColony {
           return isThere && !isCutOff && !shut.has(row) && (until === undefined || until > day);
         },
       },
-      (person) => (day - state.people[person]!.bornDay) / DAYS_PER_YEAR,
+      this.looksOf,
     );
     this.planned = { key, day, seconds: walked };
     this.isOutdated = false;
@@ -1709,7 +1710,7 @@ export class ShownColony {
       lookout ? heightWithHeap(lookout, heap, x, z, this.ground) : this.floor(x, z);
     this.outside = [
       ...this.traffic.at(walked),
-      ...this.visit.walking(walked, this.seatOf, this.scaleOf, onHeap),
+      ...this.visit.walking(walked, this.seatOf, this.looksOf, onHeap),
     ];
     const { carried, hands } = bundlesOf(this.outside);
     if (!this.isPlaying) {
@@ -1805,9 +1806,11 @@ export class ShownColony {
   private readonly seatOf = (look: number): Placement | undefined =>
     this.plan.aloft ? undefined : this.benchWith([look]).find(({ kind }) => kind === 'sitter');
 
-  /** How tall a person is on this day, against somebody who has grown up. */
-  private readonly scaleOf = (person: number): number =>
-    scaleAt((this.day - this.state.people[person]!.bornDay) / DAYS_PER_YEAR);
+  /** What somebody looks like on this day. */
+  private readonly looksOf = (person: number): Appearance => ({
+    ageYears: (this.day - this.state.people[person]!.bornDay) / DAYS_PER_YEAR,
+    height: this.walkers.heightOf(person),
+  });
 
   /** What is left of the ship that brought everyone, on a world without land. */
   private ship(): Placement | null {
