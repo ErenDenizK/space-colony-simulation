@@ -1368,6 +1368,7 @@ void main() {
   }
   filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
+  vec3 dbg = plume.kept < 0.999 ? vec3(first.at < plume.at ? 1.0 : 0.0, 1.0 - plume.kept, 1.0 - first.kept) * 0.02 + 0.0001 : vec3(0.0);
   if (plume.kept < 1.0 && first.kept < 1.0) {
     // The plume is far thicker than one distance can say. Where a cloud hangs about as far away, part of
     // the plume stands before it and the rest behind, or their border would be a line full of grains.
@@ -1625,6 +1626,7 @@ void main() {
     kept *= mix(1.0, smoothstep(0.25, 0.95, clouds), smoothstep(0.02, -0.06, dot(normalize(from), uStarDirection)) * (1.0 - uFar));
   }
 
+  if (dbg != vec3(0.0)) { light = dbg; kept *= 0.0; }
   outLight = vec4(light, stored);
   outKept = vec4(kept, 1.0);
 }
