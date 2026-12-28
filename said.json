@@ -1,0 +1,242 @@
+{
+  "street-66-bow": {
+    "ms": 146,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4127828,
+    "calls": 533,
+    "textures": 15
+  },
+  "hill-66-bow": {
+    "ms": 1555,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4397572,
+    "calls": 741,
+    "textures": 15
+  },
+  "streetw-66-bow": {
+    "ms": 140,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4409159,
+    "calls": 795,
+    "textures": 15
+  },
+  "hillw-66-bow": {
+    "ms": 137,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4365063,
+    "calls": 731,
+    "textures": 15
+  },
+  "street-80-bow": {
+    "ms": 154,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4467715,
+    "calls": 721,
+    "textures": 15
+  },
+  "hill-80-bow": {
+    "ms": 137,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4307256,
+    "calls": 739,
+    "textures": 15
+  },
+  "streetw-80-bow": {
+    "ms": 152,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4543501,
+    "calls": 801,
+    "textures": 15
+  },
+  "hillw-80-bow": {
+    "ms": 140,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4299337,
+    "calls": 722,
+    "textures": 15
+  },
+  "street-66-water": {
+    "ms": 150,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4127828,
+    "calls": 533,
+    "textures": 15
+  },
+  "hill-66-water": {
+    "ms": 446,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4397572,
+    "calls": 741,
+    "textures": 15
+  },
+  "streetw-66-water": {
+    "ms": 139,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4409159,
+    "calls": 795,
+    "textures": 15
+  },
+  "hillw-66-water": {
+    "ms": 139,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.05,
+    "clock": 0.742,
+    "rain": 21.1,
+    "error": 0,
+    "triangles": 4365063,
+    "calls": 731,
+    "textures": 15
+  },
+  "street-80-water": {
+    "ms": 158,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4467715,
+    "calls": 721,
+    "textures": 15
+  },
+  "hill-80-water": {
+    "ms": 138,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4307256,
+    "calls": 739,
+    "textures": 15
+  },
+  "streetw-80-water": {
+    "ms": 149,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4543501,
+    "calls": 801,
+    "textures": 15
+  },
+  "hillw-80-water": {
+    "ms": 142,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.03,
+    "clock": 0.746,
+    "rain": 9.6,
+    "error": 0,
+    "triangles": 4299337,
+    "calls": 722,
+    "textures": 15
+  }
+}
