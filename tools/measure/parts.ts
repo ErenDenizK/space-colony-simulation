@@ -135,7 +135,8 @@ export const GROUND_PARTS: Readonly<Record<string, Part>> = {
 export const OBJECT_PARTS: Readonly<Record<string, Part>> = {
   'none at all': { hides: 'all' },
   // Every corner lies outside of the picture. So this gains the price of pixels, and what is missing
-  // to 'none at all' is the price of corners.
+  // to 'none at all' is the price of corners. Whatever hides ground is dearer than it looks here,
+  // because the ground comes after the objects, and without them it is drawn there.
   'all pixels, with corners still worked out': {
     corners: [
       [
