@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { Structure } from '../../src/core/colony/types.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { ringsOf, triangleAt } from '../../src/view/drawn-ground.ts';
+import { probeOf } from '../../src/view/ground-probe.ts';
+import { fitPattern } from '../../src/view/look.ts';
 import { LAND, SHORE, icesNear, kindsOf, type SeaWork } from '../../src/view/open-sea.ts';
 import { KNOWN_ABOVE } from '../../src/view/sea-bed.ts';
 import { highestMark } from '../../src/view/sea-marks.ts';
+import { planSettlement } from '../../src/view/settlement.ts';
 import { ICE } from '../../src/view/shaders/ice.ts';
 import { BEACH, SURF, SWELL, WATER } from '../../src/view/shaders/sea.ts';
 import {
@@ -17,7 +21,7 @@ import {
   type Lay,
 } from '../../src/view/shore.ts';
 import { Water, surfDepth } from '../../src/view/water.ts';
-import { buildWorld, type WorldData } from '../../src/view/world.ts';
+import { buildWorld, terrainOf, type WorldData } from '../../src/view/world.ts';
 import { shaderFunctions } from './glsl.ts';
 
 const planetOf = (name: string): Planet =>
@@ -31,6 +35,16 @@ const planetOf = (name: string): Planet =>
 const WORLDS = ['maren', 'trappist-1e', 'r45', 'r43', 'r83', 'r19', 'r4'].map(
   (name) => [name, buildWorld(planetOf(name), 160)] as const,
 );
+
+/** All that a plan asks of a home that stands. */
+const HOME = {
+  kind: 'house',
+  status: 'working',
+  builtDay: 0,
+  clearedDay: null,
+  raft: null,
+  timeline: [],
+};
 
 /** What `world.ts` asks of the sea of a world. */
 function workOf({ sea, lay, ice, look, frame }: WorldData): SeaWork {
@@ -287,13 +301,44 @@ describe('how high a sea leaves marks', () => {
     expect(highest).toBeGreaterThan(0.93 * HIGHEST_SHARE);
   });
 
-  it('leaves no home of a quiet town on the shore', () => {
-    // All 54 homes of r45 stand between 0.9 and 3.4 m above its sea.
+  it('takes most of the ground of a quiet town off the shore', () => {
     const [, world] = WORLDS.find(([name]) => name === 'r45')!;
     const town = cornersOf(world).filter(({ x, z }) => Math.hypot(x, z) < 100);
     const share = (of: Corner[]): number => of.length / town.length;
     expect(share(town.filter(({ height }) => height < oldBorder(world)))).toBeGreaterThan(0.95);
     expect(share(town.filter(({ kind }) => kind === SHORE))).toBeLessThan(0.3);
+  });
+
+  it('leaves on the shore only the homes of a quiet town that stand closest to its water', () => {
+    const [name, world] = WORLDS.find(([id]) => id === 'r45')!;
+    const { mesh, lay, look, against, front, frame, seaRadius } = world;
+    const homes = Array.from(
+      { length: 54 },
+      (_, id) => ({ id, number: id + 1, plot: id, ...HOME }) as unknown as Structure,
+    );
+    const probe = probeOf(world, terrainOf(world));
+    const pattern = fitPattern(look.pattern, against);
+    const heap = { glow: null, scale: 1, stones: [], bySea: true };
+    const plan = planSettlement(homes, probe, pattern, front, planetOf(name).id, heap);
+    const placed = plan.placements.filter(({ kind }) => kind === 'house');
+    expect(placed).toHaveLength(54);
+    const rings = ringsOf(mesh, 1000);
+    /** The heights above the sea of all homes that the program of the shore draws the ground of. */
+    const onShore = (kinds: Uint8Array): number[] =>
+      placed
+        .filter(({ x, z }) =>
+          triangleAt(x, z, mesh.segments, rings)
+            .slice(0, 3)
+            .some((corner) => kinds[corner] !== LAND),
+        )
+        .map(({ y }) => y + frame.distance - seaRadius);
+    const work = workOf(world);
+    const old = kindsOf(mesh, look, frame, lay, { ...work, highestMark: Infinity });
+    expect(onShore(old)).toHaveLength(54);
+    // One is left here, 0.98 m above the sea. In a town that has grown for years there are three.
+    const left = onShore(mesh.kinds!);
+    expect(left.length).toBeLessThanOrEqual(3);
+    for (const height of left) expect(height).toBeLessThan(work.highestMark + 0.15);
   });
 });
 
