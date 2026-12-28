@@ -541,3 +541,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Switch things off before believing a cause.** The horizon jumped by 20 of 255 within four frames. Two likely causes were named, and one was repaired in vain. Then three small jobs for the Mac, each with one part switched off, and a list of all shared numbers for each frame cleared the suspects. It was mist that the star lit through gaps in the clouds above the shower. No still picture shows such a jump, but the mean brightness of each frame does.
 - **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
 - **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
+
+## 2026-12-28: The last stops
+
+- **Joining two good branches made each stop longer.** Rain added a few thousand letters to the programs of the ground and of all objects. No test noticed, but the first draw with each took about 0.2 s more on the M1 Pro. Whoever adds to a shared shader adds to the first visit.
+- **A picture that nobody sees still costs the card.** The page went on drawing behind the still picture. Each of 25 small programs waited 0.35 s for those pictures, and takes 0.04 s without them. Ask what else the card does before blaming the draw.
+- **The workshop drops a job that it does not know, without a word.** Its process had started before the walk learned `large-tablet`. Twice it seemed to be away, while it took every other job. If only one job stays, compare its words with those of the process that runs there, and start the workshop anew after a change to `tools/workshop/`.
+- **A walk with the wrong device ran nowhere, and an older file looked like its result.** The only earlier walk of a tablet was a blind one, on a software card, that ended at the opening. Read `card` and `wish` in `flow.json` before using it as a "before".

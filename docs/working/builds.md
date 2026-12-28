@@ -4,29 +4,37 @@ For whoever works on loading, on smooth pictures, or on what goes out. Eren ente
 
 ## 1. What a visitor feels
 
-Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`, and "now" is `20116c8c` of 28 December, both in Chrome on the M1 Pro. A walk an hour earlier, two merges before, had stops of 390 to 587 ms at the opening, the landing, and a new world. Pictures were waiting in the workshop then, which may be the cause, but nobody has proven it. Walk twice before believing one stop. **Nothing was measured on Safari or an iPad,** so those goals are chosen. **Bold** is above the limit.
+Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`. "Now" is `dfa8a266` of 28 December, the first commit with rain and the first house, in Chrome on the M1 Pro, one walk for each column:
 
-| What | In the tool | Goal: Mac, iPad | First | Before | Now |
-|---|---|---|---|---|---|
-| Something of the world to see | `still` | 1 s, 1.5 s | 1.5 s | 6.9 s | 0.04 s |
-| First live picture | `firstSeconds` | 4 s, 6 s | 7 s | 6.9 s | **7.4**, second visit **8.6** |
-| Longest time without a sign while loading | `silent` | 1 s, 1 s | 2 s | about 6 s | 1.8, second visit 1.9 |
-| Visible answer to a click | `answer` | 100, 100 | 200 | 5 to 798 | 11 to 205, a year far away **433** |
-| From "Settle here" to a town in the picture | `arrives` | 5 s, 5 s | 8 s | not measured | 2.8 s on Maren, 6.7 s on Mars |
-| Longest gap: opening | `longest` | 100, 150 | 250 | 464 | 148, second visit **283** |
-| Longest gap: landing | `longest` | 100, 150 | 250 | 4259 | 167 on Maren, 214 on Mars |
-| Longest gap: another world | `longest` | 100, 150 | 250 | 343 | **306, 466**, back again **318** |
-| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 | 108 to 238 |
-| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 | 164 and 216, a hundred years **294** |
-| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 | **up to 49** |
-| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town | **84 to 188** in a town |
-| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 | 558 |
-| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 | 793, back again **860** |
-| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 20 | 1, 16 for the walk | 1.6, 10 to 12, **28 to 31** on a longer walk |
+- **Mouse** is a **first visitor**: every program is new to the card, also on the second visit. The tool is somewhat slower that way.
+- **Tablet** has the size of an iPad Pro of 11 inches (`--device tablet`). Its programs were new only once, so its second visit shows somebody who **comes back**.
+
+Walks before this one mostly met programs that the card knew, so their stops at the opening were shorter. **Nothing was measured on Safari or an iPad,** so those goals are chosen. **Bold** is above the limit. A stop behind the still picture is not a stop of the town, but a click has to wait for it as well.
+
+| What | In the tool | Goal: Mac, iPad | First | Before | Now: mouse | Now: tablet |
+|---|---|---|---|---|---|---|
+| Something of the world to see | `still` | 1 s, 1.5 s | 1.5 s | 6.9 s | 0.04 s | 0.03 s |
+| First live picture | `firstSeconds` | 4 s, 6 s | 7 s | 6.9 s | **24, 26** | **17**, comes back 6.8 |
+| Longest time without a sign while loading | `silent` | 1 s, 1 s | 2 s | about 6 s | **6.2, 6.9** | 1.8, 1.6 |
+| Visible answer to a click | `answer` | 100, 100 | 200 | 5 to 798 | 22 to **234** | 21 to **216** |
+| From "Settle here" to a town in the picture | `arrives` | 5 s, 5 s | 8 s | not measured | 3.6 s on Maren, 7.3 s on Mars | 2.8 s, 7.0 s |
+| Longest gap: opening, behind the still picture | `longest` | 100, 150 | 250 | 464 | **1888, 2066** | **650**, comes back 107 |
+| Longest gap: right after the opening | `longest` | 100, 150 | 250 | not measured | 60 | **410**, comes back **347** |
+| Longest gap: landing | `longest` | 100, 150 | 250 | 4259 | **591** on Maren, 163 on Mars | 247, 169 |
+| Longest gap: another world, behind its still picture | `longest` | 100, 150 | 250 | 343 | **506 to 644** | **309 to 627** |
+| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 | 84 to 220 | 62 to 144 |
+| Longest gap: first days | `longest` | 100, 150 | 250 | not measured | **434** | **424** |
+| Longest gap: each eye | `longest` | 100, 150 | 250 | not measured | **352** | **333** |
+| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 | 134 and 199 | 232 and 202 |
+| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 | **up to 38** | **up to 21** |
+| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town | 71 to **159** in a town | 50 to 100 |
+| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 | 555 | 509 |
+| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 | **881** | 689 |
+| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 20 | 1, 16 for the walk | 1.6, 11, **33** | 1.6, 9, **31** |
 
 **What these numbers hide.** "Before" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so its numbers are larger. `heapMegabytes` counted garbage too, which is now collected first, so its numbers are smaller. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
 
-**The whole walk loads more than its 20 MB, and that is still open.** The limit comes from a walk that saw one town. Now it lands on three worlds with three ways to build. A list of all 277 files showed that none comes twice, that the second visit asks for nothing, and that packing them again saves 0.2%. 11 of 28 MB are the files with the plain meshes of 87 designs, 15 the finer ones that the way to a street and to a window asks for, and 1 the outlines. A visitor waits for one town at a time, so a landing has a limit of its own: 13 MB. Whoever measured this proposes 32 MB for the walk. Limits only become stricter here, so that takes a decision, and until then the walk says so. Only fewer or smaller levels in the files would lower both.
+**The whole walk loads more than its 20 MB, and that is still open.** The limit comes from a walk that saw one town. Now it lands on three worlds with three ways to build. A list of all 277 files showed that none comes twice, that the second visit asks for nothing, and that packing them again saves 0.2%. 11 of 28 MB are the files with the plain meshes of 87 designs, 15 the finer ones that the way to a street and to a window asks for, and 1 the outlines. A visitor waits for one town at a time, so a landing has a limit of its own: 13 MB. Whoever measured this proposes 32 MB for the walk. Limits only become stricter here, so that takes a decision, and until then the walk says so. With the files of the first house, it now loads 31 to 33. Only fewer or smaller levels in the files would lower both.
 
 **In a town, the card sets the pace.** One picture of Mars took 70 to 96 ms on the Mac, and 20 to 24 without its pixels (`82f5ca2`, [board](board.md)). Repairs of scripts end the stops, but only fewer pixels bring 34 ms.
 
