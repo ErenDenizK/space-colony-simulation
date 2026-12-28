@@ -454,3 +454,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **One picture says little about cost.** The same town took 175 to 274 ms in single drawings, together with other work on the Mac. Forty drawings from an eye that stands still agreed within 2 ms, and only they showed what the stones cost.
 - **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
 - **A frame that shows another home has a cause, and it need not be the obvious one.** Five loved frames had moved. Two moved only because homes vary now. The other three still moved after that was repaired, because the search for a town met deeper gullies. Comparing the places of all homes in both trees took a minute and named both causes.
+
+## 2026-12-28: Tablets, and a pace for everybody
+
+- **Safari can end a page and load it again without a word.** The page cannot know why. It keeps a note while somebody is inside and takes it back when they leave, so a note that is left over means a visit that broke off.
+- **A larger invisible area for fingers does not reach out of a pane of glass.** Panes cut whatever leaves them, so the bars themselves had to grow.
+- **The workshop may be away for some minutes, and then `tools/shoot.ts` draws here.** Pictures of a Mac took 40 s each that way. `said.json` shows it: look at `ms` before trusting a time.
