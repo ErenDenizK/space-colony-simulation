@@ -1,0 +1,10 @@
+
+ RUN  v5.1.2 .
+
+(node:42281) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  211 passed (211)
+      Tests  3375 passed | 140 skipped (3515)
+   Start at  15:33:13
+   Duration  303.97s (tests 79%, import 20%, transform 1%)
