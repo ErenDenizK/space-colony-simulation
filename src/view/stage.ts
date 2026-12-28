@@ -129,6 +129,7 @@ import {
 } from './first-draws.ts';
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
+import { sendOnlyNew } from './only-new.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
@@ -828,6 +829,7 @@ export class Stage {
       alpha: false,
       powerPreference: 'high-performance',
     });
+    sendOnlyNew(this.renderer.getContext() as WebGL2RenderingContext);
     this.programs = new Programs(this.renderer);
     this.programs.onReady = () => this.onChange();
     this.firstDraws = new FirstDraws(
