@@ -516,4 +516,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Look for what makes a thing impossible before building it.** No bow could ever have stood, because the cloud of a storm never opened. The old pictures of the bow had used a sky that the rules do not have.
 - **A count found what no picture could.** Lightning flashed from places without a cloud, and at the wrong lows, because the list did not use the seed of the colony. The pictures had shown the moments that were searched for.
 - **Say how rare a thing is, and compute it.** The first guess for a bow was a few in a year of visits. It is one in eleven years on Maren.
+- **Color what is missing before repairing it.** A bolt ended in the air, and four guesses in the shader were wrong. Red where the ground hides it, green where a cloud does, and one picture showed a mountain that the rain had swallowed.
+- **Whatever is multiplied by a large time must never change.** Rain jumped because its speed followed each gust by a few percent, and the time was an hour.
+- **A clock that somebody else stops is not yours.** Flashes used the seconds of the sea. From orbit the sea rests, and so did they. The tool for pictures sets those seconds by hand, so no film could show it.
 - **Look at one frame at full size before drawing two hundred.** A straight line swept over the land for two frames of a film. The sheet of small pictures showed it only as a change of tone, and it was older than this work: the shade of a front waited for the sky to close first.

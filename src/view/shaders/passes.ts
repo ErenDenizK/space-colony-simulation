@@ -211,6 +211,12 @@ float farShadow(vec3 p) {
 }
 
 /**
+ * Share of the haze that a shower takes out of the air. Rain of 30 mm in an hour takes a few parts in ten
+ * thousand each second, so two thirds are gone after an hour (estimate; drops take large grains first).
+ */
+const float WASHED = 0.7;
+
+/**
  * How much of the light that a low star sends through rain drops turn toward the eye. Real rain throws most
  * of it on so nearly straight that the star only gets a wider rim. So this is a small part of it.
  */
@@ -1421,6 +1427,15 @@ void main() {
 #ifdef CLOUD_DECK
     haze *= clearness(length(site));
 #endif
+    float part = -1.0;
+    float near = 0.0;
+    if (uShower.z > 0.0) {
+      vec2 low = fromLow(site);
+      part = armPart(low);
+      near = showerNear(low);
+      // Rain washes the air, so behind a shower one sees far, and a low star lights hardly any haze.
+      haze *= 1.0 - WASHED * near * smoothstep(0.15, 0.8, part);
+    }
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
     // Air below a deep cloud is as dark as the ground there, but for a star that stands lower than the edge
@@ -1433,9 +1448,7 @@ void main() {
     float hides = 0.0;
     if (uShower.z > 0.0) {
       float under = 1.0 - smoothstep(0.9, 1.3, height / uCloud.z);
-      vec2 low = fromLow(site);
-      float part = armPart(low);
-      float near = showerNear(low) * under;
+      near *= under;
       tint = tintAt(part);
       shut = near * closesAt(part);
       falls = uShowerSky.w * near * rainsAt(part) * shaftsAt(site, part, t);

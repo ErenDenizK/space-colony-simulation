@@ -42,11 +42,15 @@ Added on the same day. Eren was shown three pictures and wanted all of them: "Al
 
 **No lightning where none is known.** Titan has methane storms, and Cassini heard nothing in all its flybys. Sparks in the dust of Mars are a few centimeters long and cannot be seen from a town. Both stay dark.
 
-**A flash belongs to the seconds of the visitor and not to the calendar.** A day of the colony passes in about nine minutes. With the calendar, a storm would flicker without rest. Like the steps of people, a flash keeps its pace.
+**A flash belongs to the seconds of the visitor and not to the calendar.** A day of the colony passes in about nine minutes. With the calendar, a storm would flicker without rest. Like the steps of people, a flash keeps its pace. Where the day stands still, these seconds run on, whether the sea moves or not.
+
+**A storm has the color of the water that hangs in it at once.** The first version took all rain of the shower, which rising air brings in over two hours. So even the edge of a storm was a blue-green wall. Now the edge and the rear are gray and the core is teal. By a low star the core turns green, as great storms do on Earth: yellow light goes through water that keeps red (Bohren and Fraser 1993, from memory).
+
+**No ozone.** Without it, an evening sky next to the star is yellow to olive (Hulburt 1953, from memory). Maren, Undine, and TRAPPIST-1e have no oxygen in our data, so they have no ozone either. A redder evening there would need another air. Whoever wants red waits until the star stands lower.
 
 **The deck tears behind some showers.** Air sinks behind a front. That is what lets a low star in, and nothing else in the page was changed for the bow. It is not staged for the eye.
 
-**Safety before drama.** WCAG 2.3.1 allows three flashes in a second. Here it is one flash in two seconds with two peaks.
+**Safety before drama.** WCAG 2.3.1 allows three flashes in a second. Here it is one flash in two seconds with two peaks. Whoever asks for less motion gets a faint glow that rests.
 
 ### Where the numbers come from
 
