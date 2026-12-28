@@ -54,26 +54,6 @@ export function afarPart(
 }
 
 /**
- * What can draw a part of the ground, the cheapest first. A program that a picture would still have to wait for is
- * passed over, and one that can do more stands in for it. `grounds` work out the skin of the land themselves,
- * and `paged` read it from pages. In both, the first one leaves craters out if none is near. `twinsOf` finds
- * the two of each that also know the land from far above.
- */
-export function drawersOf<T>(
-  part: AfarPart,
-  paged: readonly T[],
-  grounds: readonly T[],
-  twinsOf: (ground: T) => Record<'some' | 'all', T> | undefined,
-): T[] {
-  const both = [paged, grounds];
-  const some = both.map((list) => list.flatMap((one) => twinsOf(one)?.some ?? []));
-  if (part === 'none') return both.flatMap((list, i) => [...list, ...some[i]!]);
-  // From orbit, nobody reads the skin.
-  const all = part === 'all' ? grounds.flatMap((one) => twinsOf(one)?.all ?? []) : [];
-  return [...all, ...some.flat(), ...grounds];
-}
-
-/**
  * Distances over which a place is compared with the land around it, in meters, and how much a hollow
  * counts beside the height itself, meter for meter. Broad lowlands are of another kind than highlands, and
  * where the land is nearly flat, its shallow dips must not cover it with spots.
