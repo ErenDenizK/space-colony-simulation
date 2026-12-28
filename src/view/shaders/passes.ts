@@ -219,7 +219,8 @@ const float RAIN_GLOWS = 0.025;
 /**
  * Light that drops turn back, for each unit that they take from the beam. The numbers follow rays through a
  * ball of water with the laws of Snell and Fresnel, to about a tenth, and an edge is as soft as the disc of
- * the star and small drops make it. Half of what a drop takes is bent around it and goes on.
+ * the star and small drops make it. Half of what a drop takes is bent around it and goes on. A third is
+ * left here instead, chosen by looking: an eye that has settled for a storm would see a glaring disc.
  */
 vec3 bowOf(float cosine) {
   float a = acos(clamp(-cosine, -1.0, 1.0)) * 57.29578;
@@ -228,7 +229,7 @@ vec3 bowOf(float cosine) {
   vec3 y = a - uSecondBow.rgb;
   vec3 first = 0.0068 + 0.068 * exp(-max(x, 0.0) / 14.0) / sqrt(max(x, 0.0) + 0.35 * wide);
   vec3 second = 0.018 * exp(-max(y, 0.0) / 8.0) / sqrt(max(y, 0.0) + 1.4 * wide);
-  return uBow.w * 0.5 * smoothstep(150.0, 90.0, a)
+  return uBow.w * 0.33 * smoothstep(150.0, 90.0, a)
     * (0.0017 + first * smoothstep(-wide, 0.65 * wide, x) + second * smoothstep(-1.2 * wide, wide, y));
 }
 
@@ -1233,7 +1234,7 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   float sine = dot(normalize(site - uCenter), uStarDirection);
   if (sine < 0.35) {
     float open = (1.0 - starShut(site)) * smoothstep(0.35, 0.2, sine);
-    cloud.light += uStarLight * starlightAt(uCloud.z, sine) * open * cover * 0.09 * smoothstep(0.62, 0.36, lumps);
+    cloud.light += uStarLight * starlightAt(uCloud.z, sine) * open * cover * 0.06 * smoothstep(0.62, 0.36, lumps);
   }
   cloud.light += flashWithin(site, lumps + 0.3 * (fine.r - 0.5)) * cover;
   cloud.at = base.y;
