@@ -1,0 +1,572 @@
+{
+  "mars-street-day-pixels": {
+    "ms": 245,
+    "eye": [
+      21214,
+      25865,
+      -3669
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 6215673,
+    "calls": 702,
+    "textures": 15
+  },
+  "mars-street-low-pixels": {
+    "ms": 350,
+    "eye": [
+      6097,
+      25865,
+      20687
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 6836228,
+    "calls": 744,
+    "textures": 15
+  },
+  "mars-close-low-pixels": {
+    "ms": 239,
+    "eye": [
+      7572,
+      25865,
+      20204
+    ],
+    "star": 0.2,
+    "error": 0,
+    "triangles": 6835518,
+    "calls": 799,
+    "textures": 15
+  },
+  "mars-close-day-pixels": {
+    "ms": 361,
+    "eye": [
+      21214,
+      25865,
+      -3669
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 6045083,
+    "calls": 677,
+    "textures": 15
+  },
+  "mars-night-lamps-pixels": {
+    "ms": 239,
+    "eye": [
+      19402,
+      25865,
+      -9211
+    ],
+    "star": -0.93,
+    "error": 0,
+    "triangles": 6957709,
+    "calls": 775,
+    "textures": 15
+  },
+  "mars-hill-pixels": {
+    "ms": 147,
+    "eye": [
+      278,
+      21,
+      -10
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 6317578,
+    "calls": 844,
+    "textures": 16
+  },
+  "mars-100m-pixels": {
+    "ms": 157,
+    "eye": [
+      10345,
+      25865,
+      18950
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 6529387,
+    "calls": 841,
+    "textures": 16
+  },
+  "mars-400m-pixels": {
+    "ms": 154,
+    "eye": [
+      10345,
+      25865,
+      18950
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 6563448,
+    "calls": 790,
+    "textures": 16
+  },
+  "mars-wild-pixels": {
+    "ms": 189,
+    "eye": [
+      8418,
+      25865,
+      19871
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 5722501,
+    "calls": 669,
+    "textures": 16
+  },
+  "mars-street-day-pages": {
+    "ms": 1250,
+    "eye": [
+      21214,
+      25865,
+      -3669
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 42108969,
+    "calls": 4202,
+    "textures": 15,
+    "pages": {
+      "kept": 702,
+      "drawn": 2808
+    }
+  },
+  "mars-street-low-pages": {
+    "ms": 853,
+    "eye": [
+      6097,
+      25865,
+      20687
+    ],
+    "star": 0.12,
+    "error": 0,
+    "triangles": 26671718,
+    "calls": 2830,
+    "textures": 15,
+    "pages": {
+      "kept": 702,
+      "drawn": 3202
+    }
+  },
+  "mars-close-low-pages": {
+    "ms": 831,
+    "eye": [
+      7572,
+      25865,
+      20204
+    ],
+    "star": 0.2,
+    "error": 0,
+    "triangles": 37059576,
+    "calls": 4260,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 5001
+    }
+  },
+  "mars-close-day-pages": {
+    "ms": 724,
+    "eye": [
+      21214,
+      25865,
+      -3669
+    ],
+    "star": 0.77,
+    "error": 0,
+    "triangles": 20068471,
+    "calls": 2774,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 5385
+    }
+  },
+  "mars-night-lamps-pages": {
+    "ms": 848,
+    "eye": [
+      19402,
+      25865,
+      -9211
+    ],
+    "star": -0.93,
+    "error": 0,
+    "triangles": 42851677,
+    "calls": 4275,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 7241
+    }
+  },
+  "mars-hill-pages": {
+    "ms": 987,
+    "eye": [
+      278,
+      21,
+      -10
+    ],
+    "star": 0.56,
+    "error": 0,
+    "triangles": 27434276,
+    "calls": 4793,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 9190
+    }
+  },
+  "mars-100m-pages": {
+    "ms": 770,
+    "eye": [
+      10345,
+      25865,
+      18950
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 27531753,
+    "calls": 4534,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 11287
+    }
+  },
+  "mars-400m-pages": {
+    "ms": 701,
+    "eye": [
+      10345,
+      25865,
+      18950
+    ],
+    "star": 0.35,
+    "error": 0,
+    "triangles": 26191936,
+    "calls": 3976,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 13017
+    }
+  },
+  "mars-wild-pages": {
+    "ms": 641,
+    "eye": [
+      8418,
+      25865,
+      19871
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 23888327,
+    "calls": 3806,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 14304
+    }
+  },
+  "maren-hill-pixels": {
+    "ms": 136,
+    "eye": [
+      -334,
+      5,
+      -164
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3097489,
+    "calls": 671,
+    "textures": 15
+  },
+  "maren-street-pixels": {
+    "ms": 128,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 3789938,
+    "calls": 737,
+    "textures": 16
+  },
+  "maren-coast-pixels": {
+    "ms": 187,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 3085265,
+    "calls": 646,
+    "textures": 16
+  },
+  "maren-hill-pages": {
+    "ms": 409,
+    "eye": [
+      -334,
+      5,
+      -164
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 27528114,
+    "calls": 6497,
+    "textures": 15,
+    "pages": {
+      "kept": 676,
+      "drawn": 2704
+    }
+  },
+  "maren-street-pages": {
+    "ms": 438,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.3,
+    "error": 0,
+    "triangles": 27050414,
+    "calls": 5640,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 4846
+    }
+  },
+  "maren-coast-pages": {
+    "ms": 514,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.75,
+    "error": 0,
+    "triangles": 28324600,
+    "calls": 7108,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 6089
+    }
+  },
+  "trappist-street-pixels": {
+    "ms": 125,
+    "eye": [
+      27703,
+      33928,
+      5091
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2995605,
+    "calls": 608,
+    "textures": 15
+  },
+  "trappist-above-pixels": {
+    "ms": 136,
+    "eye": [
+      27703,
+      33928,
+      5091
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 3108355,
+    "calls": 732,
+    "textures": 15
+  },
+  "trappist-street-pages": {
+    "ms": 370,
+    "eye": [
+      27703,
+      33928,
+      5091
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 23744196,
+    "calls": 5464,
+    "textures": 15,
+    "pages": {
+      "kept": 419,
+      "drawn": 1676
+    }
+  },
+  "trappist-above-pages": {
+    "ms": 550,
+    "eye": [
+      27703,
+      33928,
+      5091
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 25402578,
+    "calls": 7121,
+    "textures": 15,
+    "pages": {
+      "kept": 768,
+      "drawn": 3633
+    }
+  },
+  "titan-street-pixels": {
+    "ms": 147,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 4086793,
+    "calls": 607,
+    "textures": 16
+  },
+  "titan-above-pixels": {
+    "ms": 112,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 3355016,
+    "calls": 692,
+    "textures": 16
+  },
+  "titan-street-pages": {
+    "ms": 503,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 28796661,
+    "calls": 4363,
+    "textures": 16,
+    "pages": {
+      "kept": 708,
+      "drawn": 2832
+    }
+  },
+  "titan-above-pages": {
+    "ms": 462,
+    "eye": [
+      -55656,
+      9487,
+      -34511
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 23302816,
+    "calls": 4572,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 4904
+    }
+  },
+  "icy-street-pixels": {
+    "ms": 148,
+    "eye": [
+      4779,
+      28678,
+      23298
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 4532749,
+    "calls": 638,
+    "textures": 15
+  },
+  "icy-street-pages": {
+    "ms": 913,
+    "eye": [
+      4779,
+      28678,
+      23298
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 31255736,
+    "calls": 5287,
+    "textures": 15,
+    "pages": {
+      "kept": 729,
+      "drawn": 2187
+    }
+  },
+  "crater-street-pixels": {
+    "ms": 153,
+    "eye": [
+      2948,
+      20042,
+      -16279
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 4633262,
+    "calls": 821,
+    "textures": 16
+  },
+  "crater-above-pixels": {
+    "ms": 138,
+    "eye": [
+      2948,
+      20042,
+      -16279
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 4357840,
+    "calls": 889,
+    "textures": 16
+  },
+  "crater-street-pages": {
+    "ms": 895,
+    "eye": [
+      2948,
+      20042,
+      -16279
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 27958176,
+    "calls": 4799,
+    "textures": 16,
+    "pages": {
+      "kept": 704,
+      "drawn": 2816
+    }
+  },
+  "crater-above-pages": {
+    "ms": 1091,
+    "eye": [
+      2948,
+      20042,
+      -16279
+    ],
+    "star": 0.25,
+    "error": 0,
+    "triangles": 24251238,
+    "calls": 4853,
+    "textures": 16,
+    "pages": {
+      "kept": 768,
+      "drawn": 4854
+    }
+  }
+}
