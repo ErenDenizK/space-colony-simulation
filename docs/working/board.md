@@ -168,7 +168,7 @@ In this order. Each step is small, somebody looks at the result, and only then t
 | The three eyes: warmth, stores, ground | `src/view/eyes` | Keys in the new layouts only. The first opening stops the page for about 2 s | Later |
 | Finding a person, a building, or a told moment by a few letters | `src/app/play/find.ts` | It had its place in a layout that is gone. The edges have none for it yet | Scene 1 |
 | Hour of the day, and the eclipse | `src/app/visit.ts` | Keys on the old page only | Scene 5 |
-| Land from pages | `?land=pages` | Off until somebody has looked at it on a real Mac | Speed |
+| Pictures that get smaller while the eye moves, and land from pages | `?pace`, `?land=pages` | Off until somebody has looked at them on a real Mac | Speed |
 
 ### After that
 
@@ -210,6 +210,17 @@ Known faults that are small enough to mend in passing:
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
+
+### Open on the way to a window
+
+What a review of the flight over the roofs left open on 28 December. Turns between two windows are repaired: their look stays below 34 degrees in a second, and they lead over the hill of the lookout. The numbers come from a page that drives itself without drawing. **Nobody has seen a film of the new turns yet**, also not of a floating town, of two futures side by side, or with calm motion. That comes first.
+
+- **The look still turns fast on ways that are not a turn between two windows.** From the hill to another window it reaches 60 to 110 degrees in a second for some homes, and it takes 13 to 16 seconds in place of 11 to 12, because the way down now waits until the turn is over. Whoever leaves for space or for the hill in the first second or two of a turn can still see it leap: in 10 of 270 trials on Mars it turned faster than 150 degrees in a second, once by 38 degrees within one picture. The eye then passes right above one of the two windows. The flight back after a hand has let go reaches 130 to 580.
+- **A wheel outward at a window looks out from under the ground** for half a second. `pose()` in `camera.ts` moves the eye by a seam that grows with the distance, and does not keep it above the ground.
+- **In an old town on Mars, the way down from orbit cuts through the top of the hill**, and so does the way out. `updatePath` asks for the ground without the heap on it, and turns ask for it with the heap (`floorAt` in `view.ts`).
+- **A jump to a day before the home was built, in the middle of a turn, leaves the eye before bare ground.** `leaveFloor` knows only homes that people took apart.
+- **Whoever is let go before the eye keeps the front window after the eye went to town or to orbit** (`follow` and `leave` in `shown.ts`). No harm was seen.
+- **The eye passes below the eaves of the home that it comes to**, on Titan and Maren up to 2.8 m below the ridge, and on Venus below the edge of the deck. It has to come below them somewhere. A film shows whether they fill the picture.
 
 ## How sessions work together
 

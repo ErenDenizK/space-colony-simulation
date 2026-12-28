@@ -5,7 +5,7 @@
  */
 
 import { cutAt } from './shaders/cut.ts';
-import { noiseBlock } from './patterns.ts';
+import { noiseBlock } from './world.ts';
 
 /** Texels along each side of the block of noise, and of its first smaller copy, which the shader reads. */
 const FULL = 64;
