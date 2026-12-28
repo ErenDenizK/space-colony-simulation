@@ -49,7 +49,7 @@ export class World {
   private readonly visit: Visit;
   private readonly flyout: Flyout;
   private readonly page: HTMLElement;
-  private readonly globe = new Globe(GLOBE);
+  private readonly globe: Globe;
   private readonly name = make('h2');
   private readonly facts = make('dl', { class: 'world-facts' });
   private readonly list = make('div', { class: 'dials' });
@@ -74,6 +74,7 @@ export class World {
   /** `onClose` runs whenever the panel goes, so that what had to give way to it can come back. */
   constructor(room: Room, visit: Visit, onClose: () => void) {
     this.visit = visit;
+    this.globe = new Globe(GLOBE, visit.view.work);
     this.luckKey = key({
       words: 'Other luck',
       name: 'Live through this world once more, with other luck',

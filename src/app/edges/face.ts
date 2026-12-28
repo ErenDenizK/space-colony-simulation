@@ -139,6 +139,7 @@ export class Edges extends PlayFace {
     this.world = new World(this.room, visit, () => this.touch());
     this.state = new State(
       this.room,
+      visit.view.work,
       this.readings,
       reach,
       (key) => this.openWorld(key),
