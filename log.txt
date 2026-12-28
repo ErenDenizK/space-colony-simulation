@@ -1,25 +1,32 @@
-{"name":"Mars","worldMs":3534,"runMs":410,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
-mars-street-day-pages {"ms":854,"eye":[21214,25865,-3669],"star":0.77,"error":0,"triangles":41957561,"calls":4153,"textures":15,"pages":{"kept":702,"drawn":2808}}
-mars-street-low-pages {"ms":723,"eye":[6097,25865,20687],"star":0.12,"error":0,"triangles":26398814,"calls":2743,"textures":15,"pages":{"kept":702,"drawn":3202}}
-mars-close-low-pages {"ms":825,"eye":[7572,25865,20204],"star":0.2,"error":0,"triangles":37046424,"calls":4254,"textures":15,"pages":{"kept":768,"drawn":4774}}
-mars-close-day-pages {"ms":727,"eye":[21214,25865,-3669],"star":0.77,"error":0,"triangles":19690615,"calls":2654,"textures":15,"pages":{"kept":768,"drawn":5158}}
-mars-night-lamps-pages {"ms":850,"eye":[19402,25865,-9211],"star":-0.93,"error":0,"triangles":42699885,"calls":4226,"textures":15,"pages":{"kept":768,"drawn":7014}}
-mars-hill-pages {"ms":915,"eye":[278,21,-10],"star":0.56,"error":0,"triangles":33568536,"calls":6776,"textures":16,"pages":{"kept":768,"drawn":8963}}
-mars-100m-pages {"ms":980,"eye":[10345,25865,18950],"star":0.35,"error":0,"triangles":37866173,"calls":7279,"textures":16,"pages":{"kept":768,"drawn":11060}}
-mars-400m-pages {"ms":704,"eye":[10345,25865,18950],"star":0.35,"error":0,"triangles":26191936,"calls":3976,"textures":16,"pages":{"kept":768,"drawn":12790}}
-mars-wild-pages {"ms":658,"eye":[8418,25865,19871],"star":0.25,"error":0,"triangles":29838425,"calls":5059,"textures":16,"pages":{"kept":768,"drawn":14074}}
-{"name":"Maren","worldMs":4744,"runMs":165,"outcome":{"kind":"alive","day":14600,"event":577},"structures":47}
-maren-hill-pages {"ms":428,"eye":[-334,5,-164],"star":0.75,"error":0,"triangles":28608974,"calls":7669,"textures":15,"pages":{"kept":676,"drawn":2704}}
-maren-street-pages {"ms":449,"eye":[-84385,12220,1679],"star":0.3,"error":0,"triangles":27451972,"calls":6013,"textures":16,"pages":{"kept":768,"drawn":4846}}
-maren-coast-pages {"ms":516,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":30027358,"calls":9377,"textures":16,"pages":{"kept":768,"drawn":5954}}
-{"name":"TRAPPIST-1e","worldMs":4264,"runMs":126,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
-trappist-street-pages {"ms":396,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":24046744,"calls":5675,"textures":15,"pages":{"kept":419,"drawn":1676}}
-trappist-above-pages {"ms":512,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":28021200,"calls":10379,"textures":15,"pages":{"kept":768,"drawn":3633}}
-{"name":"Titan","worldMs":2868,"runMs":277,"outcome":{"kind":"alive","day":14600,"event":1504},"structures":143}
-titan-street-pages {"ms":507,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":28701921,"calls":4291,"textures":16,"pages":{"kept":708,"drawn":2832}}
-titan-above-pages {"ms":555,"eye":[-55656,9487,-34511],"star":0.31,"error":0,"triangles":27687930,"calls":7574,"textures":16,"pages":{"kept":768,"drawn":4904}}
-{"name":"Ulveve","worldMs":5411,"runMs":95,"outcome":{"kind":"died-out","day":5170,"event":335},"structures":62}
-icy-street-pages {"ms":657,"eye":[4779,28678,23298],"star":0.25,"error":0,"triangles":31607516,"calls":5542,"textures":15,"pages":{"kept":729,"drawn":2187}}
-{"name":"Vemuta","worldMs":3485,"runMs":201,"outcome":{"kind":"alive","day":14600,"event":838},"structures":86}
-crater-street-pages {"ms":856,"eye":[2948,20042,-16279],"star":0.25,"error":0,"triangles":29410108,"calls":6262,"textures":16,"pages":{"kept":704,"drawn":2816}}
-crater-above-pages {"ms":891,"eye":[2948,20042,-16279],"star":0.25,"error":0,"triangles":27624128,"calls":7718,"textures":16,"pages":{"kept":768,"drawn":4854}}
+open: longest gap 141 ms
+another world: longest gap 1076 ms
+land: longest gap 785 ms
+first days: longest gap 3784 ms
+to a street: longest gap 678 ms
+
+4ede0e6b on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s  answer longest    gaps  frozen  stalls   per s      MB   files heap MB card MB
+open                   5.9     5.9       -     141       5     573       4      55     1.1      16      86     507
+another world          2.7     2.7     9.9    1076       6    1855       4      34     0.0       1     170     502
+land                     -       -     104     785      17    4783      14      24     3.7      30     173     530
+first days               -       -       -    3784     297   67039      23     4.9     2.4      32     345     795
+to a street              -       -    1354     678      48   14412       0     3.4     7.7      46     800     855
+answer, longest, and frozen are in milliseconds. A stall stands out of the pace.
+
+  3784 ms  first days, after 0.0 s: the browser: layout, memory, or a card that is behind 3749
+  1076 ms  another world, after 3.0 s: the page waits, for the card or the screen 1076
+   872 ms  first days, after 26.9 s: visit.frame > view.render > stage.render > card.texSubImage3D 696; visit.frame > view.render 123; visit.frame > view.render > stage.render 47
+   805 ms  first days, after 12.7 s: visit.frame > view.render > stage.render > card.texSubImage3D 604; visit.frame > view.render 184
+   785 ms  land, after 4.1 s: the browser: layout, memory, or a card that is behind 768
+   768 ms  first days, after 28.9 s: visit.frame > view.render > stage.render > card.texSubImage3D 609; visit.frame > view.render 106; visit.frame > view.render > stage.render 47
+   762 ms  first days, after 14.5 s: visit.frame > view.render > stage.render > card.texSubImage3D 409; visit.frame > view.render 340
+   738 ms  first days, after 22.6 s: visit.frame > view.render > stage.render > card.texSubImage3D 568; visit.frame > view.render 128; visit.frame > view.render > stage.render 35
+   733 ms  first days, after 25.2 s: visit.frame > view.render > stage.render > card.texSubImage3D 588; visit.frame > view.render 92; visit.frame > view.render > stage.render 46
+   730 ms  first days, after 16.8 s: visit.frame > view.render > stage.render > card.texSubImage3D 553; visit.frame > view.render 154
+   678 ms  to a street, after 5.0 s: visit.frame > view.render > stage.render > card.texSubImage3D 474; visit.frame > visit.passRooms > view.advance > view.refresh 135; visit.frame > view.render > stage.render 37
+   651 ms  to a street, after 6.8 s: visit.frame > view.render > stage.render > card.texSubImage3D 405; visit.frame > view.render 144; visit.frame > view.render > stage.render 71
+
+The most on the card: 151 MB in 1 of 1536 x 1536 x 6 of 0x881a; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 94 MB in 4 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+.-out/flow.json
