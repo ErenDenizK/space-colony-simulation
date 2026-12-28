@@ -1503,14 +1503,17 @@ export class Stage {
   }
 
   /**
-   * Keeps the skin of the land in pages, or lets each pixel work it out as before. With `isPatient`,
-   * every picture waits for all of its pages.
+   * Keeps the skin of the land in pages, or lets each pixel work it out, as where there are none. With `isPatient`,
+   * every picture waits for all of its pages. A film gives its own clock, in seconds.
    */
-  keepLand(isKept: boolean, isPatient = false): void {
-    if (!isKept) this.pages = null;
-    else {
+  keepLand(isKept: boolean, isPatient = false, now?: () => number): void {
+    if (!isKept) {
+      this.pages?.dispose();
+      this.pages = null;
+    } else {
       this.pages ??= new GroundPages(this.renderer, this.shared, this.quality.pages);
       this.pages.isPatient = isPatient;
+      if (now) this.pages.now = now;
     }
     if (!this.world) return;
     this.fitGround(this.world);
@@ -2696,6 +2699,8 @@ export class Stage {
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
     camera.updateMatrixWorld();
+    // A tablet may not have the room for them.
+    if (this.pages && near && isKeepable(this.world) && !this.pages.setUp()) this.keepLand(false);
     // Two towns on one ground would need two sets of pages.
     const isPaged =
       this.pages !== null &&
