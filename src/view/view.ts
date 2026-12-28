@@ -47,7 +47,8 @@ import type { Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
-import { stormDepthOn, type StormAir } from './weather.ts';
+import { Rains } from './rains.ts';
+import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another. */
@@ -69,6 +70,8 @@ const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
 ]);
 /** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
 const WEATHER_SECONDS = 0.9;
+/** Share by which people hurry when it pours on them. */
+const HURRIES = 0.4;
 /** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
 const WIND_HASTE = 9;
 /** How far back up the way the eye goes at least before it turns from one window to another. */
@@ -188,6 +191,19 @@ export class ColonyView {
   private closeUp = true;
   /** Depth of the storm over each of the futures, as it is shown. */
   private storms: number[] = [];
+  /** The showers of those storms. */
+  private readonly rains = new Rains();
+  /** Storms over a town whose colony has ended, as the longer future tells them. */
+  private readonly goesOn = new WeakMap<ColonyState, { after: ColonyState; record: StormRecord }>();
+  /**
+   * The day of this very moment, for a colony that lives on while somebody looks at it. `setMoment`
+   * comes only now and then, and a shower goes on in between. Null for a moment that stands still.
+   */
+  livesAt: (() => number) | null = null;
+  /** Seed of the experiment, from which the showers of its storms are drawn. */
+  seed = 0;
+  /** Whether days pass so fast that nobody could follow a shower. */
+  skims = false;
   /** Seconds that the sea has been moving. */
   seaSeconds = 0;
   /** Way that the wind has carried the air, in meters. */
@@ -333,7 +349,10 @@ export class ColonyView {
     this.stage.setStorm(this.stage.town, 0);
     this.turnFrom(null);
     this.visited.clear();
-    for (const town of [this.stage.town, this.otherTown]) town?.clear();
+    for (const town of [this.stage.town, this.otherTown]) {
+      town?.clear();
+      if (town) this.stage.setRain(town, null);
+    }
     this.updatePath();
   }
 
@@ -353,9 +372,16 @@ export class ColonyView {
     if (other) {
       this.otherTown ??= this.stage.addTown();
       this.colonies.push(this.newColony(place, this.otherTown, other, false));
-    } else this.otherTown?.clear();
+    } else this.leaveOther();
     this.around?.setColony(state);
     this.storms.length = Math.min(this.storms.length, known ? 1 : 0);
+  }
+
+  /** Empties the place where another future stood, and takes its weather away. */
+  private leaveOther(): void {
+    if (!this.otherTown) return;
+    this.otherTown.clear();
+    this.stage.setRain(this.otherTown, null);
   }
 
   /**
@@ -409,6 +435,7 @@ export class ColonyView {
     this.ready = null;
     if (known) {
       for (const other of others) other.dispose();
+      if (others.length > 0) this.leaveOther();
       known.grow(ready?.state === state ? ready : atOnce(known.read(state)));
       this.colonies = [known];
     } else {
@@ -844,7 +871,7 @@ export class ColonyView {
     } else if (this.areWalkersSeen && !calm) {
       // Nobody sees a shadow lag by a step, and redrawing all of them takes time.
       const step = Math.floor(this.walked * 7);
-      const walked = this.walked + seconds;
+      const walked = this.walked + seconds * this.hurry();
       const stepped = Math.floor(walked * 7) > step;
       for (const colony of this.colonies) if (colony.walk(walked, stepped)) walking = true;
       if (walking) this.walked = walked;
@@ -854,9 +881,11 @@ export class ColonyView {
       if (walking) this.walked = walked;
     }
     // The eye has to be low to see waves move, and ice lies still.
-    const heaving = !this.calm && this.position > SEA_MOVES_FROM && this.stage.heaves;
+    const raining = this.letRain(seconds);
+    const heaving =
+      !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving || unfolding;
+    if (this.turned >= 1) return walking || changing || heaving || raining || unfolding;
     // It comes to a window as slowly as the way down does while the room there is not ready.
     const pace = this.isTurningAway || this.room.isReady ? 1 : 0.2;
     this.turned = Math.min(1, this.turned + (pace * seconds) / TURN_SECONDS);
@@ -874,8 +903,9 @@ export class ColonyView {
    */
   weather(share: number): boolean {
     let changed = false;
-    this.colonies.forEach(({ state, town }, i) => {
-      const wanted = stormDepthOn(state, this.day);
+    this.colonies.forEach((colony, i) => {
+      const { town } = colony;
+      const wanted = stormDepthOn(this.recordOver(colony), this.day);
       const before = this.storms[i] ?? 0;
       let depth = lerp(before, wanted, share);
       if (Math.abs(wanted - depth) < 0.01) depth = wanted;
@@ -885,6 +915,52 @@ export class ColonyView {
       changed = true;
     });
     return changed;
+  }
+
+  /**
+   * The record of the storms over one of the futures. It ends with its colony, but the weather goes on.
+   * So where the other one has lived longer, the later storms come from there.
+   */
+  private recordOver({ state }: ShownColony): StormRecord {
+    const end = state.clock.day;
+    const longer = this.colonies.find((other) => other.state.clock.day > end);
+    if (!state.outcome || !longer) return state;
+    const known = this.goesOn.get(state);
+    if (known?.after === longer.state) return known.record;
+    const later = longer.state.environment.storms.filter(({ startDay }) => startDay > end);
+    const { environment } = state;
+    const record = { environment: { ...environment, storms: [...environment.storms, ...later] } };
+    this.goesOn.set(state, { after: longer.state, record });
+    return record;
+  }
+
+  /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
+  private letRain(seconds: number): boolean {
+    this.rains.isMoving = false;
+    if (!this.place || !this.stage.mayRain) return false;
+    let changed = false;
+    this.colonies.forEach((colony, i) => {
+      const shower = this.rains.pass(colony, this.place!, {
+        record: this.recordOver(colony),
+        day: this.livesAt?.() ?? this.day,
+        seed: this.seed,
+        storm: this.storms[i] ?? 0,
+        seconds,
+        // Whoever wants a picture that rests sees what the rain leaves, and no drops.
+        skims: this.skims || this.playing || this.calm,
+      });
+      if (shower === undefined) return;
+      this.stage.setRain(colony.town, shower);
+      changed = true;
+    });
+    // From far above, nobody sees it fall, and the next moment of the page is soon enough.
+    return changed && this.position > SEA_MOVES_FROM;
+  }
+
+  /** How much faster than usual everybody outside goes about it, because it rains on them. */
+  private hurry(): number {
+    const { stage } = this;
+    return 1 + HURRIES * smoothstep(0.5, 8, stage.rainOver(this.lead?.town ?? stage.town));
   }
 
   /** Proportions of the part of the canvas that nothing covers. */
@@ -1251,6 +1327,8 @@ export class ColonyView {
       eye: { x: position.x, y: position.y, z: position.z },
       facing: Math.atan2(ahead.x, ahead.z),
       storm: this.storms[lead ? this.colonies.indexOf(lead) : 0] ?? 0,
+      // Rain is heard also by those for whom no drops are drawn. While days race by, nobody could follow.
+      rains: lead && !this.playing && !this.skims ? this.rains.rateOver(lead) : 0,
       seaSeconds: seconds ?? this.seaSeconds,
       playing: this.playing,
     });

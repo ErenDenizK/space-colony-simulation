@@ -45,7 +45,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -310,6 +310,8 @@ export class Town {
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
   readonly floor: Floor;
+  /** Another number whenever something has grown or gone. The rain looks at the roofs again then. */
+  shape = 0;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
@@ -564,6 +566,7 @@ export class Town {
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
     this.aprons = placements.map((_, row) => apron(row));
+    this.shape = this.grown.reduce((sum, stands, row) => sum + stands * (row + 1), 0);
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -653,6 +656,28 @@ export class Town {
   }
 
   /**
+   * Changes a few rows of `setSettlement`: how much of each stands, and which version it is. Nothing
+   * is laid out anew for that, so people may do it in any picture.
+   */
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    let hasChanged = false;
+    const placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      if (!now || (now.variant === p.variant && now.grown === this.grown[row])) return p;
+      hasChanged = true;
+      // Cloth takes light from the ground around it, as far as it hangs.
+      if (now.grown !== this.grown[row]) this.poolsStale = true;
+      this.grown[row] = now.grown;
+      return now.variant === p.variant ? p : { ...p, variant: now.variant };
+    });
+    if (!hasChanged) return;
+    this.placements = placements;
+    this.copiesStale = true;
+    this.shadowsStale = true;
+    this.lampStale = true;
+  }
+
+  /**
    * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
    * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
    */
@@ -685,6 +710,18 @@ export class Town {
     return [...new Set(all)];
   }
 
+  /**
+   * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
+   * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
+   */
+  drawShelter(camera: Camera): void {
+    this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
+    this.traffic.depths.visible = false;
+    this.tools.renderer.render(this.tools.shadows, camera);
+    // What the star's maps have chosen is no longer what is shown.
+    this.shadowsStale = true;
+  }
+
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
   setTraffic(placements: readonly Placement[], shadows = true): void {
     const turn = new Quaternion();
@@ -695,7 +732,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        p.dug ? 2 : 1,
+        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,
       motion: p.motion,

@@ -4,6 +4,23 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: One house, after a doubter had looked
+
+- **The tests were green, and people walked through the house.** Every rehearsal but the one in the tests had it, and some 1,500 pictures of one stretch showed somebody in a cart. The tests asked what the builder had thought of. The doubter asked what the promise says, in six rehearsals, and wrote a probe that looks at every picture. All repairs were then measured with that probe.
+- **A repair in a crowded yard moves the fault.** Carts off the way stood in the road of the gate, then in a rack, then where a wagon turns. It took four rounds. Try several places in the program and take the first that is free, and do not look for one good number.
+- **Another person went on with the work.** At a step of the calendar, errands are given out anew. The panel of one builder jumped 134 m to somebody else, once in a stretch of 25 minutes. Whoever is in the middle of something keeps it now.
+- **Half the cost of a picture was one question, asked again and again.** Every tool on a parked wagon asked for the height of the ground below it. A profile showed that at once, and nobody would have guessed it.
+- **The last pictures found three faults that no test had asked for.** Poles came out through the roof of the porch, the dolly came out through its front, and a finished house was built again from its first pole after a page had slept. All were seen only because the pictures for Eren were drawn from other places than before. Draw the pictures for him before the last run of the tests, and not after it.
+- **A mark in a probe is a claim, too.** "A scaffold leaps" and "a bundle vanishes" were faults of the probe. Look at one case before you repair it.
+
+## 2026-12-27: One house, act by act
+
+- **The picture was right before it was drawn.** A test that looked at every picture of ten minutes found people who cut a corner of the cloth, and others who walked from the yard to a site straight through everything. No single picture would have shown either.
+- **A drawing that waits in line says nothing.** Its log stays empty until it begins, which looked like a crash. Look at the processes, and not only at the log.
+- **A limit that has to be widened again and again is a finding.** A test said that bars move too far from people, and the limit went up twice. A look at the numbers showed bars for the roof in the air 7.5 m from anybody.
+- **A missing factor in a mark made poles appear whole.** The acts had been there all along, and the shader read them as finished.
+- **An act that does not fit into the 63 steps of a copy needed a copy of its own,** and not a new number in the program for objects.
+
 ## 2026-12-27: Looking back at the way of working
 
 - **A fast road is worth nothing while a slow one lies beside it.** The workshop on the Mac drew six pictures in half a minute, and still helpers spent 82% of the next hour and a half in calls of more than 20 seconds, more than in the two days before it opened (61%). Three causes, each a line of ours: a closed workshop sent everybody to this machine at once, one missing answer kept them here for twenty minutes, and `tools/turns.ts`, which our own briefs told them to use, drew here in any case. Now jobs wait in line while the Mac measures, and `turns.ts` lets tools ask the workshop first. Measure after each repair whether the thing itself got better, not whether the tool works. An hour later it had not: over 80% still. The larger cause was that the Mac closed its workshop six times in that hour to measure frame times, for more than half of it. The next one is ours: each helper ran the whole suite several times.
@@ -454,3 +471,15 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **One picture says little about cost.** The same town took 175 to 274 ms in single drawings, together with other work on the Mac. Forty drawings from an eye that stands still agreed within 2 ms, and only they showed what the stones cost.
 - **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
 - **A frame that shows another home has a cause, and it need not be the obvious one.** Five loved frames had moved. Two moved only because homes vary now. The other three still moved after that was repaired, because the search for a town met deeper gullies. Comparing the places of all homes in both trees took a minute and named both causes.
+
+## 2026-12-28: A review of the first house
+
+- **A counter in the key of a cache undid the cache for every town.** The works of a founding counted each settled moment as a change, also where nobody builds, and every test passed. Only counting the calls showed it. A test for a cache has to count.
+- **A test that looks for people near a thing says nothing about a thing that is gone.** Panels, vanished bars, and a house that ends right before a step of the calendar were not watched. In 6 of 197 houses, the end lies that close to a step.
+
+## 2026-12-28: Rain that a viewer believes
+
+- **A viewer who knew nothing found what thirteen still pictures had hidden.** In a film, the sky was exchanged instead of coming nearer. The cause was one number for all of the sky. Since the cloud of a shower has a place, front, light, curtain, and rear need no timing of their own.
+- **Switch things off before believing a cause.** The horizon jumped by 20 of 255 within four frames. Two likely causes were named, and one was repaired in vain. Then three small jobs for the Mac, each with one part switched off, and a list of all shared numbers for each frame cleared the suspects. It was mist that the star lit through gaps in the clouds above the shower. No still picture shows such a jump, but the mean brightness of each frame does.
+- **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
+- **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
