@@ -265,4 +265,29 @@ describe('copies that show meshes for near and far', () => {
     copies.set([copyOf(model, 5000, 0)]);
     expect(casts(model.levels[0]!)).toBe(false);
   });
+
+  it('ask for finer meshes only while the eye comes closer', () => {
+    const asked: number[] = [];
+    const levels = [0, 0.05, 0.4].map((error) => ({
+      ...modelWith(null).levels[0]!,
+      error,
+      mesh: error === 0.4 ? modelWith(null).levels[0]!.mesh : null,
+      request: () => asked.push(error),
+    }));
+    const copies = new Copies(() => materials);
+    copies.set([{ ...copyOf({ ...modelWith(null), levels }, 0, 0), motion: undefined }]);
+    const look = (z: number): number[] => {
+      const eye = camera.clone();
+      eye.position.set(0, 1, z);
+      eye.updateMatrixWorld();
+      asked.length = 0;
+      copies.choose(eye, 1000);
+      copies.askAhead();
+      return [...asked];
+    };
+    // From here the plainest one is good enough, and it would be at half the way.
+    expect(look(700)).toEqual([0.4]);
+    expect(look(400)).toEqual([0.05]);
+    expect(look(500)).toEqual([]);
+  });
 });

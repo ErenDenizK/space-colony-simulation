@@ -24,8 +24,8 @@ import {
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { isCut, wreckIn } from './neglect.ts';
 import { BAR_MOST } from './objects/corners.ts';
-import type { Arrival } from './objects/library.ts';
-import type { ObjectMesh, ObjectModel } from './objects/model.ts';
+import { meshesOnTheWay, type Arrival } from './objects/library.ts';
+import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 import type { RaisedModel } from './objects/raising.ts';
@@ -34,6 +34,12 @@ import type { RaisedModel } from './objects/raising.ts';
 const ERROR_PIXELS = 1.5;
 /** Largest error of a mesh in a map of shadows, in points of the map. */
 const CAST_TEXELS = 0.8;
+/**
+ * While the eye comes closer, the mesh that it will ask for at this share of the way is on its way
+ * already, unless so many others are.
+ */
+const AHEAD = 0.5;
+const MOST_ON_THE_WAY = 4;
 /** A program that can leave holes comes later, so that whatever is whole can hide things from it. */
 const AFTER_WHOLE = 1;
 /** What `rests` holds for a copy that stands still. */
@@ -120,6 +126,9 @@ interface Batch {
   levels: (Shown | null)[];
   /** Which mesh each copy showed last. */
   last: Int8Array;
+  /** Largest error that the nearest copy in the picture may have, in meters, and the one before it. */
+  finest: number;
+  before: number;
   stale: boolean;
 }
 
@@ -300,6 +309,8 @@ export class Copies {
       seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
       levels: model.levels.map(() => null),
       last: new Int8Array(capacity),
+      finest: Infinity,
+      before: Infinity,
       stale: true,
     };
     this.batches.set(model, batch);
@@ -402,8 +413,7 @@ export class Copies {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
     if (joints && REST in joints.motions && joints.address === null) return -1;
-    let wanted = 0;
-    while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+    const wanted = levels.indexOf(wantedOf(model, error));
     if (levels[wanted]!.mesh) return wanted;
     if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) levels[wanted]!.request();
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
@@ -424,14 +434,17 @@ export class Copies {
       this.settle(batch);
       let changed = batch.stale;
       const nearest = model.levels.map(() => Infinity);
+      batch.before = batch.finest;
+      batch.finest = Infinity;
       for (let i = 0; i < batch.count; i += 1) {
         sphere.center.fromArray(spheres, i * 4);
         sphere.radius = spheres[i * 4 + 3]!;
         const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
-        const level = this.frustum.intersectsSphere(sphere)
-          ? this.available(batch, (ERROR_PIXELS * away) / (perRadian * scales[i]!), false)
-          : -1;
+        const error = (ERROR_PIXELS * away) / (perRadian * scales[i]!);
+        const isSeen = this.frustum.intersectsSphere(sphere);
+        if (isSeen) batch.finest = Math.min(batch.finest, error);
+        const level = isSeen ? this.available(batch, error, false) : -1;
         if (level >= 0)
           nearest[level] = Math.min(nearest[level]!, Math.max(middle - sphere.radius, 0));
         if (last[i] !== level) {
@@ -449,6 +462,19 @@ export class Copies {
         if (shown && count > 0) dress(shown, batch.materials, nearest[i]! / perRadian);
         this.triangles += (count * (model.levels[i]!.mesh?.geometry.index?.count ?? 0)) / 3;
       });
+    }
+  }
+
+  /**
+   * Asks for finer meshes of what the eye has come closer to since the last picture, the nearest
+   * first. Call it after `choose`.
+   */
+  askAhead(): void {
+    const closer = [...this.batches.values()].filter(({ finest, before }) => finest < before);
+    closer.sort((a, b) => a.finest - b.finest);
+    for (const { model, finest } of closer) {
+      if (meshesOnTheWay() >= MOST_ON_THE_WAY) return;
+      wantedOf(model, finest * AHEAD).request();
     }
   }
 
@@ -512,6 +538,10 @@ export class Copies {
     return isAny;
   }
 }
+
+/** The plainest level that is good enough for some error, in meters. */
+const wantedOf = ({ levels }: ObjectModel, error: number): Level =>
+  levels.findLast((level) => level.error <= error) ?? levels[0]!;
 
 const sphereAt = (spheres: Float32Array, i: number): Sphere =>
   new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]);

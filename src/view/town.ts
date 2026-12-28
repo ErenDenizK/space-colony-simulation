@@ -604,9 +604,13 @@ export class Town {
     ];
   }
 
-  /** Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. */
-  choose(camera: PerspectiveCamera, perRadian: number): void {
+  /**
+   * Chooses how exactly everything is drawn for this eye. `perRadian` is in device pixels. Finer
+   * meshes come before a moving eye needs them if it `asksAhead`.
+   */
+  choose(camera: PerspectiveCamera, perRadian: number, asksAhead = false): void {
     this.copies.choose(camera, perRadian);
+    if (asksAhead) this.copies.askAhead();
     this.traffic.choose(camera, perRadian);
     this.strewn.choose(camera, perRadian);
   }
@@ -632,6 +636,10 @@ export class Town {
     marks: (row: number) => number = () => 0,
     apron: (row: number) => number = () => 1,
   ): void {
+    // Long before somebody builds a thing, its plainest mesh is there, so it is never missing.
+    if (placements.length !== this.placements.length)
+      for (const model of new Set(placements.map((p) => objectModel(p.kind, p.variant))))
+        model.levels.at(-1)?.request();
     this.placements = placements;
     this.grown = placements.map((_, row) => growth(row));
     this.worn = placements.map((_, row) => wear(row));

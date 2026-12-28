@@ -7,6 +7,7 @@ import type { JointsEntry, LevelEntry } from './manifest.ts';
 import { meshOf, type Level, type ModelJoints, type ObjectModel } from './model.ts';
 import { MOTIONS } from './motions.ts';
 import { decodeLayers, setOutline, type KnownOutline, type OutlineEntry } from './outline.ts';
+import { isTorn } from './torn.ts';
 import { decodeTracks } from './tracks.ts';
 
 /** Reads a file of meshes. Tests read from the disk instead. */
@@ -54,20 +55,24 @@ async function unpacked(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** Reads a file once, for everybody who needs a part of it. */
+function fetchFile(file: string): Promise<ArrayBuffer> {
+  const known = files.get(file);
+  if (known) return known;
+  const bytes = read(file);
+  files.set(file, bytes);
+  // Nothing is lost for good when the network fails for a moment.
+  bytes.catch(() => files.delete(file));
+  return bytes;
+}
+
 /** Reads one part of a file, or all of it without a length. */
 async function fetchPart({
   file,
   start = 0,
   length = Infinity,
 }: Pick<LevelEntry, 'file'> & Partial<LevelEntry>): Promise<Uint8Array> {
-  let bytes = files.get(file);
-  if (!bytes) {
-    bytes = read(file);
-    files.set(file, bytes);
-    // Nothing is lost for good when the network fails for a moment.
-    bytes.catch(() => files.delete(file));
-  }
-  return unpacked((await bytes).slice(start, start + length));
+  return unpacked((await fetchFile(file)).slice(start, start + length));
 }
 
 /**
@@ -150,21 +155,18 @@ function knownOutline({ foot, ends, contact }: OutlineEntry): KnownOutline {
 }
 
 /**
- * Walls of hulls are made of thin rows. In this mesh there are gaps between the rows, and up to 15
- * times as much of the lit rooms shows from behind as in the finest one. A finer one stands in for it.
- */
-const TORN = { homes: /^home-hull-/, errorMeters: 0.5 };
-
-export const isTorn = (id: string, { error }: LevelEntry): boolean =>
-  error === TORN.errorMeters && TORN.homes.test(id);
-
-/**
  * The versions of a design that are made, called by its name and a number from 0. There are none
  * as long as nobody has written its recipe.
  */
 export function versionsOf(name: string): string[] {
   const ids = Object.keys(manifest).filter((id) => id.replace(/-\d+$/, '') === name);
   return ids.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+}
+
+/** Loads the plainest mesh of every object, which lie in one small file. */
+export function askForPlainest(): void {
+  const [first] = Object.values(manifest);
+  if (first) void fetchFile(first.levels.at(-1)!.file).catch(() => undefined);
 }
 
 export function designedModel(id: string): ObjectModel {
