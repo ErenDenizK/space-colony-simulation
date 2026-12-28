@@ -224,11 +224,11 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     deckSteps: 26,
     shadowSize: 2048,
     floorSize: 1536,
-    soilSize: 768,
+    soilSize: 1024,
     terrainSegments: 560,
     settledSize: 1024,
     nearStep: 0.3125,
-    pages: 768,
+    pages: 512,
     weatherSize: 4096,
   },
   // Between the two in what it takes, but above all in memory: where that runs out, a tablet ends the
