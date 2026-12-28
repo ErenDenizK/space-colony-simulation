@@ -356,7 +356,11 @@ WebGL 2 promises 16 textures for each program, and a real card may allow no more
 
 `npm run shaders` compiles and links every version of every program in a real browser. It ends with an error where one fails, and names the line and the file that it comes from. The test and the tool share one list, `tools/cost/programs.ts`. A new program or switch goes in there, and the test finds a program that is missing. CI runs both.
 
-`npm run flow` builds the page and visits it as a person would: open it, choose a world, land, watch the first days, go to a street, walk, turn, pass a hundred years, go to space and back, and come again another day. For each step it prints how long the first picture and the whole world took, how long a click waited for its answer, and every gap between two pictures above 50 ms. The longest gaps are told with what filled them, and `--profile` adds the places in the code. `node tools/flow.ts compare a.json b.json` puts two builds next to each other. The page knows nothing of the tool: `tools/flow/probe.ts` measures the methods of the few large objects and the calls to the card from outside, so a method that is renamed shows up under its new name. The walk finds its way by the names of the keys on the page, in `tools/flow/walk.ts`, and those have to follow when the page changes. Limits stand in `tools/flow/limits.json`. A build that breaks one ends the walk with an error, and `null` sets none.
+`npm run flow` builds the page and visits it as a person would: open it, land on Maren, try another luck and a storm, choose Mars, land, watch the first days, go to a street, walk, turn, pass a hundred years, go to space and back, look through each eye, turn the page, leave it and come back, and come again another day. For each step it prints how long the first picture and the whole world took, how long a hand waited for its answer, and every gap between two pictures above 50 ms. The longest gaps are told with what filled them, and `--profile` adds the places in the code. `node tools/flow.ts compare a.json b.json` puts two builds next to each other. `--address https://...` walks through a page that is out.
+
+An answer is a change that belongs to the hand: something on the page that had kept still until then, a turn in the way of the eye, or a leap in the years (`tools/flow/answers.ts`). Wheels, drags, and keys are judged only from rest. Whatever only a style sheet does, such as the look of a key under the mouse, does not count. A still picture is found by its size: an image or an SVG that covers a quarter of the page and its middle, or anything else as large that carries `data-still`. The live picture counts once `#view` is no longer clear. A browser without a window never hides a page, so on leaving the walk tells the page that it is hidden and gives it no pictures.
+
+The page knows nothing of the tool: `tools/flow/probe.ts` measures the methods of the few large objects and the calls to the card from outside, so a method that is renamed shows up under its new name. The walk finds its way by the names of the keys on the page, in `tools/flow/walk.ts`, and those have to follow when the page changes. Limits stand in `tools/flow/limits.json`. A build that breaks one ends the walk with an error, and `null` sets none.
 
 **Without a graphics card, `npm run flow` draws nothing**, so its numbers are the work of the processor alone. `node tools/workshop.ts flow <folder>` sends the walk to the Mac, which does nothing else while it runs.
 
@@ -370,11 +374,15 @@ Until the card is done, the last picture stays. After that, a picture leaves out
 
 A finished program is not enough on Apple cards, which build the last part at the first draw. `src/view/first-draws.ts` therefore draws one triangle without size with each of them, into tiny images of the same kind. `Stage.firstUses` lists the uses. The other eyes follow when all of that is done, and `Eyes` opens none of them before it can be drawn.
 
+`npm run land` lands on a few planets without a card and fails if a picture needed a program that nobody had foreseen. It cannot say how long a real card takes.
+
 ### The opening
 
 The page file holds a still picture, one line of words, and a small script, `src/app/arrival/early.ts`, which `tools/arrival/plugin.ts` writes into it. `Visit` tells it each step through `window.arrival` and lets the live picture fade in once the card has drawn it. `src/view/orbit-view.ts` holds the numbers of the eye in orbit without three.js, so that both pictures agree. After a change to a planet or to how it looks from orbit, run `node tools/stills.ts` ([decision 0083](decisions/0083-the-page-opens-with-its-world.md)).
 
-`npm run land` lands on a few planets without a card and fails if a picture needed a program that nobody had foreseen. It cannot say how long a real card takes.
+### Builds that go out
+
+`npm run publish:pages -- <order>` makes a build that somebody can enter, and keeps it next to earlier ones. It works in `output/pages`, a repository of its own whose branch `pages` is always one commit, and only `push` sends anything. `tools/publish/site.ts` knows the folder, `branch.ts` git, `gate.ts` what a build has to pass, and `pages.ts` the two pages that lead to a build. `start/index.html` is the page from which Eren enters, the only one in Turkish, and `src/app/from-start.ts` is what a visit from there needs in the program: a way back, and the way down to the town. The head of `tools/publish.ts` lists all orders, and [Builds that one can enter](working/builds.md) says when to use which. With `?numbers` in the address, one line at the upper edge shows the build, the card, the size of the picture, pictures a second, and the longest gap of the last ten seconds.
 
 ### The descent
 

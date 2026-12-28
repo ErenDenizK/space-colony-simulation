@@ -746,7 +746,7 @@ export class Stage {
   /** Size of the canvas in device pixels, and how many of them make one pixel of the page. */
   private readonly canvasSize = { width: 1, height: 1, ratio: 1 };
   /** Width of a picture as a share of the width of the canvas. */
-  private scale = 1;
+  scale = 1;
 
   private sceneTarget: WebGLRenderTarget | null = null;
   private airTarget: WebGLRenderTarget | null = null;

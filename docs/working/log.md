@@ -473,3 +473,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Safari can end a page and load it again without a word.** The page cannot know why. It keeps a note while somebody is inside and takes it back when they leave, so a note that is left over means a visit that broke off.
 - **A larger invisible area for fingers does not reach out of a pane of glass.** Panes cut whatever leaves them, so the bars themselves had to grow.
 - **The workshop may be away for some minutes, and then `tools/shoot.ts` draws here.** Pictures of a Mac took 40 s each that way. `said.json` shows it: look at `ms` before trusting a time.
+
+## 2026-12-28: Builds that go out
+
+- **A commit without a past sends everything again.** Git compares with what the server has only along the history, so each delivery, and even a step back, sent all 118 MB. In a repository that counts as shallow, it compares the files too, and a step back sends a few kilobytes.
+- **A browser without a window never hides a page.** Another tab in front, a minimized window, and a frozen page changed nothing. The walk now tells the page itself.
+- **The first picture after a click is no answer, and neither is the first change.** Clocks and lists change all the time, and an eye in flight follows the hand before. Only what had kept still counts, and a hand counts only from rest.
+- **Whoever wraps the page into another one loses what the page does first.** The start page opened the program inside of itself, and would have hidden the still picture just where Eren enters.
