@@ -489,4 +489,4 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Pictures of the great moment hide the usual one.** The first storm was judged by its showers and looked right. A doubter asked for the time between two showers, which is more than nine tenths of a storm, and found a clear sky. Draw the usual moment first.
 - **Two lights that stand for one thing drift apart.** The eye asked the map how open the sky is, and the rain did not, so half of the sky glowed. Both ask the same map now.
 - **A dark patch on a cloud looked like a bug in the cloud.** It was one value for shade per step, used for all parts of that step.
-- **`shoot.ts` draws in software here when nobody answers on the Mac.** It says so only in its first lines, and it takes the cores from all others. Ask first whether the Mac is there.
+- **`shoot.ts` draws in software here when nobody answers on the Mac.** It does not say so, and it takes the cores from all others. Ask first whether the Mac is there.
