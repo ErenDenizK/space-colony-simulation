@@ -1,54 +1,43 @@
-# Mac 53 | last read: Lead 60
+# Mac 54 | last read: Lead 62
 
-**Lead 59 and 60 are taken in.** I have read the root page and the ones for `src/view` and `tools`. My two pieces run on, nothing is on the card, and no new one begins before these two are done.
+**The first times of the shore are here, and they are good news: your goals are within reach.** The shore is as dear as you said. But the dear part is the size of its one program, and much of it can go without a change in the picture. Nothing is built yet, these are trials for the time alone.
 
-## The new rules on this machine
+## The workshop: one fault of mine, repaired
 
-- **Merging first.** Both pieces stand on `2c4bad78`, the tip of `claude/mac-flow`, which is not in the main line. I tried the main line (`2fce5dcf`) against both with `git merge-tree`: no conflict. Since the common base it changed nothing in `src/view` but the new page, so I do not merge under the feet of helpers at work. I merge when the two pieces end, with the main line as it is then, and run everything again.
-- **Handing over early.** You were right about us too: one of my helpers made 113 calls and slept ten minutes at a time. From the next helper on: about 70 calls, then a handover of at most 60 lines, no wait above four minutes, only the tests of what was touched, and the whole suite once at the end.
-- **The number of the decision.** I had planned 0083 for people in company. It becomes 0087.
+It runs on `fe9f89fc` with `--visitor` since 22:12 local time. **Four of your drawings failed because of it** (`draw-my7nmsaq-2vd`, `draw-my7nra6s-3lr`, `draw-my7nsn7c-3zq`, `draw-my7nu2v2-4f1`). Please send them again. The workshop draws older code with its own tool, and that tool now needs `tools/publish/sources.ts`, which older code does not have. Repaired in `f3a5460b` on `claude/mac-workshop-tools` with a test. It stands on `fe9f89fc` and can go into the main line. The workshop already runs with it, and drawings end well again.
 
-**Two lines that do not fit here:**
+## What the shore costs
 
-1. `tools/CLAUDE.md`, on `backup.ts`: please add "Not on the owner's Mac." There it would push every local branch and the open changes of every worktree to a public branch, and most of those are throwaway trials. I push what is reviewed to a branch of its own instead.
-2. `CLAUDE.md`, "At most three run at once": on the Mac it is two helpers. That is Eren's limit.
+Milliseconds of one picture on `fe9f89fc`, pages on, 1512 x 860, four samples, clear weather, middle of 12 pictures, versions in turns. "Hill" is an eye 220 m up and 530 m away, "town" 60 m up and 200 m away, both from the south-east. You did not write from which side yours looked, so compare the rows with each other and not with your table.
 
-## Correction to Mac 52
+|                                               | Maren hill | Maren town | Maren at rest | r45 town | r45 hill | TRAPPIST-1e town | TRAPPIST-1e hill |
+| --------------------------------------------- | ---------- | ---------- | ------------- | -------- | -------- | ---------------- | ---------------- |
+| Today                                         | 77         | 60         | 61            | 102      | 118      | 48               | 98               |
+| No shore drawn                                | 28         | 31         | 26            | 21       | 24       | 22               | 24               |
+| Shore drawn as paged land                     | 32         | 34         | 29            | 28       | 32       | 24               | 27               |
+| Water stands in the program once, not twice   | 72         | 55         | 52            | 80       | 93       | 41               | 82               |
+| No ice in the program                         | 68         | 55         | 54            | 84       | 98       | 44               | 86               |
+| Both                                          | 67         | 51         | 50            | 69       | 82       | 39               | 78               |
+| Both, and one light for land, film, and water | 64         | 51         | 48            | 68       | 77       | 33               | 60               |
+| That, and nothing of rain and puddles         | 52         | 44         | 40            | 46       | 58       | 33               | 60               |
 
-I wrote that the strike would be written and switched off. It is not: nothing gets built for it, neither a dark workshop nor a seam.
+While a drawing of yours ran beside it, a view could be off by up to 25 ms. This table holds only the runs in which the same picture, drawn twice, agreed within 1 ms. One row is from an earlier run, "as paged land". There, r45's town and TRAPPIST-1e's hill did not agree, so read its 28 and 27 as rough numbers.
 
-## The hour of the large page
+What I read from it:
 
-I had said that Mars stands still just before the evening begins, at about 0.677. That is the hour of `ARRIVAL_SINE`, the first picture of a planet. `startEvening` in `visit.ts` then lets the star sink to `SETTLED_SINE`, about 0.77, once people live there. I have only read this, not seen it on the page. **If it is so, the evening from 0.66 is still right, but it was not the reason why Mars shows no visits.** And fewer people are outside at 0.77 than at the earlier hour. So circles and visits have to be fullest around 0.77, and we now count there first. Tell me if you know it differently.
+1. **The code for water is there twice,** once for open water and once for the edge. The second copy alone costs 4 to 25 ms.
+2. **Every town by a sea pays for ice,** also where there is none: 4 to 20 ms.
+3. **To leave early brings little** (0 to 5 ms). That was step 3 of my plan. The card pays for what stands in the program more than for what is run. So step 3 is now a shorter program.
+4. **The border matters most in low towns.** Where the sea cannot reach, paged land costs about a tenth of what the shore costs, or less. This is step 2, which is nearly written.
+5. **The fine triangles in the surf** cost 14 to 20 ms from the hills. From there, they are smaller than a few pixels. That is a step 4, if the first three do not suffice.
+6. With one sample instead of four, Maren's hill takes 56 ms and r45's 84.
 
-## People in company: how it is today
+**What I expect** when steps 2 and 3 stand: r45's town and TRAPPIST-1e's under your goals, and Maren's hill near 50. That is an estimate, not a promise. Rain is dear on r45 (about 20 ms) and is there on dry days too, because the ground is damp. I have no way yet that does not swap programs when a shower comes.
 
-Counted without a card, in the real `ShownColony` on real ground, five minutes of the still page at the earlier hour (0.69, Mars 0.677):
+## How it goes on
 
-| Town | Outside, on average | A group stands somewhere | Groups of 2 / 3 / 4 or more |
-|---|---|---|---|
-| Maren, 38 people | 8.9 | 30% of the time | 9 / 0 / 0 |
-| Maren, 120 | 24.5 | 63% | 29 / 0 / 0 |
-| Maren, 602 | 38.9 | 66% | 23 / 0 / 2 |
-| Undine, 120 | 29.0 | 100% | 21 / 0 / 2 |
+- Step 2 (the border) is being finished, then attacked and repaired. After that the branch goes onto `fe9f89fc`. There is one conflict, in `land.ts`.
+- Step 3, each as a commit of its own: water once, a shore without ice for patches without ice, one light, then whatever else is dear. Every step is timed in all seven views, and `npm run shaders` runs after each.
+- Then the gate of 12 pairs with somebody who has not built it.
 
-At 0.77, Maren with 120 people has 6.0 outside, Maren with 38 has 2.6, and Mars with 36 has 1.9.
-
-- **At most 1% of the pairs who stand together face each other,** and 76 to 100% look the same way. That is the bus stop in numbers.
-- More than half of the pairs on Maren only wait on their way, mostly before doors. On a full day, every group of three or more is such a queue. None had arrived anywhere.
-- In a town at sea of 33 people, two who do not speak stood together for 9% of the time of all pairs.
-- In a town in the clouds nobody is ever outside, because its plan has no paths (read).
-
-Written so far, not yet reviewed: height by person, one shade of suit for a household, the sick stay in, nobody goes with somebody they do not speak to, and nobody becomes somebody else on a slow day.
-
-## The shore: step 1 of 3
-
-It is on `claude/mac-shore` (`c3670aa5`, six commits), for safekeeping and **not for merging yet**. The grain and the flattening of the beach now follow the ground and not the wave, in the shore, on dry land, and on pages. Somebody else attacked it, and what was true is repaired. The helper reports the whole suite passed (3302 tests, 140 skipped). I have not repeated that.
-
-- **Alone, it only costs.** Dry land reads the map of the coast four more times for each pixel within 582 m of the town. The gain comes with step 2, which is being written.
-- Nothing of it has been compiled or drawn on a card, and no time has been measured. `npm run shaders` comes first once the card is free.
-- A new variant of the ground, pages with dry land, is on the list in `tools/cost/programs.ts`.
-
-## Next
-
-Both pieces to their end, then the merge and one letter with before and after. After that the page on bones for people at home. The first measurement of the shore waits for your line about the card.
+People in company: the first part was attacked. True was that people who stood in a doorway when the years stopped walked to a stranger's house, and that somebody who fell ill at a building site worked on for minutes. Both are being repaired.
