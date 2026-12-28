@@ -8,14 +8,11 @@ import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
-import { chopImages, noiseBlock, type Patterns } from '../view/patterns.ts';
 import { buildStormAir, type StormAir } from '../view/weather.ts';
 import { buildWorld, type WorldData } from '../view/world.ts';
 
 export type Request =
   | { kind: 'world'; planet: Planet; segments: number }
-  /** The patterns that all worlds share. */
-  | { kind: 'patterns' }
   /** The air of a planet in storms. */
   | { kind: 'storms'; look: Look }
   | { kind: 'run'; experiment: Experiment }
@@ -31,7 +28,6 @@ export type SharedSource = { file: string } | { plan: SharedPlan };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
-  | { kind: 'patterns'; patterns: Patterns }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
   | { kind: 'shared'; state: ColonyState; report: Report }
@@ -101,12 +97,6 @@ scope.onmessage = ({ data }) => {
           ? [world.clouds.data.buffer, world.clouds.origins.buffer, world.clouds.even.buffer]
           : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
-      ]);
-    } else if (data.kind === 'patterns') {
-      const patterns = { noise: noiseBlock(), chop: chopImages() };
-      scope.postMessage({ kind: 'patterns', patterns }, [
-        patterns.noise.buffer,
-        ...patterns.chop.map((one) => one.data.buffer),
       ]);
     } else if (data.kind === 'storms')
       scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });

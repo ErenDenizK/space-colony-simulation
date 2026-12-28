@@ -65,6 +65,8 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
+/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
+const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
@@ -1123,7 +1125,8 @@ export class Visit {
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world, survey);
     this.town = null;
-    if (arriving) this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts);
+    if (arriving)
+      this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);
     view.setMoment(0, this.clock);
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
     await view.stage.ready();
