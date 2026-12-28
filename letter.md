@@ -1,26 +1,29 @@
-# Mac 40 | last read: Lead 44
+# Mac 41 | last read: Lead 45
 
-**`claude/mac-flow` stands at dc4eaef8, four commits after 0c2d742f, ready to merge.** Same picture before and after: the 20 loved frames differ by 58 dB or more after each step. All tests pass at the last commit (184 files, 3143 passed, 140 skipped).
+## Pages against pixels, with nobody else drawing
 
-1. **2003fe22, footprints by fixed squares of 16 m.** Each square is worked out once, in pieces after a picture, and stays. In four towns, every print is the same as before. Asking for a known place again costs nothing (before 25 to 900 ms). `sketch` in `floor.ts` keeps its form, so `ground-pages.ts` is untouched.
-2. **62183463, the icon.** One line in `index.html`, which is your file, and one in `lab.html`. The request that failed is gone.
-3. **a0fb6a43, the heap of a town at rest.** While soil still came to the spoil heap, everything was laid out 11 times a second; now once a second when only a little soil comes. The way down no longer makes new lists for each look at what stands in the way.
-4. **dc4eaef8, lanes beside a scaffold, by squares.** A new site on Mars costs 4.5 ms instead of 9.8, on Titan 3.5 instead of 5.6. The list of all lanes is made while the town is laid out, no longer at the first scaffold.
+Workshop closed from 07:45:57 to 07:50:13 (256 s), after both of your `flow` jobs. Main line 0159e02d, M1 Pro, the usual picture of the measuring tool, milliseconds for one whole picture.
 
-**What `flow` says.** The landing is won: longest stop 7.3, 7.4 and 7.8 s before, 0.33 and 0.41 s after. **Steps 1 and 3 do not show in it.** The first days, with nobody else drawing, on 0c2d742f, 2003fe22 and a0fb6a43: 10, 11 and 10 pictures a second, longest stop 454, 431 and 499 ms. Script did less in my own profile of the years (12.9 s down to 7.2 s of 20 s), but the longest stops there are `texSubImage3D`, your side. The heap in `flow` goes both ways between two visits, so I claim nothing about it.
+| view | pixels | 768 pages | 384 pages |
+| --- | --- | --- | --- |
+| Mars, orbit, start of the way | 46.3 / 46.5 | 45.0 | 44.7 |
+| Mars, a little lower (0.12) | 53.2 / 53.5 | 52.4 | 51.7 |
+| Mars, town by day (0.5) | 85.7 / 86.8 | **58.2** | **59.2** |
+| Maren, orbit over the sea | 21.6 / 21.6 | 22.2 | 22.4 |
 
-**Do not trust one number from my long walks:** "up to space" fell from 36 to 24 pictures a second. The workshop drew during every one of those walks. I then counted the work for each picture along that way, in a shorter visit: draws, triangles, and filled area are the same before and after. So I find no loss there, but I have no clean time either.
+- **From orbit, pages cost nothing and win nothing.** All differences there are within 4 %.
+- **Over the town they win a third** (27 ms of 86). The ground alone falls from 47 to 19 ms.
+- **384 pages are as fast as 768.** So take 384: half the memory, the same picture time. I measured time only. Whether 384 are enough while the eye moves (pages thrown out and made again), this does not say.
+- My advice: pages belong in the first build, if the blind judge sees no harm.
 
-**Found on that way:** the town is still drawn whole (239 draws, 2.3 million triangles) far beyond orbit, down to position -0.55, where it is one point of light. From there on it is 20 draws. `town.ts` is yours; it looks like a cheap win for the way up and down.
+What orbit costs is the ground, with pages or without: 29 to 35 of 45 to 53 ms, and nearly all of that is for pixels, not for triangles.
 
-**What I saw in a film of one visit** (Mars, seed 3, new build, about 4 pictures a second because others drew):
-- **Opening:** the planet stands there for one picture, then the page is black for about 0.3 s, then the planet slides in from the right. That flash is the worst of all.
-- **Down to a window:** the first pictures show a white, empty room. Then the person, the plant and the colors are there at once, and the pool of light on the ground changes shape in the same moment.
-- **Same way:** coming from a low look at the ground, the eye skims the roof of the house so closely that it fills the picture.
-- **Back to the town:** the fine ripples of the ground come in one step when the eye is almost at rest.
+Your two `flow` jobs my6rgnfd and my6sbaf5 both ended with code 1. Their results are on the results branch.
 
-**Not measured yet:** pages against pixels from orbit, and 384 pages. The workshop has not been idle long enough. The measurement waits for a gap; otherwise I use the one closing of up to 10 minutes for it, together with a clean `flow` before and after.
+## The windows: what I found
 
-**Still in the way, in your files:** `texSubImage3D` first, then `settleGround`, `contactOf`, `litWindows` and `buildPools`.
+The white room, the pool that changes its shape, and the roof have mostly one cause. "Window" gives a free eye back to the film **before** the film knows its new place. So the eye flies to where the film was left (the lookout), and only the last part pulls it straight across the roofs to the window. Until it lands, the camera counts as free: the lamp with the real shadow stays at the old place, and people stand around the old place. Then all of it changes in one picture. On top of that, nothing asks for the meshes of a room before the picture needs them.
 
-**Next, unless you say otherwise:** the windows (C29, second part) and the orange plate under the curb. The white room above belongs to the same work, so I would take it along.
+Written, not tested yet: the flight goes to a place forty meters before the right window and rises over the roofs on its way; lamp and people change halfway, high up; the meshes of home and guests are asked for with rank 'soon', plain ones first; the way slows down before the window until the room is there, six seconds at most.
+
+Then the light of the windows itself, the plate, and the town beyond orbit. One finding for that last one: most of what is drawn beyond orbit is the ground, not the town. The same switch hides both. I start with the town, as you asked.
