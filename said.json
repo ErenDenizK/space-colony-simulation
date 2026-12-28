@@ -1,0 +1,170 @@
+{
+  "mars": {
+    "ms": 5268,
+    "eye": [
+      -571,
+      25867,
+      21374
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.34,
+    "error": 0,
+    "triangles": 16396101,
+    "calls": 1322,
+    "textures": 10,
+    "pages": {
+      "kept": 297,
+      "drawn": 297
+    }
+  },
+  "venus": {
+    "ms": 1449,
+    "eye": [
+      3582,
+      33961,
+      29016
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.33,
+    "error": 0,
+    "triangles": 24,
+    "calls": 21,
+    "textures": 8,
+    "pages": {
+      "kept": 0,
+      "drawn": 0
+    }
+  },
+  "trappist-1e": {
+    "ms": 4609,
+    "eye": [
+      27597,
+      33928,
+      4999
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.16,
+    "error": 0,
+    "triangles": 17018378,
+    "calls": 2371,
+    "textures": 13,
+    "pages": {
+      "kept": 245,
+      "drawn": 245
+    }
+  },
+  "titan": {
+    "ms": 2969,
+    "eye": [
+      -55666,
+      9486,
+      -34401
+    ],
+    "lens": {
+      "fieldOfView": 35.70458848779421,
+      "shift": [
+        0,
+        0
+      ]
+    },
+    "star": 0.31,
+    "error": 0,
+    "triangles": 13545853,
+    "calls": 846,
+    "textures": 11,
+    "pages": {
+      "kept": 138,
+      "drawn": 138
+    }
+  },
+  "starless": {
+    "ms": 4181,
+    "eye": [
+      31617,
+      39861,
+      9277
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 1,
+    "error": 0,
+    "triangles": 17450131,
+    "calls": 1837,
+    "textures": 13,
+    "pages": {
+      "kept": 238,
+      "drawn": 238
+    }
+  },
+  "maren": {
+    "ms": 3775,
+    "eye": [
+      -84298,
+      12222,
+      1683
+    ],
+    "lens": {
+      "fieldOfView": 40.9633257877664,
+      "shift": [
+        0,
+        0
+      ]
+    },
+    "star": 0.34,
+    "error": 0,
+    "triangles": 15496018,
+    "calls": 1607,
+    "textures": 15,
+    "pages": {
+      "kept": 110,
+      "drawn": 110
+    }
+  },
+  "undine": {
+    "ms": 2575,
+    "eye": [
+      8631,
+      34162,
+      -26888
+    ],
+    "lens": {
+      "fieldOfView": 36,
+      "shift": [
+        0.10919117647058822,
+        0.12
+      ]
+    },
+    "star": 0.34,
+    "error": 0,
+    "triangles": 793061,
+    "calls": 153,
+    "textures": 15,
+    "pages": {
+      "kept": 0,
+      "drawn": 0
+    }
+  }
+}
