@@ -33,12 +33,12 @@ describe('a room that somebody comes to', () => {
     const home = made();
     const room = new RoomAhead();
     room.set(4, [home.model]);
-    room.look(0.1, () => true);
+    room.look(0.1, () => true, true);
     expect(room.isReady).toBe(false);
     home.arrive();
-    room.look(0.1, () => false);
+    room.look(0.1, () => false, true);
     expect(room.isReady).toBe(false);
-    room.look(0.1, () => true);
+    room.look(0.1, () => true, true);
     expect(room.isReady).toBe(true);
     // Somebody else comes in: they were not there before.
     room.set(4, [home.model, made().model]);
@@ -53,11 +53,11 @@ describe('a room that somebody comes to', () => {
     const room = new RoomAhead();
     room.set(4, [{ ...guest.model, joints } as unknown as ObjectModel]);
     atOnce(room.ask());
-    room.look(0.1, () => true);
+    room.look(0.1, () => true, true);
     expect(asked).toBe(1);
     expect(room.isReady).toBe(false);
     joints.address = 0;
-    room.look(0.1, () => true);
+    room.look(0.1, () => true, true);
     expect(room.isReady).toBe(true);
   });
 
@@ -65,8 +65,12 @@ describe('a room that somebody comes to', () => {
     const room = new RoomAhead();
     expect(room.isReady).toBe(true);
     room.set(4, [made().model]);
-    for (let i = 0; i < 70; i += 1) room.look(0.1, () => true);
+    for (let i = 0; i < 70; i += 1) room.look(0.1, () => true, true);
     expect(room.isReady).toBe(true);
+    room.set(6, [made().model]);
+    for (let i = 0; i < 70; i += 1) room.look(0.1, () => true, false);
+    // An eye that is still far away has not begun to wait.
+    expect(room.isReady).toBe(false);
     room.set(5, [made().model]);
     expect(room.isReady).toBe(false);
     room.set(null, []);
