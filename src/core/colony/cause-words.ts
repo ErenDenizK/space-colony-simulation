@@ -201,8 +201,9 @@ export function sayFindings(findings: Findings, town: Ended, isDone: boolean): T
       const lived =
         town.day >= DAYS_PER_YEAR && ` ${name} went on living for ${spokenDays(town.day)}`;
       return {
-        headline:
-          shareOf(lives) <= LOST
+        headline: !isDone
+          ? ''
+          : shareOf(lives) <= LOST
             ? `${name} was lost on the day it landed.`
             : `${name} never had much of a chance.`,
         lines: [

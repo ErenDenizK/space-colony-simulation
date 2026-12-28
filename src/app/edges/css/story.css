@@ -352,8 +352,8 @@
   line-height: 17px;
 }
 
-.report .no-hint .hint,
-.report .question.asked .hint {
+.report .no-hint > .hint,
+.report .asked > .hint {
   display: none;
 }
 
@@ -362,8 +362,8 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
 }
 
-.story .no-hint .hint + .ask-step,
-.story .asked .hint + .ask-step {
+.story .no-hint > .hint + .ask-step,
+.story .asked > .hint + .ask-step {
   box-shadow: none;
 }
 

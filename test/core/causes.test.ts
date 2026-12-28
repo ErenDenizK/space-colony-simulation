@@ -249,6 +249,9 @@ describe('the answer in words', () => {
   it('leaves the headline open until the search is over', () => {
     const findings = { ...nothing, chances: [chance(0, 18)], causes: [cause(1, 18, 'decided')] };
     expect(sayFindings(findings, town, false).headline).toBe('');
+    const landed = { ...nothing, chances: [chance(0, 3)] };
+    expect(sayFindings(landed, town, false).headline).toBe('');
+    expect(sayFindings(landed, town, true).headline).toContain('on the day it landed');
   });
 
   it('blames nobody who died of what decided the end', () => {

@@ -124,8 +124,8 @@ class Question {
     to: number,
     meaning: string,
   ): void {
-    this.meaning.textContent = meaning;
     const shown = rows.filter(([, lives]) => lives.length > 0);
+    this.meaning.textContent = shown.length > 0 ? meaning : '';
     this.rows.replaceChildren(
       ...shown.map(([label, lives, from]) => {
         const row = this.known.get(label) ?? new Row(label, TALLEST);
@@ -349,7 +349,10 @@ export class Why {
     const next = search.suggest();
     if (!next) return;
     const { day, text } = this.event(next);
-    const place = make('p', { class: 'elsewhere', text: `Year ${yearOf(day)}: ${text}` });
+    const place = make('p', {
+      class: 'elsewhere',
+      text: `Better ask about year ${yearOf(day)}. ${text}`,
+    });
     const known = this.steps.get(next.event);
     // In a long trail, the step may still be folded away.
     if (known && !known.node.isConnected) {
@@ -372,7 +375,7 @@ export class Why {
       from.put(go);
       return;
     }
-    const question = new Question(next.question, 'ask-step', 'Best asked next', () =>
+    const question = new Question(next.question, 'ask-step', '', () =>
       this.askAbout(question, next),
     );
     this.steps.set(next.event, question);
