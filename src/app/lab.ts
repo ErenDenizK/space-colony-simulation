@@ -20,6 +20,7 @@ import { lensOver, type Reach } from '../view/orbit-view.ts';
 import { arrivalClock, eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
+import { lid, tryLid, type LidKind } from '../view/lid.ts';
 import { showerOf, type RainMoment } from '../view/rain.ts';
 import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
@@ -30,6 +31,8 @@ import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
 import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
+
+let told: unknown[] = [];
 
 interface LabRequest {
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
@@ -52,6 +55,9 @@ interface LabRequest {
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
   quality?: Quality['name'];
+  /** Direction of the light of a gray day, and numbers of it by hand. A trial. */
+  light?: LidKind;
+  by?: Partial<typeof lid>;
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
   /**
@@ -74,8 +80,6 @@ interface LabRequest {
 }
 
 export interface LabShot {
-  /** Knobs of a sketch. */
-  tune?: Record<string, number>;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -291,6 +295,7 @@ export const lab = {
     planet = life
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
+    tryLid(request.light, request.by);
     const t0 = performance.now();
     const world = buildWorld(
       planet,
@@ -403,7 +408,6 @@ export const lab = {
     }
   },
   shoot(shot: LabShot): Record<string, unknown> {
-    (globalThis as { tune?: unknown }).tune = shot.tune;
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = shot.lives
@@ -516,6 +520,10 @@ export const lab = {
       const { kind, errand, byStar } = shot.near;
       const place = errand ? view.outsideFor(errand) : view.placeOf(near!);
       if (!place) throw new Error(`Nothing of the kind "${errand ?? kind}" is here.`);
+      const all = (view as unknown as { lead: { plan: { placements: { kind: string }[] } } }).lead.plan.placements;
+      const same = place as unknown as { kind: string };
+      lid.seen = [];
+      told = [same.kind, all.filter((p) => p.kind === same.kind).indexOf(same)];
       const star = starDirection(planet.parameters, facts, clock);
       const turn = byStar ? Math.atan2(star.x, star.z) : place.heading;
       const at = ([x, y, z]: [number, number, number]): Vector3 =>
@@ -565,6 +573,8 @@ export const lab = {
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
+      lid: lid.seen,
+      told,
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,

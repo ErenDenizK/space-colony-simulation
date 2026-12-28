@@ -58,7 +58,7 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   vec3 thin = textureLod(uMirrored, at + vec3(2.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   light = max(light + holds * (thick + through * thin), 0.0);
   // The cloud of a storm is dark below, and so is its image.
-  light *= mix(1.0, mix(uShower.w, 1.0, uFar), holds);
+  light *= mix(vec3(1.0), mix(uShower.w * uLidLit, vec3(1.0), uFar), holds);
   return mix(light, shut, closedOver(from + ray * way + uCenter)) + flash;
 }
 `;
