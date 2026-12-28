@@ -2424,7 +2424,9 @@ export class Stage {
         const below = luminance([r * star.color[0], g * star.color[1], b * star.color[2]]);
         // Rain between a high eye and the ground hides what that star reaches down there.
         const { w: extinction } = this.shared.uShowerSky!.value as Vector4;
-        const shines = 0.7 * beneath * Math.exp(-2 * extinction * Math.max(altitude, 0));
+        const clear = Math.exp(-2 * extinction * Math.max(altitude, 0));
+        // An eye settles for the star itself, even if only half of it finds a gap.
+        const shines = 0.7 * Math.sqrt(beneath) * clear;
         const closed = lerp(star.irradiance * share * cloudLets * below, open, shines);
         arriving = lerp(arriving, closed, closes);
       }
@@ -2455,7 +2457,7 @@ export class Stage {
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
-    const above = Math.max(deck, town.closes, town.stands) * aboveClouds;
+    const above = Math.max(deck, town.closes, 0.5 * town.stands) * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
     const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
