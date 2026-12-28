@@ -2383,6 +2383,7 @@ export class Stage {
     const sine = this.starDirection.dot(up);
     const town = this.closedSky(airs);
     const { lets: cloudLets, beneath } = town;
+    console.error('EYE', JSON.stringify({ ...town, aboveClouds, shade, star: this.starDirection.toArray(), wind: this.world!.surface.wind, alt: altitude, b0: this.lightBeneath(null) }));
     // Whoever has risen above such a cloud sees it by the full light of the star.
     const closes = town.closes * (1 - aboveClouds);
     const stands = town.stands * (1 - aboveClouds) * shade;

@@ -574,7 +574,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float above = smoothstep(uCloud.z, uCloud.w, length(from) - uRadius) * (1.0 - high);
   float gap = above * step(0.0, dot(home, ray));
   vec3 p = from + ray * t0;
-  if (gap > 0.0) {
+  gap = 0.0; if (gap > 0.0) {
     // The rim of that hole is as torn as any other.
     float rim = textureLod(uNoise, (p + uDrift * 1.3) / 1900.0, 1.0).r - 0.5;
     gap *= 1.3 * (1.0 - smoothstep(100.0, 800.0, length(cross(home, ray)) + rim * 900.0));
