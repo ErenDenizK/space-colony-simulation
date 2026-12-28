@@ -82,14 +82,6 @@ export class Programs {
     this.go();
   }
 
-  /** The same for what may only be needed later, behind all that waits already. */
-  prepareLast(materials: readonly Material[]): void {
-    const before = this.queue;
-    this.queue = [];
-    this.prepare(materials.filter((one) => !before.includes(one)));
-    this.queue = [...before, ...this.queue];
-  }
-
   /** The same for materials that a picture has met and left out. */
   catchUp(materials: readonly Material[]): void {
     const missed = materials.filter((one) => !this.isKnown(one));
@@ -138,11 +130,6 @@ export class Programs {
     return programs
       .filter(({ cacheKey }) => !this.foreseen.has(cacheKey))
       .map(({ cacheKey }) => cacheKey);
-  }
-
-  /** The number of the program that a material is drawn with, or null before there is one. */
-  numberOf(material: Material): number | null {
-    return (this.keptOf(material).currentProgram as { id?: number } | undefined)?.id ?? null;
   }
 
   /** Whether a program was sent for the material as it is now. */
