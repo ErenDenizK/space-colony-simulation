@@ -1489,6 +1489,12 @@ export class Stage {
     );
   }
 
+  /** Whether the card can draw a model by now. If not, it is asked to learn that. */
+  canShow(model: ObjectModel): boolean {
+    const { solid, bars, lines, films } = this.materialsOf(model);
+    return [solid, bars, lines, films].map((one) => this.canDraw(one)).every(Boolean);
+  }
+
   /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */
   private canDraw(material: Material): boolean {
     if (!this.foresees || this.programs.isReady(material)) return true;
