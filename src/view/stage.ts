@@ -1630,6 +1630,12 @@ export class Stage {
     );
   }
 
+  /** How many of the programs for the first picture the card has finished. */
+  get readiness(): { done: number; all: number } {
+    const first = this.world ? this.firstPrograms(this.world) : [];
+    return { done: first.filter((one) => this.programs.isReady(one)).length, all: first.length };
+  }
+
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
   async ready(): Promise<void> {
     const { world, weatherMap } = this;

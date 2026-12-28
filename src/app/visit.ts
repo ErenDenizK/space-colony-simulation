@@ -37,7 +37,7 @@ import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
 import { answerOfSky, deedsFor, type Deed, type Sky } from './deeds.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
-import { chooseQuality } from './device.ts';
+import { chooseQuality, wantsWhole } from './device.ts';
 import { make } from './dom.ts';
 import type { Face } from './face.ts';
 import { nextShip } from './far.ts';
@@ -46,9 +46,10 @@ import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { noteVisit } from './leaving.ts';
+import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
-import { LANDS_BY_ITSELF, WORDS_FOR_CARD, wordsForStep } from './arrival/words.ts';
+import { LANDS_BY_ITSELF, standsSince, wordsForCard, wordsForStep } from './arrival/words.ts';
 import { takePatterns } from '../view/patterns.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
@@ -262,7 +263,7 @@ export class Visit {
   /** Whether the eye passes through orbit without stopping there. */
   private passing = false;
   /** The way of the star to another hour: the first evening after the landing, or an eclipse. */
-  private evening: { from: number; to: number; start: number; seconds: number } | null = null;
+  private evening: { from: number; to: number; passed: number; seconds: number } | null = null;
   private dirty = true;
   private movingUntil = 0;
   /** Counts the runs, so that a stopped one cannot speak for the next. */
@@ -284,8 +285,7 @@ export class Visit {
     attributes: { 'aria-hidden': 'true' },
   });
   /**
-   * How fine the pictures are while things move. Tools that ask for a quality get whole pictures,
-   * unless they ask for `pace` too, and `scale` in the address holds one size, to look at it.
+   * How fine the pictures are while things move. See `wantsWhole` for who always gets whole ones.
    */
   private readonly pace: Pace | null;
   /** Whether the last step of the clock drew a picture in which something moved. */
@@ -331,9 +331,9 @@ export class Visit {
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
-    const isTool = (options.has('quality') && !options.has('pace')) || options.has('scale');
     // The small window draws fewer pictures than a screen shows, so their times say nothing.
-    this.pace = isTool || this.face.picturesPerSecond !== undefined ? null : new Pace();
+    const isEven = wantsWhole(options) || this.face.picturesPerSecond !== undefined;
+    this.pace = isEven ? null : new Pace();
     canvas.addEventListener('webglcontextlost', () => this.face.fail(LOST));
     this.view.stage.onRefusal = (reason) => {
       console.error('The graphics card refuses a program.', reason);
@@ -476,7 +476,11 @@ export class Visit {
 
   /** The one main action, in words. */
   get mainWords(): string {
-    if (this.running) return this.run ? 'Living it once more' : `Living through ${YEARS} years`;
+    if (this.running && this.run) return 'Living it once more';
+    if (this.running)
+      return this.stillYear === null
+        ? `Living through ${YEARS} years`
+        : `On the way to year ${Math.floor(this.stillYear)}`;
     if (!this.run) {
       if (this.isHopeless) return 'Nobody can settle here';
       return this.earlier ? 'Settle again with this change' : 'Settle here';
@@ -745,6 +749,32 @@ export class Visit {
     this.redraw();
   }
 
+  /** Lets the star go on to a later hour while the eye is on its way, or chooses that hour at once. */
+  passTo(share: number): void {
+    const { clock } = this;
+    if (this.view.skyLength > 0 || share < clock || share > clock + 0.2) this.chooseHour(share);
+    else this.evening = { from: clock, to: share, passed: 0, seconds: EVENING_ON_THE_WAY };
+  }
+
+  /** Where somebody is now, for a page that is loaded anew, or null without a colony of one's own. */
+  get place(): Place | null {
+    const { view, clock } = this;
+    if (this.shared || !this.run || this.running) return null;
+    const isLow = view.camera.isFree ? view.camera.at.size < 3000 : view.position > 0.3;
+    const at = this.isDown ? 'window' : isLow || this.heading === 'rest' ? 'town' : 'space';
+    return { day: this.day, clock: this.evening?.to ?? clock, at };
+  }
+
+  /** The year at which the address wants its town to be shown, or null. */
+  private get stillYear(): number | null {
+    return this.options.has('still') ? Number(this.options.get('still')) || 0 : null;
+  }
+
+  /** The moment in the address belongs to its first landing. Later ones begin at their beginning. */
+  private forgetMoment(): void {
+    for (const name of MOMENT) this.options.delete(name);
+  }
+
   /** Whether an hour can be chosen: somewhere outside, no hour of the day can be seen. */
   get hasHours(): boolean {
     return (
@@ -773,7 +803,7 @@ export class Visit {
     // Forward through the night: the star rises, and the giant takes it away.
     const to = goal > clock ? goal : goal + 1;
     const seconds = this.view.calm ? 0.01 : ECLIPSE_SECONDS;
-    this.evening = { from: clock, to, start: performance.now(), seconds };
+    this.evening = { from: clock, to, passed: 0, seconds };
     // The heap is the place from which people see it.
     if (this.awaited) this.stopYears();
     if (this.run && !this.followed) this.heading = 'rest';
@@ -1172,6 +1202,8 @@ export class Visit {
     this.worldReady = false;
     this.face.showActions();
     const wanted = this.planet;
+    // Nobody may see one world under the name of another.
+    if (curtain?.isUp && !this.hasStill) curtain.cover(null);
     let world: WorldData | null;
     let survey: Survey | null;
     try {
@@ -1199,8 +1231,11 @@ export class Visit {
     view.setMoment(0, this.clock);
     placed();
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
-    curtain?.say(WORDS_FOR_CARD);
+    const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
+    tell();
+    const telling = setInterval(tell, 400);
     await view.stage.ready();
+    clearInterval(telling);
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
@@ -1244,6 +1279,7 @@ export class Visit {
     this.drift = 0;
     this.rememberInAddress();
     this.face.showPlanet(words);
+    if (this.worldShown) this.forgetMoment();
     this.slidesIn = this.worldShown;
     this.gone = this.worldShown ? this.leave() : Promise.resolve();
     this.worldShown = true;
@@ -1276,6 +1312,7 @@ export class Visit {
     set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
     set('if', this.other && writeQuestion(this.other.question));
     set('life', this.followed && String(this.followed.life.person));
+    for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
     const { parameters } = this.planet;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
     window.history.replaceState(null, '', address);
@@ -1287,7 +1324,7 @@ export class Visit {
     if (!this.facts.star || parameters.tidallyLocked) return;
     const goal = eveningClock(parameters, this.facts, SETTLED_SINE);
     const seconds = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
-    this.evening = { from: this.clock, to: goal, start: performance.now(), seconds };
+    this.evening = { from: this.clock, to: goal, passed: 0, seconds };
   }
 
   private fail(words: string, error: unknown): void {
@@ -1306,7 +1343,10 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
-    if (!this.worldReady) this.curtain?.promise(LANDS_BY_ITSELF);
+    if (this.landed > 0) this.forgetMoment();
+    const { stillYear } = this;
+    if (!this.worldReady)
+      this.curtain?.promise(stillYear === null ? LANDS_BY_ITSELF : standsSince(stillYear));
     const experiment = createExperiment(planet, seed, colony, YEARS);
     this.runTicket += 1;
     const ticket = this.runTicket;
@@ -1350,7 +1390,7 @@ export class Visit {
     this.sharedLife = null;
     const asked = options.has('still') || Boolean(question) || person !== undefined;
     this.opening.begin({ world: this.base.id, asked, calm: this.view.calm });
-    this.moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
+    this.moveTo((this.stillYear ?? 0) * DAYS_PER_YEAR);
     if (this.opening.isOn) this.chooseWindow();
     this.playFrom(this.opening.isOn ? 1 : 'rest');
     if (!options.has('hour')) this.startEvening();
@@ -1519,11 +1559,16 @@ export class Visit {
     this.view.slide = from;
   }
 
-  /** Covers for the next world while it is on its way, if there is a still picture of it. */
-  private coverFor(slides: boolean): void {
+  /** Whether there is a still picture of this planet as it is now. */
+  private get hasStill(): boolean {
     const { curtain, planet, base } = this;
     const isAsItWas = JSON.stringify(planet.parameters) === JSON.stringify(base.parameters);
-    if (isAsItWas && !this.shared && curtain?.hasStill(base.id)) curtain.cover(base.id, slides);
+    return isAsItWas && !this.shared && curtain?.hasStill(base.id) === true;
+  }
+
+  /** Covers for the next world while it is on its way, if there is a still picture of it. */
+  private coverFor(slides: boolean): void {
+    if (this.hasStill) this.curtain?.cover(this.base.id, slides);
   }
 
   /** Resolves when the next picture has been drawn. */
@@ -1685,7 +1730,7 @@ export class Visit {
     const moves = [
       now < this.movingUntil,
       this.passYears(now, seconds),
-      this.passEvening(now),
+      this.passEvening(seconds),
       this.passWay(seconds),
       this.passRooms(seconds),
       this.passSlide(now),
@@ -1791,15 +1836,14 @@ export class Visit {
     return isOut;
   }
 
-  private passEvening(now: number): boolean {
+  private passEvening(seconds: number): boolean {
     const { evening } = this;
     if (!evening) return false;
     // Nobody sees an evening from outside, so it waits until the eye is back.
-    if (this.view.position < 0) {
-      evening.start = now;
-      return false;
-    }
-    const passed = Math.min(1, (now - evening.start) / 1000 / evening.seconds);
+    if (this.view.position < 0) return false;
+    // In pictures and not by the clock, or the first picture after a stop would show another hour.
+    evening.passed += seconds;
+    const passed = Math.min(1, evening.passed / evening.seconds);
     this.clock = (evening.from + (evening.to - evening.from) * smoothstep(0, 1, passed)) % 1;
     if (passed >= 1) this.evening = null;
     this.face.showHour();

@@ -37,7 +37,9 @@ it('settles the ground against things whose outline came only at the second try'
   ) as Town;
   const colony = new ShownColony(placeOn(planet), town, state);
   colony.moveTo(30 * 365, 0.4);
-  colony.appear(false, { walked: 0, playing: false, calm: false });
+  colony.appear(false, {
+    ...{ walked: 0, seen: false, exact: true, playing: false, calm: false },
+  });
   const touching = (): number => told!.touching.length;
   const without = touching();
   await allArrived();
