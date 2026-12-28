@@ -12,6 +12,7 @@ import {
   pointed,
   quantile,
   unknownIn,
+  usesIn,
   WAITING,
   type Step,
 } from '../../tools/flow/numbers.ts';
@@ -21,7 +22,7 @@ import { serveBuild } from '../../tools/flow/serve.ts';
 const step = (more: Partial<Step>): Step => ({
   ...{ name: 'land', firstSeconds: null, completeSeconds: null, answer: null, longest: 0, gaps: 0 },
   ...{ frozen: 0, stalls: 0, rate: 60, slow: 17, seconds: 1, megabytes: 0, requests: 0 },
-  ...{ heapMegabytes: null, cardMegabytes: 0 },
+  ...{ heapMegabytes: null, cardMegabytes: 0, still: null, silent: null, arrives: null },
   ...more,
 });
 
@@ -89,6 +90,16 @@ describe('gaps between two pictures', () => {
     const lines = freezesIn([one(60), one(900), one(100)], 2).split('\n');
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('900 ms  land, after 0.0 s: x 900');
+  });
+
+  it('names what the card did for the first time, also shortly before the gap', () => {
+    const use = (at: number, isAhead = false) => ({ at, name: `at ${at}`, how: '', isAhead });
+    const uses = usesIn({ step: 'land', at: 1000, ms: 300, parts: {} }, [
+      ...[use(800), use(950), use(1200, true), use(1300)],
+    ]);
+    expect(uses.map(({ at }) => at)).toEqual([950, 1200]);
+    const told = freezesIn([{ step: 'land', after: 0, ms: 300, causes: [], uses }], 1);
+    expect(told).toContain('2 for the first time: at 950; at 1200, ahead');
   });
 });
 
