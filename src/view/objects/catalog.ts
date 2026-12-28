@@ -276,16 +276,13 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'stores-rack': designed(...Array.from({ length: RACK_STEPS + 1 }, (_, i) => `stores-rack-${i}`)),
 };
 
-const models = new Map<string, ObjectModel>();
+/** By kind and version. No name is put together here, because a town asks 100,000 times a second. */
+const models = new Map<ObjectKind, ObjectModel[]>();
 
 export function objectModel(kind: ObjectKind, variant = 0): ObjectModel {
   const entry = CATALOG[kind];
   const version = variant % entry.variants;
-  const key = `${kind}/${version}`;
-  let model = models.get(key);
-  if (!model) {
-    model = entry.create(version);
-    models.set(key, model);
-  }
-  return model;
+  let own = models.get(kind);
+  if (!own) models.set(kind, (own = []));
+  return (own[version] ??= entry.create(version));
 }
