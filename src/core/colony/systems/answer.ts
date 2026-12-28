@@ -68,6 +68,7 @@ export function blankAnswer(): AnswerState {
     pens: null,
     lean: null,
     whole: null,
+    refused: null,
     asked: null,
   };
 }
@@ -140,7 +141,7 @@ function leak(context: ColonyContext): void {
     weight: 3,
     text: 'The water at the outflow is green. Something from the greenhouses lives out there now.',
     causes: [
-      ...(refused === undefined ? [] : [{ event: refused }]),
+      ...(refused === null ? [] : [{ event: refused }]),
       { fact: 'Nothing in this sea eats it, so it doubles every few days.' },
       { fact: `The water of ${beds} greenhouses runs into the sea.` },
     ],
@@ -164,7 +165,7 @@ function judgePens(context: ColonyContext): void {
   const term = `${council.nextVoteDay}${hungry ? ' in hunger' : ''}`;
   if (rule === 'council' && answer.asked === term) return;
   // A refusal is a law. It falls in hunger, after an escape, or once hardly anybody recalls why.
-  if (answer.refused !== undefined && !hungry && !answer.green) {
+  if (answer.refused !== null && !hungry && !answer.green) {
     const since = state.clock.day - state.log[answer.refused]!.day;
     if (since < LAW_YEARS * DAYS_PER_YEAR) return;
   }
@@ -187,11 +188,11 @@ function judgePens(context: ColonyContext): void {
       kind: 'decision',
       weight: 2,
       text:
-        answer.refused === undefined
+        answer.refused === null
           ? `${nameOf(state)} keeps the sea clean. Nothing alive may leave the greenhouses.`
           : `${nameOf(state)} looks at the old law again, and keeps the sea clean.`,
       causes: [
-        ...(answer.refused === undefined ? [] : [{ event: answer.refused }]),
+        ...(answer.refused === null ? [] : [{ event: answer.refused }]),
         { fact: 'Whatever gets out there can never be called back.' },
         ...need,
       ],
@@ -209,7 +210,7 @@ function judgePens(context: ColonyContext): void {
     causes: [
       ...(answer.green ? [{ event: answer.green.event }] : []),
       ...need,
-      ...(answer.refused === undefined ? [] : [{ event: answer.refused }]),
+      ...(answer.refused === null ? [] : [{ event: answer.refused }]),
     ],
     people: council.leader === null ? [] : [council.leader],
   });

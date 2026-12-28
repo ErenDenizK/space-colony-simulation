@@ -752,8 +752,8 @@ export interface AnswerState {
     /** The last poison bloom, or null as long as nobody knows that there are any. */
     poisoned: number | null;
   } | null;
-  /** The decision to keep the sea clean. Missing where nobody has asked yet. */
-  refused?: number;
+  /** The decision to keep the sea clean, or null where nobody has asked yet. */
+  refused: number | null;
   /** The last council that was asked whether to open the sea. */
   asked: string | null;
   /** The event that told that the sea gives less than it did. */

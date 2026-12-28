@@ -8,6 +8,7 @@
 import { PRESETS } from '../planet/presets.ts';
 import { runColonyUntil } from './engine.ts';
 import type {
+  AnswerState,
   Growth,
   HomeShip,
   AfloatState,
@@ -116,6 +117,16 @@ const RULE: Rule = {
 };
 const METAL: MetalState = { told: 0, first: 0, least: 0, scarce: null, halted: null };
 const AFLOAT: AfloatState = { waveMeters: 0, stormSeen: null };
+const ANSWER: AnswerState = {
+  bareMeters: 0,
+  personYears: 0,
+  green: { day: 0, event: 0 },
+  pens: { event: 0, since: 0, best: 0, closedUntil: null, poisoned: null },
+  refused: 0,
+  asked: '',
+  lean: 0,
+  whole: 0,
+};
 const FRIENDSHIP: Friendship = { a: 0, b: 0, ground: 'ship', strength: 0, from: 0, until: null };
 const QUARREL: Quarrel = { a: 0, b: 0, since: 0, until: null, event: 0, over: 0 };
 const EVENT: ColonyEvent = {
@@ -168,6 +179,7 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
     rules: [RULE],
     metal: METAL,
     afloat: AFLOAT,
+    answer: ANSWER,
     ties: { ...ties, friendships: [FRIENDSHIP], quarrels: [QUARREL] },
     shortages: bookLike(state.shortages, SHORTAGE),
     log: [EVENT],
