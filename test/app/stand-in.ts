@@ -10,8 +10,6 @@ class Element {
   disabled = false;
   checked = false;
   value = '';
-  readonly dataset: Record<string, string> = {};
-  readonly isConnected = true;
   private text = '';
   private children: Child[] = [];
   private readonly attributes = new Map<string, string>();
@@ -71,10 +69,6 @@ class Element {
     this.listeners.get(name)?.({ target: this });
   }
 
-  focus(): void {}
-
-  scrollIntoView(): void {}
-
   /** Finds by one class, which is all that the parts ask for. */
   querySelector(selector: string): Element | null {
     return this.all((one) => one.className.split(' ').includes(selector.slice(1)))[0] ?? null;
@@ -92,13 +86,10 @@ const textOf = (child: Child): string =>
   child instanceof Element ? child.textContent : (child ?? '');
 
 /** Lets `make` and `svg` build with stand-ins. */
-export function standIn(): Record<string, unknown> {
+export function standIn(): { createElement: (tag: string) => Element; createElementNS: unknown } {
   return {
-    createElement: (tag: string) => new Element(tag),
+    createElement: (tag) => new Element(tag),
     createElementNS: (_space: string, tag: string) => new Element(tag),
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    hidden: false,
   };
 }
 
@@ -120,13 +111,4 @@ export function buttonsIn(node: HTMLElement): string[] {
   return (node as unknown as Element)
     .all(({ tag, inert }) => tag === 'button' && !inert)
     .map(({ textContent }) => textContent);
-}
-
-/** Presses the first button that says something, and tells whether there was one. */
-export function press(node: HTMLElement, words: string): boolean {
-  const [button] = (node as unknown as Element).all(
-    ({ tag, textContent }) => tag === 'button' && textContent === words,
-  );
-  button?.dispatch('click');
-  return button !== undefined;
 }

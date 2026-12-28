@@ -208,15 +208,7 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  // A star has a width, so the shade of a far rim has no sharp end in the haze. One look at the map would show
-  // its points as stairs there.
-  float wide = 4.0 / float(textureSize(uShadow, 0).x);
-  float lit = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec2 way = vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
-    lit += starTap(3, at.xy + (way + 0.5 * vec2(way.y, -way.x)) * wide, at.z);
-  }
-  return mix(1.0, 0.25 * lit, inside);
+  return mix(1.0, starTap(3, at.xy, at.z), inside);
 }
 
 /**
@@ -568,11 +560,9 @@ Cloud plumeOf(vec3 ray, float t1) {
   if (lake <= 0.0 || length(to - ray * ahead) > lake * 14.0) return plume;
   vec3 up = normalize(uCrater.xyz - uCenter);
   float room = max(uCloud.w - length(uCrater.xyz - uCenter) + uRadius, lake);
-  // Below the closed deck of a storm, steam is gray. In full light it would stand there like a lamp. On
-  // other days it towers above the clouds, and a low star lights it long after the ground.
+  // Below a closed deck, steam is gray. In full light it would stand there like a lamp.
   float opens = 1.0;
-  float stormy = min((1.0 - max(uShower.w, 0.0)) * 1.6, 1.0) * (1.0 - uFar);
-  if (uCloud.x > 0.0 && stormy > 0.0) opens = mix(1.0, min(openFor(uCrater.xyz - uCenter), 1.0 - starShut(uCrater.xyz)), stormy);
+  if (uCloud.x > 0.0) opens = mix(min(openFor(uCrater.xyz - uCenter), 1.0 - starShut(uCrater.xyz)), 1.0, uFar);
   float gray = mix(max(uShower.w, 0.0), 1.0, opens);
   float thick = 0.0;
   vec3 light = vec3(0.0);
@@ -2150,7 +2140,7 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform vec2 uContrast; // more from orbit, where no air lies in between; and by how much a low star lowers the land, and the sky with it
+uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
@@ -2186,10 +2176,9 @@ void main() {
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
   float stops = log2(max(light, 1e-5) / uPivot);
-  // Before a low star the land sinks, and the sky there is held back as an eye does it, which sees both a
-  // person in the shade and the glow behind. The bend at the middle is round, or it would draw a line.
-  float away = sqrt(stops * stops + 0.04) - 0.2;
-  color *= exp2(stops * (uContrast.x - 1.0) - away / (stops > 0.0 ? 1.0 + away : 1.0) * uContrast.y);
+  // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
+  // third of it would be white.
+  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y);
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));

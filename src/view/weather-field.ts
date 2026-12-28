@@ -10,15 +10,12 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
-import type { PlanetFacts } from '../core/planet/physics.ts';
 import {
   beltAt,
   beltsOf,
-  courseOn,
   layersOn,
   lowsOn,
   type Course,
-  type KnownStorm,
   type Layer,
   type Winds,
 } from '../core/planet/weather-course.ts';
@@ -73,21 +70,6 @@ export const STORM = {
   /** Shares of the sky under clouds between which a storm no longer opens gaps in them. */
   closed: { from: 0.7, to: 0.92 },
 } as const;
-
-/**
- * The storms that are known on a day, as weather that has a place. `luck` is the seed of the colony, and
- * another one has other weather.
- */
-export function coursesOver(
-  { key, parameters, winds }: WeatherKind,
-  facts: PlanetFacts,
-  luck: number,
-  storms: readonly KnownStorm[],
-  day: number,
-): Course[] {
-  const own = [...key, luck];
-  return storms.flatMap((storm) => courseOn(own, parameters, facts, winds, storm, day) ?? []);
-}
 
 /** The twelve directions of Perlin's improved noise, padded to sixteen. */
 export const GRADIENTS: readonly Vector[] = [

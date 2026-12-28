@@ -13,7 +13,7 @@ import { TAU } from '../src/core/math.ts';
 import { FLASH_SLOT, lightningOf } from '../src/core/planet/lightning.ts';
 import { derivePlanet } from '../src/core/planet/physics.ts';
 import { shapeAt, showerClimate, Showers } from '../src/core/planet/showers.ts';
-import { bandFront, wayOf, type Course } from '../src/core/planet/weather-course.ts';
+import { bandFront, courseOn, wayOf, type Course } from '../src/core/planet/weather-course.ts';
 import {
   frontOf,
   lightBeneath,
@@ -30,7 +30,7 @@ import { rainFactsOf } from '../src/view/rains.ts';
 import { starDirection } from '../src/view/sky.ts';
 import { bowAngles } from '../src/view/storm-light.ts';
 import type { Vector } from '../src/view/terrain.ts';
-import { opensUnder, coursesOver, WeatherField } from '../src/view/weather-field.ts';
+import { opensUnder, WeatherField } from '../src/view/weather-field.ts';
 import { rankOf } from '../src/view/weather-ranks.ts';
 import { knownStorms, stormDepthOn, wetStorm } from '../src/view/weather.ts';
 import { buildWorld } from '../src/view/world.ts';
@@ -101,7 +101,9 @@ function skyOf(name: string, seed: number, years: number): Sky {
     const { kind, ranks } = clouds;
     const key = [...kind.key, seed];
     const coursesOn = (on: number): Course[] =>
-      coursesOver(kind, facts, seed, knownStorms(look, state, on), on);
+      knownStorms(look, state, on).flatMap(
+        (storm) => courseOn(key, parameters, facts, kind.winds, storm, on) ?? [],
+      );
     const courses = coursesOn(day);
     const wet = showers?.at(day);
     const shower =

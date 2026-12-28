@@ -138,9 +138,6 @@ function runIn(slot: string, words: string[], log: string): Promise<number> {
   });
 }
 
-/** Every file and folder that `tools/shoot.ts` needs, except what makes the objects, which belongs to the code. */
-export const DRAWERS = ['shoot.ts', 'turns.ts', 'look/drawn.ts', 'publish/sources.ts', 'workshop'];
-
 /** Does a job as the project does it. The workshop draws with its own tool, so that older code can use the card too. */
 export const workFrom =
   (home: string, testers: number): Work =>
@@ -156,8 +153,10 @@ export const workFrom =
       return runIn(slot, ['node', 'tools/flow.ts', out, ...wordsOf(job.walk ?? {})], log);
     const shots = join(slot, '.workshop', 'shots.json');
     writeFileSync(shots, JSON.stringify(job.shots));
-    for (const tool of DRAWERS)
-      cpSync(join(home, 'tools', tool), join(slot, 'tools', tool), { recursive: true });
+    for (const tool of ['shoot.ts', 'turns.ts'])
+      copyFileSync(join(home, 'tools', tool), join(slot, 'tools', tool));
+    for (const tools of ['look/drawn.ts', 'workshop'])
+      cpSync(join(home, 'tools', tools), join(slot, 'tools', tools), { recursive: true });
     return runIn(slot, ['node', 'tools/shoot.ts', out, shots, job.pictures ?? 'jpg'], log);
   };
 
@@ -191,22 +190,6 @@ async function serveOne({ home, work }: Workshop, sha: string, job: Job, slot: s
   say(`done ${job.id}`, { kind: job.kind, code, seconds });
 }
 
-/** Says that a job is none of those that the workshop does, or whoever sent it would wait in vain. */
-async function refuse(home: string, place: string, id: string): Promise<void> {
-  const log = join(place, 'refused-log.txt');
-  const about = join(place, 'refused-result.json');
-  writeFileSync(
-    log,
-    'The workshop does not know this job, or one of its options. It may be older than they are.\n',
-  );
-  writeFileSync(about, JSON.stringify({ id, kind: 'refused', code: 1, seconds: 0 }));
-  const files = new Map([
-    ['log.txt', log],
-    ['result.json', about],
-  ]);
-  await append(home, RESULTS, treeOf(home, files), `workshop: done ${id}`);
-}
-
 /** Takes jobs until it is closed, and then finishes those that it has. */
 export async function serve(workshop: Workshop): Promise<void> {
   const { home, slots, isClosed, looks = LOOKS } = workshop;
@@ -229,13 +212,7 @@ export async function serve(workshop: Workshop): Promise<void> {
   while (!isClosed()) {
     try {
       if (hasPower()) {
-        const { tip, jobs, refused } = await jobsSince(home, seen, FRESH);
-        for (const id of refused) {
-          if (known.has(id)) continue;
-          await refuse(home, place, id);
-          known.add(id);
-          say(`refused ${id}`);
-        }
+        const { tip, jobs } = await jobsSince(home, seen, FRESH);
         for (const one of jobs) {
           if (known.has(one.job.id)) continue;
           await append(home, RESULTS, empty, `workshop: taken ${one.job.id}`);

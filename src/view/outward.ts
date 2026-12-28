@@ -16,8 +16,7 @@
 
 import { Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import { ease } from './descent.ts';
-import { fieldOfViewFor } from './orbit-view.ts';
+import { ease, fieldOfViewFor } from './descent.ts';
 import type { EyePose } from './stage.ts';
 
 export interface OutwardPath {

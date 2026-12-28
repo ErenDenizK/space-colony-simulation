@@ -11,7 +11,6 @@
 
 import { lerp, smoothstep } from '../core/math.ts';
 import { lightThrough } from '../core/planet/physics.ts';
-import { lightAtSite, type AirTables } from './air.ts';
 import { cloudGrowth, cloudDepthAt } from './clouds.ts';
 import { weigh } from './develop.ts';
 import type { Look, Rgb } from './look.ts';
@@ -51,30 +50,6 @@ const luminance = (c: Rgb): number => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0
 export function adaptedBy(white: Rgb, share: number): Rgb {
   const mean = luminance(white);
   return white.map((c) => Math.pow(mean / Math.max(c, 1e-6), share)) as unknown as Rgb;
-}
-
-/** Sine of the height at which a star gives the light that people there call white. */
-export const WHITE_SINE = 0.5;
-/** What the star and the sky together send to a wall that faces the star, per unit of its light. */
-export function lightOnWalls(look: Look, tables: AirTables, sine: number): Rgb {
-  const { direct, sky } = lightAtSite(look, tables, look.floatHeight, sine);
-  return [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
-}
-
-/** Share of the color of a morning that an eye stops seeing, as the white balance of a camera does. */
-const MORNING_FORGOTTEN = 1 / 3;
-
-/**
- * By how much an eye strengthens or weakens each channel because the star stands lower than at noon.
- * It follows a part of the way only, so mornings and evenings stay warm, but white walls do not turn
- * to mustard, and the sky away from the star stays blue. Smog keeps its orange. The last minutes before
- * the star sets are too short for an eye to follow, so a sunset has all of its color.
- */
-export function adaptedToLowStar(look: Look, tables: AirTables, sine: number): Rgb {
-  const share = MORNING_FORGOTTEN * (1 - look.smog) * smoothstep(0.02, 0.12, sine);
-  const noon = lightOnWalls(look, tables, WHITE_SINE);
-  const now = lightOnWalls(look, tables, Math.min(sine, WHITE_SINE));
-  return adaptedBy(now.map((c, i) => c / noon[i]!) as unknown as Rgb, share);
 }
 
 /** Light of the star as an eye in orbit sees it, which has got used to a part of its color. */
