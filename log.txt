@@ -1,0 +1,11 @@
+0.1 error: Failed to load resource: the server responded with a status of 404 (Not Found)
+0.8 chance-00-start.jpg no page
+0.9 chance-01-start-below.jpg no page
+0.9 http://127.0.0.1:64142/space-colony-simulation/builds/trial/?yer=kura&ui=edges&planet=r48213&seed=77&settle=yes
+2.1 chance-02-wait-1s.jpg day 0 playing false travels false
+7.9 chance-03-wait-6s.jpg day 0 playing false travels false
+9.2 chance: live
+9.6 chance-04-live.jpg day 0 playing false travels true
+12.9 chance-05-comes.jpg day 0 playing false travels true
+16.2 chance-06-comes.jpg day 0 playing false travels true
+19.4 chance-07-comes.jpg day 0 playing false travels true
