@@ -1,0 +1,30 @@
+{"name":"Nemulin","worldMs":4624,"runMs":0}
+r19-5-beautiful-eye {"ms":4781,"eye":[34427,42325,6236],"star":0.24,"error":0,"triangles":3854092,"calls":319,"textures":13}
+r19-5-beautiful-40m {"ms":82,"eye":[34427,42325,6236],"star":0.24,"error":0,"triangles":656718,"calls":115,"textures":13}
+{"name":"Nemulin","worldMs":4645,"runMs":0}
+r19-6-beautiful-eye {"ms":625,"eye":[-34427,42325,6236],"star":0.51,"error":0,"triangles":4400606,"calls":335,"textures":13}
+r19-6-beautiful-40m {"ms":106,"eye":[-34427,42325,6236],"star":0.51,"error":0,"triangles":945891,"calls":138,"textures":13}
+{"name":"Roridur","worldMs":3843,"runMs":0}
+r40-5-beautiful-eye {"ms":1331,"eye":[11125,30287,22429],"star":0.14,"error":0,"triangles":3779646,"calls":280,"textures":10}
+r40-5-beautiful-40m {"ms":95,"eye":[11125,30287,22429],"star":0.14,"error":0,"triangles":505419,"calls":62,"textures":10}
+{"name":"Roridur","worldMs":3812,"runMs":0}
+r40-6-beautiful-eye {"ms":323,"eye":[4108,30287,-24697],"star":0.14,"error":0,"triangles":4058552,"calls":288,"textures":10}
+r40-6-beautiful-40m {"ms":295,"eye":[4108,30287,-24697],"star":0.14,"error":0,"triangles":657836,"calls":72,"textures":10}
+{"name":"Ulshar","worldMs":4177,"runMs":0}
+r43-5-beautiful-eye {"ms":5760,"eye":[31778,39068,5756],"star":0.55,"error":0,"triangles":3688705,"calls":327,"textures":15}
+r43-5-beautiful-40m {"ms":207,"eye":[31778,39068,5756],"star":0.55,"error":0,"triangles":860956,"calls":154,"textures":15}
+{"name":"Ulshar","worldMs":3852,"runMs":0}
+r43-6-beautiful-eye {"ms":503,"eye":[-31778,39068,5756],"star":0.48,"error":0,"triangles":3269459,"calls":332,"textures":15}
+r43-6-beautiful-40m {"ms":94,"eye":[-31778,39068,5756],"star":0.48,"error":0,"triangles":697056,"calls":135,"textures":15}
+{"name":"Orgovel","worldMs":3626,"runMs":0}
+r45-5-beautiful-eye {"ms":3119,"eye":[-2084,33175,-27344],"star":0.14,"error":0,"triangles":2901737,"calls":329,"textures":15}
+r45-5-beautiful-40m {"ms":83,"eye":[-2084,33175,-27344],"star":0.14,"error":0,"triangles":543650,"calls":135,"textures":15}
+{"name":"Orgovel","worldMs":3615,"runMs":0}
+r45-6-beautiful-eye {"ms":531,"eye":[9830,33175,-25601],"star":0.14,"error":0,"triangles":3426935,"calls":362,"textures":15}
+r45-6-beautiful-40m {"ms":94,"eye":[9830,33175,-25601],"star":0.14,"error":0,"triangles":625394,"calls":164,"textures":15}
+{"name":"Suter","worldMs":4173,"runMs":0}
+r48-5-beautiful-eye {"ms":645,"eye":[30259,37201,5481],"star":0.36,"error":0,"triangles":2786832,"calls":365,"textures":15}
+r48-5-beautiful-40m {"ms":90,"eye":[30259,37201,5481],"star":0.36,"error":0,"triangles":825011,"calls":198,"textures":15}
+{"name":"Suter","worldMs":3982,"runMs":0}
+r48-6-beautiful-eye {"ms":567,"eye":[30259,37201,5481],"star":0.15,"error":0,"triangles":3649570,"calls":319,"textures":15}
+r48-6-beautiful-40m {"ms":86,"eye":[30259,37201,5481],"star":0.15,"error":0,"triangles":639984,"calls":124,"textures":15}
