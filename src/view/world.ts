@@ -439,6 +439,12 @@ function baredAt(
   };
 }
 
+/** The block that every shader reads. Whoever needs the same places on the processor asks here too. */
+export function noiseBlock(): Uint8Array<ArrayBuffer> {
+  return (block ??= buildNoiseBlock(64));
+}
+let block: Uint8Array<ArrayBuffer> | null = null;
+
 /** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */
 export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {
   const a = new Noise('block', 1);

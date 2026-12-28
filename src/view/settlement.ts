@@ -62,6 +62,9 @@ export interface Placement {
   from?: number;
   /** Row of the house that it is a part of. It rises and vanishes with it. */
   on?: number;
+  /** Which place beside that house it takes, and the day on which something first stood there. */
+  spot?: 'stay' | 'work';
+  since?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
