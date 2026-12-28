@@ -8,11 +8,14 @@ import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
+import { chopImages, noiseBlock, type Patterns } from '../view/patterns.ts';
 import { buildStormAir, type StormAir } from '../view/weather.ts';
-import { buildWorld, type WorldData } from '../view/world.ts';
+import { buildWorld, type WorldData, type WorldStep } from '../view/world.ts';
 
 export type Request =
   | { kind: 'world'; planet: Planet; segments: number }
+  /** The patterns that all worlds share. */
+  | { kind: 'patterns' }
   /** The air of a planet in storms. */
   | { kind: 'storms'; look: Look }
   | { kind: 'run'; experiment: Experiment }
@@ -28,6 +31,9 @@ export type SharedSource = { file: string } | { plan: SharedPlan };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
+  /** What the worker does now. The answer itself is still to come. */
+  | { kind: 'step'; step: WorldStep }
+  | { kind: 'patterns'; patterns: Patterns }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
   | { kind: 'shared'; state: ColonyState; report: Report }
@@ -85,18 +91,25 @@ function tellError(error: unknown): void {
 scope.onmessage = ({ data }) => {
   try {
     if (data.kind === 'world') {
-      const world = buildWorld(data.planet, data.segments);
-      const { positions, normals, ground, sea, indices } = world.mesh;
+      const world = buildWorld(data.planet, data.segments, {
+        tell: (step) => scope.postMessage({ kind: 'step', step }),
+      });
+      const { positions, normals, ground, cover, sea, holes, indices } = world.mesh;
+      const { land } = world.pageMap ?? {};
       scope.postMessage({ kind: 'world', world }, [
-        positions.buffer,
-        normals.buffer,
-        ground.buffer,
-        sea.buffer,
-        indices.buffer,
+        ...[positions, normals, ground, cover, sea, holes, indices].map(({ buffer }) => buffer),
+        ...(land ? [land.reached.buffer, land.holding.buffer] : []),
         ...(world.clouds
-          ? [world.clouds.ranks.normals.buffer, world.clouds.even.buffer]
+          ? [world.clouds.data.buffer, world.clouds.origins.buffer, world.clouds.even.buffer]
           : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
+        ...(world.layHalves ? [world.layHalves.buffer] : []),
+      ]);
+    } else if (data.kind === 'patterns') {
+      const patterns = { noise: noiseBlock(), chop: chopImages() };
+      scope.postMessage({ kind: 'patterns', patterns }, [
+        patterns.noise.buffer,
+        ...patterns.chop.map((one) => one.data.buffer),
       ]);
     } else if (data.kind === 'storms')
       scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });
