@@ -38,7 +38,8 @@ const float LAMPS_ON_DECK = 40.0;
 
 /** What does not hang together with the town passes below it. */
 vec3 deckPlace(vec3 p) {
-  return adrift(p);
+  p += uDrift * 0.2;
+  return uTurn[0] * p.x + uTurn[1] * p.y + uTurn[2] * p.z;
 }
 
 /**
