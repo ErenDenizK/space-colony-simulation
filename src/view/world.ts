@@ -4,10 +4,10 @@ import { DataUtils } from 'three';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { frontAtSea } from './afloat.ts';
-import { buildAirTables, type AirTables } from './air.ts';
+import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
-import { ADAPTATION, adaptedBy, exposureInSpace, lightOnWalls, WHITE_SINE } from './exposure.ts';
+import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
@@ -50,7 +50,6 @@ const LEAST_SEGMENTS = 24;
 const EVENING_HOUR = 0.76;
 
 export interface WorldData {
-  facts: PlanetFacts;
   look: Look;
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
@@ -160,9 +159,8 @@ export function buildWorld(
     ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
     : mesh;
   tell('clouds');
-  const clouds = buildCloudMap(look, planet.parameters, facts, frame, surface.wind);
+  const clouds = buildCloudMap(look, planet.parameters, frame);
   return {
-    facts,
     look,
     air,
     adapted: adaptedTo(look, air),
@@ -227,6 +225,9 @@ function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
   };
 }
 
+/** Sine of the height at which a star gives the light that people there call white. */
+const WHITE_SINE = 0.5;
+
 /**
  * Whoever lives under a red star sees white walls as white, as people do under an old light bulb.
  * The reference is the light at noon, so evenings still turn warm and nights blue.
@@ -234,7 +235,8 @@ function craterOf(terrain: Terrain, frame: SiteFrame): WorldData['crater'] {
 function adaptedTo(look: Look, tables: AirTables): Rgb {
   if (!look.star) return [1, 1, 1];
   const { color } = look.star;
-  const air = lightOnWalls(look, tables, WHITE_SINE);
+  const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
+  const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // The stronger the tint, the more of it an eye forgets, but orange smog never turns white.
   const forHaze = lerp(0.43, 0.37, smoothstep(0.55, 0.9, look.haze.albedo[2]));
   const forAir = lerp(forHaze, 0.24, look.smog);
