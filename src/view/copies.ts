@@ -30,6 +30,7 @@ import { REST } from './objects/manifest.ts';
 import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 import type { RaisedModel } from './objects/raising.ts';
+import type { Work } from './work.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
@@ -144,6 +145,12 @@ export class Copies {
   private readonly frustum = new Frustum();
   /** Triangles that the last frame drew, for tools. */
   triangles = 0;
+  /** Where meshes that the page builds itself are made between pictures. Without it, at once. */
+  work: Work | null = null;
+  /** Hears of such a mesh once it is there. */
+  onBuilt: (level: Level) => void = () => {};
+  /** Those that are waited for. */
+  private readonly building = new Set<Level>();
 
   private readonly materialsFor: (model: ObjectModel) => ModelMaterials;
 
@@ -416,10 +423,37 @@ export class Copies {
     if (joints && REST in joints.motions && joints.address === null) return -1;
     const wanted = levels.indexOf(wantedOf(model, error));
     if (levels[wanted]!.mesh) return wanted;
-    if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) levels[wanted]!.request();
+    if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) this.ask(model, wanted);
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
     for (let i = wanted - 1; i >= 0; i -= 1) if (levels[i]!.mesh) return i;
     return -1;
+  }
+
+  /**
+   * Asks for a mesh. The page builds scaffolds and their cloth itself, which takes many milliseconds
+   * for each. While a plainer one stands in, that is done between pictures, one after the other.
+   */
+  private ask(model: ObjectModel, index: number): void {
+    const level = model.levels[index]!;
+    const { work, building } = this;
+    if (!work || !('forget' in model) || !model.levels.some(({ mesh }) => mesh)) {
+      level.request();
+      return;
+    }
+    if (building.has(level)) return;
+    building.add(level);
+    const build = (): void => {
+      building.delete(level);
+      // The work on the site may be over by now.
+      if (!this.batches.has(model)) return;
+      level.request();
+      this.onBuilt(level);
+    };
+    // eslint-disable-next-line require-yield -- A mesh is one piece of work.
+    const does = (function* (): Generator<void, void> {
+      build();
+    })();
+    void work.add({ name: 'scaffold', rank: 'soon', does }).done;
   }
 
   /** Chooses the mesh of every copy for this eye. `perRadian` is in device pixels. */

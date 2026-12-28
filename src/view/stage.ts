@@ -1143,8 +1143,8 @@ export class Stage {
       shadows: this.shadowScene,
       ground: this.terrainDepth,
     });
-    town.floor.work = this.work;
-    town.floor.onChange = () => this.onChange();
+    town.work = this.work;
+    town.onChange = () => this.onChange();
     this.solids.add(town.solids);
     this.depths.add(town.depths);
     this.lines.add(town.lines);
@@ -1456,7 +1456,7 @@ export class Stage {
   foresee(work: Work | null = null): void {
     this.foresees = true;
     this.work = work;
-    for (const town of this.towns) town.floor.work = work;
+    for (const town of this.towns) town.work = work;
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
