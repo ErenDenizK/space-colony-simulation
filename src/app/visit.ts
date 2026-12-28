@@ -85,8 +85,8 @@ const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
 
-/** With so many programs, the page draws out of sight after each picture. See `Stage.warmUp`. */
-const FIRST_DRAWS = 2;
+/** Milliseconds for which a still picture may stay longer, so that less has to be made ready after it. */
+const WARMING_MILLISECONDS = 1200;
 /** A face may say more than the usual two sides. */
 const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
@@ -1188,6 +1188,8 @@ export class Visit {
       await this.nextPicture();
       await view.stage.drawn();
       if (wanted !== this.planet) return;
+      await view.stage.warmUpBehind(WARMING_MILLISECONDS);
+      if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
     } else if (arriving) this.slideTo(-1, 0);
@@ -1666,7 +1668,7 @@ export class Visit {
     this.face.placeOver(now);
     this.view.work.isCovered = this.curtain?.isUp ?? false;
     this.view.work.spend(elapsed);
-    if (this.worldReady && !this.curtain?.isUp) this.view.stage.warmUp(FIRST_DRAWS);
+    if (this.worldReady && !this.curtain?.isUp) this.view.stage.warmUp(elapsed);
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */

@@ -385,6 +385,11 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
+/** Milliseconds after which a picture is late on a screen with 60 of them in a second. */
+const LATE_PICTURE = 24;
+/** So many pictures come between two first draws when one was late. */
+const PICTURES_OF_REST = 6;
+
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
   uOutside: IUniform<number>;
@@ -659,6 +664,8 @@ export class Stage {
   private readonly firstDraws: FirstDraws;
   /** Tiny images of each kind that something is drawn into, and tiny corners of each layout. */
   private tiny: ReturnType<Stage['tinyThings']> | null = null;
+  /** Pictures for which `warmUp` still leaves the card alone. */
+  private rest = 0;
   /** Whether the programs of the other eyes have been asked for in this world. */
   private eyesAsked = false;
   /** The noise that all shaders share. It is empty until there is a world. */
@@ -1435,13 +1442,31 @@ export class Stage {
   }
 
   /**
-   * Draws out of sight with up to so many programs that no picture has used yet. The page calls it after
-   * each picture, once the first one is there. When the world is ready, the other eyes follow.
+   * Draws out of sight with one program that no picture has used yet. The page calls it after each
+   * picture, with the milliseconds since the one before. When the world is ready, the other eyes follow.
    */
-  warmUp(most: number): void {
+  warmUp(elapsed: number): void {
+    // A picture that came late may have waited for the last of these draws.
+    if (elapsed > LATE_PICTURE && this.rest === 0) this.rest = PICTURES_OF_REST;
+    if (this.rest > 0) this.rest -= 1;
+    if (this.rest === 0 && this.firstDraws.draw(1) === 0) this.askForEyes();
+  }
+
+  /** Does as much of the same as fits into `most` milliseconds, while a still picture covers the page. */
+  async warmUpBehind(most: number): Promise<void> {
+    const end = performance.now() + most;
+    while (this.firstDraws.isCold && performance.now() < end) {
+      const drawn = this.firstDraws.draw(4);
+      // Programs that no first picture needs may still be on their way.
+      if (drawn === 0 && !this.programs.isBusy) return;
+      await this.drawn(Math.max(end - performance.now(), 0));
+    }
+  }
+
+  private askForEyes(): void {
     const { world, firstDraws, programs, eyes } = this;
-    if (!world || !this.foresees) return;
-    if (firstDraws.draw(most) > 0 || this.eyesAsked || programs.isBusy || firstDraws.isCold) return;
+    if (!world || !this.foresees || this.eyesAsked) return;
+    if (programs.isBusy || firstDraws.isCold) return;
     this.eyesAsked = true;
     const { eye, laid, ground, copies, screen } = (this.tiny ??= this.tinyThings());
     const uses: Use[] = [];
