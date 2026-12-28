@@ -8,12 +8,21 @@
 
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import { lightThrough } from '../core/planet/physics.ts';
+import {
+  spinOf,
+  standingPart,
+  standsAt,
+  whirlsOf,
+  withinStorm,
+  type Front,
+  type Whirl,
+} from '../core/planet/weather-systems.ts';
 import { RandomStream } from '../core/random.ts';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Look } from './look.ts';
 import { Noise } from './noise.ts';
-import type { SiteFrame } from './terrain.ts';
-import { evenness, normalOf } from './weather-ranks.ts';
+import type { SiteFrame, Vector } from './terrain.ts';
+import { evenness, normalOf, rankOf } from './weather-ranks.ts';
 
 export interface CloudMap {
   width: number;
@@ -29,6 +38,15 @@ export interface CloudMap {
   origins: Float32Array<ArrayBuffer>;
   /** What keeps ranks even once smaller weather is added. See `evenness`. */
   even: Float32Array<ArrayBuffer>;
+  /** How values became ranks, so that a storm can come into this weather and leave the rest of it. */
+  ranks: Ranks;
+}
+
+/** The ranks of evenly spread values, from the lowest on. */
+interface Ranks {
+  lowest: number;
+  step: number;
+  ranks: Float32Array<ArrayBuffer>;
 }
 
 /** Share of the light that the thickest cloud of every sky sends back. */
@@ -114,13 +132,20 @@ export function litShare(sine: number, facing: number): number {
   return 0.5 * (falls + Math.sqrt(falls * falls + ROUGHNESS));
 }
 
-interface Whirl {
+/** A whirl whose middle is a direction from the center of the planet. */
+interface Winding extends Pick<Whirl, 'radius' | 'twist'> {
   x: number;
   y: number;
   z: number;
-  radius: number;
-  twist: number;
 }
+
+const windingOf = ({ latitude, longitude, radius, twist }: Whirl): Winding => ({
+  x: Math.cos(latitude) * Math.cos(longitude),
+  y: Math.sin(latitude),
+  z: Math.cos(latitude) * Math.sin(longitude),
+  radius,
+  twist,
+});
 
 const WIDTH = 1024;
 const HEIGHT = 512;
@@ -138,10 +163,6 @@ export type CloudField = (
   finest?: number,
   origin?: [x: number, y: number, z: number],
 ) => number;
-
-/** How fast a planet turns, for its clouds: 1 is a day of 24 hours. */
-const spinOf = ({ tidallyLocked, rotationHours }: PlanetParameters): number =>
-  tidallyLocked ? 0.15 : clamp(24 / Math.max(rotationHours, 6), 0.05, 2.2);
 
 /** Weight of the belts that a planet's rotation makes. */
 const beltsOf = (parameters: PlanetParameters): number =>
@@ -178,8 +199,8 @@ const SWIRLS = [
   { parts: 51, weight: 0.11, shift: [2, 0, 0] },
 ] as const;
 
-function weatherOf(look: Look, parameters: PlanetParameters): Weather {
-  const random = new RandomStream(look.key, 'clouds');
+/** `more` is a whirl that a storm brings, beside those that belong to the planet. */
+function weatherOf(look: Look, parameters: PlanetParameters, more?: Winding): Weather {
   const noise = new Noise(look.key, 'cloud-field');
   const bend = new Noise(look.key, 'cloud-bend');
   const locked = parameters.tidallyLocked;
@@ -187,19 +208,8 @@ function weatherOf(look: Look, parameters: PlanetParameters): Weather {
   const spin = spinOf(parameters);
   const belts = beltsOf(parameters);
   const stretch = 1 + 1.1 * smoothstep(0.2, 1.6, spin);
-  const whirls: Whirl[] = [];
-  const count = Math.round(4 + 9 * smoothstep(0.1, 1.6, spin));
-  for (let i = 0; i < count; i += 1) {
-    const latitude = random.between(0.25, 1.05) * (i % 2 === 0 ? 1 : -1);
-    const longitude = random.between(0, Math.PI * 2);
-    whirls.push({
-      x: Math.cos(latitude) * Math.cos(longitude),
-      y: Math.sin(latitude),
-      z: Math.cos(latitude) * Math.sin(longitude),
-      radius: random.between(0.16, 0.42),
-      twist: random.between(1.6, 3.4) * (latitude > 0 ? 1 : -1),
-    });
-  }
+  const whirls = whirlsOf(new RandomStream(look.key, 'clouds'), parameters).map(windingOf);
+  if (more) whirls.push(more);
 
   // Rotation draws weather out. Its small part keeps its size, so what one way loses the others gain.
   const even = 1 / Math.sqrt(stretch);
@@ -318,15 +328,16 @@ export function buildCloudMap(
     raw[at]! += value;
     whole[at] = raw[at]! + lost;
   }
-  const data = spreadEvenly(raw);
+  const ranks = ranksOf(raw);
+  const data = ranked(raw, ranks);
   // The moment of the weather must not depend on how much of it the texels can show.
-  const turn = chooseTurn(spreadEvenly(whole), look, frame, parameters.tidallyLocked);
+  const turn = chooseTurn(ranked(whole, ranksOf(whole)), look, frame, parameters.tidallyLocked);
   const lacks = evenness(normalOf(1 - look.cloud.coverage));
-  return { width: WIDTH, height: HEIGHT, data, turn, origins, even: lacks };
+  return { width: WIDTH, height: HEIGHT, data, turn, origins, even: lacks, ranks };
 }
 
-/** Replaces values by their rank over the sphere, so that a threshold is a share of the sky. */
-function spreadEvenly(raw: Float32Array): Float32Array<ArrayBuffer> {
+/** Finds the rank of each value over the sphere, so that a threshold is a share of the sky. */
+function ranksOf(raw: Float32Array): Ranks {
   const bins = 4096;
   let lowest = Infinity;
   let highest = -Infinity;
@@ -343,16 +354,22 @@ function spreadEvenly(raw: Float32Array): Float32Array<ArrayBuffer> {
       weights[bin]! += weight;
     }
   }
+  const ranks = new Float32Array(bins);
   let sum = 0;
   for (let i = 0; i < bins; i += 1) {
     sum += weights[i]!;
     weights[i] = sum;
   }
-  const data = new Float32Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1)
-    data[i] = weights[Math.floor((raw[i]! - lowest) / step)]! / sum;
-  return data;
+  for (let i = 0; i < bins; i += 1) ranks[i] = weights[i]! / sum;
+  return { lowest, step, ranks };
 }
+
+const rankIn = ({ lowest, step, ranks }: Ranks, value: number): number =>
+  ranks[clamp(Math.floor((value - lowest) / step), 0, ranks.length - 1)]!;
+
+/** Replaces values by their ranks. */
+const ranked = (raw: Float32Array<ArrayBuffer>, ranks: Ranks): Float32Array<ArrayBuffer> =>
+  raw.map((value) => rankIn(ranks, value));
 
 /**
  * Picks the moment of the weather in which the settlement can be seen from
@@ -404,4 +421,157 @@ function chooseTurn(data: Float32Array, look: Look, frame: SiteFrame, locked: bo
   return moments
     .filter(({ near }) => near <= clear)
     .reduce((best, moment) => (moment.around > best.around ? moment : best)).turn;
+}
+
+/** Size of the whirl of a low, in reaches of its front, and how far it has turned the weather. */
+const LOW = { radius: 0.62, twist: 2.6 };
+/** Shares of the sky under clouds between which a storm no longer opens gaps in them. */
+const CLOSED = { from: 0.7, to: 0.92 };
+/** How far the weather shifts the border of a storm, in parts of its arm, so that it is no even line. */
+const FRAYS = 0.2;
+/**
+ * Work that is done before others get their turn, counted in texels that a storm does not reach, and how
+ * many of those one that it does reach is worth.
+ */
+const PIECE = 5_000;
+const REACHED = 12;
+
+/**
+ * What a storm does to the weather at a place: how far it fills the sky, and how far it empties it.
+ * `part` is that of the arm that stands over the town, and `away` the way to the low, in reaches.
+ */
+function stormAt(part: number, away: number): { fills: number; clears: number } {
+  const reaches = withinStorm(away);
+  // Around the middle all of it runs together.
+  const middle = 1 - smoothstep(0.08, 0.3, away);
+  // Behind the arm, dry air sinks and winds into the low with it. Before it, the sky is fair.
+  const dry =
+    smoothstep(1, 1.7, part) *
+    (1 - smoothstep(2.1, 3.1, part)) *
+    smoothstep(0.15, 0.4, away) *
+    (1 - smoothstep(1.5, 2.4, away));
+  const fair =
+    smoothstep(-1.5, -0.8, part) * (1 - smoothstep(-0.7, 0, part)) * smoothstep(0.3, 0.7, away);
+  const fills = reaches * Math.max(standsAt(part), middle);
+  return { fills, clears: reaches * (1 - fills) * Math.max(dry, 0.8 * fair) };
+}
+
+/**
+ * The same weather with a storm in it: a low, and the arm of cloud that stands over the town. `way` is
+ * the angle around y toward which the wind blows there. Bands of rain are no part of it, see `withBand`
+ * in `shaders/air.ts`. Everything beyond the reach of the storm stays as it is, to the bit. Yields after
+ * every piece.
+ */
+export function* withFront(
+  calm: CloudMap,
+  look: Look,
+  parameters: PlanetParameters,
+  frame: SiteFrame,
+  front: Front,
+  way: number,
+): Generator<void, CloudMap> {
+  const { reach, turns, wound } = front;
+  const [s, c] = [Math.sin(way), Math.cos(way)];
+  // Places on a map around the town that keeps areas. Angles and short ways are true on it.
+  const low = placeOnGlobe(frame, turns * reach * c, -turns * reach * s);
+  const { carry, swirls, even } = weatherOf(look, parameters, {
+    ...windingOf({
+      latitude: Math.asin(clamp(low[1], -1, 1)),
+      longitude: Math.atan2(low[2], low[0]) + calm.turn,
+      radius: LOW.radius * reach,
+      twist: -turns * wound * LOW.twist,
+    }),
+  });
+  const data = calm.data.slice();
+  yield;
+  const origins = calm.origins.slice();
+  const { coverage } = look.cloud;
+  const edge = normalOf(1 - coverage);
+  // Under a sky that is closed all over the planet, a storm is deeper cloud, and never a hole.
+  const opens = 1 - smoothstep(CLOSED.from, CLOSED.to, coverage);
+  const deep = Math.max(edge + 1.1, 0.8);
+  const from: Carried = { x: 0, y: 0, z: 0, early: 0 };
+  const { width, height } = calm;
+  let done = 0;
+  yield;
+  for (let row = 0; row < height; row += 1) {
+    const latitude = ((row + 0.5) / height - 0.5) * Math.PI;
+    const flat = Math.cos(latitude);
+    const y = Math.sin(latitude);
+    for (let column = 0; column < width; column += 1) {
+      done += 1;
+      if (done >= PIECE) {
+        done = 0;
+        yield;
+      }
+      const longitude = ((column + 0.5) / width - 0.5) * Math.PI * 2;
+      const [x, z] = [
+        flat * Math.cos(longitude - calm.turn),
+        flat * Math.sin(longitude - calm.turn),
+      ];
+      const along = ([a, b, d]: Vector): number => x * a + y * b + z * d;
+      const up = along(frame.up);
+      if (up < -0.9) continue;
+      const wide = Math.sqrt(2 / (1 + up)) / reach;
+      const [east, south] = [along(frame.east) * wide, along(frame.south) * wide];
+      const ahead = east * s + south * c;
+      const aside = turns * (east * c - south * s);
+      const away = Math.hypot(ahead, aside - 1);
+      // How far the weather of before gives way to that of the storm.
+      const taken = withinStorm(away);
+      if (taken <= 0) continue;
+      done += REACHED;
+      const at = row * width + column;
+      carry(latitude, longitude, from);
+      const place = [from.x * even, from.y * even, from.z * even];
+      for (let axis = 0; axis < 3; axis += 1)
+        origins[at * 3 + axis] = lerp(calm.origins[at * 3 + axis]!, place[axis]!, taken);
+      const stormy = rankIn(calm.ranks, swirls(from, 0.02).value + from.early);
+      const usual = normalOf(lerp(calm.data[at]!, stormy, taken));
+      const heaped = clamp(usual, -1, 2);
+      const { fills, clears } = stormAt(standingPart(front, ahead, aside) + FRAYS * heaped, away);
+      const filled = lerp(usual, Math.max(usual, deep + 0.45 * heaped), fills);
+      data[at] = rankOf(lerp(filled, edge - 1.1 + 0.4 * usual, clears * opens));
+    }
+  }
+  return { ...calm, data, origins };
+}
+
+/**
+ * Share of a star's light that gets past the clouds of a map on its way to a town, straight and from
+ * just beside. `star` is its direction as the town sees it: east, up, and south. The border of the clouds
+ * is that of `cloudBorder` in `shaders/air.ts`, without what is smaller than a texel.
+ */
+export function openToward(map: CloudMap, look: Look, frame: SiteFrame, star: Vector): number {
+  const { base, top, coverage } = look.cloud;
+  const { width, height, data, turn } = map;
+  const along = look.radius * star[1];
+  let open = 0;
+  for (const rises of [base, (base + top) / 2, top]) {
+    const far = look.radius + rises;
+    const way = (Math.sqrt(along ** 2 + far ** 2 - look.radius ** 2) - along) / far;
+    const [a, b, c] = [star[0] * way, star[1] * way + look.radius / far, star[2] * way];
+    const [x, y, z] = [0, 1, 2].map(
+      (axis) => frame.east[axis]! * a + frame.up[axis]! * b + frame.south[axis]! * c,
+    ) as unknown as Vector;
+    const column = Math.floor(((Math.atan2(z, x) + turn) / (Math.PI * 2) + 0.5) * width);
+    const row = Math.floor((Math.asin(clamp(y, -1, 1)) / Math.PI + 0.5) * height);
+    for (let v = -1; v <= 1; v += 1)
+      for (let u = -1; u <= 1; u += 1) {
+        const at = clamp(row + v, 0, height - 1) * width + ((column + u + width) % width);
+        const border = (data[at]! - 1 + coverage + 0.06) / 0.46;
+        open += (1 - smoothstep(0, 0.7, border)) / 27;
+      }
+  }
+  return open;
+}
+
+/** Direction from the center of the planet to a place on such a map, with x and z in radii. */
+function placeOnGlobe(frame: SiteFrame, x: number, z: number): Vector {
+  const square = x * x + z * z;
+  const share = Math.sqrt(Math.max(1 - square / 4, 0));
+  const [a, b, c] = [x * share, 1 - square / 2, z * share];
+  const { east, up, south } = frame;
+  const along = (axis: 0 | 1 | 2): number => east[axis] * a + up[axis] * b + south[axis] * c;
+  return [along(0), along(1), along(2)];
 }

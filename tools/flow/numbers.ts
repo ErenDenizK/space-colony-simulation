@@ -1,7 +1,6 @@
 /** The arithmetic of `tools/flow.ts`: what a gap came from, what a step was like, and what is too much. */
 
-import type { Answered } from './answers.ts';
-import type { FirstUse, Gap, LongTask } from './probe.ts';
+import type { Gap, LongTask } from './probe.ts';
 
 export interface Cause {
   name: string;
@@ -17,10 +16,6 @@ export interface Freeze {
   causes: Cause[];
   /** Places in the code with the most time, if a profile was taken. */
   hot?: Cause[];
-  /** Whether a still picture covered for the live one meanwhile. */
-  isBehind?: boolean;
-  /** What the card did in it for the first time, where the picture could wait for that. */
-  uses?: FirstUse[];
 }
 
 /** What a step was like. Times in milliseconds unless the name says something else. */
@@ -29,17 +24,9 @@ export interface Step {
   /** Until something of a new world was in the picture, and until nothing was left out. */
   firstSeconds: number | null;
   completeSeconds: number | null;
-  /** Until something of the new world was seen, be it a still picture. */
-  still: number | null;
-  /** The longest time before the first live picture in which the page gave no sign. */
-  silent: number | null;
-  /** From the wish to settle until a town was in the picture. */
-  arrives: number | null;
-  /** The slowest answer to a click, a key, a wheel, or a drag. It has to belong to it. See `answers.ts`. */
+  /** The slowest answer to a click, a key, or a wheel. */
   answer: number | null;
-  /** The longest gap while something covers for the live picture. Then a click has to wait as well. */
-  behind?: number;
-  /** The longest gap between two live pictures, how many were too long, and how long those were together. */
+  /** The longest gap between two pictures, how many were too long, and how long those were together. */
   longest: number;
   gaps: number;
   frozen: number;
@@ -49,9 +36,6 @@ export interface Step {
   rate: number;
   slow: number;
   seconds: number;
-  /** Pixels of the live picture for each point of the page, in its usual picture and in its coarsest one. */
-  sharpness?: number;
-  coarsest?: number;
   /** What went over the net. */
   megabytes: number;
   requests: number;
@@ -65,11 +49,7 @@ export const MEASURES = [
   ...([
     'firstSeconds',
     'completeSeconds',
-    'still',
-    'silent',
-    'arrives',
     'answer',
-    'behind',
     'longest',
     'gaps',
     'frozen',
@@ -133,27 +113,11 @@ export function causesOf(gap: Gap, tasks: readonly LongTask[]): Cause[] {
     .sort((a, b) => b.ms - a.ms);
 }
 
-/** The card works behind the page, so what was asked for in the picture before can fill a gap as well. */
-const BEHIND = 120;
-
-/** What the card did for the first time in a gap, or shortly before it. */
-export const usesIn = ({ at, ms }: Gap, uses: readonly FirstUse[]): FirstUse[] =>
-  uses.filter((one) => one.at >= at - BEHIND && one.at < at + ms);
-
 /** The value below which a share of all values lies. */
 export function quantile(values: readonly number[], share: number): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))] ?? 0;
 }
-
-/** The longest time without a sign between the begin and the first live picture. */
-export function silentIn(began: number, signs: readonly number[], first: number): number {
-  const times = [began, ...signs.filter((at) => at > began && at < first), first];
-  return Math.max(...times.slice(1).map((at, i) => at - times[i]!));
-}
-
-/** The name under which the limits speak of all steps together. */
-export const ALL = 'whole walk';
 
 /** What the pictures of a step were like. */
 export function paceOf(
@@ -176,26 +140,20 @@ export function paceOf(
 
 /** Says for each number over its limit where that was. */
 export function broken(steps: readonly Step[], limits: Limits): string[] {
-  const megabytes = steps.reduce((sum, step) => sum + step.megabytes, 0);
-  const most = limits[ALL]?.megabytes ?? Infinity;
-  const whole =
-    megabytes > most ? [`${ALL}: megabytes is ${round(megabytes)} and may be ${most}`] : [];
-  const single = steps.flatMap((step) => {
+  return steps.flatMap((step) => {
     const own = { ...limits['*'], ...limits[step.name] };
     return MEASURES.flatMap((measure) => {
       const [limit, value] = [own[measure], step[measure]];
-      // A walk of an older tool has not measured everything.
-      if (typeof limit !== 'number' || typeof value !== 'number' || value <= limit) return [];
+      if (limit === null || limit === undefined || value === null || value <= limit) return [];
       return [`${step.name}: ${measure} is ${round(value)} and may be ${limit}`];
     });
   });
-  return [...single, ...whole];
 }
 
 /** Names in the limits that mean nothing, so that a slip of the pen does not switch a limit off. */
 export function unknownIn(limits: Limits, names: readonly string[]): string[] {
   return Object.entries(limits).flatMap(([name, own]) => [
-    ...(name === '*' || name === ALL || names.includes(name) ? [] : [name]),
+    ...(name === '*' || names.includes(name) ? [] : [name]),
     ...Object.keys(own).filter((measure) => !MEASURES.includes(measure as Measure)),
   ]);
 }
@@ -205,18 +163,12 @@ const round = (value: number): string => (value < 10 ? value.toFixed(1) : value.
 const COLUMNS: readonly [string, (step: Step) => number | null][] = [
   ['first s', (step) => step.firstSeconds],
   ['whole s', (step) => step.completeSeconds],
-  ['still', (step) => step.still],
-  ['silent', (step) => step.silent],
-  ['arrives', (step) => step.arrives],
   ['answer', (step) => step.answer],
-  ['behind', (step) => step.behind ?? null],
   ['longest', (step) => step.longest],
   ['gaps', (step) => step.gaps],
   ['frozen', (step) => step.frozen],
   ['stalls', (step) => step.stalls],
-  ['slow', (step) => step.slow],
   ['per s', (step) => step.rate],
-  ['pixels', (step) => step.sharpness ?? null],
   ['MB', (step) => step.megabytes],
   ['files', (step) => step.requests],
   ['heap MB', (step) => step.heapMegabytes],
@@ -245,10 +197,10 @@ export function tableOf(steps: readonly Step[]): string {
 /** Two builds next to each other. A step that only one of them has is left out. */
 export function comparisonOf(before: readonly Step[], after: readonly Step[]): string {
   const shown = (
-    ['firstSeconds', 'arrives', 'answer', 'longest', 'slow', 'stalls'] as const
+    ['firstSeconds', 'completeSeconds', 'answer', 'longest', 'frozen'] as const
   ).concat(...(['megabytes', 'heapMegabytes', 'cardMegabytes'] as never[]));
-  const cell = (old: number | null | undefined, now: number | null | undefined): string =>
-    old == null || now == null ? '-' : `${round(old)} > ${round(now)}`;
+  const cell = (old: number | null, now: number | null): string =>
+    old === null || now === null ? '-' : `${round(old)} > ${round(now)}`;
   return [
     ''.padEnd(FIRST) + shown.map((name) => name.padStart(17)).join(''),
     ...after.flatMap((step) => {
@@ -273,7 +225,7 @@ export function freezesIn(freezes: readonly Freeze[], count: number): string {
   return [...freezes]
     .sort((a, b) => b.ms - a.ms)
     .slice(0, count)
-    .map(({ step, after, ms, causes, hot, isBehind, uses = [] }) => {
+    .map(({ step, after, ms, causes, hot }) => {
       const list = (all: readonly Cause[], most: number): string =>
         all
           .slice(0, most)
@@ -281,24 +233,7 @@ export function freezesIn(freezes: readonly Freeze[], count: number): string {
           .join('; ');
       const code =
         hot && hot.length > 0 ? `\n         in the code: ${list(pointed(hot, ms), 9)}` : '';
-      const names = uses.map(({ name, isAhead }) => (isAhead ? `${name}, ahead` : name));
-      const first =
-        names.length > 0
-          ? `\n         ${names.length} for the first time: ${names.slice(0, 5).join('; ')}`
-          : '';
-      return `${ms.toFixed(0).padStart(6)} ms  ${step}, after ${(after / 1000).toFixed(1)} s${isBehind ? ', behind the still picture' : ''}: ${list(causes, 4)}${code}${first}`;
-    })
-    .join('\n');
-}
-
-/** The slowest answers, and what waited for them. */
-export function answersIn(answers: readonly Answered[], count: number): string {
-  return [...answers]
-    .sort((a, b) => b.ms - a.ms)
-    .slice(0, count)
-    .map(({ step, kind, on, ms, isAnswered }) => {
-      const words = isAnswered ? '' : ', and nothing that belongs to it had changed by then';
-      return `${ms.toFixed(0).padStart(6)} ms  ${step}, ${kind} on "${on}"${words}`;
+      return `${ms.toFixed(0).padStart(6)} ms  ${step}, after ${(after / 1000).toFixed(1)} s: ${list(causes, 4)}${code}`;
     })
     .join('\n');
 }
