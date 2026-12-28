@@ -1,6 +1,5 @@
 /** Everything heavy about a planet's picture, computed once and away from the main thread. */
 
-import { DataUtils } from 'three';
 import type { Planet } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { frontAtSea } from './afloat.ts';
@@ -11,7 +10,6 @@ import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
-import { pageMapOf, type PageMap } from './page-map.ts';
 import { tonesOf, type LandTones } from './afar.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaIce, type SeaIce } from './sea-ice.ts';
@@ -21,7 +19,8 @@ import { kindsOf, sortByWater } from './open-sea.ts';
 import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
-import { chooseSite, type Site } from './site.ts';
+import { directionOf } from '../core/land/point.ts';
+import { chooseSite, siteAt, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
@@ -62,8 +61,6 @@ export interface WorldData {
   /** How high land and sea lie. From space, the clouds come down as low as that lets them. */
   heights: SurfaceHeights;
   mesh: TerrainMeshData;
-  /** Where that mesh lies on the map of the pages, or null where clouds or the sea are all there is. */
-  pageMap: PageMap | null;
   /** Volcanoes from which lava runs. */
   vents: readonly Volcano[];
   /** The lava lake that the town sees, in its own frame, or null. */
@@ -85,10 +82,10 @@ export interface WorldData {
   against: Site['against'];
   /** The land around the settlement and the waves that reach it, or null where decks float. */
   lay: Lay | null;
-  /** The values of that land in the half numbers that the graphics card wants. */
-  layHalves: Uint16Array<ArrayBuffer> | null;
   /** What the tide bares, or null. A trial. */
   bed: SeaBed | null;
+  /** Whether the ground is as nature made it, because nobody has built there yet. */
+  isWild: boolean;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -98,31 +95,36 @@ export interface Tide {
   fallen: number;
 }
 
-/** What is being worked out about a world, in this order. A sea of clouds has no land. */
-export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
+/** What a picture may ask for besides the planet. */
+export interface WorldWishes {
+  tide?: Tide;
+  /** Leaves the ground as it is, for a place at which nobody has built. */
+  isWild?: boolean;
+}
 
-/** Works out a world. `tell` hears of each step as it begins. */
 export function buildWorld(
   planet: Planet,
   segments: number,
-  { tide, tell = () => {} }: { tide?: Tide; tell?: (step: WorldStep) => void } = {},
+  { tide, isWild = false }: WorldWishes = {},
 ): WorldData {
-  tell('place');
   const facts = derivePlanet(planet.parameters);
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
-  const site = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const { landing } = planet;
+  const site = landing
+    ? siteAt(terrain, directionOf(landing.point), planet.parameters, giant)
+    : chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
   const { up, against } = site;
   const front = look.landless
     ? frontAtSea(eveningAt(planet, facts))
     : look.cloudWorld
       ? frontAloft(eveningAt(planet, facts))
       : site.front;
-  const frame = prepareSite(terrain, up);
-  terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
-  tell('air');
+  const frame = prepareSite(terrain, up, isWild);
+  // Whoever has chosen a place has seen where the volcanoes stand.
+  if (!landing) terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
   const sea = seaCauses(
@@ -131,7 +133,6 @@ export function buildWorld(
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
-  if (!look.cloudWorld) tell('site');
   const bed =
     sea && tide && !look.landless && !look.cloudWorld
       ? bareBed(planet, facts, terrain, frame, front, sea)
@@ -146,20 +147,18 @@ export function buildWorld(
     : look.cloudWorld
       ? null
       : layAround(terrain, frame, sea);
-  if (!look.cloudWorld) tell('land');
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
-  const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
-  if (breaks) tell('surf');
-  const reach = bed
-    ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
-    : undefined;
-  const mesh = breaks ? refineSurf(rings, lay, reach) : rings;
-  const sorted = sea
-    ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
-    : mesh;
-  tell('clouds');
-  const clouds = buildCloudMap(look, planet.parameters, frame);
+  const mesh =
+    sea && lay && segments >= FINE_SEGMENTS
+      ? refineSurf(
+          rings,
+          lay,
+          bed
+            ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
+            : undefined,
+        )
+      : rings;
   return {
     look,
     air,
@@ -168,14 +167,12 @@ export function buildWorld(
     exposureInSpace: exposureInSpace(look, tidallyLocked),
     frame,
     heights: heightsOf(terrain),
-    mesh: sorted,
-    pageMap:
-      look.cloudWorld || look.landless
-        ? null
-        : pageMapOf(sorted, { radius: look.radius, distance: frame.distance }),
+    mesh: sea
+      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
+      : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds,
+    clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
@@ -184,9 +181,9 @@ export function buildWorld(
     bed,
     front,
     against,
+    isWild,
     soil: soilAround(terrain, frame),
     lay,
-    layHalves: lay && Uint16Array.from(lay.values, (value) => DataUtils.toHalfFloat(value)),
   };
 }
 
@@ -336,8 +333,9 @@ function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number
   ];
 }
 
-function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
-  terrain.prepare(up, PAD.inner, PAD.outer);
+function prepareSite(terrain: Terrain, up: Vector, isWild: boolean): SiteFrame {
+  if (isWild) terrain.leaveWild(up);
+  else terrain.prepare(up, PAD.inner, PAD.outer);
   const height = terrain.look.cloudWorld ? terrain.look.floatHeight : terrain.sample(up, 1).height;
   return frameAt(up, terrain.look.radius + height);
 }
@@ -345,7 +343,8 @@ function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
 /** The terrain of a finished world, for standing things on it. */
 export function terrainOf(world: WorldData): Terrain {
   const terrain = new Terrain(world.look);
-  if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
+  if (world.isWild) terrain.leaveWild(world.frame.up);
+  else if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
   if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   if (world.bed) terrain.bed = { map: world.bed, frame: world.frame };
   return terrain;
@@ -460,6 +459,12 @@ function baredAt(
     return { y: inFrame(terrain, frame, x, z, height), sea: own + bed.ebb };
   };
 }
+
+/** The block that every shader reads. Whoever needs the same places on the processor asks here too. */
+export function noiseBlock(): Uint8Array<ArrayBuffer> {
+  return (block ??= buildNoiseBlock(64));
+}
+let block: Uint8Array<ArrayBuffer> | null = null;
 
 /** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */
 export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {
