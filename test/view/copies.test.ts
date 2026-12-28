@@ -13,7 +13,10 @@ import { Copies, type Casters, type Copy, type ModelMaterials } from '../../src/
 import { beamOf } from '../../src/view/kept-depths.ts';
 import { packMarks, TONE_ROOM } from '../../src/view/marks.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
+import type { Arrival } from '../../src/view/objects/library.ts';
 import { REST } from '../../src/view/objects/manifest.ts';
+import { setOutline } from '../../src/view/objects/outline.ts';
+import { Work } from '../../src/view/work.ts';
 import type { ModelJoints, ObjectModel } from '../../src/view/objects/model.ts';
 
 function modelWith(joints: Partial<ModelJoints> | null): ObjectModel {
@@ -155,12 +158,17 @@ describe('copies of a moving object', () => {
     expect(copies.triangles).toBe(1);
   });
 
-  it('take no more memory than before if nothing moves', () => {
-    const copies = new Copies(() => materials);
-    copies.set([copyOf(modelWith(null), 0, 0)]);
-    copies.choose(camera, 1000);
-    const { attributes } = (copies.solids.children[0] as InstancedMesh).geometry;
-    expect(Object.keys(attributes).sort()).toEqual(['position', 'state']);
+  it('take no memory of their own for motions if nothing moves', () => {
+    const [one, other] = [0, 1].map(() => {
+      const copies = new Copies(() => materials);
+      copies.set([copyOf(modelWith(null), 0, 0)]);
+      copies.choose(camera, 1000);
+      return (copies.solids.children[0] as InstancedMesh).geometry.attributes;
+    });
+    const buffer = (rows: unknown): unknown => (rows as { data?: unknown }).data ?? rows;
+    for (const name of ['joint', 'origin', 'pose', 'other'])
+      expect(buffer(one![name]), name).toBe(buffer(other![name]));
+    expect(one!.state).not.toBe(other!.state);
   });
 
   it('take the program with holes only where parts are gone, and thick bars only up close', () => {
@@ -234,5 +242,98 @@ describe('copies that show meshes for near and far', () => {
     const after = shown(22);
     expect(after.map(({ count }) => count)).toEqual([1, 2, 1]);
     expect(after.map(({ sent }, i) => sent > before[i]!.sent)).toEqual([true, true, false]);
+  });
+
+  it('tell where one has come, gone, or changed its shape', () => {
+    const copies = new Copies(() => materials);
+    const model = modelWith(null);
+    const places = (balls: ReturnType<Copies['set']>): number[] =>
+      balls.map(({ center }) => center.x).sort((a, b) => a - b);
+    const at = (...xs: number[]): Copy[] => xs.map((x) => copyOf(model, x, 0));
+    expect(places(copies.set(at(1, 2, 3)))).toEqual([1, 2, 3]);
+    expect(copies.set(at(1, 2, 3))).toEqual([]);
+    expect(places(copies.set(at(1, 2, 4)))).toEqual([3, 4]);
+    // More than there was room for.
+    expect(places(copies.set(at(1, 2, 4, 5, 6, 7)))).toEqual([5, 6, 7]);
+    expect(places(copies.set(at(1)))).toEqual([2, 4, 5, 6, 7]);
+    const worn = at(1).map((copy): Copy => ({ ...copy, state: [0, 0.5, 0, 0] }));
+    expect(places(copies.set(worn))).toEqual([1, 1]);
+    expect(places(copies.set([]))).toEqual([1]);
+  });
+
+  it('change a map of shadows only with a mesh that it asks for', () => {
+    const copies = new Copies(() => materials);
+    const model = modelWith(null);
+    copies.set([copyOf(model, 0, 0)]);
+    const beam = beamOf(camera);
+    const casts = (what: Arrival): boolean => copies.castsAnew(new Set([what!]), beam, 0, 0.001);
+    expect(casts(model.levels[0]!)).toBe(true);
+    expect(casts({ ...model.levels[0]! })).toBe(false);
+    copies.set([copyOf(model, 5000, 0)]);
+    expect(casts(model.levels[0]!)).toBe(false);
+  });
+
+  it('build what the page makes itself between pictures, while a plainer mesh stands in', () => {
+    const made: string[] = [];
+    const raised = (name: string): ObjectModel => {
+      const model = modelWith(null);
+      const { mesh } = model.levels[0]!;
+      const fine = {
+        error: 0,
+        mesh: null as typeof mesh,
+        request(): void {
+          made.push(name);
+          this.mesh = mesh;
+        },
+      };
+      const plain = { error: 0.1, mesh, request: () => {} };
+      return Object.assign(model, { levels: [fine, plain], forget: () => {} });
+    };
+    const [stays, goes] = [raised('stays'), raised('goes')];
+    const copies = new Copies(() => materials);
+    copies.work = new Work();
+    const built: unknown[] = [];
+    copies.onBuilt = (level) => built.push(level);
+    copies.set([copyOf(stays, 0, 0), copyOf(goes, 2, 0)]);
+    copies.choose(camera, 1000);
+    copies.choose(camera, 1000);
+    expect(made).toEqual([]);
+    expect(copies.triangles).toBe(2);
+    copies.set([copyOf(stays, 0, 0)]);
+    copies.work.finish();
+    expect(made).toEqual(['stays']);
+    expect(built).toEqual([stays.levels[0]]);
+    // Tools draw single pictures, and each of them has to be whole.
+    copies.work = null;
+    copies.set([copyOf(stays, 0, 0), copyOf(goes, 2, 0)]);
+    copies.choose(camera, 1000);
+    expect(made).toEqual(['stays', 'goes']);
+  });
+
+  it('ask for finer meshes only while the eye comes closer', () => {
+    const asked: number[] = [];
+    const levels = [0, 0.05, 0.4].map((error) => ({
+      ...modelWith(null).levels[0]!,
+      error,
+      mesh: error === 0.4 ? modelWith(null).levels[0]!.mesh : null,
+      request: () => asked.push(error),
+    }));
+    const copies = new Copies(() => materials);
+    const model = { ...modelWith(null), levels };
+    setOutline(model, { foot: null, ends: [], contact: null, request: () => {} });
+    copies.set([{ ...copyOf(model, 0, 0), motion: undefined }]);
+    const look = (z: number): number[] => {
+      const eye = camera.clone();
+      eye.position.set(0, 1, z);
+      eye.updateMatrixWorld();
+      asked.length = 0;
+      copies.choose(eye, 1000);
+      copies.askAhead();
+      return [...asked];
+    };
+    // From here the plainest one is good enough, and it would be at half the way.
+    expect(look(700)).toEqual([0.4]);
+    expect(look(400)).toEqual([0.05]);
+    expect(look(500)).toEqual([]);
   });
 });

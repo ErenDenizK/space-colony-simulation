@@ -5,6 +5,7 @@ const COVER_DEPTH = /* glsl */ `
 ${CUT}
 uniform vec4 uMiddle; // shares of the open ground: rock, ridges of sand, nets over ice, small craters
 uniform vec4 uSand; // color of grains that the wind keeps clean, and how far they differ from the ground
+uniform vec4 uMiddleSize; // meters between ridges, across a net, across a plate; how much blocks are rounded
 
 /**
  * How deep loose ground lies over the rock, as a number around 0. Wide forms lead, and each has
@@ -34,7 +35,6 @@ float depthOf(float share) { return share <= 0.0 ? -9.0 : (share - 0.5) * 1.15 -
  * ground keeps its tone from every height.
  */
 export const MIDDLE = /* glsl */ `
-uniform vec4 uMiddleSize; // meters between ridges, across a net, across a plate; how much blocks are rounded
 ${COVER_DEPTH}
 /** Three numbers from 0 to 1 that belong to a cell of this world. In whole numbers, so every machine
     gets the same. */
@@ -320,7 +320,7 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, vec2 yards) {
   // The rim of a crater is narrower than the largest blocks, and would cut them into arcs.
   vec2 small = blocksAt(at, 2.3, max(strewn * 0.85, 0.5 * pit.z * (1.0 - yard)), texel, 53);
   // Closer by, blocks are bodies.
-  float drawn = smoothstep(0.05, 0.14, texel);
+  float drawn = smoothstep(0.05, 0.08, texel);
   m.height += max(large.x, small.x) * drawn;
   m.stone = (max(large.y, small.y) > 0.0 ? max(large.y, small.y) : min(large.y, small.y)) * drawn;
   // Crumbs no wider than a hand lie all around an outcrop, and beside ways, where people have

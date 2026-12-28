@@ -7,6 +7,7 @@ import {
   RawShaderMaterial,
   RedFormat,
   RGBAFormat,
+  type BufferGeometry,
   type IUniform,
   type Material,
   type Object3D,
@@ -52,6 +53,10 @@ export interface Sight {
   materialFor(light: RawShaderMaterial): RawShaderMaterial | null;
   /** Things that only this eye shows. They stand among the others while it is open. */
   extra?: Object3D;
+  /** What those are drawn with. The eye opens once their programs are there. */
+  drawsExtra?: readonly RawShaderMaterial[];
+  /** One triangle with corners that lie in memory as those do. See `first-draws.ts`. */
+  extraCorners?: BufferGeometry;
   /**
    * The last pass, which makes the picture. It reads `uImage`, the ordinary picture, `uBefore`,
    * what was seen before this eye opened, `uDrawn`, what `materialFor` has drawn, and `uShare`, how
