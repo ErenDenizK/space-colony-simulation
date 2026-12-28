@@ -1,25 +1,99 @@
-{"name":"Maren","worldMs":5452,"runMs":86,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-front-0 {"ms":102,"eye":[-84345,12220,1740],"star":0.27,"clock":0.703,"rain":0,"error":0,"triangles":3371325,"calls":384,"textures":15}
-front-1 {"ms":245,"eye":[-84345,12220,1740],"star":0.25,"clock":0.707,"rain":0,"error":0,"triangles":3332221,"calls":369,"textures":15}
-front-2 {"ms":76,"eye":[-84345,12220,1740],"star":0.22,"clock":0.711,"rain":9.9,"error":0,"triangles":3793388,"calls":404,"textures":15}
-w-street {"ms":159,"eye":[-84345,12220,1740],"star":0.21,"clock":0.713,"rain":20.5,"error":0,"triangles":4202774,"calls":523,"textures":15}
-w-near {"ms":160,"eye":[-84345,12220,1740],"star":0.21,"clock":0.713,"rain":20.5,"error":0,"triangles":4453619,"calls":709,"textures":15}
-mirror {"ms":144,"eye":[-84345,12220,1740],"star":0.14,"clock":0.726,"rain":22.9,"error":0,"triangles":4249163,"calls":633,"textures":15}
-star {"ms":182,"eye":[-84345,12220,1740],"star":0.12,"clock":0.73,"rain":18.9,"error":0,"triangles":4413654,"calls":709,"textures":15}
-box {"ms":129,"eye":[-84345,12220,1740],"star":0.07,"clock":0.737,"rain":1.1,"error":0,"triangles":3872063,"calls":631,"textures":15}
-b-street {"ms":225,"eye":[-84345,12220,1740],"star":0.08,"clock":0.736,"rain":2.1,"error":0,"triangles":4105120,"calls":668,"textures":15}
-b-near {"ms":162,"eye":[-84345,12220,1740],"star":0.08,"clock":0.736,"rain":2.1,"error":0,"triangles":1373056,"calls":360,"textures":15}
-c-back {"ms":151,"eye":[-84345,12220,1740],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":4375205,"calls":712,"textures":15}
-c-low {"ms":337,"eye":[-84345,12220,1740],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":4445902,"calls":768,"textures":15}
-c-near {"ms":121,"eye":[-84345,12220,1740],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":1255274,"calls":235,"textures":15}
-c-mid {"ms":211,"eye":[-84345,12220,1740],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":4068966,"calls":719,"textures":15}
-fall-1 {"ms":59,"eye":[-14939,5754,563],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":4442693,"calls":749,"textures":15}
-fall-2 {"ms":70,"eye":[-5307,3126,525],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":1418761,"calls":327,"textures":15}
-space {"ms":38,"eye":[-84345,12220,1740],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":4677425,"calls":795,"textures":15}
-{"name":"Ebve","worldMs":2723,"runMs":93,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
-r-front {"ms":32,"eye":[8655,33178,26067],"star":0.14,"clock":0.718,"rain":10.2,"error":0,"triangles":2227853,"calls":104,"textures":10}
-r-bow {"ms":87,"eye":[6041,33178,26798],"star":0.04,"clock":0.74,"rain":31.4,"error":0,"triangles":2448041,"calls":133,"textures":10}
-{"name":"Vemuta","worldMs":3274,"runMs":53,"outcome":{"kind":"alive","day":3290,"event":132},"structures":38}
-v-stars {"ms":101,"eye":[5698,39836,32433],"star":-0.16,"clock":0.76,"rain":0,"error":0,"triangles":536638,"calls":68,"textures":15}
-{"name":"Undine","worldMs":2739,"runMs":67,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
-u-bow {"ms":29,"eye":[3768,34164,-28000],"star":0.1,"clock":0.733,"rain":0.2,"error":0,"triangles":1119397,"calls":128,"textures":15}
+open: longest gap 24 ms
+land on Maren: longest gap 136 ms
+another luck: longest gap 171 ms
+a deed: longest gap 121 ms
+another world: longest gap 122 ms
+land: longest gap 157 ms
+first days: longest gap 199 ms
+to a street: longest gap 94 ms
+walk: longest gap 67 ms
+turn: longest gap 75 ms
+ten years: longest gap 139 ms
+a hundred years: longest gap 285 ms
+up to space: longest gap 86 ms
+down to a window: longest gap 160 ms
+each eye: longest gap 119 ms
+panels: longest gap 90 ms
+turn the page: longest gap 77 ms
+away and back: longest gap 74 ms
+a third world: longest gap 120 ms
+back again: longest gap 64 ms
+second visit: longest gap 49 ms
+
+6b5552af5 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    32      32      31    2427       -       -    2155      24       0     0.0       0      20      58     1.5     1.6      16     102     562
+land on Maren            -       -       -       -    2577      21     0.0     136      89    6053       4      71      32     1.5      11     131     229     687
+another luck             -       -       -       -    1131      49     0.0     171      98    7639       4      94      19     1.1     1.1      14     242     718
+a deed                   -       -       -       -       -      90     0.0     121     167   12419       0     110      14     1.0     1.3       9     266     692
+another world           17      17   16823    1181       -      95     408     122      42    3385       8     112      22     1.0     0.3      11     268     699
+land                     -       -       -       -    6732      20     0.0     157       4     344       1      31      53     1.0     1.4      23     328     665
+first days               -       -       -       -       -       -     0.0     199     286   17848       7      69      23     1.0     3.3      29     416     752
+to a street              -       -       -       -       -     178     0.0      94      38    2565       0      76      19     1.0     5.3      27     494     793
+walk                     -       -       -       -       -      38     0.0      67      70    3896       0      61      21     1.0     0.0       0     493     790
+turn                     -       -       -       -       -      34     0.0      75      76    4377       0      68      19     1.0     0.1       1     495     791
+ten years                -       -       -       -       -      64     0.0     139      64    4220       7      71      24     1.0     0.0       1     478     734
+a hundred years          -       -       -       -       -     131     0.0     285      78    5453       3     116      16     1.0     1.9       7     477     723
+up to space              -       -       -       -       -      14     0.0      86      18    1264       0      85      18     1.0     0.0       0     478     725
+down to a window         -       -       -       -       -     139     0.0     160     239   16939       8      95      21     1.0     2.2      31     515     784
+each eye                 -       -       -       -       -      73     0.0     119     271   18108       0      79      15     1.0     0.0       0     525     784
+panels                   -       -       -       -       -      57     0.0      90     125    7612       0      63      17     1.0     0.0       0     526     784
+turn the page            -       -       -       -       -       -     0.0      77      26    1543       0      62      26     1.0     0.0       0     526     784
+away and back            -       -       -       -       -       -     0.0      74      49    2950       0      63      18     1.0     0.0       0     526     784
+a third world           10      10   10474    1186       -      57     178     120      30    1942       2      61      35     1.0     0.0       1     443     774
+back again             3.2     3.2    3204    1165       -      18      40      64       6     360       0      50      42     1.0     0.0       0     451     793
+second visit           6.9     6.9      24    1452       -       -     113      49       0     0.0       0      37      48     1.5     0.0       0      99     562
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  2155 ms  open, after 7.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 2152
+         in the code: drawn (src/view/stage.ts:1871) 4.2; self drawn (src/view/stage.ts:1871) 4.2
+         1 for the first time: 290323 letters SEA AFAR VENTS WETTED into 0x881a with 2 samples + 0x8cac with 2 samples, ahead
+   408 ms  another world, after 6.0 s, behind the still picture: the browser: layout, memory, or a card that is behind 407
+         1 for the first time: 290295 letters BLOCK CRATERS into 0x881a with 2 samples + 0x8cac with 2 samples, ahead
+   285 ms  a hundred years, after 0.3 s: the browser: layout, memory, or a card that is behind 171; visit.frame > visit.moveTo > view.setMoment > view.refresh 114
+         in the code: refresh (src/view/view.ts:571) 109; setMoment (src/view/view.ts:508) 109; moveTo (src/app/visit.ts:1568) 109; frame (src/app/visit.ts:1835) 109; requestAnimationFrame (src/app/visit.ts:1837) 109; appear (src/view/shown.ts:957) 103; sendOut (src/view/shown.ts:1298) 33; plan (src/view/traffic.ts:311) 30; settleGround (src/view/shown.ts:1419) 29
+   226 ms  a hundred years, after 2.3 s: visit.frame > visit.moveTo > view.setMoment > view.refresh 225
+         in the code: moveTo (src/app/visit.ts:1568) 208; appear (src/view/shown.ts:957) 199; sendOut (src/view/shown.ts:1298) 63; plan (src/view/traffic.ts:311) 50; start (src/view/traffic.ts:363) 46; setOut (src/view/traffic.ts:233) 45; settleGround (src/view/shown.ts:1419) 38; between (src/view/places.ts:147) 38; on (src/view/sites.ts:417) 37
+   199 ms  first days, after 33.2 s: the browser: layout, memory, or a card that is behind 135; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 40; visit.frame > view.render > stage.render 19
+         in the code: frame (src/app/visit.ts:1835) 61; requestAnimationFrame (src/app/visit.ts:1837) 61; refresh (src/view/view.ts:571) 40; setMoment (src/view/view.ts:508) 40; moveTo (src/app/visit.ts:1568) 40; passYears (src/app/visit.ts:1953) 40; appear (src/view/shown.ts:957) 34; render (src/view/stage.ts:3327) 20; render (src/view/view.ts:1456) 20
+   197 ms  first days, after 33.0 s: the browser: layout, memory, or a card that is behind 117; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 57; visit.frame > view.render > stage.render 17
+         in the code: frame (src/app/visit.ts:1835) 75; requestAnimationFrame (src/app/visit.ts:1837) 75; refresh (src/view/view.ts:571) 53; setMoment (src/view/view.ts:508) 53; moveTo (src/app/visit.ts:1568) 53; passYears (src/app/visit.ts:1953) 53; appear (src/view/shown.ts:957) 49; on (src/view/sites.ts:417) 29; placeOf (src/view/sites.ts:322) 28
+   182 ms  open, after 0.4 s, behind the still picture: the browser: layout, memory, or a card that is behind 181
+   178 ms  a third world, after 5.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 178
+         1 for the first time: 290822 letters PAGE main=drawSkin into 0x8058 + 0x8058, ahead
+   171 ms  another luck, after 11.7 s: the page waits, for the card or the screen 165
+         in the code: frame (src/app/visit.ts:1835) 8.9; requestAnimationFrame (src/app/visit.ts:1837) 8.9; render (src/view/stage.ts:3327) 6.6; render (src/view/view.ts:1456) 6.6; each (src/view/stage.ts:3501) 2.3
+   160 ms  down to a window, after 13.2 s: the browser: layout, memory, or a card that is behind 123; visit.frame 12; visit.frame > view.render 9.6; visit.frame > view.render > stage.render 7.6
+         in the code: frame (src/app/visit.ts:1835) 35; requestAnimationFrame (src/app/visit.ts:1837) 35; render (src/view/view.ts:1456) 23; render (src/view/stage.ts:3327) 13; along (src/view/prints.ts:267) 9.9; follow (src/view/prints.ts:576) 9.9; walkOver (src/view/prints.ts:498) 9.9; find (src/view/prints.ts:474) 9.9; both (src/view/floor.ts:463) 9.9
+   157 ms  land, after 7.1 s: visit.moveTo > view.setMoment > view.refresh 56; script without a mark: FrameRequestCallback 30; visit.show 30; visit.frame 15
+         in the code: settle (src/app/visit.ts:1436) 131; refresh (src/view/view.ts:571) 72; setMoment (src/view/view.ts:508) 57; moveTo (src/app/visit.ts:1568) 57; appear (src/view/shown.ts:957) 53; show (src/app/visit.ts:1527) 32; show (src/app/story.ts:167) 28; tell (src/app/play/play-face.ts:226) 28; findLives (src/app/lives.ts:479) 24
+   148 ms  a hundred years, after 0.2 s: visit.frame > visit.passRooms > view.advance > view.refresh 55; the browser: layout, memory, or a card that is behind 35; visit.frame > face.place 24; visit.frame > view.render > stage.render 21
+         in the code: frame (src/app/visit.ts:1835) 104; requestAnimationFrame (src/app/visit.ts:1837) 104; advance (src/view/view.ts:899) 52; passRooms (src/app/visit.ts:2065) 52; refresh (src/view/view.ts:571) 51; appear (src/view/shown.ts:957) 46; render (src/view/stage.ts:3327) 23; render (src/view/view.ts:1456) 23; advance (src/app/edges/years.ts:252) 22
+
+The slowest answers:
+   178 ms  to a street, wheel on "The planet and its settlement"
+   139 ms  down to a window, click on "Window"
+   131 ms  a hundred years, click on "Year 18 Nobody knows"
+    95 ms  another world, click on "Maren"
+    90 ms  a deed, click on "Year 1"
+    73 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+    64 ms  ten years, click on "Year 10 Nobody knows"
+    63 ms  to a street, click on "Stop the years"
+    61 ms  a deed, click on "Step in"
+    59 ms  another world, click on "Another world"
+    57 ms  panels, click on "Needs"
+    57 ms  a third world, click on "Another world"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 45 MB in 4 of 1565 x 890 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+
+a deed: slow is 110 and may be 100
+another world: stalls is 8.0 and may be 5
+another world: slow is 112 and may be 100
+first days: stalls is 7.0 and may be 5
+ten years: stalls is 7.0 and may be 5
+a hundred years: longest is 285 and may be 250
+a hundred years: slow is 116 and may be 100
+down to a window: stalls is 8.0 and may be 5
+
+.-out/flow.json
