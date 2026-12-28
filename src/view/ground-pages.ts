@@ -406,7 +406,15 @@ export class GroundPages {
       const [x, z] = middleOf(page);
       this.settle(page, skin);
       place.set(x, z, (SKETCH_SIDE / 2) * texel);
-      skin.floor.sketch(renderer, this.sketches, i, place, texel, i === sketched.length - 1);
+      skin.floor.sketch(
+        renderer,
+        this.sketches,
+        i,
+        place,
+        texel,
+        i === sketched.length - 1,
+        this.isPatient,
+      );
     });
     // Where a page reaches beyond all ground, that is level and gray.
     renderer.setClearColor(new Color(0.5, 0.5, 0.5), 0.5);
