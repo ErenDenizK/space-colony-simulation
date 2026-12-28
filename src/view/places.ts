@@ -84,6 +84,14 @@ const MOST_CUT = 3;
  */
 const SHARP = { turn: -0.3, before: 2.8 };
 
+/**
+ * On a deck, two ways may meet a few steps past the place where somebody goes over from one to the
+ * other, and on land two ways may meet in a sharp corner. Where a way comes back like this within so
+ * many meters of itself, they leave that part out. Ways on land keep farther from every wall than
+ * that, and those on a deck have more than half as much room beside them, so nothing is in between.
+ */
+const SPIKE = { turn: -0.2, wide: 1.2 };
+
 /** Knows every place of a town. The plan of a town never changes, so each is worked out once. */
 export class Places {
   private readonly plan: SettlementPlan;
@@ -163,10 +171,12 @@ export class Places {
     isThere: (row: number) => boolean,
   ): number[] {
     this.net ??= new Net(waysOf(this.plan.placements, this.plan.paths));
-    const line = this.net.between(from, to, isThere) ?? wayBetween(from, to);
-    const way = this.yards ? this.yards.lead(spotsOf(line)) : null;
+    const line = withoutSpikes(
+      spotsOf(this.net.between(from, to, isThere) ?? wayBetween(from, to)),
+    );
+    const way = this.yards ? this.yards.lead(line) : null;
     // Only towns on a survey have a gate of a yard, and all others keep the ways that they had.
-    return (way && this.plan.gate ? cutCorners(way) : way)?.flat() ?? line;
+    return (way && this.plan.gate ? cutCorners(way) : (way ?? line)).flat();
   }
 
   /**
@@ -326,10 +336,30 @@ function amongStones(
   return points;
 }
 
-/**
- * The way from one path to another where the net does not reach. Both lead to the square, and where
- * they meet or come close, it goes over from one to the other.
- */
+/** A way that nowhere turns back along itself. Its ends stay where they are. */
+function withoutSpikes(way: readonly Spot[]): Spot[] {
+  const line: Spot[] = [];
+  /** Whether somebody would go to `at` only to turn around there. */
+  const isSpike = (before: Spot, at: Spot, after: Spot): boolean => {
+    const [ax, az, bx, bz] = [
+      before[0] - at[0],
+      before[1] - at[1],
+      after[0] - at[0],
+      after[1] - at[1],
+    ];
+    const [a, b] = [Math.hypot(ax, az), Math.hypot(bx, bz)];
+    if (a * b === 0) return true;
+    const isBack = -(ax * bx + az * bz) / (a * b) < SPIKE.turn;
+    // From the end of the shorter piece to the longer one.
+    return isBack && Math.abs(ax * bz - az * bx) / Math.max(a, b) < SPIKE.wide;
+  };
+  for (const at of way) {
+    while (line.length > 1 && isSpike(line.at(-2)!, line.at(-1)!, at)) line.pop();
+    line.push(at);
+  }
+  return line;
+}
+
 /** A way without the points of its sharpest corners. */
 function cutCorners(way: readonly Spot[]): Spot[] {
   return way.flatMap((at, i): Spot[] => {
@@ -352,6 +382,10 @@ function cutCorners(way: readonly Spot[]): Spot[] {
   });
 }
 
+/**
+ * The way from one path to another where the net does not reach. Both lead to the square, and where
+ * they meet or come close, it goes over from one to the other.
+ */
 function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
   const count = from.length / 2;
   const ends = to.length / 2;
