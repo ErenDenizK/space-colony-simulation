@@ -12,8 +12,10 @@ import { wantedLevel } from './copies.ts';
 const PLAINEST = 0.05;
 /** The greatest error that nobody sees from before a window, in meters. */
 const FINE = 0.003;
-/** For so long the eye waits for a room at most. A network may fail. In seconds. */
+/** For so long the eye waits before a room at most. A network may fail. In seconds. */
 const PATIENCE = 6;
+/** From here to there on the way down it slows to this share of its pace, until the room is ready. */
+export const LINGERS = { from: 0.6, to: 0.8, pace: 0.15 } as const;
 
 export class RoomAhead {
   private models: readonly ObjectModel[] = [];
@@ -59,10 +61,13 @@ export class RoomAhead {
       }
   }
 
-  /** Looks whether it is all there. `isKnown` tells whether the card can draw a model. */
-  look(seconds: number, isKnown: (model: ObjectModel) => boolean): void {
+  /**
+   * Looks whether it is all there. `isKnown` tells whether the card can draw a model, and `isNear`
+   * whether the eye has come so close that it waits.
+   */
+  look(seconds: number, isKnown: (model: ObjectModel) => boolean, isNear: boolean): void {
     if (this.stands) return;
-    this.waited += seconds;
+    if (isNear) this.waited += seconds;
     this.stands = this.models.every(
       (model) =>
         model.levels[wantedLevel(model.levels, FINE)]!.mesh !== null &&
