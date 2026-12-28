@@ -6,6 +6,7 @@ import { findPreset } from '../../src/core/planet/presets.ts';
 import { FINISH } from '../../src/view/objects/model.ts';
 import { outsideAt } from '../../src/view/eyes/heat.ts';
 import { DEEPEST, letsOut, liningOf } from '../../src/view/eyes/lining.ts';
+import { atOnce } from '../../src/view/work.ts';
 import { fillsOf, Tally, toneOf, TONES } from '../../src/view/eyes/range.ts';
 import {
   airNow,
@@ -191,7 +192,7 @@ function house(walls: number, room: number, slot = 0): BufferGeometry {
 
 describe('the lining of a room', () => {
   it('lies as deep in a wall as it was built', () => {
-    const lining = liningOf(house(2, 1.5), null)!;
+    const lining = atOnce(liningOf(house(2, 1.5), null))!;
     const [nx, ny, nz] = lining.cells;
     const depthAt = (...at: [number, number, number]): number => {
       const [i, j, k] = at.map((value, axis) =>
@@ -208,8 +209,8 @@ describe('the lining of a room', () => {
   });
 
   it('spreads the heat of a house over its skin and loses none of it', () => {
-    const thin = liningOf(house(2, 1.9), null)!;
-    const thick = liningOf(house(2, 1), null)!;
+    const thin = atOnce(liningOf(house(2, 1.9), null))!;
+    const thick = atOnce(liningOf(house(2, 1), null))!;
     expect(thin.letsOutAll).toBeGreaterThan(3 * thick.letsOutAll);
     expect(thin.letsOutAll).toBeLessThanOrEqual(letsOut(0) * thin.area);
     // Whatever goes in comes out: the factor of the shader turns the mean into places.
@@ -222,10 +223,10 @@ describe('the lining of a room', () => {
   });
 
   it('is not found where nobody heats', () => {
-    expect(liningOf(house(2, 1.5, 3), 3)).toBeNull();
-    expect(liningOf(house(2, 1.5, 3), 2)).not.toBeNull();
+    expect(atOnce(liningOf(house(2, 1.5, 3), 3))).toBeNull();
+    expect(atOnce(liningOf(house(2, 1.5, 3), 2))).not.toBeNull();
     // A lock of 1.6 by 1.6 meters has no heater of its own.
-    expect(liningOf(house(2, 0.8), null)).toBeNull();
+    expect(atOnce(liningOf(house(2, 0.8), null))).toBeNull();
   });
 });
 

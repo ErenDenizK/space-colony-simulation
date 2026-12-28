@@ -159,7 +159,7 @@ export const OBJECT_PARTS: Readonly<Record<string, Part>> = {
     ],
   },
   'without wear and dust': {
-    pixels: [['  } else {\n    bool cloud = uAirShape.w > 0.5;', 'return color * 0.1;']],
+    pixels: [['  } else {\n    bool cloud = uCloudWorld > 0.5;', 'return color * 0.1;']],
   },
   'without walls and rooms': { hides: 'solid' },
   'without thick bars': { hides: 'bars' },
