@@ -28,7 +28,6 @@ import { Hearing } from './heard.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
-import { freeAspect, onCanvas } from './orbit-view.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
@@ -788,7 +787,8 @@ export class ColonyView {
 
   /** Proportions of the part of the canvas that nothing covers. */
   private freeAspect(aspect: number): number {
-    return freeAspect(aspect, this.covered);
+    const { left, right, top, bottom } = this.covered;
+    return (aspect * (1 - left - right)) / (1 - top - bottom);
   }
 
   /** Where on its way the eye rests while the years pass: on foot, looking at the whole town. */
@@ -830,18 +830,24 @@ export class ColonyView {
   }
 
   pose(aspect: number): EyePose | null {
+    const { left, right, top, bottom } = this.covered;
+    const width = 1 - left - right;
+    const height = 1 - top - bottom;
     const free = this.freeAspect(aspect);
     const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
     if (!pose) return null;
-    const [aside, lowered] = pose.shift;
-    const { fieldOfView, shift } = onCanvas(
-      {
-        fieldOfView: pose.fieldOfView,
-        shift: [lerp(aside, this.asideOf(pose, free), this.centered), lowered],
-      },
-      this.covered,
-    );
-    return { ...pose, fieldOfView, shift: [shift[0] + this.slide * 1.5, shift[1]] };
+    // The free part of the canvas keeps its full field of view, and the rest continues it.
+    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
+    return {
+      ...pose,
+      fieldOfView: (Math.atan(half) * 360) / Math.PI,
+      shift: [
+        lerp(pose.shift[0], this.asideOf(pose, free), this.centered) * width -
+          (left - right) / 2 +
+          this.slide * 1.5,
+        pose.shift[1] * height + (bottom - top) / -2,
+      ],
+    };
   }
 
   /** What the camera has to know about this world and its town. */

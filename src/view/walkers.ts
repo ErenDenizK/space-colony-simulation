@@ -17,6 +17,7 @@ import { BONES, type Pose, solvePose } from '../../objects/src/objects/person/ri
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { freeHands, withHands, type Handling, type Hold } from './holding.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { ModelJoints } from './objects/model.ts';
 import { BONE_VALUES, MOTIONS, type Movement } from './objects/motions.ts';
@@ -53,6 +54,7 @@ interface Body {
   /** Person whose stride it has, and when it began. */
   stride: Stride;
   since: number;
+  hold: Hold;
 }
 
 /** Somebody whom a tool wants to see walk by. They arrive at their place at a chosen moment. */
@@ -170,7 +172,11 @@ export class Walkers {
     eye: Vector3,
     seconds: number,
     height: HeightProbe,
-    { atOnce = false, reach: widest = WALKERS_REACH }: { atOnce?: boolean; reach?: number } = {},
+    {
+      atOnce = false,
+      reach: widest = WALKERS_REACH,
+      hands = new Map(),
+    }: { atOnce?: boolean; reach?: number; hands?: ReadonlyMap<number, Handling> } = {},
   ): Map<number, Movement> {
     const began = performance.now();
     const moves = new Map<number, Movement>();
@@ -216,7 +222,11 @@ export class Walkers {
         },
         wind: windOn(this.world, scale, kilograms, one.person),
       });
-      this.write(body.place, one.variant, pose, girthOf(self, this.world.gravity));
+      const { x, y, z, heading } = one;
+      const size = one.scale * (STATURES[one.variant] ?? GROWN).joints;
+      const standing = { x, y, z, heading, scale: size };
+      const held = withHands(body.hold, hands.get(one.person) ?? null, pose, standing, seconds);
+      this.write(body.place, one.variant, held, girthOf(self, this.world.gravity));
       const kept = Math.max(
         smoothstep(reach * FADES_FROM, reach, away),
         1 - smoothstep(0, COMES_IN, seconds - body.since),
@@ -297,7 +307,10 @@ export class Walkers {
     const place = this.places!.pop();
     if (place === undefined) return null;
     const share = motion && 'share' in motion ? motion.share : 0;
-    const body = { walker: new Walker(stride, share), place, stride, since: seconds };
+    const body = {
+      ...{ walker: new Walker(stride, share), place, stride, since: seconds },
+      hold: freeHands(Number.isFinite(seconds) ? seconds : 0),
+    };
     this.bodies.set(figure, body);
     return body;
   }

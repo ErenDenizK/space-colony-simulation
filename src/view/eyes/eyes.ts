@@ -66,13 +66,6 @@ interface Drawer {
   drawn: WebGLRenderTarget | null;
 }
 
-/** All materials that an eye draws with. */
-interface Worn {
-  inside: readonly RawShaderMaterial[];
-  extra: readonly RawShaderMaterial[];
-  over: RawShaderMaterial;
-}
-
 export class Eyes {
   private readonly renderer: WebGLRenderer;
   private readonly shared: Record<string, IUniform>;
@@ -80,12 +73,6 @@ export class Eyes {
   private readonly made: Record<EyeName, () => Sight>;
   private readonly drawers = new Map<EyeName, Drawer>();
   private kind: EyeName | null = null;
-  /** Whether something can be drawn with a material without waiting for the card. */
-  isReady: (material: Material) => boolean = () => true;
-  /** Called with all that an eye draws with when somebody opens it before that is ready. */
-  onWish: (materials: readonly RawShaderMaterial[]) => void = () => {};
-  /** What the ordinary picture is drawn with in this world, as far as it is known ahead. */
-  private seen: readonly RawShaderMaterial[] = [];
   private look: string | undefined;
   /** Eyes that are at least a little open. A new one opens over the one before. */
   private readonly open: { kind: EyeName; share: number }[] = [];
@@ -114,7 +101,6 @@ export class Eyes {
     const kind = (name as EyeName | undefined) ?? null;
     this.kind = kind;
     if (kind) this.look = look;
-    if (kind && !now && !this.canOpen(kind)) this.onWish(this.materialsOf(kind));
     if (now) this.open.splice(0, Infinity, ...(kind ? [{ kind, share: 1 }] : []));
     this.tidy();
   }
@@ -141,8 +127,6 @@ export class Eyes {
     // Whoever changes their mind goes back the way that they came.
     const isBelow = kind === null || open.some((one) => one.kind === kind);
     if (!isBelow) {
-      // Opened now, it would stop the picture until the card has made its programs.
-      if (!this.canOpen(kind)) return false;
       open.push({ kind, share: Math.min(1, step) });
       return true;
     }
@@ -209,48 +193,6 @@ export class Eyes {
     return before;
   }
 
-  /** Takes what the ordinary picture of a world is drawn with, so that eyes can be made ready for it. */
-  expect(materials: readonly Material[]): void {
-    this.seen = materials.filter((one) => 'vertexShader' in one) as RawShaderMaterial[];
-  }
-
-  /** What every eye draws the scene with, what it adds to the scene, and then its last pass. */
-  *foreseen(): Generator<Worn> {
-    for (const kind of Object.keys(this.made) as EyeName[]) yield this.wornBy(kind);
-  }
-
-  private wornBy(kind: EyeName): Worn {
-    const drawer = this.drawer(kind);
-    const inside = this.seen.flatMap((one) => this.wornFor(drawer, one) ?? []);
-    return { inside, extra: drawer.sight.drawsExtra ?? [], over: drawer.over };
-  }
-
-  private materialsOf(kind: EyeName): RawShaderMaterial[] {
-    const { inside, extra, over } = this.wornBy(kind);
-    return [...inside, ...extra, over];
-  }
-
-  private canOpen(kind: EyeName): boolean {
-    return this.materialsOf(kind).every((one) => this.isReady(one));
-  }
-
-  /** What an eye uses in place of an ordinary material, or null for what it does not show. */
-  private wornFor({ sight, materials }: Drawer, material: Material): RawShaderMaterial | null {
-    let other = materials.get(material);
-    const { defines } = material as RawShaderMaterial;
-    // Another planet may have built other things into the program that this one goes with.
-    if (other && other.userData.fits !== defines) {
-      other.dispose();
-      other = undefined;
-    }
-    if (other === undefined) {
-      other = sight.materialFor(material as RawShaderMaterial);
-      if (other) other.userData.fits = defines;
-      materials.set(material, other);
-    }
-    return other;
-  }
-
   private drawer(kind: EyeName): Drawer {
     let drawer = this.drawers.get(kind);
     if (!drawer) {
@@ -278,18 +220,27 @@ export class Eyes {
 
   /** Draws the scene in the materials of an eye. What it does not show stays away for that long. */
   private drawScene(
-    drawer: Drawer,
+    { sight, materials }: Drawer,
     { scene, camera, each }: Drawing,
     target: WebGLRenderTarget,
   ): void {
     const { renderer } = this;
     const before: [Mesh, Material | Material[]][] = [];
     const hidden: Mesh[] = [];
-    const { sight } = drawer;
-    // A thing that is new to this eye stays away until its program is there, as in the ordinary picture.
     const inside = (material: Material): RawShaderMaterial | null => {
-      const worn = this.wornFor(drawer, material);
-      return worn && this.isReady(worn) ? worn : null;
+      let other = materials.get(material);
+      const { defines } = material as RawShaderMaterial;
+      // Another planet may have built other things into the program that this one goes with.
+      if (other && other.userData.fits !== defines) {
+        other.dispose();
+        other = undefined;
+      }
+      if (other === undefined) {
+        other = sight.materialFor(material as RawShaderMaterial);
+        if (other) other.userData.fits = defines;
+        materials.set(material, other);
+      }
+      return other;
     };
     scene.traverse((one) => {
       const mesh = one as Mesh;
@@ -330,22 +281,17 @@ export class Eyes {
     const [across, up] = [wide! * finer, high! * finer];
     if (drawer.drawn?.width !== across || drawer.drawn.height !== up) {
       drawer.drawn?.dispose();
-      drawer.drawn = this.imageForScene(across, up);
+      drawer.drawn = new WebGLRenderTarget(across, up, {
+        type: HalfFloatType,
+        samples,
+        // The coarser copies are what its last pass sees of the surroundings of a point.
+        generateMipmaps: true,
+        minFilter: LinearMipmapLinearFilter,
+        magFilter: NearestFilter,
+      });
       drawer.drawn.texture.name = 'eye';
     }
     return drawer.drawn;
-  }
-
-  /** An image that an eye draws the scene into. */
-  imageForScene(width: number, height: number): WebGLRenderTarget {
-    return new WebGLRenderTarget(width, height, {
-      type: HalfFloatType,
-      samples: this.samples,
-      // The coarser copies are what its last pass sees of the surroundings of a point.
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-      magFilter: NearestFilter,
-    });
   }
 
   private imagesOf(width: number, height: number): [WebGLRenderTarget, WebGLRenderTarget] {
