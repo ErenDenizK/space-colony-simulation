@@ -2,24 +2,4 @@
 > space-colony-simulation@0.0.0 shaders
 > node tools/shaders.ts
 
-alone TERRAIN_VERTEX, TERRAIN_FRAGMENT: made in 619, first draw 475, again 0, other blending 315
-alone TERRAIN_VERTEX, TERRAIN_FRAGMENT, SEA: made in 971, first draw 1863, again 0, other blending 1426
-alone TERRAIN_VERTEX, TERRAIN_FRAGMENT, SEA, AFAR: made in 950, first draw 1810, again 0, other blending 1419
-alone TERRAIN_VERTEX, TERRAIN_FRAGMENT, DRY: made in 552, first draw 458, again 0, other blending 309
-alone OBJECT_VERTEX, OBJECT_FRAGMENT: made in 630, first draw 779, again 0, other blending 487
-alone TERRAIN_VERTEX, LAND_FRAGMENT: made in 437, first draw 223, again 0, other blending 135
-alone OPEN_SEA_VERTEX, OPEN_SEA_FRAGMENT: made in 448, first draw 500, again 0, other blending 243
-with 0 others on their way: first draws 1808, 1864
-with 1 others on their way: first draws 1827, 1871
-with 2 others on their way: first draws 1820, 1939
-with 3 others on their way: first draws 1851, 1941
-with 4 others on their way: first draws 1829, 1898
-with 8 others on their way: first draws 1877, 1966
-with 16 others on their way: first draws 1888, 1968
-with 0 others on their way: first draws 1751, 1762
-16 programs, 1 at a time: 8921 ms
-16 programs, 2 at a time: 4983 ms
-16 programs, 3 at a time: 3601 ms
-16 programs, 4 at a time: 3076 ms
-16 programs, 8 at a time: 2385 ms
-16 programs, 16 at a time: 2373 ms
+268 of 268 programs compile and link, with 15 textures at most, in 33 s (121 s for 4 browsers together).
