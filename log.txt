@@ -1,30 +1,67 @@
+open: longest gap 253 ms
+land on Maren: longest gap 131 ms
+another luck: longest gap 155 ms
+a deed: longest gap 274 ms
+another world: longest gap 287 ms
 
- RUN  v5.1.2 .
+138cadf3 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
 
- ❯ test/view/objects.test.ts (382 tests | 2 failed) 344ms
-   ❯ the catalog (73)
-     × has a model for each version: cloth-act 3ms
-     × has a model for each version: scaffold-stick 6ms
-(node:42886) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
-(Use `node --trace-warnings ...` to show where the warning was created)
+                   first s whole s   still  silent arrives  answer longest    gaps  frozen  stalls    slow   per s      MB   files heap MB card MB
+open                   7.4     7.4      29    2113       -       -     253       4     589       3      22      56     1.5      16      99     674
+land on Maren            -       -       -       -    3171      24     131      90    6502      12      74      33      12     134     233     808
+another luck             -       -       -       -    1056      43     155      96    8066      26     117      18     0.6      12     251     790
+a deed                   -       -       -       -       -     110     274     136   12405       1     136      12     1.4      10     269     819
+another world          7.7     7.7    7727    1852       -     152     287      41    3785      12      83      37     0.3      13     302     765
+Times without an s are in milliseconds. A stall stands out of the pace.
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+   287 ms  another world, after 3.8 s: the browser: layout, memory, or a card that is behind 281
+         in the code: render (src/view/view.ts:1109) 2.7; frame (src/app/visit.ts:1672) 2.7; requestAnimationFrame (src/app/visit.ts:1674) 2.7; render (src/view/stage.ts:2852) 2.2
+   274 ms  a deed, after 7.8 s: visit.frame 167; visit.frame > view.render > stage.render 95
+         in the code: requestAnimationFrame (src/app/visit.ts:1674) 264; layOut (src/view/reading.ts:203) 160; of (src/view/reading.ts:472) 160; step (src/view/work.ts:97) 160; piece (src/view/work.ts:157) 160; spend (src/view/work.ts:128) 160; keepStreets (src/view/kept-ways.ts:38) 153; leadIfNeeded (src/view/yards.ts:356) 103; render (src/view/stage.ts:2852) 96
+   253 ms  open, after 5.0 s: view.setWorld > stage.setWorld > stage.layPages 155; view.setWorld > stage.setWorld 54; view.setWorld 31
+         in the code: raiseLand (src/app/visit.ts:1168) 211; setWorld (src/view/view.ts:239) 211; setWorld (src/view/stage.ts:1270) 180; setGround (src/view/ground-pages.ts:202) 140; layPages (src/view/stage.ts:1741) 140; dryPlaces (src/view/ground-pages.ts:557) 77; add (src/view/ground-pages.ts:588) 60; piecesOf (src/view/ground-pages.ts:527) 34; layTexture (src/view/stage.ts:536) 29
+   166 ms  a deed, after 3.0 s: visit.frame > view.render > stage.render 84; the browser: layout, memory, or a card that is behind 75
+         in the code: frame (src/app/visit.ts:1672) 90; requestAnimationFrame (src/app/visit.ts:1674) 90; render (src/view/stage.ts:2852) 85; render (src/view/view.ts:1109) 85; each (src/view/stage.ts:3004) 79; each (src/view/stage.ts:3020) 77; advance (src/view/view.ts:711) 5.4; passRooms (src/app/visit.ts:1872) 5.4; refresh (src/view/view.ts:430) 4.6
+   160 ms  a deed, after 11.4 s: the browser: layout, memory, or a card that is behind 85; visit.frame > view.render > stage.render > card.draw 56; visit.frame > view.render > stage.render 11
+         in the code: frame (src/app/visit.ts:1672) 74; requestAnimationFrame (src/app/visit.ts:1674) 74; render (src/view/stage.ts:2852) 68; render (src/view/view.ts:1109) 68; each (src/view/stage.ts:3004) 62; each (src/view/stage.ts:3020) 60; prepare (src/view/town.ts:573) 4.6; refresh (src/view/view.ts:430) 3.8; setMoment (src/view/view.ts:367) 3.8
+   156 ms  a deed, after 12.1 s: visit.frame > view.render > stage.render 74; the browser: layout, memory, or a card that is behind 71
+         in the code: frame (src/app/visit.ts:1672) 85; requestAnimationFrame (src/app/visit.ts:1674) 85; render (src/view/stage.ts:2852) 78; render (src/view/view.ts:1109) 78; each (src/view/stage.ts:3004) 71; each (src/view/stage.ts:3020) 67; passYears (src/app/visit.ts:1769) 5.2; refresh (src/view/view.ts:430) 4.5; setMoment (src/view/view.ts:367) 4.5
+   155 ms  another luck, after 7.4 s: the browser: layout, memory, or a card that is behind 133; visit.frame > view.render > stage.render 6.9
+         in the code: frame (src/app/visit.ts:1672) 22; requestAnimationFrame (src/app/visit.ts:1674) 22; render (src/view/view.ts:1109) 16; render (src/view/stage.ts:2852) 11; strew (src/view/shown.ts:1221) 4.6; refresh (src/view/view.ts:430) 3.9; setMoment (src/view/view.ts:367) 3.9; passEvening (src/app/visit.ts:1793) 3.9; around (src/view/near-stones.ts:296) 3.0
+   155 ms  another world, after 1.1 s: visit.frame > view.render > stage.render 104; visit.frame > view.render > stage.render > card.draw 35; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 7.6
+         in the code: render (src/view/view.ts:1109) 141; each (src/view/stage.ts:3004) 92; each (src/view/stage.ts:3064) 88; prepare (src/view/town.ts:573) 41; draw (src/view/kept-depths.ts:71) 37; keepShadows (src/view/town.ts:1351) 37; keep (src/view/town.ts:1418) 36; renderShadow (src/view/town.ts:1463) 36; refresh (src/view/view.ts:430) 6.9
+   155 ms  another world, after 2.2 s: the browser: layout, memory, or a card that is behind 151
+         in the code: render (src/view/view.ts:1109) 4.2; frame (src/app/visit.ts:1672) 4.2; requestAnimationFrame (src/app/visit.ts:1674) 4.2; render (src/view/stage.ts:2852) 3.4; self (program) 2.3
+   154 ms  another luck, after 7.6 s: the browser: layout, memory, or a card that is behind 135
+         in the code: frame (src/app/visit.ts:1672) 17; requestAnimationFrame (src/app/visit.ts:1674) 17; render (src/view/view.ts:1109) 13; render (src/view/stage.ts:2852) 9.8; goOn (src/view/near-ground.ts:174) 3.0; show (src/view/near-ground.ts:146) 3.0; layNearGround (src/view/stage.ts:2788) 3.0; each (src/view/stage.ts:3004) 3.0; refresh (src/view/view.ts:430) 2.7
+   150 ms  a deed, after 11.7 s: the browser: layout, memory, or a card that is behind 79; visit.frame > view.render > stage.render 68
+         in the code: frame (src/app/visit.ts:1672) 71; requestAnimationFrame (src/app/visit.ts:1674) 71; render (src/view/stage.ts:2852) 70; render (src/view/view.ts:1109) 70; each (src/view/stage.ts:3004) 66; each (src/view/stage.ts:3020) 64; self uniform4fv 61
+   145 ms  another world, after 1.5 s: visit.frame > view.render > stage.render 93; the browser: layout, memory, or a card that is behind 47
+         in the code: frame (src/app/visit.ts:1672) 97; requestAnimationFrame (src/app/visit.ts:1674) 97; render (src/view/stage.ts:2852) 94; render (src/view/view.ts:1109) 94; each (src/view/stage.ts:3004) 91; each (src/view/stage.ts:3020) 90; keepShadows (src/view/town.ts:1351) 2.2; prepare (src/view/town.ts:573) 2.2; self uniform4fv 87
 
- FAIL  test/view/objects.test.ts > the catalog > has a model for each version: cloth-act
- FAIL  test/view/objects.test.ts > the catalog > has a model for each version: scaffold-stick
-AssertionError: expected -Infinity to be greater than 0
- ❯ test/view/objects.test.ts:98:29
-     96|       for (let variant = 0; variant < variants; variant += 1) {
-     97|         const model = create(variant);
-     98|         expect(model.width).toBeGreaterThan(0);
-       |                             ^
-     99|         expect(model.levels.length).toBeGreaterThan(0);
-    100|       }
+The slowest answers:
+   152 ms  another world, click on "Maren"
+   131 ms  another world, click on "Another world"
+   110 ms  a deed, click on "Storm"
+    92 ms  another world, click on "Mars"
+    87 ms  a deed, click on "Step in"
+    81 ms  a deed, click on "Stop the years"
+    76 ms  a deed, click on "Year 1"
+    43 ms  another luck, click on "Other luck"
+    34 ms  another luck, click on "Maren"
+    24 ms  land on Maren, click on "Settle here"
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+The most on the card: 151 MB in 1 of 1536 x 1536 x 6 of 0x881a; 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 45 MB in 1 of 1565 x 890 of 0x881a with 4 samples
 
+open: firstSeconds is 7.4 and may be 7
+open: silent is 2113 and may be 2000
+open: longest is 253 and may be 250
+land on Maren: stalls is 12 and may be 5
+another luck: stalls is 26 and may be 5
+another luck: slow is 117 and may be 100
+a deed: longest is 274 and may be 250
+a deed: slow is 136 and may be 100
+another world: longest is 287 and may be 250
+another world: stalls is 12 and may be 5
 
- Test Files  1 failed | 184 passed (185)
-      Tests  2 failed | 3177 passed | 140 skipped (3319)
-   Start at  08:24:45
-   Duration  259.88s (tests 78%, import 22%)
+.-out/flow.json
