@@ -1,0 +1,257 @@
+{
+  "o1-first": {
+    "ms": 186,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4271653,
+    "calls": 729,
+    "textures": 15
+  },
+  "o2-again": {
+    "ms": 112,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 1379230,
+    "calls": 299,
+    "textures": 15
+  },
+  "c0-calm-street": {
+    "ms": 230,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3776954,
+    "calls": 748,
+    "textures": 15
+  },
+  "c0-calm-space": {
+    "ms": 65,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4427015,
+    "calls": 758,
+    "textures": 15
+  },
+  "c0-calm-high": {
+    "ms": 276,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1606130,
+    "calls": 364,
+    "textures": 15
+  },
+  "c1-before-street": {
+    "ms": 144,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3767099,
+    "calls": 740,
+    "textures": 15
+  },
+  "c1-before-space": {
+    "ms": 53,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4424134,
+    "calls": 757,
+    "textures": 15
+  },
+  "c1-before-high": {
+    "ms": 56,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1603295,
+    "calls": 363,
+    "textures": 15
+  },
+  "c2-after-street": {
+    "ms": 224,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3749198,
+    "calls": 737,
+    "textures": 15
+  },
+  "c2-after-space": {
+    "ms": 44,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1806586,
+    "calls": 421,
+    "textures": 15
+  },
+  "c2-after-high": {
+    "ms": 67,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.7,
+    "clock": 0.386,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4147405,
+    "calls": 667,
+    "textures": 15
+  },
+  "g0-calm-street": {
+    "ms": 232,
+    "eye": [
+      31913,
+      39066,
+      5711
+    ],
+    "star": 0.97,
+    "clock": 0.5,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3521130,
+    "calls": 627,
+    "textures": 15
+  },
+  "g0-calm-space": {
+    "ms": 257,
+    "eye": [
+      31913,
+      39066,
+      5711
+    ],
+    "star": 0.97,
+    "clock": 0.5,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3680352,
+    "calls": 687,
+    "textures": 15
+  },
+  "g1-rest-street": {
+    "ms": 514,
+    "eye": [
+      31913,
+      39066,
+      5711
+    ],
+    "star": 0.97,
+    "clock": 0.5,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3536054,
+    "calls": 684,
+    "textures": 15
+  },
+  "g1-rest-space": {
+    "ms": 60,
+    "eye": [
+      31913,
+      39066,
+      5711
+    ],
+    "star": 0.97,
+    "clock": 0.5,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3661272,
+    "calls": 673,
+    "textures": 15
+  },
+  "g2-shower-street": {
+    "ms": 280,
+    "eye": [
+      31913,
+      39066,
+      5711
+    ],
+    "star": 0.97,
+    "clock": 0.5,
+    "rain": 31.2,
+    "error": 0,
+    "triangles": 2289924,
+    "calls": 407,
+    "textures": 15
+  },
+  "g2-shower-space": {
+    "ms": 57,
+    "eye": [
+      31913,
+      39066,
+      5711
+    ],
+    "star": 0.97,
+    "clock": 0.5,
+    "rain": 31.2,
+    "error": 0,
+    "triangles": 3484281,
+    "calls": 624,
+    "textures": 15
+  }
+}
