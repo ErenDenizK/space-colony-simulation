@@ -2013,7 +2013,7 @@ export class Stage {
 
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
   get pageCount(): { kept: number; drawn: number } | null {
-    return this.pages && ({ kept: this.pages.kept, drawn: this.pages.drawn, tr: (globalThis as any).tr } as any);
+    return this.pages && ({ kept: this.pages.kept, drawn: this.pages.drawn, tr: (globalThis as any).tr, tc: (globalThis as any).tc, tn: (globalThis as any).tn } as any);
   }
 
   /** Gives the pages the ground that they show. */
@@ -2079,12 +2079,14 @@ export class Stage {
       const away = position.distanceTo(center);
       const part = afarPart(share, above, away - radius, away + radius);
       patch.material = choose((patch.userData as { own: Material }).own, part);
+      { const m: any = this.materials; const k = part + ':' + (Object.keys(m).find((n) => m[n] === patch.material) ?? 'twin') + ':' + JSON.stringify(patch.material.defines); const c = ((globalThis as any).tc ??= {}); c[k] = (c[k] ?? 0) + 1; }
     }
     const { nearMaterial: near } = this;
     // It lies right below the eye, where the land from far above comes last.
     const part = afarPart(share, above, 0, above);
     const chosen = [near ?? []].flat().map((own) => choose(own, part));
     if (near) nearGround.mesh.material = Array.isArray(near) ? chosen : chosen[0]!;
+    { const m: any = this.materials; (globalThis as any).tn = [part, nearGround.mesh.visible, ...[nearGround.mesh.material].flat().map((o) => Object.keys(m).find((n) => m[n] === o) ?? 'twin')].join(); }
   }
 
   /**
