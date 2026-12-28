@@ -58,7 +58,7 @@ const MOST_STRIPS = 4;
  * clock does. `seconds` is the usual way there. Within `days`, weather changes so little that nobody
  * sees two pictures in one. `least` days are worth a new map at all.
  */
-const AHEAD = { seconds: 8, soonest: 1.6, days: 0.1, least: 0.004 };
+const AHEAD = { seconds: 24, soonest: 1.6, days: 0.1, least: 0.004 };
 /** Seconds in which the picture goes over to weather that does not follow from the one before. */
 const MELTS_SECONDS = 1.5;
 /** A clock that leaps by so many days does not pass them. */
@@ -199,9 +199,13 @@ export class WeatherMap {
     return !this.clouds || (this.shown !== null && this.shown.drawn >= ALL_STRIPS);
   }
 
-  /** Whether the next picture shows other weather than this one, even if the clock stands. */
+  /**
+   * Whether somebody has to draw the next picture for the weather alone. What only goes on with the clock
+   * can wait until the page moves its clock, so from space the page still rests between two moments.
+   */
   get isChanging(): boolean {
-    return this.clouds !== null && (!this.isDrawn || this.coming !== null) && !this.isHeld;
+    if (!this.clouds || this.isHeld) return false;
+    return this.isDrawing || this.isMelting || (this.coming !== null && this.pace === 0);
   }
 
   /** Radians by which the wind turns the map in a second, at the pace of the clock. */
@@ -214,6 +218,7 @@ export class WeatherMap {
     for (const one of [this.even, this.ranks, this.target, this.field]) one?.dispose();
     this.even = this.ranks = this.target = this.field = null;
     this.shown = this.coming = null;
+    this.isMelting = false;
     this.clouds = clouds;
     this.facts = facts;
     this.pace = this.waited = 0;
@@ -239,6 +244,7 @@ export class WeatherMap {
   forget(): void {
     if (this.coming && this.gone > 0.5) this.shown = this.coming;
     this.coming = null;
+    this.isMelting = false;
     if (!this.shown) return;
     this.shown.drawn = 0;
     this.share = this.shown.half;
@@ -250,6 +256,7 @@ export class WeatherMap {
     if (!this.clouds) return;
     const { shown } = this;
     this.coming = null;
+    this.isMelting = false;
     this.turn = this.blownBy(moment.day);
     if (!shown || shown.offset !== 0 || !this.fits(shown, moment.day))
       this.shown = this.hold(moment.day, 0, shown?.half ?? 0);
@@ -259,6 +266,8 @@ export class WeatherMap {
   /** Lets the weather go on with the clock. Nothing leaps, whatever the clock does. */
   follow(moment: WeatherMoment): void {
     const before = this.moment;
+    // A picture that only makes the last one finer shows the same moment.
+    if (this.shown && moment.seconds <= 0) return;
     this.moment = moment;
     if (!this.clouds) return;
     if (!this.shown) {
@@ -368,6 +377,7 @@ export class WeatherMap {
     this.shown = coming;
     this.coming = null;
     this.gone = 0;
+    this.isMelting = false;
   }
 
   /** Asks for the next moment once there is room for it. */

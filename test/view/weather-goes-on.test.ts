@@ -102,6 +102,24 @@ describe('the map of the weather', () => {
     }
   });
 
+  it('asks a page that rests for few pictures', () => {
+    // From space, the page draws when its clock has gone on, and makes that picture finer until then.
+    const shown = page(50);
+    let [day, asked, last] = [50, 0, 0];
+    for (let i = 0; i < 60 * 60; i += 1) {
+      day += WEEK_AN_HOUR / 60;
+      const isDue = i % 42 === 0;
+      if (isDue || shown.map.isChanging) {
+        shown.show(day, (i - last) / 60, 'lives');
+        if (!isDue) asked += 1;
+        last = i;
+      } else shown.show(day, 0, 'lives');
+    }
+    expect(asked).toBeLessThan(150);
+    expect(shown.leap()).toBeLessThan(0.02);
+    exactly(day).forEach((value, i) => expect(Math.abs(shown.seen[i]! - value)).toBeLessThan(0.02));
+  });
+
   it('rests with a clock that stands', () => {
     const shown = page(100);
     let day = 100;
