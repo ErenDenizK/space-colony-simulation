@@ -5,6 +5,7 @@
 
 import {
   BufferAttribute,
+  type BufferGeometry,
   CustomBlending,
   DepthTexture,
   GLSL3,
@@ -126,7 +127,8 @@ export class Rainfall {
   private readonly boxes: readonly Falling[];
   private readonly splashes: Falling;
   private readonly drips: Falling;
-  private readonly eaves: RawShaderMaterial;
+  /** Finds the edges of roofs, from which water runs. */
+  readonly eaves: RawShaderMaterial;
   private readonly own: Record<string, IUniform>;
   /** How many maps have been drawn so far. */
   mapsDrawn = 0;
@@ -232,6 +234,11 @@ export class Rainfall {
     one.images = null;
     one.drawn = null;
     if (this.held === one) this.held = null;
+  }
+
+  /** What falls: each kind of drop with its shape. */
+  get falling(): readonly { geometry: BufferGeometry; material: RawShaderMaterial }[] {
+    return [...this.boxes, this.splashes, this.drips];
   }
 
   /** All that a shower needs and a dry day does not, so that the page can have it made before. */
