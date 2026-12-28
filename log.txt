@@ -1,0 +1,2 @@
+{"page":"planet=trappist-1e&change=siteAngleDegrees_25&seed=1&settle&still=26&hour=0.4&ui=bare&quality=high"}
+deck {"ms":10963,"day":9541.143,"clock":0.5,"rain":22.8,"programs":75,"unforeseen":[],"exposure":17.579075717731108,"maps":8}
