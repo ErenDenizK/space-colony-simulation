@@ -11,6 +11,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Whoever waits for the card must also stop asking it.** Behind the still picture, the page waited for its first picture and went on drawing more. Nothing there holds it back, so the live one came last in a queue of 0.3 s. A trial that waited after every draw made the stop vanish, and that was the proof.
 - **A repair looked guilty of a new stop, and was not.** Four walks in a row stopped for 0.5 s at the third world, and no older one had. Three trials, one without each suspect and one of the old code, showed the same expensive programs everywhere. They were drawn behind the still picture or in the live one, depending on whether two others had taken more than 250 ms together. A list of all first draws with their times then named the program.
 
+## 2026-12-28: A wait that came in three sizes
+
+- **The second visit took 7, 8, or 10 s, and never anything between.** Two reports had called that the scatter of a walk. Three sizes are three ways through the code. The times of each first draw, sent back through the list of complaints that a walk returns, showed the cause in one walk: the first draw waited for programs that the card was still taking in, 0.4 to 0.6 s, and the page took a known card for a new one. With the repair, five openings in a row took 6.9 to 7.3 s.
+- **Open the same thing five times in one walk.** One opening for each walk of five minutes would have needed half an hour to show this.
+
 ## 2026-12-28: Two repairs of one turn, and what neither side had asked
 
 - **"While the eye leaves" had a beginning and no end.** The rule that keeps a room as it is asked whether the last window was still remembered, and the page remembers it after the turn as well. So rooms there never changed again, and one person stood behind a window and in the street. All tests were about the turn, and none about the half minute after it.
