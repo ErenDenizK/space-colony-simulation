@@ -1,0 +1,52 @@
+open: longest gap 604 ms
+another world: longest gap 90 ms
+land: longest gap 298 ms
+first days: longest gap 434 ms
+to a street: longest gap 324 ms
+walk: longest gap 375 ms
+turn: longest gap 345 ms
+ten years: longest gap 273 ms
+a hundred years: longest gap 329 ms
+up to space: longest gap 360 ms
+down to a window: longest gap 396 ms
+panels: longest gap 200 ms
+a third world: longest gap 265 ms
+back again: longest gap 61 ms
+second visit: longest gap 464 ms
+
+761ac8b9 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s  answer longest    gaps  frozen  stalls   per s      MB   files heap MB card MB
+open                   6.9     8.3       -     604       4    1769       4      50     1.1      14      92     507
+another world          3.2     4.2      50      90       4     302       0      56     0.0       0      79     502
+land                     -       -      10     298       5     704       2      48     4.2      36     193     537
+first days               -       -       -     434     411   43506      34      10     4.8      36     751     801
+to a street              -       -     566     324      82    9636       2     9.1     2.0      19     409     800
+walk                     -       -     207     375      82    9099       2     9.4     0.0       0     529     804
+turn                     -       -     186     345      93   10733       3     9.0     0.2       3     363     807
+ten years                -       -     169     273     129   12829       2      11     1.2       6     754     827
+a hundred years          -       -     422     329      57    6757       2      10     1.6       5     576     805
+up to space              -       -     211     360     111   11897      76      38     0.0       1     716     811
+down to a window         -       -     280     396     198   24849     142      29     2.8      39     512     839
+panels                   -       -     204     200      76    7844       0     9.8     0.0       0     482     839
+a third world          3.5     4.4     255     265      22    2478      13      40     0.0       1     566     831
+back again             2.4     3.4      16      61       1      61       0      58     0.0       0     624     837
+second visit           6.1     6.7       -     464       3    1043       3      53     0.0       0      85     507
+answer, longest, and frozen are in milliseconds. A stall stands out of the pace.
+
+   604 ms  open, after 6.9 s: the browser: layout, memory, or a card that is behind 602
+   590 ms  open, after 7.6 s: the browser: layout, memory, or a card that is behind 588
+   464 ms  second visit, after 5.7 s: visit.frame > view.render > stage.render > card.bufferData 443
+   434 ms  first days, after 15.3 s: visit.frame > view.render > stage.render > card.texSubImage3D 319; visit.frame > view.render 104
+   421 ms  first days, after 13.4 s: visit.frame > view.render > stage.render > card.texSubImage3D 314; visit.frame > view.render 90
+   406 ms  first days, after 35.0 s: visit.frame > view.render > stage.render > card.texSubImage3D 268; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 120
+   402 ms  open, after 0.1 s: script without a mark: import.then 398
+   400 ms  second visit, after 0.1 s: script without a mark: import.then 398
+   396 ms  down to a window, after 33.0 s: visit.frame > view.render > stage.render > card.texSubImage3D 207; visit.frame > view.render 144; visit.frame > view.render > stage.render 31
+   387 ms  down to a window, after 38.1 s: visit.frame > view.render > stage.render > card.texSubImage3D 188; visit.frame > view.render 155; visit.frame > view.render > stage.render 26
+   383 ms  first days, after 10.6 s: visit.frame > view.render > stage.render > card.texSubImage3D 259; visit.frame > view.render 110
+   379 ms  down to a window, after 32.5 s: visit.frame > view.render 246; visit.frame > view.render > stage.render > card.texSubImage3D 82; visit.frame > view.render > stage.render 26
+
+The most on the card: 151 MB in 1 of 1536 x 1536 x 6 of 0x881a; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 94 MB in 4 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+.-out/flow.json
