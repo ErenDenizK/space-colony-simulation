@@ -187,7 +187,7 @@ void main() {
   float share = high / size * smoothstep(1.0, 0.6, length(at - uField.xy) / uField.z);
   vAt = corner;
   vSize = vec4(share * share, size / pixel, 0.0, 0.0);
-  vLight = uDropLight + lampsIn(p, 0.0);
+  vLight = isRainedOn(rested(seen) + vec3(0.0, 1.0, 0.0)) ? vec3(0.0, 5.0, 0.0)*uDropLight.g : vec3(5.0, 0.0, 0.0)*uDropLight.g;
   vAway = clip.w - 0.06;
   gl_Position = vec4(clip.xy / clip.w, 0.0, 1.0);
 }
