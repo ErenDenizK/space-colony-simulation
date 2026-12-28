@@ -1,4 +1,13 @@
-import { Frustum, Matrix4, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  Frustum,
+  Matrix4,
+  PerspectiveCamera,
+  Sphere,
+  Vector3,
+  type IUniform,
+  type WebGLRenderer,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   PageBook,
@@ -9,10 +18,10 @@ import {
   widthOf,
   type Sight,
 } from '../../src/view/pages.ts';
-import { cornersOnMap, hasLand, pageMapOf, piecesOf } from '../../src/view/page-map.ts';
+import { cornersOnMap, GroundPages, piecesOf } from '../../src/view/ground-pages.ts';
 import { buildWorld } from '../../src/view/world.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
-import { PAGE_LEVELS, TABLE_SIDE } from '../../src/view/page-sizes.ts';
+import { PAGE_LEVELS, TABLE_SIDE } from '../../src/view/shaders/pages.ts';
 
 type Triangle = [number, number, number];
 
@@ -208,37 +217,23 @@ describe('the ground on the map of the pages', () => {
     ] as const;
     for (const [x, z] of places) expect(covers(x, z), `${x}, ${z}`).toBe(1);
   });
+});
 
-  it('knows the squares with dry land, and all that they are part of', () => {
-    const { mesh, frame, look, pageMap } = buildWorld(
-      PRESETS.find(({ id }) => id === 'maren')!,
-      120,
-    );
-    // The worker sends it along, so that the page does not have to go through all triangles.
-    expect(pageMap).toEqual(pageMapOf(mesh, { radius: look.radius, distance: frame.distance }));
-    const { land } = pageMap!;
-    const corners = cornersOnMap(mesh, frame.distance);
-    const isLandAt = (x: number, z: number, level: number): boolean => {
-      const width = widthOf(level);
-      return hasLand(land!, squareAt(level, Math.floor(x / width), Math.floor(z / width)));
-    };
-    let dry = 0;
-    for (const { start, kinds } of mesh.patches.slice(0, 100))
-      for (let i = start; i < start + kinds![0]; i += 3 * 97) {
-        const [x, z] = [0, 1].map((axis) =>
-          [0, 1, 2].reduce((sum, k) => sum + corners[mesh.indices[i + k]! * 2 + axis]! / 3, 0),
-        ) as [number, number];
-        dry += 1;
-        for (const level of [0, 6, 11, PAGE_LEVELS - 1])
-          expect(isLandAt(x, z, level), `${x}, ${z}, level ${level}`).toBe(true);
-      }
-    expect(dry).toBeGreaterThan(100);
-    // Most of Maren is water, and nobody draws pages for that.
-    const all = 400;
-    const wet = Array.from({ length: all }, (_, i) => {
-      const [far, turn] = [look.radius * 1.9 * Math.sqrt((i + 0.5) / all), i * 2.39996];
-      return isLandAt(far * Math.cos(turn), far * Math.sin(turn), 9);
-    }).filter((isLand) => !isLand);
-    expect(wet.length).toBeGreaterThan(all / 5);
+describe('the ground of another world', () => {
+  it('gives back that of the one before', () => {
+    const { mesh, frame, look } = buildWorld(PRESETS[0]!, 24);
+    const renderer = { getContext: () => ({ getParameter: () => 64 }) } as unknown as WebGLRenderer;
+    const shared = new Proxy({} as Record<string, IUniform>, {
+      get: (all, name: string) => (all[name] ??= { value: null }),
+    });
+    const pages = new GroundPages(renderer, shared, 64);
+    const place = { radius: look.radius, distance: frame.distance };
+    const gone: string[] = [];
+    for (const name of ['first', 'second']) {
+      const geometry = new BufferGeometry();
+      geometry.addEventListener('dispose', () => gone.push(name));
+      pages.setGround(mesh, place, geometry);
+    }
+    expect(gone).toEqual(['first']);
   });
 });
