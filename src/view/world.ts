@@ -8,7 +8,6 @@ import { buildAirTables, lightAtSite, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { ADAPTATION, adaptedBy, exposureInSpace } from './exposure.ts';
-import { sunkLook } from './lid.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { Noise } from './noise.ts';
@@ -111,7 +110,7 @@ export function buildWorld(
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
-  const look = sunkLook(createLook(planet, facts));
+  const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
@@ -235,10 +234,10 @@ const WHITE_SINE = 0.5;
  * Whoever lives under a red star sees white walls as white, as people do under an old light bulb.
  * The reference is the light at noon, so evenings still turn warm and nights blue.
  */
-function adaptedTo(look: Look, tables: AirTables): Rgb {
+export function adaptedTo(look: Look, tables: AirTables, at = WHITE_SINE): Rgb {
   if (!look.star) return [1, 1, 1];
   const { color } = look.star;
-  const { direct, sky } = lightAtSite(look, tables, look.floatHeight, WHITE_SINE);
+  const { direct, sky } = lightAtSite(look, tables, look.floatHeight, at);
   const air: Rgb = [0, 1, 2].map((i) => direct[i]! * 0.7 + sky[i]! + 1e-6) as unknown as Rgb;
   // The stronger the tint, the more of it an eye forgets, but orange smog never turns white.
   const forHaze = lerp(0.43, 0.37, smoothstep(0.55, 0.9, look.haze.albedo[2]));
