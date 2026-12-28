@@ -1,0 +1,242 @@
+{
+  "t001_0": {
+    "ms": 234,
+    "day": 9541.101,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.572524462465065,
+    "maps": 1
+  },
+  "t005_0": {
+    "ms": 898,
+    "day": 9541.108,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.511591033069308,
+    "maps": 1
+  },
+  "t008_0": {
+    "ms": 573,
+    "day": 9541.114,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.509350436485304,
+    "maps": 1
+  },
+  "t011_0": {
+    "ms": 298,
+    "day": 9541.12,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.555876103782527,
+    "maps": 2
+  },
+  "t013_0": {
+    "ms": 126,
+    "day": 9541.124,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 10.298634373042782,
+    "maps": 2
+  },
+  "t015_0": {
+    "ms": 130,
+    "day": 9541.128,
+    "clock": 0.5,
+    "rain": 0.5,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 16.379595892418468,
+    "maps": 2
+  },
+  "t018_0": {
+    "ms": 523,
+    "day": 9541.134,
+    "clock": 0.5,
+    "rain": 14.4,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 17.579075718282173,
+    "maps": 3
+  },
+  "t023_0": {
+    "ms": 2017,
+    "day": 9541.143,
+    "clock": 0.5,
+    "rain": 22.8,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 17.57871956447424,
+    "maps": 9
+  },
+  "t030_0": {
+    "ms": 3096,
+    "day": 9541.157,
+    "clock": 0.5,
+    "rain": 5.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 17.579035697317952,
+    "maps": 23
+  },
+  "t036_0": {
+    "ms": 2386,
+    "day": 9541.169,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.598802340170671,
+    "maps": 24
+  },
+  "t042_0": {
+    "ms": 2485,
+    "day": 9541.18,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.48193965537177,
+    "maps": 25
+  },
+  "t050_0": {
+    "ms": 3445,
+    "day": 9541.196,
+    "clock": 0.5,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 8.474509997258213,
+    "maps": 26
+  },
+  "m001_0": {
+    "ms": 2952,
+    "day": 2387.642,
+    "clock": 0.524,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.49847102209345,
+    "maps": 3
+  },
+  "m008_0": {
+    "ms": 1752,
+    "day": 2387.655,
+    "clock": 0.529,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.52086081136829,
+    "maps": 5
+  },
+  "m014_0": {
+    "ms": 850,
+    "day": 2387.667,
+    "clock": 0.534,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.532185122198529,
+    "maps": 6
+  },
+  "m020_0": {
+    "ms": 815,
+    "day": 2387.679,
+    "clock": 0.539,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 5.534674791687281,
+    "maps": 7
+  },
+  "m024_0": {
+    "ms": 486,
+    "day": 2387.686,
+    "clock": 0.542,
+    "rain": 0.6,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.101133098477883,
+    "maps": 7
+  },
+  "m027_0": {
+    "ms": 355,
+    "day": 2387.692,
+    "clock": 0.544,
+    "rain": 9.3,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.671542115568146,
+    "maps": 8
+  },
+  "m032_0": {
+    "ms": 785,
+    "day": 2387.702,
+    "clock": 0.548,
+    "rain": 25.2,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.706941487076811,
+    "maps": 9
+  },
+  "m038_0": {
+    "ms": 1123,
+    "day": 2387.714,
+    "clock": 0.553,
+    "rain": 17.7,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.756880573823764,
+    "maps": 10
+  },
+  "m046_0": {
+    "ms": 1574,
+    "day": 2387.729,
+    "clock": 0.559,
+    "rain": 26,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.837192515005814,
+    "maps": 20
+  },
+  "m054_0": {
+    "ms": 1458,
+    "day": 2387.745,
+    "clock": 0.565,
+    "rain": 3.9,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 9.933299077410892,
+    "maps": 22
+  },
+  "m062_0": {
+    "ms": 1391,
+    "day": 2387.76,
+    "clock": 0.571,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 6.58824042903063,
+    "maps": 23
+  },
+  "m070_0": {
+    "ms": 1403,
+    "day": 2387.776,
+    "clock": 0.578,
+    "rain": 0,
+    "programs": 75,
+    "unforeseen": [],
+    "exposure": 4.830644675731514,
+    "maps": 24
+  }
+}
