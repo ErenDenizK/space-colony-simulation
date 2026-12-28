@@ -168,15 +168,15 @@ What stood in the way, and was repaired at its root:
 
 | | Flashes in a minute, at most | Lightning in the sky of the town | A bow |
 | --- | --- | --- | --- |
-| Maren | 15 | one evening in four | one evening in 4,070 |
-| Undine | 3.8 | one evening in four | one evening in 155 |
-| Ebve (r212), drawn by lot | 15 | two evenings in three | one evening in 1,900 |
-| Vemuta (r14), methane | none | never | one evening in 12,400 |
+| Maren | 15 | one evening in four | one evening in 2,300 to 4,100 |
+| Undine | 3.8 | one evening in four | one evening in 155 to 185 |
+| Ebve (r212), drawn by lot | 15 | two evenings in three | one evening in 1,700 to 3,600 |
+| Vemuta (r14), methane | none | never | one evening in 10,000 to 12,400 |
 | Titan, Mars, Venus | none | never | never |
 
-The first column but one comes from 360 visits for each world, so it is good to a few percent. Bows are counted in 80 years for each world. From orbit, lightning is somewhere on the night side of a stormy world in nearly every visit.
+The first column but one comes from 360 visits for each world, so it is good to a few percent. Bows were counted three times, with other seeds each time and over 80 to 280 years, so they are good to about a factor of two. From orbit, lightning is somewhere on the night side of a stormy world in nearly every visit.
 
-**The bow is rarer than a rare thing should be.** Rain falls only in the storms of the record, and Maren has one in about ten years. A strike to the ground near the town needs such a storm as well. Step 4 below, where ordinary lows bring their own weather, would change that by itself. Until then, whoever wants to see a bow has to know its day.
+**The bow is rarer than a rare thing should be.** Rain falls only in the storms of the record, and Maren has one in about ten years. A strike to the ground needs such a storm as well: one visit in 68 meets one on Maren, in 19 on Undine, and in 201 on Ebve. In the dark and within 3 km it is one in 210, 70, and 573. A reviewer counted that over 160, 40, and 120 years. Step 4 below, where ordinary lows bring their own weather, would change that by itself. Until then, whoever wants to see a bow has to know its day.
 
 **For people whom flashes harm:** one flash at most in two seconds for all of the sky above a town, two peaks in it, and no picture that turns white. Whoever asks the browser for less motion gets a faint glow instead, which rests like the rest of that picture.
 
@@ -199,9 +199,9 @@ The first column but one comes from 360 visits for each world, so it is good to 
 Weak, and left as it is:
 
 - A bolt that strikes the far side of a mountain in thick rain ends in the air, because the rain hides the mountain and not the bolt.
-
 - Lightning in a low over the town comes without rain, because rain belongs to the record (step 4).
 - The sound of thunder is missing.
+- On Maren the sky behind a bow is dark gray-green and not the gray-blue of the picture that Eren loved. Light with no blue in it falls on that rain, see [0084](../decisions/0084-one-weather.md).
 - Under a white star in heavy rain, the light inside of a bow still looks like a pale plate, though a darker one than before.
 - Water worlds of red dwarfs in the lot all keep one face to their star, which stands too high or too low there for a good bow. The best red bow is one of methane.
 

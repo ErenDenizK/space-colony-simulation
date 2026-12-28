@@ -46,6 +46,8 @@ Added on the same day. Eren was shown three pictures and wanted all of them: "Al
 
 **A storm has the color of the water that hangs in it at once.** The first version took all rain of the shower, which rising air brings in over two hours. So even the edge of a storm was a blue-green wall. Now the edge and the rear are gray and the core is teal. By a low star the core turns green, as great storms do on Earth: yellow light goes through water that keeps red (Bohren and Fraser 1993, from memory).
 
+**Its light is taken on top of the cloud, and its rain washes the air.** By a low star the sky over the town is yellow while the sky above the clouds is still blue, so the place where light enters decides the color below. Rain takes haze out of the air: at 30 mm in an hour, about two thirds are gone after an hour (estimate). Without that, a low star turned the air behind a storm into yellow mist.
+
 **No ozone.** Without it, an evening sky next to the star is yellow to olive (Hulburt 1953, from memory). Maren, Undine, and TRAPPIST-1e have no oxygen in our data, so they have no ozone either. A redder evening there would need another air. Whoever wants red waits until the star stands lower.
 
 **The deck tears behind some showers.** Air sinks behind a front. That is what lets a low star in, and nothing else in the page was changed for the bow. It is not staged for the eye.
