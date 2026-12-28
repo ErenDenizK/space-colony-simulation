@@ -2,7 +2,7 @@
 
 import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
-import { ageYears, living, structuresOf } from '../colony.ts';
+import { ageYears, living, SICK_HEALTH, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
@@ -145,7 +145,7 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
     const age = ageYears(state, person);
     if (age < 4) infants += 1;
     else if (age < WORKING_AGE) children += 1;
-    if (person.health < 0.6) sick += 1;
+    if (person.health < SICK_HEALTH) sick += 1;
   }
   demand.medic = (people.length / 45 + sick / 12) * WORK_DAYS_PER_STEP;
   demand.teacher = (children / 11 + infants / 5) * WORK_DAYS_PER_STEP;

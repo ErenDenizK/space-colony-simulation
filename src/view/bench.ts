@@ -5,6 +5,7 @@
  * is left, the bench stays, and the pennant goes on telling what the wind does.
  */
 
+import { inBedOn } from '../core/colony/colony.ts';
 import { quarrelOf } from '../core/colony/ties.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
@@ -55,16 +56,19 @@ export interface Sitter {
 /**
  * Who sits on the bench on the evenings around a day. A parent with a child comes first, then a
  * couple, then somebody alone. The same people come back for years, until something changes. Two who
- * do not speak do not sit there side by side.
+ * do not speak do not sit there side by side, and the sick stay in bed.
  */
 export function sittersOn(state: ColonyState, day: number): Sitter[] {
   const { people } = state;
+  const inBed = inBedOn(state, day);
+  const mayCome = (person: Person | undefined): person is Person =>
+    isHere(person, day) && !inBed.has(person.id);
   const speak = (one: number, other: number): boolean => !quarrelOf(state, one, other, day);
   const age = (person: Person): number => (day - person.bornDay) / DAYS_PER_YEAR;
-  const here = people.filter((person) => isHere(person, day));
+  const here = people.filter(mayCome);
   for (const child of here) {
     if (age(child) < 5 || age(child) >= 10) continue;
-    const parent = child.parents?.find((id) => isHere(people[id], day) && speak(id, child.id));
+    const parent = child.parents?.find((id) => mayCome(people[id]) && speak(id, child.id));
     if (parent !== undefined)
       return [
         { person: parent, look: RESTING },
@@ -74,7 +78,7 @@ export function sittersOn(state: ColonyState, day: number): Sitter[] {
   const grown = here.filter((person) => age(person) >= 18);
   for (const { id, partners } of grown) {
     const bond = partners.find(({ from, until }) => from <= day && (until === null || until > day));
-    if (bond && isHere(people[bond.id], day) && speak(id, bond.id))
+    if (bond && mayCome(people[bond.id]) && speak(id, bond.id))
       return [
         { person: id, look: RESTING },
         { person: bond.id, look: TURNED },

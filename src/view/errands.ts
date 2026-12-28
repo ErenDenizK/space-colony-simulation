@@ -6,7 +6,7 @@
  * the way at this very hour is how the picture reads it, as it does for the lamps in the rooms.
  */
 
-import { tradeOn } from '../core/colony/colony.ts';
+import { inBedOn, tradeOn } from '../core/colony/colony.ts';
 import { crewOn, openSites } from '../core/colony/sites.ts';
 import type { Stone } from '../core/colony/stones.ts';
 import { quarrelOf, tiesOf, type Tie } from '../core/colony/ties.ts';
@@ -196,12 +196,14 @@ class Here {
   readonly day: number;
   private readonly clock: number | null;
   private readonly stayIn: ReadonlySet<number>;
+  private readonly inBed: ReadonlySet<number>;
 
   constructor(state: ColonyState, day: number, clock: number | null, stayIn: ReadonlySet<number>) {
     this.state = state;
     this.day = day;
     this.clock = clock;
     this.stayIn = stayIn;
+    this.inBed = inBedOn(state, day);
     for (const person of state.people) {
       if (person.arrivedDay > day || person.bornDay > day) continue;
       if (person.end && person.end.day <= day) continue;
@@ -243,8 +245,9 @@ class Here {
     const { shift } = habitOf(id);
     return shift < 0.34 ? 0.33 : shift < 0.68 ? 0.74 : 0.5;
   }
-  isFree(person: Person): boolean {
-    return !this.busy.has(person.id) && !this.stayIn.has(person.id) && this.homes.has(person.id);
+  isFree({ id }: Person): boolean {
+    const isIn = this.stayIn.has(id) || this.inBed.has(id);
+    return !this.busy.has(id) && !isIn && this.homes.has(id);
   }
   isOut({ id }: Person): boolean {
     return !awakeAtHome({ person: id, followed: false }, this.clock);
@@ -297,7 +300,7 @@ export class ErrandRecord {
 
   /**
    * Everybody who is out on a day, the rarest reasons first. `outdoors` is the share of usual ways
-   * that people do not put off, and whoever is in `stayIn` is at home.
+   * that people do not put off, and whoever is in `stayIn` is at home, as the sick are.
    */
   on(
     day: number,

@@ -39,17 +39,37 @@ describe('a family that moves out of the ship', () => {
       0.5,
       () => true,
       () => true,
+      new Set(),
     );
     expect(together[0]!.people).toEqual(movers.slice(0, MOST_TOGETHER));
     const apart = movingOut.errands(
       0.5,
       () => true,
       (a, b) => !isPair(a, b),
+      new Set(),
     );
     expect(apart.flatMap(({ people }) => people).toSorted()).toEqual(movers.toSorted());
     for (const { people, to } of apart) {
       expect(people.includes(one) && people.includes(other)).toBe(false);
       expect(to).toEqual({ structure: ABOARD });
     }
+  });
+
+  it('leaves those in the ship who are in bed there, until they are well', () => {
+    const [ill, ...others] = movers;
+    const groups = (inBed: number[]): number[] =>
+      movingOut
+        .errands(
+          0.5,
+          () => true,
+          () => true,
+          new Set(inBed),
+        )
+        .flatMap(({ people }) => people);
+    expect(groups([ill!])).toEqual(others);
+    expect(movingOut.isUnderWay(ill!)).toBe(true);
+    // Whoever has come out already goes on, even if they fall ill on the way.
+    movingOut.note(new Set([ill!]));
+    expect(groups([ill!])).toContain(ill);
   });
 });

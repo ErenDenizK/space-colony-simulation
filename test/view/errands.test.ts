@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tradeOn } from '../../src/core/colony/colony.ts';
+import { inBedOn, SICK_HEALTH, tradeOn } from '../../src/core/colony/colony.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { crewOn } from '../../src/core/colony/sites.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
@@ -216,6 +216,41 @@ describe('two who do not speak', () => {
   });
 });
 
+describe('the sick', () => {
+  const last = mars.clock.day;
+  const outOn = (state: ColonyState, day: number): Set<number> => {
+    const asked = new ErrandRecord(state, stonesOf(state));
+    return new Set(
+      HOURS.flatMap((clock) => {
+        const { errands, idle } = asked.on(day, clock);
+        const free = [...idle.values()].flat().map((one) => one.person);
+        return [...errands.flatMap(({ people }) => people), ...free];
+      }),
+    );
+  };
+
+  it('stay in on the last computed day, and the record says nothing about earlier ones', () => {
+    const sick = mars.people.filter(({ end, health }) => !end && health < SICK_HEALTH);
+    expect(sick.length).toBeGreaterThan(3);
+    expect([...inBedOn(mars, last)]).toEqual(sick.map(({ id }) => id));
+    const [now, before] = [outOn(mars, last), outOn(mars, last - 1)];
+    expect(sick.filter(({ id }) => now.has(id))).toEqual([]);
+    expect(sick.filter(({ id }) => before.has(id)).length).toBeGreaterThan(3);
+    expect(now.size).toBeGreaterThan(100);
+  });
+
+  it('are in bed from the day of the event until they are well', () => {
+    const event = mars.log.findIndex(({ day }) => day > last - 40);
+    const from = mars.log[event]!.day;
+    const [well] = [...outOn(mars, from - 1)].filter((id) => outOn(mars, last).has(id));
+    const ship = { sick: [{ person: well!, event, until: last + 30 }] } as ColonyState['ship'];
+    const state = { ...mars, ship };
+    expect(inBedOn(state, from - 1).has(well!)).toBe(false);
+    for (const day of [from, last, last + 29]) expect(inBedOn(state, day).has(well!)).toBe(true);
+    expect(inBedOn(state, last + 30).has(well!)).toBe(false);
+  });
+});
+
 describe('errands in a town that people found', () => {
   const life = new SharedLife(FOUNDING_REHEARSAL);
   const townOn = (day: number): { state: ColonyState; on: ErrandRecord['on'] } => {
@@ -255,6 +290,22 @@ describe('errands in a town that people found', () => {
       const site = state.projects.find((one) => one.plot === (to as { site: number }).site)!;
       for (const person of people) expect(crewOn(site, 40)).toContain(person);
     }
+  });
+
+  it('keep everybody in who is seriously ill, on whatever they had a turn', () => {
+    const { state } = townOn(40);
+    const busy = outOn(40, 0.5, 'build').flatMap(({ people }) => people);
+    expect(busy.length).toBeGreaterThan(1);
+    const [ill] = busy as [number];
+    state.ship!.sick.push({ person: ill, event: 0, until: 60 });
+    const errandsOf = new ErrandRecord(state, stonesOf(state));
+    for (const clock of HOURS) {
+      const { errands, idle } = errandsOf.on(40, clock);
+      expect(errands.flatMap(({ people }) => people)).not.toContain(ill);
+      expect([...idle.values()].flat().map(({ person: id }) => id)).not.toContain(ill);
+    }
+    for (let day = 0; day < 60; day += 5)
+      expect(sittersOn(state, day).map(({ person: id }) => id)).not.toContain(ill);
   });
 
   it('leave one or two awake by night, and nobody at the hold once it is empty', () => {

@@ -93,15 +93,20 @@ export class MovingOut {
     return [...this.houses.keys()].filter((person) => !this.left.has(person));
   }
 
-  /** The way over from the ship, in groups that can walk together. */
+  /**
+   * The way over from the ship, in groups that can walk together. Whoever is in bed there stays until
+   * they are well again.
+   */
   errands(
     clock: number | null,
     isReady: (house: number) => boolean,
     speak: (one: number, other: number) => boolean,
+    inBed: ReadonlySet<number>,
   ): Errand[] {
     const houses = new Map<number, number[]>();
     for (const [person, house] of this.houses)
-      houses.set(house, [...(houses.get(house) ?? []), person]);
+      if (this.left.has(person) || !inBed.has(person))
+        houses.set(house, [...(houses.get(house) ?? []), person]);
     const isDay = clock === null || (clock > SETS_OUT[0] && clock < SETS_OUT[1]);
     return [...houses].flatMap(([home, people]) => {
       const setsOut = isDay || people.some((person) => this.left.has(person));

@@ -400,6 +400,23 @@ export function tradeOn({ trades }: Person, day: number): Occupation | null {
   return trades.findLast((trade) => trade.day <= day)?.occupation ?? null;
 }
 
+/** Below this health, somebody is sick and needs a medic. */
+export const SICK_HEALTH = 0.6;
+
+/**
+ * Everybody who is in bed on a day. The record names the seriously ill only until their illness is
+ * over, and the health of a person only for the last computed day. So for days long before that, it
+ * tells of nobody.
+ */
+export function inBedOn({ people, ship, log, clock }: ColonyState, day: number): Set<number> {
+  const inBed = new Set<number>();
+  for (const { person, event, until } of ship?.sick ?? [])
+    if (log[event]!.day <= day && day < until) inBed.add(person);
+  if (day >= clock.day)
+    for (const { id, end, health } of people) if (!end && health < SICK_HEALTH) inBed.add(id);
+  return inBed;
+}
+
 export function currentHome(person: Person): number | null {
   return person.homes.at(-1)?.house ?? null;
 }
