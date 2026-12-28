@@ -71,6 +71,8 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** From here on, pictures have this share of the size, where the call of the planet had one too. */
+  scale?: number;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
   /** Seconds that people walk on before the picture, from where the day has put them. */
@@ -411,6 +413,7 @@ export const lab = {
       else pose = plainEye(view.site, found, shot.look, view.radius);
     }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
+    if (shot.scale) view.stage.setScale(shot.scale, true);
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();

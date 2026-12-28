@@ -697,7 +697,7 @@ export class Stage {
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
   /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
-  private readonly gathering = new Gathering();
+  private readonly gathering: Gathering;
   private gathers = false;
   private readonly gatherMaterial: RawShaderMaterial;
   private readonly sharpenMaterial: RawShaderMaterial;
@@ -730,6 +730,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
+    this.gathering = new Gathering(quality.samples > 0);
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: false,
@@ -2070,6 +2071,16 @@ export class Stage {
     return this.waitsForPages || (this.gathers && this.gathering.isUnfinished);
   }
 
+  /** Whether the eye was on its way in the last picture, so that a change of its size would show. */
+  get eyeMoves(): boolean {
+    return this.gathers && this.gathering.eyeMoves;
+  }
+
+  /** Pixels of a whole picture for one point of the page. */
+  get sharpness(): number {
+    return this.canvasSize.ratio;
+  }
+
   /** Makes the images of all steps, as large as the pictures are now. */
   private makeRoom(): void {
     const { canvasSize, scale } = this;
@@ -2716,7 +2727,7 @@ export class Stage {
       eye: (this.town.flotilla ? pose : eye).position,
     };
     if (gathers) {
-      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages);
+      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages, sight);
       camera.projectionMatrix.elements[8]! -= (2 * x) / width;
       camera.projectionMatrix.elements[9]! -= (2 * y) / height;
     }
