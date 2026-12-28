@@ -1,6 +1,6 @@
 # One weather, from space down to the street
 
-The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Steps 1 and 2 are built, and so is [the light of a storm](#the-light-of-a-storm).** Nothing else here is built. Where the design below and what was built differ, [what step 2 does](#what-step-2-does) holds. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
+The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Steps 1 and 2 are built on the branch `work/front`, and so is [the light of a storm](#the-light-of-a-storm). Eren has not seen them.** Nothing else here is built. Where the design below and what was built differ, [what step 2 does](#what-step-2-does) holds. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
 
 Eren: whoever looks at the planet has to be able to read the weather there, because it belongs to clouds that move over the whole planet. A simulation has to be one whole, from near and from afar.
 
@@ -100,8 +100,6 @@ Built on 28 December 2026. `src/core/planet/weather-course.ts` says where lows a
 
 **The sky over the town is what the weather gives.** The gap for ever is gone. On Maren, open, broken, and gray hours follow each other within days. The eye gets used to the cloud that is really there.
 
-**A first visit rests on a clear day.** `src/view/clear-day.ts` looks through the first six days for one on which half of the sky in the picture from the hill is open. A link that asks for a moment, a life, or a question, a second landing, and the shared colony keep their day. Counted for 200 lucks each, without storms: Maren is clear at once in 128, moves by a median of 0.75 days in 71, and stays gray in 1. TRAPPIST-1e: 82, 116, and 2. On a nearly closed world of the lot (r18), 184 stay gray. Before a colony has landed, the weather goes by one luck for everybody, so that the live planet has the clouds of its still picture.
-
 **An evening glows only through a gap.** Overhead clouds made two old shortcuts visible. A star that had set lit every cloud from below, so a closed sky burned out in beige. `openFor` now asks whether the light found a way in, and a gray evening is gray, while broken clouds glow in front of dark ones. One case is still wrong: for about an hour after sunset, a deck that is closed only nearly can still turn flat beige. And clouds right above the town had smooth, cut borders, because they were read as coarsely as distant ones. Straight up, they now show all that the map knows. On a slanted ray they may not: a border finer than a step of the march comes apart in layers, like fingers.
 
 Measured on the M1 Pro of the workshop, headless Chrome, 1440 x 900:
@@ -118,7 +116,7 @@ The large weather exists twice, on the card and in TypeScript, because the page 
 
 Left open:
 
-- **The card holds too much.** In a walk through the built page on 28 December, after this was joined with the smooth pages, it held up to 866 MB where 850 are allowed. The last walk of the smooth pages alone, on a somewhat older state, held 805. Most of the difference fits the large map with its two moments and the small one before it, about 60 MB, but no walk of the main line right before the merge was made.
+- **The first view of a world can be gray.** Resting on a clear day when nobody has asked for one is not built. It belongs into `src/app/visit.ts`.
 - **Two futures side by side share one sky,** that of the first of them, whichever of them grows faster. Nobody has looked at two that differ in a storm.
 - **The small globe of the interface** draws clouds of its own. They are of the same kind, and they stand still.
 - Storms still last 10 to 160 days, and still begin by lot (step 4).
@@ -210,7 +208,7 @@ Weak, and left as it is:
 
 ## What speaks against it
 
-- **A calm town in a gap was chosen for its beauty.** With real weather, a town may be gray. Only the first visit looks for a clear day. The loved frames have moved to clear days for the same reason.
+- **A calm town in a gap was chosen for its beauty.** With real weather, the first view of a world may be gray. The page can open on the day that the list gives, and yet rest a moment on a clear one when nobody has asked for a day. The loved frames have moved to clear days for the same reason.
 - **Storms of 10 to 160 days** are right for dust and wrong for rain. Step 4 makes wet storms short and frequent, which moves the balance of every wet world.
 - **Eren's first wish is beauty.** Clouds that move are worth nothing if they look worse than the still ones. The still map took days to get right, so its look is the bar.
 - **Eight loved frames have moved to other days,** the four of the volcano among them. Light, giant, and stars are back, but the clouds are others, and the white fog of the noon is gone. `shore-walk` has changed a little with step 1. Eren has to see all nine.

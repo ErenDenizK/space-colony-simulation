@@ -24,7 +24,7 @@ import { Film } from './film.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf, yearOf } from './meaning.ts';
 import { key, mark } from './parts.ts';
-import { BAR, type Room, edge, isStacked, LONGER } from './room.ts';
+import { BAR, EDGE, isNarrow, type Room } from './room.ts';
 import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
@@ -32,8 +32,8 @@ import { Strip, between, type Frame, type Meant } from './strip.ts';
 const BEFORE = 12;
 const AFTER = 14;
 /** Width of the row at rest, in pixels, and where the line lies in it. */
-const width = (): number => Math.min(288 + LONGER, innerWidth - edge.left - edge.right);
-const rest = (): Frame => ({ first: 158 + LONGER, last: width() - AFTER, line: BAR / 2 });
+const WIDTH = 288;
+const REST: Frame = { first: 158, last: WIDTH - AFTER, line: BAR / 2 };
 /** The least width when it has unfolded, which a sentence needs, and the most. */
 const NARROWEST = 400;
 const WIDEST = 620;
@@ -143,7 +143,7 @@ export class Years {
       isOpen: () => this.isOpen,
       isOver: ({ target }) => !(target instanceof Element && target.closest('.keys')),
       mean: (meant) => this.mean(meant),
-      goTo: (day) => visit.pullTo(day),
+      goTo: (day) => visit.jumpTo(day),
       pick: (light, day) => this.choose(light, day),
     });
     this.takeKeys();
@@ -166,7 +166,7 @@ export class Years {
   }
 
   private get place(): { left: number; top: number; x: number; y: number } {
-    return { left: edge.left, top: innerHeight - edge.bottom, x: 0, y: 1 };
+    return { left: EDGE, top: innerHeight - EDGE, x: 0, y: 1 };
   }
 
   // -------------------------------------------------------------------------
@@ -277,8 +277,8 @@ export class Years {
 
   /** A young colony has few years and few people to show, and gets a small glass. */
   private get width(): number {
-    if (isStacked()) return innerWidth - edge.left - edge.right;
-    const most = Math.min(WIDEST, this.tools() - APART - edge.left);
+    if (isNarrow()) return innerWidth - 2 * EDGE;
+    const most = Math.min(WIDEST, this.tools() - APART - EDGE);
     const width = lerp(NARROWEST, most, Math.min(1, this.strip.share / WIDE_FROM));
     return Math.min(Math.floor(most), Math.ceil(width / WIDER) * WIDER);
   }
@@ -317,7 +317,7 @@ export class Years {
     if (isOpen) strip.lay(this.open, this.height);
     this.rise = strip.rise;
     const { style } = bar;
-    style.width = `${isOpen ? openWidth : width()}px`;
+    style.width = `${isOpen ? openWidth : WIDTH}px`;
     style.height = `${isOpen ? LINE + strip.rise + OVER_THE_LIGHTS : BAR}px`;
     style.setProperty('--open-width', `${openWidth}px`);
     this.pane.measure();
@@ -326,7 +326,7 @@ export class Years {
 
   /** Puts the line where it is on its way out of the row. */
   private unroll(): void {
-    this.strip.place(between(rest(), this.open, this.unfolding.value), this.bloom);
+    this.strip.place(between(REST, this.open, this.unfolding.value), this.bloom);
   }
 
   /** How far the lights are up. They fill the glass as high as it is by now, and it never cuts them. */
@@ -340,14 +340,7 @@ export class Years {
   private get line(): { frame: Frame; bloom: number } {
     const { frame, bloom } = this.strip.placed;
     const { first, last, line } = frame;
-    return {
-      frame: {
-        first: edge.left + first,
-        last: edge.left + last,
-        line: edge.bottom + line,
-      },
-      bloom,
-    };
+    return { frame: { first: EDGE + first, last: EDGE + last, line: EDGE + line }, bloom };
   }
 
   // -------------------------------------------------------------------------
@@ -389,7 +382,7 @@ export class Years {
       const way = years ?? { PageDown: -10, PageUp: 10 }[event.key];
       if (way === undefined) return;
       event.preventDefault();
-      visit.pullTo(visit.day + way * DAYS_PER_YEAR);
+      visit.jumpTo(visit.day + way * DAYS_PER_YEAR);
       mean();
     });
   }

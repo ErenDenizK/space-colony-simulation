@@ -1,6 +1,6 @@
 # 0084: One weather that moves, from space down to the town
 
-- **Status:** accepted. Eren loved the lights of a storm and wants one weather. The order of the steps is the lead's
+- **Status:** proposed. It is built on the branch `work/front`, and Eren has not seen it
 - **Date:** 2026-12-28
 - **Belongs to:** "one whole, from near and from afar" in [the brief](../brief.md), and steps 1 and 2 of [one weather](../working/one-weather.md)
 
@@ -84,9 +84,9 @@ From memory: how much light water takes (Pope and Fry 1997), and that a quarter 
 - A bow is very rare, because rain belongs to the storms of the record. [One weather](../working/one-weather.md#the-light-of-a-storm) says how rare, and what would change it.
 - Snowy worlds have the standing arm as well, without bands.
 - Calm days look different from before step 2. The bar was that a still picture looks at least as good, and Eren has to judge that.
-- The map takes 102 MB on the card at medium and high quality, always. Before, it took 51 MB, and 144 MB in a storm. With it, the page is over the limit of 850 MB in the walk, at up to 866.
+- The map takes 102 MB on the card at medium and high quality, always. Before, it took 51 MB, and 144 MB in a storm.
 - The large weather is written twice, for the card and for the page, which has to know how open the sky over the town is. `tools/weather.ts` compares the two.
-- The first view of a world could be gray. So a first visit rests on the first day within six on which the sky before the hill is open, unless the address asks for something. That is a choice of the day to look at, not of the weather. On worlds that are nearly closed, none may come.
+- The first view of a world can be gray. Whether the page rests on a clear day when nobody has asked for one is open.
 - The light of a town in a storm is that of a closed sky, also between the showers.
 - Eight loved frames had become gray and stand on clear days close by now. Eren has to see them.
 - On calm days, the star is hidden from the town for 30 percent of the day hours on Maren and for 46 percent on TRAPPIST-1e. Whether that is right for beauty is open.

@@ -43,14 +43,6 @@
 }
 
 .with-glass body {
-  /*
-   * Two fingers belong to the land, wherever they come down. The keys of the browser still make the
-   * page larger for whoever needs that.
-   */
-  touch-action: pan-x pan-y;
-  overscroll-behavior: none;
-  -webkit-touch-callout: none;
-  -webkit-text-size-adjust: 100%;
   overflow: hidden;
   background: #000;
   color: var(--text);
@@ -64,11 +56,6 @@
   height: 100%;
   display: block;
   touch-action: none;
-}
-
-/* While the window changes, the last picture is cut to its shape and not pulled out of its own. */
-.with-glass #view {
-  object-fit: cover;
 }
 
 .with-glass #view.answers {

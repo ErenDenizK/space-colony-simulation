@@ -1,6 +1,6 @@
 # Working guide
 
-For the lead, and for whoever briefs or reviews a helper. [`CLAUDE.md`](../../CLAUDE.md) holds the rules. This page holds what they rest on: what is known about the models, how to brief and review, what we measured, and what this project has taught us. The [board](board.md) shows who works on what.
+For whoever writes a task for this project, and for the session that carries it out. The [board](board.md) shows who works on what right now and which older rules no longer hold. It holds what is known about the models, how to brief and review, and what this project has taught us. It is meant to change: see [Learning as we go](#learning-as-we-go).
 
 Statements are marked **official** (Anthropic), **measured** (independent test), **opinion**, or **ours** (seen in our own work).
 
@@ -67,31 +67,32 @@ From Anthropic's own multi-hour experiments ([1](https://www.anthropic.com/engin
 - Whoever builds a thing judges it too kindly. Let someone who did not build it review the running result.
 - Heavy process was later removed as models improved. Add a step only when something goes wrong without it.
 
-### What the rules for a piece of work rest on
+### A piece of work, from start to end
 
-All **ours**, from the records of five days.
+Changed on 27 December, after the records of three days were measured (**ours**). The largest loss was not wrong work. It was waiting: for the one drawing at a time that this machine manages, with a dozen helpers in line. A helper that waits for more than five minutes also has to read its whole conversation again. The guide had already said that nobody waits for a picture, and it changed nothing. So a tool and the shape of the work say it now.
 
-- **Merge before you begin.** On the evening of 28 December, five finished pieces lay beside the main line, up to 160 commits away from it, and nobody could see any of them on the page.
-- **Try it small.** Five trials of rules ran side by side in full size, and none was taken as it was.
-- **Judge early.** The first outside look at the night came after twelve hours, and found that its plan with a single lamp could not work. The repair took five more. The judge sees pairs from two worlds and three heights within the first two hours, and a short flight if anything moves.
-- **A whole point, or stop.** The second round on water moved sixteen pictures from 5.4 to 5.8, and three rounds on Mars ended at 6. What lifted the best frames of the same evening to 7.5 was one strong light, one color, air with depth, and a small warm sign of life. The step from 6 to 8 is a question of art, and Eren wants to work it out together.
-- **Hand over early.** On 28 December, three quarters of all spending went to helpers whose conversation had grown past 180,000 tokens, because every further call reads all of it again. The same work with a fresh helper at 160,000 comes out about 30% cheaper (worked out from the records, not tried yet). We had written the opposite here before.
-- **Do not wait.** On the same day, 60% of the hours that helpers lived went by in calls that waited. One that waits for more than five minutes pays for its whole conversation again, which was 17% of the spending. The guide had said twice that nobody waits, and it changed nothing. So the shape of the work has to do it: a builder leaves a job and ends, a small helper waits, and the next builder begins.
-- **At most three at once.** With up to five helpers this machine stood at twice its load, and with twelve at more than ten times.
+1. **One view first.** Say which picture, film, or minute on the page should be better in the end, and have the same one from before.
+2. **Try it roughly, and let somebody else judge it at once.** The judge sees pairs from two worlds and three heights, and a short flight if anything moves. This happens within the first two hours. The first outside look at the night came after twelve, and found that its plan with a single lamp could not work. The repair took five more.
+3. **Then build in rounds, and let each one win a whole point.** A round ends with a judge who did not build. If two rounds together win less than a point, stop: polish is not what is missing. The second round on water moved sixteen pictures from 5.4 to 5.8, and three rounds on Mars ended at 6. What lifted the best frames of the same evening to 7.5 was one strong light, one color, air with depth, and a small warm sign of life, not finer stones. Obvious faults are repaired without asking anybody. The step from 6 to 8 is a question of art, and Eren wants to work it out together: bring him two or three directions that differ at first sight, not another round.
+4. **It is finished** when it is merged, stands on the normal page, and Eren has been shown the pair. What he said goes into the [register](agreed.md). If he said nothing, that stands there too.
+5. **Then write down three things:** what it took, what got better, and what got slower or worse. If a second piece has gone wrong in the same way, change the way of working before the third.
 
-**What a handover holds,** in at most 60 lines: what stands and at which commit, what was measured, what was tried and failed, the next step, and the files and lines that matter.
+What keeps it going:
 
-**After a piece is finished,** write down what it took, what got better, and what got slower or worse. If a second one goes wrong in the same way, change the way of working before the third.
-
-**Slow work takes turns.** Tools that draw go through `tools/turns.ts` by themselves, if the Mac does not draw for them. Send long tests the same way: `node tools/turns.ts npx vitest run <files>`. It answers within four minutes, done or not.
+- **At most three pieces at once, one helper at a time in each.** A new one begins when one is finished. With up to five helpers this machine stood at twice its load, and with twelve at more than ten times. A new wish of Eren's is answered and written down at once, but it does not start a fourth piece by itself.
+- **The Mac draws.** `tools/shoot.ts`, `tools/lots.ts`, and `tools/look/loved.ts` ask the workshop on the Mac by themselves, with your files as they are at that moment, also those that are not committed ([decision 0077](../decisions/0077-a-workshop-on-the-mac.md)). Pictures come back as JPG. If it is closed, they are drawn here. For tests: `node tools/workshop.ts test <folder> [files]`, and `node tools/workshop.ts shaders <folder>`. Put all pictures that you need into one job, and take both sides of a pair with the same machine.
+- **Slow work takes turns.** The tools that draw go through `tools/turns.ts` by themselves, and only if the Mac does not draw for them. While the Mac measures, your job waits in line there: do something else, and ask again. Run the whole suite once, before you hand over, and until then only the tests of what you touch. Send long tests the same way: `node tools/turns.ts npx vitest run <files>`. It answers within four minutes, done or not. Ask again in a new message, never twice in one, and never write a loop with `sleep`.
+- **A helper that knows the matter goes on.** Starting a new one for each step costs more than it saves. A new one is for judging, for doubting, and for a new matter.
+- **The whole suite runs once for each merge,** in the background. Before that, only the tests of what was touched.
+- **Long pages stay closed.** A brief names the parts of a page or file that matter, so that nobody reads all of the documents to begin.
 
 ### Many at once
 
 Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
 
-- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The lead writes messages to the Mac session, and that one answers with letters on the branch `claude/mac-letters`. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
-- **Give every worktree its own cache.** Two that shared one deleted each other's results.
-- **Compile what was merged.** Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
+- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The rule in `.claude/settings.json` did not stop the question in a cloud session that was already running. So the lead writes [work for the Mac](board.md#work-for-the-mac) on the board and pushes, the Mac session watches the branch, and it answers with messages. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
+- **One worktree, one branch, one builder.** Nobody writes into the folder of another, and one session merges, one branch at a time, with all tests after each. Give every worktree its own cache. Two that shared one deleted each other's results.
+- **Compile what was merged.** Run `npm run shaders` after every merge that touches `src/view/shaders` or `src/view/eyes`, and before every push. Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
 - **Let somebody look for what is missing.** Whoever merges sees what came in, and not what stayed behind. After a gathering, one helper searches only for losses: commits without files, imports of an older version, titles of tests that are gone, and requests in handover pages that nobody answered. A second one tries to refute each find. It cost less than any of the features that it brought back. (2026-12-26)
 - **Freeze what a slow tool reads.** A picture taken from a folder in which somebody types shows half of an idea. `tools/shoot.ts` does not reload, but it does read the files once at the start.
 - **Design, doubt, then build.** One designer for each question writes a specification with sources and small trials. Then two skeptics get the specification, not the discussion: one checks the physics, one plays the visitor. Only then does somebody build it.
@@ -119,11 +120,11 @@ The aim is simple: do not think through the same problem twice.
    - The same problem twice becomes a test, a script, or a fix in the code. Another sentence would not stop it.
    - A lesson that will matter again goes into the list below.
    - Check whether earlier lessons helped. Change or delete those that did not.
-3. **At the start** of a larger piece of work, read this list, and search the log for its subject.
+3. **At the start** of a batch or a new context, read this list and the latest log entries first.
 
 Keep the list to about ten lessons. In an earlier project the working rules grew past forty, contradicted each other, and had to be cut back to ten. If nothing was learned, write nothing.
 
-A lesson that is always true belongs into the `CLAUDE.md` of the folder where it holds, and leaves this page. All of these pages may be changed by the lead without asking, since Eren gave them to it on 28 December. What he decided himself may not: propose the change instead.
+A lesson about how to work may be changed freely. The owner's decisions and the limits in a task may not: propose the change instead.
 
 ### What this project has taught us
 
@@ -131,7 +132,6 @@ A lesson that is always true belongs into the `CLAUDE.md` of the folder where it
 - **Suspect the setup before the rules.** When many cases fail alike, first check what they share: a random key, a seed, an old result file. (2026-12-25)
 - **Move one number in small steps.** Random runs show averages. A slow walk along one parameter shows cliffs, and a cliff is nearly always a loop that feeds itself. (2026-12-25)
 - **Run every setting at both ends, on every kind of world.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. If a colony lives where none could, a limit is missing. Random runs hardly ever reach the ends. This holds for pictures as well: draw the extremes with `tools/extremes.ts`. (2026-12-25)
-- **Ask what a new rule decides.** Run `node tools/causes.ts kinds` before and after it. A blow that costs no town a year is only told. (2026-12-28)
 - **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
 - **A stranger or a judge in these pages is a model in a fresh session** unless a page says person. Models praise too easily: two of them gave 7 and 8 points to a town in which Eren loved nothing. They sort better from worse and find faults, but only people can say whether a scene impresses. (2026-12-27)
 - **Ask of every idea when somebody would see it.** Seven thinkers brought 24 views, and none had asked. A doubter counted when each kind of event first happens in real days, and half of the views fell behind. (2026-12-27)
