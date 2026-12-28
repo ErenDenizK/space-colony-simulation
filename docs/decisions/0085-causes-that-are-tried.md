@@ -1,6 +1,6 @@
 # 0085: A cause is tried, not only told
 
-- **Status:** proposed, on the branch `trial/cause`
+- **Status:** proposed
 - **Date:** 2026-12-28
 
 ## Context
@@ -14,9 +14,18 @@ An experiment that repeats exactly can answer the real question. Take one thing 
 - **An intervention of the kind `undo` takes one event out of the past.** What chance brings does not come. What wore out or ran short is given back once, and is called a gift, because it adds something that nobody had.
 - **From that day on, the town lives many times with other luck,** as often with the event as without it. Both lives of a pair share their luck.
 - **"Living on" means to last ten years longer than the town really did.** An event decides when it takes away at least 30 of 100 lives and the doubt leaves at least 10.
-- **The doubt is always said.** The interval is that of Agresti and Min for pairs. It is wider while the search still looks after every pair, because whoever looks often enough finds something. Every settled answer rests on at least 20 pairs. Below that, the answer is "Nobody can tell yet", with the most that it may have cost.
+- **The doubt decides what is said, and stays out of the words.** The interval is that of Agresti and Min for pairs. The search looks after 8, 20, 40, and 100 pairs, and the interval is wider at every look but the last, because whoever looks often enough finds something. Every number that the page says rests on at least 20 pairs, and the page stops at 40. What is still open then is called "Too close to call".
 - **"When was it lost?" and "What could have saved them?" are two questions.** The first is answered by the day on which the chance falls, the second by taking something out. A vote to go home can be the last thing that could have saved a town, and yet not what brought it down.
-- **The trail stays.** It tells how the end came about, and that is true. The page may only no longer say that its first step is the reason.
+- **The trail stays.** It tells how the end came about, and that is true. The page no longer says that its first step is the reason, or that a trouble was the last push.
+
+## On the page
+
+- After an end, the story opens with "Nobody knows yet why Kestrel ended." and one large question, "What decided it?". The answer replaces that sentence once the search is over, and not before, because a few more lives can still turn it.
+- **An answer counts towns:** "Three of 20 such towns held on. Without the lung fever, 18 did." It says no share, no range, and no time. Below, each town is a dot at the year of its end.
+- **Whatever changed nothing gets an answer worth reading:** what ended the other lives, and how long the town went on living after it was lost.
+- Every step of the trail that can be taken out has its own question. The one that most often decided an end is marked, and only if it promises anything. After an answer that changed nothing, the page offers a better question.
+- **The search first asks whether the town was lost at the landing.** If at most three of 20 such towns hold on, it tries other landings and stops. Otherwise it looks for the days on which the chance falls, and takes out what came then.
+- **Lives are lived in groups,** and the search decides only between them. So the answer is the same with one worker or six. Two cores stay free. Nobody works while the story is closed or the page hidden.
 
 ## What was measured
 
@@ -54,7 +63,11 @@ So a rule for elections, blights, or flares is told and hardly ever felt. There 
 - Whoever adds a rule runs `node tools/causes.ts kinds` before and after.
 - The page asks only about towns that have ended, so [decision 0074](0074-nobody-knows-the-end.md) holds. The shared colony offers no doubt, because its luck is nobody's to try.
 
+## What the search takes
+
+TIMES
 ## What was not tested
 
-- Nobody has seen the buttons and answers on the page. They work in tests that stand in for a page.
-- No browser and no fast machine has timed the search.
+- No fast machine and no tablet has timed the search. The times above come from a slow machine with other work on it.
+- No screen reader has read the page. Its names, order, and live regions were checked by hand.
+- No person has read the answers yet. Whether "held on" is understood without the line that explains it is open.

@@ -60,7 +60,11 @@ An experiment holds dated interventions, and one of them, `other-luck`, lets cha
 
 Another intervention, `undo`, takes one event out of the past. `undoingOf(state, event)` in `src/core/colony/undo.ts` says how, or null where nothing can be taken out. What chance brings then does not come. What wore out or ran short is given back, and the answer calls that a gift.
 
-`Inquiry` in `src/core/colony/causes.ts` uses both to find what decided an end. It lives one more life with each `next()` where that teaches the most, or with `ask(event)` for one event. `findings()` holds what is known so far, and `cause-words.ts` says it. The worker answers a `why` request with it four times a second, until enough is known or a newer question comes. **`node tools/causes.ts kinds`** says over many worlds which kinds of events ever decide anything. Run it after a rule was added or changed. **`node tools/causes.ts ends`** says what decided each end. See [decision 0085](decisions/0085-causes-that-are-tried.md).
+Three files find what decided an end. `Past` in `second-lives.ts` lives one life for each errand: from a day, with a luck, with or without one event, up to a goal. `Inquiry` in `inquiry.ts` lives nothing itself. `wanted()` names the next group of errands for the open search, `wantedFor(event)` those for one event, and `learn()` takes the lives. It decides only between two groups, so the answer does not depend on how many cores live them. `causes.ts` reads the lives, and `cause-words.ts` says what they mean in counted towns.
+
+On the page, `Search` in `src/app/search.ts` hands the errands to workers. Two cores stay free for the picture, there are never more than six workers, and all of them go while nobody can see the story. `Why` in `why.ts` draws the questions and the answers that grow. A tool or a test calls `lookInto()`, which does the same on one core.
+
+**`node tools/causes.ts kinds`** says over many worlds which kinds of events ever decide anything. Run it before and after a rule is added or changed. **`node tools/causes.ts ends`** says what decided each end. See [decision 0085](decisions/0085-causes-that-are-tried.md).
 
 `questions.ts` turns interventions into sentences that a visitor can ask, and into a short text for the address. `compare.ts` reads the records of both futures: where they part, which store differed most, and what twenty lucks have in common.
 
@@ -161,7 +165,8 @@ An event is a call of `record()` in the system that lets it happen. Most need no
 
 A new kind needs its name in `EventKind` in `types.ts` and an entry in `EVENT_TYPES` in `src/core/colony/events.ts`. The entry says whether the first one is news, whether the world itself deals the blow, when the page stops telling of one more, how they are counted, and what a visitor can ask about it.
 
-- If chance brings it, ask `isSpared(context, kind)` first, so that "What if it had not come" and [the search for what decided an end](decisions/0085-causes-that-are-tried.md) work. If it follows from something else, ask `isUndone(context, kind, id)`, and give the kind a case in `undoingOf()` in `src/core/colony/undo.ts`.
+- If chance brings it, ask `isSpared(context, kind)` first, so that "What if it had not come" and [the search for what decided an end](decisions/0085-causes-that-are-tried.md) work. If it follows from something else, ask `isUndone(context, kind, id)`, and take it out in `undoingOf()` in `src/core/colony/undo.ts`.
+- Every new kind of event needs a case in `undoingOf()`, also one that nobody can take out. Without it, neither the type check nor `test/core/causes.test.ts` passes.
 - If it takes something from people, the log has to say so before or in the same step.
 - Ask what it changes before you write it. Run pairs with the same seeds, with and without it. An event that breaks one machine changes hardly anything, because the stores last for months.
 - Let the picture show what the event changes, and not the event: a structure that breaks, a stock that runs low, or a part of the state with a day.

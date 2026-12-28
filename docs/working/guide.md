@@ -132,6 +132,7 @@ A lesson about how to work may be changed freely. The owner's decisions and the 
 - **Suspect the setup before the rules.** When many cases fail alike, first check what they share: a random key, a seed, an old result file. (2026-12-25)
 - **Move one number in small steps.** Random runs show averages. A slow walk along one parameter shows cliffs, and a cliff is nearly always a loop that feeds itself. (2026-12-25)
 - **Run every setting at both ends, on every kind of world.** The same luck, twice, with one value changed. If the outcomes agree, the setting is decoration. If a colony lives where none could, a limit is missing. Random runs hardly ever reach the ends. This holds for pictures as well: draw the extremes with `tools/extremes.ts`. (2026-12-25)
+- **Ask what a new rule decides.** Run `node tools/causes.ts kinds` before and after it. A blow that costs no town a year is only told. (2026-12-28)
 - **Reproduce a finding, then look for its cause yourself.** Reviewers see well and explain less well. (2026-12-25)
 - **A stranger or a judge in these pages is a model in a fresh session** unless a page says person. Models praise too easily: two of them gave 7 and 8 points to a town in which Eren loved nothing. They sort better from worse and find faults, but only people can say whether a scene impresses. (2026-12-27)
 - **Ask of every idea when somebody would see it.** Seven thinkers brought 24 views, and none had asked. A doubter counted when each kind of event first happens in real days, and half of the views fell behind. (2026-12-27)
