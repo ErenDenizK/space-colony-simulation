@@ -1,0 +1,51 @@
+open: longest gap 70 ms
+land on Maren: longest gap 135 ms
+another luck: longest gap 97 ms
+a deed: longest gap 126 ms
+first days: longest gap 87 ms
+each eye: longest gap 160 ms
+
+0031bb4b on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    32      32      30    2346       -       -    1977      70       1      70       0      20      56     1.5     1.6      16      90     562
+land on Maren            -       -       -       -    2532      21     0.0     135      89    5966       3      70      32     1.5      11     130     214     687
+another luck             -       -       -       -    1094      50     0.0      97     104    7584       0      89      20     1.1     1.2      15     230     670
+a deed                   -       -       -       -       -      42     0.0     126     191   12669       0      91      15     1.0     1.5      11     253     692
+first days               -       -       -       -       -       -     0.0      87     143    9964       0      80      14     1.0     0.9      14     262     696
+each eye                 -       -       -       -       -      78     0.0     160     241   18112       0      90      13     1.0     0.4       1     285     719
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  1977 ms  open, after 7.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 1976
+   256 ms  open, after 0.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 199; the page waits, for the card or the screen 32; visit.frame 25
+   218 ms  open, after 0.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 217
+   182 ms  open, after 1.1 s, behind the still picture: the browser: layout, memory, or a card that is behind 181
+   160 ms  each eye, after 7.7 s: the browser: layout, memory, or a card that is behind 77; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 51; visit.frame > view.render > stage.render 15; visit.frame > view.render 10
+   135 ms  land on Maren, after 10.9 s: the browser: layout, memory, or a card that is behind 112; visit.frame > view.render > stage.render 7.3
+   132 ms  each eye, after 9.1 s: the browser: layout, memory, or a card that is behind 110; the page waits, for the card or the screen 14; visit.frame > view.render > stage.render 8.1
+   132 ms  land on Maren, after 11.6 s: the browser: layout, memory, or a card that is behind 111; visit.frame > view.render > stage.render 5.8
+   126 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 112; the page waits, for the card or the screen 9.3
+   123 ms  each eye, after 9.5 s: the browser: layout, memory, or a card that is behind 109; visit.frame > view.render > stage.render 7.6
+   118 ms  each eye, after 9.9 s: the browser: layout, memory, or a card that is behind 104; visit.frame > view.render > stage.render 8.1
+   114 ms  a deed, after 9.2 s: the browser: layout, memory, or a card that is behind 66; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 33; visit.frame > view.render > stage.render 8.1; script without a mark: FrameRequestCallback 5.2
+
+The slowest answers:
+    78 ms  each eye, click on "HeatHow warm each wall, window, and pers"
+    66 ms  each eye, click on "DaylightAs a person would see it."
+    61 ms  each eye, click on "See"
+    61 ms  each eye, click on "See"
+    59 ms  each eye, click on "See"
+    56 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+    51 ms  each eye, click on "See"
+    50 ms  another luck, click on "Maren"
+    42 ms  a deed, click on "Stop the years"
+    42 ms  each eye, click on "GroundWhat the ground is made of."
+    37 ms  a deed, click on "Year 1"
+    36 ms  a deed, click on "Step in"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 45 MB in 4 of 1565 x 890 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+
+open: firstSeconds is 32 and may be 9
+open: silent is 2346 and may be 2000
+
+.-out/flow.json
