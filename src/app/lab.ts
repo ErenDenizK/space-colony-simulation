@@ -16,7 +16,8 @@ import type { ErrandKind } from '../view/errands.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
-import { eveningClock, starDirection } from '../view/sky.ts';
+import { lensOver, type Reach } from '../view/orbit-view.ts';
+import { arrivalClock, eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
 import { showerOf, type RainMoment } from '../view/rain.ts';
@@ -51,7 +52,7 @@ interface LabRequest {
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
   quality?: Quality['name'];
-  /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
+  /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
   /**
    * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
@@ -62,6 +63,8 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
+  /** Leaves the planet to itself, as whoever opens the page finds it. */
+  empty?: boolean;
   /** The moment that decides which window the pictures are about. */
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
@@ -71,6 +74,11 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  /**
+   * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
+   * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
+   */
+  first?: Reach;
   /** One picture of a film of the page. Everything else here then counts for nothing. */
   page?: PageShot;
   /** 0 in orbit, 1 at the window. */
@@ -78,16 +86,13 @@ export interface LabShot {
   /** Stands where the eye rests on its way. */
   rest?: boolean;
   year?: number;
-  /**
-   * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
-   * day follows from it, and it rains if a shower of the record passes over the town then.
-   */
-  day?: number;
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /** From here on, pictures have this share of the size, where the call of the planet had one too. */
+  scale?: number;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -210,8 +215,12 @@ export function planetByName(name: string): Planet {
   return preset ?? generatePlanet(Number(name.replace(/\D/g, '')));
 }
 
-function clockOf({ clock, sine }: Pick<LabShot, 'clock' | 'sine'>, { parameters }: Planet): number {
+function clockOf(
+  { clock, sine, first }: Pick<LabShot, 'clock' | 'sine' | 'first'>,
+  { parameters }: Planet,
+): number {
   if (clock !== undefined) return clock;
+  if (first) return arrivalClock(parameters, derivePlanet(parameters));
   return sine === undefined ? 0.8 : eveningClock(parameters, derivePlanet(parameters), sine);
 }
 
@@ -277,7 +286,7 @@ export const lab = {
     const world = buildWorld(
       planet,
       quality.terrainSegments,
-      request.fallen === undefined ? undefined : { fallen: request.fallen },
+      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
     );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
@@ -294,14 +303,14 @@ export const lab = {
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     // A picture that is compared with another one waits for all of its pages.
-    view.stage.keepLand(request.land === 'pages', true);
+    view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
     view.seed = life ? life.experiment.seed : (request.seed ?? 1);
     if (life) view.grow(state);
-    else view.setRun(state);
+    else if (!request.empty) view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
@@ -387,17 +396,12 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const clock = shot.lives
-      ? moment.clock
-      : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
-        ? clockThere(planet, shot.day)
-        : clockOf(shot, planet);
+    const clock = shot.lives ? moment.clock : clockOf(shot, planet);
     const t0 = performance.now();
-    if ((shot as any).probe) return probeWeather(view, shot as any);
     if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
+    const day = founded ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -462,13 +466,10 @@ export const lab = {
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
-    // Long enough for the picture to have gone over from the weather of the one before.
-    if (shot.day !== undefined && !shot.rain) view.letRain(10);
-    else
-      view.stage.setRain(
-        view.stage.town,
-        shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
-      );
+    view.stage.setRain(
+      view.stage.town,
+      shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
+    );
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -525,7 +526,12 @@ export const lab = {
       if (hand.placeFree) hand.placeFree(x, z, high, heading, lean);
       else pose = plainEye(view.site, found, shot.look, view.radius);
     }
+    if (shot.first) {
+      const own = view.pose(aspect)!;
+      pose = { ...own, ...lensOver(shot.first) };
+    }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
+    if (shot.scale) view.stage.setScale(shot.scale, true);
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
@@ -537,13 +543,10 @@ export const lab = {
     return {
       ms: Math.round(performance.now() - t0),
       eye: own ? own.position.toArray().map(Math.round) : null,
+      ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
-      ...(shot.day !== undefined && {
-        clock: Math.round(clock * 1000) / 1000,
-        rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
-      }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
@@ -605,67 +608,3 @@ declare global {
   }
 }
 window.lab = lab;
-
-function probeWeather(view: any, shot: any): Record<string, unknown> {
-  const { stage } = view;
-  const map = stage.weatherMap;
-  const gl = stage.renderer.getContext();
-  const pixel = new Uint8Array(4);
-  const done = (): number => {
-    stage.renderer.setRenderTarget(null);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    return performance.now();
-  };
-  const tell = (all: number[]): number[] => {
-    const s = [...all].sort((a, b) => a - b);
-    const r = (x: number): number => Math.round(x * 1000) / 1000;
-    return [r(s[s.length >> 1]!), r(s[Math.floor(s.length * 0.95)]!), r(s[s.length - 1]!)];
-  };
-  const rows: Record<string, number[]> = { empty: [], field: [], strip: [], last: [] };
-  const day = view.day;
-  for (let round = 0; round < 6; round += 1) {
-    map.leap({ ...stage.moment, day: day + round * 0.3 + 0.01, seconds: 0, runs: 'stands' });
-    for (let i = 0; i < 36; i += 1) {
-      const from = done();
-      rows.empty!.push(done() - from);
-      const start = performance.now();
-      stage.drawWeather(1);
-      rows[i < 4 ? 'field' : i < 35 ? 'strip' : 'last']!.push(done() - start);
-    }
-  }
-  const aspect = 960 / 540;
-  const out: Record<string, unknown> = { ms: 0 };
-  for (const [name, list] of Object.entries(rows)) out[name] = tell(list);
-  // Whole pictures as the page draws them: standing still, and at a week and a year an hour.
-  view.position = shot.s ?? 0;
-  for (const [name, pace] of [['stands', 0], ['week', 7 / 3600], ['year', 365 / 3600], ['stands again', 0]] as const) {
-    const whole: number[] = [];
-    const own: number[] = [];
-    let now = day;
-    const strips = stage.drawWeather;
-    stage.drawWeather = (): void => strips.call(stage, map.stripsNow);
-    const set = stage.setWeather;
-    for (let i = 0; i < 240; i += 1) {
-      now += pace / 60;
-      const moment = { ...stage.moment, day: now, seconds: 1 / 60, runs: pace ? 'lives' : 'stands' };
-      stage.setWeather = (): void => {
-        stage.moment = moment;
-        map.follow(moment);
-      };
-      const from = done();
-      view.render(aspect);
-      own.push(performance.now() - from);
-      whole.push(done() - from);
-    }
-    stage.setWeather = set;
-    stage.drawWeather = strips;
-    out[name] = [...tell(whole), ...tell(own)];
-  }
-  const t = performance.now();
-  for (let i = 0; i < 200; i += 1) map.follow({ ...stage.moment, day: 100 + i * 0.001, seconds: 1 / 60, runs: 'lives' });
-  out.follow = (performance.now() - t) / 200;
-  const u = performance.now();
-  for (let i = 0; i < 200; i += 1) stage.coveredAbove();
-  out.openAt = (performance.now() - u) / 200;
-  return out;
-}

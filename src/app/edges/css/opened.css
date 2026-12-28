@@ -34,6 +34,16 @@
   background: var(--fill);
 }
 
+.fingers .deeds {
+  gap: 8px;
+}
+
+.fingers .deeds .key {
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 19px;
+}
+
 .deeds .key:hover {
   background: var(--press);
 }
