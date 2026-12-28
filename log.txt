@@ -1,9 +1,0 @@
-{"name":"Maren","worldMs":4752,"runMs":103,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-m-c2 {"ms":103,"eye":[-84313,12219,1767],"star":0.11,"clock":0.731,"rain":13.4,"error":0,"triangles":3230291,"calls":601,"textures":15}
-m-open {"ms":101,"eye":[-84313,12219,1767],"star":0.08,"clock":0.735,"rain":3,"error":0,"triangles":3121856,"calls":581,"textures":15}
-m-open2 {"ms":97,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":0,"error":0,"triangles":3105134,"calls":574,"textures":15}
-m-eve-clear {"ms":173,"eye":[-84313,12219,1767],"star":0.04,"clock":0.742,"rain":0,"error":0,"triangles":2938095,"calls":616,"textures":15}
-{"name":"Ebve","worldMs":2297,"runMs":110,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
-r-open {"ms":29,"eye":[9956,33178,25596],"star":0.18,"clock":0.708,"rain":0,"error":0,"triangles":2378986,"calls":288,"textures":14}
-{"name":"Undine","worldMs":2500,"runMs":82,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
-u-open {"ms":29,"eye":[3827,34164,-27991],"star":0.09,"clock":0.734,"rain":0,"error":0,"triangles":1267556,"calls":265,"textures":15}
