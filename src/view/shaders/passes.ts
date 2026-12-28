@@ -771,6 +771,16 @@ const float SPRAY_HEIGHT = 24.0;
 /** How far hills in the picture may rise above the place that a free eye looks at, in meters. */
 const float HILLS = 60.0;
 /**
+ * How much spray hangs at a place, \`height\` above the land. Off the shore it hangs above the water, but
+ * the map of the land knows the bed of the sea and not the water, and it ends in the middle of the sea.
+ * So the spray comes in slowly from the rim of the map outward. A hard border would be a line in the sea.
+ */
+float sprayAt(vec3 p, float bowed, float height) {
+  float off = max(abs(p.x), abs(p.z)) / uLayHalf;
+  float open = exp(-max(p.y - bowed, 0.0) / SPRAY_HEIGHT) * mix(0.06, 1.0, smoothstep(0.9, 2.4, off));
+  return mix(exp(-height / SPRAY_HEIGHT), open, smoothstep(0.55, 1.0, off));
+}
+/**
  * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
  * cut their shade out of it, so low light arrives in shafts. \`foot\` is how high the ground lies
  * above the town's level where no map tells it.
@@ -822,7 +832,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     // It drifts in sheets that the wind draws out, at the pace of the wind. So near to the eye, the haste
     // of the clouds would make the whole street flicker.
     float sheet = texture(uNoise, vec3(dot(p.xz + uDrift.xz / 9.0, uWind), (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
-    float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * share * dt;
+    float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * sprayAt(p, bowed, height)) * share * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
     if (max(abs(at.x), abs(at.y)) < 1.0) {
