@@ -457,6 +457,7 @@ export const lab = {
     view.setEye(shot.sight ?? null, shot.opened === undefined);
     view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
+    view.skySeconds = view.seaSeconds;
     view.stage.stops = shot.stops ?? 0;
     // Clouds are read this far upwind of where they are drawn.
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;

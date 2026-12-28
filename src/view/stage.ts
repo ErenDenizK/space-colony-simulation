@@ -728,6 +728,8 @@ export class Stage {
     stormsOn: () => [],
   };
   private seaSeconds = 0;
+  /** Seconds that somebody has watched the sky, by which it flashes while the day stands. */
+  skySeconds = 0;
   private readonly airs = new Map<Town, ShownAir>();
 
   private readonly screen: Mesh;
@@ -2099,14 +2101,14 @@ export class Stage {
   private lightning: LightningSky | null = null;
 
   /** All lightning at a moment of the weather, or at that of the last picture. */
-  private flashesAt({ day, seed, runs }: WeatherMoment, seaSeconds: number): Lit[] {
+  private flashesAt({ day, seed, runs }: WeatherMoment, seconds: number): Lit[] {
     const { world, weatherMap, lightning } = this;
     if (!lightning?.color || !world?.clouds || (runs === 'races' && !this.isStill)) return [];
     const { look, frame, clouds } = world;
     const isLiving = runs === 'lives';
     return lightning.at({
       ...{ seed, day, isLiving, frame },
-      second: day * DAY_SECONDS + (isLiving ? 0 : seaSeconds),
+      second: day * DAY_SECONDS + (isLiving ? 0 : seconds),
       isStill: this.isStill,
       shower: this.rainfall.showerOver(this.town),
       band: this.bandOver(this.town),
@@ -2119,10 +2121,10 @@ export class Stage {
   }
 
   /** Whether lightning is alight, or was in the last picture, so that the next one has to be drawn. */
-  isFlashing(day: number | null, seaSeconds: number): boolean {
+  isFlashing(day: number | null, seconds: number): boolean {
     const lit = (this.shared.uFlashColor!.value as Vector3).y > 0;
     if (lit) return true;
-    return this.flashesAt({ ...this.moment, day: day ?? this.moment.day }, seaSeconds).length > 0;
+    return this.flashesAt({ ...this.moment, day: day ?? this.moment.day }, seconds).length > 0;
   }
 
   /** Lets the lightning of the moment light the clouds, and the brightest of it the land. */
@@ -2136,7 +2138,7 @@ export class Stage {
     color.set(0, 0, 0);
     ground.set(0, 0, 0);
     stroke.set(0, 0, 0, 0);
-    const lit = this.flashesAt(this.moment, this.seaSeconds);
+    const lit = this.flashesAt(this.moment, this.skySeconds);
     if (lit.length === 0) return;
     const { radius } = look;
     const dark = Math.max(shared.uCloses!.value as number, this.stormOver(this.town));

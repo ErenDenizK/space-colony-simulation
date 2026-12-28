@@ -12,7 +12,7 @@
  * each minute that somebody looks.
  */
 
-import { clamp, exp, log, power, sin, smoothstep, TAU } from '../math.ts';
+import { clamp, exp, log, power, smoothstep, TAU } from '../math.ts';
 import { RandomStream, type KeyPart } from '../random.ts';
 import type { PlanetFacts } from './physics.ts';
 import { LIQUIDS, vaporPascals, type Liquid } from './showers.ts';
@@ -176,13 +176,9 @@ export function strikeOf({ luck }: Flash): { angle: number; away: number } {
   return { angle: turn * TAU, away: from * exp(share * log(to / from)) };
 }
 
-/** Speed at which a glow wanders to and fro, for whoever wants a picture that rests: once in so many seconds. */
-const BREATHES = 14;
 /**
  * The light of a storm cloud without its flashes, as bright as they are on average, for somebody who
- * cannot bear them. It swells and sinks slowly.
+ * cannot bear them. It rests, because whoever asks for less motion gets a picture that rests.
  */
-export const stillGlow = (perMinute: number, second: number, luck: number): number =>
-  0.12 *
-  clamp(Math.sqrt(perMinute / 4), 0, 1.4) *
-  (0.7 + 0.3 * sin(TAU * (second / BREATHES + luck)));
+export const stillGlow = (perMinute: number): number =>
+  0.085 * clamp(Math.sqrt(perMinute / 4), 0, 1.4);

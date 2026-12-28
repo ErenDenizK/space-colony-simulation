@@ -238,6 +238,11 @@ export class ColonyView {
   skims = false;
   /** Seconds that the sea has been moving. */
   seaSeconds = 0;
+  /**
+   * Seconds that somebody has watched the sky. A flash belongs to them, so they go on where the sea is
+   * too far away to move and where the day stands still. Else one flash would stay alight for good.
+   */
+  skySeconds = 0;
   /** Way that the wind has carried the air, in meters. */
   private readonly drift = new Vector3();
   private sinceDrawn = 0;
@@ -934,7 +939,8 @@ export class ColonyView {
     // The eye has to be low to see waves move, and ice lies still.
     const raining = this.letRain(seconds);
     // From afar, the next moment of the page is soon enough for them.
-    const flashing = !this.calm && this.stage.isFlashing(this.livesAt?.() ?? null, this.seaSeconds);
+    if (!calm) this.skySeconds += Math.min(seconds, 1);
+    const flashing = !calm && this.stage.isFlashing(this.livesAt?.() ?? null, this.skySeconds);
     const drifting = !this.calm && this.position > SEA_MOVES_FROM && this.stage.cloudSpeed > 0;
     const heaving =
       !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
@@ -1483,6 +1489,7 @@ export class ColonyView {
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
+    this.stage.skySeconds = this.skySeconds;
     if (this.place)
       this.stage.eyes.follow(this.colonies, {
         place: this.place,

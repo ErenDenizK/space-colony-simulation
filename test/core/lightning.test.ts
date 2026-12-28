@@ -145,11 +145,9 @@ describe('brightnessAt', () => {
 });
 
 describe('stillGlow', () => {
-  it('never flashes', () => {
-    for (let second = 0; second < 60; second += 0.1) {
-      const [before, after] = [stillGlow(20, second, 0.3), stillGlow(20, second + 0.1, 0.3)];
-      expect(Math.abs(after - before)).toBeLessThan(0.005);
-      expect(after).toBeGreaterThan(0);
-    }
+  it('is faint, and grows with the storm', () => {
+    expect(stillGlow(1)).toBeGreaterThan(0);
+    expect(stillGlow(4)).toBeGreaterThan(stillGlow(1));
+    expect(stillGlow(1e6)).toBeLessThan(0.2);
   });
 });

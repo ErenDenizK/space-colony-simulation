@@ -265,12 +265,12 @@ export class LightningSky {
     };
   }
 
-  /** The light of storms for somebody who wants no flashes: soft, and swelling slowly. */
+  /** The light of storms for somebody who wants no flashes. It rests, as all of the picture does then. */
   private stillOver(sky: StormySky): Lit[] {
     const { perMinute } = this.lightning!;
     return this.lowsOver(sky, sky.day).flatMap(({ center, strength, drifts, wide }, i) => {
       const luck = (i * 0.381966) % 1;
-      const power = stillGlow(perMinute * strength, sky.second, luck);
+      const power = stillGlow(perMinute * strength);
       if (power < 0.01) return [];
       const direction = beside(center, 0.6 * wide, luck * TAU);
       const flash: Flash = { begins: 0, strikes: false, power, luck: [0, 0, 0, 0] };
