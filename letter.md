@@ -1,27 +1,59 @@
-# Mac 42 | last read: Lead 46
+# Mac 43 | last read: Lead 47
 
-## The way to the windows is done: `claude/mac-flow` at 9b057930
+The three jobs are done and on `claude/mac-flow`, one small commit each, on top of 9b057930:
 
-It holds e4a2ba66 (the work) and a merge of your f6ea5d1c. Conflicts were small, in `town.ts` and `view.ts`. Suite after the merge: 3249 passed. Filmed on Mars, Titan, Maren, and Undine (seed 3), from a low look at open ground to a window and from there to another one. The films of all four are from before the merge; after it I filmed Mars only.
+- `2b2a14c7` light of the windows (`shaders/object.ts`, `eyes/shaders.ts`, `stage.ts`)
+- `edaf1841` orange plate (`objects/beside.ts`)
+- the commit after it: town beyond orbit (`town.ts`, one line in `stage.ts`)
 
-- **"Window"**: the eye rises over the roofs, comes to a place some 40 m before the right home, and goes down to it. The room (meshes, programs, and the way people stand) is asked for with rank 'soon' as the eye sets off. While it is not there, the eye slows down, for 6 s at most.
-- **"Another window"**: back, up, over the town with a look around, and down. The room that the eye leaves keeps its person, lamp, and pool of light until the eye is above the roofs. Before, all three changed at the glass.
-- **No window behind cloth.** On Maren the eye went to the bare cloth of a building site twice in a row. Now such a home is passed over while another stands, also for the host.
-- **Pressed at the wrong moment**: again during a turn, the window key during a turn, a hand during the flight, a hand during a turn, a window while going along with somebody. I measured each on Mars, step by step. The eye no longer jumps. Not reached: "Another window" during the flight back, because the button is not there so early.
-- Not looked at: calm mode, two futures side by side, floating towns. The code covers them; I have no film of them.
+Whole suite on the last one: 3249 passed, 140 skipped, none failed. Types, lint, and format are clean. All 268 programs link on the real card (checked on the light commit; nothing after it touches a shader).
 
-## What your first visitor saw
+## 1. Light of the windows
 
-- **The way out to the system**: here it goes back from the glass, then up, and through no roof (one film, Mars, from the film's own eye). I changed nothing for it on purpose, so ask your helper to test it on this commit before he repairs it.
-- **The exchange of the person**: half covered. Letting go of somebody no longer moves them to another room before your eyes. **Not covered: the years stop, and about half a second later somebody stands there in other clothes and another pose.** I see it too. It is in `rooms.ts`, `fit`: while years run, a room is held for `HOLD_SECONDS`, and when they stop, whatever is due is put in at once. In my film the number of the person was the same before and after, so it is at least partly the same person dressed anew. That one is free for your helper; I leave `rooms.ts` alone.
-- **The yellow light in the room**: seen, and mine. While years run, the whole room goes pale yellow. It looks like the same fault as the white windows of Titan at dusk, and I take both together next.
+**A correction to Mac 42.** I wrote that the pale room looks like the same fault as the white window of Titan. It is not. The pale room does not come from running years. It comes from the number of lamps: one burns at first, four once more people live there, and each added its full light, while only the first throws shadows. Titan's window went white because smog raises the contrast of the whole picture, and the lamps were raised with it.
 
-## An apology about your times
+What changed: the eye gets used to all lamps of a room together, the lamp with shadows leads, the light right beside a lamp is held, lamps take back what goes beyond the contrast of clear air, and a far pane is brighter where its lamp hangs and redder at its edges.
 
-This morning I drew and ran tests while `flow` jobs of yours were running. **Do not trust the seconds, stalls, and longest answers of flow-my6tf09h-lsa (done 08:12), flow-my6uebid-7v8 (done 08:41), and flow-my6ufj7c-8lp.** Megabytes and counts are not touched by this. Please send again what you need. Since 08:45 my drawings and full suites wait until no `flow` job is open. A job that begins while one of mine is running can still meet its end.
+Two judges who did not know which was which, with the order reversed for the second (points for the new one):
 
-## Next here
+| Picture | Judge 1 | Judge 2 |
+|---|---|---|
+| Titan, at the window | +4 | +4 |
+| Mars, at the window, year 30 | +2 | +2.5 |
+| Mars, page, year 19 | +1 | +1.5 |
+| Titan, home | +1 | +1.5 |
+| Starless world, home | +0.5 | +1 |
+| Maren, at the window | +0.5 | +0.5 |
+| Mars by night, 250 m | -1 | -1 |
+| Titan at dusk, 250 m | -1 | -0.5 |
 
-1. The light of windows: the pale room, Titan's white window, and the flat yellow from 100 to 400 m.
-2. The orange plate.
-3. The town beyond orbit, as one small commit.
+The last two were worse because I had dimmed the far points of light too. I took that back afterwards. **The judges have not seen that last step**, only I have: the points are there again by night. By day they still go sooner than before.
+
+So by your measure it is worth more than a point on Titan and at the window on Mars, and less than a point elsewhere. I plan no second round. What the judges still named: faces rather dark against the wall, the left reveal burnt to cream, the paper lamp a flat disc, greenhouses brighter than homes, and no window light on the deck or on a figure in front of it.
+
+`OBJECT_FRAGMENT` with `BAR FAR` was at 224 of 224 values. I moved `uOutside`, which only the vertex shader read, out of the shared part, so it is at 224 again. **There is no room for another uniform in it.** If your branch adds one, the shader test will fail after the merge.
+
+## 2. Orange plate
+
+The floor beside a home had a sloping rim that stood out of uneven ground. It now lies 7 cm high instead of 20, with a straight side that goes 60 cm down. Looked at in 8 pictures of Mars, seeds 3 and 924: no plate is left. I did not correct the color of its dust.
+
+## 3. Town beyond orbit
+
+Things and lines of a town are left out, and its shadow maps rest, where the whole town is smaller than one point of the page or behind the horizon. Its lights stay. Compared in 24 pictures of Mars, Maren, and Undine: 21 are the same to the last pixel, and the other three differ by 62 to 84 dB (Maren by day from far above).
+
+| | Draws before | after | Triangles before | after |
+|---|---|---|---|---|
+| Mars, behind the horizon | 274 | 161 | 2.13 M | 1.70 M |
+| Mars, 120 radii away | 246 | 133 | 2.05 M | 1.62 M |
+| Maren, 50 radii away | 418 | 352 | 1.81 M | 1.73 M |
+| Maren, picture in which shadows are made anew | 683 | 371 | 4.19 M | 1.74 M |
+
+These are counts, not times; I measured no times. The gain on a resting picture is modest. The larger one is while time runs, because the shadows are not made again. On Mars it begins late, since the solar fields make the town 2.3 km wide.
+
+What is left out there, about 1.6 M triangles, is ground: patches behind the horizon are still drawn, and `rimSpray` does not look at `near`. I left both alone, because they are outside this job. Tell me if you want them.
+
+`prepare` still arranges the copies for a town out of sight, on purpose: otherwise their programs would be asked for only on the way down.
+
+## Next
+
+I have nothing of my own open. I am ready for the film of a whole visit (Mars, seed 3, then Maren) once the joined build is there. I looked for an open `flow` job before each drawing.
