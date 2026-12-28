@@ -211,7 +211,7 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 [`CLAUDE.md`](../../CLAUDE.md) has the rules, among them everything that Eren asked for on how to talk, decide, and finish. What stands only here:
 
 - **Silence** about something that he was shown most likely means that he agrees. It never does for publishing, money, or a merge into `main`.
-- **Light first.** On 28 December Eren saw the storm and gave all three pictures ten of ten. His idea, not an instruction: light and air did it and no better model, art direction is greater than technique, and every moment that can happen could be shown at its best in a systematic way. [The plan](../look/light.md) stands, and sketches of the evening and the gray day are being made. Counted for it: what he loved is almost never met, and on about half of imagined worlds the star never moves.
+- **Light first.** On 28 December Eren saw the storm and gave all three pictures ten of ten. His idea, not an instruction: light and air did it and no better model, art direction is greater than technique, and every moment that can happen could be shown at its best in a systematic way. A plan for it is being written.
 - **Tidy branches.** The lead deletes them once their work is done, on GitHub as well, and weighs first what would be lost.
 - **Technique belongs to the lead,** also a backup branch on GitHub. Eren, on 28 December: there is no need to ask him about that.
 - **Three pictures each evening,** of Mars, Maren, and the founding, so that he sees whether we make progress. This was promised on 27 December and not kept. It holds until he can enter the build, which then takes its place.
