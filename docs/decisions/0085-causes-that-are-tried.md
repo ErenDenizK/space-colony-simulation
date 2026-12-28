@@ -12,6 +12,7 @@ An experiment that repeats exactly can answer the real question. Take one thing 
 ## Decision
 
 - **An intervention of the kind `undo` takes one event out of the past.** What chance brings does not come. What wore out or ran short is given back once, and is called a gift, because it adds something that nobody had.
+- **What a visitor did is a cause like any other.** A life that begins on a day knows the deeds up to that day and none that came later. Otherwise every second life would hold the deed, and whoever ended the ships in year 4 would read that the town was lost on the day it landed. Such a trial leaves the deed out: "Without what you did, 19 did."
 - **From that day on, the town lives many times with other luck,** as often with the event as without it. Both lives of a pair share their luck.
 - **"Living on" means to last ten years longer than the town really did.** An event decides when it takes away at least 30 of 100 lives and the doubt leaves at least 10.
 - **The doubt decides what is said, and stays out of the words.** The interval is that of Agresti and Min for pairs. The search looks after 8, 20, 40, and 100 pairs, and the interval is wider at every look but the last, because whoever looks often enough finds something. Every number that the page says rests on at least 20 pairs, and the page stops at 40. What is still open then is called "Too close to call".
@@ -24,8 +25,8 @@ An experiment that repeats exactly can answer the real question. Take one thing 
 - **An answer counts towns:** "Three of 20 such towns held on. Without the lung fever, 18 did." It says no share, no range, and no time. Below, each town is a dot at the year of its end.
 - **Whatever changed nothing gets an answer worth reading:** what ended the other lives, and how long the town went on living after it was lost.
 - Every step of the trail that can be taken out has its own question. The one that most often decided an end is marked, and only if it promises anything. After an answer that changed nothing, the page offers a better question.
-- **The search first asks whether the town was lost at the landing.** If at most three of 20 such towns hold on, it tries other landings and stops. Otherwise it looks for the days on which the chance falls, and takes out what came then.
-- **Lives are lived in groups,** and the search decides only between them. So the answer is the same with one worker or six. Two cores stay free. Nobody works while the story is closed or the page hidden.
+- **The search first asks whether the town was lost at the landing.** If at most three of 20 such towns hold on, it tries other landings and stops. A town that lived for less than 25 years is then called lost on the day it landed. Of an older one the page says that few towns like it last much longer, because nobody believes the other sentence after 54 years and 338 people. Otherwise it looks for the days on which the chance falls, and takes out what came then.
+- **Lives are lived in groups,** and the search decides only between them. So the answer is the same with one worker or six, and whatever was asked before. Questions about single steps share their lives with the open search, and nothing else. Two cores stay free. Nobody works while the story is closed or the page hidden.
 
 ## What was measured
 
@@ -75,7 +76,7 @@ Measured on the page in Chromium on 28 December, on a shared machine with four c
 | Perch, Mars, luck 1, ended in year 4 | in year 2 | 46 to 53 |
 | Marrow, planet 22, luck 2, ended in year 42 | in year 5 | 115 to 168 |
 
-Doubting one step of the trail of Marrow took about 12 seconds. The first dots stand after a few seconds, and what is known so far can be read while the search goes on. An answer takes 50 to 400 lives. A town whose single life takes long gets fewer of them, down to 120, and the number depends on the town and not on the computer.
+Doubting one step of the trail of Marrow took about 12 seconds. The first dots stand after a few seconds, and what is known so far can be read while the search goes on. An answer takes 50 to 400 lives. A town whose single life takes long tries nothing new after fewer lives, down to 120, and the number depends on the town and not on the computer. Four events are always tried. With fewer, the page blamed only a vote for the end of planet 9 with luck 2, and said nothing of the storm before it, in which 182 people starved.
 
 ## What was not tested
 
