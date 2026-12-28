@@ -1,0 +1,24 @@
+open: longest gap 33 ms
+
+9484c8e8a on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    38      38      30    2483       -       -    2388      33       0     0.0       0      30      43     1.5     1.7      17      75     570
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  2388 ms  open, after 9.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 2388
+   108 ms  open, after 8.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 107
+    93 ms  open, after 0.2 s, behind the still picture: script without a mark: import.then 79; the browser: layout, memory, or a card that is behind 14
+    78 ms  open, after 8.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 78
+    67 ms  open, after 5.1 s, behind the still picture: view.setWorld 31; the browser: layout, memory, or a card that is behind 16; script without a mark: Worker.onmessage 4.6; view.setWorld > stage.setWorld 4.3
+    60 ms  open, after 37.5 s, behind the still picture: visit.frame > view.render > stage.render 27; visit.frame > view.render > stage.render > card.bufferData 23; script without a mark: FrameRequestCallback 8.9
+    52 ms  open, after 8.8 s, behind the still picture: the browser: layout, memory, or a card that is behind 51
+
+The slowest answers:
+
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 117 MB in 5 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x881a with 2 samples; 45 MB in 1 of 4096 x 2048 of 0x8058; 23 MB in 1 of 2268 x 1290 of 0x8cac with 2 samples
+
+open: firstSeconds is 38 and may be 35
+
+.-out/flow.json
