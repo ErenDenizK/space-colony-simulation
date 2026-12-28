@@ -27,11 +27,6 @@ const REST_PICTURES = 24;
  * rest was cut at every step, so it counts for little then.
  */
 const MEMORY = { still: 12, moving: 6, resting: 60, beforeRest: 3 };
-/**
- * The eye moves if a direction shifts by more than this share of the picture from one to the next, or
- * the eye itself by so many meters. Less than that is rounding.
- */
-const MOVES = { share: 2e-5, meters: 2e-4 };
 /** How much is sharpened after the smallest pictures. Whole ones need less. */
 const SHARP = { small: 0.5, whole: 0.35 };
 
@@ -93,7 +88,6 @@ export class Gathering {
     uShift: { value: new Vector2() },
     uMemory: { value: new Vector3() },
     uRests: { value: 0 },
-    uAlone: { value: 0 },
     uPeople: { value: 0 },
     uPerson: { value: Array.from({ length: MOST_PEOPLE }, () => new Vector4()) },
     uPersonFrom: { value: Array.from({ length: MOST_PEOPLE }, () => new Vector3()) },
@@ -112,12 +106,6 @@ export class Gathering {
   private seen = new Map<number, Vector2>();
   private drawn = 0;
   private rested = 0;
-  /** Whether the pictures have clean edges of their own. */
-  private readonly isClean: boolean;
-
-  constructor(isClean: boolean) {
-    this.isClean = isClean;
-  }
 
   /** Whether another picture of the same moment would be finer. */
   get isUnfinished(): boolean {
@@ -154,13 +142,10 @@ export class Gathering {
 
   /**
    * How far the samples of the next picture are shifted, in its pixels. `rests` says that nothing
-   * has changed since the last one. While the eye moves, each picture stands for itself.
+   * has changed since the last one.
    */
-  shift(scale: number, rests: boolean, sight: Sight): Vector2 {
-    const moves = !rests && this.before !== null && hasMoved(this.before, sight);
-    this.uniforms.uAlone.value = moves ? (this.isClean ? 1 : 2) : 0;
+  shift(scale: number, rests: boolean): Vector2 {
     this.rested = rests ? this.rested + 1 : 0;
-    if (moves) return this.uniforms.uShift.value.set(0, 0);
     this.drawn += 1;
     if (this.shiftsOf !== scale) [this.shiftsOf, this.shifts] = [scale, shiftsAt(scale)];
     const [x, y] = this.shifts[this.drawn % this.shifts.length]!;
@@ -220,15 +205,6 @@ export class Gathering {
     }
     this.seen = seen;
   }
-}
-
-function hasMoved(before: Sight, now: Sight): boolean {
-  if (before.eye.distanceTo(now.eye) > MOVES.meters) return true;
-  const { elements } = before.toClip;
-  // The third row is the depth, which says how near and far things may be and not where they are.
-  return now.toClip.elements.some(
-    (value, i) => i % 4 !== 2 && Math.abs(value - elements[i]!) > MOVES.share,
-  );
 }
 
 const AT = new Vector4();

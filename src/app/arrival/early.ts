@@ -1,0 +1,159 @@
+/**
+ * The first thing that runs. `tools/arrival/plugin.ts` writes it into the page file itself, with the
+ * style and the list of still pictures, so it has to stay small and may import nothing large.
+ */
+
+import { freeAspect, onCanvas, orbitLens, placeOf, type Margins } from '../../view/orbit-view.ts';
+import type { Arrival } from './arrival.ts';
+import { REACH, stillFor, type Still } from './stills.ts';
+
+/** Filled in by the plugin. */
+declare const STILLS: Record<string, Still>;
+declare const FIRST: string;
+/** Files that each face needs, by its name in the address. */
+declare const AHEAD: Record<string, string[]>;
+
+/** After so many seconds in one step, the line says that it takes long. */
+const LONG_SECONDS = 8;
+/** Milliseconds in which the live picture fades in. The style knows the same number. */
+const FADE_MS = 600;
+
+const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+class Early implements Arrival {
+  isUp = true;
+  private still: Still | null = null;
+  private margins: Margins = guessMargins();
+  private readonly root = document.documentElement;
+  private readonly picture = find<HTMLImageElement>('first-picture');
+  private readonly line = find('first-words');
+  private readonly step = this.line.querySelector('b')!;
+  private readonly after = this.line.querySelector('i')!;
+  private promised = '';
+  private isLong = false;
+  private timer = 0;
+
+  constructor() {
+    addEventListener('resize', () => this.place());
+  }
+
+  cover(world: string | null, slides = false): boolean {
+    const { root, picture } = this;
+    this.isUp = true;
+    this.still = (world !== null && STILLS[world]) || null;
+    root.classList.add('arriving');
+    picture.hidden = !this.still;
+    if (this.still) {
+      if (picture.getAttribute('src') !== this.still.url) picture.src = this.still.url;
+      this.place();
+      picture.classList.toggle('slides', slides);
+    }
+    return this.still !== null;
+  }
+
+  hasStill(world: string): boolean {
+    return world in STILLS;
+  }
+
+  say(step: string): void {
+    if (!this.isUp || this.step.textContent === step) return;
+    this.step.textContent = step;
+    this.isLong = false;
+    this.write();
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
+      this.isLong = true;
+      this.write();
+    }, LONG_SECONDS * 1000);
+  }
+
+  promise(words: string | null): void {
+    this.promised = words ?? '';
+    this.write();
+  }
+
+  private write(): void {
+    const { isLong, promised, after } = this;
+    const words = [isLong && 'This machine needs longer for it.', promised].filter(Boolean);
+    after.textContent = words.join(' ');
+  }
+
+  fit(margins: Margins): void {
+    const { margins: old } = this;
+    if (
+      old.left === margins.left &&
+      old.right === margins.right &&
+      old.top === margins.top &&
+      old.bottom === margins.bottom
+    )
+      return;
+    this.margins = { ...margins };
+    this.place();
+  }
+
+  private place(): void {
+    const { still, margins, picture, line } = this;
+    const [wide, high] = [innerWidth, innerHeight];
+    line.style.left = `${margins.left * 100}%`;
+    line.style.right = `${margins.right * 100}%`;
+    line.style.bottom = `${(margins.bottom + (1 - margins.top - margins.bottom) * 0.2) * 100}%`;
+    if (!still) return;
+    const lens = onCanvas(orbitLens(freeAspect(wide / high, margins), still.rising), margins);
+    const { x, y, width, height } = placeOf(REACH, lens, wide, high);
+    picture.style.cssText = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+  }
+
+  leave(): Promise<void> {
+    if (!this.isUp) return Promise.resolve();
+    this.isUp = false;
+    clearTimeout(this.timer);
+    this.root.classList.remove('arriving');
+    this.root.classList.add('arrived');
+    setTimeout(() => {
+      // Another world may have been chosen in the meantime.
+      if (!this.isUp) this.picture.hidden = true;
+      if (!this.isUp) this.promise(null);
+    }, FADE_MS + 100);
+    // Two pictures of the page later, the browser fades by itself, whatever the page does.
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  }
+
+  give(): void {
+    void this.leave();
+  }
+}
+
+/** What the usual face covers. Its own numbers follow as soon as it is there. */
+function guessMargins(): Margins {
+  const none = { left: 0, right: 0, top: 0, bottom: 0 };
+  if (new URLSearchParams(location.search).has('ui')) return none;
+  if (matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)').matches)
+    return { ...none, bottom: 0.58 };
+  const isLow = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1)').matches;
+  const sheet = isLow ? Math.min(376, Math.max(324, innerWidth * 0.44)) : 376;
+  return { ...none, left: Math.min(0.6, sheet / innerWidth) };
+}
+
+const options = new URLSearchParams(location.search);
+const arrival = new Early();
+arrival.cover(stillFor(options, FIRST));
+arrival.say('Loading the simulation');
+window.arrival = arrival;
+
+for (const file of AHEAD[options.get('ui') ?? ''] ?? []) {
+  const link = document.createElement('link');
+  link.rel = 'modulepreload';
+  link.href = file;
+  document.head.append(link);
+}
+
+// Without its scripts, the page would stand there for ever and say that it is loading.
+addEventListener(
+  'error',
+  ({ target }) => {
+    if (!(target instanceof HTMLScriptElement) || !arrival.isUp) return;
+    find('first-words').classList.add('failed');
+    arrival.say('The simulation could not be loaded. Check the connection and open the page again');
+  },
+  true,
+);
