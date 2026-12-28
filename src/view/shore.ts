@@ -9,7 +9,10 @@
  * and `surfAt` here follow one formula, so whatever floats rides the wave that is drawn.
  */
 
+import { runUp, swashOf } from '../core/land/storm-reach.ts';
 import { TAU, clamp, smoothstep } from '../core/math.ts';
+
+export { runUp };
 
 /** The land around a town as the shaders read it, and what the waves need to know about it. */
 export interface Lay {
@@ -424,26 +427,6 @@ export interface Surf {
   run: [number, number, number, number];
   /** Waves per meter on the open sea along x and z, seconds between two waves, root of gravity. */
   plane: [number, number, number, number];
-}
-
-/** How far waves run up a beach above the water that they have pushed there, in meters. */
-function swashOf(height: number, length: number, beach: number): number {
-  const root = Math.sqrt(height * length);
-  // Steep waves on a flat beach have spent themselves before they arrive.
-  const steep = smoothstep(
-    0.2,
-    0.45,
-    beach / Math.sqrt(Math.max(height, 1e-6) / Math.max(length, 1e-6)),
-  );
-  return 0.5 * root * Math.sqrt(0.563 * beach * beach + 0.004) * steep + 0.034 * root * (1 - steep);
-}
-
-/**
- * How high above the still sea the waves of a storm reach on a beach of some slope, in meters. Only
- * one in fifty climbs higher (Stockdon and others 2006, from memory).
- */
-export function runUp(height: number, length: number, beach: number): number {
-  return 1.1 * (0.35 * beach * Math.sqrt(height * length) + swashOf(height, length, beach));
 }
 
 /** Depth in which the lowest waves of all break, in meters. */
