@@ -18,13 +18,6 @@ export interface LovedFrame {
 
 type Near = NonNullable<LabShot['near']>;
 
-/**
- * A year and so many days. Clouds follow the day since decision 0084, and what he loves in most of these
- * frames is the light of the star, or a giant in the evening. So a frame whose day has become gray stands
- * on a clear one close by. The hour and everything else stay as they were.
- */
-const clearDay = (year: number, days: number): number => year + days / 365;
-
 /** A person who stands before a house, as in the six homes. */
 const SOMEBODY: NonNullable<LabShot['stand']> = [
   {
@@ -71,17 +64,10 @@ const WALK: LovedFrame = {
 
 const WIND_WORLD = { planet: 'r123', seed: 4, years: 40 };
 const MAREN = { planet: 'maren', seed: 1, years: 100 };
-/** Around the thirtieth year, a storm stands over that town for months. */
-const VOLCANO = clearDay(30, 97.5);
-const STORMY = { planet: 'maren', seed: 1, years: 20 };
-/** Showers pass within a minute of the page, so these moments are told as days, with the pace of the page. */
-const storm = (day: number): LabShot => ({ day, seconds: 20, paced: true });
-/** A place above the edge of that town. */
-const STREET: [number, number, number] = [-205, 34, 20];
 const MARS = { planet: 'mars', seed: 3, years: 60 };
 
 /** Frames that were already the measure for the choice of the look. */
-function chosen(name: string, which?: Partial<Near>, days = 0): LovedFrame {
+function chosen(name: string, which?: Partial<Near>): LovedFrame {
   const { setting, shot } = FRAMES.find((frame) => frame.name === name)!;
   const { planet, seed, crew, year } = setting;
   return {
@@ -94,11 +80,7 @@ function chosen(name: string, which?: Partial<Near>, days = 0): LovedFrame {
       years: 25,
       aim: { year, sine: 0.1 },
     },
-    shot: {
-      ...shot,
-      year: clearDay(year, days),
-      ...(shot.near && { near: { ...shot.near, ...which } }),
-    },
+    shot: which && shot.near ? { ...shot, near: { ...shot.near, ...which } } : shot,
   };
 }
 
@@ -136,7 +118,7 @@ export const LOVED: readonly LovedFrame[] = [
   {
     name: 'shore-bench',
     load: { planet: 'trappist-1e', seed: 4, years: 60 },
-    shot: { year: clearDay(40, -8), rest: true },
+    shot: { year: 40, rest: true },
   },
   WALK,
   // Small craters near the town are filled farther out, so the town is laid out anew. This is the
@@ -144,9 +126,9 @@ export const LOVED: readonly LovedFrame[] = [
   home('mars', 924, 79, { id: 409, like: 'strata-born' }, { sine: 0.5 }),
   // The house that he saw stood before the star. The town is laid out anew since, and no house does
   // so now, so this eye stands at the corner from which the star is behind the roof again.
-  home('trappist-1e', 1, clearDay(79, -6.5), { id: 33, from: [-7.5, 1.75, 13.5] }, { sine: 0.5 }),
+  home('trappist-1e', 1, 79, { id: 33, from: [-7.5, 1.75, 13.5] }, { sine: 0.5 }),
   home('titan', 1, 79, { nth: 9 }, { sine: 0.5 }),
-  home('maren', 1, clearDay(79, -5.5), { nth: 1, like: 'born' }, { sine: 0.5 }),
+  home('maren', 1, 79, { nth: 1, like: 'born' }, { sine: 0.5 }),
   home('starless', 1, 40, { nth: 1, like: 'born' }, { clock: 0.5 }),
   home('venus', 1, 10, { nth: 1, like: 'landed' }, { sine: 0.5 }),
   {
@@ -155,36 +137,11 @@ export const LOVED: readonly LovedFrame[] = [
   },
   // He saw a home that came folded in a ship. Another kind of home stands in its place today.
   chosen('neral-window-night', { kind: 'house', like: 'house-', nth: -1 }),
-  chosen('trappist-1e-town-dusk', {}, -3),
-  { name: 'volcano-morning', load: MAREN, shot: { year: VOLCANO, clock: 0.27, rest: true } },
-  { name: 'volcano-noon', load: MAREN, shot: { year: VOLCANO, clock: 0.5, rest: true } },
-  { name: 'volcano-evening', load: MAREN, shot: { year: VOLCANO, clock: 0.76, rest: true } },
-  { name: 'volcano-night', load: MAREN, shot: { year: VOLCANO, clock: 0.95, rest: true } },
-  // The three lights of a storm (decision 0084): it closes, it wakes, and a low star comes in beneath it.
-  {
-    name: 'storm-closes',
-    load: STORMY,
-    shot: {
-      ...storm(6702.79),
-      eye: { from: STREET, to: [187.66, 110, -56.32], fov: 60, clearance: 4 },
-    },
-  },
-  {
-    name: 'storm-strike',
-    load: STORMY,
-    shot: {
-      ...storm(6683.165417),
-      eye: { from: [79.83, 60, -320.2], to: [-16.94, 120, 67.92], fov: 56, clearance: 4 },
-    },
-  },
-  {
-    name: 'storm-bow',
-    load: { ...STORMY, seed: 5 },
-    shot: {
-      ...storm(3974.907),
-      eye: { from: [-119.93, 7, 4.19], to: [279.83, 67, -9.77], fov: 64, clearance: 4 },
-    },
-  },
+  chosen('trappist-1e-town-dusk'),
+  { name: 'volcano-morning', load: MAREN, shot: { year: 30, clock: 0.27, rest: true } },
+  { name: 'volcano-noon', load: MAREN, shot: { year: 30, clock: 0.5, rest: true } },
+  { name: 'volcano-evening', load: MAREN, shot: { year: 30, clock: 0.76, rest: true } },
+  { name: 'volcano-night', load: MAREN, shot: { year: 30, clock: 0.95, rest: true } },
   { name: 'mars-space', load: MARS, shot: { year: 60, sine: 0.1, s: 0.03 } },
   { name: 'mars-above', load: MARS, shot: { year: 60, sine: 0.1, s: 0.3 } },
 ];
