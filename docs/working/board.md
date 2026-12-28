@@ -34,7 +34,6 @@ Checked with Git on the evening of 28 December. Joined from the top, one at a ti
 |---|---|---|
 | `work/smooth-pages` | The first build: pages that load and move smoothly, with the repaired turns (`work/turns`) and stops (`work/stops`). Decision 0083 | Its own gate ([builds](builds.md)) |
 | `work/front` | One weather, steps 1 and 2, and the light of a storm (C28). Decision 0084 | Work in the tree is not committed yet. The storms that Eren loves become loved frames, and the first visit to a world falls on a clear day |
-| `trial/cause` | A cause is tried and not only told. Decision 0085 | The whole suite. It merges without a conflict today |
 | `work/places` | Places that the program proposes | [The trap below](#the-trap-beside-proposed-places). Its decision becomes 0086, because 0083 is taken |
 | `claude/mac-small-planets`, `a2845132` | Small planets drawn round, with whole clouds, and points for stars (C29) | Conflicts in `passes.ts` and `stage.ts`. Then the eighteen pictures of C29, a blind judge, the price, and all tests |
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
@@ -266,28 +265,24 @@ First pictures of [the eight features](worlds-worth-choosing.md) on 28 December 
 
 ## How sessions work together
 
-- **Start from the lead's branch, not from `main`.** `main` is almost empty until Eren approves the first pull request. Merge the lead's branch at the start of each job and again before you hand over. Merge, never rebase or force-push.
-- **Push to your own branch only,** often. The lead merges it. Never open a pull request.
-- **Do not write into files of others.** If you need a hook there, make it one or two lines, name it in your handover, and tell the lead before you build on it.
-- **Hand over tested parts:** types, lint, formatting, the tests of what you touched, and a picture or a number from a real run. Say what you did not run. The full suite runs on GitHub after a push to the lead's pull request.
-- **Keep a handover page,** `docs/working/handover-<name>.md`, short and up to date at every push: what is done, what is half done and where, what comes next, what surprised you. The lead deletes it at the end.
-- **The next job comes as a message from the lead session.** That is how the work is meant to go on. When a job is finished, write to the lead, and take the next one from your own list if no answer has come yet. Nobody waits for Eren.
-- **Leave a picture at every finished step,** under `output/` for the lead and in the conversation for Eren, who looks in from time to time.
+[`CLAUDE.md`](../../CLAUDE.md) has the rules. For a session of its own beside the lead:
+
+- **Push to your own branch only,** often. The lead merges it.
+- **Do not write into files of others.** If you need a hook there, make it one or two lines, and tell the lead before you build on it.
+- **Hand over tested parts:** types, lint, formatting, the tests of what you touched, and a picture or a number from a real run. Say what you did not run.
+- **When a job is finished, write to the lead,** and take the next one from your own list if no answer has come yet. Nobody waits for Eren.
 
 ## What holds today
 
 Some pages were written for a stage that is over. Where they disagree with this list, the list is right.
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
-- `CONTRIBUTING.md` says that branches are cut from `main` and are named after their type. Until the first pull request is merged, they start from the lead's branch and carry the names in the table above. Everything else in it holds.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 are taken as well. 0083 to 0085 belong to branches that are [not joined yet](#finished-and-not-joined), and `work/places` gets 0086. The next free one is 0087.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 are taken as well. 0083 and 0084 belong to branches that are [not joined yet](#finished-and-not-joined), 0085 is merged, and `work/places` gets 0086. The next free one is 0087.
 
 ## For Eren
 
 Only Eren decides these. Nobody changes them before that. [Everything that waits for him](agreed.md#waits-for-eren) stands in the register, also what he has to see or try.
 
 - **The brief** says now what Eren and the lead agreed on in decision 0063. He has not read the new wording yet.
-- **`CONTRIBUTING.md`** says that branches start from `main`. Proposal: "from `main`, or from the branch that `docs/working/board.md` names".
-- **`CLAUDE.md`** could name this page among the ones to read first.
 - **The shared colony:** on which day it begins, and whether the bare address opens it.

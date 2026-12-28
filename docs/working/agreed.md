@@ -6,7 +6,7 @@ What Eren has asked for or was promised, and what became of it. The [plan](../pl
 
 **The states.** *Built*: merged, and not judged since. *Partly*: some of it is merged. *In work*: begun, not merged. *Planned*: written down, not begun. *Open*: a question without an answer. Nothing here is called done yet, because Eren or a stranger has to judge it against his words first.
 
-A search compared all of it with the files on 26 December 2026. No test was run and no picture was drawn for it. A second reader then went through the whole conversation once more. Branches named `work/...` exist only on the machine of the lead until they are merged.
+A search compared all of it with the files on 26 December 2026. No test was run and no picture was drawn for it. A second reader then went through the whole conversation once more. Branches named `work/...` that are not merged have a copy on `claude/backup`.
 
 ## Waits for Eren
 
@@ -21,7 +21,6 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, so little changes in it ([0064](../decisions/0064-a-small-window-beside-the-work.md)). The step of the calendar no longer exchanges people, but nobody has watched it on a real card yet |
 | **Approve the first pull request, and close number 1.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open, and everything in it is in the main line already | After the first build, the lead writes the text of number 2 anew, because it still offers three layouts, and points it at `main`. With 1,600 files nobody can read it, so he decides by trying the page. Old branches on GitHub are his to delete as well, from a list, once the [finished work of the Mac](board.md#finished-and-not-joined) is in |
 | **Read the new wording of [the brief](../brief.md)** | The changed lines, side by side |
-| **Two pages of rules:** where branches start, and which pages an agent reads first | A proposal that needs only a yes ([board](board.md#for-eren)) |
 | **May the way down to a home rest above the edge of the town,** in the last light? The view of Mars that gets finished stands beside that way, 7 m lower, and today only the free camera reaches it | The finished picture, and the way down as a film with and without the rest ([design](../look/mars-town.md#the-picture-that-we-want)) |
 | **May the free eye look less steeply down?** Between 300 m and 4 km up it looks 36 to 48 degrees down through a long lens, so 39 of 48 views show no horizon. With 20 to 28 degrees and a wider lens the horizon would be in the picture, and every view of the sketch that looks filmed has one | Two pictures of the same place |
 | **Five people whom he knows, ten minutes each, at his own computer.** All judges so far were models, and they gave 7 and 8 points to a town in which he loved nothing | The founding and the first half minute, so that they see something finished |
@@ -209,22 +208,13 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 
 ## How we work
 
-These hold now. The [guide](guide.md) has the rest.
+[`CLAUDE.md`](../../CLAUDE.md) has the rules, among them everything that Eren asked for on how to talk, decide, and finish. What stands only here:
 
-- **Three words.** Eren may put *idea*, *wish*, or *decision* before what he says. An idea is discussed, a wish gets a way, a decision is carried out. Without a word, he is thinking aloud.
-- **Speak openly.** The lead warns him where he may be wrong, and names better directions.
-- **Impact orders the work.** Eren, on 28 December: rounds that make something a little better are not enough by themselves. A round of improvement has to bring a large one. What anybody can see is wrong, the lead repairs without asking. The step from 6 to 8 or 9 points is a question of art, and both work it out together: he says what he wants to see and feel, the lead finds the system that brings it to every planet.
-- **Every point first.** A long message gets an answer to each point before long work begins.
-- **Technique belongs to the lead,** who writes down why. Eren is asked about taste, and about what kind of thing the colony should be.
 - **Silence** about something that he was shown most likely means that he agrees. It never does for publishing, money, or a merge into `main`.
-- **Ask before starting work that nobody has talked about.** Begin small, and grow what is worth it.
-- **Order of quality:** a limit for the drawing time, the best picture within it, a judge who did not build it. Whatever speeds up and harms a loved picture is undone.
-- **Show early.** Before and after from the same place, at the beginning and at the end, also in a size for a phone. Pictures and films have to open wherever he looks.
+- **Technique belongs to the lead,** also a backup branch on GitHub. Eren, on 28 December: there is no need to ask him about that.
 - **Three pictures each evening,** of Mars, Maren, and the founding, so that he sees whether we make progress. This was promised on 27 December and not kept. It holds until he can enter the build, which then takes its place.
-- **Each step ends with an address that he can open,** and not only with a picture.
-- **Care at the seams.** Whatever stands or moves in the town answers [five questions](guide.md#writing-a-task) before it is built: what is beside it, who passes, what happens halfway, how it looks from near and far, what it costs.
-- **Finish before beginning.** What a visitor will notice counts more than many open jobs. Finished work is merged and shown one by one, with what comes next.
+- **Show early.** Before and after from the same place, at the beginning and at the end, also in a size for a phone. Pictures and films have to open wherever he looks.
 - **Find the weakest place** in the picture without being told, and go on from there.
 - **References explain why something works.** They are not copied.
-- **One session leads.** The Mac session draws pictures, films, and measurements under it, and the two write to each other directly. It pushes to `claude/mac` only. Any other branch needs a yes from Eren. One exists, `claude/mac-lots`: the lead asked for it, so that 96 pictures for the judges stay out of the history. It is never merged.
-- **The MacBook works up to the load at which it does the most for this project** (Eren's idea of 27 December, raised step by step, with two cores left for him). A program there takes drawings and tests by itself. For that, unfinished work goes to two branches of its own, which he allowed on the same day ([0077](../decisions/0077-a-workshop-on-the-mac.md)). It is open since the evening of 27 December: all tests take four minutes there and back instead of more than twenty.
+- **One session leads.** The Mac session draws pictures, films, and measurements under it, and pushes to its own branches `claude/mac` and `claude/mac-...`.
+- **The MacBook works up to the load at which it does the most for this project** (Eren's idea of 27 December), with two cores left for him ([0077](../decisions/0077-a-workshop-on-the-mac.md)).
