@@ -107,7 +107,7 @@ Pictures a second in walks, at one pixel for each point:
 
 Mars has no shore, so its two bold walks drew the same list. The 27 and 31 show how far walks differ.
 
-**The careful list cannot be seen, and brings too little.** At most 0.05 % of the pixels change by more than 24 of 255. It saves 2 to 17 % of a picture, and nothing in the walks on Maren.
+**The careful list cannot be seen, and brings too little.** At most 0.06 % of the pixels change by more than 24 of 255. It saves 2 to 17 % of a picture, and nothing in the walks on Maren.
 
 **The bold list brings more, and can be seen.** Drifts are lifted at the corners of the triangles. Without those corners, the sand banks at the shelves on Mars are gone and the shelves float, and a hollow on Maren has another shape.
 
