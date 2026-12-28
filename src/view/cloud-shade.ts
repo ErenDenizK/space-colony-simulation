@@ -7,8 +7,9 @@ import {
   HalfFloatType,
   LinearFilter,
   RGBAFormat,
+  Vector2,
+  Vector3,
   Vector4,
-  type Vector2,
   WebGLRenderTarget,
   type IUniform,
   type Texture,
@@ -25,24 +26,17 @@ const STRIPS = 8;
  */
 const ROUND = 8;
 /** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
-const JUMP = { cover: 0.004, meters: 25, left: 0.2, band: 0.04, share: 0.25 };
+const JUMP = { cover: 0.004, meters: 25, left: 0.2 };
 
 /** What the map was drawn for. */
 interface Weather {
   clouds: Texture | null;
   layer: Vector4;
-  /** How far the clouds have gone around the planet, in radians, and how many meters one is. */
-  turn: number;
-  radius: number;
+  drift: Vector3;
   fair: number;
   /** Share of the small clouds that is left for an eye as high as this one. */
   fairLeft: number;
   veil: number;
-  /** Share of the second moment on the map of the weather. */
-  share: number;
-  /** How much of a band of rain there is, and how far that has moved, in meters. */
-  band: number;
-  moved: number;
 }
 
 export class CloudShade {
@@ -56,8 +50,8 @@ export class CloudShade {
   /** What each strip shows. */
   private readonly strips: (Weather | null)[] = Array.from({ length: STRIPS }, () => null);
   private next = 0;
-  /** The weather of the last picture. */
-  private last: Weather | null = null;
+  /** Where the clouds were in the last picture. */
+  private last: Vector3 | null = null;
 
   constructor() {
     this.target.texture.name = 'cloud shade';
@@ -74,24 +68,17 @@ export class CloudShade {
     // Without clouds, nobody reads it.
     if (layer.x <= 0) return;
     const fair = shared.uFair!.value as Vector2;
-    const veil = shared.uVeil!.value as Vector4;
-    const weather = shared.uShadeLeft!.value as Vector4;
-    const { x: turned, z: band } = shared.uShower!.value as Vector4;
     const now: Weather = {
       clouds: shared.uCloudMap!.value as Texture | null,
       layer: layer.clone(),
-      turn: weather.z,
-      radius: shared.uRadius!.value as number,
+      drift: (shared.uDrift!.value as Vector3).clone(),
       fair: fair.x,
       fairLeft: fair.y,
-      veil: veil.x,
-      share: weather.w,
-      band,
-      moved: band > 0 ? (turned / Math.abs(veil.z)) * (shared.uRadius!.value as number) : 0,
+      veil: (shared.uVeil!.value as Vector2).x,
     };
     const { target, strips, last } = this;
-    const moved = last ? carriedOn(last, now) : 0;
-    this.last = now;
+    const moved = now.fair > 0 && last ? now.drift.distanceTo(last) : 0;
+    this.last = now.drift;
     let left = clamp(Math.ceil((moved / ROUND) * STRIPS), 1, STRIPS);
     const width = target.height / STRIPS;
     target.scissorTest = true;
@@ -115,13 +102,6 @@ export class CloudShade {
   }
 }
 
-/** Meters that the clouds have moved between two pictures. */
-const carriedOn = (before: Weather, now: Weather): number =>
-  Math.max(
-    Math.abs(Math.sin((now.turn - before.turn) / 2)) * 2 * now.radius,
-    now.band > 0 && before.band > 0 ? Math.abs(now.moved - before.moved) : 0,
-  );
-
 function hasJumped(before: Weather, now: Weather): boolean {
   return (
     before.clouds !== now.clouds ||
@@ -129,9 +109,7 @@ function hasJumped(before: Weather, now: Weather): boolean {
     Math.abs(before.layer.x - now.layer.x) > JUMP.cover ||
     Math.abs(before.fair - now.fair) > JUMP.cover ||
     Math.abs(before.fairLeft - now.fairLeft) > JUMP.left ||
-    Math.abs(before.share - now.share) > JUMP.share ||
-    Math.abs(before.band - now.band) > JUMP.band ||
-    carriedOn(before, now) > JUMP.meters
+    (now.fair > 0 && before.drift.distanceTo(now.drift) > JUMP.meters)
   );
 }
 
@@ -140,8 +118,6 @@ function isSame(before: Weather, now: Weather): boolean {
     before.layer.x === now.layer.x &&
     before.fair === now.fair &&
     before.fairLeft === now.fairLeft &&
-    before.share === now.share &&
-    before.band === now.band &&
-    carriedOn(before, now) === 0
+    (now.fair <= 0 || before.drift.equals(now.drift))
   );
 }

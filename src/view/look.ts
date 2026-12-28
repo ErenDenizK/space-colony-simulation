@@ -209,8 +209,7 @@ export interface Look {
   storm: Rgb;
   /**
    * Fog that a great storm whips up, as extinction per meter at the ground. 0 where storms carry dust.
-   * Over seas and wet land a storm is made of clouds, and what flies below them is drops. Rain washes
-   * the air, so one sees far below its cloud and between two showers. Snow is whirled up again.
+   * Over seas and wet land a storm is made of clouds, and what flies below them is drops.
    */
   stormFog: number;
   cloud: CloudLook;
@@ -485,12 +484,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     smog: 1 - exp(-facts.site.smogAbove),
     storm: scale(hazeSlope, overhead / haze.scaleHeight),
     // `isDusty` in the colony's environment draws the same line.
-    stormFog:
-      floating || parameters.waterCoverage < 0.3
-        ? 0
-        : footing.liquid
-          ? STORM_FOG.rains
-          : STORM_FOG.snows,
+    stormFog: floating || parameters.waterCoverage < 0.3 ? 0 : 0.0013,
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,
@@ -622,8 +616,6 @@ function thinForFloating(gas: Medium, facts: PlanetFacts): Medium {
   return { ...gas, extinction: scale(gas.extinction, share * 1.8) };
 }
 
-/** See `Look.stormFog`. Where nothing liquid falls, one sees for a kilometer or two (estimates). */
-const STORM_FOG = { rains: 0.00008, snows: 0.0013 };
 /** Clouds take their color from what condenses in them and from what sunlight makes above them. */
 function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
   const kelvin = facts.site.temperatureKelvin;
