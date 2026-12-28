@@ -1,0 +1,14 @@
+
+ RUN  v5.1.2 .
+
+(node:46491) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  208 passed (208)
+      Tests  3354 passed | 140 skipped (3494)
+   Start at  10:17:44
+   Duration  304.51s (tests 73%, import 26%, transform 1%)
+
+     Import  719 modules were evaluated 2339 times · 294.87s total, 26% of tracked time
+             ~23.57s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
