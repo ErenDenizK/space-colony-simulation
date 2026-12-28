@@ -179,9 +179,13 @@ export class FirstDraws {
     if (thing instanceof InstancedMesh) thing.instanceMatrix.array.fill(0);
     this.scene.add(thing);
     this.renderer.setRenderTarget(into);
-    this.renderer.render(this.scene, this.camera);
-    this.scene.remove(thing);
-    if (thing instanceof InstancedMesh) thing.dispose();
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      // Or it would spoil every draw after it.
+      this.scene.remove(thing);
+      if (thing instanceof InstancedMesh) thing.dispose();
+    }
   }
 
   private keyOf({ material, corners, way, into }: Use): string {

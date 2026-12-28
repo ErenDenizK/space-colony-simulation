@@ -150,7 +150,7 @@ import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
-import { ventNumbers } from './vents.ts';
+import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
 
@@ -385,13 +385,14 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-function lampUniforms(model: ObjectModel): {
+/** Lamps and openings of a model, or none for a sample that stands for all models. */
+function lampUniforms(model: ObjectModel | null): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
   uVents: IUniform<Vector4[]>;
 } {
-  const { lamps, windows, outside } = model;
+  const { lamps, windows, outside } = model ?? { lamps: [], windows: [] };
   const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
   return {
     uOutside: { value: outside ?? -1 },
@@ -407,7 +408,11 @@ function lampUniforms(model: ObjectModel): {
         return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
       }),
     },
-    uVents: { value: ventNumbers(model).map((vent) => new Vector4(...vent)) },
+    uVents: {
+      value: model
+        ? ventNumbers(model).map((vent) => new Vector4(...vent))
+        : Array.from({ length: MAX_VENTS }, () => new Vector4()),
+    },
   };
 }
 
@@ -1795,7 +1800,7 @@ export class Stage {
       ...{ uSize, uWalls },
       uSuited: { value: 'suited' in model ? 1 : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
-      ...(!model.hosted && 'levels' in model && lampUniforms(model)),
+      ...(!model.hosted && lampUniforms('levels' in model ? model : null)),
     };
     const material = (
       defines: Record<string, string | number>,
