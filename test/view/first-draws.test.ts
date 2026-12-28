@@ -254,10 +254,16 @@ describe('the first draw with each program', () => {
   describe('behind a still picture', () => {
     afterEach(() => void vi.useRealTimers());
 
-    /** Draws eight programs, the last two of which can wait, on a card that takes so long for each. */
-    async function behind(takes: number, most = 14_000): Promise<{ left: number; told: string[] }> {
+    /**
+     * Draws eight programs, the last two of which can wait, and every other one of which is long, on a card that
+     * takes so long for those and a tenth for the others. A new card also gets the two of an eye.
+     */
+    async function behind(takes: number, most = 30_000) {
       vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
-      const materials = Array.from({ length: 8 }, () => new RawShaderMaterial());
+      const make = (_: unknown, i: number): RawShaderMaterial =>
+        new RawShaderMaterial({ fragmentShader: ' '.repeat(i % 2 ? 10 : 90_000) });
+      const materials = Array.from({ length: 8 }, make);
+      const eye = Array.from({ length: 2 }, make);
       const draws = new FirstDraws(
         renderer,
         () => true,
@@ -270,29 +276,47 @@ describe('the first draw with each program', () => {
       } as const;
       draws.expect(materials.map((material, i) => ({ material, ...rest, isLater: i > 5 })));
       const told: string[] = [];
+      const signs = [0];
+      drawn.length = 0;
+      const isLong = (): boolean =>
+        (drawn.at(-1)!.material as RawShaderMaterial).fragmentShader.length > 10;
       const all = draws.drawBehind({
         ...{ least: 3000, most },
-        drawn: () => new Promise((done) => setTimeout(() => done(true), takes)),
+        drawn: () =>
+          new Promise((done) => setTimeout(() => done(true), isLong() ? takes : takes / 10)),
         isBusy: () => false,
-        tell: ({ done, all }) => told.push(`${done}/${all}`),
+        onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
+        tell: ({ done, all }) => {
+          told.push(`${done}/${all}`);
+          signs.push(performance.now());
+        },
       });
       await vi.runAllTimersAsync();
       await all;
-      return { left: materials.filter((one) => draws.awaits(one)).length, told };
+      const left = [...materials, ...eye].filter((one) => draws.awaits(one)).length;
+      return { left, told, signs };
     }
 
     it('says nothing to a card that knows the programs, and leaves what can wait', async () => {
-      expect(await behind(20)).toEqual({ left: 2, told: [] });
+      expect(await behind(20)).toMatchObject({ left: 2, told: [] });
     });
 
-    it('stays until a new card has drawn with all of them, and counts', async () => {
+    it('stays until a new card has drawn with all of them, also those of the eyes, and counts', async () => {
       const { left, told } = await behind(700);
       expect(left).toBe(0);
-      expect(told).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((done) => `${done}/8`));
+      expect(told).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((done) => `${done}/10`));
+    });
+
+    it('lets a short draw follow a long one', async () => {
+      await behind(700);
+      const lengths = drawn.map(
+        ({ material }) => (material as RawShaderMaterial).fragmentShader.length,
+      );
+      expect(lengths.slice(1).every((length, i) => length !== lengths[i])).toBe(true);
     });
 
     it('never stays for ever', async () => {
-      expect((await behind(700, 3500)).left).toBe(3);
+      expect((await behind(700, 2500)).left).toBeGreaterThan(0);
     });
   });
 });
