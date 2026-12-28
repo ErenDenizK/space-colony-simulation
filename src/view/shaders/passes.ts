@@ -252,21 +252,12 @@ float grainAt(vec3 from, float grain) {
 float bendLevel() { return SMOOTH_BEND * lookingDown; }
 /**
  * How far the pattern of the clouds is bent at a place, in meters, so that they end in tatters.
- * \`lumps\` is the noise there, at 3,900 m. Right above the town, they are bent by a
- * quarter of that: bent by more than its own size, a small cloud close by would fold into ripples.
+ * \`lumps\` is the noise there, at 3,900 m. Right above the town, the map keeps its word about the gap
+ * there: bent by more than its own size, a small cloud close by would fold into ripples.
  */
 vec3 bentBy(vec3 lumps, vec3 from) {
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
-  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, 800.0, lookingDown) * mix(0.25, 1.0, free);
-}
-
-/**
- * Where to ask for the lumps that bend the pattern. Close by, they are the same at every height. Otherwise
- * each height would move the outline of a small cloud overhead another way, and it would come apart in layers.
- */
-vec3 bendAt(vec3 from) {
-  float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
-  return adrift(mix(normalize(from) * (uRadius + uCloud.z), from, max(free, lookingDown)));
+  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, 800.0, lookingDown) * free;
 }
 
 /** How far heaps rise above a cloud and hollows sink into it, as a share of the layer. */
@@ -293,7 +284,7 @@ float grainOfParts(float grain) {
 float deckTop(vec3 from, float high, float grain) {
   float over = smoothstep(0.4, 0.8, uCloud.x);
   vec3 q = adrift(from);
-  vec3 wide = textureLod(uNoise, bendAt(from) / 3900.0, bendLevel()).rgb;
+  vec3 wide = textureLod(uNoise, q / 3900.0, bendLevel()).rgb;
   float lumps = (wide.b - 0.5) * 0.5 * mix(1.0, 0.16, high)
     + (textureLod(uNoise, q / 1050.0, 0.0).g - 0.5) * 0.2 * (1.0 - high);
   // Light and shade have to fall on the shape that is drawn.
@@ -333,13 +324,15 @@ Spot cloudSpot(vec3 from, float grain) {
   spot.height = (length(from) - uRadius - uCloud.z) / (uCloud.w - uCloud.z);
   float sharp = grainAt(from, grain);
   // Waves as short as two steps would come and go from step to step and draw a comb.
-  vec4 lumps = noiseLevel(bendAt(from) / 3900.0, max(log2(sharp / 30.0), bendLevel()));
+  vec4 lumps = noiseLevel(adrift(from) / 3900.0, max(log2(sharp / 30.0), bendLevel()));
   spot.large = lumps.b;
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
   spot.onSphere = normalize(from + bentBy(lumps.rgb, from)) * uRadius;
   // Bent like this, the pattern changes faster along the ray than it does on the map.
-  // On a steep way up, a step hardly moves over the map, so clouds overhead show all that it knows.
-  spot.grain = mix(max(grain * across, 40.0) * mix(1.0, 3.0, free), sharp, lookingDown);
+  // Straight up, a step hardly moves over the map, so clouds overhead show all that it knows. On a slanted
+  // ray, a border finer than a step would come apart in layers.
+  float steep = max(grain * smoothstep(0.1, 0.65, across), min(grain, 40.0));
+  spot.grain = mix(steep * mix(1.0, 3.0, free), sharp, lookingDown);
   spot.weather = cloudWeather(spot.onSphere, spot.grain);
   // Curls and lumps move the border by no more than this. See \`cloudBorder\` and \`cloudSides\`.
   float n = spot.weather.x + (spot.grain < CURLS.y ? 0.5 * CURLS.z : 0.0);
