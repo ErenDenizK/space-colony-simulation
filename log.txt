@@ -1,0 +1,27 @@
+{"name":"Maren","worldMs":4569,"runMs":26,"outcome":{"kind":"alive","day":730,"event":17},"structures":26}
+maren-0 {"ms":37,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":3045749,"calls":601,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-0.75 {"ms":65,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-1.5 {"ms":65,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-2.25 {"ms":65,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-3 {"ms":63,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-3.75 {"ms":64,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-4.5 {"ms":67,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+maren-5.25 {"ms":61,"eye":[-186,4,-57],"star":-0.25,"clock":0.768,"rain":0,"error":0,"triangles":844825,"calls":308,"textures":15,"pages":{"kept":306,"drawn":363}}
+{"name":"TRAPPIST-1e","worldMs":4132,"runMs":22,"outcome":{"kind":"alive","day":730,"event":15},"structures":22}
+trappist-1e-0 {"ms":31,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":2464755,"calls":521,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-0.75 {"ms":61,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-1.5 {"ms":61,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-2.25 {"ms":60,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-3 {"ms":59,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-3.75 {"ms":60,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-4.5 {"ms":60,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+trappist-1e-5.25 {"ms":58,"eye":[13,9,239],"star":0.16,"clock":0.8,"rain":0,"error":0,"triangles":549441,"calls":237,"textures":14,"pages":{"kept":265,"drawn":320}}
+{"name":"Undine","worldMs":2201,"runMs":34,"outcome":{"kind":"alive","day":730,"event":25},"structures":54}
+undine-0 {"ms":24,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":1137768,"calls":316,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-0.75 {"ms":59,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":513995,"calls":170,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-1.5 {"ms":61,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":513995,"calls":170,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-2.25 {"ms":74,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":1506740,"calls":397,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-3 {"ms":55,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":513995,"calls":170,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-3.75 {"ms":59,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":513995,"calls":170,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-4.5 {"ms":63,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":513995,"calls":170,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-5.25 {"ms":54,"eye":[57,6,129],"star":-0.24,"clock":0.768,"rain":0,"error":0,"triangles":513995,"calls":170,"textures":15,"pages":{"kept":0,"drawn":0}}
