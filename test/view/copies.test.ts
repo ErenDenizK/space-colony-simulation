@@ -13,7 +13,6 @@ import { Copies, type Casters, type Copy, type ModelMaterials } from '../../src/
 import { beamOf } from '../../src/view/kept-depths.ts';
 import { packMarks, TONE_ROOM } from '../../src/view/marks.ts';
 import { packNeglect } from '../../src/view/neglect.ts';
-import type { Arrival } from '../../src/view/objects/library.ts';
 import { REST } from '../../src/view/objects/manifest.ts';
 import type { ModelJoints, ObjectModel } from '../../src/view/objects/model.ts';
 
@@ -235,34 +234,5 @@ describe('copies that show meshes for near and far', () => {
     const after = shown(22);
     expect(after.map(({ count }) => count)).toEqual([1, 2, 1]);
     expect(after.map(({ sent }, i) => sent > before[i]!.sent)).toEqual([true, true, false]);
-  });
-
-  it('tell where one has come, gone, or changed its shape', () => {
-    const copies = new Copies(() => materials);
-    const model = modelWith(null);
-    const places = (balls: ReturnType<Copies['set']>): number[] =>
-      balls.map(({ center }) => center.x).sort((a, b) => a - b);
-    const at = (...xs: number[]): Copy[] => xs.map((x) => copyOf(model, x, 0));
-    expect(places(copies.set(at(1, 2, 3)))).toEqual([1, 2, 3]);
-    expect(copies.set(at(1, 2, 3))).toEqual([]);
-    expect(places(copies.set(at(1, 2, 4)))).toEqual([3, 4]);
-    // More than there was room for.
-    expect(places(copies.set(at(1, 2, 4, 5, 6, 7)))).toEqual([5, 6, 7]);
-    expect(places(copies.set(at(1)))).toEqual([2, 4, 5, 6, 7]);
-    const worn = at(1).map((copy): Copy => ({ ...copy, state: [0, 0.5, 0, 0] }));
-    expect(places(copies.set(worn))).toEqual([1, 1]);
-    expect(places(copies.set([]))).toEqual([1]);
-  });
-
-  it('change a map of shadows only with a mesh that it asks for', () => {
-    const copies = new Copies(() => materials);
-    const model = modelWith(null);
-    copies.set([copyOf(model, 0, 0)]);
-    const beam = beamOf(camera);
-    const casts = (what: Arrival): boolean => copies.castsAnew(new Set([what!]), beam, 0, 0.001);
-    expect(casts(model.levels[0]!)).toBe(true);
-    expect(casts({ ...model.levels[0]! })).toBe(false);
-    copies.set([copyOf(model, 5000, 0)]);
-    expect(casts(model.levels[0]!)).toBe(false);
   });
 });

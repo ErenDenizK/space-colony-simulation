@@ -114,14 +114,15 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
-import { fieldOfViewFor } from './descent.ts';
+import { fieldOfViewFor } from './orbit-view.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
+import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
-import { buildChop, SWELL_WAVES } from './sea.ts';
+import { SWELL_WAVES } from './sea.ts';
 import { SHADOW_HALVES } from './shadow-areas.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
@@ -150,7 +151,7 @@ import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
-import { FINE_SEGMENTS, noiseBlock, type WorldData } from './world.ts';
+import { FINE_SEGMENTS, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -514,12 +515,8 @@ function layTexture(lay: WorldData['lay']): DataTexture {
 
 /** The texture of short waves, half a megabyte. All seas share it. */
 function chopTexture(): DataTexture {
-  const levels = buildChop().map(({ size, data }) => ({
-    data: Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value)),
-    width: size,
-    height: size,
-  }));
-  const [{ data, width, height }] = levels as [(typeof levels)[number]];
+  const levels = chopImages();
+  const [{ data, width, height }] = levels as [ChopImage];
   const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType);
   texture.mipmaps = levels as unknown as DataTexture['mipmaps'];
   texture.generateMipmaps = false;
@@ -652,6 +649,8 @@ export class Stage {
   /** Makes programs while the page goes on. */
   readonly programs: Programs;
   private foresees = false;
+  /** The noise that all shaders share. It is empty until there is a world. */
+  private readonly noise: Data3DTexture;
   private readonly towns = new Set<Town>();
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
@@ -763,7 +762,7 @@ export class Stage {
       if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
     });
 
-    const noise = new Data3DTexture(noiseBlock(), 64, 64, 64);
+    const noise = new Data3DTexture(null, NOISE_SIDE, NOISE_SIDE, NOISE_SIDE);
     noise.format = RGBAFormat;
     noise.type = UnsignedByteType;
     noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
@@ -771,7 +770,7 @@ export class Stage {
     noise.magFilter = LinearFilter;
     noise.generateMipmaps = true;
     noise.unpackAlignment = 1;
-    noise.needsUpdate = true;
+    this.noise = noise;
 
     const value = <T>(initial: T): IUniform<T> => ({ value: initial });
     this.shared = {
@@ -997,8 +996,8 @@ export class Stage {
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
-    onArrival((what) => {
-      if (what) for (const town of this.towns) town.arrive(what);
+    onArrival(() => {
+      for (const town of this.towns) town.forget();
       this.onChange();
     });
     this.scene.matrixWorldAutoUpdate = false;
@@ -1279,6 +1278,11 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
+    if (!this.noise.image.data) {
+      // Not before the first world, because the page is still waiting for the worker that makes it.
+      this.noise.image.data = noiseBlock();
+      this.noise.needsUpdate = true;
+    }
     const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
@@ -1411,6 +1415,23 @@ export class Stage {
       this.drawWeather(WEATHER_STRIPS);
       await new Promise((done) => setTimeout(done));
     }
+  }
+
+  /**
+   * Resolves when the card has drawn everything that it was asked for, or after `most` milliseconds.
+   * What it has not drawn yet would come into the picture late, on a page that already shows it.
+   */
+  async drawn(most = 3000): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!mark) return;
+    gl.flush();
+    const end = performance.now() + most;
+    while (performance.now() < end && !gl.isContextLost()) {
+      await new Promise((done) => setTimeout(done, 10));
+      if (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED) break;
+    }
+    gl.deleteSync(mark);
   }
 
   private drawWeather(strips?: number): void {
@@ -2668,9 +2689,7 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground, !this.foresees);
-      // Whoever draws only on demand has to come back for the rest.
-      if (near && town.isBehind) this.onChange();
+      if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);
