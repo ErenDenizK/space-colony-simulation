@@ -70,6 +70,7 @@ import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
 import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
+import { rehearse } from './rehearsal.ts';
 import {
   HAS_FINGERS,
   Room,
@@ -262,6 +263,8 @@ export class Edges extends PlayFace {
   private writeReadings(): void {
     this.readings.write(this.shown, this.visit.day);
   }
+
+  readonly rehearse = rehearse;
 
   /** One planet leaves faster and faster, and the next one comes to rest, so space is hardly empty. */
   slideShare(passed: number, isLeaving: boolean): number {
