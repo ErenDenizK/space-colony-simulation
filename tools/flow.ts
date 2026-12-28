@@ -6,11 +6,17 @@
  *   npm run flow -- <folder>                     the same, and writes `flow.json` into that folder
  *   npm run flow -- compare <a.json> <b.json>    two walks next to each other
  *
- * - `--build <folder>`: walks through a build that is there already.
+ * - `--build <folder>`: walks through a build that is there already. With `--at builds/<name>/`, it is a site with
+ *   several, and this one is visited.
+ * - `--address https://...`: walks through a page that is out.
  * - `--query ui=edges`: more of the address of the page.
- * - `--device tablet`: a page as large as on an iPad. It is still the same browser.
+ * - `--device tablet`, `large-tablet`: a page as large as on an iPad Pro of 11 or 13 inches. It is still the same browser.
  * - `--engine webkit`: the engine of Safari, if Playwright has installed it. It names fewer causes.
- * - `--profile`: names the places in the code that filled each gap. Everything is a little slower then.
+ * - `--visitor "new card"`, `"comes back"`: whether the card meets every program for the first time, or knows them
+ *   from a visit before, which nobody measures. Each kind has limits of its own.
+ * - `--profile`: names the places in the code that filled each gap, and what the card did for the first
+ *   time. Everything is a little slower. Unless told otherwise, such a visitor has a new card, and others come
+ *   back.
  * - `--net 50/20`: a road of 50 megabits in a second, on which each file waits 20 ms.
  * - `--until walk`: only the first steps, up to this one.
  * - `--limits <file>`: other limits than those in `tools/flow/limits.json`.
@@ -25,27 +31,26 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 import {
+  answersIn,
   broken,
   comparisonOf,
   freezesIn,
+  limitsFor,
   tableOf,
   unknownIn,
-  type Limits,
+  VISITORS,
+  type AllLimits,
+  type VisitorKind,
 } from './flow/numbers.ts';
 import type { Road } from './flow/serve.ts';
-import { DEVICES, STEPS, walk, type Device, type Engine, type Visited } from './flow/walk.ts';
+import { STEPS } from './flow/steps.ts';
+import { DEVICES, walk, type Device, type Engine } from './flow/walk.ts';
+import type { Written } from './flow/written.ts';
+import { sourcesOf } from './publish/sources.ts';
 import { takeTurn } from './turns.ts';
-
-/** What a walk leaves behind. */
-interface Written extends Visited {
-  commit: string;
-  at: string;
-  machine: string;
-  wish: Record<string, unknown>;
-}
 
 /** Gaps that are told at the end. */
 const TOLD = 12;
@@ -85,13 +90,24 @@ function roadFrom(text: string): Road {
   return { megabits: megabits!, delay };
 }
 
+function known(ask: () => string): string {
+  try {
+    return ask().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 async function go(): Promise<number> {
   const isMac = process.platform === 'darwin';
   const [net, until, given] = [textAfter('net'), textAfter('until'), textAfter('build')];
   if (until !== undefined && !STEPS.includes(until))
     throw new Error(`--until can be ${STEPS.join(', ')}.`);
-  const [draws, isBlind] = [flag('card'), flag('blind')];
-  const limits = read<Limits>(textAfter('limits') ?? `${here}/tools/flow/limits.json`);
+  const [at, address] = [textAfter('at'), textAfter('address')];
+  const [draws, isBlind, profiles] = [flag('card'), flag('blind'), flag('profile')];
+  const visitor = oneOf<VisitorKind>('visitor', VISITORS, profiles ? 'new card' : 'comes back');
+  const all = read<AllLimits>(textAfter('limits') ?? `${here}/tools/flow/limits.json`);
+  const limits = limitsFor(all, visitor);
   const slips = unknownIn(limits, STEPS);
   if (slips.length > 0) throw new Error(`Unknown names in the limits: ${slips.join(', ')}.`);
   const wish = {
@@ -99,16 +115,25 @@ async function go(): Promise<number> {
     device: oneOf<Device>('device', Object.keys(DEVICES) as Device[], 'laptop'),
     query: textAfter('query') ?? '',
     isBlind: isBlind || (!isMac && !draws),
-    profiles: flag('profile'),
+    visitor,
+    profiles,
     ...(net && { road: roadFrom(net) }),
     ...(until && { until }),
+    ...(at && { at }),
+    ...(address && { address }),
   };
   const [folder = 'output/flow'] = words;
   if (words.length > 1 || folder.startsWith('--')) throw new Error(`Unknown: ${words.join(' ')}`);
   mkdirSync(folder, { recursive: true });
 
+  // A build that is there already says itself what it was made from, or else nobody knows.
+  const sources = known(() =>
+    given !== undefined || address
+      ? read<{ sources: string }>(join(given ?? '', at ?? '', 'build.json')).sources
+      : sourcesOf(here),
+  );
   const made = given ?? `${here}/output/flow/build`;
-  if (given === undefined)
+  if (given === undefined && !address)
     // The maps are fetched by nobody, and the walk needs them for the names of its causes.
     await build({
       root: here,
@@ -118,15 +143,11 @@ async function go(): Promise<number> {
   const visited = await walk({ ...wish, build: resolve(made) }, ({ name, longest }) =>
     console.log(`${name}: longest gap ${longest.toFixed(0)} ms`),
   );
-  const commit = (): string => {
-    try {
-      return execFileSync('git', ['describe', '--always', '--dirty'], { cwd: here }).toString();
-    } catch {
-      return 'unknown';
-    }
-  };
   const written: Written = {
-    commit: commit().trim(),
+    commit: known(() =>
+      execFileSync('git', ['describe', '--always', '--dirty'], { cwd: here }).toString(),
+    ),
+    sources,
     at: new Date().toISOString(),
     machine: `${cpus()[0]?.model ?? 'unknown'}, ${cpus().length} cores`,
     wish,
@@ -139,8 +160,9 @@ async function go(): Promise<number> {
   console.log(`\n${written.commit} on ${written.card}, ${written.machine}`);
   if (wish.isBlind) console.log('Nothing was drawn, so this is only the work of the processor.');
   console.log(`\n${tableOf(visited.steps)}`);
-  console.log('answer, longest, and frozen are in milliseconds. A stall stands out of the pace.\n');
+  console.log('Times without an s are in milliseconds. A stall stands out of the pace.\n');
   console.log(freezesIn(visited.freezes, TOLD));
+  console.log(`\nThe slowest answers:\n${answersIn(visited.answers, TOLD)}`);
   const large = visited.largest.slice(0, 6).map(({ name, count, bytes }) => {
     return `${(bytes / 1e6).toFixed(0)} MB in ${count} of ${name}`;
   });

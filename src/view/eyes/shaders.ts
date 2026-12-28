@@ -284,6 +284,7 @@ uniform vec3 uLiningLow;
 uniform vec3 uLiningSize;
 uniform float uSpread; // turns watts per square meter of the whole into those where the lining lies 0.85 m deep
 uniform float uEarthen; // 1 for a design with walls of earth or ice
+uniform float uOutside; // room of the lamps outside, or -1
 #ifdef HOSTED
 uniform sampler2D uHosts; // row of the house around each guest
 #endif

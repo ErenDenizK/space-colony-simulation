@@ -1,13 +1,13 @@
 /* The distance of the eye */
 
 .distance {
-  width: 30px;
+  width: var(--bar);
   padding: 1px;
 }
 
 /* The needle comes on top, so that the keys below stay under the hand. */
 .distance.turned {
-  padding-top: 29px;
+  padding-top: calc(var(--key) + 1px);
 }
 
 .scales .key.north {
@@ -40,7 +40,7 @@
 
 .scales .key {
   position: relative;
-  width: 28px;
+  width: var(--key);
 }
 
 .scales .key[aria-pressed='true'] {
@@ -55,9 +55,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 14px;
+  width: var(--key);
+  height: var(--key);
+  border-radius: calc(var(--key) / 2);
   background: var(--press);
   box-shadow: inset 0 0 0 1px transparent;
   transition:
