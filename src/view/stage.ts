@@ -2424,7 +2424,9 @@ export class Stage {
         const below = luminance([r * star.color[0], g * star.color[1], b * star.color[2]]);
         // Rain between a high eye and the ground hides what that star reaches down there.
         const { w: extinction } = this.shared.uShowerSky!.value as Vector4;
-        const shines = 0.7 * beneath * Math.exp(-2 * extinction * Math.max(altitude, 0));
+        const clear = Math.exp(-2 * extinction * Math.max(altitude, 0));
+        // An eye settles for the star itself, even if only half of it finds a gap.
+        const shines = 0.7 * Math.sqrt(beneath) * clear;
         const closed = lerp(star.irradiance * share * cloudLets * below, open, shines);
         arriving = lerp(arriving, closed, closes);
       }
