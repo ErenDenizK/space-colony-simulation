@@ -37,8 +37,7 @@ import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
-import { Reading, type Grounds, type Place } from './reading.ts';
-import { atOnce } from './work.ts';
+import { atOnce, Reading, type Grounds, type Place } from './reading.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
@@ -229,7 +228,6 @@ export class ShownColony {
   private readonly stores = new Following();
   private readonly shelves = new Steady();
   private readonly heaped = new Following();
-  private isHeapQuiet = false;
   /** How far the ship is away from its pad. */
   private readonly away = new Following();
   private readonly spinning = new Spinning();
@@ -281,36 +279,17 @@ export class ShownColony {
   private day = 0;
   private clock = 0.8;
 
-  /**
-   * With `growing`, later states of this colony will follow, and nothing may move until then.
-   * Whoever has a picture to keep moving hands over a `reading`. See `begin`.
-   */
-  constructor(place: Place, town: Town, state: ColonyState, growing = false, reading?: Reading) {
+  /** With `growing`, later states of this colony will follow, and nothing may move until then. */
+  constructor(place: Place, town: Town, state: ColonyState, growing = false) {
     this.place = place;
     this.town = town;
-    this.reading = reading ?? atOnce(Reading.of(place, state, growing, this.grounds));
+    this.reading = atOnce(Reading.of(place, state, growing, this.grounds));
     this.stays = assignWindows(state.people, this.reading.lastDay);
     this.windward = place.world.surface.wind + Math.PI;
     this.walkers = new Walkers(state, place.facts, place.world.surface.wind);
     this.traffic = new Traffic(this.plan, this.reading.layout.places, this.floor, (person) =>
       this.walkers.speedOf(person),
     );
-  }
-
-  /** Reads a colony step by step that nobody has seen yet. What comes out puts it into a town. */
-  static *begin(
-    place: Place,
-    state: ColonyState,
-    growing: boolean,
-  ): Generator<void, (town: Town) => ShownColony> {
-    // Nobody asks for the ground of a town before it is there.
-    let colony: ShownColony | null = null;
-    const grounds: Grounds = {
-      lift: (x, z) => colony!.grounds.lift(x, z),
-      floor: (x, z) => colony!.grounds.floor(x, z),
-    };
-    const reading = yield* Reading.of(place, state, growing, grounds);
-    return (town) => (colony = new ShownColony(place, town, state, growing, reading));
   }
 
   /** The colony as far as it is known. */
@@ -636,9 +615,8 @@ export class ShownColony {
     );
     this.stores.follow(ONLY, [this.storesNow(seconds)], seconds, () => STORES_SECONDS);
     const soil = heapOn(this.day);
-    const isLittle = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
-    this.isHeapQuiet = isLittle;
-    const heaping = isLittle ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
+    const isQuiet = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
+    const heaping = isQuiet ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
     this.heaped.follow(ONLY, [soil], seconds, () => heaping);
     this.fallen.follow(
       names,
@@ -657,18 +635,15 @@ export class ShownColony {
 
   /** Whether something in the picture is still on its way to the day that is shown. */
   get isUnfolding(): boolean {
-    return !this.isStill || !this.heaped.isSettled;
-  }
-
-  /** Whether nothing is on its way that anybody would see, but perhaps a little soil. */
-  get isQuiet(): boolean {
-    return this.isStill && (this.isHeapQuiet || this.heaped.isSettled);
-  }
-
-  /** Whether everything but the heap is where it should be. */
-  private get isStill(): boolean {
-    const { away, risen, fallen, burning, stores, rooms } = this;
-    return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
+    return [
+      this.away,
+      this.risen,
+      this.fallen,
+      this.burning,
+      this.stores,
+      this.heaped,
+      this.rooms,
+    ].some(({ isSettled }) => !isSettled);
   }
 
   /** The house that the descent ends at. */

@@ -137,7 +137,7 @@ float nightShadow(vec3 p, vec3 n) {
     for (int k = 0; k < NIGHT_RAYS; k++) {
       // Spread evenly, with the first four far apart. If those agree, so would the others.
       float turn = 2.3999632 * float(k) + 6.2831853 * rayTurn;
-      vec2 way = vec2(cos(turn), sin(turn)) * sqrt((mod(3.0 * float(k), float(NIGHT_RAYS)) + 0.5) / float(NIGHT_RAYS)) * shadowStep();
+      vec2 way = vec2(cos(turn), sin(turn)) * sqrt((mod(3.0 * float(k), float(NIGHT_RAYS)) + 0.5) / float(NIGHT_RAYS)) * uShadowStep;
       vec2 near = clamp(at.xy + way, 0.002, 0.998);
       vec2 middle = clamp(at.xy + way * 7.0, 0.002, 0.998);
       vec2 far = clamp(at.xy + way * 48.0, 0.002, 0.998);
