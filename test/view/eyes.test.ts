@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { RawShaderMaterial, type WebGLRenderer } from 'three';
+import {
+  BufferGeometry,
+  InstancedMesh,
+  PerspectiveCamera,
+  RawShaderMaterial,
+  Scene,
+  Texture,
+  type Material,
+  type WebGLRenderer,
+} from 'three';
 import { Eyes, OPENING_SECONDS } from '../../src/view/eyes/eyes.ts';
 import { BODY_WATTS } from '../../src/view/eyes/heat.ts';
 import type { Moment, Sight } from '../../src/view/eyes/sight.ts';
@@ -14,6 +23,7 @@ import {
 import { suitLoss } from '../../src/view/eyes/thermal.ts';
 import type { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
+import { Work } from '../../src/view/work.ts';
 
 describe('opening an eye', () => {
   const eyes = (): Eyes => new Eyes(null as unknown as WebGLRenderer, {}, new Map(), 0);
@@ -72,14 +82,17 @@ describe('what an eye waits for', () => {
     };
     Object.assign(one, { made: { stores: () => sight }, isReady: (of: unknown) => of !== crate });
     const wished: unknown[] = [];
-    one.onWish = (materials) => wished.push(...materials);
+    one.onWish = (kind) => wished.push(kind);
+    expect(one.isWaiting).toBe(false);
     one.set('stores');
-    expect(wished).toContain(crate);
+    expect(wished).toEqual(['stores']);
+    expect([...one.foreseen()][0]!.extra.materials).toContain(crate);
+    expect(one.isWaiting).toBe(true);
     one.advance(OPENING_SECONDS / 2);
     expect(one.isOpen).toBe(false);
     one.isReady = () => true;
     one.advance(OPENING_SECONDS / 2);
-    expect(one.isOpen).toBe(true);
+    expect([one.isOpen, one.isWaiting]).toEqual([true, false]);
   });
 });
 
@@ -106,6 +119,129 @@ describe('changing from one eye to another', () => {
     expect(forgotten).toHaveLength(0);
     eyes.advance(OPENING_SECONDS);
     expect(forgotten).toEqual([town]);
+  });
+});
+
+describe('an eye that has never drawn an object', () => {
+  /** Lets an eye draw things until it has met them all. Returns how many of them each picture showed. */
+  const meets = (names: readonly string[]): number[] => {
+    const shown: string[][] = [];
+    const scene = new Scene();
+    const things = names.map((name) => {
+      const thing = new InstancedMesh(new BufferGeometry(), new RawShaderMaterial({ name }), 1);
+      scene.add(thing);
+      return thing;
+    });
+    const nothing = (): void => undefined;
+    const renderer = {
+      ...{ setRenderTarget: nothing, setClearColor: nothing, clear: nothing },
+      render: () =>
+        shown.push(things.flatMap(({ material }) => (material.visible ? [material.name] : []))),
+    };
+    const eyes = new Eyes(renderer as unknown as WebGLRenderer, {}, new Map(), 0);
+    const sight: Sight = {
+      tell: nothing,
+      forget: nothing,
+      hold: () => true,
+      materialFor: ({ name }) => new RawShaderMaterial({ name }),
+      over: '',
+      uniforms: {},
+    };
+    // Things of one name share a program, as the walls of all houses do.
+    const programOf = ({ name }: Material): number => names.indexOf(name);
+    Object.assign(eyes, { made: { stores: () => sight }, work: new Work(), programOf });
+    const camera = new PerspectiveCamera();
+    const image = Object.assign(new Texture(), { image: { width: 8, height: 8 } });
+    const draw = (): Texture =>
+      eyes.draw({ scene, camera, image, each: (_, step) => step({} as Town) }, nothing);
+    eyes.set('stores', true);
+    draw();
+    while (eyes.advance(1) && shown.length < 200) {
+      expect(eyes.isSettled).toBe(false);
+      draw();
+    }
+    expect(eyes.isSettled).toBe(true);
+    return shown.map((one) => one.length);
+  };
+
+  it('meets one program in each picture, and stays faint until it has met them all', () => {
+    expect(meets(['wall', 'glass', 'post'])).toEqual([0, 1, 2, 3]);
+  });
+
+  it('does not wait for each of many models that share their programs', () => {
+    const models = Array.from({ length: 42 }, () => ['wall', 'glass', 'post']).flat();
+    expect(meets(models)).toEqual([0, 42, 84, 126]);
+  });
+});
+
+describe('an eye between pictures', () => {
+  /** An eye that needs three pieces of work for each state of a colony. */
+  const lazy = (): { eyes: Eyes; work: Work; told: unknown[] } => {
+    const [told, known]: [unknown[], Set<unknown>] = [[], new Set()];
+    const sight: Sight = {
+      prepare: ({ state }) =>
+        known.has(state)
+          ? null
+          : (function* () {
+              yield;
+              yield;
+              known.add(state);
+            })(),
+      tell: ({ state }) => told.push(state),
+      forget: () => undefined,
+      hold: () => true,
+      materialFor: () => null,
+      over: '',
+      uniforms: {},
+    };
+    const eyes = new Eyes(null as unknown as WebGLRenderer, {}, new Map(), 0);
+    const work = new Work();
+    Object.assign(eyes, { made: { stores: () => sight }, work });
+    return { eyes, work, told };
+  };
+  const town = {} as Town;
+  const colony = (state: string): ShownColony[] => [{ town, state } as unknown as ShownColony];
+  /** One picture of the page, and the work after it. */
+  const picture = async (eyes: Eyes, work: Work, state: string): Promise<void> => {
+    eyes.advance(OPENING_SECONDS);
+    eyes.follow(colony(state), {} as Moment);
+    work.finish();
+    await Promise.resolve();
+  };
+
+  it('opens after the picture that shows the touch, and once its work is done', async () => {
+    const { eyes, work, told } = lazy();
+    eyes.set('stores');
+    expect(eyes.advance(1)).toBe(false);
+    eyes.follow(colony('first'), {} as Moment);
+    expect(work.has('now')).toBe(true);
+    expect(eyes.advance(1)).toBe(false);
+    work.finish();
+    await Promise.resolve();
+    expect(eyes.advance(1)).toBe(true);
+    eyes.follow(colony('first'), {} as Moment);
+    expect(told).toEqual(['first']);
+  });
+
+  it('shows what was true until it has worked out what is', async () => {
+    const { eyes, work, told } = lazy();
+    eyes.set('stores');
+    for (let i = 0; i < 3; i += 1) await picture(eyes, work, 'first');
+    eyes.follow(colony('second'), {} as Moment);
+    expect(told).not.toContain('second');
+    work.finish();
+    await Promise.resolve();
+    eyes.follow(colony('second'), {} as Moment);
+    expect(told.at(-1)).toBe('second');
+  });
+
+  it('leaves the work of an eye that nobody wants any more', () => {
+    const { eyes, work } = lazy();
+    eyes.set('stores');
+    eyes.follow(colony('first'), {} as Moment);
+    eyes.set(null);
+    eyes.follow(colony('first'), {} as Moment);
+    expect(work.has()).toBe(false);
   });
 });
 

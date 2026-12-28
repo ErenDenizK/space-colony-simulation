@@ -43,6 +43,8 @@ export class Programs {
   private readonly renderer: WebGLRenderer;
   /** Materials whose program has not been sent yet, in the order in which they are needed. */
   private queue: Material[] = [];
+  /** Those among them that nobody waits for. */
+  private readonly unhurried = new Set<Material>();
   /** Materials whose program the card is making. */
   private readonly sent = new Set<Material>();
   /** The version of each material for which a program was sent. */
@@ -61,6 +63,12 @@ export class Programs {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Whether pictures come out while the card makes programs. The browser draws them on the thread that links
+   * programs, and a link waits there until its shaders are translated. So eighteen at once were one stop of
+   * 0.2 s, and those that nobody waits for go one at a time, between the pictures.
+   */
+  isSeen = false;
   private waiting: { materials: readonly Material[]; done: () => void }[] = [];
   /** Called when more programs are ready than before. */
   onReady: () => void = () => {};
@@ -77,9 +85,19 @@ export class Programs {
     const now = performance.now();
     if (!this.isBusy) this.lastAnswer = now;
     const queued = new Set(this.queue);
+    for (const one of materials) this.unhurried.delete(one);
     for (const one of wanted) if (!queued.has(one)) this.asked.set(one, now);
     this.queue = [...wanted, ...this.queue.filter((one) => !wanted.has(one))];
     this.go();
+  }
+
+  /** The same for what may only be needed later, behind all that waits already. */
+  prepareLast(materials: readonly Material[]): void {
+    const before = this.queue;
+    this.queue = [];
+    this.prepare(materials.filter((one) => !before.includes(one)));
+    for (const one of this.queue) this.unhurried.add(one);
+    this.queue = [...before, ...this.queue];
   }
 
   /** The same for materials that a picture has met and left out. */
@@ -94,6 +112,7 @@ export class Programs {
     this.versions = new WeakMap();
     this.asked = new WeakMap();
     this.queue = [];
+    this.unhurried.clear();
     this.sent.clear();
     this.isSilent = false;
   }
@@ -170,15 +189,21 @@ export class Programs {
           this.timer = null;
           this.work();
         },
-        this.queue.length > 0 ? 0 : ASKS_EVERY_MS,
+        this.queue.length > 0 && !this.keepsBack ? 0 : ASKS_EVERY_MS,
       );
+  }
+
+  /** Whether the next program lets the card finish what it has. */
+  private get keepsBack(): boolean {
+    return this.isSeen && this.sent.size > 0 && this.unhurried.has(this.queue[0]!);
   }
 
   /** Sends the next programs for a few milliseconds. */
   private send(): void {
     const start = performance.now();
-    while (this.queue.length > 0 && performance.now() - start < TASK_MS) {
+    while (this.queue.length > 0 && !this.keepsBack && performance.now() - start < TASK_MS) {
       const material = this.queue.shift()!;
+      this.unhurried.delete(material);
       this.carrier.material = material;
       this.versions.set(material, material.version);
       try {

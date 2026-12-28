@@ -70,6 +70,7 @@ import { Pointing } from './pointing.ts';
 import { Quiet } from './quiet.ts';
 import { shownOf, type Shown } from './reading.ts';
 import { Readings } from './readings.ts';
+import { rehearse } from './rehearsal.ts';
 import {
   HAS_FINGERS,
   Room,
@@ -110,6 +111,8 @@ export class Edges extends PlayFace {
   private failure = '';
   /** Whether the story lay open in the last picture. */
   private wasStory = false;
+  /** Whether a colony lived in the last picture. */
+  private wasLived = false;
 
   constructor(visit: Visit) {
     super(visit);
@@ -123,7 +126,7 @@ export class Edges extends PlayFace {
     this.tip = new Tip(this.room);
     this.beside = new Beside(this.room, visit, play, marks);
     const reach: Reach = {
-      goTo: (day) => visit.jumpTo(day),
+      goTo: (day) => visit.pullTo(day),
       on: (name, day, future) => {
         const run = future === 1 ? visit.other : visit.run;
         if (!run) return null;
@@ -139,6 +142,7 @@ export class Edges extends PlayFace {
     this.world = new World(this.room, visit, () => this.touch());
     this.state = new State(
       this.room,
+      visit.view.work,
       this.readings,
       reach,
       (key) => this.openWorld(key),
@@ -205,6 +209,10 @@ export class Edges extends PlayFace {
 
   protected update(): void {
     const { visit, play } = this;
+    // Whoever has settled wants to see the land, and not the values that led there.
+    const isLived = visit.run !== null;
+    if (isLived && !this.wasLived) this.world.close();
+    this.wasLived = isLived;
     this.dock.update();
     this.time.write(visit.run ? this.years : null, visit.day, this.dock.origin);
     this.distance.update();
@@ -255,6 +263,8 @@ export class Edges extends PlayFace {
   private writeReadings(): void {
     this.readings.write(this.shown, this.visit.day);
   }
+
+  readonly rehearse = rehearse;
 
   /** One planet leaves faster and faster, and the next one comes to rest, so space is hardly empty. */
   slideShare(passed: number, isLeaving: boolean): number {

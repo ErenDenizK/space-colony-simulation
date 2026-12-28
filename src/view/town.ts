@@ -47,7 +47,7 @@ import { GroundMap, nearPatch, NOTHING, touches, type Area } from './ground-map.
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -127,6 +127,8 @@ const AROUND = {
   /** Share of its color that this light keeps for eyes that have opened for the night. */
   color: 0.7,
 };
+/** Nothing of a town stands or flies higher above its middle than this, in meters. */
+const HIGHEST = 600;
 /** Number of soft lamps that light the air. The shaders count on it. */
 const GLOWS = 6;
 /** Things that hang in the air, stand indoors, or are too slim take no sky light from the ground. */
@@ -219,11 +221,15 @@ interface LampWindow {
 /** What has moved since the maps of shadows were last drawn. */
 type Changes = ReturnType<Copies['sortOut']>;
 
+/** What a map of shadows gets: all of it, or only what has changed. */
+type Renewal = 'all' | Changes;
+
 /**
- * What a map of shadows gets: all of it, only what has changed, or only what moves, because the rest
- * waits for its turn.
+ * What a map gets that still waits for its turn: what moves, and what has just come to rest. A house whose door
+ * has closed no longer counts as moving, and without it the light of its lamp would fall through its walls
+ * until the turn comes.
  */
-type Renewal = 'all' | 'moving' | Changes;
+export const whileWaiting = ({ hasRested }: Changes): Changes => ({ left: [], hasRested });
 
 /** How a map of the star was drawn when it was last drawn as a whole. */
 interface Drawn {
@@ -260,6 +266,8 @@ export interface StageTools {
     terrainDepth: RawShaderMaterial;
   };
   materialsFor: (model: ObjectModel) => ModelMaterials;
+  /** Whether something can be drawn with a material without waiting for the card. */
+  canDraw: (material: RawShaderMaterial) => boolean;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
   /** Width of the maps of the ground's skin, in texels. */
@@ -331,6 +339,8 @@ export class Town {
   private town = 0;
   /** Half the width of the settlement, in meters. */
   reach = 0;
+  /** The whole town is smaller than a point or behind the world, so that at most its lights show. */
+  private isAway = false;
   private lights = new Float32Array(0);
   private target: TargetWindow | null = null;
   /** The window that is seen from closest up. For the film, that is the target. */
@@ -401,6 +411,7 @@ export class Town {
       this.lines.add(copies.lines);
     }
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
+    this.settled.canDraw = tools.canDraw;
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -450,6 +461,21 @@ export class Town {
     // Each kind of group shares its parent only with the same groups of the other town.
     for (const group of [this.solids, this.depths, this.lines])
       for (const one of group.parent?.children ?? []) one.visible = one === group;
+  }
+
+  /**
+   * Leaves out all but the lights where nobody could make out the rest: far above the world, or
+   * behind it. `perRadian` is in pixels of the page.
+   */
+  recede({ look: { radius }, frame }: WorldData, eye: Vector3, perRadian: number): void {
+    const away = eye.length();
+    const high = Math.max(0, frame.distance - radius) + HIGHEST;
+    const isSpeck = 2 * this.town * perRadian < away;
+    // How far below the horizon of the middle an eye still sees the roofs at the edge.
+    const dip = this.town / radius + Math.sqrt((2 * high) / radius);
+    this.isAway = away > radius && (isSpeck || -eye.y / away > dip);
+    for (const { solids, lines } of [this.copies, this.traffic, this.strewn])
+      solids.visible = lines.visible = !this.isAway;
   }
 
   /** Puts it on these rafts, or on land. */
@@ -570,16 +596,20 @@ export class Town {
 
   /**
    * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
-   * first. All of them show what is there `atOnce`, or one after the other in the next pictures.
+   * first. All of them show what is there `atOnce`, or one after the other in the next pictures. The
+   * maps of the skin are `floorSize` texels wide, or not there if nothing in this picture reads them.
    */
   prepare(
     world: WorldData,
     eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView' | 'hand'>,
     ground: number,
     atOnce = true,
+    floorSize = this.tools.floorSize,
   ): void {
     // The ground throws shadows too, so it takes its shape first.
     const renewed = this.settled.prepare(nearPatch(eye, ground), atOnce);
+    const { canDraw, materials } = this.tools;
+    const [canSkin, canPool] = [this.floor.programs.every(canDraw), canDraw(materials.pools)];
     // The skin runs over the shape below it.
     const isSkin = ({ x, y, z }: Vector3): boolean =>
       z > 0 && renewed.some((area) => touches(area, x, y, z + BESIDE_SKIN));
@@ -589,14 +619,21 @@ export class Town {
       this.walksStale = false;
       this.floor.setWalks(...this.walked(), world.surface.footing);
     }
-    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    if (isFirm) {
+      const size = canSkin ? floorSize : 0;
+      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground, size);
+    }
     this.own.uFloorLeft = this.floor.left;
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
     if (this.copiesStale) this.arrangeCopies();
     this.noticeArrivals(atOnce);
-    this.keepShadows(world, eye.hand, this.chooseLamp(eye), atOnce);
+    const isBusy = this.chooseLamp(eye);
+    // Whatever has moved by then, the maps learn once somebody comes back. Until then, none is late.
+    if (this.isAway) this.isBehind = false;
+    else this.keepShadows(world, eye.hand, isBusy, atOnce);
     this.isBehind ||= this.settled.isBehind || this.arrived.size > 0;
+    this.isBehind ||= !canPool || (floorSize > 0 && !canSkin);
     const above = Math.max(eye.position.y - ground, 1);
     const around =
       lerp(
@@ -611,7 +648,7 @@ export class Town {
       this.around = around;
       this.poolsDrawn = false;
     }
-    if (!this.poolsDrawn) this.drawPools();
+    if (!this.poolsDrawn && canPool) this.drawPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 
@@ -632,6 +669,7 @@ export class Town {
    * meshes come before a moving eye needs them if it `asksAhead`.
    */
   choose(camera: PerspectiveCamera, perRadian: number, asksAhead = false): void {
+    if (this.isAway) return;
     this.copies.choose(camera, perRadian);
     if (asksAhead) this.copies.askAhead();
     this.traffic.choose(camera, perRadian);
@@ -786,6 +824,27 @@ export class Town {
   }
 
   /**
+   * Changes a few rows of `setSettlement`: how much of each stands, and which version it is. Nothing
+   * is laid out anew for that, so people may do it in any picture.
+   */
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    let hasChanged = false;
+    const placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      if (!now || (now.variant === p.variant && now.grown === this.grown[row])) return p;
+      hasChanged = true;
+      // Cloth takes light from the ground around it, as far as it hangs.
+      if (now.grown !== this.grown[row]) this.poolsStale = true;
+      this.grown[row] = now.grown;
+      return now.variant === p.variant ? p : { ...p, variant: now.variant };
+    });
+    if (!hasChanged) return;
+    this.placements = placements;
+    // The new copies tell which maps of shadows show it.
+    this.copiesStale = true;
+  }
+
+  /**
    * Lets what stands in the settlement move: doors, rotors, people in their rooms. Rows are those
    * of `setSettlement`. What is left out stands still again. Cheap enough for every frame.
    */
@@ -811,6 +870,13 @@ export class Town {
       .reduce((any, one) => any || one, isAny);
   }
 
+  /** What stands at one place, and then what is in its rooms. */
+  modelsAt(row: number): ObjectModel[] {
+    const guests = this.placements.filter(({ host }) => host === row);
+    const all = [this.placements[row]!, ...guests].map((p) => objectModel(p.kind, p.variant));
+    return [...new Set(all)];
+  }
+
   /**
    * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
    * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
@@ -831,7 +897,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        p.dug ? 2 : 1,
+        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,
       motion: p.motion,
@@ -939,7 +1005,9 @@ export class Town {
    */
   private chooseLamp({ position, hand }: Pick<EyePose, 'position' | 'hand'>): boolean {
     const { lamp: before, target, lampSeen: seen } = this;
-    if (hand) {
+    // Halfway back to the film, high over the roofs, it becomes the one at the end of the way. In
+    // front of the window, the light on the ground would change its shape.
+    if (hand && (hand.share ?? 1) === 1) {
       if (seen) {
         // In a larger picture, one window more or less with a sharp light does not show.
         if (hand.size > SHARP_LAMP_BELOW) return false;
@@ -1406,7 +1474,7 @@ export class Town {
     const changes = this.hasStepped || isAllAnew ? this.copies.sortOut(isAllAnew) : null;
     this.hasStepped = false;
     const renewalOf = (map: number, isNow: boolean): Renewal | null =>
-      isNow ? 'all' : changes && (turns.has(map) ? 'moving' : changes);
+      isNow ? 'all' : changes && (turns.has(map) ? whileWaiting(changes) : changes);
     const waits: Waiting[] = [];
     for (const i of all) {
       // Only these are fine enough for what moves.
@@ -1550,8 +1618,7 @@ export class Town {
       const beam = beamOf(camera);
       beams.push(beam);
       const changes = typeof renewal === 'string' ? null : renewal;
-      const isKept =
-        renewal === 'moving' || changes?.left.every((ball) => !beam.intersectsSphere(ball));
+      const isKept = changes?.left.every((ball) => !beam.intersectsSphere(ball));
       return this.keep(
         this.lampMap,
         {

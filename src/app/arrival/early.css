@@ -33,6 +33,11 @@ body {
   animation: slide-in 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
+#first-picture.goes {
+  opacity: 0;
+  transition: opacity 0.4s ease-in-out;
+}
+
 @keyframes slide-in {
   from {
     transform: translateX(120vw);
@@ -79,6 +84,16 @@ body {
   margin: 0 auto 14px;
   background: linear-gradient(90deg, transparent, #f3b56d, transparent);
   animation: at-work 2.4s ease-in-out infinite alternate;
+}
+
+/*
+ * What is counted fills the line. A graphics card that builds a program stops everything that moves by itself,
+ * also what the browser moves without the page.
+ */
+#first-words.counts::before {
+  background: linear-gradient(90deg, #f3b56d, #f3b56d) no-repeat left / calc(100% * var(--done)) 1px;
+  background-color: #ebe5da33;
+  animation: none;
 }
 
 .failed::before {
