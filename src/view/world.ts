@@ -13,7 +13,7 @@ import { Noise } from './noise.ts';
 import { tonesOf, type LandTones } from './afar.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaIce, type SeaIce } from './sea-ice.ts';
-import { seaCauses, seaScale, surfPeriod, type SeaCauses } from './sea.ts';
+import { seaCauses, seaScale, seaState, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
 import { kindsOf, sortByWater } from './open-sea.ts';
 import { surfDepth } from './water.ts';
@@ -21,7 +21,9 @@ import { refineSurf } from './shore-mesh.ts';
 import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
 import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
+import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
+import { tideAtSite } from '../core/planet/tide-at.ts';
 import {
   LAVA_LAKE,
   Terrain,
@@ -79,20 +81,18 @@ export interface WorldData {
   against: Site['against'];
   /** The land around the settlement and the waves that reach it, or null where decks float. */
   lay: Lay | null;
+  /** What the tide bares, or null. A trial. */
+  bed: SeaBed | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
 
-/** What is being worked out about a world, in this order. A sea of clouds has no land. */
-export type WorldStep = 'place' | 'air' | 'land' | 'clouds';
+/** How far the tide has fallen, as a share of all that it falls at this place. */
+export interface Tide {
+  fallen: number;
+}
 
-/** Works out a world. `tell` hears of each step as it begins. */
-export function buildWorld(
-  planet: Planet,
-  segments: number,
-  tell: (step: WorldStep) => void = () => {},
-): WorldData {
-  tell('place');
+export function buildWorld(planet: Planet, segments: number, tide?: Tide): WorldData {
   const facts = derivePlanet(planet.parameters);
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
@@ -107,7 +107,6 @@ export function buildWorld(
       : site.front;
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
-  tell('air');
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
   const sea = seaCauses(
@@ -116,7 +115,15 @@ export function buildWorld(
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
-  if (!look.cloudWorld) tell('land');
+  const bed =
+    sea && tide && !look.landless && !look.cloudWorld
+      ? bareBed(planet, facts, terrain, frame, front, sea)
+      : null;
+  if (bed && tide) {
+    lower(bed, bed.tide * tide.fallen);
+    terrain.bed = { map: bed, frame };
+  }
+  const ebb = bed?.ebb ?? 0;
   const lay = look.landless
     ? openLay(frame.distance, sea)
     : look.cloudWorld
@@ -124,9 +131,16 @@ export function buildWorld(
       : layAround(terrain, frame, sea);
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
-  const mesh = sea && lay && segments >= FINE_SEGMENTS ? refineSurf(rings, lay) : rings;
-  tell('clouds');
-  const clouds = buildCloudMap(look, planet.parameters, frame);
+  const mesh =
+    sea && lay && segments >= FINE_SEGMENTS
+      ? refineSurf(
+          rings,
+          lay,
+          bed
+            ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
+            : undefined,
+        )
+      : rings;
   return {
     look,
     air,
@@ -136,16 +150,17 @@ export function buildWorld(
     frame,
     heights: heightsOf(terrain),
     mesh: sea
-      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0))
+      ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds,
+    clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
     ice: seaIce(look.key, facts, look.grain.pits),
-    seaRadius: look.radius + terrain.seaLevel,
+    seaRadius: look.radius + terrain.seaLevel - ebb,
+    bed,
     front,
     against,
     soil: soilAround(terrain, frame),
@@ -266,9 +281,9 @@ function openLay(distance: number, sea: SeaCauses | null): Lay {
 }
 
 function layAround(terrain: Terrain, frame: SiteFrame, sea: SeaCauses | null): Lay {
-  const size = 400;
-  // Far enough for the heap of soil outside a large town.
-  const half = 600;
+  // Far enough for the heap of soil outside a large town, and for a flat that the tide leaves.
+  const half = terrain.bed ? 900 : 600;
+  const size = (400 * half) / 600;
   const heights = new Float32Array(size * size);
   const aboveSea = new Float32Array(size * size);
   for (let row = 0; row < size; row += 1)
@@ -310,6 +325,7 @@ export function terrainOf(world: WorldData): Terrain {
   const terrain = new Terrain(world.look);
   if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
   if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
+  if (world.bed) terrain.bed = { map: world.bed, frame: world.frame };
   return terrain;
 }
 
@@ -342,9 +358,92 @@ export function shoreAt(
   x: number,
   z: number,
 ): { wet: boolean; aboveSea: number } {
-  const { aboveSea } = terrain.sample(directionFromSite(world.frame, x, 0, z), 2);
+  // People build, and stones gather, by the high water, wherever the sea stands now.
+  const aboveSea =
+    terrain.sample(directionFromSite(world.frame, x, 0, z), 2).aboveSea - (world.bed?.ebb ?? 0);
   return { wet: aboveSea < 0, aboveSea };
 }
+
+/** Height of the ground, or of the high water over it, for whoever plans a town. */
+export function planGroundAt(world: WorldData, terrain: Terrain, x: number, z: number): number {
+  const { height } = terrain.sample(directionFromSite(world.frame, x, 0, z), 2);
+  return inFrame(
+    terrain,
+    world.frame,
+    x,
+    z,
+    world.bed ? Math.max(height, terrain.seaLevel) : height,
+  );
+}
+
+/** The middle of the bed's map lies this share of its half width before the town. */
+const BED_AHEAD = 0.68;
+
+function bareBed(
+  planet: Planet,
+  facts: PlanetFacts,
+  terrain: Terrain,
+  frame: SiteFrame,
+  front: number,
+  sea: SeaCauses,
+): SeaBed | null {
+  const tide = tideAtSite(planet.parameters, facts.radiusKilometers);
+  if (tide < 1) return null;
+  const half = bedHalf(tide);
+  const middle = [Math.sin(front) * BED_AHEAD * half, Math.cos(front) * BED_AHEAD * half] as const;
+  const cells = 256;
+  const natural = new Float32Array(cells * cells);
+  for (let row = 0; row < cells; row += 1)
+    for (let i = 0; i < cells; i += 1) {
+      const x = middle[0] + ((i + 0.5) / cells - 0.5) * 2 * half;
+      const z = middle[1] + ((row + 0.5) / cells - 0.5) * 2 * half;
+      natural[row * cells + i] = terrain.sample(directionFromSite(frame, x, 0, z), 6).aboveSea;
+    }
+  const bed = layBed(natural, cells, middle, half, {
+    key: planet.id,
+    tide,
+    waves: seaState(sea, seaScale(sea), 0).heightMeters,
+  });
+  bed.skyline.set(skylineFrom(terrain, frame, 250 * Math.sin(front), 250 * Math.cos(front)));
+  return bed;
+}
+
+/** How high the land stands in each direction, seen from the level of the sea. See `SeaBed.skyline`. */
+function skylineFrom(terrain: Terrain, frame: SiteFrame, x0: number, z0: number): Float32Array {
+  const heights = new Float32Array(360);
+  const own = inFrame(terrain, frame, x0, z0, terrain.seaLevel);
+  for (let degree = 0; degree < 360; degree += 1) {
+    const [s, c] = [Math.sin((degree * Math.PI) / 180), Math.cos((degree * Math.PI) / 180)];
+    let highest = -Math.PI / 2;
+    for (let away = 120; away < 40_000; away *= 1.07) {
+      const [x, z] = [x0 + s * away, z0 + c * away];
+      const { height } = terrain.sample(directionFromSite(frame, x, 0, z), Math.max(4, away / 60));
+      highest = Math.max(highest, Math.atan2(inFrame(terrain, frame, x, z, height) - own, away));
+    }
+    heights[degree] = highest;
+  }
+  return heights;
+}
+
+/** The ground between high and low water, as the finer mesh needs it. */
+function baredAt(
+  terrain: Terrain,
+  frame: SiteFrame,
+  bed: SeaBed,
+): (x: number, z: number) => { y: number; sea: number } | null {
+  return (x, z) => {
+    const own = bedAt(bed, x, z);
+    if (own === null || own >= 0) return null;
+    const height = terrain.seaLevel + Math.max(own, -bed.ebb);
+    return { y: inFrame(terrain, frame, x, z, height), sea: own + bed.ebb };
+  };
+}
+
+/** The block that every shader reads. Whoever needs the same places on the processor asks here too. */
+export function noiseBlock(): Uint8Array<ArrayBuffer> {
+  return (block ??= buildNoiseBlock(64));
+}
+let block: Uint8Array<ArrayBuffer> | null = null;
 
 /** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */
 export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {

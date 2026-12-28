@@ -32,7 +32,7 @@ import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
+import { meshesArrived } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
@@ -229,7 +229,6 @@ export class ShownColony {
   private readonly stores = new Following();
   private readonly shelves = new Steady();
   private readonly heaped = new Following();
-  private isHeapQuiet = false;
   /** How far the ship is away from its pad. */
   private readonly away = new Following();
   private readonly spinning = new Spinning();
@@ -636,9 +635,8 @@ export class ShownColony {
     );
     this.stores.follow(ONLY, [this.storesNow(seconds)], seconds, () => STORES_SECONDS);
     const soil = heapOn(this.day);
-    const isLittle = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
-    this.isHeapQuiet = isLittle;
-    const heaping = isLittle ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
+    const isQuiet = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
+    const heaping = isQuiet ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
     this.heaped.follow(ONLY, [soil], seconds, () => heaping);
     this.fallen.follow(
       names,
@@ -657,18 +655,15 @@ export class ShownColony {
 
   /** Whether something in the picture is still on its way to the day that is shown. */
   get isUnfolding(): boolean {
-    return !this.isStill || !this.heaped.isSettled;
-  }
-
-  /** Whether nothing is on its way that anybody would see, but perhaps a little soil. */
-  get isQuiet(): boolean {
-    return this.isStill && (this.isHeapQuiet || this.heaped.isSettled);
-  }
-
-  /** Whether everything but the heap is where it should be. */
-  private get isStill(): boolean {
-    const { away, risen, fallen, burning, stores, rooms } = this;
-    return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
+    return [
+      this.away,
+      this.risen,
+      this.fallen,
+      this.burning,
+      this.stores,
+      this.heaped,
+      this.rooms,
+    ].some(({ isSettled }) => !isSettled);
   }
 
   /** The house that the descent ends at. */
@@ -1189,10 +1184,8 @@ export class ShownColony {
     const { settled } = this.reading.layout;
     if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
     settled.guessedAt = meshesArrived();
-    // The ground moves once, when the last outline is there. One that is lost holds up no other.
-    const { isGuessed, vague } = settled;
-    const isKnown = meshesOnTheWay() > 0 ? vague.every(isExact) : vague.some(isExact);
-    if (!isGuessed && !isKnown) return;
+    // What is far away never needs a finer mesh, so only an arrival that says more counts.
+    if (!settled.isGuessed && !settled.vague.some(isExact)) return;
     settled.key = '';
     this.settleGround();
   }
