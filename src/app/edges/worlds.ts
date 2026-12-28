@@ -17,7 +17,7 @@ import type { Visit } from '../visit.ts';
 import { Flight, cornerGlobe, holdCorner } from './flight.ts';
 import { Layers } from './layers.ts';
 import { key, mark, show } from './parts.ts';
-import { HAS_FINGERS, KEY, type Room, edge, isNarrow } from './room.ts';
+import { EDGE, type Room } from './room.ts';
 
 /** The hour at which the small planets are drawn: most of them in the light. */
 export const HOUR = 0.38;
@@ -25,7 +25,7 @@ export const HOUR = 0.38;
 const SMALL = 18;
 const LARGE = 38;
 /** Distance from one world to the next. */
-const PITCH = HAS_FINGERS && !isNarrow() ? KEY : 28;
+const PITCH = 28;
 /** How far from the mouse a world still answers, in worlds. */
 const REACH = 1.4;
 /** How far the world under the mouse rises, in pixels, and the distance from it to its words. */
@@ -74,7 +74,7 @@ export class WorldRow {
   private readonly visit: Visit;
   private readonly places: Place[] = [];
   /** The planet that was imagined last. It stays in the row, so that one can come back to it. */
-  private readonly imagined: Globe;
+  private readonly imagined = new Globe(LARGE);
   private imaginedPlanet: Planet | null = null;
   private readonly imaginedPlace: Place;
   private readonly unknown: Place;
@@ -93,10 +93,8 @@ export class WorldRow {
   constructor(room: Room, visit: Visit, onArrival: () => void) {
     this.visit = visit;
     this.onArrival = onArrival;
-    const { work } = visit.view;
-    this.imagined = new Globe(LARGE, work);
     for (const planet of PRESETS) {
-      const globe = new Globe(LARGE, work);
+      const globe = new Globe(LARGE);
       globe.show(planet, derivePlanet(planet.parameters), HOUR);
       this.places.push(this.place(planet.name, globe.node, () => planet));
     }
@@ -155,8 +153,7 @@ export class WorldRow {
   private beImagined(planet: Planet): void {
     const { imaginedPlace } = this;
     this.imaginedPlanet = planet;
-    // It flies to its corner soon, so it has to be there.
-    this.imagined.show(planet, derivePlanet(planet.parameters), HOUR, undefined, true);
+    this.imagined.show(planet, derivePlanet(planet.parameters), HOUR);
     mark(imaginedPlace.key, 'aria-label', planet.name);
     show(imaginedPlace.key, true);
     imaginedPlace.born.jump(0);
@@ -251,7 +248,7 @@ export class WorldRow {
     told.show(make('div', {}, make('b', { text: name }), make('p', { text: line })));
     words.measure();
     const { left, top, width } = place.key.getBoundingClientRect();
-    const half = told.node.offsetWidth / 2 + edge.left;
+    const half = told.node.offsetWidth / 2 + EDGE;
     const at = {
       left: clamp(left + width / 2, half, innerWidth - half),
       top: top + PITCH / 2 - RISE - LARGE / 2 - AWAY,
