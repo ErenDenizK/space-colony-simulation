@@ -3265,7 +3265,7 @@ export class Stage {
     const altitude = altitudeOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
     shared.uFar!.value = farShare(altitude, look);
     const tune = (globalThis as { tune?: number[] }).tune ?? [];
-    const [on = 1, parts = 3, tall = 2.2, lumps = 0.9, a = 2, b = 1, c = 1, d = 1] = tune;
+    const [on = 1, parts = 3, tall = 2.2, lumps = 0.9, a = 2, b = 1, c = 1.4, d = 2] = tune;
     (shared.uTune!.value as Vector4).set(on, parts, tall, lumps);
     (shared.uTuneB!.value as Vector4).set(a, b, c, d);
     shared.uAfar!.value = afarShare(altitude);

@@ -382,6 +382,8 @@ const float TORN = 0.9;
 const float TORN_AWAY = 0.1;
 /** Lumps are smaller than a step of the march. A step with cloud in it is cut in so many parts. */
 #define CLOUD_PARTS 4
+/** Looks at the skin of a body, after its place is known to one part of a step. */
+#define SKIN_LOOKS 2
 /** Meters between samples around a border, once steps are cut in parts. */
 float grainOfParts(float grain) {
   // Curls that the first look has not counted on must not come in.
@@ -773,7 +775,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // its side even to an eye above it, so it keeps some of them. A closed sky shows only its top.
   float topped = lookingDown * mix(0.4, 1.0, smoothstep(0.4, 0.8, uCloud.x));
   int parts = bodied ? int(uTune.y) : tearing() > 0.0 ? CLOUD_PARTS : 1;
-  float grain = bodied ? dt / uTune.y : mix(dt, dt / float(CLOUD_PARTS), tearing());
+  float grain = bodied ? 0.6 * dt / uTune.y : mix(dt, dt / float(CLOUD_PARTS), tearing());
   Spot next = cloudSpot(p, dt);
   next.grain = grainOfParts(next.grain);
   vec3 after;
@@ -802,6 +804,27 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       if (j > 0) before = after;
       after = cloudSides(far, grain) - vec3(gap, 0.0, 0.0);
       if (least(max(before, after)) <= 0.0) continue;
+      float skips = 0.0;
+      if (bodied && least(before) < 0.0 && least(after) > 0.0) {
+        // The eye sees the skin of a body and nothing else of it. On a straight line between two samples it
+        // would lie a little wrong, by another bit in each part, and rings would run around the cloud.
+        vec2 at = vec2(0.0, 1.0);
+        vec2 worth = vec2(least(before), least(after));
+        vec3 inner = after;
+        vec3 outer = before;
+        for (int k = 0; k < SKIN_LOOKS; k++) {
+          float m = mix(at.x, at.y, clamp(worth.x / (worth.x - worth.y), 0.15, 0.85));
+          vec3 look = cloudSides(bodySpot(from + ray * (begin + m * part), grain), grain) - vec3(gap, 0.0, 0.0);
+          float v = least(look);
+          if (v > 0.0) { at.y = m; worth.y = v; inner = look; } else { at.x = m; worth.x = v; outer = look; }
+        }
+        float root = worth.x / (worth.x - worth.y);
+        skips = mix(at.x, at.y, root);
+        before = max(mix(outer, inner, root), 0.0);
+        begin += skips * part;
+      }
+      float whole_ = part;
+      float part = whole_ * (1.0 - skips);
       vec3 slope = after - before;
       float enter = 0.0;
       float leave = 1.0;
@@ -940,19 +963,21 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       if (bodied) {
         // Shade is asked for where parts of the way meet, and counts as a straight line between them. Asked for
         // once in each part, it would leap from one to the next, and rings would lie on the cloud.
-        float s0 = shadeAt == i * 16 + j ? shadeNext : bodyShade(from + ray * begin);
+        float s0 = skips <= 0.0 && shadeAt == i * 16 + j ? shadeNext : bodyShade(from + ray * begin);
         shadeNext = bodyShade(from + ray * (begin + part));
         shadeAt = i * 16 + j + 1 == i * 16 + parts ? (i + 1) * 16 : i * 16 + j + 1;
         shade = mix(s0, shadeNext, mix(enter, leave, 1.0 / (2.0 + thick)));
         lit = direct * comesIn * slopes.x
-          * (phase * exp(-shade) + soft * bounced * uTuneB.z * (0.75 * exp(-0.4 * shade) + 0.35 * exp(-0.1 * shade)));
+          * (phase * exp(-shade) + soft * bounced * uTuneB.z * (0.85 * exp(-0.45 * shade) + 0.2 * exp(-0.08 * shade)));
       }
       float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
       vec3 sky = uStarLight * skyAt(height, sine) / PI;
       vec3 around = (body * sky * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h)) * 0.55;
       if (bodied) {
         float over = max((before + slope * 0.5 * (enter + leave)).z, 0.0) * 0.15;
-        around = (sky * (0.22 + 0.9 * exp(-2.5 * uTuneB.y * over)) + uNight * 0.8) * 0.55;
+        // Its base gets what the ground and the water below send back, and what has found a way through.
+        vec3 back = uStarLight * (starlightAt(height, sine) * max(sine, 0.0) + skyAt(height, sine)) / PI;
+        around = sky * (0.1 + 0.5 * exp(-2.5 * uTuneB.y * over)) + back * 0.13 + uNight * 0.45;
       }
       if (uFar > 0.0) {
         // From orbit a cloud sends back the share of its light that its depth asks for. The march adds
