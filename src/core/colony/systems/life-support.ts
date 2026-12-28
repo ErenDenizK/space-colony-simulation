@@ -40,14 +40,15 @@ import {
   type DeathCause,
   type EventCause,
 } from '../types.ts';
+import { barnShare, follows, wayCause, waterNear, withoutShelter } from '../ways.ts';
 import { powerCauses } from './power.ts';
 
 /** Days of use that the colony tries to keep in store. */
 export const WATER_TARGET_DAYS = 120;
 export const OXYGEN_TARGET_DAYS = 90;
 /** A careful council fills larger barns. */
-export function foodTargetDays(caution: number): number {
-  return 110 + 300 * caution;
+export function foodTargetDays(caution: number, share = 1): number {
+  return (110 + 300 * caution) * share;
 }
 
 export interface DailyNeeds {
@@ -107,7 +108,7 @@ function winWater(context: ColonyContext, daily: DailyNeeds): void {
   }
   output *=
     (state.power.lifeSupport * (0.2 + 0.8 * state.labor.coverage.miner) * STEP_DAYS) /
-    state.site.waterEffort;
+    (state.site.waterEffort * waterNear(state));
   const won = Math.min(room + daily.water * STEP_DAYS, output);
   if (won > 0) {
     move(state, 'water won', { water: won });
@@ -210,6 +211,7 @@ export const lifeSupportSystem: ColonySystem = {
     'air',
     'farm',
     'ship',
+    'ways',
   ],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
@@ -223,7 +225,8 @@ export const lifeSupportSystem: ColonySystem = {
     // The colony lets beds rest when its stores are full.
     const wanted = Math.max(
       0,
-      daily.food * (foodTargetDays(state.society.caution) + sealedDays(state)) - state.stocks.food,
+      daily.food * (foodTargetDays(state.society.caution, barnShare(state)) + sealedDays(state)) -
+        state.stocks.food,
     );
     const picked = Math.min(harvest, wanted + daily.food * STEP_DAYS);
     if (picked > 0) move(state, 'food grown', { food: picked });
@@ -238,9 +241,10 @@ export const lifeSupportSystem: ColonySystem = {
     const foodDays = state.stocks.food / Math.max(daily.food, 1e-6);
     reportShortages(context, daily, { missingOxygen, missingWater, missingFood, foodDays });
 
+    const shelter = withoutShelter(state, context.experiment.colony.crew);
     sufferLack(
       context,
-      missingOxygen,
+      missingOxygen * shelter,
       0.85,
       'suffocation',
       shortageCause(state, 'oxygen'),
@@ -278,7 +282,7 @@ export const lifeSupportSystem: ColonySystem = {
     }
     sufferLack(
       context,
-      cold,
+      cold * shelter,
       0.3,
       outside < 292 ? 'cold' : 'heat',
       shortageCause(state, 'warmth'),
@@ -363,7 +367,12 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
       lost: sick
         ? sick.share * Math.min(1, blight ? 1 : healing) * lasted(state.log[sick.event]?.day)
         : 0,
-      causes: sick ? [{ event: sick.event }] : [],
+      causes: sick
+        ? [
+            { event: sick.event },
+            ...(follows(state, 'one-roof') ? wayCause(state, 'one-roof') : []),
+          ]
+        : [],
     },
     {
       lost: 1 - growing / needed,

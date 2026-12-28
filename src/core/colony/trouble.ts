@@ -15,6 +15,7 @@ import {
   structureName,
 } from './colony.ts';
 import { blameLapse, praiseRule, ruleOf } from './rules.ts';
+import { hurtShare } from './ways.ts';
 import type {
   ColonyContext,
   ColonyState,
@@ -67,7 +68,7 @@ export function breakStructure(
 ): number {
   const event = stopStructure(context, structure, causes, text, weight);
   // Most breakdowns are a pump or a door. One in four is a hole in the wall.
-  if (luck(context, 'hole', structure.id).chance(0.25)) {
+  if (luck(context, 'hole', structure.id).chance(0.25 * hurtShare(structure.manner, 'hole'))) {
     // Where every door is watched, the next one is shut in time.
     loseAir(context, structure, context.state.air.strict === null ? 0.5 : 0.2);
     if (structure.kind === 'house') breachHouse(context, structure, event);
@@ -146,7 +147,10 @@ const ROW_DANGER = 0.5;
 function loseRow(context: ColonyContext, house: Structure, event: number, learned: number): void {
   const { state } = context;
   const houses = standing(state, 'house');
-  const length = Math.max(2, Math.round(Math.sqrt(houses.length)));
+  // Farms stand alone, and under one roof every room leads to the next.
+  if (house.manner?.homes === 'farms') return;
+  const reach = house.manner?.homes === 'one-roof' ? 1.6 : 1;
+  const length = Math.max(2, Math.round(Math.sqrt(houses.length) * reach));
   const start = Math.floor(houses.indexOf(house) / length) * length;
   const row = new Set(houses.slice(start, start + length).map(({ id }) => id));
   const sleepers = living(state).filter((person) => row.has(currentHome(person) ?? -1));

@@ -154,6 +154,7 @@ export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   milestone: PLAIN,
   election: PLAIN,
   rule: PLAIN,
+  way: { ...PLAIN, first: true },
   intervention: PLAIN,
   end: PLAIN,
 };

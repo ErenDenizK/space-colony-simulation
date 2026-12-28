@@ -3,6 +3,7 @@
 import { clamp, exp, smoothstep } from '../math.ts';
 import { RandomStream, openKey, type KeyPart } from '../random.ts';
 import { stakeOut } from './sites.ts';
+import { costOf, mannerNow } from './ways.ts';
 import { FLOATING_MATERIAL_SHARE, STRUCTURE_TYPES, type StructureType } from './content.ts';
 import {
   DAYS_PER_YEAR,
@@ -307,7 +308,9 @@ export function materialFor(context: ColonyContext, kind: StructureKind): number
   // Whatever has to float is built light, all but the rafts that carry it.
   const light = context.facts.site.kind !== 'ground' && kind !== 'raft';
   const share = light ? FLOATING_MATERIAL_SHARE : 1;
-  return STRUCTURE_TYPES[kind].material * share;
+  return (
+    STRUCTURE_TYPES[kind].material * share * costOf(kind, mannerNow(context.state, kind)).material
+  );
 }
 
 /**
@@ -366,6 +369,7 @@ export function addStructure(
     crew: site.crew,
     spells: site.spells,
     growth: site.growth,
+    ...(site.manner ? { manner: site.manner } : {}),
     status: 'working',
     condition: 1,
     durability: clamp(

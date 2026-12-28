@@ -32,6 +32,7 @@ import { townsCount } from '../counted.ts';
 import { YOURS, isYours } from '../events.ts';
 import { longNight, watchLongNight } from '../polar-night.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
+import { hurtShare, wayCause } from '../ways.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -236,6 +237,7 @@ function runStorms(context: ColonyContext): void {
     strength,
   };
   environment.storms.push({ ...environment.storm });
+  hitTheOpen(context, event, strength, force);
 
   if (floating) {
     for (const envelope of state.structures) {
@@ -249,6 +251,29 @@ function runStorms(context: ColonyContext): void {
         );
       }
     }
+  }
+}
+
+/** Share of the buildings in the open that an ordinary hurricane, or its sea, breaks (invented). */
+const OPEN_BREAKS = 0.045;
+
+/** Who builds near the water and the light is in the way of the next great storm. */
+function hitTheOpen(context: ColonyContext, event: number, strength: number, force: number): void {
+  const { state, facts } = context;
+  if (strength < GREAT_STORM || facts.site.kind !== 'ground') return;
+  const isFlood = facts.water === 'sea';
+  const chance = OPEN_BREAKS * strength * (isFlood ? 1.5 : Math.min(1, force));
+  let first = true;
+  for (const structure of state.structures) {
+    if (structure.manner?.depth !== 'open' || structure.status !== 'working') continue;
+    if (!luck(context, 'open', structure.id).chance(chance)) continue;
+    const name = structureName(structure);
+    const text = isFlood
+      ? `The sea comes over the wall and stands in ${name}.`
+      : `The storm tears the roof of ${name}.`;
+    const causes = [{ event }, ...wayCause(state, 'open')];
+    breakStructure(context, structure, causes, text, first ? 1 : 0);
+    first = false;
   }
 }
 
@@ -461,7 +486,10 @@ function runQuakes(context: ColonyContext): void {
   if (strength < 0.7) return;
   const cracked = state.structures.filter((structure) => {
     if (structure.status !== 'working') return false;
-    const weakness = (0.5 + (1 - structure.condition)) * typeOf(structure).quakeWeakness;
+    const weakness =
+      (0.5 + (1 - structure.condition)) *
+      typeOf(structure).quakeWeakness *
+      hurtShare(structure.manner, 'quake');
     const chance = clamp(0.03 * strength * weakness, 0, 0.5);
     return luck(context, 'quake-damage', structure.id).chance(chance);
   });
@@ -498,6 +526,9 @@ function runImpacts(context: ColonyContext): void {
   if (targets.length === 0) return;
   const target = yours ? state.structures[yours.structure] : random.pick(targets);
   if (!target || target.status === 'ruined' || !stonesFall(facts)) return;
+  // Most of what falls stops in the rock above a house.
+  if (!yours && !luck(context, 'cover', target.id).chance(hurtShare(target.manner, 'stone')))
+    return;
   const event = ruinStructure(
     context,
     target,
@@ -527,7 +558,7 @@ export function isDusty(context: ColonyContext): boolean {
 export const environmentSystem: ColonySystem = {
   id: 'environment',
   purpose: 'Decides what the planet and its star do to the colony.',
-  reads: ['clock', 'people', 'structures', 'rules', 'air'],
+  reads: ['clock', 'people', 'structures', 'rules', 'air', 'ways'],
   writes: ['environment', 'structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);

@@ -35,6 +35,7 @@ import {
   type Person,
   type Site,
 } from '../types.ts';
+import { contactShare, doseAtHome as doseAtHomeShare } from '../ways.ts';
 import { lonelyRisk, lossOf } from './ties.ts';
 import { OUTSIDE, WORKING_AGE, worksOutside } from './labor.ts';
 import { NO_CHILDREN } from './population.ts';
@@ -177,6 +178,7 @@ export const healthSystem: ColonySystem = {
     const people = living(state);
     if (people.length === 0) return;
     const care = medicalCare(context);
+    const below = doseAtHomeShare(state);
     const years = STEP_DAYS / DAYS_PER_YEAR;
     const { site } = facts;
     const cover = coverAt(site.kind);
@@ -213,7 +215,8 @@ export const healthSystem: ColonySystem = {
       const infection = random.uniform();
       const survival = random.uniform();
 
-      person.doseMilliSievert += (worksOutside(state, person) ? doseAtWork : doseAtHome) * years;
+      person.doseMilliSievert +=
+        (worksOutside(state, person) ? doseAtWork : doseAtHome * below) * years;
       const best = clamp(
         1 -
           Math.max(0, age - 45) * 0.008 -
@@ -408,6 +411,7 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
         spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
         lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
       };
+  society.outbreak.spread = Math.min(0.75, society.outbreak.spread * contactShare(state));
   const serious = plague || severity > 0.7;
   if (ruleOf(state, 'distance')) {
     society.outbreak.spread *= DISTANCE_SPREAD;

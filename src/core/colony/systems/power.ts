@@ -36,6 +36,7 @@ import {
   type PowerState,
   type StructureKind,
 } from '../types.ts';
+import { builtShare, heatShare, powerYield } from '../ways.ts';
 import { isDusty } from './environment.ts';
 import { INDUSTRY_KINDS, industryLoad } from './industry.ts';
 
@@ -119,14 +120,21 @@ export function climateKilowatts(outside: number, airDensity: number): number {
 
 /** Heating or cooling for one house now, in kilowatts. */
 export function houseClimatePower(context: ColonyContext): number {
-  return climateKilowatts(outsideKelvin(context), context.facts.site.airDensity);
+  return (
+    climateKilowatts(outsideKelvin(context), context.facts.site.airDensity) *
+    heatShare(context.state)
+  );
 }
 
 /** Share of a greenhouse's light that the star supplies for free. */
 export function naturalCropLight(context: ColonyContext): number {
   const { facts, state } = context;
   if (!facts.star) return 0;
-  const light = facts.site.panelLight * state.environment.lightFactor;
+  // Beds below the ground grow under lamps alone.
+  const light =
+    facts.site.panelLight *
+    state.environment.lightFactor *
+    (1 - builtShare(state, 'greenhouse', 'dig'));
   return clamp(((light * facts.star.plantLightQuality) / CROP_LIGHT) * 0.65, 0, 0.75);
 }
 
@@ -196,9 +204,12 @@ export interface PowerSupply {
 export function measurePowerSupply(context: ColonyContext): PowerSupply {
   const { state, facts } = context;
   const hands = state.labor.coverage.engineer;
-  const care = 0.75 + 0.25 * hands;
+  const care = (0.75 + 0.25 * hands) * powerYield(state);
   // Dust settles on panels that nobody wipes.
-  const wiped = isDusty(context) && facts.site.pressureBar > 0.001 ? 0.55 + 0.45 * hands : care;
+  const wiped =
+    isDusty(context) && facts.site.pressureBar > 0.001
+      ? (0.55 + 0.45 * hands) * powerYield(state)
+      : care;
   let solar = 0;
   let steady = 0;
   for (const kind of GENERATORS) {
@@ -254,6 +265,7 @@ function describeWeakPower(context: ColonyContext, demand: number, generation: n
 function explainPowerShortage(context: ColonyContext): EventCause[] {
   const { state, facts } = context;
   const causes = outageCauses(state, [...GENERATORS, 'battery-bank']);
+  if (state.ways.dark) causes.unshift({ event: state.ways.dark.event });
   if (state.environment.storm && facts.site.panelLight > 0) {
     if (structuresOf(state, 'solar-field').length > 0) {
       causes.unshift({ event: state.environment.storm.event });
@@ -308,6 +320,7 @@ export const powerSystem: ColonySystem = {
     'supply',
     'projects',
     'ship',
+    'ways',
   ],
   writes: ['power', 'shortages', 'log'],
   step(context) {

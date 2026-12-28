@@ -5,6 +5,7 @@ import { chanceWithin } from '../../random.ts';
 import { holdElection } from './council.ts';
 import { roomForAll } from './supply.ts';
 import { exodus, griefOf } from './ties.ts';
+import { cautionOfCourse, learningShare, moodOfHomes } from '../ways.ts';
 import { WORKING_AGE } from './labor.ts';
 import { HOUSE_CROWDED } from '../content.ts';
 import { shipBeds } from '../home-ship.ts';
@@ -94,7 +95,8 @@ function updateMood(context: ColonyContext, people: readonly Person[]): void {
   );
   const lost = 1 - people.length / most;
   const emptiness = 0.2 * lost * lost;
-  const shared = 0.68 - load * 0.55 - emptiness - 0.18 * society.rationing - dark - alone;
+  const shared =
+    0.68 - load * 0.55 - emptiness - 0.18 * society.rationing - dark - alone + moodOfHomes(state);
   // A bunk in the ship is not a home, but it is dry, warm, and one's own.
   const without = shipBeds(state) > 0 ? -0.06 : -0.12;
   const onFloor = shareOnFloor(state, people);
@@ -136,7 +138,7 @@ function shareOnFloor(state: ColonyState, people: readonly Person[]): ReadonlyMa
 function updateCaution(context: ColonyContext): void {
   const { state } = context;
   const { society } = state;
-  const base = society.council.caution * 0.75;
+  const base = clamp(society.council.caution * 0.75 + cautionOfCourse(state), 0, 1);
   const years = STEP_DAYS / DAYS_PER_YEAR;
   society.caution += (base - society.caution) * (years / 11);
   for (let i = state.log.length - 1; i >= 0; i -= 1) {
@@ -165,6 +167,7 @@ function updateKnowledge(context: ColonyContext, people: readonly Person[]): voi
   const kept = knowledgeKept(experts);
   const gain =
     0.022 *
+    learningShare(state) *
     power(experts / 25, 0.45) *
     schooled *
     state.labor.coverage.teacher *
@@ -311,7 +314,7 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
 export const societySystem: ColonySystem = {
   id: 'society',
   purpose: 'Follows mood, caution, and knowledge, and what people do when hope runs out.',
-  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages', 'ties', 'ship'],
+  reads: ['clock', 'structures', 'labor', 'supply', 'history', 'shortages', 'ties', 'ship', 'ways'],
   writes: ['society', 'people', 'log'],
   step(context) {
     const people = living(context.state);

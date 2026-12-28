@@ -77,6 +77,7 @@ import {
   type Stores,
 } from '../waiting.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
+import { DEAREST_SECOND, ambitionOf, barnShare, follows, workshopShare } from '../ways.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
 import { dailyNeeds, foodTargetDays } from './life-support.ts';
@@ -165,6 +166,22 @@ export function bestGenerator(context: ColonyContext): StructureKind | null {
 }
 
 /**
+ * What the town builds next for power. With one plant, that is always the best source. A town of
+ * many hearths wants whatever it leans on the least, as long as that is not far too dear.
+ */
+function nextGenerator(context: ColonyContext): StructureKind | null {
+  const best = bestGenerator(context);
+  if (best === null || !follows(context.state, 'many-hearths')) return best;
+  const most = costPerKilowatt(context, best) * DEAREST_SECOND;
+  const made = (kind: StructureKind): number =>
+    countOwned(context, kind) * plannedOutput(context, kind);
+  return GENERATORS.filter((kind) => costPerKilowatt(context, kind) <= most).reduce(
+    (least, kind) => (made(kind) < made(least) ? kind : least),
+    best,
+  );
+}
+
+/**
  * Whether power is hard to win here: nothing gives much, or only the sun does and the night is
  * longer than any battery that a first ship could carry.
  */
@@ -191,7 +208,7 @@ function greenhouseOutput({ society }: ColonyState): number {
 
 export function assessNeeds(context: ColonyContext): Need[] {
   const { state, facts } = context;
-  const { ambition } = state.society.council;
+  const ambition = ambitionOf(state);
   const needs: Need[] = [];
   const residents = living(state);
   const people = residents.length;
@@ -222,7 +239,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const daily = dailyNeeds(context);
   const upkeep = yearlyUpkeep(context);
   const stores = storesOf(context, daily, upkeep);
-  const urgency = urgencyIn(state, stores, foodTargetDays(caution));
+  const urgency = urgencyIn(state, stores, foodTargetDays(caution, barnShare(state)));
   add(
     'oxygen-plant',
     facts.breathable
@@ -312,7 +329,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
     !staffed
       ? 1
       : clamp(
-          Math.ceil((upkeep.parts * (1.35 + 0.9 * caution) + people * 25) / 7_500),
+          Math.ceil(
+            ((upkeep.parts * (1.35 + 0.9 * caution) + people * 25) * workshopShare(state)) / 7_500,
+          ),
           1,
           crewed('workshop', 0.12),
         ),
@@ -329,7 +348,9 @@ export function assessNeeds(context: ColonyContext): Need[] {
   const alone = state.supply.nextShipDay === null;
   if (
     staffed &&
-    (alone ? people >= CHIP_MAKERS : people >= 85 && state.society.technology > 0.42)
+    (alone || follows(state, 'store')
+      ? people >= CHIP_MAKERS
+      : people >= 85 && state.society.technology > 0.42)
   ) {
     add(
       'electronics-works',
@@ -478,7 +499,7 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
     owned += output;
     if (kind === 'solar-field') solar += output;
   }
-  const best = bestGenerator(context);
+  const best = nextGenerator(context);
   if (best && owned < wanted) {
     const more = Math.ceil((wanted - owned) / (plannedOutput(context, best) * 0.84));
     const have = countOwned(context, best);
@@ -652,6 +673,7 @@ export const plannerSystem: ColonySystem = {
     'environment',
     'power',
     'farm',
+    'ways',
   ],
   writes: ['ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
   step(context) {

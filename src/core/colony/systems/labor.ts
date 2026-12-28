@@ -3,7 +3,7 @@
 import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
-import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
+import { GENERATORS, STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
@@ -16,12 +16,11 @@ import {
   type Person,
   type StructureKind,
 } from '../types.ts';
+import { craftLeft, helperShare, powerHands, walkingShare } from '../ways.ts';
 import { INDUSTRY_KINDS, industryLoad, type IndustryKind } from './industry.ts';
 
 /** Days of work in one step, with rest, illness, and time in suits taken off. */
 const WORK_DAYS_PER_STEP = 6.2;
-/** How well people work outside their own trade. */
-const HELPER_SHARE = 0.55;
 /** Upkeep per year as a share of the labor that built a structure. */
 const UPKEEP_LABOR_SHARE = 0.06;
 const ORDER: readonly Occupation[] = ['engineer', 'grower', 'miner', 'medic', 'teacher'];
@@ -115,6 +114,9 @@ function measureCapacity(context: ColonyContext): Record<Occupation, number> {
     const days = workOf(state, person, effort);
     if (days > 0) capacity[person.occupation!] += days;
   }
+  const onTheWay = walkingShare(state);
+  for (const occupation of OCCUPATIONS)
+    capacity[occupation] *= onTheWay * craftLeft(state, occupation);
   // Rays from the belts of a giant send people below. Some of the work, machines do alone.
   for (const occupation of OUTSIDE) capacity[occupation] *= context.facts.site.outsideShare;
   if (ruleOf(state, 'never-alone')) {
@@ -153,9 +155,10 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
   for (const kind of STRUCTURE_KINDS) {
     const type = STRUCTURE_TYPES[kind];
     const working = structuresOf(state, kind).length;
+    const hands = GENERATORS.includes(kind) ? powerHands(state) : 1;
     if (!isIndustry(kind)) {
       for (const occupation of OCCUPATIONS) {
-        demand[occupation] += (type.crew[occupation] ?? 0) * working;
+        demand[occupation] += (type.crew[occupation] ?? 0) * working * hands;
       }
     }
     const upkeep = (type.labor * UPKEEP_LABOR_SHARE * STEP_DAYS) / DAYS_PER_YEAR;
@@ -186,12 +189,14 @@ export const laborSystem: ColonySystem = {
     'stocks',
     'shortages',
     'rules',
+    'ways',
     'air',
     'environment',
   ],
   writes: ['labor'],
   step(context) {
     const capacity = measureCapacity(context);
+    const helping = helperShare(context.state);
     const demand = measureDemand(context);
     // Without spare parts everything else stops too, so the workshops join the first rank.
     const urgent = context.state.shortages.parts !== undefined;
@@ -210,12 +215,12 @@ export const laborSystem: ColonySystem = {
     }
     const helped = helpers;
     for (const occupation of ORDER) {
-      const wanted = missing[occupation] / HELPER_SHARE;
+      const wanted = missing[occupation] / helping;
       const fromBuilders = Math.min(builders, wanted);
       const fromHelpers = Math.min(helpers, wanted - fromBuilders);
       builders -= fromBuilders;
       helpers -= fromHelpers;
-      const short = missing[occupation] - (fromBuilders + fromHelpers) * HELPER_SHARE;
+      const short = missing[occupation] - (fromBuilders + fromHelpers) * helping;
       coverage[occupation] =
         demand[occupation] > 0 ? clamp(1 - short / demand[occupation], 0, 1) : 1;
     }
@@ -229,16 +234,16 @@ export const laborSystem: ColonySystem = {
     );
     const lent = Math.min(helpers, industryDemand);
     helpers -= lent;
-    const borrowed = Math.min(builders * 0.8, (industryDemand - lent) / HELPER_SHARE);
+    const borrowed = Math.min(builders * 0.8, (industryDemand - lent) / helping);
     builders -= borrowed;
     const industry =
-      industryDemand > 0 ? clamp((lent + borrowed * HELPER_SHARE) / industryDemand, 0, 1) : 1;
+      industryDemand > 0 ? clamp((lent + borrowed * helping) / industryDemand, 0, 1) : 1;
     demand.engineer += industryDemand * 0.8;
     demand.miner += industryDemand * 0.2;
-    const spare = builders + helpers * HELPER_SHARE;
+    const spare = builders + helpers * helping;
     const workshops = urgent ? coverage.engineer : industry;
     // Every trade that helps out keeps the same part of the days that it had to spare.
-    const left = helped > 0 ? (helpers / helped) * HELPER_SHARE : 0;
+    const left = helped > 0 ? (helpers / helped) * helping : 0;
     for (const occupation of ORDER) free[occupation] *= left;
     free.builder = builders;
     // Construction says at the end of the step what nobody needed.

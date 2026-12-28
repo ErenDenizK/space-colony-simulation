@@ -5,6 +5,7 @@ import { addStructure, countOf, record, spokenDays, structureName } from '../col
 import { STRUCTURE_TYPES } from '../content.ts';
 import { HAULING_PER_TONNE, unload } from '../home-ship.ts';
 import { firstKite } from '../kites.ts';
+import { costOf } from '../ways.ts';
 import type { ColonyState, ColonySystem, Project } from '../types.ts';
 import { forgetLargeCrews } from '../sites.ts';
 import { sendCrews, type Shift } from './roster.ts';
@@ -37,12 +38,14 @@ function emptyHold({ ship }: ColonyState, hands: number): Shift | null {
 /** Work on one site in one step. What it is built of has to be there first. */
 function workOn(project: Project, hands: number): Shift {
   const { labor } = STRUCTURE_TYPES[project.kind];
+  // Digging takes more hands than the same house on the ground, and nothing else changes.
+  const effort = costOf(project.kind, project.manner).labor;
   const carried = Math.min(hands, project.haul);
   // Only so many people can work on one site at a time.
   const most = Math.min(hands, carried + 40 + labor * 0.12);
-  const built = Math.min(most - carried, labor - project.laborDone);
+  const built = Math.min(most - carried, (labor - project.laborDone) * effort);
   project.haul -= carried;
-  project.laborDone += built;
+  project.laborDone += built / effort;
   const { laborDone: done, spells } = project;
   return { site: project, spells, days: carried + built, done, most };
 }
@@ -75,7 +78,7 @@ function whoBuilt({ people }: ColonyState, { lead, crew, begunDay, growth }: Pro
 export const constructionSystem: ColonySystem = {
   id: 'construction',
   purpose: 'Spends the hands that are left on the projects that the council started.',
-  reads: ['labor', 'projects', 'clock', 'society', 'people', 'rules'],
+  reads: ['labor', 'projects', 'clock', 'society', 'people', 'rules', 'ways'],
   writes: ['projects', 'structures', 'counters', 'labor', 'ship', 'log'],
   step(context) {
     const { state } = context;

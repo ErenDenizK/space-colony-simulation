@@ -59,6 +59,8 @@ export type Intervention = { day: number } & (
   | { kind: 'tear-wall' | 'strike'; structure: number }
   /** The next ship never lands. */
   | { kind: 'lose-ship' }
+  /** What the town chooses on this day falls the other way. */
+  | { kind: 'other-way'; fork: Fork }
   /** From this day on, chance falls out differently. The past stays as it was. */
   | { kind: 'other-luck'; seed: number }
 );
@@ -165,6 +167,12 @@ export interface Growth {
   labor: number;
 }
 
+/** How a building was built, by the ways that the town followed on the day of the stakes. */
+export interface Manner {
+  homes: Way | null;
+  depth: Way | null;
+}
+
 /**
  * A place where something is built, from the stakes to the finished building, which keeps all of
  * it. It is for the picture and the account. Only one rule reads any of it, and only while people
@@ -191,6 +199,8 @@ export interface Site {
   spells: Spell[];
   /** How much work was done by which day, one mark for each step in which somebody came. */
   growth: Growth[];
+  /** Missing for what was built before the town had chosen anything. */
+  manner?: Manner;
 }
 
 export interface Structure extends Site {
@@ -367,6 +377,7 @@ export type EventKind =
   | 'milestone'
   | 'election'
   | 'rule'
+  | 'way'
   | 'intervention'
   | 'end';
 
@@ -727,6 +738,66 @@ export interface SupplyState {
   reactorKits: number;
 }
 
+/** A question that a town answers once for many years. */
+export type Fork = 'course' | 'power' | 'homes' | 'depth' | 'teaching' | 'hull';
+
+/** The two answers to each fork, in the order of the forks. */
+export type Way =
+  | 'grow'
+  | 'store'
+  | 'one-heart'
+  | 'many-hearths'
+  | 'one-roof'
+  | 'farms'
+  | 'dig'
+  | 'open'
+  | 'everybody'
+  | 'masters'
+  | 'keep-hull'
+  | 'strip-hull';
+
+/** One answer that a town has given, and how long it binds. */
+export interface Choice {
+  fork: Fork;
+  way: Way;
+  /** The day of the vote. */
+  since: number;
+  /** The first day on which the town may choose again. */
+  bound: number;
+  /** The day on which another way began, or null while people follow this one. */
+  until: number | null;
+  /** The log entry of the vote. */
+  event: number;
+  votes: number;
+  against: number;
+  /** Set once most grown-ups have never lived otherwise, so that nobody asks for reasons. */
+  custom: boolean;
+  /** The log entry of the day on which most would have chosen otherwise, but were bound. */
+  regret: number | null;
+}
+
+/** Somebody who alone knows a craft to its end, in a town that raises masters. */
+export interface Master {
+  occupation: Occupation;
+  person: number;
+  /** The day from which somebody else has learned it again, or null while the master lives. */
+  gapUntil: number | null;
+  /** The log entry of the death, while the craft is missing. */
+  event: number | null;
+}
+
+export interface WaysState {
+  /** Every choice so far, the oldest first. */
+  past: Choice[];
+  /** The way that is followed now, for each fork that the town has met. */
+  now: Partial<Record<Fork, Choice>>;
+  /** Houses that stood at the landing. */
+  firstHouses: number;
+  masters: Master[];
+  /** While the one plant that feeds everything stands still. */
+  dark: { event: number; endDay: number } | null;
+}
+
 export type RuleKind = 'second-door' | 'sealed-store' | 'never-alone' | 'distance';
 
 /** What a blow taught the colony. It holds for as long as enough people remember why. */
@@ -885,6 +956,8 @@ export interface ColonyState {
   society: SocietyState;
   /** Rules that blows have left behind, the oldest first. Dropped ones stay in the list. */
   rules: Rule[];
+  /** What the town has chosen, and what hangs on it. */
+  ways: WaysState;
   /** Friends and quarrels, the oldest first. Families are in `people`. */
   ties: TiesState;
   supply: SupplyState;

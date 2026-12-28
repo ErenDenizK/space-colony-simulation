@@ -32,6 +32,7 @@ import {
   type Person,
   type Site,
 } from '../types.ts';
+import { ambitionOf, skillCeiling } from '../ways.ts';
 import { assignHomes } from './homes.ts';
 import { WORKING_AGE } from './labor.ts';
 
@@ -310,7 +311,7 @@ function nameOfSiblings(state: ColonyState, mother: Person, father: Person): str
 
 function runBirths(context: ColonyContext, people: readonly Person[]): void {
   const { state, facts } = context;
-  const { ambition } = context.state.society.council;
+  const ambition = ambitionOf(state);
   const beds = standing(state, 'house').length * HOUSE_CAPACITY;
   const room = clamp(2.2 - (1.4 * people.length) / Math.max(1, beds), 0.15, 1);
   const hunger = state.society.rationing > 0 || state.shortages.food ? 0.35 : 1;
@@ -373,8 +374,11 @@ function growUp(context: ColonyContext, people: readonly Person[]): void {
       person.skill = 0.15 + 0.5 * teaching;
     } else {
       // Practice makes a specialist, but only as far as someone can teach the rest.
-      const ceiling = 0.55 + 0.45 * Math.min(1, state.society.technology + 0.4);
-      person.skill += (ceiling - person.skill) * 0.09 * years;
+      const known = 0.55 + 0.45 * Math.min(1, state.society.technology + 0.4);
+      const ceiling = Math.min(known, skillCeiling(state));
+      if (person.skill < ceiling) person.skill += (ceiling - person.skill) * 0.09 * years;
+      // Nobody forgets a trade at once, only because others learn it too.
+      else person.skill += (ceiling - person.skill) * 0.03 * years;
     }
   }
   if (state.clock.step % 9 !== 0) return;
@@ -423,6 +427,7 @@ export const populationSystem: ColonySystem = {
     'ship',
     'ties',
     'projects',
+    'ways',
   ],
   writes: ['people', 'counters', 'shortages', 'log'],
   step(context) {

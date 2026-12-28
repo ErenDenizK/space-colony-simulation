@@ -21,6 +21,7 @@ import {
   type EventCause,
   type StructureKind,
 } from '../types.ts';
+import { follows, storeShare, wayCause } from '../ways.ts';
 import { PARTS_RUN_OUT, wearFactor } from './maintenance.ts';
 import { generatorOutput } from './power.ts';
 
@@ -79,9 +80,9 @@ export function industryTarget(context: ColonyContext, kind: IndustryKind): numb
     case 'foundry':
       return 60_000 + people * 700;
     case 'workshop':
-      return 9_000 + upkeep.parts * 2.5 + people * 60;
+      return (9_000 + upkeep.parts * 2.5 + people * 60) * storeShare(context.state);
     case 'electronics-works':
-      return 1_800 + upkeep.electronics * 4;
+      return (1_800 + upkeep.electronics * 4) * storeShare(context.state);
   }
 }
 
@@ -213,6 +214,8 @@ function partsCauses(context: ColonyContext): EventCause[] {
     .flatMap(({ causes }) => causes);
   const burden = heaviestBurden(context, wearFactor(context), output);
   const metal = metalCauses(context, yearlyUpkeep(context).parts);
+  // A town that kept little in store has itself to thank, and those who sent the ships.
+  if (follows(state, 'grow')) ordered.unshift(...wayCause(state, 'grow'));
   return structuresOf(state, 'workshop').length === 0
     ? [...outages, ...metal, ...ordered, ...burden]
     : [...metal, ...ordered, ...burden, ...outages];
@@ -232,6 +235,7 @@ export const industrySystem: ColonySystem = {
     'history',
     'supply',
     'environment',
+    'ways',
   ],
   writes: ['stocks', 'flows', 'shortages', 'works', 'metal', 'log'],
   step(context) {
@@ -294,7 +298,11 @@ export const industrySystem: ColonySystem = {
       begins: 'The last spare electronics are being shared out.',
       ends: 'There are spare electronics again.',
       causes: () => {
-        const causes = [...shipTrouble(state), ...outageCauses(state, ['electronics-works'])];
+        const causes = [
+          ...(follows(state, 'grow') ? wayCause(state, 'grow') : []),
+          ...shipTrouble(state),
+          ...outageCauses(state, ['electronics-works']),
+        ];
         if (structuresOf(state, 'electronics-works').length === 0) {
           const once = state.structures.some((item) => item.kind === 'electronics-works');
           return [

@@ -13,6 +13,7 @@ import {
   type Structure,
   type StructureKind,
 } from './types.ts';
+import { mannerNow } from './ways.ts';
 
 /** A building goes on naming everybody who worked on it, up to this many (invented). */
 export const MOST_NAMES = 30;
@@ -31,6 +32,7 @@ export function stakeOut(
   const same = ({ kind: other }: Site): boolean => other === kind;
   const plot = state.counters.plot;
   state.counters.plot += 1;
+  const manner = mannerNow(state, kind);
   return {
     kind,
     plot,
@@ -41,6 +43,7 @@ export function stakeOut(
     crew: 0,
     spells: [],
     growth: [],
+    ...(manner ? { manner } : {}),
   };
 }
 

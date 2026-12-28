@@ -30,6 +30,7 @@ import {
 } from '../types.ts';
 import { tellWhoStays, whoGoes, whyTheFirstGoes } from './ties.ts';
 import { YOURS } from '../events.ts';
+import { ambitionOf, cargoShare, newcomerShare } from '../ways.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { WORKING_AGE } from './labor.ts';
 import { bestGenerator, missingBackup } from './planner.ts';
@@ -202,7 +203,7 @@ function unload(context: ColonyContext, capacity: number): string {
   const electronics = load(
     Math.max(
       0,
-      upkeep.electronics * years * (1.1 + 1.2 * state.society.caution) +
+      upkeep.electronics * years * (1.1 + 1.2 * state.society.caution) * cargoShare(state) +
         1_200 -
         state.stocks.electronics,
     ),
@@ -237,7 +238,7 @@ function unload(context: ColonyContext, capacity: number): string {
     state.supply.reactorKits += kits;
   }
   // Ships come only as full as the colony needs. Nobody pays to land a heap of bolts.
-  const parts = load(12_000 + upkeep.parts * years * 1.6 - state.stocks.parts);
+  const parts = load(12_000 + upkeep.parts * years * 1.6 * cargoShare(state) - state.stocks.parts);
   const material = load(Math.max(0, 50_000 - state.stocks.material));
   move(state, 'ship cargo', { electronics, food, parts, material, nitrogen });
   const items: string[] = [];
@@ -366,13 +367,14 @@ function welcome(context: ColonyContext, capacity: number): number {
   const { state } = context;
   if (state.society.leaving !== null) return 0;
   const beds = standing(state, 'house').length * HOUSE_CAPACITY - living(state).length;
-  const { ambition, caution } = state.society.council;
+  const { caution } = state.society.council;
+  const ambition = ambitionOf(state);
   // A careful council asks for fewer people than it could house.
   const wish = (3 + 14 * ambition + living(state).length * 0.04) * (1.15 - 0.35 * caution);
   const seats = Math.floor(
     Math.min(
       Math.max(0, beds),
-      wish * state.supply.support * 1.3,
+      wish * state.supply.support * 1.3 * newcomerShare(state),
       capacity / PASSENGER_KILOGRAMS / 3,
     ),
   );
@@ -449,6 +451,7 @@ export const supplySystem: ColonySystem = {
     'shortages',
     'projects',
     'ties',
+    'ways',
   ],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],
   step(context) {

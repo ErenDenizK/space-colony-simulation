@@ -47,6 +47,7 @@ import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
+import { waysSystem } from './systems/ways.ts';
 import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
 import {
@@ -62,7 +63,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 20;
+export const RULES_VERSION = 21;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -89,6 +90,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   societySystem,
   councilSystem,
   rulesSystem,
+  waysSystem,
   retreatSystem,
   chronicleSystem,
 ];
@@ -184,6 +186,7 @@ function blankState(experiment: Experiment): ColonyState {
       recentLoss: 0,
     },
     rules: [],
+    ways: { past: [], now: {}, firstHouses: 0, masters: [], dark: null },
     ties: { friendships: [], quarrels: [], common: 0 },
     supply: {
       nextShipDay: facts.supply?.intervalDays ?? null,
@@ -332,6 +335,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
       material: cargo * 0.4,
     });
   }
+  state.ways.firstHouses = structuresOf(state, 'house').length;
   const isGradual = experiment.founding === 'gradual';
   // On the ground and at sea, robots have worked ahead. In the air, they have drawn carbon out of
   // the clouds for the walls, but nothing is left over.

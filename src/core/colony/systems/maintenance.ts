@@ -25,6 +25,7 @@ import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
 import { isAfloat, jointWork, raftRows, windNow } from '../afloat.ts';
 import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
+import { mannerNow } from '../ways.ts';
 import { FUEL_LEFT } from './power.ts';
 import {
   DAYS_PER_YEAR,
@@ -174,6 +175,7 @@ export const maintenanceSystem: ColonySystem = {
     'supply',
     'air',
     'metal',
+    'ways',
   ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
@@ -529,6 +531,9 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
   move(state, 'overhauls', { parts: -parts, electronics: -electronics });
   keepWorn(context, parts);
   structure.condition = 0.94;
+  // Whoever builds a house anew builds it as houses are built today.
+  const manner = mannerNow(state, structure.kind);
+  if (manner) structure.manner = manner;
   structure.improvised = false;
   record(state, {
     kind: 'repaired',
