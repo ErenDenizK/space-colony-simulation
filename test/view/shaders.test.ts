@@ -3,6 +3,7 @@ import type { WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GroundPages } from '../../src/view/ground-pages.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
 import { filled, links, PROGRAMS, variantsOf } from '../../tools/cost/programs.ts';
 import { preprocessed } from '../../tools/cost/shader-text.ts';
 
@@ -167,6 +168,20 @@ describe('programs for the graphics card', () => {
       );
       if (isVertex)
         expect(sum(declared(text, 'out')), `outputs of ${what}`).toBeLessThanOrEqual(LEAST.passed);
+    }
+  });
+
+  it('hold the water of the sea once, because a card pays for every line at every pixel', () => {
+    const shores = variantsOf(TERRAIN_FRAGMENT).filter((one) => 'SEA' in one && !('PAGE' in one));
+    expect(shores.length).toBeGreaterThan(20);
+    for (const defines of shores) {
+      const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
+      const main = text.slice(text.indexOf('void main()'));
+      expect(main.match(/\bwaterAt\(/g), JSON.stringify(defines)).toHaveLength(1);
+      // Open water still leaves out the light on the land below it.
+      const land = main.indexOf('if (!isOpen) {');
+      expect(land).toBeGreaterThan(0);
+      expect(main.indexOf('answered(')).toBeGreaterThan(land);
     }
   });
 
