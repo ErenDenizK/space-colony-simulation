@@ -138,9 +138,9 @@ export class ShadowAreas {
     area.isHeld = isHeld;
   }
 
-  /** Brings all maps to where they should be, for when each is drawn anew in any case. */
-  settle(hand: HandPose | undefined): void {
-    for (const i of this.all.keys()) {
+  /** Brings maps to where they should be, for when each of them is drawn anew in any case. */
+  settle(hand: HandPose | undefined, maps: Iterable<number> = this.all.keys()): void {
+    for (const i of maps) {
       const area = this.wanted(i, hand);
       if (area) this.take(i, area);
     }

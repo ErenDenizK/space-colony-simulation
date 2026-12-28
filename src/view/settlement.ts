@@ -693,25 +693,36 @@ function* planOnGround(
     inView = yield* placesInView(town, under, lookout, scale, probe);
     town = yield* layTown(expected, homes, probe, pattern, front, slots, under, inView, found);
     const { fixed } = town;
-    const field = (stones: readonly Remembered[]): Generator<void, Placement[]> =>
+    /** Whether some room for stones lies where a storm brings the sea. */
+    let isCut = false;
+    const fieldOn = (stones: readonly Remembered[], isHigh: boolean) =>
       stonesInSteps(
         stones,
         lookout,
         scale,
         (x, z, radius) => {
-          const { steep, wet } = probe(x, z);
-          return !steep && !wet && isFree(fixed, x, z, radius);
+          const { steep, wet, flooded } = probe(x, z);
+          if (steep || wet || !isFree(fixed, x, z, radius)) return false;
+          isCut ||= flooded === true;
+          return !(isHigh && flooded);
         },
         heightAt,
         key,
         room,
       );
-    const stones = yield* field(heap.stones);
+    // Nobody buries their dead where a storm brings the sea, unless there is no other room. A town that grows
+    // decides that once, for all stones to come, or the whole field would move one day.
+    const all = growing ? Array.from({ length: room }, () => ({ day: 0, size: 1 })) : heap.stones;
+    let kept = yield* fieldOn(all, true);
+    let isHigh = true;
+    if (kept.length < all.length && isCut) {
+      const any = yield* fieldOn(all, false);
+      isHigh = kept.length >= any.length;
+      if (!isHigh) kept = any;
+    }
+    const stones = growing ? yield* fieldOn(heap.stones, isHigh) : kept;
     // Nobody builds on the field, or in front of it, or right below the eyes of whoever looks at the
     // town. So the homes find their places once more.
-    const kept = growing
-      ? yield* field(Array.from({ length: room }, () => ({ day: 0, size: 1 })))
-      : stones;
     const below = [30, 62].map((far) => ({ ...away(lookout, far), r: 0.55 * far }));
     const lanes = kept.flatMap(({ x, z }) =>
       [1, 0.8].map((share) => ({
